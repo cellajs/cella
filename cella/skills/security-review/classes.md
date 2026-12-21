@@ -381,7 +381,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `member-visibility`: every route that identifies a user (users, search, profile, another user's organizations, member and invitation lists, invites) finding someone the reader's roles do not read; an unseen member's invite plan differing from an outsider's.
   - `user-organizations`: organizations of another user across tenants and where the caller sees them, a malformed `memberUserId` reaching the database, role and hidden filters on another user's list.
   - `pending-invitations`: the pending list, resend, invite response and invite check telling an account from a new address.
-  - `tenant-access`: missing, inactive and foreign tenants told apart; `checkSlug` 204/409; another tenant's channel slug checked and created.
+  - `tenant-access`: missing, inactive and foreign tenants told apart; `checkSlug` returning `available`; another tenant's channel slug checked and created.
   - `brute-force-limits`: emailing one address forever, the magic budget telling account from none, check-email lookups without end.
   - `resend-invitation`: resend by address and an unknown id return identical responses. `cross-org`: `getUser`/`listUsers` outside the organizations the reader reads users in.
   - `unsubscribe-tokens`: the token is verified before the user lookup (401 first, 404 only after a valid HMAC).
@@ -424,7 +424,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 
 ### E2 Write integrity and the sync engine
 - **Gain:** integrity, cross-tenant write.
-- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range fetches and tombstones, the written-fields list the yjs module reads (`changedFields` on the mutation bus), outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
+- **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range fetches and tombstones, the `before` and `after` rows the yjs module compares on the mutation bus, outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
 - **Advisories:** none.
 - **Search:** start in `backend/src/core/stx/` and `backend/src/core/schema-evolution/`; grep `findReplayedRows`, `splitReplayedItems`, `answerCreate`, `insertWithinTenantQuota`, `filterExistingProductIds`, `stxWithIds`, `resolveServerFieldOps`, `evolutionContract`.
 - **Holds:**
@@ -510,7 +510,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `tests/integration/schema-verification` (verify rejections): a runtime privilege beyond its map, a definer trigger made invoker.
   - `tests/integration/admin-only-write-guard`: neither `runtime_role` nor any login but the owner writes or truncates `system_roles` or the history tables, whatever its privileges; the owner writes without being a superuser.
   - `jobsPrivilegesSql`, at every job store install: a `runtime_role` that may write `bam`, update a queue's `table_name` or execute a function beyond `job_now` and `create_queue` fails it.
-  - `backend/src/db/db.test.ts`: the maintenance pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): `remove_due_tenant` removes no tenant that is not due.
+  - `backend/src/db/db.test.ts`: the maintenance pool throws inside a request, the seed connection too. `tests/integration/rls-security` (tenant removal): `runtime_role` removes no tenant or organization.
   - A server below 17.12 is rejected at migrate and at test setup.
 - **Asks:**
   - Per environment, the catalog against the intended set: each login's attributes, memberships (with SET and INHERIT), owned objects and privileges, PUBLIC's and the default privileges; what resets a privilege a provider or a restore adds between releases.
@@ -522,10 +522,10 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 
 ### G2 Row security and the transaction's tenant
 - **Gain:** cross-tenant read and write.
-- **Merges:** a table with a tenant's rows outside the policy (on neither list, or without a `tenant_id`), RLS enabled and not forced with code running as the owner, a policy on a missing, empty or unknown tenant, a write that leaves a row in another tenant, the source of every tenant id a helper opens, a setting or a transaction left on a pooled connection, work outside the helper that reads nothing and acts on it, read-write where read-only was meant, `include_deleted` left on, raw or bulk statements without a tenant filter, a transaction pooler, views, definer functions, triggers and unique or foreign keys that read past the policy, shared namespaces (advisory locks, NOTIFY channels, sequences, counters), the relay's own tenant transactions, the tables outside RLS that decide access.
+- **Merges:** a table with a tenant's rows outside the policy (allowlisted, or without a `tenant_id`), RLS enabled and not forced with code running as the owner, a policy on a missing, empty or unknown tenant, a write that leaves a row in another tenant, the source of every tenant id a helper opens, a setting or a transaction left on a pooled connection, work outside the helper that reads nothing and acts on it, read-write where read-only was meant, `include_deleted` left on, raw or bulk statements without a tenant filter, a transaction pooler, views, definer functions, triggers and unique or foreign keys that read past the policy, shared namespaces (advisory locks, NOTIFY channels, sequences, counters), the relay's own tenant transactions, the tables outside RLS that decide access.
 - **Advisories:** none.
 - **Sheets:** Multi_Tenant_Security.
-- **Search:** start in `backend/src/db/` and `backend/scripts/migrations/`; grep `tenantPolicy`, `app.tenant_id`, `app.include_deleted`, `set_config`, `tenantWrite`, `tenantRead`, `tenantReadById`, `tenantWriteById`, `visitorTenantRead`, `admittedTenantOf`, `writeTransaction`, `transactionOpenedWith`, `appRlsTables`, `appTenantTablesOutsideRls`, `SECURITY DEFINER`.
+- **Search:** start in `backend/src/db/` and `backend/scripts/migrations/`; grep `tenantPolicy`, `app.tenant_id`, `app.include_deleted`, `set_config`, `tenantWrite`, `tenantRead`, `tenantReadById`, `tenantWriteById`, `visitorTenantRead`, `admittedTenantOf`, `writeTransaction`, `transactionOpenedWith`, `appTenantTablesOutsideRls`, `SECURITY DEFINER`.
 - **Holds:**
   - `tests/integration/rls-security`: the transaction's tenant lasts one transaction; a read transaction rejects a write; an id outside the alphabet never reaches the opening text; a nested failure keeps the transaction's tenant; a failed transaction's database connection goes back to the pool. Another tenant's attachments, and any read without a tenant, read nothing; no insert for another tenant or none, and no UPDATE or DELETE reaching one; composite keys reject a channel of another tenant.
   - `tests/integration/schema-verification`: channel tables without RLS; composite keys on product tables and every channel reference; verify rejections for a table with an `organization_id` and no `tenant_id`, a table with a foreign key to a tenant table without one, a second organization per tenant, a slug key across tenants.

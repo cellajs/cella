@@ -404,15 +404,14 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveFieldOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and goes in
-  `appRlsTables` of `backend/src/db/product-tables.app.ts`, with the tenant policy in its schema; `runtime_role`
-  then reads and writes it under that policy. Only a table that holds no tenant's rows goes in
-  `appRuntimePrivileges` there, with the privileges the code of `runtime_role` uses. A table with an `organization_id` or
+- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and the tenant policy
+  (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under that policy. Only a table that holds no
+  tenant's rows goes in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts`, with the privileges the code of `runtime_role` uses. A table with an `organization_id` or
   a key to a tenant table always takes a `tenant_id`: the release verify rejects one without it. Either kind may also take
   `appSweepRules` for rows the retention sweep deletes once they age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
   crash may empty.
-  The RLS migration revokes the privileges of `runtime_role` on every table first: a table outside
-  `appRlsTables` and `appRuntimePrivileges` is closed to it, and a privilege beyond the map fails the release.
+  The release revokes the privileges of `runtime_role` on every table first: a table without a `tenant_id` outside
+  `appRuntimePrivileges` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project):
   `onMutation('<type>.created', handler)` in the module that owns the rows; the handler runs inside the
   create's transaction.

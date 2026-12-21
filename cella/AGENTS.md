@@ -12,7 +12,7 @@ Cella is a TypeScript template for collaborative web apps with an offline and re
 **Run `pnpm check` at the repo root after any code change; report done only once it passes clean** (or report failures explicitly).
 
 - **Drizzle tables changed:** `pnpm generate`
-- **`backend/src`, `shared/config`, or migration changed:** `pnpm test:registry`
+- **A service or `shared` changed:** `pnpm test:registry`
 - **`cella/infra/` changed:** `pnpm --filter ./cella test` (deploy engine lives in [cella-cli](https://github.com/cellajs/cella-cli/tree/main/src/infra))
 - **Before a PR:** `pnpm lint:types` (CI runs it; `pnpm check` does not)
 
@@ -109,7 +109,7 @@ The API is same-origin (no CORS). Cross-site form posts bypass CSRF only via the
 Model: [Sync engine](./docs/SYNC_ENGINE.md).
 
 - **Sync writes:** Mint `stx` at edit time (`createStxForUpdate` and siblings) and pass it in mutation variables; create handlers detect replays via `findReplayedRows()`. Soft deletes store IDs via `stxWithIds`.
-- **Update dispatch & Yjs:** Product updates dispatch `<type>.updated` with `changedFields` (`resolved.acceptedFieldNames`, index-aligned with `after`) so Yjs records outside writes for description edits; channel updates pass no list. No-op updates write/dispatch nothing and return the stored row. Server edits to user-editable fields use `writeServerUpdate`; server-only edits pass no list and leave `stx` unchanged. Backend writes skipping `<type>.updated` call `recordYjsOutsideWrite` ([Yjs](../yjs/README.md#outside-writes)). Register description-derived columns in `query.ts` ([add-entity](./skills/add-entity/SKILL.md#6-optional-capabilities)); build inline descriptions on `useInPlaceDescription`.
+- **Update dispatch & Yjs:** Updates dispatch `<type>.updated` with `before` (read `forUpdate`) index-aligned with `after`; Yjs records a changed description as an outside write ([Yjs](../yjs/README.md#outside-writes)). No-op updates write/dispatch nothing and return the stored row. Server edits to user-editable fields use `writeServerUpdate`; server-only edits leave `stx` unchanged. Register description-derived columns in `query.ts` ([add-entity](./skills/add-entity/SKILL.md#6-optional-capabilities)); build inline descriptions on `useInPlaceDescription`.
 - **Signals & provenance:** Declare non-product signals in `defineBackendModule`/`defineFrontendModule` (`signals`), emit after commit via `sendSignal`, and mark durable when offline clients must not miss them ([Changes and signals](./docs/SYNC_ENGINE.md#changes-and-signals)). Wrap non-tenant captured-table writes in `writeTransaction` (provenance); emit security outcomes via `recordSecurityEvent` declared in `securityEvents` ([CDC](../cdc/README.md#who-wrote-a-change)). Extend sync-derived per-user state only via `sync-events.ts` (never import modules into the prioritizer).
 - **Wire evolution:** Bump `appConfig.clientCacheVersion` in the same PR as breaking wire changes ([The persister](./docs/CLIENT.md#the-persister)). Product modules route bodies through `evolutionContract`; channel modules export plain body schemas.
 
