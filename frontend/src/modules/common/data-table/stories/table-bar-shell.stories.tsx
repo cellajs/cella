@@ -88,7 +88,7 @@ function BarFor({ bar, q, role, selected = [], ownsPage = true, canUpdate = true
     selection: { rows: selected as never[], rowKeys: new Set(selected.map(({ id }) => id)), onChange: () => {}, clear: clearSelection },
   };
   // A list filter's search param always parses to an array, empty when nothing is picked.
-  const searchVars = { q, role, kind: [], accounts: [], limit: 20 } as never;
+  const searchVars = { q, role, kind: [], kinds: [], accounts: [], limit: 20 } as never;
 
   if (bar === 'users') return <UsersTableBar {...common} searchVars={searchVars} />;
   if (bar === 'tenants') return <TenantsTableBar {...common} searchVars={searchVars} />;

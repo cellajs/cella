@@ -44,11 +44,15 @@ export default defineConfig({
           include: ['src/**/*.test.{ts,tsx}'],
           environment: 'node',
           setupFiles: ['./vitest.setup.ts'],
+          // Node would load tus-js-client's Node build, whose dependencies the lockfile leaves out: these go through the alias below.
+          server: { deps: { inline: ['@uppy/transloadit', '@uppy/tus'] } },
         },
         resolve: {
           alias: {
             '~': path.resolve(import.meta.dirname, './src'),
             '#json': path.resolve(import.meta.dirname, '../shared/json'),
+            // The browser build the app bundles.
+            'tus-js-client': 'tus-js-client/lib.esm/browser/index.js',
           },
         },
       },
