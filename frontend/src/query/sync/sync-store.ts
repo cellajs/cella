@@ -70,7 +70,7 @@ export const setRoles = (organizationId: string, roles: string[]): void => updat
  * Takes only the next counter whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.
  * An older catchup answer may set the counter back: the signal then runs at most twice more, and is never lost.
  */
-export function noteHeardSignal(organizationId: string, type: string, counter: number): void {
+export function recordProcessedSignal(organizationId: string, type: string, counter: number): void {
   if (syncStore.getState().orgs[organizationId] && signalCounterOf(organizationId, type) + 1 === counter)
     setSignalCounter(organizationId, type, counter);
 }

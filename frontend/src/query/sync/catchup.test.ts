@@ -275,7 +275,7 @@ describe('catchup after the server rebuilt its sync books', () => {
       hasCreates: false,
     });
 
-    await handleStreamCatchup({ ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 });
+    await handleStreamCatchup({ ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 });
     // Every client hears of the rebuild at once: none refetches before its share of the spread.
     await vi.advanceTimersByTimeAsync(4_999);
     expect(listFetch).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe('catchup after the server rebuilt its sync books', () => {
 
   it('refetches once: the next catchup of the same books repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldCounters();
-    const answer = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, spreadWindow: 10_000 } }, generation: 2 };
+    const answer = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
 
     await handleStreamCatchup(answer);
     await vi.advanceTimersByTimeAsync(10_000);
@@ -485,8 +485,8 @@ describe('catchup processor: a new generation', () => {
     resetSyncCheckpoint();
   });
 
-  const generationAnswer = (generation: number, spreadWindow: number): CatchUpMyStreamResponse => ({
-    organizations: { 'org-1': { signals: {}, spreadWindow }, 'org-2': { signals: {}, spreadWindow } },
+  const generationAnswer = (generation: number, jitterWindow: number): CatchUpMyStreamResponse => ({
+    organizations: { 'org-1': { signals: {}, jitterWindow }, 'org-2': { signals: {}, jitterWindow } },
     lanes: [],
     generation,
   });

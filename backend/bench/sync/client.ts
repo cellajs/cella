@@ -10,7 +10,7 @@ import { benchOrgId, benchOrgPath } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
 /** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
-const defaultSpreadWindowMs = 15_000;
+const defaultJitterWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
 /** Rows per range fetch: the frontend's `rangeChunkSize`, also the list's page cap. */
 const chunkSize = 1000;
@@ -77,7 +77,7 @@ export function createSyncClient(options: SyncClientOptions) {
   let cursor: number | null = null;
   let announced = 0;
   let generation: number | null = null;
-  let spreadWindow: number | null = null;
+  let jitterWindow: number | null = null;
   let lastRangeUrl: string | undefined;
   let reading = false;
   let timer: NodeJS.Timeout | null = null;
@@ -151,7 +151,7 @@ export function createSyncClient(options: SyncClientOptions) {
   function announce(seq: number, windowMs: number | null): void {
     announced = Math.max(announced, seq);
     if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
-    const window = windowMs ?? defaultSpreadWindowMs;
+    const window = windowMs ?? defaultJitterWindowMs;
     const delay =
       mode === 'immediate' || window <= 0 ? 0 : Math.min(hashSpread(`${sourceId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
     metrics.histogram('sync.reaction_delay_ms', delay);
@@ -171,7 +171,7 @@ export function createSyncClient(options: SyncClientOptions) {
       announced = Math.max(announced, ...seqs);
       return;
     }
-    announce(Math.max(...seqs), change.spreadWindow);
+    announce(Math.max(...seqs), change.jitterWindow);
   }
 
   function onEvent({ event, data }: SseEvent, opened: () => void): void {
@@ -199,12 +199,12 @@ export function createSyncClient(options: SyncClientOptions) {
       const answer = res.json() as StreamCatchupResponse;
       const lane = answer.lanes[0];
       if (lane?.status !== 'ok' || lane.frontier === undefined) return { status: lane?.status ?? 'failed', frontier: null, ms };
-      spreadWindow = answer.organizations[organizationId]?.spreadWindow ?? null;
+      jitterWindow = answer.organizations[organizationId]?.jitterWindow ?? null;
       const changedGeneration = generation !== null && answer.generation !== generation;
       generation = answer.generation;
       if (changedGeneration) await readAll();
       if (cursor === null || changedGeneration) cursor = lane.frontier;
-      announce(lane.frontier, spreadWindow);
+      announce(lane.frontier, jitterWindow);
       return { status: 'ok', frontier: lane.frontier, ms };
     } catch {
       metrics.counter('sse.errors');

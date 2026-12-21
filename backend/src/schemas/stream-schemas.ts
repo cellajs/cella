@@ -82,12 +82,12 @@ export const streamChangeSchema = z
       .describe(
         'Set when the receiver may read more rows than one frame names in full, and `rows` and the propagation hint are then empty: the sequence range of a create or update to fetch, nulls on a delete or a move-out',
       ),
-    spreadWindow: z
+    jitterWindow: z
       .number()
       .int()
       .nullable()
       .describe(
-        'Server-suggested spread window (ms) for the lazy range fetch; scales with channel audience and load, and the client clamps it between its priority tier bounds',
+        'Server-suggested jitter window (ms) for background range fetches; scales with channel audience and load, clamped by the client to its priority tier bounds',
       ),
     propagation: propagationHintSchema.nullable().describe('Embedded-product propagation hint for cross-product cache invalidation'),
   })
@@ -111,19 +111,17 @@ export const streamSignalSchema = z
       .int()
       .optional()
       .describe(
-        "A counted signal's counter on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again",
+        "A durable signal's counter on its organization after the change it represents, matching catchup; absent on ephemeral signals, older CDC releases, and duplicate deliveries",
       ),
     requestId: z
       .uuid()
       .optional()
-      .describe('The request whose write the signal is about, as its `X-Request-Id` response header named it; absent on a signal no request wrote'),
-    spreadWindow: z
+      .describe('The request that produced the signal, matching its `X-Request-Id` response header; absent on background or system writes'),
+    jitterWindow: z
       .number()
       .int()
       .optional()
-      .describe(
-        'Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own moment in the window. Absent on a signal to a narrower audience',
-      ),
+      .describe('Server-suggested jitter window (ms) for organization-wide signals so clients stagger refreshes; absent on narrower audiences'),
   })
   .openapi('StreamSignal', {
     description:
@@ -134,7 +132,7 @@ export const streamSignalSchema = z
 
 export type StreamSignal = z.infer<typeof streamSignalSchema>;
 
-/** Why a stream ends; `resync` means CDC corrected or rebuilt its books and a catch-up brings the new generation. */
+/** Why a stream ends; `resync` means CDC corrected or rebuilt its sync counters and catchup returns the new generation. */
 export const streamErrorSchema = z
   .object({
     code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
@@ -172,7 +170,7 @@ const catchupOrganizationSchema = z.object({
     .openapi({ description: 'Counters by signal type: bump-only numbers a client compares with the ones it stored' }),
   /** One hint per embedded product whose changes the host's cache must patch. */
   propagation: z.array(catchupPropagationHintSchema).optional(),
-  spreadWindow: z.number().int().optional().openapi({
+  jitterWindow: z.number().int().optional().openapi({
     description:
       "The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once",
   }),
@@ -180,23 +178,23 @@ const catchupOrganizationSchema = z.object({
 
 export type CatchupOrganization = z.infer<typeof catchupOrganizationSchema>;
 
-/** `frontier` comes only with `ok`: the caller reads every row of the type in the organization without a condition. */
-const catchupLaneAnswerSchema = z.object({
+/** `frontier` is set only for `ok` lanes where the caller can read every row of this product type in the organization. */
+const catchupLaneResponseSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
   status: z.enum(['ok', 'opaque', 'forbidden']),
   frontier: z.number().int().optional().openapi({ description: 'Newest sequence value of the type in the organization' }),
 });
 
-/** Answers the client-declared lanes and gives each organization its signal counters and propagation hints. */
+/** Responds to client-declared lanes with each organization's signal counters and propagation hints. */
 export const streamCatchupResponseSchema = z.object({
   organizations: z.record(z.string(), catchupOrganizationSchema).openapi({
     description:
-      'Per organization: signal counters, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }',
+      'Per organization: signal counters, propagation hints, and jitter window ({ [organizationId]: { signals, propagation?, jitterWindow? } })',
   }),
-  lanes: z.array(catchupLaneAnswerSchema).openapi({ description: 'Per-lane answers for client-declared lanes (same order as the request)' }),
+  lanes: z.array(catchupLaneResponseSchema).openapi({ description: 'Per-lane responses for client-declared lanes (same order as the request)' }),
   generation: z.number().int().openapi({
-    description: 'Generation of the sync books. A client that holds another one refetches its synced data and takes the frontiers as baselines',
+    description: 'Sync counter generation. A client holding a different generation refetches synced data and resets cursors to the frontiers',
   }),
 });
 

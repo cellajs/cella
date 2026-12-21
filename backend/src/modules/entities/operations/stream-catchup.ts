@@ -6,7 +6,7 @@ import type { UserContext } from '#/core/context';
 import { findChannelCountersByKeys, findSyncGeneration } from '#/modules/entities/entities-queries';
 import { parseCounterCounts } from '#/modules/entities/helpers/parse-counter-counts';
 import { buildPropagationHints } from '#/modules/entities/operations/propagation-hints';
-import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manager';
+import { computeJitterWindow } from '#/modules/entities/stream/subscriber-manager';
 import { accessFrom } from '#/permissions/access';
 import { laneStatus } from '#/permissions/lane-status';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
@@ -34,7 +34,7 @@ export async function streamCatchupOp(ctx: UserContext, { lanes = [] }: z.infer<
   for (const organizationId of organizationIds) {
     organizations[organizationId] = {
       signals: counters.get(organizationId)?.signals ?? {},
-      spreadWindow: computeSpreadWindow(organizationId),
+      jitterWindow: computeJitterWindow(organizationId),
     };
   }
 

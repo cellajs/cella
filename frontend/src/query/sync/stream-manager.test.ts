@@ -121,7 +121,7 @@ const changeFrame = (organizationId: string): StreamChange => ({
   path: organizationId,
   rows: [],
   overflow: null,
-  spreadWindow: null,
+  jitterWindow: null,
   propagation: null,
 });
 

@@ -5,7 +5,7 @@ import { accessDecisions, type StreamSubscriber } from '#/modules/entities/helpe
 import type { Audience } from '#/modules/entities/stream/audiences';
 import { sendToSubscribers } from '#/modules/entities/stream/frames';
 import { isDeclaredSignal } from '#/modules/entities/stream/signal-registry';
-import { computeSpreadWindow, organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
+import { computeJitterWindow, organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamSignal } from '#/schemas';
 import { log } from '#/utils/logger';
 
@@ -41,7 +41,7 @@ export async function sendSignal(
   if (about.counter !== undefined) signal.counter = about.counter;
   if (about.requestId) signal.requestId = about.requestId;
   if (audience.kind === 'readers' && audience.row.entityType === 'organization' && audience.row.id) {
-    signal.spreadWindow = computeSpreadWindow(audience.row.id);
+    signal.jitterWindow = computeJitterWindow(audience.row.id);
   }
   await sendToSubscribers(subscribers, { event: 'signal', data: signal });
 }

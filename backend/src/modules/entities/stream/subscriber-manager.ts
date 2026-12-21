@@ -72,18 +72,18 @@ export function updateStreamMemberships(userId: string, removedIds: string[], ad
   }
 }
 
-/** ~20ms of client spread per online org subscriber: 10 users → near-instant, 1500 → the cap. */
-const spreadMsPerSubscriber = 20;
-/** A wider window would pile every moment past the client's background tier onto the tier's last moment. */
-const maxSpreadWindowMs = backgroundTierMs.max;
+/** ~20ms of client jitter per online org subscriber: 10 users -> near-instant, 1500 -> cap. */
+const jitterMsPerSubscriber = 20;
+/** Capped at the background tier maximum so delayed fetches never pile up at the tier boundary. */
+const maxJitterWindowMs = backgroundTierMs.max;
 
 /**
- * A spread window scaled by the organization's online audience and DB pool pressure; each client picks a moment in it.
- * It is identical for every subscriber: a change frame's body is serialized once for all of them.
+ * Computes a jitter window scaled by online org subscribers and DB pool pressure.
+ * Identical across subscribers so a change event's body serializes once for all of them.
  */
-export function computeSpreadWindow(organizationId: string): number {
+export function computeJitterWindow(organizationId: string): number {
   const audience = streamSubscriberManager.getByTopic(organizationTopic(organizationId)).length;
   if (audience <= 1) return 0;
   const pressure = Math.min(dbPoolPressure(), 2);
-  return Math.min(Math.round(audience * spreadMsPerSubscriber * (1 + pressure)), maxSpreadWindowMs);
+  return Math.min(Math.round(audience * jitterMsPerSubscriber * (1 + pressure)), maxJitterWindowMs);
 }

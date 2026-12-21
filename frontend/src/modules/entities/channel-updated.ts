@@ -27,10 +27,10 @@ function refresh(pending: PendingRefresh): void {
   pending.channelIds.clear();
 }
 
-/** An organization's own update reaches all its readers at once: each refreshes at its slot in `spreadWindow`. */
-export function handleChannelUpdated({ organizationId, subjectId, spreadWindow }: StreamSignal): void {
+/** An organization's own update reaches all its readers at once: each refreshes at its slot in `jitterWindow`. */
+export function handleChannelUpdated({ organizationId, subjectId, jitterWindow }: StreamSignal): void {
   if (!organizationId) return;
-  const windowMs = subjectId === organizationId ? (spreadWindow ?? 0) : 0;
+  const windowMs = subjectId === organizationId ? (jitterWindow ?? 0) : 0;
   const pending = windowMs > 0 ? atSlot : afterBurst;
   if (subjectId && subjectId !== organizationId) pending.channelIds.add(subjectId);
   else pending.organizationIds.add(organizationId);

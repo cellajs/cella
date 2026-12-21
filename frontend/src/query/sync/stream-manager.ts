@@ -236,7 +236,7 @@ class StreamManager {
     this.catchupFailureReported = true;
     this.store.getState().setStatus('error');
 
-    if (this.isPermanentError(error)) return this.endForRefusedSession('catchup refused');
+    if (this.isPermanentError(error)) return this.endForRejectedSession('catchup refused');
     this.scheduleReconnect();
   }
 
@@ -327,7 +327,7 @@ class StreamManager {
       }
       this.closeEventSource();
       this.store.getState().setStatus('error');
-      this.endForRefusedSession(`server error: ${payload.code}`);
+      this.endForRejectedSession(`server error: ${payload.code}`);
     });
 
     // A server `error` frame also reaches `onerror` after its listener ran, and a closed stream fails no more.
@@ -379,7 +379,7 @@ class StreamManager {
     this.eventSource = null;
   }
 
-  private endForRefusedSession(reason: string) {
+  private endForRejectedSession(reason: string) {
     this.sessionRefused = true;
     console.warn(`[${streamName}] Session refused, stream ended:`, reason);
   }

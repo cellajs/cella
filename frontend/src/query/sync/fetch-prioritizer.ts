@@ -17,7 +17,7 @@ import { sourceId } from '~/query/writes/stx';
 import { getRouter } from '~/routes/-router-instance';
 
 /** Spread window of a range that carries none from the server. */
-const defaultSpreadWindowMs = 15_000;
+const defaultJitterWindowMs = 15_000;
 /** Transient fetch errors retry with exponential backoff before falling back to invalidation. */
 const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
@@ -36,7 +36,7 @@ interface OwedRange extends LaneRange {
 interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'tenantId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
   /** The product path of the announced rows, organization first: the stream frame's `path`. */
   path: string;
-  spreadWindow?: number | null;
+  jitterWindow?: number | null;
   propagation?: StreamChange['propagation'];
 }
 
@@ -76,7 +76,7 @@ export function enqueueRange(input: EnqueueInput): void {
 
   const range = rangeOf(organizationId, productType, { afterSeq, untilSeq });
   const key = groupOf(range);
-  const dueAt = Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, input.spreadWindow ?? defaultSpreadWindowMs);
+  const dueAt = Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, input.jitterWindow ?? defaultJitterWindowMs);
   const entry: OwedRange = {
     ...range,
     tenantId,

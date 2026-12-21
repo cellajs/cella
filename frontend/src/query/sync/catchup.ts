@@ -39,8 +39,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   if (rebuilt || away) {
     console.debug(`[Catchup] ${rebuilt ? 'The books were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
     // Every client hears of a rebuild at once: each refetches at a random moment in the widest window the answer names.
-    const spreadWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.spreadWindow ?? 0));
-    startOver(rebuilt ? Math.random() * spreadWindowMs : 0);
+    const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
+    startOver(rebuilt ? Math.random() * jitterWindowMs : 0);
   }
   syncStore.setState({ generation, caughtUpAt: Date.now() });
   forgetOpaqueLanes();
@@ -85,7 +85,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
       afterSeq: cursor,
       untilSeq: frontier,
       hasCreates: false,
-      spreadWindow: organizations[organizationId]?.spreadWindow,
+      jitterWindow: organizations[organizationId]?.jitterWindow,
     });
 
     const gap = `gap=${frontier - cursor}`;

@@ -49,7 +49,7 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
 
 /** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its rows. */
 function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
-  const { productType, organizationId, tenantId, path, spreadWindow, propagation } = change;
+  const { productType, organizationId, tenantId, path, jitterWindow, propagation } = change;
   enqueueRange({
     productType,
     organizationId,
@@ -57,7 +57,7 @@ function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
     path,
     ...range,
     hasCreates: change.action === 'create',
-    spreadWindow,
+    jitterWindow,
     propagation,
   });
 }

@@ -526,9 +526,9 @@ export type StreamChange = {
     subjectIds: Array<string> | null;
   } | null;
   /**
-   * Server-suggested spread window (ms) for the lazy range fetch; scales with channel audience and load, and the client clamps it between its priority tier bounds
+   * Server-suggested jitter window (ms) for background range fetches; scales with channel audience and load, clamped by the client to its priority tier bounds
    */
-  spreadWindow: number | null;
+  jitterWindow: number | null;
   /**
    * Embedded-product propagation hint for cross-product cache invalidation
    */
@@ -562,17 +562,17 @@ export type StreamSignal = {
    */
   subjectId: string | null;
   /**
-   * A counted signal's counter on its organization after the change it is about, as catchup returns it; absent on any other signal, from CDC of an earlier release and on a change delivered again
+   * A durable signal's counter on its organization after the change it represents, matching catchup; absent on ephemeral signals, older CDC releases, and duplicate deliveries
    */
   counter?: number;
   /**
-   * The request whose write the signal is about, as its `X-Request-Id` response header named it; absent on a signal no request wrote
+   * The request that produced the signal, matching its `X-Request-Id` response header; absent on background or system writes
    */
   requestId?: string;
   /**
-   * Server-suggested spread window (ms) of a signal sent to every reader of an organization: each client acts on it at its own moment in the window. Absent on a signal to a narrower audience
+   * Server-suggested jitter window (ms) for organization-wide signals so clients stagger refreshes; absent on narrower audiences
    */
-  spreadWindow?: number;
+  jitterWindow?: number;
 };
 
 /**
@@ -5420,7 +5420,7 @@ export type CatchUpMyStreamResponses = {
    */
   200: {
     /**
-     * Per organization: signal counters, propagation hints and the spread window, { [organizationId]: { signals, propagation?, spreadWindow? } }
+     * Per organization: signal counters, propagation hints, and jitter window ({ [organizationId]: { signals, propagation?, jitterWindow? } })
      */
     organizations: {
       [key: string]: {
@@ -5455,11 +5455,11 @@ export type CatchUpMyStreamResponses = {
         /**
          * The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once
          */
-        spreadWindow?: number;
+        jitterWindow?: number;
       };
     };
     /**
-     * Per-lane answers for client-declared lanes (same order as the request)
+     * Per-lane responses for client-declared lanes (same order as the request)
      */
     lanes: Array<{
       organizationId: string;
@@ -5471,7 +5471,7 @@ export type CatchUpMyStreamResponses = {
       frontier?: number;
     }>;
     /**
-     * Generation of the sync books. A client that holds another one refetches its synced data and takes the frontiers as baselines
+     * Sync counter generation. A client holding a different generation refetches synced data and resets cursors to the frontiers
      */
     generation: number;
   };

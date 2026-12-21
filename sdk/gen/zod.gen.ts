@@ -379,7 +379,7 @@ export const zStreamChange = z.object({
       subjectIds: z.array(z.string()).nullable(),
     })
     .nullable(),
-  spreadWindow: z.int().nullable(),
+  jitterWindow: z.int().nullable(),
   propagation: z
     .object({
       embeddedProductType: z.enum(['attachment', 'bundle']),
@@ -398,7 +398,7 @@ export const zStreamSignal = z.object({
   subjectId: z.string().nullable(),
   counter: z.int().optional(),
   requestId: z.uuid().optional(),
-  spreadWindow: z.int().optional(),
+  jitterWindow: z.int().optional(),
 });
 
 /**
@@ -2115,7 +2115,7 @@ export const zCatchUpMyStreamResponse = z.object({
           }),
         )
         .optional(),
-      spreadWindow: z.int().optional(),
+      jitterWindow: z.int().optional(),
     }),
   ),
   lanes: z.array(
