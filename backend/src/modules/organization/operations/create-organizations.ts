@@ -2,59 +2,55 @@
 
 import type { z } from '@hono/zod-openapi';
 import { appConfig, hierarchy } from 'shared';
-import type { ActorContext, UserContext } from '#/core/context';
+import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { tenantWrite } from '#/db/tenant-transaction';
-import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { sendSecurityInboxEmail } from '#/modules/auth/core';
 import { toCreatedChannelResponses } from '#/modules/entities/operations/to-channel-response';
-import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
-import { organizationMemberContext } from '#/modules/organization/operations/member-context';
-import { findOrganizationByTenant, insertOrganization } from '#/modules/organization/organization-queries';
 import type { organizationCreateBodySchema } from '#/modules/organization/organization-schema';
+import { createTenant } from '#/modules/tenants/operations/create-tenant';
+import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';
+import { countTenantsCreatedBy, lockTenantCreation } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
- * Creates the tenant's one organization with its creator as admin.
- * @throws 403 `restrict_by_app` when the tenant holds its organization.
- * @throws 409 `resource_already_exists` when another create of the tenant commits first.
+ * Creates an organization in a `live` tenant of its own with its creator as admin, all in one tenant transaction.
+ * @throws AppError 403 `restrict_by_app` when a non-admin reaches `selfServiceTenantsPerUser`.
  */
-export async function createOrganizationsOp(ctx: UserContext & ActorContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
-  const { user, tenant, tenantId } = ctx.var;
+export async function createOrganizationsOp(ctx: UserContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
+  const { user, isSystemAdmin } = ctx.var;
 
-  // The unique index on `organizations.tenant_id` backs this check against a concurrent create, which it answers with a 409.
-  if (await findOrganizationByTenant(ctx, { tenantId })) throw new AppError(403, 'restrict_by_app', 'warn', { entityType: 'organization' });
-
-  const creatorRole = hierarchy.getMostPrivilegedRole('organization');
-
-  // One transaction with the creator's membership: an organization without an admin would take the tenant's one organization.
-  // A tenant transaction, since an `organization.created` handler may write product rows.
-  const { organization, membership } = await tenantWrite(ctx, async (txCtx) => {
-    const organization = await insertOrganization(txCtx, {
+  const { tenant, organization, membership } = await createTenant({
+    tenant: { kind: 'live', restrictions: kindRestrictionsPatch('live') },
+    organization: {
       name: item.name,
       shortName: item.name,
       slug: item.slug,
-      tenantId,
       languageCodes: [appConfig.defaultLanguageCode],
       welcomeText: defaultWelcomeText,
       defaultLanguageCode: appConfig.defaultLanguageCode,
-      createdBy: user.id,
       // A draft holds its invitations until it is published
       ...(item.draft && hierarchy.canDraft('organization') && { publishedAt: null }),
-    });
-    const [membership] = await insertMemberships(txCtx, {
-      items: [{ userId: user.id, createdBy: user.id, role: creatorRole, entity: organization }],
-    });
-    const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
-    await dispatchMutation(memberCtx, 'organization.created', { after: [organization] });
-    return { organization, membership };
+    },
+    resolveCreator: async (txCtx) => {
+      await lockTenantCreation(txCtx, { createdBy: user.id });
+      const quota = appConfig.selfServiceTenantsPerUser;
+      if (!isSystemAdmin && (await countTenantsCreatedBy(txCtx, { createdBy: user.id })) >= quota) {
+        throw new AppError(403, 'restrict_by_app', 'warn', { meta: { resource: 'tenant', quota } });
+      }
+      return user;
+    },
   });
+  const tenantId = tenant.id;
 
-  log.info('Organization created', { organizationId: organization.id });
+  log.info('Organization created', { tenantId, organizationId: organization.id });
+  // Throttle operator emails per creator because any signed-in user can create tenants.
+  if (appConfig.tenantKinds[tenant.kind].operatorEmails) await sendSecurityInboxEmail('tenant-created', { tenantId, userEmail: user.email }, user.id);
   invalidateCache.user(user.id);
 
-  const results = await toCreatedChannelResponses(ctx, 'organization', [withOrganizationDefaults(organization)], [membership]);
+  const createdCtx = { var: { ...ctx.var, tenantId, tenant } };
+  const results = await toCreatedChannelResponses(createdCtx, 'organization', [withOrganizationDefaults(organization)], [membership]);
   return { results, refusedIds: [], refusalReasons: {} };
 }

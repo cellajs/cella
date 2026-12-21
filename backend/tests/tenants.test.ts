@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { batchCreateOrganizations, createTenant, listTenants, updateTenant } from 'sdk';
+import { type BatchCreateOrganizationsData, batchCreateOrganizations, listTenants, updateTenant } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -20,6 +20,9 @@ import { clearDatabase } from './test-utils';
 
 // Each test signs in a system admin of its own; a system admin left behind shows up in the next file's user lists.
 afterEach(async () => await clearDatabase());
+
+/** A create body of one organization with a slug of its own. */
+const newOrganization = (): BatchCreateOrganizationsData['body'] => [{ id: `temp-${generateId()}`, name: 'New', slug: `new-${nanoid(8)}` }];
 
 /** A tenant response merges stored restrictions with the defaults: one stale row cannot fail a whole list. */
 describe('tenant responses with stored restrictions that lack a field', async () => {
@@ -87,18 +90,6 @@ describe('tenant responses with the organization the tenant holds', async () => 
     expect(dataOf(updated).organization).toEqual(expected);
     expect(dataOf(listed).results.map((tenant) => tenant.organization)).toEqual([expected]);
   });
-
-  it('answers a self-created tenant without an organization', async () => {
-    const headers = await adminHeaders();
-
-    const created = dataOf(await call(createTenant, { headers }));
-    // A retry reuses the orphan tenant.
-    const retried = dataOf(await call(createTenant, { headers }));
-
-    expect(created.organization).toBeNull();
-    expect(retried.id).toBe(created.id);
-    expect(retried.organization).toBeNull();
-  });
 });
 
 /** A new tenant follows the running config, not the column default `pnpm generate` froze into a migration. */
@@ -110,10 +101,11 @@ describe('restrictions of a new tenant', async () => {
     async (allowUnregisteredClients) => {
       const { quotas } = appConfig.defaultRestrictions;
       onTestFinished(overrideConfig(appConfig.defaultRestrictions, { allowUnregisteredClients, quotas: { ...quotas, serviceAccount: 7 } }));
-      const user = await createTestUser(`new-tenant-${nanoid(8)}@test.com`);
-      const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
+      const admin = await createSystemAdminUser(`new-tenant-${nanoid(8)}@test.com`);
+      const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
 
-      const { restrictions } = dataOf(await call(createTenant, { headers }));
+      const [{ tenantId }] = dataOf(await call(batchCreateOrganizations, { body: newOrganization(), headers })).results;
+      const [{ restrictions }] = dataOf(await call(listTenants, { query: { q: tenantId }, headers })).results;
       expect(restrictions.allowUnregisteredClients).toBe(allowUnregisteredClients);
       expect(restrictions.quotas.serviceAccount).toBe(7);
     },
@@ -149,29 +141,19 @@ describe('restrictions of a new tenant', async () => {
 describe('self-service tenants per user', async () => {
   const call = await createAppClient();
 
-  it('must not let one user create more tenants than the cap via createTenant then batchCreateOrganizations', async () => {
+  it('must not let one user create more tenants than the cap, also in a parallel burst', async () => {
     const cap = 2;
     onTestFinished(overrideConfig(appConfig, { selfServiceTenantsPerUser: cap }));
     const user = await createTestUser(`tenant-cap-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
-    const createdByUser = () => db.select({ id: tenantsTable.id }).from(tenantsTable).where(eq(tenantsTable.createdBy, user.id));
-    const createOrganization = async (tenantId: string) => {
-      const organization = { id: `temp-${generateId()}`, name: 'Capped', slug: `capped-${nanoid(8)}` };
-      expect((await call(batchCreateOrganizations, { path: { tenantId }, body: [organization], headers })).response.status).toBe(201);
-    };
+    const create = () => call(batchCreateOrganizations, { body: newOrganization(), headers });
 
-    // A parallel burst takes the count one request at a time: the first creates a tenant, the rest reuse it.
-    const burst = await Promise.all(Array.from({ length: 5 }, () => call(createTenant, { headers })));
-    expect(burst.map(({ response }) => response.status)).toEqual([201, 201, 201, 201, 201]);
-    expect(new Set(burst.map((created) => dataOf(created).id)).size).toBe(1);
-    await createOrganization(dataOf(burst[0]).id);
+    // A parallel burst takes the count one request at a time: the creates past the cap are refused.
+    const burst = await Promise.all(Array.from({ length: 5 }, create));
+    expect(burst.map(({ response }) => response.status).sort()).toEqual([201, 201, 403, 403, 403]);
 
-    const second = await call(createTenant, { headers });
-    expect(second.response.status).toBe(201);
-    await createOrganization(dataOf(second).id);
-
-    await expectRefusal(await call(createTenant, { headers }), 403, 'restrict_by_app');
-    expect(await createdByUser()).toHaveLength(cap);
+    await expectRefusal(await create(), 403, 'restrict_by_app');
+    expect(await db.select({ id: tenantsTable.id }).from(tenantsTable).where(eq(tenantsTable.createdBy, user.id))).toHaveLength(cap);
   });
 });
 

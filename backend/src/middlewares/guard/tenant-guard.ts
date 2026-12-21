@@ -5,26 +5,17 @@ import { xMiddleware } from '#/core/x-middleware';
 import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
 import { routeTarget } from '#/middlewares/guard/route-target';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
-
-/** An unbound foothold: the creator's, until the first organization makes them its admin. */
-const holdsUnboundFoothold = async (ctx: DbContext, actor: Actor, tenant: TenantModel): Promise<boolean> => {
-  if (actor.kind === 'service_account') return false;
-  // An embedded session acts only in its connection's tenant, which has an organization.
-  if (tenant.createdBy !== actor.id || actor.authMethod === 'lti') return false;
-  return !(await findOrganizationByTenant(ctx, { tenantId: tenant.id }));
-};
 
 /** A membership this sign-in is not admitted with; an embedded session learns of no tenant but its connection's. */
 const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, tenant: TenantModel): Promise<boolean> =>
   actor.kind === 'user' && actor.authMethod !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
 
 /**
- * Resolves the URL's tenant for an actor with an admitted binding or unbound foothold, or rejects with 403.
- * Missing tenants return the same 403; sign-in method hints are returned only to actors with a foothold or membership.
+ * Resolves the URL's tenant for an actor with an admitted binding, or rejects with 403.
+ * Missing tenants return the same 403; sign-in method hints are returned only to actors with a membership.
  */
 export const tenantGuard = xMiddleware(
   {
@@ -34,7 +25,7 @@ export const tenantGuard = xMiddleware(
     requires: ['actor'],
     provides: ['tenant'],
     name: 'Tenant',
-    description: "Requires membership in this tenant. The tenant's creator also passes until it has an organization.",
+    description: 'Requires membership in this tenant.',
   },
   async (ctx, next) => {
     const { tenantId } = routeTarget(ctx);
@@ -51,9 +42,8 @@ export const tenantGuard = xMiddleware(
     const bound = actor.bindings.length > 0 && (actor.kind === 'service_account' || actor.bindings.some((binding) => binding.tenantId === tenantId));
     if (!bound) {
       const refusal = await admissionRefusal(ctx, tenant, actor.kind === 'user' ? actor : undefined);
-      const hasFoothold = await holdsUnboundFoothold(ctx, actor, tenant);
-      if (refusal?.connectionId && (hasFoothold || (await holdsRefusedMembership(ctx, actor, tenant)))) throw tenantRefusalError(refusal);
-      if (refusal || !hasFoothold) throw tenantRefusalError();
+      if (refusal?.connectionId && (await holdsRefusedMembership(ctx, actor, tenant))) throw tenantRefusalError(refusal);
+      throw tenantRefusalError();
     }
 
     ctx.set('tenantId', tenantId);

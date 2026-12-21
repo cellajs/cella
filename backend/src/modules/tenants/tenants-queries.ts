@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { TenantKind } from 'shared';
 import type { DbContext } from '#/core/context';
@@ -122,12 +122,6 @@ export const findStoredRestrictions = async (ctx: DbContext, { id }: { id: strin
 interface TenantCreatorOpts {
   createdBy: string;
 }
-
-/** A tenant the user created that holds no organization yet, in its response shape; undefined when none does. */
-export const findOrphanTenant = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
-  const tenantsWithOrg = ctx.var.db.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable);
-  return findTenant(ctx, { where: and(eq(tenantsTable.createdBy, createdBy), notInArray(tenantsTable.id, tenantsWithOrg)) });
-};
 
 /** The demo tenant the user is a member of, also one they did not create: an app may seat guests in a demo. */
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {

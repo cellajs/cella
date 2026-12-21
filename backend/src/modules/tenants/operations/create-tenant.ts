@@ -1,22 +1,42 @@
 // review:unreviewed
 
-import { appConfig } from 'shared';
-import type { DbContext } from '#/core/context';
-import { sendSecurityInboxEmail } from '#/modules/auth/core';
-import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';
-import type { TenantModel } from '#/modules/tenants/tenants-db';
+import { hierarchy } from 'shared';
+import { nanoidTenant } from 'shared/utils/nanoid';
+import type { TenantDbContext } from '#/core/context';
+import { tenantWriteById } from '#/db/tenant-transaction';
+import { dispatchMutation } from '#/lib/mutation-bus';
+import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
+import { organizationMemberContext } from '#/modules/organization/operations/member-context';
+import type { InsertOrganizationModel } from '#/modules/organization/organization-db';
+import { insertOrganization } from '#/modules/organization/organization-queries';
+import type { InsertTenantModel } from '#/modules/tenants/tenants-db';
 import { insertTenant } from '#/modules/tenants/tenants-queries';
-import { log } from '#/utils/logger';
+import type { UserModel } from '#/modules/user/user-db';
 
-/** Creates a self-serve `live` tenant. */
-export async function createTenant(ctx: DbContext, { createdBy, userEmail }: { createdBy: string; userEmail: string }): Promise<TenantModel> {
-  const tenant = await insertTenant(ctx, { values: { createdBy, kind: 'live', restrictions: kindRestrictionsPatch('live') } });
+interface CreateTenantOpts {
+  tenant: Omit<InsertTenantModel, 'id' | 'createdBy'>;
+  organization: Omit<InsertOrganizationModel, 'tenantId' | 'createdBy'>;
+  /** Runs first in the transaction: serializes and caps the creation, then returns the creator. */
+  resolveCreator: (txCtx: TenantDbContext) => Promise<UserModel>;
+}
 
-  log.info('Tenant created', { tenantId: tenant.id, createdBy });
+/**
+ * Creates a tenant with its one organization and the creator as that organization's admin in one tenant transaction.
+ * `organization.created` handlers run inside it: a throw, a handler's included, leaves no tenant behind.
+ */
+export async function createTenant({ tenant: tenantValues, organization: organizationValues, resolveCreator }: CreateTenantOpts) {
+  const tenantId = nanoidTenant();
 
-  // Throttle operator emails per creator because any signed-in user can create tenants.
-  if (appConfig.tenantKinds[tenant.kind].operatorEmails)
-    await sendSecurityInboxEmail('tenant-created', { tenantId: tenant.id, userEmail }, createdBy);
+  return tenantWriteById(tenantId, async (tx) => {
+    const txCtx = { var: { db: tx, tenantId } };
+    const user = await resolveCreator(txCtx);
+    const tenant = await insertTenant(txCtx, { values: { ...tenantValues, id: tenantId, createdBy: user.id } });
+    const organization = await insertOrganization(txCtx, { ...organizationValues, tenantId, createdBy: user.id });
+    const role = hierarchy.getMostPrivilegedRole('organization');
+    const [membership] = await insertMemberships(txCtx, { items: [{ userId: user.id, createdBy: user.id, role, entity: organization }] });
 
-  return tenant;
+    const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
+    await dispatchMutation(memberCtx, 'organization.created', { after: [organization] });
+    return { user, tenant, organization, membership };
+  });
 }

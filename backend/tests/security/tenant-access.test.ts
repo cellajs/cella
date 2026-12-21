@@ -13,7 +13,7 @@ import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRefusal, membersOf, refusalOf } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
@@ -42,13 +42,6 @@ describe('Tenant access', async () => {
   const setStatus = async (tenantId: string, status: 'active' | 'suspended') => {
     await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenantId));
     clearTenantCache();
-  };
-
-  /** A tenant created by `createdBy`, who is no member of it or its organization. */
-  const createdTenant = async (createdBy: string, withOrganization: boolean) => {
-    const [tenant] = await db.insert(tenantsTable).values({ createdBy }).returning();
-    if (withOrganization) await db.insert(organizationsTable).values({ ...mockOrganization(), tenantId: tenant.id });
-    return tenant;
   };
 
   afterAll(async () => await clearSecurityTestData());
@@ -83,54 +76,39 @@ describe('Tenant access', async () => {
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
 
-  it("must not keep the creator's access to a tenant after it has its organization via tenantGuard", async () => {
+  it("refuses a tenant's creator without a membership via tenantGuard", async () => {
     const creator = await createTestUser('tenant-access-creator@security-test.com');
     const sessionCookie = await createTestSession(creator);
-    // The creator left the organization, or never joined it: the foothold must not outlive the bootstrap.
-    const tenant = await createdTenant(creator.id, true);
+    // The creator left the organization: creating the tenant grants nothing beyond the membership.
+    const [tenant] = await db.insert(tenantsTable).values({ createdBy: creator.id }).returning();
+    await db.insert(organizationsTable).values({ ...mockOrganization(), tenantId: tenant.id });
 
     const { status, error } = await checkSlug(tenant.id, sessionCookie);
     await expectRefusal({ status, body: error }, 403, 'forbidden');
   });
 
-  it('admits the creator to bootstrap a tenant that has no organization yet (positive control)', async () => {
-    const creator = await createTestUser('tenant-access-founder@security-test.com');
-    const sessionCookie = await createTestSession(creator);
-    const tenant = await createdTenant(creator.id, false);
-
-    expect(await checkSlug(tenant.id, sessionCookie)).toMatchObject({ status: 200, available: true });
-    const { response } = await call(batchCreateOrganizations, {
-      path: { tenantId: tenant.id },
-      body: [{ id: `temp-${generateId()}`, name: 'Founded', slug: 'tenant-access-founded' }],
-      headers: { ...defaultHeaders, Cookie: sessionCookie },
-    });
-    expect(response.status).toBe(201);
-  });
-
-  // The template's only channel type is the organization: Globex is a tenant without an organization yet.
+  // The template's only channel type is the organization: each create makes a tenant of its own.
   it("must not tell another tenant's channel slug via ~check-slug or a create", async () => {
     const acme = await createTestOrganization();
     const founder = await createTestUser('tenant-access-slug-prober@security-test.com');
-    const sessionCookie = await createTestSession(founder);
-    const globex = await createdTenant(founder.id, false);
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(founder) };
+    const create = (slug: string) => call(batchCreateOrganizations, { body: [{ id: `temp-${generateId()}`, name: 'Globex', slug }], headers });
 
-    expect(await checkSlug(globex.id, sessionCookie, acme.slug)).toMatchObject({ status: 200, available: true });
-    const { response, data } = await call(batchCreateOrganizations, {
-      path: { tenantId: globex.id },
-      body: [{ id: `temp-${generateId()}`, name: 'Globex', slug: acme.slug }],
-      headers: { ...defaultHeaders, Cookie: sessionCookie },
-    });
-    expect(response.status).toBe(201);
-    expect(data).toMatchObject({ results: [{ slug: acme.slug, tenantId: globex.id }], refusedIds: [] });
+    const [globex] = dataOf(await create('tenant-access-globex')).results;
+    expect(await checkSlug(globex.tenantId, headers.Cookie, acme.slug)).toMatchObject({ status: 200, available: true });
+    const created = await create(acme.slug);
+    expect(created.response.status).toBe(201);
+    const { results, refusedIds } = dataOf(created);
+    expect(refusedIds).toEqual([]);
+    expect(results[0].slug).toBe(acme.slug);
+    expect(results[0].tenantId).not.toBe(acme.tenantId);
   });
 
-  it("must not leave the tenant's one organization without its creator when the create fails halfway", async () => {
+  it('must not leave a tenant or an organization behind when the create fails halfway', async () => {
     const creator = await createTestUser('tenant-access-interrupted@security-test.com');
     const sessionCookie = await createTestSession(creator);
-    const tenant = await createdTenant(creator.id, false);
     const create = () =>
       call(batchCreateOrganizations, {
-        path: { tenantId: tenant.id },
         body: [{ id: `temp-${generateId()}`, name: 'Interrupted', slug: 'tenant-access-interrupted' }],
         headers: { ...defaultHeaders, Cookie: sessionCookie },
       });
@@ -153,7 +131,10 @@ describe('Tenant access', async () => {
       );
     }
 
-    expect(await db.select().from(organizationsTable).where(eq(organizationsTable.tenantId, tenant.id))).toEqual([]);
+    // A retry after the failure creates one tenant: the failed create left none to pile up.
+    expect(await db.select().from(tenantsTable).where(eq(tenantsTable.createdBy, creator.id))).toEqual([]);
+    expect(await db.select().from(organizationsTable).where(eq(organizationsTable.createdBy, creator.id))).toEqual([]);
     expect((await create()).response.status).toBe(201);
+    expect(await db.select().from(tenantsTable).where(eq(tenantsTable.createdBy, creator.id))).toHaveLength(1);
   });
 });

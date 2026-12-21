@@ -1,66 +1,24 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { appConfig, hierarchy } from 'shared';
+import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import { nanoid, nanoidTenant } from 'shared/utils/nanoid';
+import { nanoid } from 'shared/utils/nanoid';
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { tenantWriteById } from '#/db/tenant-transaction';
-import { dispatchMutation } from '#/lib/mutation-bus';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { findSession, insertAnonymousUser, startAnonymousSession } from '#/modules/auth/core';
-import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
-import { organizationMemberContext } from '#/modules/organization/operations/member-context';
-import { insertOrganization } from '#/modules/organization/organization-queries';
+import { createTenant } from '#/modules/tenants/operations/create-tenant';
 import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
-import { countTenantsCreatedSince, findDemoTenant, findTenant, insertTenant, lockDemoCreation } from '#/modules/tenants/tenants-queries';
+import { countTenantsCreatedSince, findDemoTenant, findTenant, lockDemoCreation } from '#/modules/tenants/tenants-queries';
 import { isoDateAgo, isoDateIn } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 const dbCtx = { var: { db: baseDb } };
-
-/**
- * Builds a demo in one serialized tenant transaction, rolling back on any error including `organization.created` handlers.
- * @throws AppError 503 `demo_unavailable` when the daily demo cap is reached.
- */
-async function buildDemo() {
-  const tenantId = nanoidTenant();
-  const userId = generateId();
-  const handle = nanoid(10);
-  const name = `${appConfig.name} demo`;
-  const expiresAt = isoDateIn(new TimeSpan(appConfig.retention.demoTenantDays, 'd'));
-
-  return tenantWriteById(tenantId, async (tx) => {
-    const txCtx = { var: { db: tx } };
-    await lockDemoCreation(txCtx);
-    const takenToday = await countTenantsCreatedSince(txCtx, { kind: 'demo', since: isoDateAgo(new TimeSpan(1, 'd')) });
-    if (takenToday >= appConfig.demo.perDay) throw new AppError(503, 'demo_unavailable', 'warn', { meta: { reason: 'daily_cap' } });
-
-    const user = await insertAnonymousUser(txCtx, { id: userId, name: 'Guest', slug: `demo-${handle}` });
-    const tenant = await insertTenant(txCtx, {
-      values: { id: tenantId, kind: 'demo', createdBy: userId, expiresAt, restrictions: kindRestrictionsPatch('demo') },
-    });
-    const organization = await insertOrganization(txCtx, {
-      name,
-      shortName: 'Demo',
-      slug: `demo-${handle}`,
-      tenantId,
-      welcomeText: defaultWelcomeText,
-      createdBy: userId,
-    });
-    const role = hierarchy.getMostPrivilegedRole('organization');
-    await insertMemberships(txCtx, { items: [{ userId, createdBy: userId, role, entity: organization }] });
-
-    const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
-    await dispatchMutation(memberCtx, 'organization.created', { after: [organization] });
-    return { user, tenant, organization, expiresAt };
-  });
-}
 
 /**
  * Signs the browser into its active demo or creates a new one with an anonymous session that expires with the tenant.
@@ -75,7 +33,18 @@ export async function createDemoOp(ctx: RequestContext) {
     // The demo this session held is over: a new one replaces it, session and all
   }
 
-  const { user, tenant, expiresAt } = await buildDemo();
+  const handle = nanoid(10);
+  const expiresAt = isoDateIn(new TimeSpan(appConfig.retention.demoTenantDays, 'd'));
+  const { user, tenant } = await createTenant({
+    tenant: { kind: 'demo', expiresAt, restrictions: kindRestrictionsPatch('demo') },
+    organization: { name: `${appConfig.name} demo`, shortName: 'Demo', slug: `demo-${handle}`, welcomeText: defaultWelcomeText },
+    resolveCreator: async (txCtx) => {
+      await lockDemoCreation(txCtx);
+      const takenToday = await countTenantsCreatedSince(txCtx, { kind: 'demo', since: isoDateAgo(new TimeSpan(1, 'd')) });
+      if (takenToday >= appConfig.demo.perDay) throw new AppError(503, 'demo_unavailable', 'warn', { meta: { reason: 'daily_cap' } });
+      return insertAnonymousUser(txCtx, { id: generateId(), name: 'Guest', slug: `demo-${handle}` });
+    },
+  });
   await startAnonymousSession(ctx, user, { expiresAt });
   log.info('Demo created', { tenantId: tenant.id });
 

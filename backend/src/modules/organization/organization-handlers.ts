@@ -13,8 +13,6 @@ import { readListPage } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(organizationRoutes.batchCreateOrganizations, async (ctx) => ctx.json(await createOrganizationsOp(ctx, ctx.req.valid('json')), 201));
-
 app.openapi(organizationRoutes.getOrganization, async (ctx) => {
   const { slug: bySlug, include } = ctx.req.valid('query');
   return ctx.json(await getOrganizationOp(ctx, ctx.req.valid('param').organizationId, { bySlug, include }), 200);
@@ -35,12 +33,16 @@ app.openapi(organizationRoutes.batchDeleteOrganizations, async (ctx) => {
 
 export const organizationHandlers = app;
 
-const listApp = new OpenAPIHono<Env>();
+const wildcardApp = new OpenAPIHono<Env>();
 
-listApp.openapi(organizationRoutes.listOrganizations, async (ctx) => {
+wildcardApp.openapi(organizationRoutes.batchCreateOrganizations, async (ctx) =>
+  ctx.json(await createOrganizationsOp(ctx, ctx.req.valid('json')), 201),
+);
+
+wildcardApp.openapi(organizationRoutes.listOrganizations, async (ctx) => {
   const query = ctx.req.valid('query');
   return ctx.json(await readListPage(ctx, query, (page) => getOrganizationsOp(ctx, query, page)), 200);
 });
 
-/** The list across tenants, mounted at the `-` wildcard tenant. */
-export const organizationListHandlers = listApp;
+/** Mounted at the `-` wildcard tenant: the list across tenants, and the create, which mints its own tenant. */
+export const organizationWildcardHandlers = wildcardApp;

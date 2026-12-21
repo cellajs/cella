@@ -1,15 +1,13 @@
 // review:unreviewed
 
-import { listSubmissions, listTenants } from 'sdk';
+import { batchCreateOrganizations, listSubmissions, listTenants } from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { baseDb as db } from '#/db/db';
 import { activityBus } from '#/lib/activity-bus';
-import { createTenant } from '#/modules/tenants/operations/create-tenant';
 import { defaultHeaders, signUpUser } from '../fixtures';
 import { createTestSession, createTestUser, emailsTo, endRateLimitWindows } from '../helpers';
-import { createAppClient } from '../test-client';
+import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase } from '../test-utils';
 
 // Other files in the worker refuse non-admins too, and each refusal counts toward the hourly ceiling.
@@ -66,14 +64,16 @@ describe('security inbox emails', async () => {
 
   it('reports a new tenant', async () => {
     const user = await createTestUser(signUpUser.email);
-    const tenant = await createTenant({ var: { db } }, { createdBy: user.id, userEmail: user.email });
+    const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
+    const organization = { id: `temp-${generateId()}`, name: 'Reported', slug: 'reported' };
+    const [{ tenantId }] = dataOf(await call(batchCreateOrganizations, { body: [organization], headers })).results;
 
     expect(inboxEmails()).toEqual([
       {
         name: 'Security',
         type: 'tenant-created',
         lng: appConfig.defaultLanguageCode,
-        details: { tenantId: tenant.id, userEmail: user.email },
+        details: { tenantId, userEmail: user.email },
       },
     ]);
   });
