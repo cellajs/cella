@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { EntityType } from 'shared';
 import type { TenantOrgIdsContext } from '#/core/context';
@@ -29,5 +29,5 @@ export const requestOrganizationWhere = (
   entityType?: EntityType,
 ): SQL => {
   const { tenantId, organizationId } = requestOrganization(ctx, entityType);
-  return and(eq(table.tenantId, tenantId), eq(table.organizationId, organizationId)) as SQL;
+  return and(eq(table.tenantId, tenantId), eq(table.organizationId, organizationId)) ?? sql`false`;
 };

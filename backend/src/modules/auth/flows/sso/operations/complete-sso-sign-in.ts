@@ -19,7 +19,7 @@ import type { EmailProof } from '#/modules/user/emails-db';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { findIdentityBySubject } from '#/modules/user/identities-queries';
 import { addProvenEmail } from '#/modules/user/operations/email-proof';
-import { findUserById } from '#/modules/user/user-queries';
+import { requireUser } from '#/modules/user/operations/require-user';
 import { isoDateAgo } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -99,8 +99,7 @@ const assertedMfaAt = (federation: Federation, { acr, auth_time: authTime }: Sso
 };
 
 const signInSsoIdentity = async (identity: IdentityModel, { federation, connection, profile, provenEmail, snapshot }: SsoSignInFacts) => {
-  const user = await findUserById(dbCtx, { id: identity.userId });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
+  const user = await requireUser(dbCtx, identity.userId);
 
   await touchSsoIdentity(identity, { profile, snapshot, connection });
   if (provenEmail) await proveAssertedAddress(user.id, provenEmail, federation.key);

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { type AnyColumn, and, count, eq, getTableName, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   appConfig,
@@ -222,23 +222,19 @@ interface FindRangeIdsOpts {
  */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
-  const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
-
-  // pg returns an int8 `seq` as text and a timestamptz as a Date.
-  const result = await ctx.var.db.execute<{ id: string; deletedAt: Date | null; seq: string }>(sql`
-    SELECT id, ${deletedAtSelect} AS "deletedAt", seq
-    FROM ${table}
-    WHERE seq > ${afterSeq} AND ${readWhere}
-    LIMIT ${limit}
-  `);
+  const rows = await ctx.var.db
+    .select({ id: table.id, deletedAt: table.deletedAt, seq: table.seq })
+    .from(table)
+    .where(and(gt(table.seq, afterSeq), readWhere))
+    .limit(limit);
 
   const updatedIds: string[] = [];
   const deletedIds: string[] = [];
   let untilSeq: number | null = null;
 
-  for (const row of result.rows) {
+  for (const row of rows) {
     (row.deletedAt ? deletedIds : updatedIds).push(row.id);
-    untilSeq = Math.max(untilSeq ?? 0, Number(row.seq));
+    untilSeq = Math.max(untilSeq ?? 0, row.seq);
   }
 
   return { updatedIds, deletedIds, untilSeq };

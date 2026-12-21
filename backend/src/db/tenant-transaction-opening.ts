@@ -28,7 +28,8 @@ export function tenantTransactionOpening({ tenantId, includeDeleted }: TenantSes
   return (
     `BEGIN${readOnly ? ' READ ONLY' : ''}; ` +
     `SELECT set_config('app.tenant_id', ${escapeLiteral(tenantId)}, true), ` +
-    `set_config('app.include_deleted', '${includeDeleted}', true)` +
+    // One of two literals: the text never carries a value a caller passed.
+    `set_config('app.include_deleted', ${includeDeleted === true ? "'true'" : "'false'"}, true)` +
     (provenance ? `, ${writeProvenanceEmit(provenance)}` : '')
   );
 }

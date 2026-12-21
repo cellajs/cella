@@ -306,22 +306,37 @@ export const findOrphanedAnonymousUserIds = async (ctx: DbContext, { ids }: User
  * Accounts with no membership, no invitation and no system role whose holder was last seen before `seenBefore`: the
  * last of the actor's last request, its last sign-in and the account's creation.
  */
+const inactiveAccountWhere = ({ var: { db } }: DbContext, seenBefore: string) =>
+  and(
+    lt(sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`, seenBefore),
+    hasNoMembership,
+    notExists(db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.userId, usersTable.id))),
+    notExists(db.select({ id: systemRolesTable.id }).from(systemRolesTable).where(eq(systemRolesTable.userId, usersTable.id))),
+  );
+
+/** Up to `limit` inactive accounts (`inactiveAccountWhere`), read without a lock. */
 export const findInactiveAccountIds = async (ctx: DbContext, { seenBefore, limit }: { seenBefore: string; limit: number }): Promise<string[]> => {
-  const { db } = ctx.var;
-  const lastSeen = sql`greatest(${actorsTable.lastSeenAt}, ${actorsTable.lastSignInAt}, ${usersTable.createdAt})`;
+  const rows = await ctx.var.db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .innerJoin(actorsTable, userActorJoin)
+    .where(inactiveAccountWhere(ctx, seenBefore))
+    .limit(limit);
+  return rows.map(({ id }) => id);
+};
+
+/**
+ * Locks the user rows of `ids` until the transaction ends, then returns those still inactive.
+ * An account that signed in or joined since the unlocked read is left out; a sign-in or a join after the lock waits for the delete.
+ */
+export const lockInactiveAccountIds = async (txCtx: DbContext, { seenBefore, ids }: { seenBefore: string; ids: string[] }): Promise<string[]> => {
+  const { db } = txCtx.var;
+  await db.select({ id: usersTable.id }).from(usersTable).where(inArray(usersTable.id, ids)).orderBy(usersTable.id).for('update');
   const rows = await db
     .select({ id: usersTable.id })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
-    .where(
-      and(
-        lt(lastSeen, seenBefore),
-        hasNoMembership,
-        notExists(db.select({ id: invitationsTable.id }).from(invitationsTable).where(eq(invitationsTable.userId, usersTable.id))),
-        notExists(db.select({ id: systemRolesTable.id }).from(systemRolesTable).where(eq(systemRolesTable.userId, usersTable.id))),
-      ),
-    )
-    .limit(limit);
+    .where(and(inArray(usersTable.id, ids), inactiveAccountWhere(txCtx, seenBefore)));
   return rows.map(({ id }) => id);
 };
 
@@ -333,19 +348,21 @@ export const deleteUsersByIds = async (ctx: DbContext, { ids }: UserIdsOpts) => 
 interface UpdateUserOpts {
   id: string;
   values: Partial<Omit<InsertUserModel, 'userFlags'>> & { userFlags?: MergePatch<UserFlags> };
+  /** The state the write expects: a user outside it is left as it is. */
+  where?: SQL;
 }
 
 /**
  * Writes `values` to one user; `userFlags` is an RFC 7396 merge patch, applied by `||` because flags are flat booleans.
- * @returns The updated row, undefined when no user has `id`.
+ * @returns The updated row, undefined when no user has `id` or the user is outside `where`.
  */
-export const updateUser = async (ctx: DbContext, { id, values }: UpdateUserOpts) => {
+export const updateUser = async (ctx: DbContext, { id, values, where }: UpdateUserOpts) => {
   const { userFlags, ...rest } = values;
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(usersTable)
       .set({ ...rest, ...(userFlags && { userFlags: sql`jsonb_strip_nulls(${usersTable.userFlags} || ${JSON.stringify(userFlags)}::jsonb)` }) })
-      .where(eq(usersTable.id, id))
+      .where(and(eq(usersTable.id, id), where))
       .returning(),
   );
   return rows.at(0);

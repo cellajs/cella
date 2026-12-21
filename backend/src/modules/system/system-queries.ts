@@ -5,14 +5,19 @@ import type { EntityRole } from 'shared';
 import type { DbContext } from '#/core/context';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
+import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
 import { emailsTable } from '#/modules/user/emails-db';
+import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
 
 /** The addresses among `emails` an account has proven. */
 export const findProvenEmails = async (ctx: DbContext, { emails }: { emails: string[] }) =>
   ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(inArray(emailsTable.email, emails));
 
-/** Members of these organizations with one of `roles` who take the newsletter, one row per user. */
+/**
+ * Members of these organizations with one of `roles` who take the newsletter, one row per user.
+ * An account without a proven address and a member of a tenant that does not serve get no mail, as with the digest.
+ */
 export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds, roles }: { organizationIds: string[]; roles: EntityRole[] }) =>
   ctx.var.db
     .selectDistinct({ userId: usersTable.id, email: usersTable.email, name: usersTable.name })
@@ -24,6 +29,8 @@ export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds
         inArray(membershipsTable.organizationId, organizationIds),
         inArray(membershipsTable.role, roles),
         eq(usersTable.newsletter, true),
+        hasProvenEmail(usersTable.id),
+        servingTenantWhere(membershipsTable.tenantId),
       ),
     );
 

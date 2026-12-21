@@ -28,7 +28,7 @@ import { pick } from '#/utils/pick';
 
 /** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
 export interface InvitationAnswerContext {
-  var: Pick<UserContext['var'], 'db' | 'user' | 'memberships'> & Partial<Pick<UserContext['var'], 'session'>>;
+  var: Pick<UserContext['var'], 'db' | 'user'> & Partial<Pick<UserContext['var'], 'session'>>;
 }
 
 /** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
@@ -49,7 +49,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
   const userId = ctx.var.user.id;
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    await lockMembershipsOfUsers(txCtx, { userIds: [userId], organizationId: read.organizationId });
+    const held = await lockMembershipsOfUsers(txCtx, { userIds: [userId], organizationId: read.organizationId });
     const invitation = await lookup(txCtx, true);
     if (!invitation) throw onMissing();
     await collect?.(txCtx, invitation);
@@ -64,8 +64,8 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
     // The invitation waits for the unarchive.
     if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
 
-    // Already a member: the invitation is spent, and the membership keeps its role.
-    const alreadyMember = ctx.var.memberships.some((m) => m.channelId === channelId);
+    // Already a member, by the rows just locked: the invitation is spent, and the membership keeps its role.
+    const alreadyMember = held.some((m) => m.channelId === channelId);
 
     const activatedMemberships = alreadyMember
       ? []
@@ -144,7 +144,8 @@ export async function declineInvitationOp(ctx: InvitationAnswerContext, invitati
 
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    await declineInvitation(txCtx, { id: invitation.id, userId });
+    // An accept that committed since the read spent the invitation: nothing is left to decline.
+    if (!(await declineInvitation(txCtx, { id: invitation.id, userId }))) throw notFound(invitationId);
     await deleteInvitationTokens(txCtx, { invitationIds: [invitation.id] });
   });
   return answeredOrganization(ctx, invitation);

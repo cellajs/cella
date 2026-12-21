@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
+import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';
 import { pick } from '#/utils/pick';
 
@@ -19,7 +20,7 @@ const identityKeyWhere = ({ provider, subject, kind, tenantId }: IdentityKey) =>
 /** Locks an identity key, found or not, until the transaction ends: a second flow finds the identity the first made. */
 export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind, tenantId }: IdentityKey) => {
   const key = ['identity', kind, ...(tenantId ? [tenantId] : []), provider, subject].join(':');
-  await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  await takeAdvisoryLock(ctx, key);
 };
 
 /** The identity of an external account, by its key and never by its address. */

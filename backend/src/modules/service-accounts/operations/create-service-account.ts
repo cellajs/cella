@@ -5,8 +5,9 @@ import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
-import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
+import { countActiveApiKeys, countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { createServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
+import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requireRoleAssignment } from '#/permissions/role-assignment';
@@ -20,11 +21,16 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
   const { entity } = await getValidChannel(ctx, organizationId, 'organization', 'update');
   requireRoleAssignment(ctx, { channel: rowToCheck('organization', entity), role: input.role, action: 'update' });
 
-  requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(ctx, { tenantId }));
-
   // Account and first API key commit together: a failed API key insert never leaves an account without one behind.
   const { serviceAccount, apiKey: issued } = await db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
+    // Locked before the count: two creates in one tenant count one after the other.
+    await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
+    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
+    if (input.apiKey) {
+      await lockTenantQuota(txCtx, { tenantId, key: 'apiKey' });
+      requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(txCtx, { tenantId }));
+    }
     const serviceAccount = await insertServiceAccount(txCtx, {
       values: {
         tenantId,

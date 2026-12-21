@@ -13,7 +13,8 @@ import { findOrganizationByTenant } from '#/modules/organization/organization-qu
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { insertIdentity } from '#/modules/user/identities-queries';
 import { createAccount } from '#/modules/user/operations/create-account';
-import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
+import { requireUser } from '#/modules/user/operations/require-user';
+import { findUserByEmail } from '#/modules/user/user-queries';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -79,7 +80,5 @@ export const createSsoAccount = async (
 
   log.info('User provisioned through SSO', { userId: created.id, authMethod: federation.key, connectionId: connection.id });
 
-  const user = await findUserById(dbCtx, { id: created.id });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
-  return user;
+  return requireUser(dbCtx, created.id);
 };
