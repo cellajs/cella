@@ -41,7 +41,7 @@ Database constraints and triggers backstop guards and RLS:
 
 | Guarantee | Enforced by | Caveat |
 | --- | --- | --- |
-| Tenant and organization match | Composite `(tenant_id, organization_id)` FKs on product and membership tables; unique `organizations.tenant_id` (one org per tenant) | Does not authorize the actor |
+| Tenant and organization match | Composite `(tenant_id, organization_id)` FKs on product and membership tables; unique `organizations.tenant_id` (one org per tenant, created with it) | Does not authorize the actor |
 | Channel references stay in-tenant | Composite `(tenant_id, <channel>_id)` FKs plus a check binding `channel_id` to its `channel_type` column | Excludes host ID arrays, polymorphic IDs, and nulls |
 | Immutable product identity | Triggers lock `tenant_id`, `organization_id`, tombstones once set, and stored file buckets/keys | Nested ancestors may still move inside the tenant |
 | Immutable auth and machine records | Triggers lock tenant kind, session account, identity provider/subject, API key hash/scopes, and LTI context/tab channel; revocation is write-once and expiry only moves earlier | Does not block `runtime_role` delete-and-reinsert |

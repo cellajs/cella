@@ -94,7 +94,7 @@ The API never exposes placeholder addresses: `User.email` and `UserBase.email` r
 Anonymous accounts reach only their assigned tenants (`tenantGuard`). Every authenticated non-tenant route (`userGuard` without `tenantGuard`) rejects anonymous and `lti` sessions with `403 anonymous_session_restricted` unless the route opts in with `xAnonymous: true` (OpenAPI `x-anonymous`):
 
 - **Allow** read-only self-scoped endpoints (`getMe`, `listMyMemberships`, SSE stream, notifications).
-- **Reject** actions that collect data, send email, link identities, or register push endpoints (invitations, `createTenant`, push subscriptions, `deleteMe`).
+- **Reject** actions that collect data, send email, link identities, or register push endpoints (invitations, `batchCreateOrganizations`, push subscriptions, `deleteMe`).
 
 Accounts without a verified email address can never receive or accept invitations (`403 anonymous_account`).
 

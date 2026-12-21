@@ -104,9 +104,9 @@ Set `replacementStrategy` per service in [description.yml](../infra/description.
 
 | Strategy | Services | Behavior | Downtime |
 | --- | --- | --- | --- |
-| **start-first** | `backend`, `frontend`, `yjs`, `mcp`, `oauth` | Boots on idle slot; once healthy, drains and deletes old. Failed boots leave old serving. | None for additive migrations |
-| **stop-first** | `cdc` (single slot), `jobs` (single cron) | Drains and deletes old before booting new; CDC resumes without data loss. | Brief gap |
-| **singleVM** | Backend running stop-first services in-process | Uses `start-first`; new CDC waits for drain, overlapping `jobs` claim each cron period once. | None for HTTP; ≤1 min CDC pause |
+| **start-first** | `backend`, `frontend`, `yjs`, `mcp`, `oauth`, `jobs` | Boots on idle slot; once healthy, drains and deletes old. Failed boots leave old serving; overlapping `jobs` claim each cron period once. | None for additive migrations |
+| **stop-first** | `cdc` (single slot) | Drains and deletes old before booting new; CDC resumes without data loss. | Brief gap |
+| **singleVM** | Backend running CDC in-process | Uses `start-first`; new CDC waits for drain. | None for HTTP; ≤1 min CDC pause |
 
 For breaking migrations (dropping or renaming tables/columns), switch `backend` to `stop-first` in `description.app.yml` during a planned stop, then restore `start-first`.
 

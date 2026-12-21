@@ -45,7 +45,7 @@ RFC 7591 dynamic client registration is not supported; clients must use a Client
 
 ### Installed LTI tools
 
-Each approved LTI tool has a tenant-private row in `oauth_clients` and uses the token endpoint only (no interactive authorization; see [LTI](./LTI.md) for registration, approval, and launch flows). The service fetches the tool's JWKS through the guarded public-HTTPS fetch and maps LTI service scopes (such as NRPS) to app scopes (`user:read`) in the JWT while returning the service scope in the token response.
+Each approved LTI tool has a tenant-private row in `oauth_clients` and uses the token endpoint only (no interactive authorization; see [LTI](./LTI.md) for registration, approval, and launch flows). The service fetches the tool's JWKS through the guarded public-HTTPS fetch and maps LTI service scopes (such as NRPS) to app scopes (`member:read`) in the JWT while returning the service scope in the token response.
 
 `private_key_jwt` assertions must pass four checks:
 

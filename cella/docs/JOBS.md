@@ -44,7 +44,7 @@ await boss.send('webhook.deliver', { endpointId, activityId }, { singletonKey: `
 
 ## Daemons
 
-Daemons handle long-lived background work (loops, listeners, child processes) scoped to `api` (every API process) or `jobs` (the single jobs service). They start after service boot in module registration order, shut down cleanly via their returned stop callback (including folded jobs daemons under `singleVM`), and fail boot if `start` throws. Always import daemon code lazily because every service loads every module:
+Daemons handle long-lived background work (loops, listeners, child processes) scoped to `api` (every API process) or `jobs` (the jobs service). They start after service boot in module registration order, shut down cleanly via their returned stop callback (including folded jobs daemons under `singleVM`), and fail boot if `start` throws. Always import daemon code lazily because every service loads every module:
 
 ```ts
 defineBackendModule({
@@ -58,7 +58,7 @@ defineBackendModule({
 Only the **Installer** (the migrate companion over the maintenance connection) creates or migrates the `pgboss` schema and declared queues. It aborts startup on incomplete background migrations or invalid queue table names. Every other process connects as `runtime_role` (which cannot delete/empty queues or rebuild indexes):
 
 - **Producer:** API processes (enqueue only).
-- **Supervisor:** Single jobs service per deployment (cron, supervision, and every queue handler).
+- **Supervisor:** The jobs service (cron, supervision, and every queue handler).
 
 ## Operating
 
