@@ -11,7 +11,7 @@ const caddyfile = readFileSync(resolve(engineAssetsDir, 'caddy/Caddyfile'), 'utf
 
 describe("the engine's proxy and the app's paths", () => {
   it('points the RFC 8414 and RFC 9728 root locations at the paths the services publish, on this origin only', () => {
-    // Without the route the static bucket answers 404: a client that builds the standard location finds no metadata.
+    // Without this route the static bucket returns 404 and clients looking up standard discovery paths fail.
     const pattern = new RegExp(caddyfile.match(/@oauthMetadata\s+path_regexp\s+oauthMetadata\s+(\S+)/)?.[1] ?? '$^');
     expect(pattern.exec(`/.well-known/oauth-authorization-server${servicePaths.oauth}`)?.slice(1)).toEqual([
       'oauth-authorization-server',

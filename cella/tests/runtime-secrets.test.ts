@@ -78,7 +78,7 @@ describe('runtime secret schema alignment', () => {
     }
   });
 
-  // A backend-image machine runs the process its SERVICE names, plus a release companion that gets the same secrets.
+  // Each backend-image machine runs the process specified by SERVICE, plus any release companion sharing those secrets.
   const backendImageModes = runtimeSecretConsumers.flatMap((slug) => {
     const service = appServices[slug];
     if (!service || (slug !== 'backend' && service.reusesImageOf !== 'backend')) return [];
@@ -92,7 +92,7 @@ describe('runtime secret schema alignment', () => {
       const delivered = deliveredTo(service);
       for (const [envVar, modes] of Object.entries(serviceSecrets)) {
         const reads = modes.some((readingMode) => vmModes.includes(readingMode));
-        // Missing, a process's env schema refuses to boot; extra, the machine holds a key none of its processes reads.
+        // Missing secrets block boot in the env schema; extra secrets expose unused keys to the machine.
         expect(delivered.has(envVar), `${service} (SERVICE=${vmModes.join('+')}) and ${envVar}`).toBe(reads);
       }
     }
