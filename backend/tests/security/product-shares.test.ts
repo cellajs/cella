@@ -69,7 +69,7 @@ describe('Product shares', async () => {
     expect(await shareOf(demoRowId)).toMatchObject({ shared: false, sharedBy: null });
   });
 
-  it('must not let a member who neither may update the row, shared it nor administers the organization end its share', async () => {
+  it('must not let a member who may not update the row end its share', async () => {
     const shared = await call(shareAttachment, request(live, othersRowId, uploader.sessionCookie));
     expect(shared.response.status).toBe(200);
     const { linkCode } = await shareOf(othersRowId);
@@ -82,7 +82,7 @@ describe('Product shares', async () => {
     await expectRefusal(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toEqual({ shared: true, sharedBy: uploader.id, linkCode });
 
-    // The organization admin may end the share.
+    // The organization admin may update the row, and so ends the share.
     const ended = await call(unshareAttachment, request(live, othersRowId, live.sessionCookie));
     expect(ended.response.status).toBe(200);
     expect(ended.data).toMatchObject({ id: othersRowId, shared: false, shareEndsAt: null });

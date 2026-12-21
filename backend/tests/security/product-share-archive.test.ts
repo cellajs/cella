@@ -80,7 +80,7 @@ describe('Product shares in an archived home', async () => {
     expect(await shareOf(unsharedId)).toEqual({ shared: false, sharedBy: null });
   });
 
-  it('ends a share in an archived home, for an updater who neither shared it nor administers the organization', async () => {
+  it('ends a share in an archived home for an updater', async () => {
     await unshareProductOp(await archivedContext(uploader.id), 'attachment', sharedId, {});
     expect(await shareOf(sharedId)).toEqual({ shared: false, sharedBy: null });
   });
