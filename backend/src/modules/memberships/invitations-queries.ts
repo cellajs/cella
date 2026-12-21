@@ -8,7 +8,7 @@ import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
 import { writeTransaction } from '#/db/write-transaction';
-import { type InsertInvitationModel, type InvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
+import { type InsertInvitationModel, type InvitationStatus, invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import type { invitationListQuerySchema } from '#/modules/memberships/memberships-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -305,15 +305,6 @@ export const deleteOpenInvitationsOfRemoved = async (
     and(eq(invitationsTable.userId, userId), eq(columns[appConfig.entityIdColumnKeys[channelType]], channelId)),
   );
   await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
-};
-
-/** Deletes invitations judged lapsed, each only while its `updatedAt` is unchanged: a resent one stays. */
-export const deleteLapsedInvitations = async (ctx: DbContext, { invitations }: { invitations: Pick<InvitationModel, 'id' | 'updatedAt'>[] }) => {
-  if (!invitations.length) return;
-  const asJudged = invitations.map(({ id, updatedAt }) =>
-    and(eq(invitationsTable.id, id), updatedAt === null ? isNull(invitationsTable.updatedAt) : eq(invitationsTable.updatedAt, updatedAt)),
-  );
-  await writeTransaction(ctx, (txCtx) => txCtx.var.db.delete(invitationsTable).where(or(...asJudged)));
 };
 
 /** Declines a pending invitation as its invitee. */

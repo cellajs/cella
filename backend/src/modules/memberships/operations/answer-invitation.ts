@@ -17,7 +17,6 @@ import {
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
-import { findLapsedInvitations, invitationSenderId } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
@@ -39,63 +38,44 @@ interface AcceptPath {
   lookup: InvitationLookup;
   /** The refusal when the locked read finds the invitation gone. */
   onMissing: () => AppError;
-  /** Writes under the invitation's lock once its sender holds. */
+  /** Writes under the invitation's lock. */
   collect?: (ctx: DbContext, invitation: InvitationModel) => Promise<unknown>;
 }
 
 const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id } });
 
-/**
- * Locks the sender's and invitee's memberships before the invitation row: every membership write keeps that order.
- * When the locked row names another sender than `read`, nothing is written and a second run judges that sender.
- * @returns Whether the invitation lapsed and was deleted.
- * @throws AppError 409 `write_conflict` when the sender changed again on the second run.
- */
+/** Locks the invitee's memberships before the invitation row: every membership write keeps that order. */
 const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationModel, { lookup, onMissing, collect }: AcceptPath) => {
   const userId = ctx.var.user.id;
-  let senderId = invitationSenderId(read);
-  for (let run = 0; run < 2; run++) {
-    const outcome = await baseDb.transaction(async (tx) => {
-      const txCtx = { var: { db: tx } };
-      const userIds = senderId ? [senderId, userId] : [userId];
-      const locked = await lockMembershipsOfUsers(txCtx, { userIds, organizationId: read.organizationId });
-      const invitation = await lookup(txCtx, true);
-      if (!invitation) throw onMissing();
-      if (invitationSenderId(invitation) !== senderId) return { senderId: invitationSenderId(invitation) };
-      await collect?.(txCtx, invitation);
+  await baseDb.transaction(async (tx) => {
+    const txCtx = { var: { db: tx } };
+    await lockMembershipsOfUsers(txCtx, { userIds: [userId], organizationId: read.organizationId });
+    const invitation = await lookup(txCtx, true);
+    if (!invitation) throw onMissing();
+    await collect?.(txCtx, invitation);
 
-      // A role the configuration dropped since the invite is given to nobody; the inviter may withdraw the invitation.
-      const declared: readonly string[] = hierarchy.getRoles(invitation.channelType);
-      if (!declared.includes(invitation.role)) throw new AppError(400, 'invalid_role', 'warn', { entityType: invitation.channelType });
+    // A role the configuration dropped since the invite is given to nobody.
+    const declared: readonly string[] = hierarchy.getRoles(invitation.channelType);
+    if (!declared.includes(invitation.role)) throw new AppError(400, 'invalid_role', 'warn', { entityType: invitation.channelType });
 
-      const { channelType, channelId, tenantId } = invitation;
-      const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, tenantId });
-      if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: channelType });
-      // The invitation waits for the unarchive.
-      if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
+    const { channelType, channelId, tenantId } = invitation;
+    const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, tenantId });
+    if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: channelType });
+    // The invitation waits for the unarchive.
+    if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
 
-      if (findLapsedInvitations([{ invitation, channel: entity }], locked).length) {
-        await deleteInvitations(txCtx, { ids: [invitation.id] });
-        return { lapsed: true };
-      }
+    // Already a member: the invitation is spent, and the membership keeps its role.
+    const alreadyMember = ctx.var.memberships.some((m) => m.channelId === channelId);
 
-      // Already a member: the invitation is spent, and the membership keeps its role.
-      const alreadyMember = ctx.var.memberships.some((m) => m.channelId === channelId);
+    const activatedMemberships = alreadyMember
+      ? []
+      : await insertMemberships(txCtx, { items: [{ entity, userId, role: invitation.role, createdBy: invitation.createdBy }] });
 
-      const activatedMemberships = alreadyMember
-        ? []
-        : await insertMemberships(txCtx, { items: [{ entity, userId, role: invitation.role, createdBy: invitation.createdBy }] });
+    // The emailed links go with the row: they have no further use once the invitation is answered.
+    await deleteInvitations(txCtx, { ids: [invitation.id] });
 
-      // The emailed links go with the row: they have no further use once the invitation is answered.
-      await deleteInvitations(txCtx, { ids: [invitation.id] });
-
-      log.info('Membership accepted', { ids: activatedMemberships.map((m) => m.id), alreadyMember });
-      return { lapsed: false };
-    });
-    if ('lapsed' in outcome) return outcome.lapsed;
-    senderId = outcome.senderId;
-  }
-  throw new AppError(409, 'write_conflict', 'warn', { meta: { resource: 'invitation' } });
+    log.info('Membership accepted', { ids: activatedMemberships.map((m) => m.id), alreadyMember });
+  });
 };
 
 /** The invitee may have declined and is no member: the answer names the organization, never its settings or writers. */
@@ -117,17 +97,14 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
   const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);
   if (refusal) throw tenantRefusalError(refusal);
 
-  if (await acceptInvitation(ctx, invitation, path)) {
-    log.info('Invitation lapsed at its accept', { id: invitation.id });
-    throw notFound(invitationId);
-  }
+  await acceptInvitation(ctx, invitation, path);
   invalidateCache.user(userId);
   return answeredOrganization(ctx, invitation);
 };
 
 /**
  * Accepts an invitation bound to the signed-in user; its emailed links stop working.
- * @throws AppError 404 `not_found` alike for a missing, draft, declined, lapsed or another user's invitation.
+ * @throws AppError 404 `not_found` alike for a missing, draft, declined or another user's invitation.
  * @throws AppError 403 `channel_archived` for a channel archived or below an archived one.
  * @throws AppError 403 `anonymous_account` for an account without a proven address.
  * @throws AppError 400 `invalid_role` for a role its channel no longer declares.
@@ -158,7 +135,7 @@ export const acceptInvitationByTokenOp = (ctx: InvitationAnswerContext, invitati
 
 /**
  * Declines an invitation bound to the signed-in user; its emailed links stop working.
- * @throws AppError 404 `not_found` alike for a missing, draft, declined, lapsed or another user's invitation.
+ * @throws AppError 404 `not_found` alike for a missing, draft, declined or another user's invitation.
  */
 export async function declineInvitationOp(ctx: InvitationAnswerContext, invitationId: string) {
   const userId = ctx.var.user.id;

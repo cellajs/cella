@@ -81,7 +81,7 @@ Every check takes an `Access`: the actor with its bindings and scopes, or a visi
 - **API key or access token:** every decision narrows to its scopes.
 - **People:** an API key or access token reads them only with `user:read`, which a key issued with `all` holds.
 
-A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write, and an accept takes its sender's.
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write.
 
 | What a removed or revoked holder keeps | At most | Ended by |
 | --- | --- | --- |
@@ -166,8 +166,8 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
 - **No higher member:** nobody demotes or removes a member who holds a role above theirs.
-- **Invitations:** checked when sent, and again at the accept for its sender, the last manager who sent it, resent it or invited its address again. A publish that sends it makes nobody its sender. Refused when the accept brings a membership above the channel, at a role above the sender's. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
-- **Lapsed invitations:** an invitation whose sender may no longer send it, judged by their stored roles, lapses: its accept answers as for a missing one, and the accept, the invitee's list and the resend from its link delete it. Removing a member deletes their open invitations in that channel and below.
+- **Invitations:** checked when sent. Withdrawing or resending one is checked as handing out its role, and so is inviting its address again, which also gives it the role that invite names.
+- **Removed members:** removing a member deletes their open invitations in that channel and below.
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation counts as the least role to remove, withdraw or change.
 - **Any role:** an elevated role above the channel.
