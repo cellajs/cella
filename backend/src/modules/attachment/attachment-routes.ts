@@ -4,7 +4,7 @@ import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
-import { keptRangeAnswers } from '#/middlewares/range-answers';
+import { rangeResponseCache } from '#/middlewares/range-response-cache';
 import { bulkPointsLimiter, presignedUrlLimiter, sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
@@ -42,7 +42,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     method: 'get',
     path: '/',
     xEnabledBy: { product: 'attachment' },
-    xCache: [keptRangeAnswers('attachment')],
+    xCache: [rangeResponseCache('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Get attachments',

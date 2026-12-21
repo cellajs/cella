@@ -70,7 +70,7 @@ The tab that originated a write skips its own signal. When a channel is deleted,
 
 ### Range response cache
 
-When many members view the same organization and one row changes, every client fetches the same range at once. Product list routes can opt into `xCache: [keptRangeAnswers('<type>')]` so identical requests share a brief cached response after passing auth and permission guards ([Failure modes](./sync-engine/FAILURE_MODES.md#range-response-cache)).
+When many members view the same organization and one row changes, every client fetches the same range at once. Product list routes can opt into `xCache: [rangeResponseCache('<type>')]` so identical requests share a brief cached response after passing auth and permission guards ([Failure modes](./sync-engine/FAILURE_MODES.md#range-response-cache)).
 
 Entries are keyed by permissions, organization roles, and token/API-key scopes, invalidated on any write to that tenant, bypassed whenever a filter is present, and excluded from read rate limits.
 

@@ -373,7 +373,7 @@ Rows that already exist need a data migration that gives them the new id column.
   (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
   with the fields it accepted.
 - **Range response cache** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
-  `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range response
+  `xCache: [rangeResponseCache('<name>')]`, as attachment does. Only for a list whose range response
   depends on the permission cache key and URL alone: a field that differs per user rules it out.
   A per-user filter does not: a range fetch with any filter parameter bypasses the cache.
 - **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and

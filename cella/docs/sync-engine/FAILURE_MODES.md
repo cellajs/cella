@@ -72,8 +72,8 @@ Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. 
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Cached response predates a write | Tenant writes increment `tenantWriteCount`; older responses are never served (`keptRangeAnswers`) | | |
-| Reader loses access or changes role | Auth/permission guards run first; hits match exact permission cache key (`readerClassOf`) | | |
+| Cached response predates a write | Tenant writes increment `tenantWriteCount`; older responses are never served (`rangeResponseCache`) | | |
+| Reader loses access or changes role | Auth/permission guards run first; hits match exact permission cache key (`permissionCacheKeyOf`) | | |
 | Per-user filtered list query | Any param beyond `afterSeq`, `untilSeq`, `maxPageSize` bypasses cache (`rangeFetchParams`) | | |
-| Single client replays range fetch | Bounded hits per cached response before falling back to route and limiter (`maxServesPerAnswer`) | | |
-| Row written outside API tenant transactions (CDC/jobs) | | Serves stale row until TTL expires (`rangeAnswerLifetimeMs`) | **Open finding (none):** tab keeps stale row until row changes again (mitigated by one API process) |
+| Single client replays range fetch | Bounded hits per cached response before falling back to route and limiter (`maxServesPerEntry`) | | |
+| Row written outside API tenant transactions (CDC/jobs) | | Serves stale row until TTL expires (`rangeCacheTtlMs`) | **Open finding (none):** tab keeps stale row until row changes again (mitigated by one API process) |

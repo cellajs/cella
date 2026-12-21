@@ -340,7 +340,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 - **Merges:** the membership, organization, tenant, session, API key and token-grant caches with their invalidation across processes, module-level state that outlives a request, `ttl-cache.ts`, `points-cache.ts`, the per-user database in the browser (holds), service-worker caches of API responses.
 - **Advisories:** 1, plus 1 pattern lesson (hono cache middleware; pattern: per-request context not isolated).
 - **Sheets:** Web_Cache_Security.
-- **Search:** start in `backend/src/middlewares/guard/`; grep `ttl-cache`, `@isaacs/ttlcache`, `request-coalescing`, `invalidate-cache`, `xCache`, `keptRangeAnswers`, `points-cache`, `serwist`.
+- **Search:** start in `backend/src/middlewares/guard/`; grep `ttl-cache`, `@isaacs/ttlcache`, `request-coalescing`, `invalidate-cache`, `xCache`, `rangeResponseCache`, `points-cache`, `serwist`.
 - **Holds:**
   - `session-cache-race`: a session read in flight at a revoke stores nothing; a burst shares one read.
   - `outside-writes`: a membership removal reported by CDC drops the cached session; a revoke by another process is seen after the 10 s TTL; every membership insert, update, delete and cascade moves `actors.bindings_version` (trigger in `backend/src/db/membership-rules.ts`), which is why `membership-cache.ts` needs no drop.

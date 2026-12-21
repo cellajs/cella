@@ -91,9 +91,9 @@
         "required": false,
         "kind": "middleware",
         "values": {
-          "keptRangeAnswers": {
-            "name": "Kept range answers",
-            "description": "Readers who passed the guards with the same read grants, roles and access scopes take one kept answer to a range fetch that names `afterSeq`, `untilSeq` and `maxPageSize` alone, for 2 seconds. A request that takes it does not count toward the read rate limit."
+          "rangeResponseCache": {
+            "name": "Range response cache",
+            "description": "Readers who passed the guards with the same permission cache key share a cached response for unfiltered range fetches (`afterSeq`, `untilSeq`, `maxPageSize`) for 2 seconds. Cache hits do not count toward the read rate limit."
           }
         }
       },
@@ -4928,7 +4928,7 @@
           "entity": "attachment"
         },
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
-        "x-cache": ["keptRangeAnswers"],
+        "x-cache": ["rangeResponseCache"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
           {

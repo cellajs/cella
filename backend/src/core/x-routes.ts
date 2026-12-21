@@ -49,12 +49,12 @@ const operationMiddleware =
   };
 
 /**
- * Checks a 2xx JSON answer against its response schema; a cached range answer was checked when first served.
- * @throws AppError 500 `server_error` naming the members the schema does not declare.
+ * Checks a 2xx JSON response against its response schema; a cached range response was checked when first served.
+ * @throws AppError 500 `server_error` listing undeclared response members.
  */
 const requireDeclaredResponse = async (ctx: RequestContext, operationId: string) => {
   const { res } = ctx;
-  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
+  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Cache')) return;
   if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
   const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
   if (message) throw new AppError(500, 'server_error', 'error', { message });

@@ -18,7 +18,7 @@ const chunkSize = 1000;
 const openTimeoutMs = 10_000;
 
 /** Metrics a sync client records: a scenario spreads them into its own `counters` and `histograms`. */
-export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.kept_answers', 'sync.read_limited', 'sse.errors'] as const;
+export const syncCounters = ['sse.changes', 'sync.range_fetches', 'sync.range_cache_hits', 'sync.read_limited', 'sse.errors'] as const;
 export const syncHistograms = ['sync.fetch_ms', 'sync.reaction_delay_ms'] as const;
 type SyncMetrics = Pick<Vu<(typeof syncCounters)[number], (typeof syncHistograms)[number]>, 'counter' | 'histogram'>;
 
@@ -105,7 +105,7 @@ export function createSyncClient(options: SyncClientOptions) {
           name: `${listName} (range)`,
         });
         if (res.ok) lastRangeUrl = url;
-        if (res.headers['x-range-answer'] === 'kept') metrics.counter('sync.kept_answers');
+        if (res.headers['x-range-cache'] === 'hit') metrics.counter('sync.range_cache_hits');
         // A spent read rate limit is backpressure, like in the frontend: wait the server's `Retry-After`, then read on.
         if (res.status === 429) {
           metrics.counter('sync.read_limited');
