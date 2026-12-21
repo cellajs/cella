@@ -8,8 +8,8 @@ defineBackendModule({
   name: 'mcp',
   maintainer: 'cella',
   packages: ['backend'],
-  description: `Endpoints exposing the AI capability layer, which is a server-side MCP tool registry exposed to
-    external clients through a Model Context Protocol (MCP) endpoint. It ships no LLM transport or agent of its
-    own; apps build AI features and agent products (such as chat) on top, reusing the same MCP tool registry.`,
+  description: `Model Context Protocol (MCP) endpoint exposing the server-side tool registry to external AI clients.
+    The module provides tool definitions without a built-in LLM transport or agent, allowing applications to build AI
+    features on top of the same registry.`,
   routes: [{ path: mcpMountPath, app: mcpHandlers }],
 });

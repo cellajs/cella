@@ -24,33 +24,33 @@ const isLinkUrl = (value: string) => {
 const linkUrlSchema = validUrlSchema.refine(isLinkUrl, translatedError('error:invalid_link_url'));
 
 export const linkCardBodySchema = z.object({
-  url: linkUrlSchema.describe('The page, an https URL on the default port'),
-  refresh: z.boolean().optional().describe('Reads the page again, past a card or a failure the cache holds'),
+  url: linkUrlSchema.describe('Target page HTTPS URL on the default port.'),
+  refresh: z.boolean().optional().describe('Refetch the page, bypassing any cached link card or cached failure.'),
 });
 
-export const linkImageBodySchema = z.object({ url: linkUrlSchema.describe('The image, an https URL on the default port') });
+export const linkImageBodySchema = z.object({ url: linkUrlSchema.describe('Target image HTTPS URL on the default port.') });
 
 export const imageAssetSchema = z
   .object({
-    url: z.string().describe('Its URL on the media asset origin, named by the SHA-256 of its bytes'),
-    width: z.number().int().describe('In pixels'),
-    height: z.number().int().describe('In pixels'),
+    url: z.string().describe('Immutable URL on the media asset origin, keyed by the SHA-256 hash of the image bytes.'),
+    width: z.number().int().describe('Image width in pixels.'),
+    height: z.number().int().describe('Image height in pixels.'),
     contentType: z.enum(imageAssetContentTypes),
   })
   .openapi('ImageAsset', {
     description:
-      'An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.',
+      'External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.',
     example: mockImageAsset(),
     'x-tags': schemaTags('embedded', 'link-cards', 'cella'),
   });
 
 export const linkCardSchema = z.object({
-  url: z.string().describe('The URL that answered: the one requested, or where its redirects ended'),
-  type: z.enum(linkCardTypes).describe("From the page's `og:type`"),
-  title: z.string().describe('Plain text; empty when the page names none'),
-  description: z.string().describe('Plain text; empty when the page names none'),
-  publisher: z.string().describe("The page's `og:site_name`, or else its hostname"),
-  image: z.union([imageAssetSchema, z.null()]).describe("The copy of the page's preview image"),
-  icon: z.union([imageAssetSchema, z.null()]).describe("The copy of the page's icon"),
-  fetchedAt: z.string().describe('When the API read the page'),
+  url: z.string().describe('Final URL that responded after following redirects.'),
+  type: z.enum(linkCardTypes).describe('Link card type derived from the page `og:type`.'),
+  title: z.string().describe('Plain-text page title; empty when none is provided.'),
+  description: z.string().describe('Plain-text page description; empty when none is provided.'),
+  publisher: z.string().describe('Site name from `og:site_name`, or the page hostname.'),
+  image: z.union([imageAssetSchema, z.null()]).describe('Cached copy of the page preview image, or null.'),
+  icon: z.union([imageAssetSchema, z.null()]).describe('Cached copy of the page site icon, or null.'),
+  fetchedAt: z.string().describe('Timestamp when the API fetched the page metadata.'),
 });

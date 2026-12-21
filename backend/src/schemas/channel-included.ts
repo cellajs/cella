@@ -8,7 +8,7 @@ import { userMinimalBaseSchema } from '#/schemas/minimal-base';
 import { appChannelCountFields } from '#/schemas/schemas.app';
 import { channelToolsConfigSchema } from '#/schemas/tools-config';
 
-/** A count is present only for a reader of every row it counts, the channel's people included. */
+/** Counts are included only when the caller has read access to every counted row, including channel members. */
 const includedSchema = (entityType: ChannelEntityType) => {
   const descendants = hierarchy.getOrderedDescendants(entityType);
   const entityCountSchema = z.object(recordFromKeys(descendants, () => z.number().optional()));
@@ -39,7 +39,7 @@ const includedSchema = (entityType: ChannelEntityType) => {
 const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
   included.extend({
     inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(
-      "What the channels above it store for its slots, stacked organization first: their hidden ids add up and the narrowest order leads. The row's own `toolsConfig` applies on top. Sent whether or not the caller may read those channels, and not part of the `ETag`.",
+      "Merged tool configuration inherited from ancestor channels (organization first), where `hidden` IDs are unioned, the narrowest ancestor's `order` takes precedence, and this channel's own `toolsConfig` applies on top. Always sent regardless of caller read access to ancestor channels, and excluded from the `ETag`.",
     ),
   });
 
@@ -47,7 +47,7 @@ type ChannelIncludedSchema<T extends ChannelEntityType> = T extends 'organizatio
   ? ReturnType<typeof includedSchema>
   : ReturnType<typeof withInheritedLayer>;
 
-/** A channel response's `included`; below the organization it also holds `inheritedToolsConfig`. */
+/** Included data attached to a channel response; channels below the organization also include `inheritedToolsConfig`. */
 export const channelIncludedSchema = <T extends ChannelEntityType>(entityType: T): ChannelIncludedSchema<T> => {
   const included = includedSchema(entityType);
   // Cast: comparing `entityType` narrows the value, never `T`.

@@ -40,15 +40,15 @@ const bundleVolumeSchema = z.object({
 export type BundleVolumeState = z.infer<typeof bundleVolumeSchema>;
 
 const bundleFieldDescriptions = {
-  status: '`building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.',
-  channel: 'What was exported: the organization or one of its channels, which its creator could read when the bundle was made.',
+  status: '`building` while volumes are in progress, `ready` when all volumes are stored, `failed` if any volume fails.',
+  channel: 'Exported organization or channel, readable by the creator when the bundle was created.',
   volumes:
-    'One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.',
-  keys: 'Object key of each started volume, by volume number.',
+    'Ordered zip volumes where volume `n` is at index `n - 1`. `bytes` is the planned size until stored, `failure` identifies any volume error, and `startedAt` records when packing began.',
+  keys: 'Object storage key for each started volume, keyed by volume number.',
   filesMissing:
-    'Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.',
-  totalBytes: 'The planned size until the bundle is ready, then the stored size of its zips.',
-  expiresAt: 'When the bundle and its zips are deleted.',
+    'Count of files omitted from the zips because they could not be presigned (such as unfinished uploads) or fetched during packing (such as deleted files).',
+  totalBytes: 'Planned total size until the bundle is ready, then the stored size of all zips.',
+  expiresAt: 'Timestamp when the bundle and its zips are deleted.',
 } as const;
 
 const refinements = { channel: bundleChannelSchema, volumes: z.array(bundleVolumeSchema), keys: z.record(z.string(), z.string()) };
@@ -56,7 +56,7 @@ const bundleSelectSchema = describeFields(createSelectSchema(bundlesTable, refin
 
 export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShape, ...tombstoneShape, stx: stxBaseSchema }).openapi('Bundle', {
   description:
-    "The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.",
+    'Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.',
   example: mockBundleResponse(),
   'x-tags': schemaTags('data', 'bundles', 'cella'),
 });
@@ -112,15 +112,15 @@ export const bundleStartVolumeBodySchema = z.object({
 });
 
 export const bundleUploadTargetSchema = z.object({
-  tusUrl: z.string().describe("Where the browser uploads the volume's text entries with tus, one upload each."),
-  assemblyUrl: z.string().describe('The Assembly that takes them: each upload names it in its `assembly_url` metadata.'),
-  bundle: bundleSchema.describe('The bundle as the start left it, its volume uploading.'),
+  tusUrl: z.string().describe('Tus upload endpoint where the browser uploads each volume text entry.'),
+  assemblyUrl: z.string().describe('Assembly URL to include in each upload `assembly_url` metadata field.'),
+  bundle: bundleSchema.describe('Updated bundle state with the started volume now uploading.'),
 });
 
 export const bundleDownloadBodySchema = z.object({ volume: bundleVolumeNumberSchema });
 
 export const bundleDownloadSchema = z.object({
-  url: z.string().describe('A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.'),
+  url: z.string().describe('Presigned zip download URL valid for five minutes, using a filename derived from the bundle name and volume.'),
 });
 
 /** The packer's callback form: the Assembly status as JSON text and its signature. */

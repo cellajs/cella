@@ -44,7 +44,7 @@ export const organizationSchema = z
   })
   .openapi('Organization', {
     description:
-      "The channel entity every other channel nests under, owning memberships and roles. Tenant and organization are 1:1: an organization belongs to one tenant, and that tenant holds no other. Returned with `included` data: the signed-in user's membership, counts and member previews.",
+      'Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.',
     example: mockOrganizationResponse(),
     'x-tags': schemaTags('data', 'organizations', 'cella'),
   });
@@ -61,7 +61,7 @@ export const organizationCreateBodySchema = z
     slug: validSlugSchema,
     draft: z.boolean().optional().openapi({
       description:
-        'Create unpublished: only its prepare roles are invited until it is published. Ignored unless the hierarchy declares `drafts` for organizations.',
+        'Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations.',
     }),
   })
   .array()
@@ -93,7 +93,7 @@ export const organizationUpdateBodySchema = z
 
 export const organizationPublishResponseSchema = z.object({
   organization: organizationSchema,
-  invitationCount: z.number().int().min(0).openapi({ description: 'Invitations saved while it was a draft and sent now.' }),
+  invitationCount: z.number().int().min(0).openapi({ description: 'Number of draft invitations sent upon publishing.' }),
 });
 
 export const organizationListQuerySchema = channelListQuerySchema;

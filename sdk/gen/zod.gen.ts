@@ -3,7 +3,7 @@
 import * as z from 'zod';
 
 /**
- * The body of every error response, as RFC 9457 Problem Details (`application/problem+json`). `type` is the code to branch on, `title` its meaning and `detail` this occurrence. Every other member is an extension member: each value `detail` names is also a member of its own, kept for the type once added, such as `retryAfter` on a rate limit.
+ * RFC 9457 Problem Details (`application/problem+json`) error response body where `type` identifies the error code, `title` describes the type, and `detail` describes this occurrence. Additional properties are stable extension members exposing dynamic values from `detail` or structured metadata such as `retryAfter` on rate-limit errors.
  */
 export const zApiError = z.object({
   type: z.string(),
@@ -20,7 +20,7 @@ export const zApiError = z.object({
 });
 
 /**
- * The request is malformed or fails validation. `type` names the problem, such as `invalid_request`.
+ * The request is malformed or fails validation. Check `type` for the specific error code, such as `invalid_request`.
  */
 export const zBadRequestError = zApiError.and(
   z.object({
@@ -29,7 +29,7 @@ export const zBadRequestError = zApiError.and(
 );
 
 /**
- * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.
+ * Authentication is missing, invalid, or expired. Sign in again or provide a valid API key or access token.
  */
 export const zUnauthorizedError = zApiError.and(
   z.object({
@@ -38,7 +38,7 @@ export const zUnauthorizedError = zApiError.and(
 );
 
 /**
- * The caller is known but may not do this: their role denies the action or a recent step-up is required. `type` names the reason, such as `step_up_required`.
+ * The caller is authenticated but not authorized for this action, either due to insufficient permissions or a missing step-up check. Check `type` for the specific reason, such as `step_up_required`.
  */
 export const zForbiddenError = zApiError.and(
   z.object({
@@ -47,7 +47,7 @@ export const zForbiddenError = zApiError.and(
 );
 
 /**
- * The resource does not exist, or the caller may not read it. Both get the same answer, so a response never confirms that an id exists.
+ * The requested resource does not exist or is not readable by the caller. Both cases return the same 404 response to avoid disclosing whether an ID exists.
  */
 export const zNotFoundError = zApiError.and(
   z.object({
@@ -56,7 +56,7 @@ export const zNotFoundError = zApiError.and(
 );
 
 /**
- * The request conflicts with the current state, such as a link that belongs to another account (`user_mismatch`) or a create already in progress. Reload the current state before retrying. Any write can answer `write_conflict` when a concurrent transaction won: retry as is.
+ * The request conflicts with the current state (such as `user_mismatch` or a concurrent creation); reload the resource before retrying. Any write may also return `write_conflict` when a concurrent transaction commits first, which can be retried as is.
  */
 export const zConflictError = zApiError.and(
   z.object({
@@ -65,7 +65,7 @@ export const zConflictError = zApiError.and(
 );
 
 /**
- * The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.
+ * The resource changed since it was last fetched because its `ETag` does not satisfy `If-Match` or matches `If-None-Match`. Fetch the latest resource and `ETag`, reapply the change, and retry.
  */
 export const zPreconditionFailedError = zApiError.and(
   z.object({
@@ -74,7 +74,7 @@ export const zPreconditionFailedError = zApiError.and(
 );
 
 /**
- * The request body is larger than the limit for its content type: a JSON body, a file upload and any other body each have their own.
+ * The request body exceeds the size limit for its content type. JSON payloads, file uploads, and other media types enforce separate limits.
  */
 export const zPayloadTooLargeError = zApiError.and(
   z.object({
@@ -83,7 +83,7 @@ export const zPayloadTooLargeError = zApiError.and(
 );
 
 /**
- * The request body came without a `Content-Type`, or with one the operation does not declare. Send the body as one of the operation's media types, such as `application/json`.
+ * The request body is missing a `Content-Type` header or uses a media type not accepted by this operation. Resend the payload with a supported media type such as `application/json`.
  */
 export const zUnsupportedMediaTypeError = zApiError.and(
   z.object({
@@ -92,7 +92,7 @@ export const zUnsupportedMediaTypeError = zApiError.and(
 );
 
 /**
- * A rate limit refused the request. The `Retry-After` header and the `retryAfter` member say when to try again; an operation's rate limiters show what is counted.
+ * A rate limit rejected the request. Use the `Retry-After` header or `retryAfter` field to determine when to retry; see the operation's rate limiters for what is counted.
  */
 export const zTooManyRequestsError = zApiError.and(
   z.object({
@@ -101,7 +101,7 @@ export const zTooManyRequestsError = zApiError.and(
 );
 
 /**
- * Any operation answers it while the database cannot be reached or does not answer in time, and none lists it. The `Retry-After` header and the `retryAfter` member say when to try again.
+ * Returned by any operation when the database is unreachable or times out; omitted from individual route definitions. Use the `Retry-After` header or `retryAfter` field to determine when to retry.
  */
 export const zServiceUnavailableError = zApiError.and(
   z.object({
@@ -110,7 +110,7 @@ export const zServiceUnavailableError = zApiError.and(
 );
 
 /**
- * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
+ * Reference to the user or service account that created, updated, or deleted a row, containing the ID, kind, name, and avatar fields needed to render an actor cell. Embedded in `createdBy`, `updatedBy`, and `deletedBy`, or `null` if the actor no longer exists.
  */
 export const zActorRef = z.object({
   id: z.string(),
@@ -121,7 +121,7 @@ export const zActorRef = z.object({
 });
 
 /**
- * The sync envelope on every product write: a mutation ID, a source ID and per-field timestamps. Clients send it with each create and update; the server merges concurrent edits by its timestamps, and a client recognizes its own writes coming back by the source ID.
+ * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
  */
 export const zStxBase = z.object({
   mutationId: z.string().max(36),
@@ -130,7 +130,7 @@ export const zStxBase = z.object({
 });
 
 /**
- * A file in an organization: a product entity that syncs to clients and works offline. It holds the file metadata and storage keys, not the file itself; a client fetches the file through a signed URL.
+ * A file or link attachment in an organization that syncs to clients for offline use. Stores metadata and storage keys rather than file bytes; clients fetch private files through presigned URLs.
  */
 export const zAttachment = z.object({
   id: z.uuid(),
@@ -185,7 +185,7 @@ export const zAttachment = z.object({
 });
 
 /**
- * The fields every channel entity shares, such as organization; a channel owns memberships and roles. Used where a response names a channel without its details, such as the channel an invitation is for.
+ * Common fields shared by all channel entities (such as organizations), which own memberships and roles. Used when a response references a channel without its full details, such as on an invitation.
  */
 export const zChannelBase = z.object({
   id: z.string(),
@@ -202,7 +202,7 @@ export const zChannelBase = z.object({
 });
 
 /**
- * How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * Sign-in methods and active sessions for the signed-in user: organization SSO connections, verified secondary emails, passkeys, TOTP, and active sessions with creation and last-used timestamps.
  */
 export const zMeAuth = z.object({
   institutions: z.array(
@@ -280,7 +280,7 @@ export const zMeAuth = z.object({
 });
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * Full user account including profile, preferences, MFA setting, anonymous flag, and activity timestamps. Returned to the user and system admins; other users receive `UserBase`.
  */
 export const zUser = z.object({
   createdAt: z.string(),
@@ -306,7 +306,7 @@ export const zUser = z.object({
 });
 
 /**
- * The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
  */
 export const zBundle = z.object({
   id: z.uuid(),
@@ -350,7 +350,7 @@ export const zBundle = z.object({
 });
 
 /**
- * A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
+ * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
  */
 export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
@@ -390,7 +390,7 @@ export const zStreamChange = z.object({
 });
 
 /**
- * A live message that something which is not a product row changed, such as a membership or an inbox row. It arrives as a `signal` event on `/me/stream`; the handler the type registers refetches what it shows.
+ * Live `signal` event delivered on `/me/stream` for non-product changes such as memberships or inbox items. Registered handlers refetch affected state through the regular API.
  */
 export const zStreamSignal = z.object({
   type: z.string(),
@@ -402,7 +402,7 @@ export const zStreamSignal = z.object({
 });
 
 /**
- * Why the server ends a stream. It arrives as an `error` event on `/me/stream` just before the stream closes; `unauthorized` ends it for good, any other code tells the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
  */
 export const zStreamError = z.object({
   code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
@@ -410,7 +410,7 @@ export const zStreamError = z.object({
 });
 
 /**
- * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ * External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.
  */
 export const zImageAsset = z.object({
   url: z.string(),
@@ -420,7 +420,7 @@ export const zImageAsset = z.object({
 });
 
 /**
- * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
+ * Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
  */
 export const zLtiInstallation = z.object({
   id: z.string(),
@@ -453,7 +453,7 @@ export const zLtiInstallation = z.object({
 });
 
 /**
- * An LTI tool placed in a channel: a tab that launches the LTI tool in a frame. Its id is the LTI resource link id. It goes with its channel and its installation.
+ * An LTI tool tab placed in a channel, launching the tool in a frame under its `id` as the LTI resource link ID. Deleted with its channel or installation.
  */
 export const zLtiResourceLink = z.object({
   id: z.string(),
@@ -470,7 +470,7 @@ export const zLtiResourceLink = z.object({
 });
 
 /**
- * How an OAuth client gets an access token for this API or an MCP endpoint (RFC 9728): the authorization servers that issue tokens and the scopes accepted. A client finds it through the `WWW-Authenticate` header of a 401 response.
+ * OAuth protected resource metadata (RFC 9728) for this API or an MCP endpoint, listing token-issuing authorization servers and supported scopes. Discovered via the `WWW-Authenticate` header on 401 responses.
  */
 export const zProtectedResourceMetadata = z.object({
   resource: z.string(),
@@ -482,7 +482,7 @@ export const zProtectedResourceMetadata = z.object({
 });
 
 /**
- * The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.
+ * Signed-in user profile, system admin status, and active session metadata.
  */
 export const zMe = z.object({
   user: zUser,
@@ -494,7 +494,7 @@ export const zMe = z.object({
 });
 
 /**
- * Permission to upload files with one upload template, signed for the upload service, with the storage prefix the files land under. A client requests one before uploading; the template decides whether files are stored public or private.
+ * Signed upload authorization and storage prefix for a single upload template. Clients request a token before uploading; the template determines public or private bucket storage.
  */
 export const zUploadToken = z.object({
   publicBucket: z.boolean(),
@@ -514,7 +514,7 @@ export const zUploadToken = z.object({
 });
 
 /**
- * A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
+ * User channel membership without audit fields, containing the granted role and personal UI settings (`hidden`, `muted`, `displayOrder`). Returned for the signed-in user and as `included.membership` on channels.
  */
 export const zMembershipBase = z.object({
   id: z.uuid(),
@@ -530,7 +530,7 @@ export const zMembershipBase = z.object({
 });
 
 /**
- * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.
+ * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
 export const zInviteOutcome = z.object({
   email: z.email().min(4).max(255),
@@ -541,7 +541,7 @@ export const zInviteOutcome = z.object({
 });
 
 /**
- * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ * User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
  */
 export const zMembership = z.object({
   id: z.uuid(),
@@ -561,7 +561,7 @@ export const zMembership = z.object({
 });
 
 /**
- * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+ * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
  */
 export const zUserBase = z.object({
   id: z.string(),
@@ -577,7 +577,7 @@ export const zUserBase = z.object({
 });
 
 /**
- * The smallest user shape: id, name, slug and avatar. Embedded wherever a response names a user: a member list, the actor of a notification. A row names its writers as `ActorRef`.
+ * Compact user reference containing ID, name, slug, and thumbnail URL. Embedded in responses such as member lists and notification actors, whereas row audit fields use `ActorRef`.
  */
 export const zUserMinimalBase = z.object({
   id: z.string(),
@@ -588,7 +588,7 @@ export const zUserMinimalBase = z.object({
 });
 
 /**
- * The channel entity every other channel nests under, owning memberships and roles. Tenant and organization are 1:1: an organization belongs to one tenant, and that tenant holds no other. Returned with `included` data: the signed-in user's membership, counts and member previews.
+ * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
  */
 export const zOrganization = z.object({
   id: z.uuid(),
@@ -673,7 +673,7 @@ export const zOrganization = z.object({
 });
 
 /**
- * An actor that is not a person, in one tenant: API keys run as it, and it holds role bindings like a member holds memberships. An organization admin creates one, for example with Create API key in organization settings.
+ * Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.
  */
 export const zServiceAccount = z.object({
   id: z.uuid(),
@@ -699,7 +699,7 @@ export const zServiceAccount = z.object({
 });
 
 /**
- * A secret key a service account authenticates with, sent as `Authorization: Bearer` or `x-api-key`. Only its prefix and last four characters are returned after creation; it can expire and be revoked.
+ * Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.
  */
 export const zApiKey = z.object({
   id: z.uuid(),
@@ -718,7 +718,7 @@ export const zApiKey = z.object({
 });
 
 /**
- * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
+ * Public site submission such as a contact message, waitlist sign-up, or info request. Anyone can submit one; system admins can list them.
  */
 export const zSubmission = z.object({
   createdAt: z.string(),
@@ -730,7 +730,7 @@ export const zSubmission = z.object({
 });
 
 /**
- * The top-level isolation and billing boundary. Tenant and organization are 1:1: a tenant holds one organization, or none until that organization is created. System admins list and update tenants; a signed-in user can create one of their own.
+ * Top-level isolation and billing boundary in a 1:1 relationship with a single organization. System admins list and update tenants; signed-in users can create their own.
  */
 export const zTenant = z.object({
   id: z.string().max(24),
@@ -770,7 +770,7 @@ export const zTenant = z.object({
 });
 
 /**
- * A tenant's trust in an external party that asserts user identities: an institution reached through an SSO federation, whose members sign in to the tenant's organization (`sso`), or an LTI platform the app registered at, which launches it (`lti`). An SSO connection's id is the public key of the tenant's SSO entry page. System admins manage SSO connections per tenant, `pending` until the institution activated the service at the federation; organization admins register LTI connections.
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
  */
 export const zConnection = z.object({
   id: z.uuid(),
@@ -1563,7 +1563,7 @@ export const zGetSsoEntryPath = z.object({
 });
 
 /**
- * The sign-in entry of one institution at one organization: the federation it goes through, the institution, the organization, and whether it is active. Public by the connection's id, which is the link an institution shares.
+ * Public SSO sign-in entry for one institution at an organization, including its federation, institution, organization, and status. Addressed by the connection ID.
  */
 export const zGetSsoEntryResponse = z.object({
   id: z.string(),
@@ -3529,7 +3529,7 @@ export const zCreateApiKeyPath = z.object({
 });
 
 /**
- * A newly created API key with its full secret, returned this once only.
+ * Newly created API key including its full plaintext secret, returned once only.
  */
 export const zCreateApiKeyResponse = zApiKey.and(
   z.object({
@@ -3654,7 +3654,7 @@ export const zGetUserQuery = z.object({
 });
 
 /**
- * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+ * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
  */
 export const zGetUserResponse = zUserBase.and(
   z.object({

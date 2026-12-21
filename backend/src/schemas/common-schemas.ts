@@ -69,7 +69,7 @@ export const timeZoneSchema = z
   .string()
   .max(maxLength.field)
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
-  .openapi({ description: 'IANA time zone id.', example: 'Europe/Amsterdam' });
+  .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
 
 export const tenantOnlyParamSchema = z.object({ tenantId: validIdSchema });
 
@@ -98,7 +98,7 @@ export const maxPageSizeSchema = (max: number) => {
   return integerQuerySchema(translatedError('error:invalid_page_size'))
     .optional()
     .transform((size) => Math.min(size || fallback, max))
-    .describe(`Most results one page holds. Absent or 0 means ${fallback}; above ${max} means ${max}. A page may hold fewer.`);
+    .describe(`Maximum number of results per page. Defaults to ${fallback} when omitted or 0, capped at ${max}; a page may return fewer items.`);
 };
 
 /** Pagination query params (AEP-158). */
@@ -107,11 +107,13 @@ export const pageQuerySchema = z.object({
     .string()
     .max(maxLength.url)
     .optional()
-    .describe("The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it."),
+    .describe(
+      'Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.',
+    ),
   maxPageSize: maxPageSizeSchema(pageSizeCap),
   skip: integerQuerySchema(translatedError('error:invalid_skip'))
     .default(0)
-    .describe("Results to pass over after the page token's position, or from the start without a token."),
+    .describe('Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.'),
 });
 
 /** Pagination and search query params for searchable lists. */
@@ -121,7 +123,7 @@ export const listQuerySchema = pageQuerySchema.extend({
     .max(maxLength.field)
     .optional()
     .describe(
-      'Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.',
+      'Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.',
     ),
 });
 
@@ -136,7 +138,7 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
       const [field, direction = 'asc'] = value.split(' ');
       return { field: fieldSchema.parse(field), direction: directionSchema.parse(direction) };
     })
-    .openapi({ description: 'A field to order by, then `asc` or `desc`; ascending when left out.', example: fallback });
+    .openapi({ description: 'Sort field with an optional `asc` or `desc` direction (defaults to `asc`).', example: fallback });
 };
 
 /** Parsed `{ field, direction }` type inferred from an `orderBy` query schema. */
@@ -147,9 +149,9 @@ const seqRangeShape = {
     .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
     .describe(
-      'Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.',
+      'Lower exclusive `seq` bound for a range fetch; requires `untilSeq`. Unsequenced rows carry a negative `seq` and are included when starting from the minimum safe integer.',
     ),
-  untilSeq: integerQuerySchema().optional().describe('Range fetch: the last sequence value to return. Requires afterSeq.'),
+  untilSeq: integerQuerySchema().optional().describe('Upper inclusive `seq` bound for a range fetch; requires `afterSeq`.'),
 };
 
 interface SeqRangeQuery {
@@ -206,7 +208,7 @@ export const csvQuerySchema = <T extends z.ZodType<unknown, string>>(item: T, ma
         .filter(Boolean),
     )
     .pipe(z.array(item).max(maxItems))
-    .openapi({ description: 'Comma-separated values' });
+    .openapi({ description: 'Comma-separated list of values.' });
 
 export const includeQuerySchema = csvQuerySchema(z.enum(includeOptions));
 
@@ -215,9 +217,7 @@ export const slugIncludeQuerySchema = z.object({ slug: booleanTransformSchema.op
 /** Base query schema for channel lists scoped to the caller's or `memberUserId`'s memberships. */
 export const channelListQuerySchema = listQuerySchema.extend({
   orderBy: orderByQuerySchema(['id', 'name', 'createdAt', 'displayOrder'], 'displayOrder asc'),
-  memberUserId: validUuidSchema
-    .optional()
-    .describe('Lists the rows in which this user is a member, in the organizations where the caller sees them.'),
+  memberUserId: validUuidSchema.optional().describe('Filter to channels where this user is a member, scoped to organizations visible to the caller.'),
   role: z.enum(roles.all).optional(),
   excludeHidden: booleanTransformSchema,
   include: includeQuerySchema,
@@ -234,7 +234,7 @@ export const nestedChannelListShape = {
     .enum(['memberships', 'organization'])
     .default('memberships')
     .describe(
-      '`organization` lists every row the caller reads in `organizationId`, beyond their memberships. It needs `organizationId` and takes no `memberUserId` and no `role`.',
+      "Use `organization` to list all readable channels in `organizationId`, not just the caller's memberships. Requires `organizationId` and cannot be combined with `memberUserId` or `role`.",
     ),
 };
 

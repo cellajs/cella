@@ -14,26 +14,26 @@ const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
 
 /** A single IdP entity id skips the federation's picker. */
 const ssoConnectionConfigSchema = z.object({
-  idpEntityIds: z.array(idpEntityIdSchema).optional().describe("The institution's IdP entity ids, passed as login_hint"),
+  idpEntityIds: z.array(idpEntityIdSchema).optional().describe('Institution IdP entity IDs passed as `login_hint`.'),
 });
 
 const platformUrlSchema = z.string().max(maxLength.url);
 
 /** An LTI connection's protocol part: the platform's endpoints from its configuration. */
 const ltiConnectionConfigSchema = z.object({
-  authorizationEndpoint: platformUrlSchema.describe("The platform's OIDC authorization endpoint, where a launch's login goes"),
-  tokenEndpoint: platformUrlSchema.describe("The platform's token endpoint, for its services"),
+  authorizationEndpoint: platformUrlSchema.describe('Platform OIDC authorization endpoint used for LTI login.'),
+  tokenEndpoint: platformUrlSchema.describe('Platform token endpoint used for LTI Advantage services.'),
   authorizationServer: platformUrlSchema
     .optional()
-    .describe('The audience of a token request at the platform, when it names one apart from its token endpoint'),
-  jwksUri: platformUrlSchema.describe("The platform's key set, which signs its launches"),
+    .describe('Expected token audience when the platform specifies one distinct from `tokenEndpoint`.'),
+  jwksUri: platformUrlSchema.describe('Platform JWKS URL used to verify signed launches.'),
   pageOrigin: platformUrlSchema
     .optional()
     .describe(
-      "The origin of the platform's own pages, which may frame the LTI tool's login and launch pages beside its authorization endpoint: Canvas's account domain, recorded at registration; absent when the platform named none",
+      'Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.',
     ),
-  productFamilyCode: z.string().max(maxLength.field).describe("The platform's product, such as `canvas` or `moodle`"),
-  version: z.string().max(maxLength.field).describe("The platform's version"),
+  productFamilyCode: z.string().max(maxLength.field).describe('Platform product identifier, such as `canvas` or `moodle`.'),
+  version: z.string().max(maxLength.field).describe('Platform version string.'),
 });
 
 export type LtiConnectionConfig = z.infer<typeof ltiConnectionConfigSchema>;
@@ -57,7 +57,7 @@ export const connectionSchema = z
   })
   .openapi('Connection', {
     description:
-      "A tenant's trust in an external party that asserts user identities: an institution reached through an SSO federation, whose members sign in to the tenant's organization (`sso`), or an LTI platform the app registered at, which launches it (`lti`). An SSO connection's id is the public key of the tenant's SSO entry page. System admins manage SSO connections per tenant, `pending` until the institution activated the service at the federation; organization admins register LTI connections.",
+      'Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.',
     example: mockConnectionResponse(),
     'x-tags': schemaTags('data', 'connections', 'cella'),
   });
@@ -69,21 +69,21 @@ export const connectionParamSchema = tenantOnlyParamSchema.extend({ connectionId
 export const organizationConnectionParamSchema = tenantOrgParamSchema.extend({ connectionId: validIdSchema });
 
 export const ltiRegistrationLinkSchema = z.object({
-  url: z.string().describe("The link to paste into the LTI platform's Dynamic Registration"),
-  expiresAt: z.string().describe('When the link stops working, unless a platform opened it before'),
+  url: z.string().describe('Registration URL to paste into the LTI platform Dynamic Registration flow.'),
+  expiresAt: z.string().describe('Timestamp when the registration link expires if unused.'),
 });
 
 export const createConnectionBodySchema = z.object({
   federation: federationKeySchema,
-  name: validNameSchema.describe("The institution's name, as the federation's metadata lists it"),
+  name: validNameSchema.describe('Institution display name as listed in the federation metadata.'),
   claimValues: z
     .array(validDomainSchema)
     .min(1)
     .max(20)
-    .describe("The institution's domains as the federation asserts them in the tenant claim; a sign-in must assert one of them"),
-  idpEntityIds: z.array(idpEntityIdSchema).min(1).max(10).describe("The institution's IdP entity ids, all passed as login_hint"),
+    .describe('Institution domains asserted in the federation tenant claim; sign-in must match one of them.'),
+  idpEntityIds: z.array(idpEntityIdSchema).min(1).max(10).describe('Institution IdP entity IDs passed as `login_hint`.'),
   status: z.enum(connectionStatuses).optional(),
-  jitProvisioning: z.boolean().optional().describe("Admit the institution's members without an invitation; off unless set"),
+  jitProvisioning: z.boolean().optional().describe('Allow institution members to join without an invitation; disabled by default.'),
 });
 
 export const updateConnectionBodySchema = createConnectionBodySchema.omit({ federation: true }).partial();

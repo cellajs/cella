@@ -12,7 +12,7 @@ export const submissionSchema = createSelectSchema(submissionsTable)
   .extend({ kind: z.enum(submissionKinds), invited: z.boolean() })
   .openapi('Submission', {
     description:
-      'A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.',
+      'Public site submission such as a contact message, waitlist sign-up, or info request. Anyone can submit one; system admins can list them.',
     example: mockSubmissionResponse(),
     'x-tags': schemaTags('data', 'submissions', 'cella'),
   });

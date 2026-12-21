@@ -7,8 +7,8 @@ defineBackendModule({
   name: 'oauth-server',
   maintainer: 'cella',
   packages: ['backend'],
-  description: `The authorization server: node-oidc-provider on the app origin under /oauth, issuing the access
-    tokens the API and the MCP endpoint accept. Runs as its own process (SERVICE=oauth) or folded into the API under
-    singleVM; the nightly retention job sweeps the store it writes.`,
+  description: `OAuth 2.0 and OIDC authorization server mounted under /oauth, issuing access tokens for the API and MCP
+    endpoints. It runs either as a standalone service (SERVICE=oauth) or in-process under singleVM, with expired
+    records pruned by nightly retention.`,
   routes: [{ path: '/tenants/:tenantId', app: oauthServerHandlers }],
 });

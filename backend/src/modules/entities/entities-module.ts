@@ -10,10 +10,9 @@ defineBackendModule({
   name: 'entities',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Endpoints that operate across multiple entity types, such as users and organizations.
-    Entities are identifiable domain objects that may be contextual, hierarchical (with parent/child
-    relations), or actor-like. These routes check whether a slug is free and serve the stream and its catchup,
-    which tell a signed-in client about changes to the entities it may read and send it signals about the rest.`,
+  description: `Cross-entity endpoints for checking slug availability and delivering real-time entity sync streams and
+    catch-up updates. The stream notifies signed-in clients of changes to readable entities and sends signals for other
+    updates.`,
   jobs: [
     // Runs hourly at :45 to stay clear of the digest job.
     { name: 'deleted-storage-cleanup', cron: '45 * * * *', run: () => clearDeletedStorage() },

@@ -5,7 +5,7 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { actorKinds } from '#/modules/actors/actors-db';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
-/** Who wrote a row: the one shape `createdBy`, `updatedBy` and `deletedBy` carry on the wire, for both actor kinds. */
+/** Actor reference used by `createdBy`, `updatedBy`, and `deletedBy` for both user and service account actors. */
 export const actorRefSchema = z
   .object({
     id: z.string(),
@@ -17,7 +17,7 @@ export const actorRefSchema = z
   })
   .openapi('ActorRef', {
     description:
-      'Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.',
+      'Reference to the user or service account that created, updated, or deleted a row, containing the ID, kind, name, and avatar fields needed to render an actor cell. Embedded in `createdBy`, `updatedBy`, and `deletedBy`, or `null` if the actor no longer exists.',
     example: mockActorRef(),
     'x-tags': schemaTags('embedded', 'actors', 'cella'),
   });

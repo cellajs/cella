@@ -10,13 +10,13 @@ export const stepUpQuerySchema = z.object({
     .enum(stepUpKinds)
     .default('account')
     .describe(
-      'The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.',
+      'Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor).',
     ),
 });
 
 export const stepUpStateSchema = z.object({
-  steppedUp: z.boolean().describe('The session proved its user present recently enough for the step-up kind.'),
-  methods: z.array(z.enum(stepUpMethods)).describe('What the user can offer to step up for the step-up kind.'),
+  steppedUp: z.boolean().describe('Whether the session verified user presence recently enough for the requested step-up kind.'),
+  methods: z.array(z.enum(stepUpMethods)).describe('Verification methods the user can use to satisfy the requested step-up kind.'),
 });
 
 /** One proof: a passkey assertion to a step-up challenge, a current TOTP code or the code of a step-up email. */

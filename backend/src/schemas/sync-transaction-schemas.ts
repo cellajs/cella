@@ -13,12 +13,12 @@ export const stxBaseSchema = stxSchema
   .extend({
     // More keys than any product has scalar fields.
     fieldTimestamps: boundedRecord(z.string().max(hlcMaxLength).refine(isValidHLC, 'Invalid HLC timestamp'), 100).describe(
-      'When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival.',
+      'Per-field HLC timestamps recording when each changed scalar field was edited; newer timestamps win during merge. Omitted fields default to the arrival timestamp.',
     ),
   })
   .openapi('StxBase', {
     description:
-      'The sync envelope on every product write: a mutation ID, a source ID and per-field timestamps. Clients send it with each create and update; the server merges concurrent edits by its timestamps, and a client recognizes its own writes coming back by the source ID.',
+      'Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.',
     example: mockStxBase(),
     'x-tags': schemaTags('embedded', 'cella'),
   });
@@ -27,7 +27,7 @@ export const nullableStxBaseSchema = z.union([stxBaseSchema, z.null()]);
 
 export type StxBase = z.infer<typeof stxBaseSchema>;
 
-/** The stx fields by which a client tells its own echo. */
+/** Subset of `stx` fields (`mutationId` and `sourceId`) used by clients to identify echoes of their own writes. */
 export const stxIdsSchema = stxBaseSchema.pick({ mutationId: true, sourceId: true });
 
 /** The optional `stx` prevents echoing the change back to its source. */

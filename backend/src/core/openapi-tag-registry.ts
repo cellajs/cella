@@ -36,19 +36,18 @@ const schemaKinds = ['data', 'embedded', 'stream', 'errors'] as const;
 export type SchemaKind = (typeof schemaKinds)[number];
 
 const schemaKindDescriptions: Record<SchemaKind, string> = {
-  data: 'Shapes an operation returns whole: each entity as the API returns it, and the shapes several operations share. A shape one operation alone returns is documented on that operation, unless it is a concept of its own, such as the signed-in user.',
+  data: 'Top-level response schemas, including complete entity representations and schemas shared across multiple operations. Single-operation response schemas are documented inline unless they represent a standalone domain concept such as the signed-in user.',
   embedded:
-    'Shapes that appear only inside other shapes, in a response or a request: a writer reference, a user or a channel as another entity carries it, a membership, and the sync envelope of a write. An embedded schema holds the fields every embedding shows; the entity in full is under data.',
-  stream:
-    'The frames of the stream: a change of product rows, a signal that something else changed, and the error that ends the stream. The stream operation sends one of them per event.',
-  errors: 'The error body every operation answers with, and the form it takes per status.',
+    'Nested schemas used only within other request or response objects, such as actor references, compact user or channel summaries, memberships, and write sync envelopes. Each embedded schema contains the subset of fields shared across embeddings; full entity schemas are listed under data.',
+  stream: 'Event frame schemas emitted by the real-time stream: product row changes, non-row change signals, and terminal stream errors.',
+  errors: 'Standard error response payloads returned by API operations, including status-specific error formats.',
 };
 for (const kind of schemaKinds) registerTag({ tag: kind, kind: 'schema', default: kind === 'data', description: schemaKindDescriptions[kind] });
 
 // Entity-kind tags: a module adds `'channel'` or `'product'` to the tags it passes `createXRoutes`.
-registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channel entities: the entities that have memberships.' });
+registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channel entities, which support memberships.' });
 
-registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities: the content entities, which have no memberships.' });
+registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities, which are content entities without memberships.' });
 
 /** Registers a backend module tag under its maintainer, collapsing multiline descriptions to one line. */
 export const registerModuleTag = ({ name, maintainer, description, packages, hidden }: ModuleConfig): void => {

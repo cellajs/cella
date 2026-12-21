@@ -15,29 +15,32 @@ interface HeaderDoc {
 }
 
 const requestIdHeader = {
-  'X-Request-Id': { description: 'The request id, also `instance` in the body; quote it when reporting a failure.', schema: { type: 'string' } },
+  'X-Request-Id': {
+    description: 'Request ID matching the `instance` field in the error body. Include this value when reporting an error.',
+    schema: { type: 'string' },
+  },
 } satisfies Record<string, HeaderDoc>;
 
 const challengeHeader = {
   'WWW-Authenticate': {
     description:
-      'On a route that takes an API key or access token, unless the request carries a session cookie: a `Bearer` challenge naming where the resource publishes its metadata (RFC 9728) and, for a refused API key or access token, `error="invalid_token"` with the reason.',
+      'Sent on endpoints accepting an API key or access token when no session cookie is present. Contains a `Bearer` challenge specifying the protected resource metadata URL (RFC 9728), plus `error="invalid_token"` and a reason when credentials are rejected.',
     schema: { type: 'string' },
   },
 } satisfies Record<string, HeaderDoc>;
 
 const retryAfterHeader = {
-  'Retry-After': { description: 'Seconds to wait before trying again, at least 1.', schema: { type: 'integer', minimum: 1 } },
+  'Retry-After': { description: 'Minimum number of seconds to wait before retrying (at least 1).', schema: { type: 'integer', minimum: 1 } },
 } satisfies Record<string, HeaderDoc>;
 
-/** Headers a rate limiter's refusal adds, defined by the IETF httpapi draft. */
+/** Headers added on a rate-limit rejection, following the IETF RateLimit header draft. */
 const refusedBudgetHeaders = {
   'RateLimit-Policy': {
-    description: 'From a rate limiter: the one that refused, by its key, with its quota and window (`"read";q=1000;w=300`).',
+    description: 'Rate limiter that rejected the request, including its key, quota, and window in seconds (for example, `"read";q=1000;w=300`).',
     schema: { type: 'string' },
   },
   RateLimit: {
-    description: 'From a rate limiter: nothing left of its budget until the seconds of `t` have passed (`"read";r=0;t=42`).',
+    description: 'Remaining rate-limit quota and reset delay in seconds `t` (for example, `"read";r=0;t=42`).',
     schema: { type: 'string' },
   },
 } satisfies Record<string, HeaderDoc>;
@@ -48,14 +51,13 @@ const errorResponseOptions = [
     code: 400,
     name: 'BadRequestError',
     description: 'Bad request',
-    schemaDescription: 'The request is malformed or fails validation. `type` names the problem, such as `invalid_request`.',
+    schemaDescription: 'The request is malformed or fails validation. Check `type` for the specific error code, such as `invalid_request`.',
   },
   {
     code: 401,
     name: 'UnauthorizedError',
     description: 'Unauthorized',
-    schemaDescription:
-      'The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.',
+    schemaDescription: 'Authentication is missing, invalid, or expired. Sign in again or provide a valid API key or access token.',
     headers: challengeHeader,
   },
   {
@@ -63,60 +65,60 @@ const errorResponseOptions = [
     name: 'ForbiddenError',
     description: 'Forbidden',
     schemaDescription:
-      'The caller is known but may not do this: their role denies the action or a recent step-up is required. `type` names the reason, such as `step_up_required`.',
+      'The caller is authenticated but not authorized for this action, either due to insufficient permissions or a missing step-up check. Check `type` for the specific reason, such as `step_up_required`.',
   },
   {
     code: 404,
     name: 'NotFoundError',
     description: 'Not found',
     schemaDescription:
-      'The resource does not exist, or the caller may not read it. Both get the same answer, so a response never confirms that an id exists.',
+      'The requested resource does not exist or is not readable by the caller. Both cases return the same 404 response to avoid disclosing whether an ID exists.',
   },
   {
     code: 409,
     name: 'ConflictError',
     description: 'Conflict',
     schemaDescription:
-      'The request conflicts with the current state, such as a link that belongs to another account (`user_mismatch`) or a create already in progress. Reload the current state before retrying. Any write can answer `write_conflict` when a concurrent transaction won: retry as is.',
+      'The request conflicts with the current state (such as `user_mismatch` or a concurrent creation); reload the resource before retrying. Any write may also return `write_conflict` when a concurrent transaction commits first, which can be retried as is.',
   },
   {
     code: 412,
     name: 'PreconditionFailedError',
     description: 'Precondition failed',
     schemaDescription:
-      'The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.',
+      'The resource changed since it was last fetched because its `ETag` does not satisfy `If-Match` or matches `If-None-Match`. Fetch the latest resource and `ETag`, reapply the change, and retry.',
   },
   {
     code: 413,
     name: 'PayloadTooLargeError',
     description: 'Payload too large',
     schemaDescription:
-      'The request body is larger than the limit for its content type: a JSON body, a file upload and any other body each have their own.',
+      'The request body exceeds the size limit for its content type. JSON payloads, file uploads, and other media types enforce separate limits.',
   },
   {
     code: 415,
     name: 'UnsupportedMediaTypeError',
     description: 'Unsupported media type',
     schemaDescription:
-      "The request body came without a `Content-Type`, or with one the operation does not declare. Send the body as one of the operation's media types, such as `application/json`.",
+      'The request body is missing a `Content-Type` header or uses a media type not accepted by this operation. Resend the payload with a supported media type such as `application/json`.',
   },
   {
     code: 429,
     name: 'TooManyRequestsError',
     description: 'Too many requests',
     schemaDescription:
-      "A rate limit refused the request. The `Retry-After` header and the `retryAfter` member say when to try again; an operation's rate limiters show what is counted.",
+      "A rate limit rejected the request. Use the `Retry-After` header or `retryAfter` field to determine when to retry; see the operation's rate limiters for what is counted.",
     headers: { ...retryAfterHeader, ...refusedBudgetHeaders },
   },
 ] as const;
 
-/** Any operation answers 503 while the database is unreachable; it is documented once here and no route declares it. */
+/** Any operation can return 503 while the database is unreachable; documented once here and omitted from individual routes. */
 const serviceUnavailableOption = {
   code: 503,
   name: 'ServiceUnavailableError',
   description: 'Service unavailable',
   schemaDescription:
-    'Any operation answers it while the database cannot be reached or does not answer in time, and none lists it. The `Retry-After` header and the `retryAfter` member say when to try again.',
+    'Returned by any operation when the database is unreachable or times out; omitted from individual route definitions. Use the `Retry-After` header or `retryAfter` field to determine when to retry.',
   headers: retryAfterHeader,
 } as const;
 

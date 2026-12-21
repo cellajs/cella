@@ -17,7 +17,8 @@ const shareEndsAtSchema = z.union([
 
 export const shareBodySchema = z.object({
   shareEndsAt: shareEndsAtSchema.optional().openapi({
-    description: 'When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own.',
+    description:
+      'Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration.',
   }),
   stx: stxIdsSchema.optional(),
 });
@@ -27,7 +28,7 @@ export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 /** The answer of `~share`: the link, and the row as the write left it. */
 export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
   z.object({
-    link: z.string().openapi({ description: "The row's short link, which opens the row to whoever holds it until the share ends." }),
+    link: z.string().openapi({ description: 'Short link granting public access to the item until the share expires.' }),
     [entityType]: entitySchema,
   });
 
@@ -36,12 +37,9 @@ export const sharedQuerySchema = z
   .enum(['true', 'false'])
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'))
-  .openapi({ description: 'Only the shared rows (true) or only the others (false); both when left out.' });
+  .openapi({ description: 'Filter to shared items (`true`) or unshared items (`false`); omit to return both.' });
 
 /** The link code a visitor presents. */
 export const linkCodeBodySchema = z.object({
-  linkCode: z
-    .string()
-    .max(linkCodeLength)
-    .openapi({ description: "The code of the shared row's short link, from the fragment of the page it opens." }),
+  linkCode: z.string().max(linkCodeLength).openapi({ description: 'Short-link code extracted from the shared page URL fragment.' }),
 });

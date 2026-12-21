@@ -10,8 +10,8 @@ export const emailBodySchema = z.object({ email: validEmailSchema });
 export const signInOfferSchema = z.object({
   restrictedMode: z.boolean(),
   retryAfter: z.number().optional(),
-  federations: z.array(federationRefSchema).describe('Federations with a connected institution, for the "sign in with your institution" entrance'),
-  emailEnabled: z.boolean().describe('Whether the server has an email key: without one no email goes out'),
+  federations: z.array(federationRefSchema).describe('Federations with at least one connected institution for institutional sign-in.'),
+  emailEnabled: z.boolean().describe('Whether outbound email is configured on the server.'),
 });
 
 export const redeemedLinkSchema = z.object({
@@ -20,7 +20,7 @@ export const redeemedLinkSchema = z.object({
   invitationId: z.string().optional(),
   /** The invited organization's active SSO connection, so the invitee is offered their institution first. */
   ssoConnectionId: z.string().optional(),
-  inviterName: z.string().optional().describe('Name of the user who sent an invitation, for a system invitation too'),
+  inviterName: z.string().optional().describe('Display name of the user who sent the invitation, including system invitations.'),
   /** What the invitation assigns, for the signed-in user to confirm before accepting with their own account. */
   invitation: z
     .object({

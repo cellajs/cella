@@ -7,8 +7,7 @@ defineBackendModule({
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
   hidden: true,
-  description: `Activities written by CDC: each create, update and delete of a captured row, with who
-    wrote it, and the security events the API records, such as sign-ins and refused requests. Activities provide an
-    audit trail and can be extended for webhook delivery.`,
+  description: `Audit trail of CDC-captured row mutations (creates, updates, and deletes with actor attribution) and
+    API security events such as sign-ins and rejected requests. Activities can also be extended for webhook delivery.`,
   securityEvents: [{ type: 'authz.denied', kind: 'access', details: ['operationId', 'type'] }],
 });

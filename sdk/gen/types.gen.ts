@@ -5,7 +5,7 @@ export type ClientOptions = {
 };
 
 /**
- * The request is malformed or fails validation. `type` names the problem, such as `invalid_request`.
+ * The request is malformed or fails validation. Check `type` for the specific error code, such as `invalid_request`.
  */
 export type BadRequestError = ApiError & {
   status?: 400;
@@ -13,24 +13,24 @@ export type BadRequestError = ApiError & {
 };
 
 /**
- * The body of every error response, as RFC 9457 Problem Details (`application/problem+json`). `type` is the code to branch on, `title` its meaning and `detail` this occurrence. Every other member is an extension member: each value `detail` names is also a member of its own, kept for the type once added, such as `retryAfter` on a rate limit.
+ * RFC 9457 Problem Details (`application/problem+json`) error response body where `type` identifies the error code, `title` describes the type, and `detail` describes this occurrence. Additional properties are stable extension members exposing dynamic values from `detail` or structured metadata such as `retryAfter` on rate-limit errors.
  */
 export type ApiError = {
   /**
-   * The stable code to branch on, a key of the API's error texts such as `invalid_request`: a relative URI reference.
+   * Stable machine-readable error code formatted as a relative URI reference (for example, `invalid_request`).
    */
   type: string;
   /**
-   * What the type means, the same for every occurrence: it holds no request data and is safe to log.
+   * Short, static summary of the error `type`. Contains no request-specific data and is safe to log.
    */
   title: string;
   status: number;
   /**
-   * What went wrong in this request; it can quote values the request holds, so it is not logged.
+   * Explanation specific to this occurrence. May include values from the request and is omitted from server logs.
    */
   detail: string;
   /**
-   * The request id, also the `X-Request-Id` response header and in the server logs; quote it when reporting a failure.
+   * Request ID matching the `X-Request-Id` response header and server logs. Include this value when reporting an error.
    */
   instance?: string;
   severity: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
@@ -59,7 +59,7 @@ export type ApiError = {
 };
 
 /**
- * The request carries no valid session, API key or access token, or it expired. Sign in again, or send a valid API key or access token.
+ * Authentication is missing, invalid, or expired. Sign in again or provide a valid API key or access token.
  */
 export type UnauthorizedError = ApiError & {
   status?: 401;
@@ -67,7 +67,7 @@ export type UnauthorizedError = ApiError & {
 };
 
 /**
- * The caller is known but may not do this: their role denies the action or a recent step-up is required. `type` names the reason, such as `step_up_required`.
+ * The caller is authenticated but not authorized for this action, either due to insufficient permissions or a missing step-up check. Check `type` for the specific reason, such as `step_up_required`.
  */
 export type ForbiddenError = ApiError & {
   status?: 403;
@@ -75,7 +75,7 @@ export type ForbiddenError = ApiError & {
 };
 
 /**
- * The resource does not exist, or the caller may not read it. Both get the same answer, so a response never confirms that an id exists.
+ * The requested resource does not exist or is not readable by the caller. Both cases return the same 404 response to avoid disclosing whether an ID exists.
  */
 export type NotFoundError = ApiError & {
   status?: 404;
@@ -83,7 +83,7 @@ export type NotFoundError = ApiError & {
 };
 
 /**
- * The request conflicts with the current state, such as a link that belongs to another account (`user_mismatch`) or a create already in progress. Reload the current state before retrying. Any write can answer `write_conflict` when a concurrent transaction won: retry as is.
+ * The request conflicts with the current state (such as `user_mismatch` or a concurrent creation); reload the resource before retrying. Any write may also return `write_conflict` when a concurrent transaction commits first, which can be retried as is.
  */
 export type ConflictError = ApiError & {
   status?: 409;
@@ -91,7 +91,7 @@ export type ConflictError = ApiError & {
 };
 
 /**
- * The resource changed since the caller fetched it: its entity tag is not one `If-Match` lists, or is one `If-None-Match` lists. Fetch it again for its current `ETag`, apply the change to what it now holds, and retry.
+ * The resource changed since it was last fetched because its `ETag` does not satisfy `If-Match` or matches `If-None-Match`. Fetch the latest resource and `ETag`, reapply the change, and retry.
  */
 export type PreconditionFailedError = ApiError & {
   status?: 412;
@@ -99,7 +99,7 @@ export type PreconditionFailedError = ApiError & {
 };
 
 /**
- * The request body is larger than the limit for its content type: a JSON body, a file upload and any other body each have their own.
+ * The request body exceeds the size limit for its content type. JSON payloads, file uploads, and other media types enforce separate limits.
  */
 export type PayloadTooLargeError = ApiError & {
   status?: 413;
@@ -107,7 +107,7 @@ export type PayloadTooLargeError = ApiError & {
 };
 
 /**
- * The request body came without a `Content-Type`, or with one the operation does not declare. Send the body as one of the operation's media types, such as `application/json`.
+ * The request body is missing a `Content-Type` header or uses a media type not accepted by this operation. Resend the payload with a supported media type such as `application/json`.
  */
 export type UnsupportedMediaTypeError = ApiError & {
   status?: 415;
@@ -115,7 +115,7 @@ export type UnsupportedMediaTypeError = ApiError & {
 };
 
 /**
- * A rate limit refused the request. The `Retry-After` header and the `retryAfter` member say when to try again; an operation's rate limiters show what is counted.
+ * A rate limit rejected the request. Use the `Retry-After` header or `retryAfter` field to determine when to retry; see the operation's rate limiters for what is counted.
  */
 export type TooManyRequestsError = ApiError & {
   status?: 429;
@@ -123,7 +123,7 @@ export type TooManyRequestsError = ApiError & {
 };
 
 /**
- * Any operation answers it while the database cannot be reached or does not answer in time, and none lists it. The `Retry-After` header and the `retryAfter` member say when to try again.
+ * Returned by any operation when the database is unreachable or times out; omitted from individual route definitions. Use the `Retry-After` header or `retryAfter` field to determine when to retry.
  */
 export type ServiceUnavailableError = ApiError & {
   status?: 503;
@@ -131,7 +131,7 @@ export type ServiceUnavailableError = ApiError & {
 };
 
 /**
- * A file in an organization: a product entity that syncs to clients and works offline. It holds the file metadata and storage keys, not the file itself; a client fetches the file through a signed URL.
+ * A file or link attachment in an organization that syncs to clients for offline use. Stores metadata and storage keys rather than file bytes; clients fetch private files through presigned URLs.
  */
 export type Attachment = {
   id: string;
@@ -150,11 +150,11 @@ export type Attachment = {
   linkCode: string;
   number: number;
   /**
-   * Whether the file's short link opens it to whoever holds the link.
+   * Whether the attachment is publicly accessible via its short link.
    */
   shared: boolean;
   /**
-   * When the share ends; null for a share without an end.
+   * Timestamp when the share expires, or null for no expiration.
    */
   shareEndsAt: string | null;
   /**
@@ -169,12 +169,12 @@ export type Attachment = {
    */
   contentType: string;
   /**
-   * MIME type of the server-converted variant; null when none.
+   * MIME type of the server-converted variant, or null if none.
    */
   convertedContentType: string | null;
   size: number;
   /**
-   * Storage keys by variant name; only generated variants are present, and a link holds none.
+   * Storage keys by variant name; only generated variants are present, and links have none.
    */
   keys: {
     original?: string;
@@ -184,56 +184,56 @@ export type Attachment = {
     waveform?: string;
   };
   /**
-   * The card of the page a link attachment opens; null for a file. A link stores no file: its `contentType` is the link content type and its `size` is 0.
+   * Link card metadata for a link attachment, or null for a file. Link attachments store no file (`size` is 0 and `contentType` is the link content type).
    */
   linkCard: {
     /**
-     * The page the link opens
+     * Target URL of the link.
      */
     url: string;
     /**
-     * Plain text; empty when the page names none
+     * Plain-text page description; empty when none is provided.
      */
     description: string;
     /**
-     * The page's own name for its site, or else its hostname
+     * Site name reported by the page, or its hostname.
      */
     publisher: string;
     /**
-     * From the page's `og:type`
+     * Link card type derived from the page `og:type`.
      */
     type: 'link' | 'article' | 'video';
     /**
-     * Asset URL of the copy of the page's preview image
+     * Asset URL for the cached copy of the preview image, or null.
      */
     image: string | null;
     /**
-     * Asset URL of the copy of the page's icon
+     * Asset URL for the cached copy of the site icon, or null.
      */
     icon: string | null;
     /**
-     * Pixel width of `image`, 0 when unknown
+     * Width of `image` in pixels, or 0 when unknown.
      */
     width: number;
     /**
-     * Pixel height of `image`, 0 when unknown
+     * Height of `image` in pixels, or 0 when unknown.
      */
     height: number;
     /**
-     * When the API read the page
+     * Timestamp when the API fetched the page metadata.
      */
     fetchedAt: string;
   } | null;
   /**
-   * When the file was last replaced; null for the file as uploaded. A client that keeps a copy of the file fetches it again when this changes.
+   * Timestamp when the file was last replaced, or null for the original upload. Clients caching the file should refetch when this changes.
    */
   fileReplacedAt: string | null;
   /**
-   * Who last replaced the file; null for the file as uploaded.
+   * Actor who last replaced the file, or null for the original upload.
    */
   fileReplacedBy: ActorRef | null;
   /**
-   * When the file became readable beyond its uploader; null while only a draft row holds it.
+   * Timestamp when the file became readable beyond its uploader, or null while held only by a draft.
    */
   publishedAt: string | null;
   organizationId: string;
@@ -241,7 +241,7 @@ export type Attachment = {
 };
 
 /**
- * Who wrote a row: a user or a service account, with the id, kind, name and avatar a cell renders. Embedded wherever a row names its writer, as `createdBy`, `updatedBy` and `deletedBy`; null once the actor is gone.
+ * Reference to the user or service account that created, updated, or deleted a row, containing the ID, kind, name, and avatar fields needed to render an actor cell. Embedded in `createdBy`, `updatedBy`, and `deletedBy`, or `null` if the actor no longer exists.
  */
 export type ActorRef = {
   id: string;
@@ -252,7 +252,7 @@ export type ActorRef = {
 };
 
 /**
- * The sync envelope on every product write: a mutation ID, a source ID and per-field timestamps. Clients send it with each create and update; the server merges concurrent edits by its timestamps, and a client recognizes its own writes coming back by the source ID.
+ * Sync transaction envelope sent on product creates and updates, containing a mutation ID, source ID, and per-field HLC timestamps. The server uses field timestamps to merge concurrent edits, and clients use `sourceId` to recognize echoes of their own writes.
  */
 export type StxBase = {
   /**
@@ -264,7 +264,7 @@ export type StxBase = {
    */
   sourceId: string;
   /**
-   * When each changed scalar field was edited, as an HLC timestamp: a later edit of the field wins. A field left out counts as edited on arrival.
+   * Per-field HLC timestamps recording when each changed scalar field was edited; newer timestamps win during merge. Omitted fields default to the arrival timestamp.
    */
   fieldTimestamps: {
     [key: string]: string;
@@ -272,7 +272,7 @@ export type StxBase = {
 };
 
 /**
- * The fields every channel entity shares, such as organization; a channel owns memberships and roles. Used where a response names a channel without its details, such as the channel an invitation is for.
+ * Common fields shared by all channel entities (such as organizations), which own memberships and roles. Used when a response references a channel without its full details, such as on an invitation.
  */
 export type ChannelBase = {
   id: string;
@@ -285,17 +285,17 @@ export type ChannelBase = {
   thumbnailUrl: string | null;
   bannerUrl: string | null;
   /**
-   * Closed to writes: it stays readable and keeps streaming, and only an unarchive or a delete changes it.
+   * Whether the channel is archived and closed to writes. Archived channels remain readable and continue streaming, and can only be unarchived or deleted.
    */
   archived: boolean;
   /**
-   * When an archived channel below the organization is removed with all it holds; null while it is open. An unarchive before then keeps it.
+   * Timestamp when an archived channel below the organization and its contents are scheduled for deletion, or `null` while active. Unarchiving before this time cancels deletion.
    */
   expiresAt: string | null;
 };
 
 /**
- * How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.
+ * Sign-in methods and active sessions for the signed-in user: organization SSO connections, verified secondary emails, passkeys, TOTP, and active sessions with creation and last-used timestamps.
  */
 export type MeAuth = {
   institutions: Array<{
@@ -303,13 +303,13 @@ export type MeAuth = {
     name: string;
     federation: {
       /**
-       * A federation key in appConfig.federations
+       * Federation key defined in `appConfig.federations`.
        */
       key: 'surfconext';
       name: string;
     };
     /**
-     * Every identity the account holds through this connection; empty when none was added
+     * External identities linked to the account through this connection; empty if none.
      */
     identities: Array<{
       id: string;
@@ -319,7 +319,7 @@ export type MeAuth = {
     }>;
   }>;
   /**
-   * Proven addresses besides the primary; a sign-in link to any of them signs in to the account.
+   * Verified email addresses besides the primary; any of them can receive sign-in links for the account.
    */
   secondaryEmails: Array<{
     id: string;
@@ -327,7 +327,7 @@ export type MeAuth = {
     provenAt: string;
   }>;
   /**
-   * Null without TOTP. Its last use is the start of the time step of the newest code it accepted.
+   * TOTP configuration dates, or null if TOTP is not enabled. `lastUsedAt` is the start of the time step for the most recently accepted code.
    */
   totp: {
     createdAt: string;
@@ -358,7 +358,7 @@ export type MeAuth = {
     steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     current: boolean;
     /**
-     * The browser was first seen recently and is not the first one known.
+     * Whether this browser was seen recently and is not the first known device.
      */
     newDevice: boolean;
   }>;
@@ -376,7 +376,7 @@ export type MeAuth = {
 };
 
 /**
- * A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.
+ * Full user account including profile, preferences, MFA setting, anonymous flag, and activity timestamps. Returned to the user and system admins; other users receive `UserBase`.
  */
 export type User = {
   createdAt: string;
@@ -399,7 +399,7 @@ export type User = {
   };
   updatedAt: string | null;
   /**
-   * The account has no proven address: an anonymous session alone signs it in, it binds no invitation, and `email` is null.
+   * Whether the account has no verified email address: it authenticates via an anonymous session only, cannot bind invitations, and has a null `email`.
    */
   isAnonymous: boolean;
   lastSeenAt: string | null;
@@ -407,7 +407,7 @@ export type User = {
 };
 
 /**
- * The record of an export: zips its creator downloads for a few days. Only its creator reads it. The browser composes the entries, the server packs each volume's files without passing them through the API, and the row tells how far that got.
+ * Export record for downloadable zip volumes, readable only by its creator until expiration. Tracks client-composed entries and server-side packing progress.
  */
 export type Bundle = {
   id: string;
@@ -425,11 +425,11 @@ export type Bundle = {
   seq: number;
   linkCode: string;
   /**
-   * `building` until its volumes settle, `ready` once every volume is stored, `failed` once one is not.
+   * `building` while volumes are in progress, `ready` when all volumes are stored, `failed` if any volume fails.
    */
   status: 'building' | 'ready' | 'failed';
   /**
-   * What was exported: the organization or one of its channels, which its creator could read when the bundle was made.
+   * Exported organization or channel, readable by the creator when the bundle was created.
    */
   channel: {
     entityType: 'organization';
@@ -437,7 +437,7 @@ export type Bundle = {
     name: string;
   };
   /**
-   * One zip each, in order: volume `n` is index `n - 1`. `bytes` is the planned size until the zip is stored, then its stored size; `failure` names why that volume failed, and `startedAt` when its start began.
+   * Ordered zip volumes where volume `n` is at index `n - 1`. `bytes` is the planned size until stored, `failure` identifies any volume error, and `startedAt` records when packing began.
    */
   volumes: Array<{
     status: 'pending' | 'starting' | 'uploading' | 'stored' | 'failed';
@@ -450,53 +450,53 @@ export type Bundle = {
   }>;
   bucketName: string;
   /**
-   * Object key of each started volume, by volume number.
+   * Object storage key for each started volume, keyed by volume number.
    */
   keys: {
     [key: string]: string;
   };
   fileCount: number;
   /**
-   * Files left out of the zips: one the server could not sign, such as a file not uploaded yet, or the packer could not fetch, such as one deleted meanwhile.
+   * Count of files omitted from the zips because they could not be presigned (such as unfinished uploads) or fetched during packing (such as deleted files).
    */
   filesMissing: number;
   /**
-   * The planned size until the bundle is ready, then the stored size of its zips.
+   * Planned total size until the bundle is ready, then the stored size of all zips.
    */
   totalBytes: number;
   /**
-   * When the bundle and its zips are deleted.
+   * Timestamp when the bundle and its zips are deleted.
    */
   expiresAt: string | null;
   organizationId: string;
 };
 
 /**
- * A live change of product rows, naming each row with its sequence value and the write that changed it, but not their content. It arrives as a `change` event on `/me/stream`; the client then fetches the changed rows through the regular API.
+ * Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.
  */
 export type StreamChange = {
   /**
-   * Change kind; moveOut = the row left the channel the receiver could read it in (reparent) and is no longer readable there
+   * Type of change. `moveOut` indicates the row was reparented out of a channel readable by the subscriber and is no longer readable there.
    */
   action: 'create' | 'update' | 'delete' | 'moveOut';
   productType: 'attachment' | 'bundle';
   organizationId: string;
   tenantId: string;
   /**
-   * Deepest channel entity ID above the rows, which groups unseen counts
+   * Deepest ancestor channel entity ID for the changed rows, used to group unseen counts.
    */
   channelId: string | null;
   /**
-   * The rows' product path: the IDs of their channels, organization first, joined by `/`. A client fetches a range at once when a list on screen shows rows of the path
+   * Slash-separated ancestor channel IDs (organization first) forming the rows' product path. Used to trigger a range fetch when a matching list is active.
    */
   path: string;
   /**
-   * The rows the subscriber may read, in commit order; their sequence values need not be contiguous, since rows of other paths interleave
+   * Changed rows readable by the subscriber in commit order. Sequence values may have gaps because rows from other paths interleave.
    */
   rows: Array<{
     subjectId: string;
     /**
-     * Sequence value (one order per organization, shared across product entity types); null on a delete and on a move-out whose row has left its table
+     * Per-organization sequence number shared across product entity types. Set to `null` on deletes and on `moveOut` events whose row left its table.
      */
     seq: number | null;
     stx: {
@@ -510,73 +510,73 @@ export type StreamChange = {
       sourceId: string;
     } | null;
     /**
-     * Actor whose write the activity records; a tab takes the row as its own echo only when this is its signed-in user
+     * Actor ID recorded for the write. A client treats the row as its own echo only when this matches the signed-in user.
      */
     actorId: string | null;
   }>;
   /**
-   * Set when the receiver may read more rows than one frame names in full, and `rows` and the propagation hint are then empty: the sequence range of a create or update to fetch, nulls on a delete or a move-out
+   * Present when more readable rows changed than a single frame can enumerate, leaving `rows` and `propagation` empty. Provides the sequence range to fetch for creates and updates, or `null` bounds for deletes and `moveOut`.
    */
   overflow: {
     afterSeq: number | null;
     untilSeq: number | null;
     /**
-     * The ids of the rows when they are at most 400, in commit order; null past that, when a delete or a move-out refetches the lists of the type
+     * Row IDs in commit order when at most 400 rows changed, or `null` above that limit (triggering a list refetch for deletes or `moveOut`).
      */
     subjectIds: Array<string> | null;
   } | null;
   /**
-   * Server-suggested jitter window (ms) for background range fetches; scales with channel audience and load, clamped by the client to its priority tier bounds
+   * Server-suggested jitter window in milliseconds for background range fetches. Scales with channel audience and load, and is clamped by the client to its priority tier bounds.
    */
   jitterWindow: number | null;
   /**
-   * Embedded-product propagation hint for cross-product cache invalidation
+   * Embedded-product propagation hint for cross-product cache invalidation.
    */
   propagation: {
     /**
-     * Embedded product type whose change triggered the propagation
+     * Embedded product type whose change triggered the propagation.
      */
     embeddedProductType: 'attachment' | 'bundle';
     /**
-     * Embedded row IDs whose cached copies in host rows need a refresh
+     * Embedded row IDs whose cached copies in host rows require a refresh.
      */
     update: Array<string>;
     /**
-     * Embedded row IDs (deleted or soft deleted) that host rows drop
+     * Deleted or soft-deleted embedded row IDs to remove from host rows.
      */
     remove: Array<string>;
   } | null;
 };
 
 /**
- * A live message that something which is not a product row changed, such as a membership or an inbox row. It arrives as a `signal` event on `/me/stream`; the handler the type registers refetches what it shows.
+ * Live `signal` event delivered on `/me/stream` for non-product changes such as memberships or inbox items. Registered handlers refetch affected state through the regular API.
  */
 export type StreamSignal = {
   /**
-   * Registered signal type, `<module>.<past tense>` (e.g. membership.changed, notification.created)
+   * Registered signal type in `<module>.<past tense>` format (for example, `membership.changed` or `notification.created`).
    */
   type: string;
   organizationId: string | null;
   /**
-   * The one row the signal is about; null when it is about the organization as a whole
+   * ID of the specific row targeted by the signal, or `null` when the signal applies to the entire organization.
    */
   subjectId: string | null;
   /**
-   * A durable signal's counter on its organization after the change it represents, matching catchup; absent on ephemeral signals, older CDC releases, and duplicate deliveries
+   * Monotonic per-organization counter for a durable signal after this change, matching catchup values. Omitted on ephemeral signals, older CDC releases, and duplicate deliveries.
    */
   counter?: number;
   /**
-   * The request that produced the signal, matching its `X-Request-Id` response header; absent on background or system writes
+   * Request ID that produced the signal, matching its `X-Request-Id` response header. Omitted for background or system writes.
    */
   requestId?: string;
   /**
-   * Server-suggested jitter window (ms) for organization-wide signals so clients stagger refreshes; absent on narrower audiences
+   * Server-suggested jitter window in milliseconds for organization-wide signals to stagger client refreshes. Omitted for narrower audiences.
    */
   jitterWindow?: number;
 };
 
 /**
- * Why the server ends a stream. It arrives as an `error` event on `/me/stream` just before the stream closes; `unauthorized` ends it for good, any other code tells the client to reconnect.
+ * Sent as an `error` event on `/me/stream` immediately before the server closes the stream. `unauthorized` ends the stream permanently; any other code instructs the client to reconnect.
  */
 export type StreamError = {
   code: 'unauthorized' | 'session_replaced' | 'access_changed' | 'resync';
@@ -584,90 +584,90 @@ export type StreamError = {
 };
 
 /**
- * An image the app copied from another site into its public bucket: a JPEG, PNG, GIF or WebP of at most 2 MB, served under the hash of its bytes and never changed. A media block may reference it by its URL.
+ * External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.
  */
 export type ImageAsset = {
   /**
-   * Its URL on the media asset origin, named by the SHA-256 of its bytes
+   * Immutable URL on the media asset origin, keyed by the SHA-256 hash of the image bytes.
    */
   url: string;
   /**
-   * In pixels
+   * Image width in pixels.
    */
   width: number;
   /**
-   * In pixels
+   * Image height in pixels.
    */
   height: number;
   contentType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
 };
 
 /**
- * An LTI tool installed in the organization: the registration it made by LTI Dynamic Registration, private to the tenant, and the service account it acts as. It waits for an organization admin, who approves it or rejects it, which deletes it. An approved one starts with no personal field released, no access scope granted and no channel type allowed, which an update sets, and is disabled and re-enabled as a service account.
+ * Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
  */
 export type LtiInstallation = {
   /**
-   * The installation: its service account, and the `deployment_id` the LTI tool knows it by
+   * Installation ID, also used as the service account ID and the LTI `deployment_id`.
    */
   id: string;
   /**
-   * The `client_id` of the LTI tool's registration
+   * OAuth `client_id` assigned to the LTI tool registration.
    */
   clientId: string;
   name: string;
   logoUri: string | null;
   /**
-   * The domain the LTI tool names itself by: a label it picks, which its URLs need not lie on
+   * Self-declared tool domain label; tool URLs are not required to match it.
    */
   domain: string;
   /**
-   * The distinct origins the LTI tool's launches go to: its login initiation, redirect and target URLs. What an approval trusts
+   * Distinct origins targeted by tool launches (login initiation, redirect, and target URIs) trusted upon approval.
    */
   launchOrigins: Array<string>;
   /**
-   * The origin of the LTI tool's key set: whoever serves keys there gets the installation's tokens. What an approval trusts too
+   * Origin serving the tool JWKS; whoever controls keys at this origin can obtain installation tokens.
    */
   keySetOrigin: string;
   description: string | null;
   /**
-   * The LTI tool's home page, an HTTPS URL it named; null when it named none
+   * HTTPS home page URL provided by the tool, or null.
    */
   clientUri: string | null;
   /**
-   * Its terms of service, an HTTPS URL it named; null when it named none
+   * HTTPS terms of service URL provided by the tool, or null.
    */
   tosUri: string | null;
   /**
-   * Its privacy policy, an HTTPS URL it named; null when it named none
+   * HTTPS privacy policy URL provided by the tool, or null.
    */
   policyUri: string | null;
   /**
-   * The claims the LTI tool asked for that the platform can release
+   * Requested LTI claims that the platform supports releasing.
    */
   claims: Array<string>;
   /**
-   * The personal fields those claims carry: what an admin may release
+   * Personal fields corresponding to the requested claims that an admin can release.
    */
   requestedFields: Array<'name' | 'email' | 'picture'>;
   releasedFields: Array<'name' | 'email' | 'picture'>;
   /**
-   * The access scopes the LTI tool asked for in its registration, of those the platform knows: what an admin may grant
+   * Supported access scopes requested by the tool during registration.
    */
   requestedScopes: Array<
     'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
   >;
   /**
-   * The access scopes an admin granted: the most the installation's own tokens carry, for the channels it is placed in
+   * Access scopes granted by an admin as the upper bound for installation tokens on placed channels.
    */
   grantedScopes: Array<
     'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
   >;
   /**
-   * The channel types an admin allowed it a tab in: only there a channel switches its tab on
+   * Channel types where an admin allows this installation to have tabs.
    */
   channelTypes: Array<'organization'>;
   /**
-   * `pending` until an admin approves it, or rejects it by deleting it
+   * `pending` until approved by an admin (or deleted on rejection), then `active` or `disabled`.
    */
   status: 'pending' | 'active' | 'disabled';
   approvedAt: string | null;
@@ -678,29 +678,29 @@ export type LtiInstallation = {
 };
 
 /**
- * An LTI tool placed in a channel: a tab that launches the LTI tool in a frame. Its id is the LTI resource link id. It goes with its channel and its installation.
+ * An LTI tool tab placed in a channel, launching the tool in a frame under its `id` as the LTI resource link ID. Deleted with its channel or installation.
  */
 export type LtiResourceLink = {
   /**
-   * The resource link, and the `resource_link.id` its launches carry
+   * Resource link ID, sent as `resource_link.id` in launches.
    */
   id: string;
   channelType: 'organization';
   channelId: string;
   /**
-   * The LTI installation it launches
+   * LTI installation launched by this tab.
    */
   installationId: string;
   /**
-   * The tab's name: its LTI tool's, from the registration
+   * Tab display title from the LTI tool registration.
    */
   title: string;
   /**
-   * Whether the tab is on: it shows and launches, and lets the LTI tool read who is in its channel if that is an LTI context. Off, it keeps its id
+   * Whether the tab is enabled for launching and LTI context member access. Disabling preserves its ID.
    */
   enabled: boolean;
   /**
-   * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
+   * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
    */
   audience: 'members' | 'editors';
   createdAt: string;
@@ -710,7 +710,7 @@ export type LtiResourceLink = {
 };
 
 /**
- * How an OAuth client gets an access token for this API or an MCP endpoint (RFC 9728): the authorization servers that issue tokens and the scopes accepted. A client finds it through the `WWW-Authenticate` header of a 401 response.
+ * OAuth protected resource metadata (RFC 9728) for this API or an MCP endpoint, listing token-issuing authorization servers and supported scopes. Discovered via the `WWW-Authenticate` header on 401 responses.
  */
 export type ProtectedResourceMetadata = {
   resource: string;
@@ -722,16 +722,16 @@ export type ProtectedResourceMetadata = {
 };
 
 /**
- * The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.
+ * Signed-in user profile, system admin status, and active session metadata.
  */
 export type Me = {
   user: User;
   /**
-   * Whether the user holds the system admin role and the request comes from an allowed IP address. A system route also asks for a second factor proven on the session, so it may answer `step_up_required`.
+   * Whether the user holds the system admin role and the request originates from an allowed IP. System routes also require session step-up verification and may return `step_up_required`.
    */
   isSystemAdmin: boolean;
   /**
-   * The session this request presents: its id, and when it ends unless revoked first.
+   * Active session for this request, with its ID and expiration timestamp.
    */
   session: {
     id: string;
@@ -740,11 +740,11 @@ export type Me = {
 };
 
 /**
- * Permission to upload files with one upload template, signed for the upload service, with the storage prefix the files land under. A client requests one before uploading; the template decides whether files are stored public or private.
+ * Signed upload authorization and storage prefix for a single upload template. Clients request a token before uploading; the template determines public or private bucket storage.
  */
 export type UploadToken = {
   /**
-   * Whether the upload is stored public-read in the public bucket; the template decides.
+   * Whether uploads using this template are stored public-read in the public bucket.
    */
   publicBucket: boolean;
   sub: string;
@@ -762,7 +762,7 @@ export type UploadToken = {
 };
 
 /**
- * A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.
+ * User channel membership without audit fields, containing the granted role and personal UI settings (`hidden`, `muted`, `displayOrder`). Returned for the signed-in user and as `included.membership` on channels.
  */
 export type MembershipBase = {
   id: string;
@@ -778,12 +778,12 @@ export type MembershipBase = {
 };
 
 /**
- * What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.
+ * Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.
  */
 export type InviteOutcome = {
   email: string;
   /**
-   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
+   * `invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`.
    */
   outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
   invitedAt?: string;
@@ -792,7 +792,7 @@ export type InviteOutcome = {
 };
 
 /**
- * A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.
+ * User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.
  */
 export type Membership = {
   id: string;
@@ -812,7 +812,7 @@ export type Membership = {
 };
 
 /**
- * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+ * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
  */
 export type UserBase = {
   id: string;
@@ -824,14 +824,14 @@ export type UserBase = {
   bannerUrl: string | null;
   description: string | null;
   /**
-   * The proven email address, shown to every user whose roles let them see this one; null for an anonymous account.
+   * Verified email address visible to callers authorized to view this user, or `null` for an anonymous account.
    */
   email: string | null;
   entityType: 'user';
 };
 
 /**
- * The smallest user shape: id, name, slug and avatar. Embedded wherever a response names a user: a member list, the actor of a notification. A row names its writers as `ActorRef`.
+ * Compact user reference containing ID, name, slug, and thumbnail URL. Embedded in responses such as member lists and notification actors, whereas row audit fields use `ActorRef`.
  */
 export type UserMinimalBase = {
   id: string;
@@ -842,7 +842,7 @@ export type UserMinimalBase = {
 };
 
 /**
- * The channel entity every other channel nests under, owning memberships and roles. Tenant and organization are 1:1: an organization belongs to one tenant, and that tenant holds no other. Returned with `included` data: the signed-in user's membership, counts and member previews.
+ * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
  */
 export type Organization = {
   id: string;
@@ -862,21 +862,21 @@ export type Organization = {
   toolsConfig: {
     'organization.settings'?: {
       /**
-       * Tool and tab ids in display order; in a tabs slot, `lti-{installationId}` names an LTI tool's placed tab
+       * Tool and tab IDs in display order. In a tabs slot, `lti-{installationId}` identifies a placed LTI tool tab.
        */
       order?: Array<string>;
       /**
-       * Tool and tab ids the channel hides; an LTI tool's tab is switched off on its resource link, and its id here is ignored
+       * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
        */
       hidden?: Array<string>;
     };
     'organization.tabs'?: {
       /**
-       * Tool and tab ids in display order; in a tabs slot, `lti-{installationId}` names an LTI tool's placed tab
+       * Tool and tab IDs in display order. In a tabs slot, `lti-{installationId}` identifies a placed LTI tool tab.
        */
       order?: Array<string>;
       /**
-       * Tool and tab ids the channel hides; an LTI tool's tab is switched off on its resource link, and its id here is ignored
+       * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
        */
       hidden?: Array<string>;
     };
@@ -931,7 +931,7 @@ export type Organization = {
 };
 
 /**
- * An actor that is not a person, in one tenant: API keys run as it, and it holds role bindings like a member holds memberships. An organization admin creates one, for example with Create API key in organization settings.
+ * Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.
  */
 export type ServiceAccount = {
   id: string;
@@ -955,7 +955,7 @@ export type ServiceAccount = {
 };
 
 /**
- * A secret key a service account authenticates with, sent as `Authorization: Bearer` or `x-api-key`. Only its prefix and last four characters are returned after creation; it can expire and be revoked.
+ * Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.
  */
 export type ApiKey = {
   id: string;
@@ -972,7 +972,7 @@ export type ApiKey = {
 };
 
 /**
- * A message from the public site: a contact message, a waitlist sign-up or an info request. Anyone can send one, signed in or not; system admins list them.
+ * Public site submission such as a contact message, waitlist sign-up, or info request. Anyone can submit one; system admins can list them.
  */
 export type Submission = {
   createdAt: string;
@@ -984,23 +984,23 @@ export type Submission = {
 };
 
 /**
- * The top-level isolation and billing boundary. Tenant and organization are 1:1: a tenant holds one organization, or none until that organization is created. System admins list and update tenants; a signed-in user can create one of their own.
+ * Top-level isolation and billing boundary in a 1:1 relationship with a single organization. System admins list and update tenants; signed-in users can create their own.
  */
 export type Tenant = {
   id: string;
   /**
-   * What the tenant is for: `live` serves customers, `test` staff and automated runs, `demo` a visitor.
+   * Tenant purpose: `live` for customers, `test` for staff and automated runs, `demo` for visitors.
    */
   kind: 'live' | 'test' | 'demo';
   status: 'active' | 'suspended' | 'deleted';
   statusChangedAt: string;
   /**
-   * When the tenant goes with everything in it; a demo always carries one.
+   * Timestamp when the tenant and all its data are deleted, or null for no expiration; always set for `demo` tenants.
    */
   expiresAt: string | null;
   restrictions: {
     /**
-     * Caps per tenant on entities, service accounts, API keys and LTI connections
+     * Per-tenant caps on entities, service accounts, API keys, and LTI connections.
      */
     quotas: {
       user: number | 'unlimited';
@@ -1012,16 +1012,16 @@ export type Tenant = {
     };
     rateLimits: {
       /**
-       * Max API points per hour per actor within this tenant (`unlimited` = no tenant limit; the global safety ceiling still applies)
+       * Maximum API points per hour per actor in this tenant (`unlimited` disables the tenant cap; the global safety ceiling still applies).
        */
       apiPointsPerHour: number | 'unlimited';
       /**
-       * Max invitation emails per day the tenant sends, new and resent alike
+       * Maximum invitation emails per day sent by this tenant, including resends.
        */
       invitationEmailsPerDay: number | 'unlimited';
     };
     /**
-     * Whether members may consent to OAuth clients that have no registration (AI clients using a Client ID Metadata Document)
+     * Whether members can consent to unregistered OAuth clients (such as AI clients using a Client ID Metadata Document).
      */
     allowUnregisteredClients: boolean;
   };
@@ -1031,7 +1031,7 @@ export type Tenant = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   /**
-   * The organization this tenant holds, or null if none
+   * Organization owned by this tenant, or null if none has been created yet.
    */
   organization: {
     id: string;
@@ -1043,7 +1043,7 @@ export type Tenant = {
 };
 
 /**
- * A tenant's trust in an external party that asserts user identities: an institution reached through an SSO federation, whose members sign in to the tenant's organization (`sso`), or an LTI platform the app registered at, which launches it (`lti`). An SSO connection's id is the public key of the tenant's SSO entry page. System admins manage SSO connections per tenant, `pending` until the institution activated the service at the federation; organization admins register LTI connections.
+ * Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.
  */
 export type Connection = {
   id: string;
@@ -1059,37 +1059,37 @@ export type Connection = {
   config:
     | {
         /**
-         * The platform's OIDC authorization endpoint, where a launch's login goes
+         * Platform OIDC authorization endpoint used for LTI login.
          */
         authorizationEndpoint: string;
         /**
-         * The platform's token endpoint, for its services
+         * Platform token endpoint used for LTI Advantage services.
          */
         tokenEndpoint: string;
         /**
-         * The audience of a token request at the platform, when it names one apart from its token endpoint
+         * Expected token audience when the platform specifies one distinct from `tokenEndpoint`.
          */
         authorizationServer?: string;
         /**
-         * The platform's key set, which signs its launches
+         * Platform JWKS URL used to verify signed launches.
          */
         jwksUri: string;
         /**
-         * The origin of the platform's own pages, which may frame the LTI tool's login and launch pages beside its authorization endpoint: Canvas's account domain, recorded at registration; absent when the platform named none
+         * Platform page origin allowed to frame LTI login and launch pages alongside `authorizationEndpoint` (such as Canvas account domain), or omitted if none.
          */
         pageOrigin?: string;
         /**
-         * The platform's product, such as `canvas` or `moodle`
+         * Platform product identifier, such as `canvas` or `moodle`.
          */
         productFamilyCode: string;
         /**
-         * The platform's version
+         * Platform version string.
          */
         version: string;
       }
     | {
         /**
-         * The institution's IdP entity ids, passed as login_hint
+         * Institution IdP entity IDs passed as `login_hint`.
          */
         idpEntityIds?: Array<string>;
       };
@@ -1107,31 +1107,31 @@ export type ListAttachmentsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
+     * Lower exclusive `seq` bound for a range fetch; requires `untilSeq`. Unsequenced rows carry a negative `seq` and are included when starting from the minimum safe integer.
      */
     afterSeq?: number;
     /**
-     * Range fetch: the last sequence value to return. Requires afterSeq.
+     * Upper inclusive `seq` bound for a range fetch; requires `afterSeq`.
      */
     untilSeq?: number;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?:
       | 'name'
@@ -1145,11 +1145,11 @@ export type ListAttachmentsData = {
       | 'contentType desc';
     channelId?: string;
     /**
-     * Only the shared rows (true) or only the others (false); both when left out.
+     * Filter to shared items (`true`) or unshared items (`false`); omit to return both.
      */
     shared?: 'true' | 'false';
     /**
-     * Kinds to list, comma-separated: `link`, or a kind of file such as `image`, `video`, `audio`, `pdf` or `text`. Several kinds widen each other, and absent lists every kind.
+     * Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds.
      */
     kinds?: string;
   };
@@ -1187,7 +1187,7 @@ export type ListAttachmentsResponses = {
    */
   200: {
     /**
-     * The rows of the page. A range fetch also returns soft-deleted rows, in the second shape.
+     * Rows in the current page. Range fetches also include soft-deleted rows in the tombstone shape.
      */
     results: Array<
       | Attachment
@@ -1196,7 +1196,7 @@ export type ListAttachmentsResponses = {
           createdAt: string;
           seq: number;
           /**
-           * When the file became readable beyond its uploader; null while only a draft row holds it.
+           * Timestamp when the file became readable beyond its uploader, or null while held only by a draft.
            */
           publishedAt: string | null;
           organizationId: string;
@@ -1204,15 +1204,15 @@ export type ListAttachmentsResponses = {
         }
     >;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results.
+     * Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -1279,11 +1279,11 @@ export type PresignAttachmentUrlsResponses = {
       url: string;
     }>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1432,7 +1432,7 @@ export type BatchCreateAttachmentsData = {
     contentType: string;
     size: number;
     /**
-     * Storage keys by variant name; only generated variants are present, and a link holds none.
+     * Storage keys by variant name; only generated variants are present, and links have none.
      */
     keys: {
       original?: string;
@@ -1443,52 +1443,52 @@ export type BatchCreateAttachmentsData = {
     };
     groupId?: string | null;
     /**
-     * MIME type of the server-converted variant; null when none.
+     * MIME type of the server-converted variant, or null if none.
      */
     convertedContentType?: string | null;
     /**
-     * Creates a link: the item then holds no `keys`, and its `contentType` is the link content type.
+     * Creates a link attachment with no `keys` and the link content type.
      */
     linkCard?: {
       /**
-       * The page the link opens
+       * Target URL of the link.
        */
       url: string;
       /**
-       * Plain text; empty when the page names none
+       * Plain-text page description; empty when none is provided.
        */
       description: string;
       /**
-       * The page's own name for its site, or else its hostname
+       * Site name reported by the page, or its hostname.
        */
       publisher: string;
       /**
-       * From the page's `og:type`
+       * Link card type derived from the page `og:type`.
        */
       type: 'link' | 'article' | 'video';
       /**
-       * Asset URL of the copy of the page's preview image
+       * Asset URL for the cached copy of the preview image, or null.
        */
       image: string | null;
       /**
-       * Asset URL of the copy of the page's icon
+       * Asset URL for the cached copy of the site icon, or null.
        */
       icon: string | null;
       /**
-       * Pixel width of `image`, 0 when unknown
+       * Width of `image` in pixels, or 0 when unknown.
        */
       width: number;
       /**
-       * Pixel height of `image`, 0 when unknown
+       * Height of `image` in pixels, or 0 when unknown.
        */
       height: number;
       /**
-       * When the API read the page
+       * Timestamp when the API fetched the page metadata.
        */
       fetchedAt: string;
     };
     /**
-     * Create unpublished, for an upload into a document that is not published: the file stays its uploader's until the document publishes it.
+     * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
      */
     draft?: boolean;
     stx: StxBase;
@@ -1543,11 +1543,11 @@ export type BatchCreateAttachmentsResponses = {
   200: {
     results: Array<Attachment>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1559,11 +1559,11 @@ export type BatchCreateAttachmentsResponses = {
   201: {
     results: Array<Attachment>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1629,11 +1629,11 @@ export type BatchUpdateAttachmentsResponses = {
   200: {
     results: Array<Attachment>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1729,13 +1729,13 @@ export type ReplaceAttachmentFileData = {
       waveform?: string;
     };
     /**
-     * The attachment's `keys.original` as the client last read it: a replace of a file someone else replaced since is refused.
+     * Expected current `keys.original` value; the replacement is rejected if another write has already replaced the file.
      */
     replacesKey: string;
     filename: string;
     contentType: string;
     /**
-     * Bytes of the original; the stored object's size replaces it where the API reads the bucket.
+     * File size of the original in bytes; overwritten with the stored object size when verified against the bucket.
      */
     size: number;
     convertedContentType: string | null;
@@ -1867,11 +1867,11 @@ export type BatchDeleteAttachmentsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -1884,7 +1884,7 @@ export type BatchDeleteAttachmentsResponse = BatchDeleteAttachmentsResponses[key
 export type ShareAttachmentData = {
   body: {
     /**
-     * When the link stops opening the row; null for no end. Left out, a new share has no end and a share keeps its own.
+     * Timestamp when the share link expires, or null for no expiration. If omitted, new shares do not expire and existing shares keep their current expiration.
      */
     shareEndsAt?: string | null;
     stx?: {
@@ -1956,7 +1956,7 @@ export type ShareAttachmentResponses = {
    */
   200: {
     /**
-     * The row's short link, which opens the row to whoever holds it until the share ends.
+     * Short link granting public access to the item until the share expires.
      */
     link: string;
     attachment: Attachment;
@@ -2042,7 +2042,7 @@ export type UnshareAttachmentResponse = UnshareAttachmentResponses[keyof Unshare
 export type OpenAttachmentShareData = {
   body: {
     /**
-     * The code of the shared row's short link, from the fragment of the page it opens.
+     * Short-link code extracted from the shared page URL fragment.
      */
     linkCode: string;
   };
@@ -2090,48 +2090,48 @@ export type OpenAttachmentShareResponses = {
     convertedContentType: string | null;
     size: number;
     /**
-     * The card of the page a link attachment opens; null for a file.
+     * Link card metadata for a link attachment, or null for a file.
      */
     linkCard: {
       /**
-       * The page the link opens
+       * Target URL of the link.
        */
       url: string;
       /**
-       * Plain text; empty when the page names none
+       * Plain-text page description; empty when none is provided.
        */
       description: string;
       /**
-       * The page's own name for its site, or else its hostname
+       * Site name reported by the page, or its hostname.
        */
       publisher: string;
       /**
-       * From the page's `og:type`
+       * Link card type derived from the page `og:type`.
        */
       type: 'link' | 'article' | 'video';
       /**
-       * Asset URL of the copy of the page's preview image
+       * Asset URL for the cached copy of the preview image, or null.
        */
       image: string | null;
       /**
-       * Asset URL of the copy of the page's icon
+       * Asset URL for the cached copy of the site icon, or null.
        */
       icon: string | null;
       /**
-       * Pixel width of `image`, 0 when unknown
+       * Width of `image` in pixels, or 0 when unknown.
        */
       width: number;
       /**
-       * Pixel height of `image`, 0 when unknown
+       * Height of `image` in pixels, or 0 when unknown.
        */
       height: number;
       /**
-       * When the API read the page
+       * Timestamp when the API fetched the page metadata.
        */
       fetchedAt: string;
     } | null;
     /**
-     * The stored files of the attachment a visitor may sign, `original` first; none for a link.
+     * Stored file variants a visitor can presign, with `original` first; empty for a link.
      */
     variants: Array<'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform'>;
   };
@@ -2142,11 +2142,11 @@ export type OpenAttachmentShareResponse = OpenAttachmentShareResponses[keyof Ope
 export type PresignAttachmentShareUrlsData = {
   body: {
     /**
-     * The code of the shared row's short link, from the fragment of the page it opens.
+     * Short-link code extracted from the shared page URL fragment.
      */
     linkCode: string;
     /**
-     * The type of the shared row, from the path of the page its short link opens.
+     * Entity type of the shared item, from the short-link page path.
      */
     entityType: 'attachment' | 'bundle';
     items: Array<{
@@ -2197,11 +2197,11 @@ export type PresignAttachmentShareUrlsResponses = {
       url: string;
     }>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -2239,17 +2239,17 @@ export type GetSignInOfferResponses = {
     restrictedMode: boolean;
     retryAfter?: number;
     /**
-     * Federations with a connected institution, for the "sign in with your institution" entrance
+     * Federations with at least one connected institution for institutional sign-in.
      */
     federations: Array<{
       /**
-       * A federation key in appConfig.federations
+       * Federation key defined in `appConfig.federations`.
        */
       key: 'surfconext';
       name: string;
     }>;
     /**
-     * Whether the server has an email key: without one no email goes out
+     * Whether outbound email is configured on the server.
      */
     emailEnabled: boolean;
   };
@@ -2456,7 +2456,7 @@ export type GetRedeemedLinkResponses = {
     invitationId?: string;
     ssoConnectionId?: string;
     /**
-     * Name of the user who sent an invitation, for a system invitation too
+     * Display name of the user who sent the invitation, including system invitations.
      */
     inviterName?: string;
     invitation?: {
@@ -2783,11 +2783,11 @@ export type RevokeMySessionsResponses = {
       steppedUpVia: 'passkey' | 'totp' | 'email' | 'sso' | null;
     }>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -2837,7 +2837,7 @@ export type RevokeUserSessionsResponses = {
    */
   200: {
     /**
-     * Sessions ended
+     * Number of sessions revoked.
      */
     revoked: number;
   };
@@ -2886,11 +2886,11 @@ export type RemoveUserFactorResponses = {
    */
   200: {
     /**
-     * Passkeys removed, or 1 for the authenticator app
+     * Number of passkeys removed, or 1 when removing TOTP.
      */
     removed: number;
     /**
-     * Whether MFA turned off because a required method is gone
+     * Whether MFA was disabled because no required second factor remains.
      */
     mfaDisabled: boolean;
   };
@@ -3016,11 +3016,11 @@ export type RemoveUserIdentitiesResponses = {
    */
   200: {
     /**
-     * Institution identities removed
+     * Number of institution identities removed.
      */
     identities: number;
     /**
-     * Addresses besides the primary removed
+     * Number of secondary email addresses removed.
      */
     emails: number;
   };
@@ -3589,17 +3589,17 @@ export type GetSsoEntryError = GetSsoEntryErrors[keyof GetSsoEntryErrors];
 
 export type GetSsoEntryResponses = {
   /**
-   * The sign-in entry of one institution at one organization: the federation it goes through, the institution, the organization, and whether it is active. Public by the connection's id, which is the link an institution shares.
+   * Public SSO sign-in entry for one institution at an organization, including its federation, institution, organization, and status. Addressed by the connection ID.
    */
   200: {
     id: string;
     /**
-     * Only `active` signs in; `pending` means the institution has not activated the app yet
+     * Connection status; only `active` allows sign-in, while `pending` awaits institution activation.
      */
     status: 'pending' | 'active' | 'disabled';
     federation: {
       /**
-       * A federation key in appConfig.federations
+       * Federation key defined in `appConfig.federations`.
        */
       key: 'surfconext';
       name: string;
@@ -3814,15 +3814,15 @@ export type RegisterLtiPlatformData = {
   path?: never;
   query: {
     /**
-     * The one-use registration link an organization admin created
+     * One-use registration link token created by an organization admin.
      */
     link: string;
     /**
-     * The URL of the platform's OpenID configuration
+     * URL of the LTI platform OpenID configuration document.
      */
     openid_configuration: string;
     /**
-     * The platform's token for the registration request
+     * Platform-issued token authenticating the registration request.
      */
     registration_token?: string;
   };
@@ -3876,31 +3876,31 @@ export type InitiateLtiLoginData = {
   path?: never;
   query?: {
     /**
-     * The platform's issuer
+     * LTI platform issuer identifier.
      */
     iss?: string;
     /**
-     * The platform's hint of who launches, echoed in the authentication request
+     * Opaque user hint from the platform, echoed in the authentication request.
      */
     login_hint?: string;
     /**
-     * Where the platform means the launch to land
+     * Target URL the platform intends to launch.
      */
     target_link_uri?: string;
     /**
-     * The platform's hint of what it launches, echoed in the authentication request
+     * Opaque launch hint from the platform, echoed in the authentication request.
      */
     lti_message_hint?: string;
     /**
-     * The LTI deployment the launch comes from
+     * LTI deployment identifier for the launch.
      */
     lti_deployment_id?: string;
     /**
-     * The client id the platform gave the app; needed when the issuer holds several
+     * Client ID assigned by the platform; required when an issuer has multiple registrations.
      */
     client_id?: string;
     /**
-     * The frame that answers platform storage messages
+     * Target frame that responds to platform storage messages.
      */
     lti_storage_target?: string;
   };
@@ -3940,38 +3940,38 @@ export type InitiateLtiLoginResponses = {
 export type InitiateLtiLoginByPostData = {
   body: {
     /**
-     * The platform's issuer
+     * LTI platform issuer identifier.
      */
     iss?: string;
     /**
-     * The platform's hint of who launches, echoed in the authentication request
+     * Opaque user hint from the platform, echoed in the authentication request.
      */
     login_hint?: string;
     /**
-     * Where the platform means the launch to land
+     * Target URL the platform intends to launch.
      */
     target_link_uri?: string;
     /**
-     * The platform's hint of what it launches, echoed in the authentication request
+     * Opaque launch hint from the platform, echoed in the authentication request.
      */
     lti_message_hint?: string;
     /**
-     * The LTI deployment the launch comes from
+     * LTI deployment identifier for the launch.
      */
     lti_deployment_id?: string;
     /**
-     * The client id the platform gave the app; needed when the issuer holds several
+     * Client ID assigned by the platform; required when an issuer has multiple registrations.
      */
     client_id?: string;
     /**
-     * The frame that answers platform storage messages
+     * Target frame that responds to platform storage messages.
      */
     lti_storage_target?: string;
   };
   path?: never;
   query?: {
     /**
-     * The frame that answers platform storage messages
+     * Target frame that responds to platform storage messages.
      */
     lti_storage_target?: string;
   };
@@ -4019,15 +4019,15 @@ export type InitiateLtiLoginByPostResponses = {
 export type ReceiveLtiLaunchData = {
   body: {
     /**
-     * The signed launch
+     * Signed LTI launch ID token.
      */
     id_token?: string;
     /**
-     * The state the login sent
+     * State parameter sent in the login initiation request.
      */
     state?: string;
     /**
-     * The platform's refusal, in place of an ID token
+     * OAuth error code returned when the platform rejects the launch instead of sending an ID token.
      */
     error?: string;
     error_description?: string;
@@ -4109,15 +4109,15 @@ export type GetLtiKeySetResponses = {
     keys: Array<{
       kty: 'RSA';
       /**
-       * The modulus
+       * RSA public key modulus.
        */
       n: string;
       /**
-       * The public exponent
+       * RSA public key exponent.
        */
       e: string;
       /**
-       * The key id the app names in the header of each client assertion it signs with the key
+       * Key ID included in the header of client assertions signed with this key.
        */
       kid: string;
       alg: 'RS256';
@@ -4240,7 +4240,7 @@ export type GetStepUpData = {
   path?: never;
   query?: {
     /**
-     * The step-up kind asked about: `system` reads system routes, `factor` hands out lasting access, `code` adds an institution identity or gives a role that administers, `account` changes or ends the account, `enroll` sets up a second factor.
+     * Step-up scope being checked: `system` (system routes), `factor` (long-lived credentials), `code` (adding an institution identity or granting admin roles), `account` (account changes or deletion), `enroll` (enrolling a second factor).
      */
     kind?: 'system' | 'factor' | 'code' | 'account' | 'enroll';
   };
@@ -4270,11 +4270,11 @@ export type GetStepUpResponses = {
    */
   200: {
     /**
-     * The session proved its user present recently enough for the step-up kind.
+     * Whether the session verified user presence recently enough for the requested step-up kind.
      */
     steppedUp: boolean;
     /**
-     * What the user can offer to step up for the step-up kind.
+     * Verification methods the user can use to satisfy the requested step-up kind.
      */
     methods: Array<'passkey' | 'totp' | 'email' | 'enroll'>;
   };
@@ -4439,23 +4439,23 @@ export type ListLtiContextsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Lists the contexts of this LTI connection only
+     * Filter contexts to a single LTI connection.
      */
     connectionId?: string;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -4495,33 +4495,33 @@ export type ListLtiContextsResponses = {
     results: Array<{
       id: string;
       /**
-       * The LTI connection that launched it last; null once that connection is deleted
+       * LTI connection that last launched this context, or null if deleted.
        */
       connectionId: string | null;
       /**
-       * The platform's id of the context
+       * Platform identifier for the LTI context.
        */
       contextId: string;
       /**
-       * The platform's short name of the context, such as a course code
+       * Short context label from the platform, such as a course code.
        */
       label: string | null;
       title: string | null;
       channel: ChannelBase;
       /**
-       * Where the platform lists the context's members (NRPS), from the last launch that named it; null when none did
+       * Platform NRPS memberships URL from the last launch that provided one, or null.
        */
       membershipsUrl: string | null;
       /**
-       * When the last member import ran; null before the first
+       * Timestamp of the last member import, or null before the first run.
        */
       importRanAt: string | null;
       /**
-       * How many people the last member import found on the platform
+       * Number of users found on the platform during the last member import.
        */
       importFoundCount: number | null;
       /**
-       * Why the last member import stopped short: the connection must be registered again, the app refused a URL the platform names, the platform refused the scope, the access token or the member list, the import failed and is tried again or was tried for the last time, the platform listed more people than one import reads, the member limit left people out, or the connection, the organization or the context's channel is not active. Null when it read and wrote everyone.
+       * Reason the last member import did not complete, or null if all members were synced. Covers re-registration required, rejected platform URL, rejected scope/token/member list, retryable or exhausted failure, page cap or member limit exceeded, or inactive connection, organization, or channel.
        */
       importIssue:
         | 'register_again'
@@ -4538,20 +4538,20 @@ export type ListLtiContextsResponses = {
         | 'inactive'
         | null;
       /**
-       * When the first launch recorded it
+       * Timestamp when the first launch recorded this context.
        */
       createdAt: string;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -4567,31 +4567,31 @@ export type ListBundlesData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.
+     * Lower exclusive `seq` bound for a range fetch; requires `untilSeq`. Unsequenced rows carry a negative `seq` and are included when starting from the minimum safe integer.
      */
     afterSeq?: number;
     /**
-     * Range fetch: the last sequence value to return. Requires afterSeq.
+     * Upper inclusive `seq` bound for a range fetch; requires `afterSeq`.
      */
     untilSeq?: number;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'name' | 'name asc' | 'name desc' | 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -4629,7 +4629,7 @@ export type ListBundlesResponses = {
    */
   200: {
     /**
-     * The rows of the page. A range fetch also returns soft-deleted rows, in the second shape.
+     * Rows in the current page. Range fetches also include soft-deleted rows in the tombstone shape.
      */
     results: Array<
       | Bundle
@@ -4642,15 +4642,15 @@ export type ListBundlesResponses = {
         }
     >;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results.
+     * Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -4862,11 +4862,11 @@ export type StartBundleVolumeResponses = {
    */
   200: {
     /**
-     * Where the browser uploads the volume's text entries with tus, one upload each.
+     * Tus upload endpoint where the browser uploads each volume text entry.
      */
     tusUrl: string;
     /**
-     * The Assembly that takes them: each upload names it in its `assembly_url` metadata.
+     * Assembly URL to include in each upload `assembly_url` metadata field.
      */
     assemblyUrl: string;
     bundle: Bundle & unknown;
@@ -4996,7 +4996,7 @@ export type DownloadBundleResponses = {
    */
   200: {
     /**
-     * A URL to the zip, valid for five minutes, that saves it under a name made from the bundle name and the volume.
+     * Presigned zip download URL valid for five minutes, using a filename derived from the bundle name and volume.
      */
     url: string;
   };
@@ -5121,11 +5121,11 @@ export type BatchDeleteBundlesResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5194,7 +5194,7 @@ export type ArchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default.
+     * Also archive or unarchive descendant channels the caller can update. Disabled by default.
      */
     includeDescendants?: boolean;
   };
@@ -5248,11 +5248,11 @@ export type ArchiveChannelResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5267,7 +5267,7 @@ export type UnarchiveChannelData = {
     channelType: never;
     channelId: string;
     /**
-     * Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default.
+     * Also archive or unarchive descendant channels the caller can update. Disabled by default.
      */
     includeDescendants?: boolean;
   };
@@ -5321,11 +5321,11 @@ export type UnarchiveChannelResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -5373,13 +5373,13 @@ export type GetMyStreamResponse = GetMyStreamResponses[keyof GetMyStreamResponse
 export type CatchUpMyStreamData = {
   body: {
     /**
-     * Client-declared lanes: an organization, a product type and its cursor per lane
+     * Client-declared sync lanes, each specifying an organization, product type, and cursor.
      */
     lanes?: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       /**
-       * Sequence value this lane has fully ingested (0 = baseline not yet established)
+       * Highest sequence value fully ingested by this lane, or `0` if no baseline is established yet.
        */
       cursor: number;
     }>;
@@ -5420,58 +5420,58 @@ export type CatchUpMyStreamResponses = {
    */
   200: {
     /**
-     * Per organization: signal counters, propagation hints, and jitter window ({ [organizationId]: { signals, propagation?, jitterWindow? } })
+     * Per-organization catchup state containing signal counters, optional propagation hints, and optional jitter window.
      */
     organizations: {
       [key: string]: {
         /**
-         * Counters by signal type: bump-only numbers a client compares with the ones it stored
+         * Monotonic counters keyed by signal type for comparison against locally stored values.
          */
         signals: {
           [key: string]: number;
         };
         propagation?: Array<{
           /**
-           * Embedded product type whose change triggered the propagation
+           * Embedded product type whose change triggered the propagation.
            */
           embeddedProductType: 'attachment' | 'bundle';
           /**
-           * Embedded row IDs whose cached copies in host rows need a refresh
+           * Embedded row IDs whose cached copies in host rows require a refresh.
            */
           update: Array<string>;
           /**
-           * Embedded row IDs (deleted or soft deleted) that host rows drop
+           * Deleted or soft-deleted embedded row IDs to remove from host rows.
            */
           remove: Array<string>;
           /**
-           * Set when more embedded rows changed than one hint names: `update` and `remove` are then empty, and the host lists of the organization refetch
+           * Set when more embedded rows changed than a single hint can list; `update` and `remove` are empty and the client refetches host lists for the organization.
            */
           overflow?: boolean;
           /**
-           * Highest sequence value among the rows the hint covers, all of which the caller may read: a client whose lane of the embedded product is opaque takes it as that lane's cursor
+           * Highest `seq` among the readable rows covered by this hint. Clients with an `opaque` lane for the embedded product advance that lane cursor to this value.
            */
           untilSeq: number;
         }>;
         /**
-         * The window, in ms, over which this organization's online audience spreads the fetches a catchup gap or a new generation owes; the same a change frame carries. Absent or 0: fetch at once
+         * Jitter window in milliseconds for spreading catchup or new-generation refetches across online clients in this organization. When omitted or `0`, fetch immediately.
          */
         jitterWindow?: number;
       };
     };
     /**
-     * Per-lane responses for client-declared lanes (same order as the request)
+     * Per-lane catchup status and optional frontier in the same order as the request.
      */
     lanes: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
       status: 'ok' | 'opaque' | 'forbidden';
       /**
-       * Newest sequence value of the type in the organization
+       * Latest sequence value for this product type in the organization.
        */
       frontier?: number;
     }>;
     /**
-     * Sync counter generation. A client holding a different generation refetches synced data and resets cursors to the frontiers
+     * Sync counter generation. Clients holding a different generation must refetch synced data and reset lane cursors to the returned frontiers.
      */
     generation: number;
   };
@@ -5482,11 +5482,11 @@ export type CatchUpMyStreamResponse = CatchUpMyStreamResponses[keyof CatchUpMySt
 export type ResolveLinkCardData = {
   body: {
     /**
-     * The page, an https URL on the default port
+     * Target page HTTPS URL on the default port.
      */
     url: string;
     /**
-     * Reads the page again, past a card or a failure the cache holds
+     * Refetch the page, bypassing any cached link card or cached failure.
      */
     refresh?: boolean;
   };
@@ -5537,35 +5537,35 @@ export type ResolveLinkCardResponses = {
    */
   200: {
     /**
-     * The URL that answered: the one requested, or where its redirects ended
+     * Final URL that responded after following redirects.
      */
     url: string;
     /**
-     * From the page's `og:type`
+     * Link card type derived from the page `og:type`.
      */
     type: 'link' | 'article' | 'video';
     /**
-     * Plain text; empty when the page names none
+     * Plain-text page title; empty when none is provided.
      */
     title: string;
     /**
-     * Plain text; empty when the page names none
+     * Plain-text page description; empty when none is provided.
      */
     description: string;
     /**
-     * The page's `og:site_name`, or else its hostname
+     * Site name from `og:site_name`, or the page hostname.
      */
     publisher: string;
     /**
-     * The copy of the page's preview image
+     * Cached copy of the page preview image, or null.
      */
     image: ImageAsset | null;
     /**
-     * The copy of the page's icon
+     * Cached copy of the page site icon, or null.
      */
     icon: ImageAsset | null;
     /**
-     * When the API read the page
+     * Timestamp when the API fetched the page metadata.
      */
     fetchedAt: string;
   };
@@ -5576,7 +5576,7 @@ export type ResolveLinkCardResponse = ResolveLinkCardResponses[keyof ResolveLink
 export type ImportLinkImageData = {
   body: {
     /**
-     * The image, an https URL on the default port
+     * Target image HTTPS URL on the default port.
      */
     url: string;
   };
@@ -5748,7 +5748,7 @@ export type OpenLabeledShortLinkResponses = {
 export type StartLtiToolRegistrationData = {
   body: {
     /**
-     * The LTI tool's registration URL, which its Dynamic Registration instructions give
+     * LTI tool registration URL from its Dynamic Registration documentation.
      */
     registrationUrl: string;
   };
@@ -5799,11 +5799,11 @@ export type StartLtiToolRegistrationResponses = {
    */
   200: {
     /**
-     * The URL to open: the LTI tool's registration URL with the platform's configuration and a one-use token
+     * URL to open for registration, combining the tool registration URL with platform configuration and a one-use token.
      */
     url: string;
     /**
-     * When the token stops working, unless the LTI tool registered before
+     * Timestamp when the registration token expires if unused.
      */
     expiresAt: string;
   };
@@ -5819,19 +5819,19 @@ export type ListLtiInstallationsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -5870,15 +5870,15 @@ export type ListLtiInstallationsResponses = {
   200: {
     results: Array<LtiInstallation>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -5895,19 +5895,19 @@ export type ListLtiInstallationTabsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -5946,22 +5946,22 @@ export type ListLtiInstallationTabsResponses = {
   200: {
     results: Array<{
       /**
-       * The resource link
+       * Resource link ID.
        */
       id: string;
       channelType: 'organization';
       channelId: string;
       channelName: string;
       /**
-       * Whether the tab is on
+       * Whether the tab is enabled.
        */
       enabled: boolean;
       /**
-       * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
+       * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
        */
       audience: 'members' | 'editors';
       /**
-       * Why the tab does not open, null when it opens: only a tab that opens lets the LTI tool read who is in its channel, one that is an LTI context
+       * Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.
        */
       refusal:
         | 'lti_tab_switched_off'
@@ -5971,28 +5971,28 @@ export type ListLtiInstallationTabsResponses = {
         | 'lti_tab_channel_archived'
         | null;
       /**
-       * Whether its channel is archived: then its tab does not open, whatever else allows it
+       * Whether the channel is archived; tabs on archived channels cannot open.
        */
       archived: boolean;
       /**
-       * Whether its channel is an LTI context: there a tab that opens lets the LTI tool read who is in it, with reading members granted
+       * Whether the channel is an LTI context, allowing member reads when the tab is openable and member-read scope is granted.
        */
       isLtiContext: boolean;
       /**
-       * Whether the caller may remove it: they may update its channel
+       * Whether the caller has permission to update the channel and remove this tab.
        */
       deletable: boolean;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -6097,17 +6097,17 @@ export type DeleteLtiInstallationResponse = DeleteLtiInstallationResponses[keyof
 export type UpdateLtiInstallationData = {
   body: {
     /**
-     * Replaces the personal fields its launches and member rows may carry, each one the LTI tool asked for; empty releases none
+     * Replaces the personal fields included in launches and member rows (must be a subset requested by the tool); empty releases none.
      */
     releasedFields?: Array<'name' | 'email' | 'picture'>;
     /**
-     * Replaces the access scopes the installation's own tokens may carry, each one the LTI tool asked for; empty grants none
+     * Replaces the access scopes granted to installation tokens (must be a subset requested by the tool); empty grants none.
      */
     grantedScopes?: Array<
       'organization:read' | 'organization:write' | 'attachment:read' | 'attachment:write' | 'bundle:read' | 'bundle:write' | 'user:read'
     >;
     /**
-     * Replaces the channel types it may get a tab in, of those that hold LTI tabs: a type the app makes an LTI context, and the organization. Its tabs in a type taken away stay as they are and stop opening until it is allowed again
+     * Replaces the channel types allowed to host tabs for this tool (LTI context types and organizations). Existing tabs in removed types remain stored but cannot be opened until re-allowed.
      */
     channelTypes?: Array<'organization'>;
   };
@@ -6174,21 +6174,21 @@ export type ListLtiTabsData = {
   };
   query: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     channelId: string;
     channelType: 'organization';
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -6227,32 +6227,32 @@ export type ListLtiTabsResponses = {
   200: {
     results: Array<{
       /**
-       * The LTI installation, which `installationId` places: a channel holds one tab of it
+       * LTI installation ID (`installationId`); a channel can host at most one tab per installation.
        */
       id: string;
       name: string;
       /**
-       * What the LTI tool says it does, from its registration; null when it says nothing
+       * Tool description from its registration, or null if none was provided.
        */
       description: string | null;
       /**
-       * The distinct origins the LTI tool's launches go to, which an approval trusts: with `createdAt`, what tells two LTI tools of one name apart
+       * Distinct launch origins trusted by approval; together with `createdAt`, distinguishes tools sharing a name.
        */
       launchOrigins: Array<string>;
       /**
-       * When the LTI tool was added
+       * Timestamp when the LTI tool was registered.
        */
       createdAt: string;
       /**
-       * `active`, or `disabled` while an admin has stopped it: its tabs refuse every launch then
+       * `active`, or `disabled` while suspended by an admin (all launches are rejected while disabled).
        */
       status: 'pending' | 'active' | 'disabled';
       /**
-       * Whether its tab here, on, lets it read who is in the channel: an admin granted it reading members, the channel is an LTI context, and nothing in `refusal` closes the tab
+       * Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `refusal`).
        */
       readsMembers: boolean;
       /**
-       * Why the caller may not place it in the channel or switch its tab on, and why its tab here, on, does not open: the error a write would answer; null when they may
+       * Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.
        */
       refusal:
         | 'lti_tab_switched_off'
@@ -6262,27 +6262,27 @@ export type ListLtiTabsResponses = {
         | 'lti_tab_channel_archived'
         | null;
       /**
-       * The tab once placed, on or off; null for an LTI tool never placed in the channel
+       * Placed tab configuration (enabled or disabled), or null if never placed in this channel.
        */
       resourceLink: {
         id: string;
         enabled: boolean;
         /**
-         * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
+         * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
          */
         audience: 'members' | 'editors';
       } | null;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -6298,21 +6298,21 @@ export type ListLtiResourceLinksData = {
   };
   query: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     channelId: string;
     channelType: 'organization';
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -6351,15 +6351,15 @@ export type ListLtiResourceLinksResponses = {
   200: {
     results: Array<LtiResourceLink>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -6372,11 +6372,11 @@ export type CreateLtiResourceLinkData = {
     channelId: string;
     channelType: 'organization';
     /**
-     * An approved LTI installation of the tenant
+     * Approved LTI installation ID in the tenant.
      */
     installationId: string;
     /**
-     * Whom the tab opens for; `members` when left out
+     * Who can open the tab; defaults to `members`.
      */
     audience?: 'members' | 'editors';
   };
@@ -6482,11 +6482,11 @@ export type DeleteLtiResourceLinkResponse = DeleteLtiResourceLinkResponses[keyof
 export type UpdateLtiResourceLinkData = {
   body: {
     /**
-     * Whom the tab opens for: `members`, the people holding a membership in its channel, whom the LTI tool reads there; `editors`, whoever may update the channel. It bounds who opens the tab, not whom the LTI tool reads
+     * Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read.
      */
     audience?: 'members' | 'editors';
     /**
-     * Switches the tab on or off, keeping its id: switching it on takes an active LTI tool allowed in the channel's type
+     * Enables or disables the tab while preserving its ID; enabling requires an active tool allowed for this channel type.
      */
     enabled?: boolean;
   };
@@ -6591,11 +6591,11 @@ export type StartLtiLaunchResponses = {
    */
   200: {
     /**
-     * The login initiation page to load in the frame; it holds a one-use launch record
+     * Login initiation URL to load in the frame, carrying a one-use launch record.
      */
     url: string;
     /**
-     * When the launch record stops working, unless the launch used it before
+     * Timestamp when the launch record expires if unused.
      */
     expiresAt: string;
   };
@@ -6613,19 +6613,19 @@ export type ListLtiMembersData = {
   };
   query?: {
     /**
-     * Lists only the members with this LTI role there: a full URI, or a core context role by its short name, such as `Learner`
+     * Filter to members holding this LTI role (full URI or core context role short name such as `Learner`).
      */
     role?: string;
     /**
-     * Most members one list page holds: a hint. Absent or 0 means 40; below 25 means 25, above 1000 means 1000. A list page may hold fewer.
+     * Requested page size hint. Defaults to 40 when omitted or 0; clamped to [25, 1000]. Pages may contain fewer members.
      */
     limit?: number;
     /**
-     * Lists the members whose id sorts after this one: the next link carries it
+     * Cursor ID from the next link to list members sorting after this ID.
      */
     after?: string;
     /**
-     * Refused: reading the members of one resource link, a tab, is not supported
+     * Unsupported; filtering members by a single resource link ID is rejected.
      */
     rlid?: string;
   };
@@ -6663,11 +6663,11 @@ export type ListLtiMembersResponses = {
    */
   200: {
     /**
-     * The URL this page was read at
+     * Request URL of this membership page.
      */
     id: string;
     /**
-     * The LTI context, as a launch's context claim names it: the channel's id, slug and name
+     * LTI context matching the launch context claim (channel ID, slug, and name).
      */
     context: {
       id: string;
@@ -6676,35 +6676,35 @@ export type ListLtiMembersResponses = {
     };
     members: Array<{
       /**
-       * The person: the id a launch sends as `sub`
+       * User ID sent as `sub` in LTI launches.
        */
       user_id: string;
       /**
-       * Their LTI context roles there, as full URIs: the context roles a launch there would send them
+       * LTI context roles as full URIs, matching those sent in launches for this context.
        */
       roles: Array<string>;
       /**
-       * Every member listed is active
+       * Membership status; only `Active` members are returned.
        */
       status: 'Active';
       /**
-       * Their name, when released
+       * Full display name, when released.
        */
       name?: string;
       /**
-       * Their given name, when released and they have one
+       * Given name, when released and set.
        */
       given_name?: string;
       /**
-       * Their family name, when released and they have one
+       * Family name, when released and set.
        */
       family_name?: string;
       /**
-       * Their proven email address, when released and they have one
+       * Verified email address, when released and set.
        */
       email?: string;
       /**
-       * The URL of their picture, when released and they have one
+       * Avatar URL, when released and set.
        */
       picture?: string;
     }>;
@@ -6718,7 +6718,7 @@ export type InitiateLtiLaunchLoginData = {
   path?: never;
   query: {
     /**
-     * The launch record a launch start answered
+     * One-use launch token returned by the launch start endpoint.
      */
     token: string;
   };
@@ -6996,15 +6996,15 @@ export type ListMyInvitationsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -7036,7 +7036,7 @@ export type ListMyInvitationsResponses = {
     results: Array<{
       entity: ChannelBase;
       /**
-       * An invitation to join a channel that is not accepted yet: the invited email, the role and who invited. It becomes a membership once accepted; the signed-in user's invitations list it with the channel it is for.
+       * Pending invitation to join a channel, including the invited email, role, and inviter. Converts to a membership once accepted.
        */
       invitation: {
         createdAt: string;
@@ -7057,20 +7057,20 @@ export type ListMyInvitationsResponses = {
         organizationId: string;
       };
       /**
-       * The name of the organization the channel is in; null for an invitation to an organization.
+       * Parent organization name for a channel invitation, or null for an organization invitation.
        */
       organizationName: string | null;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -7279,15 +7279,15 @@ export type ListMyMembershipsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -7318,15 +7318,15 @@ export type ListMyMembershipsResponses = {
   200: {
     results: Array<MembershipBase>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -7339,15 +7339,15 @@ export type ListAuthorizedAppsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -7386,15 +7386,15 @@ export type ListAuthorizedAppsResponses = {
       expiresAt: string | null;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -7678,11 +7678,11 @@ export type BatchDeleteMembersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -7762,25 +7762,25 @@ export type ListMembersData = {
   };
   query: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     channelId: string;
     channelType: 'organization';
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?:
       | 'id'
@@ -7806,11 +7806,11 @@ export type ListMembersData = {
       | 'lastPostedAt desc';
     role?: 'admin' | 'member';
     /**
-     * Comma-separated values
+     * Comma-separated list of values.
      */
     include?: string;
     /**
-     * Comma-separated values
+     * Comma-separated list of values.
      */
     userIds?: string;
   };
@@ -7848,7 +7848,7 @@ export type ListMembersResponses = {
    */
   200: {
     /**
-     * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+     * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
      */
     results: Array<
       UserBase & {
@@ -7880,15 +7880,15 @@ export type ListMembersResponses = {
       }
     >;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -7904,21 +7904,21 @@ export type ListInvitationsData = {
   };
   query: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     channelId: string;
     channelType: 'organization';
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
@@ -7966,15 +7966,15 @@ export type ListInvitationsResponses = {
       createdBy: ActorRef;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -8144,19 +8144,19 @@ export type ListNotificationsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 100 means 100. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 100; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Return only unread notifications
+     * Return only unread notifications.
      */
     unread?: 'true' | 'false' | boolean;
   };
@@ -8220,15 +8220,15 @@ export type ListNotificationsResponses = {
       subjectName: string;
     }>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
     unreadCount: number;
@@ -8241,7 +8241,7 @@ export type MarkNotificationsReadData = {
   body: {
     ids?: Array<string>;
     /**
-     * Mark everything in one thread read
+     * Mark all notifications in this thread as read.
      */
     threadId?: string;
   };
@@ -8477,23 +8477,23 @@ export type ListOrganizationsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?:
       | 'id'
@@ -8509,13 +8509,13 @@ export type ListOrganizationsData = {
       | 'displayOrder asc'
       | 'displayOrder desc';
     /**
-     * Lists the rows in which this user is a member, in the organizations where the caller sees them.
+     * Filter to channels where this user is a member, scoped to organizations visible to the caller.
      */
     memberUserId?: string;
     role?: 'admin' | 'member';
     excludeHidden?: 'true' | 'false' | boolean;
     /**
-     * Comma-separated values
+     * Comma-separated list of values.
      */
     include?: string;
   };
@@ -8550,15 +8550,15 @@ export type ListOrganizationsResponses = {
   200: {
     results: Array<Organization>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -8573,7 +8573,7 @@ export type BatchCreateOrganizationsData = {
       name: string;
       slug: string;
       /**
-       * Create unpublished: only its prepare roles are invited until it is published. Ignored unless the hierarchy declares `drafts` for organizations.
+       * Create as an unpublished draft; only prepare roles can be invited until published. Ignored unless the hierarchy enables `drafts` for organizations.
        */
       draft?: boolean;
     },
@@ -8624,7 +8624,7 @@ export type BatchCreateOrganizationsResponses = {
    */
   201: {
     /**
-     * The channel entity every other channel nests under, owning memberships and roles. Tenant and organization are 1:1: an organization belongs to one tenant, and that tenant holds no other. Returned with `included` data: the signed-in user's membership, counts and member previews.
+     * Top-level channel entity that owns memberships, roles, and nested channels in a 1:1 relationship with its tenant. Returned with `included` membership, counts, and member previews.
      */
     results: Array<
       Organization & {
@@ -8661,11 +8661,11 @@ export type BatchCreateOrganizationsResponses = {
       }
     >;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -8694,7 +8694,7 @@ export type GetOrganizationData = {
   query?: {
     slug?: 'true' | 'false' | boolean;
     /**
-     * Comma-separated values
+     * Comma-separated list of values.
      */
     include?: string;
   };
@@ -8749,7 +8749,7 @@ export type UpdateOrganizationData = {
      */
     regionCode?: string | null;
     /**
-     * IANA time zone id.
+     * IANA time zone identifier.
      */
     timeZone?: string | null;
     defaultLanguageCode?: 'en';
@@ -8770,21 +8770,21 @@ export type UpdateOrganizationData = {
     toolsConfig?: {
       'organization.settings'?: {
         /**
-         * Tool and tab ids in display order; in a tabs slot, `lti-{installationId}` names an LTI tool's placed tab
+         * Tool and tab IDs in display order. In a tabs slot, `lti-{installationId}` identifies a placed LTI tool tab.
          */
         order?: Array<string> | null;
         /**
-         * Tool and tab ids the channel hides; an LTI tool's tab is switched off on its resource link, and its id here is ignored
+         * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
          */
         hidden?: Array<string> | null;
       } | null;
       'organization.tabs'?: {
         /**
-         * Tool and tab ids in display order; in a tabs slot, `lti-{installationId}` names an LTI tool's placed tab
+         * Tool and tab IDs in display order. In a tabs slot, `lti-{installationId}` identifies a placed LTI tool tab.
          */
         order?: Array<string> | null;
         /**
-         * Tool and tab ids the channel hides; an LTI tool's tab is switched off on its resource link, and its id here is ignored
+         * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
          */
         hidden?: Array<string> | null;
       } | null;
@@ -8902,7 +8902,7 @@ export type PublishOrganizationResponses = {
   200: {
     organization: Organization;
     /**
-     * Invitations saved while it was a draft and sent now.
+     * Number of draft invitations sent upon publishing.
      */
     invitationCount: number;
   };
@@ -8957,11 +8957,11 @@ export type BatchDeleteOrganizationsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9133,11 +9133,11 @@ export type GetUnseenCountsResponse = GetUnseenCountsResponses[keyof GetUnseenCo
 export type MarkSeenData = {
   body: {
     /**
-     * Product IDs the user has viewed since last batch
+     * Product entity IDs viewed since the last batch.
      */
     productIds: Array<string>;
     /**
-     * Product type for all IDs in this batch
+     * Product entity type shared by all IDs in this batch.
      */
     productType: 'attachment';
   };
@@ -9188,7 +9188,7 @@ export type MarkSeenResponses = {
    */
   200: {
     /**
-     * Number of entities newly marked as seen (deduped)
+     * Number of entities newly marked as seen (deduplicated).
      */
     newCount: number;
   };
@@ -9204,19 +9204,19 @@ export type ListServiceAccountsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
   };
@@ -9255,15 +9255,15 @@ export type ListServiceAccountsResponses = {
   200: {
     results: Array<ServiceAccount>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -9329,11 +9329,11 @@ export type CreateServiceAccountResponses = {
   201: {
     serviceAccount: ServiceAccount;
     /**
-     * A newly created API key with its full secret, returned this once only.
+     * Newly created API key including its full plaintext secret, returned once only.
      */
     apiKey?: ApiKey & {
       /**
-       * The plaintext API key; store it now, it is not shown again.
+       * Plaintext API key secret, returned once at creation and never shown again.
        */
       secret: string;
     };
@@ -9411,15 +9411,15 @@ export type ListApiKeysData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -9458,15 +9458,15 @@ export type ListApiKeysResponses = {
   200: {
     results: Array<ApiKey>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -9534,11 +9534,11 @@ export type CreateApiKeyError = CreateApiKeyErrors[keyof CreateApiKeyErrors];
 
 export type CreateApiKeyResponses = {
   /**
-   * A newly created API key with its full secret, returned this once only.
+   * Newly created API key including its full plaintext secret, returned once only.
    */
   201: ApiKey & {
     /**
-     * The plaintext API key; store it now, it is not shown again.
+     * Plaintext API key secret, returned once at creation and never shown again.
      */
     secret: string;
   };
@@ -9597,23 +9597,23 @@ export type ListSubmissionsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?:
       | 'id'
@@ -9660,15 +9660,15 @@ export type ListSubmissionsResponses = {
   200: {
     results: Array<Submission>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -9766,11 +9766,11 @@ export type BatchDeleteSubmissionsResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9825,11 +9825,11 @@ export type InviteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9928,11 +9928,11 @@ export type BatchDeleteUsersResponses = {
   200: {
     results: Array<unknown>;
     /**
-     * Ids the batch refused
+     * IDs rejected by the batch operation.
      */
     refusedIds: Array<string>;
     /**
-     * Map of reason code to refused ids
+     * Map of rejection reason codes to rejected IDs.
      */
     refusalReasons?: {
       [key: string]: Array<string>;
@@ -9950,7 +9950,7 @@ export type GetUserData = {
   query?: {
     slug?: 'true' | 'false' | boolean;
     /**
-     * Comma-separated values
+     * Comma-separated list of values.
      */
     include?: string;
   };
@@ -9984,7 +9984,7 @@ export type GetUserError = GetUserErrors[keyof GetUserErrors];
 
 export type GetUserResponses = {
   /**
-   * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+   * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
    */
   200: UserBase & {
     lastSeenAt: string | null;
@@ -10164,31 +10164,31 @@ export type ListTenantsData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc' | 'organization' | 'organization asc' | 'organization desc';
     /**
-     * Filter by status
+     * Filter tenants by status.
      */
     status?: 'active' | 'suspended' | 'deleted';
     /**
-     * Kinds to list, comma-separated (`live`, `test`, `demo`); absent lists the kinds the app lists by default.
+     * Comma-separated tenant kinds to list (`live`, `test`, `demo`); omit to list default kinds.
      */
     kind?: string;
   };
@@ -10223,15 +10223,15 @@ export type ListTenantsResponses = {
   200: {
     results: Array<Tenant>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -10281,15 +10281,15 @@ export type UpdateTenantData = {
     status?: 'active' | 'suspended' | 'deleted';
     authMethods?: Array<'passkey' | 'totp' | 'email' | 'magic' | 'anonymous' | 'lti' | 'surfconext'>;
     /**
-     * When the tenant goes with everything in it, or `null` for no end; a demo keeps one.
+     * Timestamp when the tenant and all its data are deleted, or `null` for no expiration; `demo` tenants must keep an expiration.
      */
     expiresAt?: string | null;
     /**
-     * A merge patch of the restrictions the tenant stores over the app's defaults: a member set is stored, a member left out stays as it is, and `null` makes a member follow the defaults again.
+     * Merge patch over default tenant restrictions: set fields are stored, omitted fields remain unchanged, and `null` resets a field to the app default.
      */
     restrictions?: {
       /**
-       * Caps per tenant on entities, service accounts, API keys and LTI connections
+       * Per-tenant caps on entities, service accounts, API keys, and LTI connections.
        */
       quotas?: {
         user?: number | 'unlimited' | null;
@@ -10301,16 +10301,16 @@ export type UpdateTenantData = {
       } | null;
       rateLimits?: {
         /**
-         * Max API points per hour per actor within this tenant (`unlimited` = no tenant limit; the global safety ceiling still applies)
+         * Maximum API points per hour per actor in this tenant (`unlimited` disables the tenant cap; the global safety ceiling still applies).
          */
         apiPointsPerHour?: number | 'unlimited' | null;
         /**
-         * Max invitation emails per day the tenant sends, new and resent alike
+         * Maximum invitation emails per day sent by this tenant, including resends.
          */
         invitationEmailsPerDay?: number | 'unlimited' | null;
       } | null;
       /**
-       * Whether members may consent to OAuth clients that have no registration (AI clients using a Client ID Metadata Document)
+       * Whether members can consent to unregistered OAuth clients (such as AI clients using a Client ID Metadata Document).
        */
       allowUnregisteredClients?: boolean | null;
     };
@@ -10412,15 +10412,15 @@ export type ListConnectionsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -10459,15 +10459,15 @@ export type ListConnectionsResponses = {
   200: {
     results: Array<Connection>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -10478,24 +10478,24 @@ export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnect
 export type CreateConnectionData = {
   body: {
     /**
-     * A federation key in appConfig.federations
+     * Federation key defined in `appConfig.federations`.
      */
     federation: 'surfconext';
     /**
-     * The institution's name, as the federation's metadata lists it
+     * Institution display name as listed in the federation metadata.
      */
     name: string;
     /**
-     * The institution's domains as the federation asserts them in the tenant claim; a sign-in must assert one of them
+     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
      */
     claimValues: Array<string>;
     /**
-     * The institution's IdP entity ids, all passed as login_hint
+     * Institution IdP entity IDs passed as `login_hint`.
      */
     idpEntityIds: Array<string>;
     status?: 'pending' | 'active' | 'disabled';
     /**
-     * Admit the institution's members without an invitation; off unless set
+     * Allow institution members to join without an invitation; disabled by default.
      */
     jitProvisioning?: boolean;
   };
@@ -10599,20 +10599,20 @@ export type DeleteConnectionResponse = DeleteConnectionResponses[keyof DeleteCon
 export type UpdateConnectionData = {
   body: {
     /**
-     * The institution's name, as the federation's metadata lists it
+     * Institution display name as listed in the federation metadata.
      */
     name?: string;
     /**
-     * The institution's domains as the federation asserts them in the tenant claim; a sign-in must assert one of them
+     * Institution domains asserted in the federation tenant claim; sign-in must match one of them.
      */
     claimValues?: Array<string>;
     /**
-     * The institution's IdP entity ids, all passed as login_hint
+     * Institution IdP entity IDs passed as `login_hint`.
      */
     idpEntityIds?: Array<string>;
     status?: 'pending' | 'active' | 'disabled';
     /**
-     * Admit the institution's members without an invitation; off unless set
+     * Allow institution members to join without an invitation; disabled by default.
      */
     jitProvisioning?: boolean;
   };
@@ -10678,15 +10678,15 @@ export type ListLtiConnectionsData = {
   };
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
   };
@@ -10725,15 +10725,15 @@ export type ListLtiConnectionsResponses = {
   200: {
     results: Array<Connection>;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -10782,11 +10782,11 @@ export type CreateLtiRegistrationLinkResponses = {
    */
   200: {
     /**
-     * The link to paste into the LTI platform's Dynamic Registration
+     * Registration URL to paste into the LTI platform Dynamic Registration flow.
      */
     url: string;
     /**
-     * When the link stops working, unless a platform opened it before
+     * Timestamp when the registration link expires if unused.
      */
     expiresAt: string;
   };
@@ -10844,23 +10844,23 @@ export type ListUsersData = {
   path?: never;
   query?: {
     /**
-     * The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it.
+     * Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.
      */
     pageToken?: string;
     /**
-     * Most results one page holds. Absent or 0 means 40; above 1000 means 1000. A page may hold fewer.
+     * Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.
      */
     maxPageSize?: number;
     /**
-     * Results to pass over after the page token's position, or from the start without a token.
+     * Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.
      */
     skip?: number;
     /**
-     * Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.
+     * Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.
      */
     q?: string;
     /**
-     * A field to order by, then `asc` or `desc`; ascending when left out.
+     * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?:
       | 'id'
@@ -10883,7 +10883,7 @@ export type ListUsersData = {
       | 'lastSeenAt desc';
     role?: 'admin';
     /**
-     * Also lists the anonymous accounts, without a proven address, such as a demo takes; a system admin alone may set it. Anyone else lists the accounts their roles let them see, anonymous ones included.
+     * Include anonymous accounts without a verified email (such as demo accounts); only system admins can set this flag. Other callers see all accounts their roles permit, including anonymous ones.
      */
     includeAnonymous?: 'true' | 'false' | boolean;
   };
@@ -10917,7 +10917,7 @@ export type ListUsersResponses = {
    */
   200: {
     /**
-     * The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.
+     * Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.
      */
     results: Array<
       UserBase & {
@@ -10926,15 +10926,15 @@ export type ListUsersResponses = {
       }
     >;
     /**
-     * Pass as `pageToken` to read the next page. Absent on the last page.
+     * Opaque token to pass as `pageToken` for the next page. Omitted on the last page.
      */
     nextPageToken?: string;
     /**
-     * Results across all pages, after filters: an exact count.
+     * Exact count of matching results across all pages after applying filters.
      */
     totalSize: number;
     /**
-     * Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.
+     * Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.
      */
     positionLost?: true;
   };
@@ -10996,7 +10996,7 @@ export type PullYjsDocumentData = {
     entityType: 'attachment' | 'bundle';
     entityId: string;
     /**
-     * The caller's state vector: the answer carries what it lacks
+     * Caller Yjs state vector; the response returns updates missing from it.
      */
     stateVector: string;
   };
@@ -11047,15 +11047,15 @@ export type PullYjsDocumentResponses = {
    */
   200: {
     /**
-     * The document's seed id: another one than the caller holds means the server reseeded it
+     * Document seed ID; a mismatch with the caller value indicates the server reseeded the document.
      */
     seedId: string;
     /**
-     * What the caller's state vector lacks, as one Yjs update
+     * Single Yjs update containing changes missing from the caller state vector.
      */
     update: string;
     /**
-     * The server's state vector, so the caller can post what the server lacks
+     * Server Yjs state vector used by the caller to compute updates to push.
      */
     stateVector: string;
   };
@@ -11068,11 +11068,11 @@ export type PushYjsUpdateData = {
     entityType: 'attachment' | 'bundle';
     entityId: string;
     /**
-     * The seed id the update was made under
+     * Document seed ID under which this update was created.
      */
     seedId: string;
     /**
-     * One Yjs update of at most 512 KB
+     * Single Yjs update up to 512 KB.
      */
     update: string;
   };
@@ -11127,7 +11127,7 @@ export type PushYjsUpdateResponses = {
    */
   200: {
     /**
-     * `appended` once the update is logged; `empty` when it carried nothing the document lacked
+     * `appended` if the update was logged, or `empty` if it contained no new changes for the document.
      */
     status: 'appended' | 'empty';
   };

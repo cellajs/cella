@@ -12,10 +12,9 @@ defineBackendModule({
   name: 'attachments',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Endpoints for managing file based attachments (such as images, PDFs, and documents) in an
-    organization or one of its channels. Files are uploaded directly by the client, while the API registers their
-    metadata, links the stored files and signs download URLs. The description is edited collaboratively and is a
-    notification source for mentions.`,
+  description: `Endpoints for managing file-based attachments (images, PDFs, and documents) in an organization or
+    channel. Clients upload files directly to storage while the API registers metadata, signs download URLs, and
+    supports collaborative descriptions with mention notifications.`,
   product: { entityType: 'attachment', yjsMaterializer: updateAttachmentOp, notifications: {} },
   routes: [
     { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },

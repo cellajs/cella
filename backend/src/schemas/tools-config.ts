@@ -11,13 +11,13 @@ const toolIdsSchema = z.array(z.string().max(maxLength.field)).max(100);
 
 const slotToolsConfigSchema = z.object({
   order: toolIdsSchema
-    .describe(`Tool and tab ids in display order; in a tabs slot, \`${ltiTabId('{installationId}')}\` names an LTI tool's placed tab`)
+    .describe(`Tool and tab IDs in display order. In a tabs slot, \`${ltiTabId('{installationId}')}\` identifies a placed LTI tool tab.`)
     .optional(),
   hidden: toolIdsSchema
-    .describe("Tool and tab ids the channel hides; an LTI tool's tab is switched off on its resource link, and its id here is ignored")
+    .describe('Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.')
     .optional(),
 });
 
-/** Per-slot tool arrangement of a channel row of `entityType`; a slot of a type above or beside the row is refused. */
+/** Per-slot tool configuration for a channel of `entityType`; slots belonging to ancestor or sibling types are rejected. */
 export const channelToolsConfigSchema = (entityType: string, entityHierarchy?: EntityHierarchy): z.ZodType<ToolsConfig> =>
   z.partialRecord(z.enum(storableSlots(entityType, entityHierarchy)), slotToolsConfigSchema);

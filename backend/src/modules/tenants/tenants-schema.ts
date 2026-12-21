@@ -20,21 +20,21 @@ const capSchema = z.union([z.number().int().min(0), z.literal('unlimited')]);
 
 const rateLimitsSchema = z.object({
   apiPointsPerHour: capSchema.describe(
-    'Max API points per hour per actor within this tenant (`unlimited` = no tenant limit; the global safety ceiling still applies)',
+    'Maximum API points per hour per actor in this tenant (`unlimited` disables the tenant cap; the global safety ceiling still applies).',
   ),
-  invitationEmailsPerDay: capSchema.describe('Max invitation emails per day the tenant sends, new and resent alike'),
+  invitationEmailsPerDay: capSchema.describe('Maximum invitation emails per day sent by this tenant, including resends.'),
 });
 
 const quotasSchema = z
   .object(recordFromKeys(quotaKeys, () => capSchema))
-  .describe('Caps per tenant on entities, service accounts, API keys and LTI connections');
+  .describe('Per-tenant caps on entities, service accounts, API keys, and LTI connections.');
 
 const restrictionsSchema = z.object({
   quotas: quotasSchema,
   rateLimits: rateLimitsSchema,
   allowUnregisteredClients: z
     .boolean()
-    .describe('Whether members may consent to OAuth clients that have no registration (AI clients using a Client ID Metadata Document)'),
+    .describe('Whether members can consent to unregistered OAuth clients (such as AI clients using a Client ID Metadata Document).'),
 });
 
 /** What a tenant may hold and spend: the config defaults under the patch in `tenants.restrictions`. */
@@ -43,17 +43,19 @@ export type Restrictions = z.infer<typeof restrictionsSchema>;
 export const tenantSchema = z
   .object({
     ...createSelectSchema(tenantsTable, {
-      kind: tenantKindSchema.describe('What the tenant is for: `live` serves customers, `test` staff and automated runs, `demo` a visitor.'),
-      expiresAt: z.union([z.string(), z.null()]).describe('When the tenant goes with everything in it; a demo always carries one.'),
+      kind: tenantKindSchema.describe('Tenant purpose: `live` for customers, `test` for staff and automated runs, `demo` for visitors.'),
+      expiresAt: z
+        .union([z.string(), z.null()])
+        .describe('Timestamp when the tenant and all its data are deleted, or null for no expiration; always set for `demo` tenants.'),
       restrictions: restrictionsSchema,
       authMethods: z.array(z.enum(knownAuthMethods)),
     }).shape,
     ...auditShape,
-    organization: minimalBaseSchema('organization').nullable().describe('The organization this tenant holds, or null if none'),
+    organization: minimalBaseSchema('organization').nullable().describe('Organization owned by this tenant, or null if none has been created yet.'),
   })
   .openapi('Tenant', {
     description:
-      'The top-level isolation and billing boundary. Tenant and organization are 1:1: a tenant holds one organization, or none until that organization is created. System admins list and update tenants; a signed-in user can create one of their own.',
+      'Top-level isolation and billing boundary in a 1:1 relationship with a single organization. System admins list and update tenants; signed-in users can create their own.',
     example: mockTenantResponse(),
     'x-tags': schemaTags('data', 'tenants', 'cella'),
   });
@@ -68,7 +70,7 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
     .refine((value) => Date.parse(value) > Date.now(), 'The end must lie in the future')
     .openapi({ format: 'date-time' })
     .nullable()
-    .describe('When the tenant goes with everything in it, or `null` for no end; a demo keeps one.'),
+    .describe('Timestamp when the tenant and all its data are deleted, or `null` for no expiration; `demo` tenants must keep an expiration.'),
 })
   .pick({ status: true, authMethods: true, expiresAt: true })
   .partial()
@@ -76,17 +78,17 @@ export const updateTenantBodySchema = createInsertSchema(tenantsTable, {
     restrictions: mergePatchSchema(restrictionsSchema)
       .optional()
       .describe(
-        "A merge patch of the restrictions the tenant stores over the app's defaults: a member set is stored, a member left out stays as it is, and `null` makes a member follow the defaults again.",
+        'Merge patch over default tenant restrictions: set fields are stored, omitted fields remain unchanged, and `null` resets a field to the app default.',
       ),
   });
 
 /** The kind filter of an admin list: absent lists the kinds `appConfig.tenantKinds` marks `listed`. */
 const tenantKindsQuerySchema = csvQuerySchema(tenantKindSchema, tenantKindValues.length).describe(
-  'Kinds to list, comma-separated (`live`, `test`, `demo`); absent lists the kinds the app lists by default.',
+  'Comma-separated tenant kinds to list (`live`, `test`, `demo`); omit to list default kinds.',
 );
 
 export const tenantListQuerySchema = listQuerySchema.extend({
   orderBy: orderByQuerySchema(['createdAt', 'organization'], 'createdAt desc'),
-  status: tenantStatusSchema.optional().describe('Filter by status'),
+  status: tenantStatusSchema.optional().describe('Filter tenants by status.'),
   kind: tenantKindsQuerySchema,
 });

@@ -7,8 +7,8 @@ defineBackendModule({
   name: 'service-accounts',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Machine actors and their API keys. A service account is the actor an API key runs as: bound to
-    the organization at a role, disabled, never deleted, named in provenance like a user. Keys are opaque secrets
-    shown once; a key may narrow what its account can do through scopes, never widen it.`,
+  description: `Endpoints for managing organization-scoped service accounts and their API keys. Service accounts act as
+    non-deletable machine actors with an assigned role and audit provenance, and each opaque API key can restrict its
+    account's permissions via scopes.`,
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/service-accounts', app: serviceAccountHandlers }],
 });

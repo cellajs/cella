@@ -29,7 +29,8 @@ export const userSchema = createSelectSchema(usersTable, { email: z.email().null
   .omit({ updatedBy: true })
   .extend({
     isAnonymous: z.boolean().openapi({
-      description: 'The account has no proven address: an anonymous session alone signs it in, it binds no invitation, and `email` is null.',
+      description:
+        'Whether the account has no verified email address: it authenticates via an anonymous session only, cannot bind invitations, and has a null `email`.',
     }),
     // Actor times from the user's actors row (userSelect)
     lastSeenAt: z.string().nullable(),
@@ -37,7 +38,7 @@ export const userSchema = createSelectSchema(usersTable, { email: z.email().null
   })
   .openapi('User', {
     description:
-      'A full user account: profile, preferences such as language and newsletter, the MFA setting, whether it is anonymous, and its last-seen and sign-in times. Returned to the user themselves and to system admins; other users see the `UserBase` fields.',
+      'Full user account including profile, preferences, MFA setting, anonymous flag, and activity timestamps. Returned to the user and system admins; other users receive `UserBase`.',
     example: mockUserResponse(),
     'x-tags': schemaTags('data', 'users', 'cella'),
   });
@@ -80,6 +81,6 @@ export const userListQuerySchema = listQuerySchema.extend({
   orderBy: orderByQuerySchema(['id', 'name', 'email', 'role', 'createdAt', 'lastSeenAt'], 'createdAt desc'),
   role: z.enum(appConfig.systemRoles).optional(),
   includeAnonymous: booleanTransformSchema.describe(
-    'Also lists the anonymous accounts, without a proven address, such as a demo takes; a system admin alone may set it. Anyone else lists the accounts their roles let them see, anonymous ones included.',
+    'Include anonymous accounts without a verified email (such as demo accounts); only system admins can set this flag. Other callers see all accounts their roles permit, including anonymous ones.',
   ),
 });

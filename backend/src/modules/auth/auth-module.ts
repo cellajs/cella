@@ -19,11 +19,10 @@ defineBackendModule({
   name: 'auth',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Endpoints for authentication, supporting sign-in by magic link, passkey (WebAuthn) and institutional SSO
-    through a federation (SURFconext), with TOTP as a second factor. They cover sign-up, sign-in, MFA, step-up and
-    account linking. As an LTI tool the app registers at an LTI
-    platform by Dynamic Registration, imports a context's people from a platform built on the template, lists each
-    context with how its last import ran for an organization admin, and rotates each connection's key.`,
+  description: `Authentication endpoints for sign-up, sign-in, MFA (TOTP), step-up verification, and account linking,
+    supporting magic links, passkeys (WebAuthn), and federated institutional SSO (such as SURFconext). Also includes
+    LTI tool endpoints for Dynamic Registration, context member imports, import status listing, and connection key
+    rotation.`,
   // Daily: the steps of a rotation are days apart.
   jobs: [{ name: 'lti.rotate-connection-keys', cron: '40 4 * * *', run: () => rotateLtiConnectionKeys() }],
   routes: [

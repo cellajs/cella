@@ -16,14 +16,14 @@ export const ssoFederationParamSchema = z.object({ federation: z.string().min(1)
 export const ssoEntrySchema = z
   .object({
     id: z.string(),
-    status: z.enum(connectionStatuses).describe('Only `active` signs in; `pending` means the institution has not activated the app yet'),
+    status: z.enum(connectionStatuses).describe('Connection status; only `active` allows sign-in, while `pending` awaits institution activation.'),
     federation: federationRefSchema,
     institution: z.object({ name: z.string() }),
     organization: z.object({ id: z.string(), name: z.string(), slug: z.string(), thumbnailUrl: z.string().nullable() }).nullable(),
   })
   .openapi({
     description:
-      "The sign-in entry of one institution at one organization: the federation it goes through, the institution, the organization, and whether it is active. Public by the connection's id, which is the link an institution shares.",
+      'Public SSO sign-in entry for one institution at an organization, including its federation, institution, organization, and status. Addressed by the connection ID.',
     example: mockSsoEntryResponse(),
   });
 

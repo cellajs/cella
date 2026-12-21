@@ -10,13 +10,13 @@ export const userBaseSchema = channelBaseSchema
   .extend({
     description: z.string().nullable(),
     email: z.email().nullable().openapi({
-      description: 'The proven email address, shown to every user whose roles let them see this one; null for an anonymous account.',
+      description: 'Verified email address visible to callers authorized to view this user, or `null` for an anonymous account.',
     }),
     entityType: z.literal('user'),
   })
   .openapi('UserBase', {
     description:
-      'The user fields shown to every user whose roles let them see this one: name, slug, profile images, description and email address. User lookups and member lists return it with the last-seen time added; member lists add the membership too.',
+      'Public profile fields visible to callers authorized to view this user: name, slug, profile images, description, and email address. User lookups and member lists extend this shape with last-seen activity, and member lists also include the membership.',
     example: mockUserBase(),
     'x-tags': schemaTags('embedded', 'users', 'cella'),
   });

@@ -7,8 +7,8 @@ defineBackendModule({
   name: 'push',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Web Push delivery for the notification inbox: per-device subscriptions, VAPID key
-    exposure and the sender that turns fresh notification rows into pushes for subscribers without an open
-    stream. Dormant unless has.push is on and the deployment carries VAPID keys and a subject that web-push accepts.`,
+  description: `Web Push delivery endpoints for managing per-device subscriptions and exposing VAPID public keys.
+    Delivers push notifications to subscribed devices when no real-time stream is open, and remains inactive unless
+    push is enabled with valid VAPID credentials.`,
   routes: [{ path: '/push', app: pushHandlers }],
 });
