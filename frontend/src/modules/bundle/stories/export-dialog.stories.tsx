@@ -80,7 +80,7 @@ export const MayNotStore: Story = {
   play: async ({ canvasElement }) => {
     const files = within(canvasElement).getAllByRole('radio')[2];
     await expect(files).toHaveAttribute('aria-disabled', 'true');
-    await expect(within(canvasElement).getByText(/You may not store exports here/)).toBeVisible();
+    await expect(within(canvasElement).getByText(i18n.t('c:export.files_not_allowed.text'))).toBeVisible();
   },
 };
 
