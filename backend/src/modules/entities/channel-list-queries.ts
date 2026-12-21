@@ -22,7 +22,7 @@ export type ChannelListNarrowing =
       /** Filter to channels this user belongs to. */
       memberUserId: string;
       /** Restrict to organizations where the caller can see the target user. */
-      organizationIds?: string[];
+      organizationIds: string[];
     }
   | {
       readsAs: 'own';
@@ -75,7 +75,7 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
       case 'member': {
         const { memberUserId, organizationIds } = filters;
         const holdsMembership = exists(db.select({ id: membershipsTable.id }).from(membershipsTable).where(membershipOf(memberUserId)));
-        return [organizationIds ? inArray(organizationColumn, organizationIds) : undefined, holdsMembership];
+        return [inArray(organizationColumn, organizationIds), holdsMembership];
       }
       case 'own':
         return [inArray(table.id, filters.channelIds)];
