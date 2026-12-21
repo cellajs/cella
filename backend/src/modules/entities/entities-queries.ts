@@ -7,12 +7,10 @@ import {
   type ChannelEntityType,
   type EntityType,
   entityIdColumnName,
-  hierarchy,
   isProduct,
   type ProductEntityType,
   readGrants,
   readsWholeChannel,
-  roles,
 } from 'shared';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
@@ -20,12 +18,11 @@ import { executeNamed } from '#/db/prepared';
 import { fileTables, imageColumns } from '#/db/storage-columns';
 import { tenantRead } from '#/db/tenant-transaction';
 import { hasDeletedAt } from '#/db/utils/audit-columns';
-import { jsonbIntRaw } from '#/db/utils/jsonb-counters';
 import { exactTotal, type ListTotalSource } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
-import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
-import { type ChannelCounts, countsReadableBy } from '#/modules/entities/helpers/channel-counts';
+import { entityCountPrefix } from '#/modules/entities/counter-keys';
+import { countsReadableBy, toChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { productCountersTable } from '#/modules/entities/product-counters-db';
 import { syncStateTable } from '#/modules/entities/sync-state-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -43,59 +40,19 @@ export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys
     .from(channelCountersTable)
     .where(inArray(channelCountersTable.channelKey, keys));
 
-/** Reads precomputed counters to avoid per-request aggregates. */
-const channelCountsSelect = (entityType: ChannelEntityType) => {
-  const children = hierarchy.getOrderedDescendants(entityType);
-  const productChildren = children.filter((child) => isProduct(child));
-  const col = '"channel_counters"."counts"';
-
-  const roleJsonPairs = roles.all.map((role) => `'${role}', ${jsonbIntRaw(col, `m:c:${role}`)}`).join(', ');
-
-  const entityJsonPairs = children.map((entity) => `'${entity}', ${jsonbIntRaw(col, `e:c:${entity}`)}`).join(', ');
-
-  const entitySelfJsonPairs = children.map((entity) => `'${entity}', ${jsonbIntRaw(col, `e:c:h:${entity}`)}`).join(', ');
-
-  // Product descendants only; `created` and `updated` are epoch ms or null.
-  const activityJsonPairs = productChildren
-    .map(
-      (entity) =>
-        `'${entity}', json_build_object('created', (${col}->>'e:li:h:${entity}')::bigint, 'updated', (${col}->>'e:lu:h:${entity}')::bigint)`,
-    )
-    .join(', ');
-
-  return {
-    membership: sql<ChannelCounts['membership']>`
-      json_build_object(
-        ${sql.raw(roleJsonPairs)},
-        'pending', ${sql.raw(jsonbIntRaw(col, 'm:c:pending'))},
-        'total', ${sql.raw(jsonbIntRaw(col, 'm:c:total'))}
-      )`,
-    entities: sql<ChannelCounts['entities']>`json_build_object(${sql.raw(entityJsonPairs)})`,
-    entitiesSelf: sql<ChannelCounts['entitiesSelf']>`json_build_object(${sql.raw(entitySelfJsonPairs)})`,
-    activity: sql<ChannelCounts['activity']>`json_build_object(${sql.raw(activityJsonPairs)})`,
-  };
-};
-
 /**
  * Fetches each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
  * @returns Readable counts keyed by channel id.
  */
 export const readChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
-  const rows = channels.length
-    ? await ctx.var.db
-        .select({ channelKey: channelCountersTable.channelKey, ...channelCountsSelect(channelType) })
-        .from(channelCountersTable)
-        .where(
-          inArray(
-            channelCountersTable.channelKey,
-            channels.map(({ id }) => id),
-          ),
-        )
-    : [];
-  const stored = new Map(rows.map(({ channelKey, ...counts }) => [channelKey, counts]));
+  const rows = channels.length ? await findChannelCountersByKeys(ctx, { keys: channels.map(({ id }) => id) }) : [];
+  const stored = new Map(rows.map(({ channelKey, counts }) => [channelKey, counts]));
   const access = accessFrom(ctx);
   return new Map(
-    channels.map((channel) => [channel.id, countsReadableBy(access, channelType, channel, stored.get(channel.id) ?? zeroChannelCounts(channelType))]),
+    channels.map((channel) => [
+      channel.id,
+      countsReadableBy(access, channelType, channel, toChannelCounts(channelType, stored.get(channel.id) ?? {})),
+    ]),
   );
 };
 
@@ -123,11 +80,8 @@ interface GetOrganizationPublishedCountOpts {
 
 // Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
 const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
-  const [row] = await ctx.var.db
-    .select({ count: sql<number>`${sql.raw(jsonbIntRaw('"channel_counters"."counts"', `e:c:${entityType}`))}` })
-    .from(channelCountersTable)
-    .where(eq(channelCountersTable.channelKey, organizationId));
-  return row?.count ?? 0;
+  const row = (await findChannelCountersByKeys(ctx, { keys: [organizationId] })).at(0);
+  return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
 };
 
 interface ProductListTotalOpts {

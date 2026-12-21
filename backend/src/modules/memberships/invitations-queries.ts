@@ -151,13 +151,7 @@ export const findOpenOrganizationInvitation = async (ctx: DbContext, { email, or
 /** Inserts invitations and returns the ones inserted; a row whose address the channel invited already is skipped. */
 export const insertInvitations = async (ctx: DbContext, { invitations }: { invitations: InsertInvitationModel[] }) => {
   if (!invitations.length) return [];
-  return writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .insert(invitationsTable)
-      .values(invitations)
-      .onConflictDoNothing()
-      .returning({ id: invitationsTable.id, email: invitationsTable.email }),
-  );
+  return writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(invitationsTable).values(invitations).onConflictDoNothing().returning());
 };
 
 /** An invitation by id, of any organization, in any status. */

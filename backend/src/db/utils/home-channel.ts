@@ -4,13 +4,15 @@ import { getColumns, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { appConfig, hierarchy, type ProductEntityType } from 'shared';
 
+/**
+ * A product row's home channel id over the columns of `hierarchy.homeIdSql`, in its order: the numbering trigger's read finds the number index by that expression.
+ * @returns The one column of a type with a single possible home, which an index on that column serves, or a `coalesce` of them.
+ */
+export const homeChannelId = (productType: ProductEntityType, columns: Record<string, PgColumn>): PgColumn | SQL => {
+  const homes = hierarchy.possibleHomeChannels(productType).map((type) => columns[appConfig.entityIdColumnKeys[type]]);
+  return homes.length === 1 ? homes[0] : sql`coalesce(${sql.join(homes, sql`, `)})`;
+};
+
 /** SQL twin of the home `productLocationOf` gives a row: both must pick the deepest non-null ancestor, or badges and inbox rows disagree. */
-export function homeChannelIdSql(productType: ProductEntityType, table: AnyPgTable): SQL<string> {
-  const columns: Partial<Record<string, PgColumn>> = getColumns(table);
-  const ancestorColumns = hierarchy
-    .getOrderedAncestors(productType)
-    .map((ancestor) => columns[appConfig.entityIdColumnKeys[ancestor]])
-    .filter((column) => column !== undefined);
-  if (ancestorColumns.length === 0) throw new Error(`homeChannelIdSql: ${productType} table carries no ancestor id column`);
-  return sql<string>`COALESCE(${sql.join(ancestorColumns, sql`, `)})`;
-}
+export const homeChannelIdSql = (productType: ProductEntityType, table: AnyPgTable): SQL<string> =>
+  sql<string>`${homeChannelId(productType, getColumns(table))}`;

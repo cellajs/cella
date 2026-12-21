@@ -4,9 +4,8 @@ import { type Access, type AccessScope, appConfig, type ChannelEntityType, check
 import { generateId } from 'shared/utils/entity-id';
 import { describe, expect, it } from 'vitest';
 import type { ActorBinding } from '#/core/context';
-import { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-counts';
 import { actorMembership } from '#/permissions/tests/actor-membership';
-import { countsReadableBy } from './channel-counts';
+import { countsReadableBy, toChannelCounts } from './channel-counts';
 
 const idOf = Object.fromEntries(appConfig.channelEntityTypes.map((type) => [type, generateId()]));
 const keyOf: Record<string, string> = appConfig.entityIdColumnKeys;
@@ -49,7 +48,7 @@ describe('Channel counts as a reader sees them', () => {
       scopes,
       bindings: [actorMembership(level, idOf[level], role, idOf.organization)],
     };
-    const seen = countsReadableBy(access, channelType, channel, zeroChannelCounts(channelType));
+    const seen = countsReadableBy(access, channelType, channel, toChannelCounts(channelType, {}));
 
     for (const productType of hierarchy.getOrderedDescendants(channelType).filter((type) => isProduct(type))) {
       const readsAll = placementsUnder(productType, channelType).every(

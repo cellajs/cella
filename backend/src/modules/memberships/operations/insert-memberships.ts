@@ -4,8 +4,9 @@ import type { EntityIdColumnKey, EntityType } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
 import type { ActorId } from '#/db/utils/ids';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { channelIdColumnsOf, type MembershipChannel, organizationMembershipFor } from '#/modules/memberships/helpers/membership-helpers';
-import type { MembershipBase } from '#/modules/memberships/helpers/select';
+import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import {
   findMaxDisplayOrders,
@@ -32,6 +33,7 @@ interface MembershipToInsert {
  * Inserts memberships in the enclosing transaction; `items` must be deduped, normalized and valid.
  * Locks the users' memberships first: a delete of the same user's rows waits for the commit.
  * A caller that locks other users' memberships first locks these in the same statement.
+ * Dispatches `membership.created` with every row it inserted, an organization membership it gave included.
  * @throws outside a transaction: its locks would end before the insert.
  */
 export const insertMemberships = async (ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> => {
@@ -81,12 +83,13 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
     ...channelIdColumns,
   }));
 
-  const [insertedTarget] = await Promise.all([
+  const [insertedTarget, givenInOrganization] = await Promise.all([
     insertMembershipRows(ctx, { values: targetRows }),
-    organizationRows.length ? insertMissingMembershipRows(ctx, { values: organizationRows }) : Promise.resolve(),
+    organizationRows.length ? insertMissingMembershipRows(ctx, { values: organizationRows }) : [],
   ]);
+  await dispatchMutation(ctx, 'membership.created', { after: [...insertedTarget, ...givenInOrganization] });
 
   if (insertedTarget.length) log.info('Memberships created', { count: insertedTarget.length });
 
-  return insertedTarget;
+  return insertedTarget.map(toMembershipBase);
 };

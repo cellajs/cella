@@ -100,6 +100,8 @@ A product can reference other products via an ID array column declared in `appCo
 - `shared`: Embedded rows live independently.
 - `owned`: Nightly retention soft-deletes embedded rows no longer referenced by any host.
 
+For side effects outside embeddings (such as seeding rows on create or restricting who can join a channel), register a handler with `onMutation` on the mutation bus. API writes for channels, products, standalone memberships (`membership.created`, `membership.deleted`), and invitations (`invitation.created`) dispatch inside the write's transaction, and throwing rejects the write.
+
 ## Writes and offline merge
 
 Product mutations patch the cache optimistically, pause in IndexedDB when offline, and replay sequentially per tab. Network errors, 5xx responses, and 429s retry until the server responds; 4xx errors fail immediately. See [Paused writes](./CLIENT.md#paused-writes) for queue mechanics and edge cases.
