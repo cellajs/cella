@@ -20,7 +20,7 @@ describe('organization.created', async () => {
   const handled: { kind: string; organizationId: string; actorId: string; createdIds: string[] }[] = [];
   let failing = false;
 
-  onMutation('organization.created', async (ctx, { after = [] }) => {
+  onMutation('organization.created', async (ctx, { after }) => {
     const { tenant, organization, actor } = ctx.var;
     handled.push({ kind: tenant.kind, organizationId: organization.id, actorId: actor.id, createdIds: after.map(({ id }) => id) });
     if (failing) throw new Error('A failing demo fill');

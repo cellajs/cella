@@ -76,7 +76,7 @@ export async function replaceAttachmentFileOp(
       },
     });
     if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
-    // No field a client edits changed: the stored `stx` stays, and the event names no field.
+    // No field a client edits changed: the stored `stx` stays.
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
 
     const givenUp = Object.values(entity.keys).filter((key) => isSignableKey(key, entity.bucketName, entity.organizationId));
