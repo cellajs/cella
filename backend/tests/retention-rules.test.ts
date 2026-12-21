@@ -458,13 +458,7 @@ describe('runRetention() row rules', () => {
  * It runs against rows because the statement soft-deletes files.
  */
 describe('runRetention() collection of unreferenced owned rows', () => {
-  const rule = {
-    table: 'attachments',
-    hosts: [
-      { table: 'retention_test_hosts', column: 'files', isArray: true },
-      { table: 'retention_test_hosts', column: 'cover_id', isArray: false },
-    ],
-  };
+  const rule = { table: 'attachments', hosts: [{ table: 'retention_test_hosts', column: 'files' }] };
   const cleanups: (() => Promise<void>)[] = [];
 
   afterAll(async () => {
@@ -490,7 +484,6 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     const deletedBefore = ago(3).toISOString();
     const rows = {
       named: await attachment(old),
-      namedOnce: await attachment(old),
       young: await attachment(inside(retention.unusedDays)),
       unnamed: await attachment(old),
       namedByDeletedHost: await attachment(old),
@@ -504,11 +497,11 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     // A temporary table lives on one connection, which the transaction keeps.
     await db.transaction(async (tx) => {
       await tx.execute(sql`CREATE TEMP TABLE retention_test_hosts
-        (organization_id uuid, deleted_at timestamptz, files uuid[], cover_id uuid) ON COMMIT DROP`);
-      await tx.execute(sql`INSERT INTO retention_test_hosts (organization_id, deleted_at, files, cover_id) VALUES
-        (${organization.id}, NULL, ARRAY[${rows.named}]::uuid[], ${rows.namedOnce}),
-        (${organization.id}, now(), ARRAY[${rows.namedByDeletedHost}]::uuid[], NULL),
-        (${elsewhere.id}, NULL, ARRAY[${rows.namedElsewhere}]::uuid[], NULL)`);
+        (organization_id uuid, deleted_at timestamptz, files uuid[]) ON COMMIT DROP`);
+      await tx.execute(sql`INSERT INTO retention_test_hosts (organization_id, deleted_at, files) VALUES
+        (${organization.id}, NULL, ARRAY[${rows.named}]::uuid[]),
+        (${organization.id}, now(), ARRAY[${rows.namedByDeletedHost}]::uuid[]),
+        (${elsewhere.id}, NULL, ARRAY[${rows.namedElsewhere}]::uuid[])`);
       await tx.execute(sql.raw(unreferencedBatchSql(rule)));
     });
 

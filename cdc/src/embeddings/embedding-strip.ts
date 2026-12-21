@@ -30,11 +30,7 @@ function resolveEmbeddings(): ReadonlyMap<ProductEntityType, ResolvedEmbedding[]
     const columns: Record<string, AnyPgColumn> = hostColumns;
 
     const hostColumn = columns[hostColumnName];
-    if (!hostColumn) {
-      // Single-reference embeddings (`ProductEmbedding.hostColumn`) have no array to strip.
-      if (columns[`${hostColumnName}Id`]) continue;
-      throw new Error(`productEmbeddings: column "${hostColumnName}" not found on "${hostProductType}" table`);
-    }
+    if (!hostColumn) throw new Error(`productEmbeddings: column "${hostColumnName}" not found on "${hostProductType}" table`);
 
     resolved.push({
       embeddedProductType,

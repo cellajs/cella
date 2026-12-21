@@ -23,12 +23,9 @@ import type { ExpiryRule, SweepRule } from '#/tables';
 const batchSize = 1000;
 
 /** SQL condition matching when no existing row of `table` references embedded row `e` in its organization. */
-const notNamedBy = ({ table, column, isArray }: HostReference): string =>
-  isArray
-    ? `AND NOT EXISTS (SELECT 1 FROM ${table} h, unnest(h.${column}) AS named(id)
-          WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND named.id = e.id)`
-    : `AND NOT EXISTS (SELECT 1 FROM ${table} h
-          WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND h.${column} = e.id)`;
+const notNamedBy = ({ table, column }: HostReference): string =>
+  `AND NOT EXISTS (SELECT 1 FROM ${table} h, unnest(h.${column}) AS named(id)
+          WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND named.id = e.id)`;
 
 /**
  * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period.

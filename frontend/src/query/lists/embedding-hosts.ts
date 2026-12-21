@@ -134,11 +134,5 @@ function patchSingleHost(
     return { ...host, [hostColumn]: patched };
   }
 
-  if (isRecord(embedded) && typeof embedded.id === 'string') {
-    if (removeSet.has(embedded.id)) return { ...host, [hostColumn]: null };
-    const fresh = updateSet.has(embedded.id) ? freshEmbedded.get(embedded.id) : undefined;
-    if (fresh && isFresher(embedded, fresh)) return { ...host, [hostColumn]: fresh };
-  }
-
   return host;
 }

@@ -29,7 +29,7 @@ const validateNoShareColumns = (entityType: ProductEntityType, body: string, fie
   }
 };
 
-/** A host body key holding embedded ids: the id array `hostColumn`, or `<hostColumn>Id` for a single reference. */
+/** A host body key holding an id array of embedded rows. */
 interface EmbeddedIdKey {
   key: string;
   embeddedProductType: ProductEntityType;
@@ -38,18 +38,16 @@ interface EmbeddedIdKey {
 const embeddedIdKeys = (entityType: ProductEntityType): EmbeddedIdKey[] =>
   appConfig.productEmbeddings
     .filter(({ hostProductType }) => hostProductType === entityType)
-    .flatMap(({ embeddedProductType, hostColumn }) => [hostColumn, `${hostColumn}Id`].map((key) => ({ key, embeddedProductType })));
+    .map(({ embeddedProductType, hostColumn }) => ({ key: hostColumn, embeddedProductType }));
 
 const namedIds = (value: unknown): string[] => {
-  if (typeof value === 'string') return [value];
   if (Array.isArray(value)) return value.filter((id) => typeof id === 'string');
   return isArrayDelta(value) ? value.add : [];
 };
 
-/** `value` with only the ids of `kept`, lowercased like stored ids; undefined for a single reference not kept. */
+/** `value` with only the ids of `kept`, lowercased like stored ids. */
 const keepIds = (value: unknown, kept: Set<string>): unknown => {
   const keep = (ids: string[]) => ids.map((id) => id.toLowerCase()).filter((id) => kept.has(id));
-  if (typeof value === 'string') return keep([value])[0];
   if (Array.isArray(value)) return keep(namedIds(value));
   return isArrayDelta(value) ? { ...value, add: keep(value.add) } : value;
 };
@@ -67,15 +65,7 @@ const keepReadableEmbeddedIds = async <V extends Record<string, unknown>>(
     if (ids.length === 0) continue;
     const held = stored ? namedIds(stored[key]) : [];
     const readable = new Set(await filterExistingProductIds(ctx, { entityType: embeddedProductType, ids, held }));
-    kept = kept.map((item) => {
-      if (!(key in item)) return item;
-      const value = keepIds(item[key], readable);
-      if (value !== undefined) return Object.assign({ ...item }, { [key]: value });
-      if (!stored) return Object.assign({ ...item }, { [key]: null });
-      const omitted = { ...item };
-      Reflect.deleteProperty(omitted, key);
-      return omitted;
-    });
+    kept = kept.map((item) => (key in item ? Object.assign({ ...item }, { [key]: keepIds(item[key], readable) }) : item));
   }
   return kept;
 };

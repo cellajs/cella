@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { batchCreateAttachments } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
@@ -22,17 +22,14 @@ import {
   joinAttachmentHome,
   seedAttachmentHome,
 } from '../hierarchy-helpers';
-import { createAppClient, dataOf } from '../test-client';
+import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, orgContextOf } from './helpers';
 
-// The template declares no embedding: here an attachment names others by one reference (`groupId`) and an id array.
+// The template declares no embedding: here an attachment names others by an id array.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const productEmbeddings = [
-    { embeddedProductType: 'attachment', hostProductType: 'attachment', hostColumn: 'group' },
-    { embeddedProductType: 'attachment', hostProductType: 'attachment', hostColumn: 'attachments' },
-  ];
+  const productEmbeddings = [{ embeddedProductType: 'attachment', hostProductType: 'attachment', hostColumn: 'attachments' }];
   return { ...actual, appConfig: { ...actual.appConfig, productEmbeddings } };
 });
 
@@ -49,7 +46,6 @@ describe('Embedded ids and create homes', async () => {
   let plan: TestEntityHierarchyPlan;
   const plans: TestEntityHierarchyPlan[] = [];
   const [readable, ownDraft, hidden, alsoHidden, othersDraft, deleted, foreign] = Array.from({ length: 7 }, () => generateId());
-  const created = [generateId(), generateId()];
 
   const headers = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
 
@@ -79,7 +75,7 @@ describe('Embedded ids and create homes', async () => {
   });
 
   afterAll(async () => {
-    const ids = [readable, ownDraft, hidden, alsoHidden, othersDraft, deleted, foreign, ...created];
+    const ids = [readable, ownDraft, hidden, alsoHidden, othersDraft, deleted, foreign];
     await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
     await cleanupEntityHierarchy(maintenanceDb, ...plans);
     await clearSecurityTestData();
@@ -100,36 +96,21 @@ describe('Embedded ids and create homes', async () => {
     expect(held).toEqual([hidden]);
   });
 
-  it('must not store or answer an embedded id of a create that the writer cannot read', async () => {
-    const answer = await call(batchCreateAttachments, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
-      body: [attachmentBody(created[0], plan, { groupId: hidden }), attachmentBody(created[1], plan, { groupId: readable })],
-      headers: headers(member),
-    });
-    expect(answer.response.status).toBe(201);
+  // The template's attachment holds no id array: this test's contract declares one for the host column.
+  const hostContract = evolutionContract.product('attachment', {
+    createItem: z.object({ id: z.string() }),
+    fieldOps: { attachments: arrayDeltaSchema(z.string()) },
+  });
+  const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
 
-    const answered = dataOf(answer).results;
-    expect(answered.map(({ id, groupId }) => ({ id, groupId }))).toEqual(
-      expect.arrayContaining([
-        { id: created[0], groupId: null },
-        { id: created[1], groupId: readable },
-      ]),
-    );
-    const stored = await maintenanceDb
-      .select({ groupId: attachmentsTable.groupId })
-      .from(attachmentsTable)
-      .where(eq(attachmentsTable.id, created[0]));
-    expect(stored).toEqual([{ groupId: null }]);
+  it('must not keep an embedded id of a create that the writer cannot read', async () => {
+    const items = [{ id: generateId(), attachments: [hidden, readable], stx }];
+    const kept = await tenantRead(await memberContext(), (readCtx) => hostContract.normalizeCreateItems(readCtx, items));
+    expect(kept).toMatchObject([{ attachments: [readable] }]);
   });
 
   describe('an update', () => {
-    // The template's attachment takes no id array in its update: this test's contract declares one for the host column.
-    const hostContract = evolutionContract.product('attachment', {
-      createItem: z.object({ id: z.string() }),
-      fieldOps: { attachments: arrayDeltaSchema(z.string()), groupId: z.string() },
-    });
-    const stx = { mutationId: generateId(), sourceId: 'test', fieldTimestamps: {} };
-    const entity = { attachments: [hidden], groupId: hidden, stx };
+    const entity = { attachments: [hidden], stx };
     const update = async (ops: Record<string, unknown>) =>
       tenantRead(await memberContext(), (readCtx) => hostContract.resolveFieldOps(readCtx, entity, ops, stx));
     const add = (ids: string[]) => ({ add: ids, remove: [] });
@@ -140,7 +121,6 @@ describe('Embedded ids and create homes', async () => {
         values: { attachments: [hidden, readable] },
       });
       expect(await update({ attachments: add([alsoHidden]) })).toEqual({ changed: false });
-      expect(await update({ groupId: alsoHidden })).toEqual({ changed: false });
     });
   });
 
