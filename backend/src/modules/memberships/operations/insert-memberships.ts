@@ -13,7 +13,6 @@ import {
   insertMissingMembershipRows,
   lockMembershipsOfUsers,
 } from '#/modules/memberships/memberships-queries';
-import { capFederationRole } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /** Membership columns a caller may set: none that identifies the membership or places it in the hierarchy. */
@@ -27,8 +26,6 @@ interface MembershipToInsert {
   entity: MembershipChannel;
   createdBy: ActorId;
   extraFields?: MembershipModuleColumns;
-  /** A federation's membership, which no inviter's rank checks: the organization role it brings along is capped. */
-  federated?: true;
 }
 
 /**
@@ -51,7 +48,7 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
 
   const assignedCounts = new Map<string, number>();
 
-  const prepared = items.map(({ userId, role, entity, createdBy, extraFields, federated }) => {
+  const prepared = items.map(({ userId, role, entity, createdBy, extraFields }) => {
     const channelIdColumns = channelIdColumnsOf(entity);
 
     // Continues after the user's highest order across all memberships; a first membership takes `defaultOrder`.
@@ -64,16 +61,15 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
 
     const baseMembership = { userId, role, createdBy, displayOrder: nextOrder } as const;
 
-    return { channelIdColumns, baseMembership, entity, extraFields, federated };
+    return { channelIdColumns, baseMembership, entity, extraFields };
   });
 
   // Inserted only when missing: a membership the user holds in the organization keeps its role.
-  const organizationRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
+  const organizationRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity }): InsertMembershipModel[] => {
     const given = organizationMembershipFor(entity);
     if (!given) return [];
-    const role = federated ? capFederationRole('organization', given.role) : given.role;
     const { organizationId } = channelIdColumns;
-    return [{ ...baseMembership, organizationId, tenantId: entity.tenantId, role, channelType: 'organization', channelId: given.channelId }];
+    return [{ ...baseMembership, ...given, organizationId, tenantId: entity.tenantId, channelType: 'organization' }];
   });
 
   const targetRows: InsertMembershipModel[] = prepared.map(({ baseMembership, channelIdColumns, entity, extraFields }) => ({

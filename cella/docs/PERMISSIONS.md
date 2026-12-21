@@ -171,7 +171,7 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Least role:** anyone may give the least-privileged role.
 - **Dropped role:** a role the configuration no longer declares is given to nobody, and its holder or invitation is refused every change. An app that removes a role moves the rows that hold it in a migration.
 - **Any role:** an elevated role above the channel.
-- **Federations:** an LTI provisioning and an institution sign-in have no inviter to ask. The organization role they give is the highest at or below the one asked for that administers nothing: it is not elevated and holds no `update` or `delete` cell on its channel or one below. The backend does not start with `lti` or `sso` on while the organization's least role administers anything.
+- **Federations:** an LTI provisioning and an institution sign-in give the organization's least role. The backend does not start with `lti` or `sso` on while that role administers anything: is elevated, or holds an `update` or `delete` cell on its channel or one below.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
 You may name a `defaultRole` for a channel: the role the invite and API key forms preselect. Without it they preselect the least role. The server never reads it: a membership nobody picks a role for, such as an institution sign-in's, takes the least role, and the least role stays the one anyone may give.

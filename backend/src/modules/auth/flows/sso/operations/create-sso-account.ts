@@ -71,7 +71,7 @@ export const createSsoAccount = async (
     });
 
     if (connection.jitProvisioning && organization && !(await findOpenOrganizationInvitation(txCtx, { email, organizationId: organization.id }))) {
-      await insertSsoMembership(txCtx, { userId: user.id, organization, federation, connection, claims });
+      await insertSsoMembership(txCtx, { userId: user.id, organization, connection });
     }
 
     return user;

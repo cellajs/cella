@@ -23,7 +23,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findIdentityBySubject, lockIdentityKey, updateIdentity } from '#/modules/user/identities-queries';
-import { capFederationRole, roleCells } from '#/permissions/federation-roles';
+import { roleCells } from '#/permissions/federation-roles';
 import { log } from '#/utils/logger';
 
 /**
@@ -145,30 +145,23 @@ interface ApplyLtiRoleOpts {
 }
 
 /**
- * Gives a person their mapped role in the context's channel and records the memberships the context gives.
- * An organization role only goes up, and never to a role that administers anything in the organization.
- * A person without a seat is seated first, and the context records that seat as given.
+ * Gives a person their mapped role in a context's channel below the organization and records the memberships the
+ * context gives. A person without a seat is seated first, at the organization's least role, and the context records
+ * that seat as given. A seat the person holds keeps its role.
  */
 export const applyLtiRole = async (ctx: DbContext, { organization, contextId, channel, userId, seat, role, provisioning }: ApplyLtiRoleOpts) => {
   const by = writerOf(provisioning, userId);
-  const organizationRole = capFederationRole(
-    'organization',
-    channel.entityType === 'organization' ? role : hierarchy.getLeastPrivilegedRole('organization'),
-  );
   const memberships: LtiContextMembership[] = [];
   if (!seat) {
+    const organizationRole = hierarchy.getLeastPrivilegedRole('organization');
     const [made] = await insertMemberships(ctx, { items: [{ userId, role: organizationRole, entity: organization, createdBy: by }] });
     memberships.push({ id: made.id, given: true });
-  } else {
-    if (channel.entityType === 'organization' && hierarchy.outranks('organization', organizationRole, seat.role))
-      await updateMembershipRole(ctx, { id: seat.id, role: organizationRole, by });
-    memberships.push({ id: seat.id, given: false });
-  }
+  } else memberships.push({ id: seat.id, given: false });
 
   if (channel.entityType !== 'organization') {
     const [membership] = await findMembershipsByUserIdsAndChannel(ctx, { userIds: [userId], channelId: channel.id });
     if (!membership) {
-      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by, federated: true }] });
+      const [made] = await insertMemberships(ctx, { items: [{ userId, role, entity: channel, createdBy: by }] });
       memberships.push({ id: made.id, given: true });
     } else {
       if (membership.role !== role) await updateMembershipRole(ctx, { id: membership.id, role, by });

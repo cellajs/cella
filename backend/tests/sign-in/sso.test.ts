@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
-import { appConfig, hierarchy } from 'shared';
+import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -11,7 +11,6 @@ import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { exchangeFederationCode } from '#/modules/auth/flows/sso/helpers/federation-client';
-import { roleFromClaims } from '#/modules/auth/flows/sso/role-from-claims.app';
 import type { RoundTrip } from '#/modules/auth/flows/sso/sso-schema';
 import { connectionsTable, type InsertConnectionModel } from '#/modules/connections/connections-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -19,7 +18,6 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
-import { administersNothing } from '#/permissions/federation-roles';
 import { ssoRequiredEmail } from '../../emails';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import {
@@ -72,11 +70,6 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
     }),
   };
 });
-// `roleFromClaims` is the app's to fill: a test stands in for an app's mapping, the default stays real.
-vi.mock('#/modules/auth/flows/sso/role-from-claims.app', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('#/modules/auth/flows/sso/role-from-claims.app')>();
-  return { ...actual, roleFromClaims: vi.fn(actual.roleFromClaims) };
-});
 vi.mock('#/modules/auth/core/general/helpers/cookie', async () => (await import('../test-utils')).cookieMock());
 vi.mock('#/modules/auth/core/sessions/operations/create-session', async (importOriginal) =>
   (await import('../test-utils')).createSessionMock(importOriginal),
@@ -93,8 +86,6 @@ afterEach(async () => {
 
 const subject = '0dd64f5cf2a23bef04a1e2ec225e76ff3935cece';
 const studentEmail = 's.devries@student.hu.nl';
-// The role a sign-in gets when `roleFromClaims` answers the most privileged role.
-const cappedRole = hierarchy.getRoles('organization').find((role) => administersNothing('organization', role));
 
 /** SURFconext's claims for a Hogeschool Utrecht student, shaped like the test IdP's id_token plus userinfo. */
 const claimsOf = (overrides: Record<string, unknown> = {}) => ({
@@ -467,28 +458,6 @@ describe('SSO sign-in through an institution', async () => {
     expect(await membershipsOf(user.id)).toHaveLength(0);
   });
 
-  // Attack: an app's mapping answers an elevated role, and the sign-in gets the highest role that administers nothing.
-  it('the role of a granted membership comes from the role seam, which reads every claim of the sign-in, at most one that administers nothing', async () => {
-    const { organization, connection } = await seedConnection();
-    const claims = claimsOf({ eduperson_affiliation: ['employee', 'member'] });
-    vi.mocked(roleFromClaims).mockReturnValueOnce(adminRole);
-
-    expect((await signInThrough(connection.id, claims)).response.status).toBe(302);
-
-    const [user] = await getUserByEmail(studentEmail);
-    expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: cappedRole }]);
-    expect(vi.mocked(roleFromClaims).mock.calls.at(-1)?.[0]).toMatchObject({
-      federation: 'surfconext',
-      connection: { id: connection.id },
-      claims: { eduperson_affiliation: ['employee', 'member'] },
-    });
-
-    const asked = vi.mocked(roleFromClaims).mock.calls.length;
-    expect((await signInThrough(connection.id, claimsOf())).response.status).toBe(302);
-    expect(vi.mocked(roleFromClaims).mock.calls).toHaveLength(asked);
-    expect(await membershipsOf(user.id)).toMatchObject([{ role: cappedRole }]);
-  });
-
   it('with provisioning off, only an invited address gets an account, and the invitation keeps its role', async () => {
     const { organization, connection } = await seedConnection({ jitProvisioning: false });
 
@@ -564,18 +533,6 @@ describe('SSO sign-in through an institution', async () => {
       expect((await addIdentityThrough(connection.id, claimsOf({ email: 'l.jansen@hu.nl', sub: 'lars-subject' }))).response.status).toBe(302);
       expect(await identitiesOf(user.id)).toMatchObject([{ kind: 'sso', subject: 'lars-subject', connectionId: connection.id }]);
       expect(await membershipsOf(user.id)).toHaveLength(0);
-    });
-
-    it('grants the membership of an identity add with the role the seam gives, at most one that administers nothing', async () => {
-      const { organization, connection } = await seedConnection();
-      const user = await createTestUser('l.jansen@hu.nl');
-      await signInWithAddIdentityToken(user);
-      vi.mocked(roleFromClaims).mockReturnValueOnce(adminRole);
-
-      const started = (await start(connection.id, { kind: 'add-identity' })).response;
-      expect((await finish(stateOf(started), claimsOf({ email: 'l.jansen@hu.nl' }))).response.status).toBe(302);
-
-      expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: cappedRole }]);
     });
 
     it('refuses an institution account that belongs to another user, and an identity add without an add-identity token', async () => {
