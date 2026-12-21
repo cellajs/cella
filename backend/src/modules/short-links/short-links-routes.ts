@@ -15,7 +15,7 @@ const labelSchema = z
   .toLowerCase()
   .regex(new RegExp(`^${linkLabelPattern}$`));
 
-const linkPage = `Answers the page of a ${linkCodeLength}-character link code. For a row that is shared, it is the unfurl of the row's visitor view, which sends a browser on to the app page of the share. Every other code answers one page, which sends a browser on to the app page that opens the row for a signed-in reader of it: a code no row holds and a row that is not shared read alike.`;
+const linkPage = `Returns the landing page for a ${linkCodeLength}-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view.`;
 
 export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
   locateLink: xRoute({
@@ -24,19 +24,19 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Locate link',
-    description: `Answers where the product row of a ${linkCodeLength}-character link code sits, which is what the app needs to open the row's page. A caller who may not read the row gets the 404 of a code no row holds, also where the row is shared.`,
+    description: `Returns the tenant, organization, channel, and entity location for a ${linkCodeLength}-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.`,
     request: { params: z.object({ code: linkCodeSchema }) },
     responses: {
       200: json(
-        'Row location',
+        'Link location',
         z.object({
           tenantId: validIdSchema,
           organizationId: validIdSchema,
-          channelType: channelEntityTypeSchema.describe("The type of the row's home channel: its deepest ancestor that is set"),
+          channelType: channelEntityTypeSchema.describe("Type of the record's home channel (deepest populated ancestor)"),
           channelId: validIdSchema,
           productType: productEntityTypeSchema,
-          subjectId: validIdSchema.describe('The row the code names'),
-          threadId: validIdSchema.describe('The row whose page shows the subject: the subject itself'),
+          subjectId: validIdSchema.describe('ID of the record referenced by the code'),
+          threadId: validIdSchema.describe('ID of the record whose page displays the subject (the subject itself)'),
         }),
       ),
       ...errors(404),
@@ -47,7 +47,7 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     path: '/{code}',
     xGuard: [publicGuard],
     summary: 'Open short link',
-    description: `${linkPage} Capitals in the code count as lowercase.`,
+    description: `${linkPage} Codes are case-insensitive.`,
     request: { params: z.object({ code: linkCodeSchema }) },
     responses: { 200: { description: 'Success' } },
   }),
@@ -57,7 +57,7 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Open labeled short link',
     description:
-      "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
+      'Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.',
     request: { params: z.object({ code: linkCodeSchema, label: labelSchema }) },
     responses: { 200: { description: 'Success' } },
   }),

@@ -4920,7 +4920,7 @@
         "operationId": "listAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachments",
-        "description": "Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.",
+        "description": "Lists the organization's attachments with optional search, sorting, and pagination. Returns metadata and plain-text descriptions.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -5278,7 +5278,7 @@
         "operationId": "presignAttachmentUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs",
-        "description": "Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.",
+        "description": "Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -5451,7 +5451,7 @@
         "operationId": "getAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachment",
-        "description": "Returns one attachment: its metadata and the description as text.",
+        "description": "Returns a single attachment, including its metadata and plain-text description.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -5662,7 +5662,7 @@
         },
         "responses": {
           "200": {
-            "description": "Attachment was updated",
+            "description": "Attachment updated",
             "headers": {
               "ETag": {
                 "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
@@ -5722,7 +5722,7 @@
         "operationId": "batchCreateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Create attachments",
-        "description": "Registers one or more new attachments after client side upload. Includes metadata like name, content type, size and storage keys. Every storage key must lie under the caller's own upload prefix and name a stored object; the size comes from storage.",
+        "description": "Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6235,7 +6235,7 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Renames up to 50 attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Renames or updates descriptions for up to 50 attachments in one transaction, each with its own ops. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6495,7 +6495,7 @@
         "operationId": "linkAttachmentKeys",
         "tags": ["attachments", "cella", "product"],
         "summary": "Link attachment keys",
-        "description": "Stores the storage keys of a file its uploader uploaded after creating the attachment, for a file added offline. Only the uploader may link them, under their own upload prefix, and only while the attachment has no stored file. Repeating the same keys returns the attachment unchanged.",
+        "description": "Attaches storage keys for a file uploaded after the attachment was created (for offline uploads). Only the original uploader can link keys under their upload prefix while the attachment has no stored file; repeating the same keys returns the attachment unchanged.",
         "parameters": [
           {
             "name": "If-Match",
@@ -6646,7 +6646,7 @@
         "operationId": "replaceAttachmentFile",
         "tags": ["attachments", "cella", "product"],
         "summary": "Replace attachment file",
-        "description": "Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.",
+        "description": "Replaces an attachment's stored file with a new file uploaded under the caller's upload prefix (requires update permission). Keeps the attachment ID, name, description, and link, updates keys, size, content type, and replacement metadata, and deletes the previous file. Rejects link attachments, unstored or public-bucket files, and stale replacements where the file changed since read; repeating the same keys returns the attachment unchanged.",
         "parameters": [
           {
             "name": "If-Match",
@@ -6763,7 +6763,7 @@
         },
         "responses": {
           "200": {
-            "description": "Attachment with its new file",
+            "description": "Attachment with replaced file",
             "content": {
               "application/json": {
                 "schema": {
@@ -6818,7 +6818,7 @@
         "operationId": "batchDeleteAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Delete attachments",
-        "description": "Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.",
+        "description": "Deletes one or more attachments by ID. Stored files are retained for the deleted-items period and removed by the nightly retention job.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6968,7 +6968,7 @@
         "operationId": "shareAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Share attachment",
-        "description": "Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.",
+        "description": "Creates or updates a public share link for this attachment and returns the link with the updated attachment. Requires update permission in a tenant with public sharing enabled. Calling again returns the existing link and updates its expiration when specified; the link stays active until unshared, expired, or deleted.",
         "parameters": [
           {
             "name": "If-Match",
@@ -7117,7 +7117,7 @@
         "operationId": "unshareAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Unshare attachment",
-        "description": "Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.",
+        "description": "Revokes the public share link for this attachment and returns the updated attachment. Allowed for callers with update permission, the user who shared it, or an organization admin; succeeds idempotently if already unshared.",
         "parameters": [
           {
             "name": "If-Match",
@@ -7191,7 +7191,7 @@
         },
         "responses": {
           "200": {
-            "description": "Share ended",
+            "description": "Share revoked",
             "content": {
               "application/json": {
                 "schema": {
@@ -7233,7 +7233,7 @@
         "operationId": "openAttachmentShare",
         "tags": ["attachments", "cella", "product"],
         "summary": "Open shared attachment",
-        "description": "Answers the shared attachment that holds the link code as its visitor view: what a visitor of its short link reads, with no id but the row's own and its files'. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.",
+        "description": "Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7412,8 +7412,8 @@
         "security": [],
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Get presigned URLs of a share",
-        "description": "Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.",
+        "summary": "Get presigned URLs for a share",
+        "description": "Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled. A mismatched entity type returns the same 404.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7548,7 +7548,7 @@
         "operationId": "getSignInOffer",
         "tags": ["auth", "cella"],
         "summary": "Get sign-in offer",
-        "description": "Returns what the sign-in page may offer now, including whether the client IP is rate-limited for email enumeration protection.",
+        "description": "Returns the options the sign-in page may display, including whether the client IP is rate-limited for email enumeration protection.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
@@ -7608,7 +7608,7 @@
         "operationId": "checkEmail",
         "tags": ["auth", "cella"],
         "summary": "Check email",
-        "description": "Tells whether this browser has signed in to the account with this email address before, by its device cookie. Any other browser gets `recognized: false`, whether or not the address has an account.",
+        "description": "Reports whether this browser has previously signed in to the account with the given email address using its device cookie. Any other browser receives `recognized: false`, regardless of whether the address has an account.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["emailEnumLimiter"],
         "requestBody": {
@@ -7632,7 +7632,7 @@
         },
         "responses": {
           "200": {
-            "description": "Browser recognition\n\nWhether this browser signed in to the account with this address before, by its device cookie.",
+            "description": "Browser recognition\n\nWhether this browser previously signed in to the account with this email address.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7668,12 +7668,12 @@
         "operationId": "getMfaChallenge",
         "tags": ["auth", "cella"],
         "summary": "Get MFA challenge",
-        "description": "For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.",
+        "description": "Returns the email address of the account for the pending MFA challenge stored in this browser.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
           "200": {
-            "description": "Pending sign-in address\n\nThe address of the account the pending MFA challenge signs in to.",
+            "description": "Pending sign-in email\n\nThe email address of the account for the pending MFA challenge.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7705,8 +7705,8 @@
         "security": [],
         "operationId": "openLinkToken",
         "tags": ["auth", "cella"],
-        "summary": "Open a link token",
-        "description": "Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.",
+        "summary": "Open link token",
+        "description": "Opens an emailed token link and redirects to the app. A magic link signs in once in the browser that requested it. An invitation link is held in the browser for the confirmation page to redeem via `redeemLinkToken`, preventing email scanners from consuming it; a link already redeemed in this browser continues immediately.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -7768,7 +7768,7 @@
         "operationId": "redeemLinkToken",
         "tags": ["auth", "cella"],
         "summary": "Redeem held link",
-        "description": "Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use cookie. Answers where the browser goes next, which the page navigates to.",
+        "description": "Redeems the invitation link held by this browser after confirmation, sets a single-use cookie, and returns the redirect URL for the app.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -7784,7 +7784,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Link redeemed\n\nWhere the browser goes next: the app with the single-use cookie.",
+            "description": "Link redeemed\n\nRedirect URL for the app with the single-use cookie set.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7820,7 +7820,7 @@
         "operationId": "getRedeemedLink",
         "tags": ["auth", "cella"],
         "summary": "Get redeemed link",
-        "description": "Gets basic data of the token held in the single-use cookie: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the cookie is valid.",
+        "description": "Returns metadata for the token stored in the single-use cookie, including the email address, invitation sender, and assigned membership target. Responds only while the cookie is valid.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -7930,12 +7930,12 @@
         "operationId": "acceptInvitationToken",
         "tags": ["auth", "cella"],
         "summary": "Accept invitation token as current user",
-        "description": "Accepts the membership invitation held in the single-use cookie as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet collected by another user can be accepted this way.",
+        "description": "Accepts the membership invitation in the single-use cookie for the signed-in user, who must hold the invited email address. Accounts on another email must confirm it first via `confirmInvitationAddress` or receive 403 `invitation_address_unproven`; accounts without a verified email receive 403 `anonymous_account`. Rejects invitations already accepted by another user.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
           "200": {
-            "description": "Invitation was accepted",
+            "description": "Invitation accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -7974,13 +7974,13 @@
         ],
         "operationId": "confirmInvitationAddress",
         "tags": ["auth", "cella"],
-        "summary": "Confirm the invited address",
-        "description": "Emails the address the invitation in the single-use cookie went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address collects none (403 `anonymous_account`).",
+        "summary": "Confirm invited email address",
+        "description": "Emails a new confirmation link for the signed-in account to the invited address in the single-use cookie, invalidating older links. Opening the link lets the account accept the invitation without adding the email to the account. Returns 403 `anonymous_account` for accounts without a verified email.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
           "204": {
-            "description": "Confirmation link sent\n\nA new link for the signed-in account went to the invited address. Every older link stops working."
+            "description": "Confirmation link sent\n\nA new link for the signed-in account was emailed to the invited address, invalidating older links."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8009,7 +8009,7 @@
         "operationId": "resendInvitationWithToken",
         "tags": ["auth", "cella"],
         "summary": "Resend invitation",
-        "description": "Re-sends a pending invitation, named by the id of one of its tokens, to the address it went to. The fresh link replaces the older ones. Answers 204 whether or not an email went out.",
+        "description": "Resends a pending invitation identified by one of its token IDs to the original email address, invalidating older links. Always returns 204 regardless of whether an email was sent.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "requestBody": {
@@ -8031,7 +8031,7 @@
         },
         "responses": {
           "204": {
-            "description": "Accepted\n\nAn email goes out only when the id names a pending invitation. The answer is the same either way, so it tells nobody which invitations exist."
+            "description": "Accepted\n\nAn email is sent only if the ID matches a pending invitation. The response is identical either way to avoid disclosing which invitations exist."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8054,7 +8054,7 @@
         "operationId": "signOut",
         "tags": ["auth", "cella"],
         "summary": "Sign out",
-        "description": "Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, and the demo organization it is the admin of.",
+        "description": "Revokes the current session and clears the session cookie, leaving the revoked row in the sessions list for audit retention. Targeting an embedded session leaves the regular session active, and vice versa. Signing out an anonymous session also deletes its account and the demo organization it administers.",
         "x-guard": ["publicGuard"],
         "responses": {
           "204": {
@@ -8079,7 +8079,7 @@
         "operationId": "getMyAuth",
         "tags": ["auth", "cella"],
         "summary": "Get auth data",
-        "description": "Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions whose identity the user can add.",
+        "description": "Returns authentication data for the current user, including sessions, passkeys, TOTP, and institution connections the user can link.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -8116,7 +8116,7 @@
         "operationId": "toggleMfa",
         "tags": ["auth", "cella"],
         "summary": "Toggle MFA",
-        "description": "Enable or disable multifactor authentication for the current user. Needs a session stepped up with a passkey or TOTP.",
+        "description": "Enables or disables multi-factor authentication for the current user. Requires a session stepped up with a passkey or TOTP.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -8177,7 +8177,7 @@
         "operationId": "revokeMySessions",
         "tags": ["auth", "cella"],
         "summary": "Revoke sessions",
-        "description": "Revokes sessions of the current user by id. The rows stay for the audit trail and the sessions list shows them as revoked for the retention period. Revoking the current session signs out; revoking any other needs a recent proof of presence on this session (step-up).",
+        "description": "Revokes sessions for the current user by ID. Revoked rows remain visible in the sessions list for audit retention. Revoking the current session signs out; revoking other sessions requires a recent step-up verification.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -8204,7 +8204,7 @@
         },
         "responses": {
           "200": {
-            "description": "Sessions were revoked",
+            "description": "Sessions revoked",
             "content": {
               "application/json": {
                 "schema": {
@@ -8380,8 +8380,8 @@
         ],
         "operationId": "revokeUserSessions",
         "tags": ["auth", "cella"],
-        "summary": "Sign a user out everywhere",
-        "description": "Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "summary": "Revoke all user sessions",
+        "description": "Revokes all sessions and consented OAuth apps for a locked-out or compromised user, closes active streams, and sends a notification email. Revoked rows remain in the sessions list for audit retention. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8397,7 +8397,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Sessions ended",
+            "description": "Sessions revoked",
             "content": {
               "application/json": {
                 "schema": {
@@ -8440,8 +8440,8 @@
         ],
         "operationId": "removeUserFactor",
         "tags": ["auth", "cella"],
-        "summary": "Remove a user's lost factor",
-        "description": "Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "summary": "Remove user's lost factor",
+        "description": "Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8513,8 +8513,8 @@
         ],
         "operationId": "removeMyIdentity",
         "tags": ["auth", "cella"],
-        "summary": "Remove an institution identity",
-        "description": "Removes an institution identity from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.",
+        "summary": "Remove institution identity",
+        "description": "Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8556,8 +8556,8 @@
         ],
         "operationId": "removeMyEmail",
         "tags": ["auth", "cella"],
-        "summary": "Remove a sign-in address",
-        "description": "Removes a proven address besides the primary from the current user: a sign-in link to it no longer reaches the account. Every other session of the user ends, and the user is emailed. The primary address stays, and an id the user does not hold answers 204 too.",
+        "summary": "Remove sign-in email",
+        "description": "Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8573,7 +8573,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Address removed"
+            "description": "Email address removed"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8599,8 +8599,8 @@
         ],
         "operationId": "removeUserIdentities",
         "tags": ["auth", "cella"],
-        "summary": "Remove a user's identities",
-        "description": "Removes every institution identity of the user and every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.",
+        "summary": "Remove user's identities",
+        "description": "Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8660,7 +8660,7 @@
         "operationId": "sendMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Send magic link",
-        "description": "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
+        "description": "Sends a magic link sign-in email to the specified address and returns 204 regardless of whether an account exists. Accounts whose organization requires SSO receive an email pointing to the institution sign-in instead; browsers that previously signed in to that account receive 403 `sso_required`.",
         "x-enabled-by": {
           "authMethod": "magic"
         },
@@ -8691,7 +8691,7 @@
         },
         "responses": {
           "204": {
-            "description": "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account."
+            "description": "Accepted\n\nIdentical response whether a sign-in link, an SSO notice, or nothing was emailed, preventing account enumeration."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8717,7 +8717,7 @@
         "operationId": "getPendingMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Get pending magic link",
-        "description": "For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.",
+        "description": "Returns the email address for a magic link opened in a browser that did not request it, allowing the user to verify the account before confirming.",
         "x-enabled-by": {
           "authMethod": "magic"
         },
@@ -8725,7 +8725,7 @@
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
           "200": {
-            "description": "Pending sign-in address\n\nThe full address the pending link signs in to, as the confirm page shows it.",
+            "description": "Pending sign-in email\n\nThe full email address the pending magic link signs in to.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8758,7 +8758,7 @@
         "operationId": "confirmMagicLink",
         "tags": ["auth", "cella"],
         "summary": "Confirm magic link",
-        "description": "Signs in with the magic link this browser holds, confirmed from the app page. A form post from the app origin; redirects like opening the link.",
+        "description": "Completes sign-in for the magic link held by this browser after confirmation on the app page. Expects a same-origin form POST and redirects to the app.",
         "x-enabled-by": {
           "authMethod": "magic"
         },
@@ -8766,7 +8766,7 @@
         "x-rate-limiter": ["tokenLimiter"],
         "responses": {
           "303": {
-            "description": "Signed in, redirect to the app",
+            "description": "Redirect to the app after sign-in",
             "headers": {
               "Location": {
                 "schema": {
@@ -8807,7 +8807,7 @@
         "operationId": "generateTotpKey",
         "tags": ["auth", "cella"],
         "summary": "Generate TOTP key",
-        "description": "Generates a new TOTP key for current user and returns a provisioning URI and Base32 manual key.",
+        "description": "Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.",
         "x-enabled-by": {
           "authMethod": "totp"
         },
@@ -8865,7 +8865,7 @@
         "operationId": "createTotp",
         "tags": ["auth", "cella"],
         "summary": "Set TOTP",
-        "description": "Confirms TOTP setup by verifying a code from the authenticator app for the first time. On success, TOTP is registered for current user.",
+        "description": "Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.",
         "x-enabled-by": {
           "authMethod": "totp"
         },
@@ -8925,7 +8925,7 @@
         "operationId": "deleteTotp",
         "tags": ["auth", "cella"],
         "summary": "Delete TOTP",
-        "description": "Delete the current user's authenticator app (TOTP).",
+        "description": "Deletes the current user's TOTP authenticator app.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
@@ -8953,7 +8953,7 @@
         "operationId": "signInWithTotp",
         "tags": ["auth", "cella"],
         "summary": "Verify TOTP",
-        "description": "Validates the TOTP code and completes TOTP based authentication.",
+        "description": "Validates the TOTP code and completes TOTP-based authentication.",
         "x-enabled-by": {
           "authMethod": "totp"
         },
@@ -9024,7 +9024,7 @@
         "operationId": "createPasskey",
         "tags": ["auth", "cella"],
         "summary": "Create passkey",
-        "description": "Register a passkey for passwordless authentication by verifying a signed passkey challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.",
+        "description": "Registers a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Users can register multiple passkeys across devices and browsers.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -9209,7 +9209,7 @@
         "operationId": "deletePasskey",
         "tags": ["auth", "cella"],
         "summary": "Delete passkey",
-        "description": "Delete a passkey by id from the current user.",
+        "description": "Deletes a passkey by ID from the current user.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -9248,7 +9248,7 @@
         "operationId": "generatePasskeyChallenge",
         "tags": ["auth", "cella"],
         "summary": "Generate passkey challenge",
-        "description": "Starts the passkey registration or authentication flow by generating a passkey challenge tied to this device.",
+        "description": "Generates a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -9343,7 +9343,7 @@
         "operationId": "signInWithPasskey",
         "tags": ["auth", "cella"],
         "summary": "Verify passkey",
-        "description": "Validates the signed passkey challenge and completes passkey based authentication.",
+        "description": "Validates the signed passkey challenge and completes passkey-based authentication.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -9454,8 +9454,8 @@
         "security": [],
         "operationId": "getSsoEntry",
         "tags": ["auth", "cella"],
-        "summary": "Get an SSO entry",
-        "description": "What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.",
+        "summary": "Get SSO entry",
+        "description": "Returns public entry details for an institution's SSO sign-in page, including the organization, institution, and whether sign-in is active. Accessible publicly via the connection ID shared with members.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9574,8 +9574,8 @@
         ],
         "operationId": "startSsoAddIdentity",
         "tags": ["auth", "cella"],
-        "summary": "Start adding an institution identity",
-        "description": "Ties this browser's next institution sign-in with `kind=add-identity` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.",
+        "summary": "Start adding institution identity",
+        "description": "Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9583,7 +9583,7 @@
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
           "204": {
-            "description": "Identity add started",
+            "description": "Identity linking initialized",
             "headers": {
               "Set-Cookie": {
                 "schema": {
@@ -9614,8 +9614,8 @@
         "security": [],
         "operationId": "startSso",
         "tags": ["auth", "cella"],
-        "summary": "Sign in through an institution",
-        "description": "Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=add-identity` adds the institution identity to the signed-in user instead; other types are refused.",
+        "summary": "Sign in through institution",
+        "description": "Redirects the browser to the connection's federation and directly to the institution's identity providers, bypassing the federation picker. Setting `kind=add-identity` links the identity to the signed-in user instead; other kinds are rejected.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9686,8 +9686,8 @@
         "security": [],
         "operationId": "startSsoFederation",
         "tags": ["auth", "cella"],
-        "summary": "Sign in through a federation",
-        "description": "Sends the browser to the federation without naming an institution: the federation's own picker lists the connected ones, and the callback finds the connection by the institution the sign-in asserts.",
+        "summary": "Sign in through federation",
+        "description": "Redirects the browser to the federation without specifying an institution. The federation's picker lists connected institutions, and the callback resolves the connection from the asserted institution.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9756,8 +9756,8 @@
         "security": [],
         "operationId": "ssoCallback",
         "tags": ["auth", "cella"],
-        "summary": "Callback for SSO",
-        "description": "The redirect URI registered at every federation. Verifies the tokens, asserts the institution against the connection, signs the user in (creating the account and its membership on a first sign-in) or links the identity, and redirects to the frontend.",
+        "summary": "Handle SSO callback",
+        "description": "Handles the OIDC redirect URI registered at each federation. Verifies tokens, validates the asserted institution against the connection, signs the user in (creating the account and membership on first sign-in) or links the identity, and redirects to the frontend.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9857,8 +9857,8 @@
         "security": [],
         "operationId": "sendSsoRecoveryLink",
         "tags": ["auth", "cella"],
-        "summary": "Send an SSO recovery link",
-        "description": "For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to add the institution identity. Takes no input; the browser holds the offer for ten minutes and spends it by asking.",
+        "summary": "Send SSO recovery link",
+        "description": "Emails a magic link to a browser whose SSO sign-in was rejected because an existing account holds the asserted email or the institution does not verify emails. The link returns to the account page to link the institution identity. Takes no input and consumes the 10-minute browser offer.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -9866,7 +9866,7 @@
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
           "200": {
-            "description": "Recovery link sent\n\nThe body names the address the link went to.",
+            "description": "Recovery link sent\n\nContains the email address the recovery link was sent to.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9901,8 +9901,8 @@
         "security": [],
         "operationId": "registerLtiPlatform",
         "tags": ["auth", "cella"],
-        "summary": "Register at an LTI platform",
-        "description": "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's URL, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
+        "summary": "Register LTI platform",
+        "description": "LTI Dynamic Registration endpoint opened in a platform iframe using a single-use registration link from an organization admin. Validates the link, tenant connection quota, and OpenID configuration URL, then consumes the link, fetches the platform configuration, registers the tool, and saves the connection. Rejections before the link is consumed leave it usable; any platform may frame this sessionless page.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -9945,19 +9945,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Registered\n\nA page with one line of text that sends the platform the close message as it loads."
+            "description": "Registered\n\nHTML page with a status line that sends the close message to the platform on load."
           },
           "400": {
-            "description": "Registration refused\n\nA page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable."
+            "description": "Registration rejected\n\nHTML page explaining why the configuration URL, platform, or platform response was rejected, with a close button. A rejected URL leaves the link usable."
           },
           "401": {
-            "description": "Registration link refused\n\nThe refusal page: the link was used before, never existed or expired."
+            "description": "Registration link rejected\n\nHTML rejection page: the link was already used, does not exist, or has expired."
           },
           "403": {
-            "description": "Connection limit reached\n\nThe refusal page: the tenant holds as many LTI connections as its quota allows. Found before the link is spent, it leaves the link usable; found under the quota lock after, it says the link is used."
+            "description": "Connection limit reached\n\nHTML rejection page: the tenant has reached its LTI connection quota. Detecting this before consuming the link leaves it usable; hitting the limit under the quota lock consumes the link."
           },
           "409": {
-            "description": "Client id taken\n\nThe refusal page: the platform gave a client id a connection holds already, named only when the link's tenant holds it."
+            "description": "Client ID already registered\n\nHTML rejection page: the platform returned a client ID already used by an existing connection (identified only if owned by the link's tenant)."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -9970,8 +9970,8 @@
         "security": [],
         "operationId": "initiateLtiLogin",
         "tags": ["auth", "cella"],
-        "summary": "Start an LTI launch",
-        "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page.",
+        "summary": "Start LTI launch",
+        "description": "Handles LTI 1.3 OIDC third-party login initiation (via GET or form POST) inside an iframe of the platform; rejects requests outside a frame. Looks up the active LTI connection by issuer and client ID, stores a single-use nonce in frame storage (or platform storage when frame storage is unavailable and the platform specifies a storage target), and redirects to the platform's authorization endpoint. The login page allows framing only from the platform's authorization and recorded page origins; text-only rejection responses allow framing from any origin.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10058,13 +10058,13 @@
         ],
         "responses": {
           "200": {
-            "description": "Login page\n\nA page that keeps the launch value in the frame, or in platform storage, and moves on to the platform."
+            "description": "Login page\n\nHTML page that stores the launch nonce in frame or platform storage and redirects to the platform."
           },
           "400": {
-            "description": "Login refused\n\nA field is longer than a login carries."
+            "description": "Login rejected\n\nA parameter exceeds the maximum allowed length."
           },
           "401": {
-            "description": "Platform unknown\n\nA page: no active LTI connection matches the issuer and client id, or the login hint is missing."
+            "description": "Platform unknown\n\nHTML page reporting that no active LTI connection matches the issuer and client ID, or that `login_hint` is missing."
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -10075,8 +10075,8 @@
         "security": [],
         "operationId": "initiateLtiLoginByPost",
         "tags": ["auth", "cella"],
-        "summary": "Start an LTI launch by form post",
-        "description": "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page. A cross-site form post by design: the CSRF check leaves it out.",
+        "summary": "Start LTI launch by form POST",
+        "description": "Handles LTI 1.3 OIDC third-party login initiation (via GET or form POST) inside an iframe of the platform; rejects requests outside a frame. Looks up the active LTI connection by issuer and client ID, stores a single-use nonce in frame storage (or platform storage when frame storage is unavailable and the platform specifies a storage target), and redirects to the platform's authorization endpoint. The login page allows framing only from the platform's authorization and recorded page origins; text-only rejection responses allow framing from any origin. Exempt from CSRF checks because cross-site form POSTs are required by LTI 1.3.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10144,13 +10144,13 @@
         },
         "responses": {
           "200": {
-            "description": "Login page\n\nA page that keeps the launch value in the frame, or in platform storage, and moves on to the platform."
+            "description": "Login page\n\nHTML page that stores the launch nonce in frame or platform storage and redirects to the platform."
           },
           "400": {
-            "description": "Login refused\n\nA field is longer than a login carries."
+            "description": "Login rejected\n\nA parameter exceeds the maximum allowed length."
           },
           "401": {
-            "description": "Platform unknown\n\nA page: no active LTI connection matches the issuer and client id, or the login hint is missing."
+            "description": "Platform unknown\n\nHTML page reporting that no active LTI connection matches the issuer and client ID, or that `login_hint` is missing."
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -10169,8 +10169,8 @@
         "security": [],
         "operationId": "receiveLtiLaunch",
         "tags": ["auth", "cella"],
-        "summary": "Receive an LTI launch",
-        "description": "The launch URL a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
+        "summary": "Receive LTI launch",
+        "description": "Receives the cross-site LTI 1.3 ID token POST from the platform (exempt from CSRF checks). Returns an HTML page that reads the stored nonce from frame storage or platform storage (accepting messages only from the platform origin) and posts it with the ID token and state to the finish route. Rejects requests outside a frame.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10209,13 +10209,13 @@
         },
         "responses": {
           "200": {
-            "description": "Launch page\n\nA page that reads the launch value back from the frame, or from platform storage, and posts it on, same-origin."
+            "description": "Launch page\n\nHTML page that retrieves the launch nonce from frame or platform storage and submits a same-origin POST to the finish route."
           },
           "400": {
-            "description": "Launch refused\n\nA field is longer than a launch carries."
+            "description": "Launch rejected\n\nA parameter exceeds the maximum allowed length."
           },
           "401": {
-            "description": "Launch refused\n\nA page: the state names no active LTI connection, or the platform posted an error."
+            "description": "Launch rejected\n\nHTML page reporting that the state matches no active LTI connection or that the platform returned an error."
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -10235,7 +10235,7 @@
         "operationId": "getLtiKeySet",
         "tags": ["auth", "cella"],
         "summary": "Get LTI key set",
-        "description": "The key set of one LTI connection, the `jwks_uri` the app registered at its platform: the public halves of the connection's own keys, which sign the client assertions the app sends that platform alone. It holds one key, and two while the key rotates: the next key is published days before it signs, and the key it replaces stays days after. It answers from before the platform answers the registration until the connection is deleted, and a platform may keep it five minutes. A connection without a key that decrypts answers 404.",
+        "description": "Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10257,7 +10257,7 @@
             "description": "Key set",
             "headers": {
               "Cache-Control": {
-                "description": "How long a platform may keep the key set: five minutes",
+                "description": "Cache duration for platforms (5 minutes).",
                 "schema": {
                   "type": "string"
                 }
@@ -10336,8 +10336,8 @@
         "security": [],
         "operationId": "finishLtiLaunch",
         "tags": ["auth", "cella"],
-        "summary": "Finish an LTI launch",
-        "description": "Posted same-origin by the launch page; a request the browser does not mark same-origin is refused. Checks the ID token in the order of the 1EdTech Security Framework and spends the login's nonce with the value the frame kept. Maps the launch's context to a channel, finds or creates the person by the platform's issuer and user id and applies the mapped role there. A launch without a context, or with one the app maps to no channel (by default one whose types name no course or group, such as a Canvas account), signs in only a person known here as a member of the organization, and adds no membership, role or seat. Then it keeps the browser key in a partitioned cookie, set at the first launch on the platform's site and kept by later ones, and redirects to the channel's embedded page with a one-use code for the embedded session in the address fragment. Refusals answer a page naming why.",
+        "summary": "Finish LTI launch",
+        "description": "Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel, finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10369,7 +10369,7 @@
         },
         "responses": {
           "303": {
-            "description": "Launched\n\nTo the embedded page of the channel, with the code that redeems the session in the fragment.",
+            "description": "Launched\n\nRedirects to the embedded channel page with the single-use session handoff code in the URL fragment.",
             "headers": {
               "Location": {
                 "schema": {
@@ -10380,19 +10380,19 @@
             }
           },
           "400": {
-            "description": "Launch refused\n\nThe platform's key set could not be read, or a field is longer than a launch carries."
+            "description": "Launch rejected\n\nThe platform's key set could not be loaded, or a parameter exceeds the maximum allowed length."
           },
           "401": {
-            "description": "Launch not valid\n\nA page naming the check the launch failed, or the platform it names is not connected."
+            "description": "Launch invalid\n\nHTML page identifying the failed launch check or reporting that the platform is not connected."
           },
           "403": {
-            "description": "Launch refused\n\nA page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, a new member when the organization has no seat left, or a context whose channel would pass a quota of the tenant."
+            "description": "Launch rejected\n\nHTML page for non-same-origin requests, missing or disallowed deployments, anonymous launches, unmapped roles, test users, unknown users launching without context, archived channels, exhausted organization seats, or tenant channel quotas."
           },
           "404": {
-            "description": "Organization gone\n\nA page: the connection's tenant holds no organization."
+            "description": "Organization not found\n\nHTML page reporting that the connection's tenant has no organization."
           },
           "409": {
-            "description": "Not set up yet\n\nA page: someone who sets the context up opens the app from it first."
+            "description": "Context not configured\n\nHTML page reporting that an instructor or admin must launch from this context first to initialize it."
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
@@ -10411,8 +10411,8 @@
         "security": [],
         "operationId": "redeemLtiHandoff",
         "tags": ["auth", "cella"],
-        "summary": "Redeem an LTI handoff",
-        "description": "Posted by the embedded page a finished launch opened, with the code from its URL fragment. Spends the hand-over and only then starts the embedded session, answering its secret, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
+        "summary": "Redeem LTI handoff",
+        "description": "Exchanges the single-use handoff code from the embedded launch URL fragment for an embedded session token kept in memory by the client. The code is valid once for 2 minutes, requires the matching partitioned browser-key cookie and an active LTI connection, and returns 401 on replay, browser or site mismatch, or a disabled/deleted connection. System admins outside allowed system-access IP addresses receive 403.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10489,7 +10489,7 @@
         "operationId": "getStepUp",
         "tags": ["auth", "cella"],
         "summary": "Get step-up state",
-        "description": "Whether this session stands stepped up for a kind of action, and what the user can offer to step up: a passkey or TOTP they hold, an emailed code, or setting up a second factor.",
+        "description": "Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -10552,8 +10552,8 @@
         ],
         "operationId": "stepUp",
         "tags": ["auth", "cella"],
-        "summary": "Step up",
-        "description": "Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.",
+        "summary": "Step up session",
+        "description": "Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["stepUpLimiter", "tokenLimiter"],
         "requestBody": {
@@ -10661,8 +10661,8 @@
         ],
         "operationId": "generateStepUpPasskeyChallenge",
         "tags": ["auth", "cella"],
-        "summary": "Get a step-up passkey challenge",
-        "description": "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
+        "summary": "Generate step-up passkey challenge",
+        "description": "Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.",
         "x-enabled-by": {
           "authMethod": "passkey"
         },
@@ -10728,8 +10728,8 @@
         ],
         "operationId": "sendStepUpCode",
         "tags": ["auth", "cella"],
-        "summary": "Email a step-up code",
-        "description": "For a user without a passkey or TOTP, or one replacing a lost factor while MFA is off: emails a code that steps up this session when entered within ten minutes. An account without a proven address is offered no code.",
+        "summary": "Email step-up code",
+        "description": "Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "responses": {
@@ -10764,7 +10764,7 @@
         "operationId": "listLtiContexts",
         "tags": ["connections", "cella"],
         "summary": "Get LTI contexts",
-        "description": "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
+        "description": "Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -11017,7 +11017,7 @@
         "operationId": "listBundles",
         "tags": ["bundles", "cella", "product"],
         "summary": "Get bundles",
-        "description": "Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.",
+        "description": "Returns a paginated list of the caller's private bundles in the organization.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -11340,7 +11340,7 @@
         "operationId": "createBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Create bundle",
-        "description": "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of active bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+        "description": "Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -11439,7 +11439,7 @@
         },
         "responses": {
           "200": {
-            "description": "Created before\n\nAn earlier attempt of this create inserted the bundle; this one inserted nothing.",
+            "description": "Bundle already exists\n\nA previous request with the same ID already created this bundle; no new row was inserted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11621,7 +11621,7 @@
         "operationId": "startBundleVolume",
         "tags": ["bundles", "cella", "product"],
         "summary": "Start bundle volume",
-        "description": "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed URLs and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
+        "description": "Starts packing a volume within 12 hours of bundle creation, validating file paths and read permissions before instructing the packer to fetch signed URLs and wait for tus uploads to `tusUrl` (each with `path` and `assemblyUrl` metadata). Concurrent start attempts return 409, while retries after upload starts return the same target. Unreadable files reject the entire request without identifying them; readable files that cannot be signed are skipped and counted in `filesMissing`.",
         "parameters": [
           {
             "name": "If-Match",
@@ -11800,7 +11800,7 @@
         "operationId": "refreshBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Refresh bundle",
-        "description": "Asks the packer how each volume still packing stands and records the outcome, for a callback that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.",
+        "description": "Queries the packer for the status of in-progress volumes and records their outcomes when a callback was missed. Volumes still packing 1 hour after start, and unstarted volumes in a bundle idle for 1 hour, are marked failed.",
         "parameters": [
           {
             "name": "If-Match",
@@ -11892,7 +11892,7 @@
         "operationId": "downloadBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Download bundle volume",
-        "description": "Signs a URL to one zip of a ready bundle. Each download is recorded as a security event.",
+        "description": "Returns a signed download URL for a zip volume of a ready bundle and records a security event.",
         "parameters": [
           {
             "name": "If-Match",
@@ -12011,7 +12011,7 @@
         "operationId": "notifyBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Notify bundle volume",
-        "description": "The packer's callback once a volume's Assembly ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and Assembly of that volume. A callback sent again changes nothing.",
+        "description": "Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12127,7 +12127,7 @@
         "operationId": "batchDeleteBundles",
         "tags": ["bundles", "cella", "product"],
         "summary": "Delete bundles",
-        "description": "Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
+        "description": "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
         "x-enabled-by": {
           "product": "bundle"
         },
@@ -12268,7 +12268,7 @@
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
         "summary": "Check slug",
-        "description": "Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.",
+        "description": "Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -12307,7 +12307,7 @@
         },
         "responses": {
           "204": {
-            "description": "Slug is free"
+            "description": "Slug is available"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -12349,7 +12349,7 @@
         "operationId": "archiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Archive channel",
-        "description": "Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.",
+        "description": "Archives a channel under an organization, making it and its child channels read-only until unarchived (members can still leave or be removed, and reads/streams continue). Child channels keep their own archived flag unless `includeDescendants` is set. Requires update permission on the channel; organizations are archived at the tenant level instead.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -12399,7 +12399,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel archived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel archived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12473,7 +12473,7 @@
         "operationId": "unarchiveChannel",
         "tags": ["entities", "cella"],
         "summary": "Unarchive channel",
-        "description": "Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.",
+        "description": "Reopens an archived channel under an organization. Descendant channels keep their own archived flag unless `includeDescendants` clears it, and any descendant still flagged remains read-only. Requires update permission on the channel.",
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
@@ -12523,7 +12523,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel unarchived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.",
+            "description": "Channel unarchived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12591,13 +12591,13 @@
         "operationId": "getMyStream",
         "tags": ["entities", "cella"],
         "summary": "SSE stream",
-        "description": "SSE stream of what changed for the current user, with ids only: a `change` event for product rows it may read, a `signal` event for anything else, such as its own memberships and inbox.",
+        "description": "Opens an SSE stream of ID-only change notifications for the current user. Emits `change` events for readable product rows and `signal` events for other updates such as memberships and inbox items.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["streamConnectLimiter"],
         "responses": {
           "200": {
-            "description": "SSE stream started\n\nEach `change`, `signal` or `error` event carries one of these frames as its data.",
+            "description": "SSE stream started\n\nEach `change`, `signal`, or `error` event carries one of these frames as its data.",
             "content": {
               "text/event-stream": {
                 "schema": {
@@ -12638,7 +12638,7 @@
         "operationId": "catchUpMyStream",
         "tags": ["entities", "cella"],
         "summary": "Stream catchup",
-        "description": "Fetch what a client missed since its last sync: a frontier per declared lane (an organization, a product type and its cursor in the body), and per organization the counters of its counted signals.",
+        "description": "Returns changes missed since the client's last sync: a frontier per declared lane (organization, product type, and cursor) and per-organization signal counters.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -12680,7 +12680,7 @@
         },
         "responses": {
           "200": {
-            "description": "Catchup answer",
+            "description": "Catchup response",
             "content": {
               "application/json": {
                 "example": {
@@ -12816,8 +12816,8 @@
         ],
         "operationId": "resolveLinkCard",
         "tags": ["link-cards", "cella"],
-        "summary": "Resolve a link card",
-        "description": "Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.",
+        "summary": "Resolve link card",
+        "description": "Fetches page metadata for a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, and public-bucket copies of its preview image and icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -12982,8 +12982,8 @@
         ],
         "operationId": "importLinkImage",
         "tags": ["link-cards", "cella"],
-        "summary": "Import an image",
-        "description": "Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.",
+        "summary": "Import image",
+        "description": "Copies a remote image into the organization's folder in the public bucket and returns its asset URL for use in media blocks. Sniffs image bytes to allow JPEG, PNG, GIF, or WebP up to 2 MB; unsupported or oversized files return `link_card_unavailable` with a `reason`.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -13081,7 +13081,7 @@
         "operationId": "locateLink",
         "tags": ["short-links", "cella"],
         "summary": "Locate link",
-        "description": "Answers where the product row of a 14-character link code sits, which is what the app needs to open the row's page. A caller who may not read the row gets the 404 of a code no row holds, also where the row is shared.",
+        "description": "Returns the tenant, organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -13099,7 +13099,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Row location",
+            "description": "Link location",
             "content": {
               "application/json": {
                 "schema": {
@@ -13116,7 +13116,7 @@
                     "channelType": {
                       "type": "string",
                       "enum": ["organization"],
-                      "description": "The type of the row's home channel: its deepest ancestor that is set"
+                      "description": "Type of the record's home channel (deepest populated ancestor)"
                     },
                     "channelId": {
                       "type": "string",
@@ -13129,12 +13129,12 @@
                     "subjectId": {
                       "type": "string",
                       "maxLength": 50,
-                      "description": "The row the code names"
+                      "description": "ID of the record referenced by the code"
                     },
                     "threadId": {
                       "type": "string",
                       "maxLength": 50,
-                      "description": "The row whose page shows the subject: the subject itself"
+                      "description": "ID of the record whose page displays the subject (the subject itself)"
                     }
                   },
                   "required": ["tenantId", "organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
@@ -13163,7 +13163,7 @@
         "operationId": "openShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open short link",
-        "description": "Answers the page of a 14-character link code. For a row that is shared, it is the unfurl of the row's visitor view, which sends a browser on to the app page of the share. Every other code answers one page, which sends a browser on to the app page that opens the row for a signed-in reader of it: a code no row holds and a row that is not shared read alike. Capitals in the code count as lowercase.",
+        "description": "Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -13197,7 +13197,7 @@
         "operationId": "openLabeledShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open labeled short link",
-        "description": "Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.",
+        "description": "Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -13245,7 +13245,7 @@
         "operationId": "startLtiToolRegistration",
         "tags": ["lti-platform", "cella"],
         "summary": "Start LTI tool registration",
-        "description": "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration URL with the platform's configuration URL and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
+        "description": "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13349,7 +13349,7 @@
         "operationId": "listLtiInstallations",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI installations",
-        "description": "The LTI tools installed in the organization's tenant, pending, approved or disabled, each with its registration. Requires permission to update the organization.",
+        "description": "Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13525,8 +13525,8 @@
         ],
         "operationId": "listLtiInstallationTabs",
         "tags": ["lti-platform", "cella"],
-        "summary": "Get tabs of LTI installation",
-        "description": "Every tab of an LTI tool in the organization, on or off: the channel it sits in, by name, why it does not open, and whether the caller may remove it. The LTI tool reads the people of the channels of its tabs that open. Requires permission to update the organization.",
+        "summary": "Get LTI installation tabs",
+        "description": "Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13610,7 +13610,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Tabs of the installation",
+            "description": "LTI installation tabs",
             "content": {
               "application/json": {
                 "example": {
@@ -13748,7 +13748,7 @@
         "operationId": "approveLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Approve LTI installation",
-        "description": "Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.",
+        "description": "Approves a pending LTI installation and activates its service account. It starts with no released personal fields, no granted access scopes, and no allowed channel types until updated; disable it later via its service account.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -13862,7 +13862,7 @@
         "operationId": "updateLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Update LTI installation",
-        "description": "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
+        "description": "Updates an approved LTI installation's released personal fields, granted access scopes (from those requested by the tool), or allowed channel types. Removing a field, scope, or channel type takes effect immediately: removed fields stop appearing in launches and member reads, tokens carrying removed scopes are rejected, and tabs in disallowed channel types stop opening and reading members. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14032,7 +14032,7 @@
         "operationId": "deleteLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Delete LTI installation",
-        "description": "Deletes an LTI tool for good, waiting, approved or disabled: its registration, its service account, its tabs in every channel and their launches that have not reached the LTI tool. Rejecting a waiting LTI tool is this delete. Its tokens are refused at their next request. Adding it again takes a new registration. Requires permission to update the organization, and the step-up an approval asks.",
+        "description": "Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14099,7 +14099,7 @@
         "operationId": "listLtiTabs",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI tabs",
-        "description": "A channel's tabs of LTI tools: each approved LTI tool of the organization's tenant, a disabled one or one not allowed in the channel's type only where it has a tab there, whether its tab there lets it read who is in the channel, why the caller may not place it or switch it on, which is also why its tab there does not open, and its resource link once placed, on or off. None in a channel type that holds no tabs: one the app makes no LTI context, other than the organization. Requires permission to update the channel, which an archived channel refuses.",
+        "description": "Lists LTI tools available or placed as tabs in a channel, including disabled or disallowed tools that already have a tab there, member-read access, any placement or launch restriction, and the resource link state. Returns no results for non-organization channel types that are not LTI contexts. Requires permission to update the channel (rejected for archived channels).",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14336,7 +14336,7 @@
         "operationId": "listLtiResourceLinks",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI resource links",
-        "description": "The tabs of LTI tools switched on in a channel that open for the caller, by default in the order they follow until the channel's own tab order names them. A tab for its members opens for whoever holds a membership in the channel, and one for its editors for whoever may update it; a launch decides alike. Tabs switched off are listed for whoever may switch them, in the channel's LTI tabs. Requires permission to read the channel.",
+        "description": "Lists enabled LTI tool tabs in a channel that the caller can open, ordered by default until overridden by the channel's tab order. Member-audience tabs open for channel members and editor-audience tabs open for users with channel update permission; disabled tabs appear in the channel's LTI tabs list. Requires permission to read the channel.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14517,7 +14517,7 @@
         "operationId": "createLtiResourceLink",
         "tags": ["lti-platform", "cella"],
         "summary": "Create LTI resource link",
-        "description": "Places an approved LTI installation of the organization's tenant in a channel, as a tab that launches it as that channel; a channel holds one tab of an installation, and a channel type the app makes no LTI context holds none, the organization excepted. Requires permission to update the channel.",
+        "description": "Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14622,7 +14622,7 @@
         "operationId": "updateLtiResourceLink",
         "tags": ["lti-platform", "cella"],
         "summary": "Update LTI resource link",
-        "description": "Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.",
+        "description": "Updates a resource link's audience or enabled state while preserving its ID. Requires permission to update the channel; enabling also requires an active LTI installation allowed in the channel's type.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14740,7 +14740,7 @@
         "operationId": "deleteLtiResourceLink",
         "tags": ["lti-platform", "cella"],
         "summary": "Delete LTI resource link",
-        "description": "Removes a tab for good: its resource link and its launches that have not reached the LTI tool. What the LTI tool keeps under its id may be lost, which switching the tab off avoids. Requires permission to update its channel.",
+        "description": "Permanently deletes an LTI resource link tab and any pending launches. Data stored by the LTI tool under this resource link ID may be lost; disable the tab instead to preserve it. Requires permission to update the channel.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14807,7 +14807,7 @@
         "operationId": "startLtiLaunch",
         "tags": ["lti-platform", "cella"],
         "summary": "Start LTI launch",
-        "description": "Starts a launch of the resource link's LTI tool for the signed-in user: a one-use launch record, bound to this session and answered as the login initiation page a frame loads. The launch endpoint issues the ID token only to this session, in this browser, and checks again, when the LTI tool comes back, that the user may read the channel and that the tab opens for them. Requires permission to read its channel and a place in the tab's audience, which a 404 refuses as a tab that does not exist. A tab that does not open is refused with why: switched off, an LTI tool not active, a channel type that holds no tabs or is not allowed for it (409), or an archived channel (403).",
+        "description": "Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14899,7 +14899,7 @@
         "operationId": "listLtiMembers",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI members",
-        "description": "The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own access token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this URL. Each member is the id a launch sends as `sub`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a `Link` header continues to the next page. `limit` is a hint, at least 25. A resource link's members (`rlid`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere",
+        "description": "Returns channel members in LTI Names and Role Provisioning Services 2.0 (NRPS) format for an installed tool's access token, scoped to the installation's least-privileged visibility and ordered by ID. Each entry includes the launch `sub`, LTI roles, and released personal claims; paginate with the `Link` header (`limit` is a hint of at least 25, while `rlid` filtering and differences links are not supported). Returns 403 if the tool has no open tab in that channel or the channel type is unsupported.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -14992,7 +14992,7 @@
             "description": "LTI members",
             "headers": {
               "Link": {
-                "description": "The next page as `<url>; rel=\"next\"`, while the channel lists more",
+                "description": "Next page URL as `<url>; rel=\"next\"` when more members remain",
                 "schema": {
                   "type": "string"
                 }
@@ -15114,7 +15114,7 @@
         "operationId": "initiateLtiLaunchLogin",
         "tags": ["lti-platform", "cella"],
         "summary": "Initiate LTI login",
-        "description": "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login URL, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
+        "description": "Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
@@ -15135,13 +15135,13 @@
         ],
         "responses": {
           "200": {
-            "description": "Login initiation\n\nA page that posts the login initiation to the LTI tool as it loads."
+            "description": "Login initiation\n\nHTML page that posts the login initiation to the LTI tool on load."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
           },
           "401": {
-            "description": "Launch record refused\n\nA page with one line of text: the record was used before, never existed or expired."
+            "description": "Launch record rejected\n\nPlain error page indicating the launch record was already used, expired, or does not exist."
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -15158,7 +15158,7 @@
         "operationId": "getMcpProtectedResourceMetadata",
         "tags": ["mcp", "cella"],
         "summary": "Protected resource metadata",
-        "description": "RFC 9728 metadata of this organization's MCP endpoint: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
+        "description": "Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.",
         "x-enabled-by": {
           "service": "mcp"
         },
@@ -15243,7 +15243,7 @@
         "operationId": "receiveMcpMessage",
         "tags": ["mcp", "cella"],
         "summary": "MCP endpoint",
-        "description": "Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.",
+        "description": "Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.",
         "x-enabled-by": {
           "service": "mcp"
         },
@@ -15299,7 +15299,7 @@
             }
           },
           "202": {
-            "description": "Notification accepted\n\nEvery message was a notification or a response, which takes no answer."
+            "description": "Notification accepted\n\nAll messages were notifications or responses requiring no reply."
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -15308,15 +15308,15 @@
             "$ref": "#/components/responses/UnauthorizedError"
           },
           "403": {
-            "description": "Forbidden\n\nA call that needs a scope the token lacks answers a JSON-RPC `insufficient_scope` error. A tenant or organization the caller has no part in, or a browser page on another origin, answers a problem body.",
+            "description": "Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
                   "type": "string",
-                  "description": "On a call outside the token scopes: the scope to step up to, and where to find the authorization server's metadata."
+                  "description": "Returned for out-of-scope calls, specifying the required step-up scope and the authorization server metadata URL."
                 },
                 "required": false,
-                "description": "On a call outside the token scopes: the scope to step up to, and where to find the authorization server's metadata."
+                "description": "Returned for out-of-scope calls, specifying the required step-up scope and the authorization server metadata URL."
               }
             },
             "content": {
@@ -15578,7 +15578,7 @@
         "operationId": "deleteMe",
         "tags": ["me", "cella"],
         "summary": "Delete self",
-        "description": "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.",
+        "description": "Deletes the current user, cascades membership removal, and nulls out remaining user references. Rejected while the user is the last admin of any organization; assign another admin or delete the organization first. Requires step-up authentication.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
@@ -15613,7 +15613,7 @@
         "operationId": "listMyInvitations",
         "tags": ["me", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.",
+        "description": "Returns pending invitations for the current user along with each target channel. Invitations whose sender no longer has permission to invite are deleted and omitted.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -15655,7 +15655,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Invitations pending",
+            "description": "Pending invitations",
             "content": {
               "application/json": {
                 "example": {
@@ -15916,7 +15916,7 @@
         "operationId": "acceptInvitation",
         "tags": ["me", "cella"],
         "summary": "Accept membership invitation",
-        "description": "Makes the caller a member of the invited channel, or leaves a membership they hold as it is. Returns the invitation's organization.",
+        "description": "Adds the current user to the invited channel (or leaves an existing membership unchanged) and returns the invitation's organization.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -15932,7 +15932,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The invitation's organization",
+            "description": "Invitation's organization",
             "content": {
               "application/json": {
                 "schema": {
@@ -15972,7 +15972,7 @@
         "operationId": "declineInvitation",
         "tags": ["me", "cella"],
         "summary": "Decline membership invitation",
-        "description": "Declines the invitation, and its emailed link stops working. Returns the invitation's organization.",
+        "description": "Declines the invitation, invalidating its email link, and returns the invitation's organization.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -15988,7 +15988,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The invitation's organization",
+            "description": "Invitation's organization",
             "content": {
               "application/json": {
                 "schema": {
@@ -16093,7 +16093,7 @@
         "operationId": "getUploadToken",
         "tags": ["me", "cella"],
         "summary": "Get upload token",
-        "description": "Generates and returns an upload token for uploading files or images, for the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
+        "description": "Generates an upload token for the current user and optional organization. The upload template selects the bucket (avatars, covers, and newsletter images are public; attachments are private). Attachment tokens require attachment create permission in the organization and are rejected if the tenant's attachment quota is reached; newsletter image tokens require system admin access.",
         "x-enabled-by": {
           "feature": "uploads"
         },
@@ -16122,7 +16122,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Upload token\n\nIts storage prefix names the organization, when given, and the user; a newsletter image goes under the system prefix.",
+            "description": "Upload token\n\nThe storage prefix includes the organization (when provided) and user; newsletter images use the system prefix.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16159,7 +16159,7 @@
         "operationId": "listMyMemberships",
         "tags": ["me", "cella"],
         "summary": "Get my memberships",
-        "description": "Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.",
+        "description": "Returns the current user's memberships across all channel entities in tenants accessible to this session.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -16255,7 +16255,7 @@
         "operationId": "listAuthorizedApps",
         "tags": ["me", "cella"],
         "summary": "Get authorized apps",
-        "description": "Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.",
+        "description": "Lists OAuth clients the current user has authorized (such as MCP clients and registered apps) along with their granted scopes.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -16405,7 +16405,7 @@
         "operationId": "deleteAuthorizedApp",
         "tags": ["me", "cella"],
         "summary": "Revoke authorized app",
-        "description": "Revokes a consent and deletes every token issued under it.",
+        "description": "Revokes an authorized app consent and deletes all tokens issued under it.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -16447,7 +16447,7 @@
         "operationId": "getApiProtectedResourceMetadata",
         "tags": ["oauth-server", "cella"],
         "summary": "Protected resource metadata (API)",
-        "description": "RFC 9728 metadata of this tenant as an API resource: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
+        "description": "Returns RFC 9728 metadata for this tenant as an API resource, including its resource identifier, authorization server, and supported scopes.",
         "x-enabled-by": {
           "service": "oauth"
         },
@@ -16497,7 +16497,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own. A role that administers asks for a step-up.",
+        "description": "Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -16568,7 +16568,7 @@
         },
         "responses": {
           "200": {
-            "description": "What happened to each address",
+            "description": "Invitation outcomes per email",
             "content": {
               "application/json": {
                 "example": {
@@ -16703,8 +16703,8 @@
         ],
         "operationId": "checkMemberInvite",
         "tags": ["memberships", "cella"],
-        "summary": "Check addresses before inviting",
-        "description": "Says per address what an invite would do, from what the caller already sees: members by their listed address and the channel's own invitations. Writes and sends nothing. Requires update permission on the channel.",
+        "summary": "Check emails before inviting",
+        "description": "Previews the invite outcome for each email using members and channel invitations visible to the caller, without making changes or sending emails. Requires update permission on the channel.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -16771,7 +16771,7 @@
         },
         "responses": {
           "200": {
-            "description": "Invite outcomes\n\nOne outcome per address, judged from the members and invitations the caller can see.",
+            "description": "Invite outcomes\n\nOne outcome per email, based on members and invitations visible to the caller.",
             "content": {
               "application/json": {
                 "example": {
@@ -16841,7 +16841,7 @@
         "operationId": "batchDeleteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Remove members",
-        "description": "Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.",
+        "description": "Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -16977,7 +16977,7 @@
         "operationId": "updateMembership",
         "tags": ["memberships", "cella"],
         "summary": "Update membership",
-        "description": "Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel. A role that administers asks for a step-up.",
+        "description": "Updates a membership's role or self-only display fields (muted, hidden, display order; at least one field required). Display fields are returned only on the caller's own membership, with default ordering moving hidden rows to the top of hidden and shown rows to the bottom of active. Role changes or editing another member require channel update permission; admin roles require step-up authentication.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -17128,7 +17128,7 @@
         "operationId": "listMembers",
         "tags": ["memberships", "cella"],
         "summary": "Get list of members",
-        "description": "Retrieves members (users) of a channel entity by ID, including their associated membership data, for a caller whose roles read the channel's people. Pass ?include=counts for per-member counts, and ?include=mfa for `mfaRequired`, which only admins of the organization receive.",
+        "description": "Lists members of a channel entity with their membership data for callers permitted to view the channel's users. Pass `?include=counts` for per-member counts and `?include=mfa` for `mfaRequired` (returned only to organization admins).",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -17500,7 +17500,7 @@
         "operationId": "listInvitations",
         "tags": ["memberships", "cella"],
         "summary": "Get list of invitations",
-        "description": "Returns the draft and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.",
+        "description": "Lists draft and pending invitations for a channel entity (including archived channels). Requires channel update permission and permission to read its users. Each row includes the target email, role, and inviter identically regardless of whether an account exists for that email.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -17719,7 +17719,7 @@
         "operationId": "resendInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Resend pending invitation",
-        "description": "Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and a draft one waits for its channel's publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.",
+        "description": "Resends the email for a pending invitation by ID, issuing a fresh token when applicable (draft invitations wait until the channel is published). Skips sending if the tenant already emailed that address today, returning 204 for any pending invitation and 429 past the tenant's daily limit. Requires channel update permission and permission to assign the invitation's role; invitees with expired tokens should use the public auth resend endpoint.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -17783,7 +17783,7 @@
         "operationId": "deleteInvitation",
         "tags": ["memberships", "cella"],
         "summary": "Withdraw pending invitation",
-        "description": "Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires what sending it requires: update permission on the invited channel and the right to hand out its role.",
+        "description": "Withdraws a pending invitation by ID and invalidates its links to free the seat. Declined invitations cannot be withdrawn. Requires channel update permission and permission to assign the invitation's role.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -17843,7 +17843,7 @@
         "operationId": "getPublicCounts",
         "tags": ["metrics", "cella"],
         "summary": "Get public counts",
-        "description": "Returns the number of users and of each channel entity type, such as organizations. This endpoint is public and uses a 1 minute in memory cache for performance.",
+        "description": "Returns public counts of users and each channel entity type (such as organizations). Cached in memory for 1 minute.",
         "x-enabled-by": {
           "feature": "publicCounts"
         },
@@ -17891,7 +17891,7 @@
         "operationId": "sendAppCounts",
         "tags": ["metrics", "cella"],
         "summary": "Send app counts",
-        "description": "Starts a count of the app and answers before it runs. The count leaves as one log record of the event `app.counts` over the app’s OpenTelemetry export, to the monitor that receives its telemetry. A process counts at most once in 10 minutes: an ask within them answers 429. Without a telemetry export it answers 409 `telemetry_export_off`.",
+        "description": "Triggers an asynchronous app count and responds immediately with 202. Emits a single `app.counts` log record via OpenTelemetry export; rate-limited to once every 10 minutes per process (returns 429 within that window) and returns 409 `telemetry_export_off` if telemetry export is disabled.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["appCountsAskLimiter"],
         "responses": {
@@ -17920,7 +17920,7 @@
         "operationId": "listNotifications",
         "tags": ["notifications", "cella"],
         "summary": "List notifications",
-        "description": "Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed nightly.",
+        "description": "Returns the current user's notification inbox, newest first, along with the unread count. Excludes ambient posts (tracked via unseen counts); entries older than the retention window are pruned nightly.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -18185,7 +18185,7 @@
         "operationId": "markNotificationsRead",
         "tags": ["notifications", "cella"],
         "summary": "Mark notifications as read",
-        "description": "Marks specific notifications read by id, everything in one thread, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `threadId` is refused. Idempotent.",
+        "description": "Marks specific notifications by ID, an entire thread, or all unread notifications (when the body is empty) as read. An empty `ids` array marks none, combining `ids` with `threadId` is rejected, and repeated calls are idempotent.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "requestBody": {
@@ -18215,7 +18215,7 @@
         },
         "responses": {
           "200": {
-            "description": "Marked read\n\n`updated` is the number of notifications this request marked read.",
+            "description": "Marked read\n\n`updated` is the number of notifications marked read by this request.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18256,7 +18256,7 @@
         "operationId": "getNotificationPreferences",
         "tags": ["notifications", "cella"],
         "summary": "Get notification preferences",
-        "description": "Email and digest preferences for the current user. In-app delivery is not opt-out.",
+        "description": "Returns email and digest notification preferences for the current user. In-app delivery cannot be disabled.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -18304,7 +18304,7 @@
         "operationId": "updateNotificationPreferences",
         "tags": ["notifications", "cella"],
         "summary": "Update notification preferences",
-        "description": "Partial update; unspecified keys keep their stored value.",
+        "description": "Partially updates notification preferences for the current user; omitted keys keep their stored values.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "requestBody": {
@@ -18390,8 +18390,8 @@
         "security": [],
         "operationId": "openUnsubscribeLink",
         "tags": ["notifications", "cella"],
-        "summary": "Open an unsubscribe link",
-        "description": "Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners and link previews open links on their own. No auth.",
+        "summary": "Open unsubscribe link",
+        "description": "Redirects an email unsubscribe link to a confirmation page without modifying preferences, protecting against automated email scanners and link previews. No authentication required.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -18448,7 +18448,7 @@
         "operationId": "unsubscribeNotifications",
         "tags": ["notifications", "cella"],
         "summary": "Unsubscribe from a notification category",
-        "description": "Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.",
+        "description": "Disables email notifications for the single category encoded in the token without affecting other categories. Used by the confirmation page and RFC 8058 one-click unsubscribe clients. No authentication required.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["oneClickUnsubscribeLimiter"],
         "parameters": [
@@ -18482,7 +18482,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Category turned off"
+            "description": "Category disabled"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -18504,8 +18504,8 @@
         "security": [],
         "operationId": "resubscribeNotifications",
         "tags": ["notifications", "cella"],
-        "summary": "Turn a notification category back on",
-        "description": "Undoes an unsubscribe with the same link token, from the page that confirmed it. No auth.",
+        "summary": "Resubscribe to a notification category",
+        "description": "Re-enables a previously unsubscribed notification category using the same link token from the confirmation page. No authentication required.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["tokenLimiter"],
         "parameters": [
@@ -18539,7 +18539,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Category turned on"
+            "description": "Category enabled"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -18566,7 +18566,7 @@
         "operationId": "listOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get list of organizations",
-        "description": "Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.",
+        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -18895,7 +18895,7 @@
         "operationId": "batchCreateOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Create organization",
-        "description": "Creates the organization of a tenant, which holds one: the body takes one item.",
+        "description": "Creates the single organization for a tenant. The request body accepts one item.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -18950,7 +18950,7 @@
         },
         "responses": {
           "201": {
-            "description": "Organization was created",
+            "description": "Organization created",
             "content": {
               "application/json": {
                 "example": {
@@ -19271,7 +19271,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.",
+        "description": "Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -19744,7 +19744,7 @@
         },
         "responses": {
           "200": {
-            "description": "Organization was updated",
+            "description": "Organization updated",
             "headers": {
               "ETag": {
                 "description": "The entity tag of this version: send it in `If-Match` to write only while nothing changed, or in `If-None-Match` to skip an unchanged read. It versions the resource's own fields, not its `included` data or counts.",
@@ -19798,7 +19798,7 @@
         "operationId": "publishOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Publish organization",
-        "description": "Publishes a draft organization, then sends its draft invitations, of every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.",
+        "description": "Publishes a draft organization and sends its draft invitations for all non-prepare roles. Idempotent: calling again on a published organization sends any remaining unsent invitations.",
         "parameters": [
           {
             "name": "If-Match",
@@ -19832,7 +19832,7 @@
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
           "200": {
-            "description": "Organization was published",
+            "description": "Organization published",
             "content": {
               "application/json": {
                 "example": {
@@ -19956,7 +19956,7 @@
         "operationId": "batchDeleteOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Delete organizations",
-        "description": "Deletes organizations by ID within a tenant. Deleting marks the tenant deleted: members lose access at once, and the organization with everything in it is removed after the deleted-tenant period; until then a system admin can restore it.",
+        "description": "Deletes organizations by ID within a tenant by marking the tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -20058,8 +20058,8 @@
         ],
         "operationId": "getPushVapid",
         "tags": ["push", "cella"],
-        "summary": "Get the Web Push application server key",
-        "description": "Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle. `subscribed` tells whether the current user's notifications are pushed to this browser.",
+        "summary": "Get Web Push VAPID key",
+        "description": "Returns the VAPID public key required by `PushManager.subscribe()`, or `null` when push notifications are disabled or misconfigured. `subscribed` indicates whether the current user's notifications are pushed to this browser.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
@@ -20106,8 +20106,8 @@
         ],
         "operationId": "createPushSubscription",
         "tags": ["push", "cella"],
-        "summary": "Register a Web Push subscription",
-        "description": "Stores the push subscription of this browser for the current user, in place of the browser's earlier one. The endpoint must be an https URL of a known browser push service. An embedded session, which belongs to no known browser, is refused. The subscription goes when the user signs out of this browser, from here or from another one; it outlasts a session that expires.",
+        "summary": "Register Web Push subscription",
+        "description": "Registers or replaces the current user's Web Push subscription for this browser, requiring an `https` endpoint from a known browser push service. Embedded sessions are rejected. The subscription persists across session expiry and is removed when the user signs out of this browser.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pushSubscriptionLimiter"],
         "requestBody": {
@@ -20176,8 +20176,8 @@
         ],
         "operationId": "removePushSubscription",
         "tags": ["push", "cella"],
-        "summary": "Remove the Web Push subscription",
-        "description": "Stops pushing the current user's notifications to this browser; without a subscription it changes nothing.",
+        "summary": "Remove Web Push subscription",
+        "description": "Removes the current user's Web Push subscription for this browser; has no effect if no subscription exists.",
         "x-guard": ["userGuard"],
         "responses": {
           "204": {
@@ -20202,13 +20202,13 @@
         "operationId": "getUnseenCounts",
         "tags": ["seen", "cella"],
         "summary": "Get unseen counts",
-        "description": "Returns the number of unseen product entities per parent channel entity and entity type for the current user. Counts only entities created or published within the seen window: an older one is never unseen.",
+        "description": "Returns unseen product entity counts per parent channel and entity type for the current user. Only entities created or published within the seen window are counted.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
           "200": {
-            "description": "Unseen counts\n\nKeyed by parent channel entity id, then by product entity type.",
+            "description": "Unseen counts\n\nKeyed by parent channel entity ID, then by product entity type.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20246,7 +20246,7 @@
         "operationId": "markSeen",
         "tags": ["seen", "cella"],
         "summary": "Mark entities as seen",
-        "description": "Records that the current user has viewed one or more product entities. Deduplicates against existing records. Updates entity view counts for newly seen entities.",
+        "description": "Records that the current user has viewed one or more product entities, deduplicating existing entries and incrementing view counts for newly seen items.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -20350,7 +20350,7 @@
         "operationId": "createServiceAccount",
         "tags": ["service-accounts", "cella"],
         "summary": "Create service account",
-        "description": "Creates a machine actor bound to this organization at the given role (capped at your own), optionally issuing its first API key in the same call.",
+        "description": "Creates a service account bound to this organization with the specified role (capped at the caller's role), optionally issuing its first API key.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -20439,7 +20439,7 @@
         },
         "responses": {
           "201": {
-            "description": "Service account was created",
+            "description": "Service account created",
             "content": {
               "application/json": {
                 "example": {
@@ -20766,7 +20766,7 @@
         "operationId": "updateServiceAccount",
         "tags": ["service-accounts", "cella"],
         "summary": "Update service account",
-        "description": "Renames, disables or re-enables a service account. An account that acted is disabled, never deleted. A pending LTI tool installation changes status only by its approval or rejection.",
+        "description": "Renames, disables, or re-enables a service account. Active accounts are disabled rather than deleted, and a pending LTI tool installation changes status only through approval or rejection.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -20839,7 +20839,7 @@
         },
         "responses": {
           "200": {
-            "description": "Service account was updated",
+            "description": "Service account updated",
             "content": {
               "application/json": {
                 "schema": {
@@ -20885,7 +20885,7 @@
         "operationId": "listApiKeys",
         "tags": ["service-accounts", "cella"],
         "summary": "Get API keys",
-        "description": "Lists the API keys of a service account. Secrets are never returned here.",
+        "description": "Lists the API keys of a service account. Secrets are never returned.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -21035,7 +21035,7 @@
         "operationId": "createApiKey",
         "tags": ["service-accounts", "cella"],
         "summary": "Create API key",
-        "description": "Issues an API key for a service account; the plaintext is returned once. With `rollFrom`, the previous key keeps working for the overlap window. An account that installs an app or an LTI tool takes no key: it acts through its registration.",
+        "description": "Issues an API key for a service account and returns the plaintext secret once. Passing `rollFrom` keeps the previous key valid during the overlap window; app and LTI tool service accounts authenticate via their registration and cannot issue API keys.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -21143,7 +21143,7 @@
         },
         "responses": {
           "201": {
-            "description": "API key was issued",
+            "description": "API key created",
             "content": {
               "application/json": {
                 "example": {
@@ -21245,7 +21245,7 @@
         "operationId": "revokeApiKey",
         "tags": ["service-accounts", "cella"],
         "summary": "Revoke API key",
-        "description": "Revokes an API key: it stops working within 10 seconds in every process. The row stays for the audit trail.",
+        "description": "Revokes an API key across all processes within 10 seconds while preserving the record for auditing.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -21288,7 +21288,7 @@
         ],
         "responses": {
           "200": {
-            "description": "API key was revoked",
+            "description": "API key revoked",
             "content": {
               "application/json": {
                 "schema": {
@@ -21321,7 +21321,7 @@
         "operationId": "createSubmission",
         "tags": ["submissions", "cella"],
         "summary": "Create submission",
-        "description": "Submits a contact form message, an info request or a waitlist entry. Every submission gets the same answer: a waitlist entry from an address that has an account gets an email pointing to sign-in, and a repeat of a waitlist entry or info request is dropped. A waitlist entry answers 404 while the app keeps no waitlist.",
+        "description": "Submits a contact message, info request, or waitlist entry. Returns the same 204 response for valid submissions; waitlist entries for existing accounts trigger a sign-in email, duplicate waitlist or info requests are ignored, and waitlist entries return 404 when the waitlist is disabled.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["spamLimiter"],
         "requestBody": {
@@ -21381,7 +21381,7 @@
         "operationId": "listSubmissions",
         "tags": ["submissions", "cella"],
         "summary": "Get list of submissions",
-        "description": "Returns a list of submissions of every kind: contact form, info request and waitlist.",
+        "description": "Lists all submissions across contact forms, info requests, and waitlist entries.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -21537,7 +21537,7 @@
         "operationId": "batchDeleteSubmissions",
         "tags": ["submissions", "cella"],
         "summary": "Delete submissions",
-        "description": "Deletes one or more submissions from the system by their IDs. An ID that names no submission comes back in `refusedIds`.",
+        "description": "Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -21629,7 +21629,7 @@
         "operationId": "inviteUsers",
         "tags": ["system", "cella"],
         "summary": "Invite to system",
-        "description": "Invites one or more users to the system via email. Can be used to onboard system level users or admins.",
+        "description": "Invites one or more users to the system by email to onboard system-level users or admins.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "requestBody": {
@@ -21658,7 +21658,7 @@
         },
         "responses": {
           "200": {
-            "description": "Invitations are sent",
+            "description": "Invitations sent",
             "content": {
               "application/json": {
                 "example": {
@@ -21731,7 +21731,7 @@
         "operationId": "countSystemInvitations",
         "tags": ["system", "cella"],
         "summary": "Count pending system invitations",
-        "description": "Returns how many addresses hold an unexpired system invitation, one sent outside any organization.",
+        "description": "Returns the count of email addresses with an active, unexpired system invitation sent outside any organization.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["readLimiter"],
         "responses": {
@@ -21779,7 +21779,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account, another system admin's or an organization's last admin comes back in `refusedIds`, and that account stays.",
+        "description": "Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `refusedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -21874,7 +21874,7 @@
         "operationId": "updateUser",
         "tags": ["system", "cella"],
         "summary": "Update user",
-        "description": "Updates a user identified by ID.",
+        "description": "Updates a user by ID.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -22013,7 +22013,7 @@
         "operationId": "getUser",
         "tags": ["users", "cella"],
         "summary": "Get user",
-        "description": "Retrieves a user by ID. The requesting user's roles must let it see the user, through one of the user's memberships. Pass ?slug=true to resolve by slug instead. Pass ?include=mfa for `mfaRequired`, which only the user themselves, system admins and admins of an organization the user is a member of receive.",
+        "description": "Retrieves a user by ID (or by slug with `?slug=true`) if the caller has permission to view them through a shared membership. Pass `?include=mfa` to include `mfaRequired`, visible only to the user, system admins, and admins of an organization the user belongs to.",
         "x-enabled-by": {
           "feature": "userProfiles"
         },
@@ -22140,7 +22140,7 @@
         ],
         "operationId": "sendNewsletter",
         "tags": ["system", "cella"],
-        "summary": "Newsletter to members",
+        "summary": "Send newsletter to members",
         "description": "Sends a newsletter to members of one or more specified organizations.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
@@ -22236,7 +22236,7 @@
         "operationId": "joinOrganization",
         "tags": ["system", "cella"],
         "summary": "Join organization",
-        "description": "Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403, and one that is suspended, deleted or expired answers 404.",
+        "description": "Adds the calling system admin to an organization at its highest role (upgrading any lower existing membership, or returning an existing top-role membership unchanged). New memberships consume a tenant seat; returns 403 if no seat is available and 404 if the tenant is suspended, deleted, or expired.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -22301,7 +22301,7 @@
         "operationId": "listTenants",
         "tags": ["tenants", "cella"],
         "summary": "Get list of tenants",
-        "description": "Returns a paginated list of tenants of the listed kinds, or of the kinds named. System admin access required.",
+        "description": "Returns a paginated list of tenants filtered by default or specified kinds. Requires system admin access.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
@@ -22527,8 +22527,8 @@
         ],
         "operationId": "createTenant",
         "tags": ["tenants", "cella"],
-        "summary": "Create a tenant for yourself",
-        "description": "Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.",
+        "summary": "Create tenant",
+        "description": "Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.",
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "responses": {
@@ -22566,8 +22566,8 @@
         ],
         "operationId": "updateTenant",
         "tags": ["tenants", "cella"],
-        "summary": "Update a tenant",
-        "description": "Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.",
+        "summary": "Update tenant",
+        "description": "Updates a tenant by ID. Requires system admin access; a tenant's kind cannot be changed after creation.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -22962,8 +22962,8 @@
         "security": [],
         "operationId": "createDemo",
         "tags": ["tenants", "cella"],
-        "summary": "Take a demo",
-        "description": "Gives this browser a demo: a throwaway account signed in by a demo session, with a tenant of kind `demo` and the organization it administers, filled by the app. The tenant goes after the demo period with everything in it and the account. A demo session invites no one, creates no tenant, adds no sign-in method and hands out no lasting access. A browser that holds a demo gets it back; one whose demo ended gets a new one.",
+        "summary": "Create demo",
+        "description": "Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.",
         "x-enabled-by": {
           "feature": "demos"
         },
@@ -22971,7 +22971,7 @@
         "x-rate-limiter": ["demoLimiter"],
         "responses": {
           "200": {
-            "description": "Your demo",
+            "description": "Existing demo",
             "content": {
               "application/json": {
                 "example": {
@@ -23021,7 +23021,7 @@
             }
           },
           "201": {
-            "description": "Created demo",
+            "description": "Demo created",
             "content": {
               "application/json": {
                 "example": {
@@ -23095,7 +23095,7 @@
         "operationId": "listConnections",
         "tags": ["connections", "cella"],
         "summary": "Get connections",
-        "description": "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
+        "description": "Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -23236,7 +23236,7 @@
         "operationId": "createConnection",
         "tags": ["connections", "cella"],
         "summary": "Create connection",
-        "description": "Connects an institution to the tenant: the federation it signs in through, its domains and its IdP entity ids. Starts `pending` until the institution activated the service at the federation; one SSO connection per tenant, and a domain belongs to one connection.",
+        "description": "Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -23358,7 +23358,7 @@
         "operationId": "updateConnection",
         "tags": ["connections", "cella"],
         "summary": "Update connection",
-        "description": "Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.",
+        "description": "Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -23527,7 +23527,7 @@
         "operationId": "deleteConnection",
         "tags": ["connections", "cella"],
         "summary": "Delete connection",
-        "description": "Removes a connection and ends every session that came through it. Identities that came through it keep their rows; members stay members.",
+        "description": "Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.",
         "x-enabled-by": {
           "authMethod": "sso"
         },
@@ -23555,7 +23555,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Connection removed"
+            "description": "Connection deleted"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -23585,7 +23585,7 @@
         "operationId": "listLtiConnections",
         "tags": ["connections", "cella"],
         "summary": "Get LTI connections",
-        "description": "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
+        "description": "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -23742,7 +23742,7 @@
         "operationId": "createLtiRegistrationLink",
         "tags": ["connections", "cella"],
         "summary": "Create LTI registration link",
-        "description": "A one-use link to paste into an LTI platform's Dynamic Registration. Whoever opens it first registers the platform's connection for the organization's tenant, so it is answered once and only its hash is stored. Requires permission to update the organization.",
+        "description": "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -23822,7 +23822,7 @@
         "operationId": "deleteLtiConnection",
         "tags": ["connections", "cella"],
         "summary": "Delete LTI connection",
-        "description": "Removes an LTI connection: its platform launches the app no more, and every session its launches started ends. Identities that came through it keep their rows; members stay members.",
+        "description": "Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -23859,7 +23859,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Connection removed"
+            "description": "Connection deleted"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -23889,7 +23889,7 @@
         "operationId": "listUsers",
         "tags": ["users", "cella"],
         "summary": "Get list of users",
-        "description": "Returns a list of users. Only system admins receive the system `role`, and only they may filter or sort by it.",
+        "description": "Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24121,7 +24121,7 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity, tenant, and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
@@ -24210,7 +24210,7 @@
         "operationId": "pullYjsDocument",
         "tags": ["yjs", "cella"],
         "summary": "Pull Yjs document",
-        "description": "Returns what the caller's copy of one product entity's collaborative document lacks, for a client that cannot reach the Yjs relay: the document's seed id, an update holding what the caller's state vector lacks, and the server's state vector. A document never opened is seeded from the stored description first, as the relay seeds it; a description the server cannot convert answers 400 `invalid_request`, and its document stays unopened. The caller must be allowed to update the entity, as for a Yjs token. A POST, since a state vector can outgrow a URL. Costs no API points.",
+        "description": "Returns the document seed ID, missing Yjs update diff, and server state vector for a product entity when a client cannot reach the Yjs relay (uses POST because state vectors can exceed URL limits). Unopened documents are seeded from the stored description first; an unconvertible description returns 400 `invalid_request` and leaves the document unopened. Requires update permission on the entity and costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
@@ -24326,7 +24326,7 @@
         "operationId": "pushYjsUpdate",
         "tags": ["yjs", "cella"],
         "summary": "Push Yjs update",
-        "description": "Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to open collab sessions and folds it into the document. An update made under another seed id than the document's answers 409 `document_reseeded` with the current one in `meta.seedId`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.",
+        "description": "Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },

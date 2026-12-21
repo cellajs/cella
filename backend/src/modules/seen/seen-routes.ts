@@ -14,7 +14,7 @@ export const seenRoutes = createXRoutes(['seen', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Mark entities as seen',
     description:
-      'Records that the current user has viewed one or more product entities. Deduplicates against existing records. Updates entity view counts for newly seen entities.',
+      'Records that the current user has viewed one or more product entities, deduplicating existing entries and incrementing view counts for newly seen items.',
     request: { params: tenantOrgParamSchema, body: jsonBody(seenBatchBodySchema) },
     responses: { 200: json('Seen records processed', seenBatchResponseSchema) },
   }),
@@ -25,7 +25,7 @@ export const seenRoutes = createXRoutes(['seen', 'cella'], {
     xAnonymous: true,
     summary: 'Get unseen counts',
     description:
-      'Returns the number of unseen product entities per parent channel entity and entity type for the current user. Counts only entities created or published within the seen window: an older one is never unseen.',
-    responses: { 200: json('Unseen counts\n\nKeyed by parent channel entity id, then by product entity type.', unseenCountsResponseSchema) },
+      'Returns unseen product entity counts per parent channel and entity type for the current user. Only entities created or published within the seen window are counted.',
+    responses: { 200: json('Unseen counts\n\nKeyed by parent channel entity ID, then by product entity type.', unseenCountsResponseSchema) },
   }),
 });

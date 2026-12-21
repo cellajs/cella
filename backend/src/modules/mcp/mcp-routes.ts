@@ -35,7 +35,7 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Protected resource metadata',
     description:
-      "RFC 9728 metadata of this organization's MCP endpoint: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.",
+      "Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.",
     request: { params: tenantOrgParamSchema },
     responses: { 200: json('Protected resource metadata', protectedResourceSchema, mockProtectedResourceResponse('mcp')) },
   }),
@@ -49,18 +49,18 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     xRateLimiter: [mcpRequestLimiter],
     summary: 'MCP endpoint',
     description:
-      'Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.',
+      'Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.',
     request: { params: tenantOrgParamSchema, body: jsonBody(mcpBodySchema) },
     responses: {
       200: json('JSON-RPC response', z.any()),
-      202: { description: 'Notification accepted\n\nEvery message was a notification or a response, which takes no answer.' },
+      202: { description: 'Notification accepted\n\nAll messages were notifications or responses requiring no reply.' },
       403: {
         description:
-          'Forbidden\n\nA call that needs a scope the token lacks answers a JSON-RPC `insufficient_scope` error. A tenant or organization the caller has no part in, or a browser page on another origin, answers a problem body.',
+          'Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.',
         content: { 'application/json': { schema: jsonRpcErrorSchema }, ...errors(403)[403].content },
         headers: z.object({
           'WWW-Authenticate': z.string().optional().openapi({
-            description: "On a call outside the token scopes: the scope to step up to, and where to find the authorization server's metadata.",
+            description: 'Returned for out-of-scope calls, specifying the required step-up scope and the authorization server metadata URL.',
           }),
         }),
       },

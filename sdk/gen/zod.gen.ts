@@ -913,7 +913,7 @@ export const zUpdateAttachmentPath = z.object({
 });
 
 /**
- * Attachment was updated
+ * Attachment updated
  */
 export const zUpdateAttachmentResponse = zAttachment;
 
@@ -1051,7 +1051,7 @@ export const zReplaceAttachmentFilePath = z.object({
 });
 
 /**
- * Attachment with its new file
+ * Attachment with replaced file
  */
 export const zReplaceAttachmentFileResponse = zAttachment;
 
@@ -1127,7 +1127,7 @@ export const zUnshareAttachmentPath = z.object({
 });
 
 /**
- * Share ended
+ * Share revoked
  */
 export const zUnshareAttachmentResponse = zAttachment;
 
@@ -1220,16 +1220,16 @@ export const zCheckEmailBody = z.object({
 /**
  * Browser recognition
  *
- * Whether this browser signed in to the account with this address before, by its device cookie.
+ * Whether this browser previously signed in to the account with this email address.
  */
 export const zCheckEmailResponse = z.object({
   recognized: z.boolean(),
 });
 
 /**
- * Pending sign-in address
+ * Pending sign-in email
  *
- * The address of the account the pending MFA challenge signs in to.
+ * The email address of the account for the pending MFA challenge.
  */
 export const zGetMfaChallengeResponse = z.object({
   email: z.string(),
@@ -1247,7 +1247,7 @@ export const zRedeemLinkTokenPath = z.object({
 /**
  * Link redeemed
  *
- * Where the browser goes next: the app with the single-use cookie.
+ * Redirect URL for the app with the single-use cookie set.
  */
 export const zRedeemLinkTokenResponse = z.object({
   redirectUrl: z.string(),
@@ -1281,14 +1281,14 @@ export const zGetRedeemedLinkResponse = z.object({
 });
 
 /**
- * Invitation was accepted
+ * Invitation accepted
  */
 export const zAcceptInvitationTokenResponse = zChannelBase;
 
 /**
  * Confirmation link sent
  *
- * A new link for the signed-in account went to the invited address. Every older link stops working.
+ * A new link for the signed-in account was emailed to the invited address, invalidating older links.
  */
 export const zConfirmInvitationAddressResponse = z.void();
 
@@ -1299,7 +1299,7 @@ export const zResendInvitationWithTokenBody = z.object({
 /**
  * Accepted
  *
- * An email goes out only when the id names a pending invitation. The answer is the same either way, so it tells nobody which invitations exist.
+ * An email is sent only if the ID matches a pending invitation. The response is identical either way to avoid disclosing which invitations exist.
  */
 export const zResendInvitationWithTokenResponse = z.void();
 
@@ -1327,7 +1327,7 @@ export const zRevokeMySessionsBody = z.object({
 });
 
 /**
- * Sessions were revoked
+ * Sessions revoked
  */
 export const zRevokeMySessionsResponse = z.object({
   results: z.array(
@@ -1365,7 +1365,7 @@ export const zRevokeUserSessionsPath = z.object({
 });
 
 /**
- * Sessions ended
+ * Sessions revoked
  */
 export const zRevokeUserSessionsResponse = z.object({
   revoked: z.number(),
@@ -1398,7 +1398,7 @@ export const zRemoveMyEmailPath = z.object({
 });
 
 /**
- * Address removed
+ * Email address removed
  */
 export const zRemoveMyEmailResponse = z.void();
 
@@ -1422,14 +1422,14 @@ export const zSendMagicLinkBody = z.object({
 /**
  * Accepted
  *
- * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
+ * Identical response whether a sign-in link, an SSO notice, or nothing was emailed, preventing account enumeration.
  */
 export const zSendMagicLinkResponse = z.void();
 
 /**
- * Pending sign-in address
+ * Pending sign-in email
  *
- * The full address the pending link signs in to, as the confirm page shows it.
+ * The full email address the pending magic link signs in to.
  */
 export const zGetPendingMagicLinkResponse = z.object({
   email: z.string(),
@@ -1586,7 +1586,7 @@ export const zGetSsoEntryResponse = z.object({
 });
 
 /**
- * Identity add started
+ * Identity linking initialized
  */
 export const zStartSsoAddIdentityResponse = z.void();
 
@@ -1620,7 +1620,7 @@ export const zSsoCallbackQuery = z.object({
 /**
  * Recovery link sent
  *
- * The body names the address the link went to.
+ * Contains the email address the recovery link was sent to.
  */
 export const zSendSsoRecoveryLinkResponse = z.object({
   email: z.string(),
@@ -1878,9 +1878,9 @@ export const zCreateBundlePath = z.object({
 });
 
 /**
- * Created before
+ * Bundle already exists
  *
- * An earlier attempt of this create inserted the bundle; this one inserted nothing.
+ * A previous request with the same ID already created this bundle; no new row was inserted.
  */
 export const zCreateBundleResponse = zBundle;
 
@@ -2028,7 +2028,7 @@ export const zCheckSlugPath = z.object({
 });
 
 /**
- * Slug is free
+ * Slug is available
  */
 export const zCheckSlugResponse = z.void();
 
@@ -2046,7 +2046,7 @@ export const zArchiveChannelPath = z.object({
 /**
  * Channel archived
  *
- * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
 export const zArchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
@@ -2068,7 +2068,7 @@ export const zUnarchiveChannelPath = z.object({
 /**
  * Channel unarchived
  *
- * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+ * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
 export const zUnarchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
@@ -2079,7 +2079,7 @@ export const zUnarchiveChannelResponse = z.object({
 /**
  * SSE stream started
  *
- * Each `change`, `signal` or `error` event carries one of these frames as its data.
+ * Each `change`, `signal`, or `error` event carries one of these frames as its data.
  */
 export const zGetMyStreamResponse = z.union([zStreamChange, zStreamSignal, zStreamError]);
 
@@ -2097,7 +2097,7 @@ export const zCatchUpMyStreamBody = z.object({
 });
 
 /**
- * Catchup answer
+ * Catchup response
  */
 export const zCatchUpMyStreamResponse = z.object({
   organizations: z.record(
@@ -2175,7 +2175,7 @@ export const zLocateLinkPath = z.object({
 });
 
 /**
- * Row location
+ * Link location
  */
 export const zLocateLinkResponse = z.object({
   tenantId: z.string().max(50),
@@ -2258,7 +2258,7 @@ export const zListLtiInstallationTabsQuery = z.object({
 });
 
 /**
- * Tabs of the installation
+ * LTI installation tabs
  */
 export const zListLtiInstallationTabsResponse = z.object({
   results: z.array(
@@ -2577,7 +2577,7 @@ export const zListMyInvitationsQuery = z.object({
 });
 
 /**
- * Invitations pending
+ * Pending invitations
  */
 export const zListMyInvitationsResponse = z.object({
   results: z.array(
@@ -2614,7 +2614,7 @@ export const zAcceptInvitationPath = z.object({
 });
 
 /**
- * The invitation's organization
+ * Invitation's organization
  */
 export const zAcceptInvitationResponse = zChannelBase;
 
@@ -2623,7 +2623,7 @@ export const zDeclineInvitationPath = z.object({
 });
 
 /**
- * The invitation's organization
+ * Invitation's organization
  */
 export const zDeclineInvitationResponse = zChannelBase;
 
@@ -2645,7 +2645,7 @@ export const zGetUploadTokenQuery = z.object({
 /**
  * Upload token
  *
- * Its storage prefix names the organization, when given, and the user; a newsletter image goes under the system prefix.
+ * The storage prefix includes the organization (when provided) and user; newsletter images use the system prefix.
  */
 export const zGetUploadTokenResponse = zUploadToken;
 
@@ -2725,7 +2725,7 @@ export const zInviteMembersQuery = z.object({
 });
 
 /**
- * What happened to each address
+ * Invitation outcomes per email
  */
 export const zInviteMembersResponse = z.object({
   results: z.array(
@@ -2764,7 +2764,7 @@ export const zCheckMemberInviteQuery = z.object({
 /**
  * Invite outcomes
  *
- * One outcome per address, judged from the members and invitations the caller can see.
+ * One outcome per email, based on members and invitations visible to the caller.
  */
 export const zCheckMemberInviteResponse = z.object({
   outcomes: z.array(zInviteOutcome),
@@ -3029,7 +3029,7 @@ export const zMarkNotificationsReadBody = z.object({
 /**
  * Marked read
  *
- * `updated` is the number of notifications this request marked read.
+ * `updated` is the number of notifications marked read by this request.
  */
 export const zMarkNotificationsReadResponse = z.object({
   updated: z.int().gte(0),
@@ -3072,7 +3072,7 @@ export const zUnsubscribeNotificationsQuery = z.object({
 });
 
 /**
- * Category turned off
+ * Category disabled
  */
 export const zUnsubscribeNotificationsResponse = z.void();
 
@@ -3083,7 +3083,7 @@ export const zResubscribeNotificationsQuery = z.object({
 });
 
 /**
- * Category turned on
+ * Category enabled
  */
 export const zResubscribeNotificationsResponse = z.void();
 
@@ -3153,7 +3153,7 @@ export const zBatchCreateOrganizationsPath = z.object({
 });
 
 /**
- * Organization was created
+ * Organization created
  */
 export const zBatchCreateOrganizationsResponse = z.object({
   results: z.array(
@@ -3297,7 +3297,7 @@ export const zUpdateOrganizationPath = z.object({
 });
 
 /**
- * Organization was updated
+ * Organization updated
  */
 export const zUpdateOrganizationResponse = zOrganization;
 
@@ -3311,7 +3311,7 @@ export const zPublishOrganizationPath = z.object({
 });
 
 /**
- * Organization was published
+ * Organization published
  */
 export const zPublishOrganizationResponse = z.object({
   organization: zOrganization,
@@ -3364,7 +3364,7 @@ export const zRemovePushSubscriptionResponse = z.void();
 /**
  * Unseen counts
  *
- * Keyed by parent channel entity id, then by product entity type.
+ * Keyed by parent channel entity ID, then by product entity type.
  */
 export const zGetUnseenCountsResponse = z.record(z.string(), z.record(z.string(), z.int().gte(0)));
 
@@ -3439,7 +3439,7 @@ export const zCreateServiceAccountPath = z.object({
 });
 
 /**
- * Service account was created
+ * Service account created
  */
 export const zCreateServiceAccountResponse = z.object({
   serviceAccount: zServiceAccount,
@@ -3469,7 +3469,7 @@ export const zUpdateServiceAccountPath = z.object({
 });
 
 /**
- * Service account was updated
+ * Service account updated
  */
 export const zUpdateServiceAccountResponse = zServiceAccount;
 
@@ -3545,7 +3545,7 @@ export const zRevokeApiKeyPath = z.object({
 });
 
 /**
- * API key was revoked
+ * API key revoked
  */
 export const zRevokeApiKeyResponse = zApiKey;
 
@@ -3612,7 +3612,7 @@ export const zInviteUsersBody = z.object({
 });
 
 /**
- * Invitations are sent
+ * Invitations sent
  */
 export const zInviteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
@@ -3795,7 +3795,7 @@ export const zUpdateTenantPath = z.object({
 export const zUpdateTenantResponse = zTenant;
 
 /**
- * Your demo
+ * Existing demo
  */
 export const zCreateDemoResponse = zTenant;
 
@@ -3856,7 +3856,7 @@ export const zDeleteConnectionPath = z.object({
 });
 
 /**
- * Connection removed
+ * Connection deleted
  */
 export const zDeleteConnectionResponse = z.void();
 
@@ -3934,7 +3934,7 @@ export const zDeleteLtiConnectionPath = z.object({
 });
 
 /**
- * Connection removed
+ * Connection deleted
  */
 export const zDeleteLtiConnectionResponse = z.void();
 

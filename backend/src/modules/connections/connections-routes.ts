@@ -22,8 +22,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xEnabledBy: { authMethod: 'sso' },
     xGuard: [userGuard, sysAdminGuard],
     summary: 'Get connections',
-    description:
-      "The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.",
+    description: "Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.",
     request: { params: tenantOnlyParamSchema, query: pageQuerySchema },
     responses: {
       200: json('Connections', listPageSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }),
@@ -38,7 +37,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create connection',
     description:
-      'Connects an institution to the tenant: the federation it signs in through, its domains and its IdP entity ids. Starts `pending` until the institution activated the service at the federation; one SSO connection per tenant, and a domain belongs to one connection.',
+      'Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(createConnectionBodySchema) },
     responses: { 201: json('Created connection', connectionSchema), ...errors(404, 409) },
   }),
@@ -49,7 +48,8 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update connection',
-    description: 'Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.',
+    description:
+      'Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.',
     request: { params: connectionParamSchema, body: jsonBody(updateConnectionBodySchema) },
     responses: { 200: json('Updated connection', connectionSchema), ...errors(404, 409) },
   }),
@@ -60,10 +60,9 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete connection',
-    description:
-      'Removes a connection and ends every session that came through it. Identities that came through it keep their rows; members stay members.',
+    description: 'Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.',
     request: { params: connectionParamSchema },
-    responses: { 204: { description: 'Connection removed' }, ...errors(404) },
+    responses: { 204: { description: 'Connection deleted' }, ...errors(404) },
   }),
 });
 
@@ -75,7 +74,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI connections',
-    description: "The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.",
+    description: "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: pageQuerySchema },
     responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
   }),
@@ -87,7 +86,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI registration link',
     description:
-      "A one-use link to paste into an LTI platform's Dynamic Registration. Whoever opens it first registers the platform's connection for the organization's tenant, so it is answered once and only its hash is stored. Requires permission to update the organization.",
+      "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema },
     responses: {
       200: json('Registration link', ltiRegistrationLinkSchema, {
@@ -104,8 +103,8 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI connection',
     description:
-      'Removes an LTI connection: its platform launches the app no more, and every session its launches started ends. Identities that came through it keep their rows; members stay members.',
+      'Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.',
     request: { params: organizationConnectionParamSchema },
-    responses: { 204: { description: 'Connection removed' } },
+    responses: { 204: { description: 'Connection deleted' } },
   }),
 });

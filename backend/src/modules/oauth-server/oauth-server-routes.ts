@@ -13,7 +13,7 @@ export const oauthServerRoutes = createXRoutes(['oauth-server', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Protected resource metadata (API)',
     description:
-      'RFC 9728 metadata of this tenant as an API resource: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.',
+      'Returns RFC 9728 metadata for this tenant as an API resource, including its resource identifier, authorization server, and supported scopes.',
     request: { params: tenantOnlyParamSchema },
     responses: { 200: json('Protected resource metadata', protectedResourceSchema) },
   }),

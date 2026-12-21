@@ -44,7 +44,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start LTI tool registration',
     description:
-      "Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration URL with the platform's configuration URL and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.",
+      "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, body: jsonBody(startLtiToolRegistrationBodySchema) },
     responses: {
       200: json('Registration URL', ltiToolRegistrationStartSchema, {
@@ -60,7 +60,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI installations',
     description:
-      "The LTI tools installed in the organization's tenant, pending, approved or disabled, each with its registration. Requires permission to update the organization.",
+      "Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: listLtiInstallationsQuerySchema },
     responses: {
       200: json('LTI installations', listPageSchema(ltiInstallationSchema), { results: [mockLtiInstallationResponse()], totalSize: 1 }),
@@ -71,12 +71,12 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     path: '/{ltiInstallationId}/tabs',
     xEnabledBy: { feature: 'ltiPlatform' },
     xGuard: [userGuard, tenantGuard, orgGuard],
-    summary: 'Get tabs of LTI installation',
+    summary: 'Get LTI installation tabs',
     description:
-      'Every tab of an LTI tool in the organization, on or off: the channel it sits in, by name, why it does not open, and whether the caller may remove it. The LTI tool reads the people of the channels of its tabs that open. Requires permission to update the organization.',
+      'Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.',
     request: { params: ltiInstallationParamSchema, query: listLtiInstallationTabsQuerySchema },
     responses: {
-      200: json('Tabs of the installation', listPageSchema(ltiInstallationTabSchema), {
+      200: json('LTI installation tabs', listPageSchema(ltiInstallationTabSchema), {
         results: [
           {
             id: mockLtiResourceLinkResponse().id,
@@ -103,7 +103,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Approve LTI installation',
     description:
-      'Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.',
+      'Approves a pending LTI installation and activates its service account. It starts with no released personal fields, no granted access scopes, and no allowed channel types until updated; disable it later via its service account.',
     request: { params: ltiInstallationParamSchema },
     responses: {
       200: json('Approved installation', ltiInstallationSchema, {
@@ -123,7 +123,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update LTI installation',
     description:
-      "Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.",
+      "Updates an approved LTI installation's released personal fields, granted access scopes (from those requested by the tool), or allowed channel types. Removing a field, scope, or channel type takes effect immediately: removed fields stop appearing in launches and member reads, tokens carrying removed scopes are rejected, and tabs in disallowed channel types stop opening and reading members. Requires permission to update the organization.",
     request: { params: ltiInstallationParamSchema, body: jsonBody(updateLtiInstallationBodySchema) },
     responses: { 200: json('Updated installation', ltiInstallationSchema), ...errors(409) },
   }),
@@ -135,7 +135,7 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI installation',
     description:
-      'Deletes an LTI tool for good, waiting, approved or disabled: its registration, its service account, its tabs in every channel and their launches that have not reached the LTI tool. Rejecting a waiting LTI tool is this delete. Its tokens are refused at their next request. Adding it again takes a new registration. Requires permission to update the organization, and the step-up an approval asks.',
+      'Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.',
     request: { params: ltiInstallationParamSchema },
     responses: { 204: { description: 'Installation deleted' } },
   }),
@@ -150,7 +150,7 @@ export const ltiTabRoutes = createXRoutes(['lti-platform', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI tabs',
     description:
-      "A channel's tabs of LTI tools: each approved LTI tool of the organization's tenant, a disabled one or one not allowed in the channel's type only where it has a tab there, whether its tab there lets it read who is in the channel, why the caller may not place it or switch it on, which is also why its tab there does not open, and its resource link once placed, on or off. None in a channel type that holds no tabs: one the app makes no LTI context, other than the organization. Requires permission to update the channel, which an archived channel refuses.",
+      'Lists LTI tools available or placed as tabs in a channel, including disabled or disallowed tools that already have a tab there, member-read access, any placement or launch restriction, and the resource link state. Returns no results for non-organization channel types that are not LTI contexts. Requires permission to update the channel (rejected for archived channels).',
     request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI tabs', listPageSchema(ltiTabSchema), {
@@ -182,7 +182,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI resource links',
     description:
-      "The tabs of LTI tools switched on in a channel that open for the caller, by default in the order they follow until the channel's own tab order names them. A tab for its members opens for whoever holds a membership in the channel, and one for its editors for whoever may update it; a launch decides alike. Tabs switched off are listed for whoever may switch them, in the channel's LTI tabs. Requires permission to read the channel.",
+      "Lists enabled LTI tool tabs in a channel that the caller can open, ordered by default until overridden by the channel's tab order. Member-audience tabs open for channel members and editor-audience tabs open for users with channel update permission; disabled tabs appear in the channel's LTI tabs list. Requires permission to read the channel.",
     request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI resource links', listPageSchema(ltiResourceLinkSchema), { results: [mockLtiResourceLinkResponse()], totalSize: 1 }),
@@ -196,7 +196,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI resource link',
     description:
-      "Places an approved LTI installation of the organization's tenant in a channel, as a tab that launches it as that channel; a channel holds one tab of an installation, and a channel type the app makes no LTI context holds none, the organization excepted. Requires permission to update the channel.",
+      "Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.",
     request: { params: tenantOrgParamSchema, body: jsonBody(createLtiResourceLinkBodySchema) },
     responses: { 201: json('LTI resource link', ltiResourceLinkSchema), ...errors(409) },
   }),
@@ -208,7 +208,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update LTI resource link',
     description:
-      "Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.",
+      "Updates a resource link's audience or enabled state while preserving its ID. Requires permission to update the channel; enabling also requires an active LTI installation allowed in the channel's type.",
     request: { params: ltiResourceLinkParamSchema, body: jsonBody(updateLtiResourceLinkBodySchema) },
     responses: { 200: json('LTI resource link', ltiResourceLinkSchema), ...errors(409) },
   }),
@@ -220,7 +220,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete LTI resource link',
     description:
-      'Removes a tab for good: its resource link and its launches that have not reached the LTI tool. What the LTI tool keeps under its id may be lost, which switching the tab off avoids. Requires permission to update its channel.',
+      'Permanently deletes an LTI resource link tab and any pending launches. Data stored by the LTI tool under this resource link ID may be lost; disable the tab instead to preserve it. Requires permission to update the channel.',
     request: { params: ltiResourceLinkParamSchema },
     responses: { 204: { description: 'Resource link deleted' } },
   }),
@@ -232,7 +232,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start LTI launch',
     description:
-      "Starts a launch of the resource link's LTI tool for the signed-in user: a one-use launch record, bound to this session and answered as the login initiation page a frame loads. The launch endpoint issues the ID token only to this session, in this browser, and checks again, when the LTI tool comes back, that the user may read the channel and that the tab opens for them. Requires permission to read its channel and a place in the tab's audience, which a 404 refuses as a tab that does not exist. A tab that does not open is refused with why: switched off, an LTI tool not active, a channel type that holds no tabs or is not allowed for it (409), or an archived channel (403).",
+      'Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.',
     request: { params: ltiResourceLinkParamSchema },
     responses: {
       200: json('Launch started', ltiLaunchStartSchema, {
@@ -254,11 +254,11 @@ export const ltiLaunchRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Initiate LTI login',
     description:
-      "The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login URL, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.",
+      "Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.",
     request: { query: initiateLtiLoginQuerySchema },
     responses: {
-      200: { description: 'Login initiation\n\nA page that posts the login initiation to the LTI tool as it loads.' },
-      401: { description: 'Launch record refused\n\nA page with one line of text: the record was used before, never existed or expired.' },
+      200: { description: 'Login initiation\n\nHTML page that posts the login initiation to the LTI tool on load.' },
+      401: { description: 'Launch record rejected\n\nPlain error page indicating the launch record was already used, expired, or does not exist.' },
     },
   }),
 });
@@ -274,13 +274,13 @@ const ltiMemberRouteConfigs = {
     // A token carries the access scope, which an LTI tool asks for by its NRPS name alone.
     security: [{ oauth2: [ltiNrps.scope] }],
     summary: 'Get LTI members',
-    description: `The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own access token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this URL. Each member is the id a launch sends as \`sub\`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a \`Link\` header continues to the next page. \`limit\` is a hint, at least ${minLtiMembersPage}. A resource link's members (\`rlid\`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere`,
+    description: `Returns channel members in LTI Names and Role Provisioning Services 2.0 (NRPS) format for an installed tool's access token, scoped to the installation's least-privileged visibility and ordered by ID. Each entry includes the launch \`sub\`, LTI roles, and released personal claims; paginate with the \`Link\` header (\`limit\` is a hint of at least ${minLtiMembersPage}, while \`rlid\` filtering and differences links are not supported). Returns 403 if the tool has no open tab in that channel or the channel type is unsupported.`,
 
     request: { params: ltiMembershipsParamSchema, query: listLtiMembersQuerySchema },
     responses: {
       200: {
         description: 'LTI members',
-        headers: { Link: { description: 'The next page as `<url>; rel="next"`, while the channel lists more', schema: { type: 'string' } } },
+        headers: { Link: { description: 'Next page URL as `<url>; rel="next"` when more members remain', schema: { type: 'string' } } },
         content: { [ltiNrps.mediaType]: { schema: ltiMembershipContainerSchema, example: mockLtiMembershipContainerResponse() } },
       },
     },

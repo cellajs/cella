@@ -26,9 +26,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xAnonymous: true,
     summary: 'List notifications',
     description:
-      'Returns the current user notification inbox, newest first, with the unread count. ' +
-      'Ambient posts are not included: those are covered by unseen counts. ' +
-      'Rows older than the retention window are removed nightly.',
+      "Returns the current user's notification inbox, newest first, along with the unread count. Excludes ambient posts (tracked via unseen counts); entries older than the retention window are pruned nightly.",
     request: { query: notificationListQuerySchema },
     responses: { 200: json('Notifications and unread count', notificationListResponseSchema) },
   }),
@@ -39,9 +37,9 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xAnonymous: true,
     summary: 'Mark notifications as read',
     description:
-      'Marks specific notifications read by id, everything in one thread, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `threadId` is refused. Idempotent.',
+      'Marks specific notifications by ID, an entire thread, or all unread notifications (when the body is empty) as read. An empty `ids` array marks none, combining `ids` with `threadId` is rejected, and repeated calls are idempotent.',
     request: { body: jsonBody(markReadBodySchema) },
-    responses: { 200: json('Marked read\n\n`updated` is the number of notifications this request marked read.', markReadResponseSchema) },
+    responses: { 200: json('Marked read\n\n`updated` is the number of notifications marked read by this request.', markReadResponseSchema) },
   }),
   getNotificationPreferences: xRoute({
     method: 'get',
@@ -49,7 +47,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get notification preferences',
-    description: 'Email and digest preferences for the current user. In-app delivery is not opt-out.',
+    description: 'Returns email and digest notification preferences for the current user. In-app delivery cannot be disabled.',
     responses: { 200: json('Notification preferences', preferencesSchema) },
   }),
   updateNotificationPreferences: xRoute({
@@ -58,7 +56,7 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Update notification preferences',
-    description: 'Partial update; unspecified keys keep their stored value.',
+    description: 'Partially updates notification preferences for the current user; omitted keys keep their stored values.',
     request: { body: jsonBody(updatePreferencesBodySchema) },
     responses: { 200: json('Preferences updated', preferencesSchema) },
   }),
@@ -66,10 +64,9 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     method: 'get',
     path: '/notifications/unsubscribe',
     xGuard: [publicGuard],
-    summary: 'Open an unsubscribe link',
+    summary: 'Open unsubscribe link',
     description:
-      'Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners ' +
-      'and link previews open links on their own. No auth.',
+      'Redirects an email unsubscribe link to a confirmation page without modifying preferences, protecting against automated email scanners and link previews. No authentication required.',
     request: { query: unsubscribeQuerySchema },
     responses: { 302: { description: 'Redirect to confirmation', headers: locationSchema } },
   }),
@@ -80,19 +77,19 @@ export const notificationRoutes = createXRoutes(['notifications', 'cella'], {
     xRateLimiter: [oneClickUnsubscribeLimiter],
     summary: 'Unsubscribe from a notification category',
     description:
-      'Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest ' +
-      "leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.",
+      'Disables email notifications for the single category encoded in the token without affecting other categories. Used by the confirmation page and RFC 8058 one-click unsubscribe clients. No authentication required.',
     request: { query: unsubscribeQuerySchema },
-    responses: { 204: { description: 'Category turned off' }, ...errors(403, 404) },
+    responses: { 204: { description: 'Category disabled' }, ...errors(403, 404) },
   }),
   resubscribeNotifications: xRoute({
     method: 'post',
     path: '/notifications/~resubscribe',
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('unsubscribe', { signsIn: false })],
-    summary: 'Turn a notification category back on',
-    description: 'Undoes an unsubscribe with the same link token, from the page that confirmed it. No auth.',
+    summary: 'Resubscribe to a notification category',
+    description:
+      'Re-enables a previously unsubscribed notification category using the same link token from the confirmation page. No authentication required.',
     request: { query: unsubscribeQuerySchema },
-    responses: { 204: { description: 'Category turned on' }, ...errors(403, 404) },
+    responses: { 204: { description: 'Category enabled' }, ...errors(403, 404) },
   }),
 });

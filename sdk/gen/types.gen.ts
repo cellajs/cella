@@ -1414,7 +1414,7 @@ export type UpdateAttachmentError = UpdateAttachmentErrors[keyof UpdateAttachmen
 
 export type UpdateAttachmentResponses = {
   /**
-   * Attachment was updated
+   * Attachment updated
    */
   200: Attachment;
 };
@@ -1798,7 +1798,7 @@ export type ReplaceAttachmentFileError = ReplaceAttachmentFileErrors[keyof Repla
 
 export type ReplaceAttachmentFileResponses = {
   /**
-   * Attachment with its new file
+   * Attachment with replaced file
    */
   200: Attachment;
 };
@@ -2032,7 +2032,7 @@ export type UnshareAttachmentError = UnshareAttachmentErrors[keyof UnshareAttach
 
 export type UnshareAttachmentResponses = {
   /**
-   * Share ended
+   * Share revoked
    */
   200: Attachment;
 };
@@ -2291,7 +2291,7 @@ export type CheckEmailResponses = {
   /**
    * Browser recognition
    *
-   * Whether this browser signed in to the account with this address before, by its device cookie.
+   * Whether this browser previously signed in to the account with this email address.
    */
   200: {
     recognized: boolean;
@@ -2326,9 +2326,9 @@ export type GetMfaChallengeError = GetMfaChallengeErrors[keyof GetMfaChallengeEr
 
 export type GetMfaChallengeResponses = {
   /**
-   * Pending sign-in address
+   * Pending sign-in email
    *
-   * The address of the account the pending MFA challenge signs in to.
+   * The email address of the account for the pending MFA challenge.
    */
   200: {
     email: string;
@@ -2410,7 +2410,7 @@ export type RedeemLinkTokenResponses = {
   /**
    * Link redeemed
    *
-   * Where the browser goes next: the app with the single-use cookie.
+   * Redirect URL for the app with the single-use cookie set.
    */
   200: {
     redirectUrl: string;
@@ -2511,7 +2511,7 @@ export type AcceptInvitationTokenError = AcceptInvitationTokenErrors[keyof Accep
 
 export type AcceptInvitationTokenResponses = {
   /**
-   * Invitation was accepted
+   * Invitation accepted
    */
   200: ChannelBase;
 };
@@ -2558,7 +2558,7 @@ export type ConfirmInvitationAddressResponses = {
   /**
    * Confirmation link sent
    *
-   * A new link for the signed-in account went to the invited address. Every older link stops working.
+   * A new link for the signed-in account was emailed to the invited address, invalidating older links.
    */
   204: void;
 };
@@ -2599,7 +2599,7 @@ export type ResendInvitationWithTokenResponses = {
   /**
    * Accepted
    *
-   * An email goes out only when the id names a pending invitation. The answer is the same either way, so it tells nobody which invitations exist.
+   * An email is sent only if the ID matches a pending invitation. The response is identical either way to avoid disclosing which invitations exist.
    */
   204: void;
 };
@@ -2755,7 +2755,7 @@ export type RevokeMySessionsError = RevokeMySessionsErrors[keyof RevokeMySession
 
 export type RevokeMySessionsResponses = {
   /**
-   * Sessions were revoked
+   * Sessions revoked
    */
   200: {
     results: Array<{
@@ -2833,7 +2833,7 @@ export type RevokeUserSessionsError = RevokeUserSessionsErrors[keyof RevokeUserS
 
 export type RevokeUserSessionsResponses = {
   /**
-   * Sessions ended
+   * Sessions revoked
    */
   200: {
     /**
@@ -2969,7 +2969,7 @@ export type RemoveMyEmailError = RemoveMyEmailErrors[keyof RemoveMyEmailErrors];
 
 export type RemoveMyEmailResponses = {
   /**
-   * Address removed
+   * Email address removed
    */
   204: void;
 };
@@ -3067,7 +3067,7 @@ export type SendMagicLinkResponses = {
   /**
    * Accepted
    *
-   * The same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.
+   * Identical response whether a sign-in link, an SSO notice, or nothing was emailed, preventing account enumeration.
    */
   204: void;
 };
@@ -3100,9 +3100,9 @@ export type GetPendingMagicLinkError = GetPendingMagicLinkErrors[keyof GetPendin
 
 export type GetPendingMagicLinkResponses = {
   /**
-   * Pending sign-in address
+   * Pending sign-in email
    *
-   * The full address the pending link signs in to, as the confirm page shows it.
+   * The full email address the pending magic link signs in to.
    */
   200: {
     email: string;
@@ -3648,7 +3648,7 @@ export type StartSsoAddIdentityError = StartSsoAddIdentityErrors[keyof StartSsoA
 
 export type StartSsoAddIdentityResponses = {
   /**
-   * Identity add started
+   * Identity linking initialized
    */
   204: void;
 };
@@ -3800,7 +3800,7 @@ export type SendSsoRecoveryLinkResponses = {
   /**
    * Recovery link sent
    *
-   * The body names the address the link went to.
+   * Contains the email address the recovery link was sent to.
    */
   200: {
     email: string;
@@ -3831,27 +3831,27 @@ export type RegisterLtiPlatformData = {
 
 export type RegisterLtiPlatformErrors = {
   /**
-   * Registration refused
+   * Registration rejected
    *
-   * A page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable.
+   * HTML page explaining why the configuration URL, platform, or platform response was rejected, with a close button. A rejected URL leaves the link usable.
    */
   400: unknown;
   /**
-   * Registration link refused
+   * Registration link rejected
    *
-   * The refusal page: the link was used before, never existed or expired.
+   * HTML rejection page: the link was already used, does not exist, or has expired.
    */
   401: unknown;
   /**
    * Connection limit reached
    *
-   * The refusal page: the tenant holds as many LTI connections as its quota allows. Found before the link is spent, it leaves the link usable; found under the quota lock after, it says the link is used.
+   * HTML rejection page: the tenant has reached its LTI connection quota. Detecting this before consuming the link leaves it usable; hitting the limit under the quota lock consumes the link.
    */
   403: unknown;
   /**
-   * Client id taken
+   * Client ID already registered
    *
-   * The refusal page: the platform gave a client id a connection holds already, named only when the link's tenant holds it.
+   * HTML rejection page: the platform returned a client ID already used by an existing connection (identified only if owned by the link's tenant).
    */
   409: unknown;
   /**
@@ -3866,7 +3866,7 @@ export type RegisterLtiPlatformResponses = {
   /**
    * Registered
    *
-   * A page with one line of text that sends the platform the close message as it loads.
+   * HTML page with a status line that sends the close message to the platform on load.
    */
   200: unknown;
 };
@@ -3909,15 +3909,15 @@ export type InitiateLtiLoginData = {
 
 export type InitiateLtiLoginErrors = {
   /**
-   * Login refused
+   * Login rejected
    *
-   * A field is longer than a login carries.
+   * A parameter exceeds the maximum allowed length.
    */
   400: unknown;
   /**
    * Platform unknown
    *
-   * A page: no active LTI connection matches the issuer and client id, or the login hint is missing.
+   * HTML page reporting that no active LTI connection matches the issuer and client ID, or that `login_hint` is missing.
    */
   401: unknown;
   /**
@@ -3932,7 +3932,7 @@ export type InitiateLtiLoginResponses = {
   /**
    * Login page
    *
-   * A page that keeps the launch value in the frame, or in platform storage, and moves on to the platform.
+   * HTML page that stores the launch nonce in frame or platform storage and redirects to the platform.
    */
   200: unknown;
 };
@@ -3980,15 +3980,15 @@ export type InitiateLtiLoginByPostData = {
 
 export type InitiateLtiLoginByPostErrors = {
   /**
-   * Login refused
+   * Login rejected
    *
-   * A field is longer than a login carries.
+   * A parameter exceeds the maximum allowed length.
    */
   400: unknown;
   /**
    * Platform unknown
    *
-   * A page: no active LTI connection matches the issuer and client id, or the login hint is missing.
+   * HTML page reporting that no active LTI connection matches the issuer and client ID, or that `login_hint` is missing.
    */
   401: unknown;
   /**
@@ -4011,7 +4011,7 @@ export type InitiateLtiLoginByPostResponses = {
   /**
    * Login page
    *
-   * A page that keeps the launch value in the frame, or in platform storage, and moves on to the platform.
+   * HTML page that stores the launch nonce in frame or platform storage and redirects to the platform.
    */
   200: unknown;
 };
@@ -4039,15 +4039,15 @@ export type ReceiveLtiLaunchData = {
 
 export type ReceiveLtiLaunchErrors = {
   /**
-   * Launch refused
+   * Launch rejected
    *
-   * A field is longer than a launch carries.
+   * A parameter exceeds the maximum allowed length.
    */
   400: unknown;
   /**
-   * Launch refused
+   * Launch rejected
    *
-   * A page: the state names no active LTI connection, or the platform posted an error.
+   * HTML page reporting that the state matches no active LTI connection or that the platform returned an error.
    */
   401: unknown;
   /**
@@ -4070,7 +4070,7 @@ export type ReceiveLtiLaunchResponses = {
   /**
    * Launch page
    *
-   * A page that reads the launch value back from the frame, or from platform storage, and posts it on, same-origin.
+   * HTML page that retrieves the launch nonce from frame or platform storage and submits a same-origin POST to the finish route.
    */
   200: unknown;
 };
@@ -4141,33 +4141,33 @@ export type FinishLtiLaunchData = {
 
 export type FinishLtiLaunchErrors = {
   /**
-   * Launch refused
+   * Launch rejected
    *
-   * The platform's key set could not be read, or a field is longer than a launch carries.
+   * The platform's key set could not be loaded, or a parameter exceeds the maximum allowed length.
    */
   400: unknown;
   /**
-   * Launch not valid
+   * Launch invalid
    *
-   * A page naming the check the launch failed, or the platform it names is not connected.
+   * HTML page identifying the failed launch check or reporting that the platform is not connected.
    */
   401: unknown;
   /**
-   * Launch refused
+   * Launch rejected
    *
-   * A page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, a new member when the organization has no seat left, or a context whose channel would pass a quota of the tenant.
+   * HTML page for non-same-origin requests, missing or disallowed deployments, anonymous launches, unmapped roles, test users, unknown users launching without context, archived channels, exhausted organization seats, or tenant channel quotas.
    */
   403: unknown;
   /**
-   * Organization gone
+   * Organization not found
    *
-   * A page: the connection's tenant holds no organization.
+   * HTML page reporting that the connection's tenant has no organization.
    */
   404: unknown;
   /**
-   * Not set up yet
+   * Context not configured
    *
-   * A page: someone who sets the context up opens the app from it first.
+   * HTML page reporting that an instructor or admin must launch from this context first to initialize it.
    */
   409: unknown;
   /**
@@ -4718,9 +4718,9 @@ export type CreateBundleError = CreateBundleErrors[keyof CreateBundleErrors];
 
 export type CreateBundleResponses = {
   /**
-   * Created before
+   * Bundle already exists
    *
-   * An earlier attempt of this create inserted the bundle; this one inserted nothing.
+   * A previous request with the same ID already created this bundle; no new row was inserted.
    */
   200: Bundle;
   /**
@@ -5182,7 +5182,7 @@ export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
   /**
-   * Slug is free
+   * Slug is available
    */
   204: void;
 };
@@ -5243,7 +5243,7 @@ export type ArchiveChannelResponses = {
   /**
    * Channel archived
    *
-   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
@@ -5316,7 +5316,7 @@ export type UnarchiveChannelResponses = {
   /**
    * Channel unarchived
    *
-   * `refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.
+   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
@@ -5363,7 +5363,7 @@ export type GetMyStreamResponses = {
   /**
    * SSE stream started
    *
-   * Each `change`, `signal` or `error` event carries one of these frames as its data.
+   * Each `change`, `signal`, or `error` event carries one of these frames as its data.
    */
   200: StreamChange | StreamSignal | StreamError;
 };
@@ -5416,7 +5416,7 @@ export type CatchUpMyStreamError = CatchUpMyStreamErrors[keyof CatchUpMyStreamEr
 
 export type CatchUpMyStreamResponses = {
   /**
-   * Catchup answer
+   * Catchup response
    */
   200: {
     /**
@@ -5662,23 +5662,23 @@ export type LocateLinkError = LocateLinkErrors[keyof LocateLinkErrors];
 
 export type LocateLinkResponses = {
   /**
-   * Row location
+   * Link location
    */
   200: {
     tenantId: string;
     organizationId: string;
     /**
-     * The type of the row's home channel: its deepest ancestor that is set
+     * Type of the record's home channel (deepest populated ancestor)
      */
     channelType: 'organization';
     channelId: string;
     productType: 'attachment' | 'bundle';
     /**
-     * The row the code names
+     * ID of the record referenced by the code
      */
     subjectId: string;
     /**
-     * The row whose page shows the subject: the subject itself
+     * ID of the record whose page displays the subject (the subject itself)
      */
     threadId: string;
   };
@@ -5941,7 +5941,7 @@ export type ListLtiInstallationTabsError = ListLtiInstallationTabsErrors[keyof L
 
 export type ListLtiInstallationTabsResponses = {
   /**
-   * Tabs of the installation
+   * LTI installation tabs
    */
   200: {
     results: Array<{
@@ -6731,9 +6731,9 @@ export type InitiateLtiLaunchLoginErrors = {
    */
   400: BadRequestError;
   /**
-   * Launch record refused
+   * Launch record rejected
    *
-   * A page with one line of text: the record was used before, never existed or expired.
+   * Plain error page indicating the launch record was already used, expired, or does not exist.
    */
   401: unknown;
   /**
@@ -6752,7 +6752,7 @@ export type InitiateLtiLaunchLoginResponses = {
   /**
    * Login initiation
    *
-   * A page that posts the login initiation to the LTI tool as it loads.
+   * HTML page that posts the login initiation to the LTI tool on load.
    */
   200: unknown;
 };
@@ -6815,7 +6815,7 @@ export type ReceiveMcpMessageErrors = {
   /**
    * Forbidden
    *
-   * A call that needs a scope the token lacks answers a JSON-RPC `insufficient_scope` error. A tenant or organization the caller has no part in, or a browser page on another origin, answers a problem body.
+   * Returns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.
    */
   403: {
     jsonrpc: '2.0';
@@ -6854,7 +6854,7 @@ export type ReceiveMcpMessageResponses = {
   /**
    * Notification accepted
    *
-   * Every message was a notification or a response, which takes no answer.
+   * All messages were notifications or responses requiring no reply.
    */
   202: unknown;
 };
@@ -7030,7 +7030,7 @@ export type ListMyInvitationsError = ListMyInvitationsErrors[keyof ListMyInvitat
 
 export type ListMyInvitationsResponses = {
   /**
-   * Invitations pending
+   * Pending invitations
    */
   200: {
     results: Array<{
@@ -7118,7 +7118,7 @@ export type AcceptInvitationError = AcceptInvitationErrors[keyof AcceptInvitatio
 
 export type AcceptInvitationResponses = {
   /**
-   * The invitation's organization
+   * Invitation's organization
    */
   200: ChannelBase;
 };
@@ -7165,7 +7165,7 @@ export type DeclineInvitationError = DeclineInvitationErrors[keyof DeclineInvita
 
 export type DeclineInvitationResponses = {
   /**
-   * The invitation's organization
+   * Invitation's organization
    */
   200: ChannelBase;
 };
@@ -7267,7 +7267,7 @@ export type GetUploadTokenResponses = {
   /**
    * Upload token
    *
-   * Its storage prefix names the organization, when given, and the user; a newsletter image goes under the system prefix.
+   * The storage prefix includes the organization (when provided) and user; newsletter images use the system prefix.
    */
   200: UploadToken;
 };
@@ -7535,7 +7535,7 @@ export type InviteMembersError = InviteMembersErrors[keyof InviteMembersErrors];
 
 export type InviteMembersResponses = {
   /**
-   * What happened to each address
+   * Invitation outcomes per email
    */
   200: {
     results: Array<{
@@ -7610,7 +7610,7 @@ export type CheckMemberInviteResponses = {
   /**
    * Invite outcomes
    *
-   * One outcome per address, judged from the members and invitations the caller can see.
+   * One outcome per email, based on members and invitations visible to the caller.
    */
   200: {
     outcomes: Array<InviteOutcome>;
@@ -8275,7 +8275,7 @@ export type MarkNotificationsReadResponses = {
   /**
    * Marked read
    *
-   * `updated` is the number of notifications this request marked read.
+   * `updated` is the number of notifications marked read by this request.
    */
   200: {
     updated: number;
@@ -8424,7 +8424,7 @@ export type UnsubscribeNotificationsError = UnsubscribeNotificationsErrors[keyof
 
 export type UnsubscribeNotificationsResponses = {
   /**
-   * Category turned off
+   * Category disabled
    */
   204: void;
 };
@@ -8465,7 +8465,7 @@ export type ResubscribeNotificationsError = ResubscribeNotificationsErrors[keyof
 
 export type ResubscribeNotificationsResponses = {
   /**
-   * Category turned on
+   * Category enabled
    */
   204: void;
 };
@@ -8620,7 +8620,7 @@ export type BatchCreateOrganizationsError = BatchCreateOrganizationsErrors[keyof
 
 export type BatchCreateOrganizationsResponses = {
   /**
-   * Organization was created
+   * Organization created
    */
   201: {
     /**
@@ -8843,7 +8843,7 @@ export type UpdateOrganizationError = UpdateOrganizationErrors[keyof UpdateOrgan
 
 export type UpdateOrganizationResponses = {
   /**
-   * Organization was updated
+   * Organization updated
    */
   200: Organization;
 };
@@ -8897,7 +8897,7 @@ export type PublishOrganizationError = PublishOrganizationErrors[keyof PublishOr
 
 export type PublishOrganizationResponses = {
   /**
-   * Organization was published
+   * Organization published
    */
   200: {
     organization: Organization;
@@ -9119,7 +9119,7 @@ export type GetUnseenCountsResponses = {
   /**
    * Unseen counts
    *
-   * Keyed by parent channel entity id, then by product entity type.
+   * Keyed by parent channel entity ID, then by product entity type.
    */
   200: {
     [key: string]: {
@@ -9324,7 +9324,7 @@ export type CreateServiceAccountError = CreateServiceAccountErrors[keyof CreateS
 
 export type CreateServiceAccountResponses = {
   /**
-   * Service account was created
+   * Service account created
    */
   201: {
     serviceAccount: ServiceAccount;
@@ -9395,7 +9395,7 @@ export type UpdateServiceAccountError = UpdateServiceAccountErrors[keyof UpdateS
 
 export type UpdateServiceAccountResponses = {
   /**
-   * Service account was updated
+   * Service account updated
    */
   200: ServiceAccount;
 };
@@ -9585,7 +9585,7 @@ export type RevokeApiKeyError = RevokeApiKeyErrors[keyof RevokeApiKeyErrors];
 
 export type RevokeApiKeyResponses = {
   /**
-   * API key was revoked
+   * API key revoked
    */
   200: ApiKey;
 };
@@ -9820,7 +9820,7 @@ export type InviteUsersError = InviteUsersErrors[keyof InviteUsersErrors];
 
 export type InviteUsersResponses = {
   /**
-   * Invitations are sent
+   * Invitations sent
    */
   200: {
     results: Array<unknown>;
@@ -10394,11 +10394,11 @@ export type CreateDemoError = CreateDemoErrors[keyof CreateDemoErrors];
 
 export type CreateDemoResponses = {
   /**
-   * Your demo
+   * Existing demo
    */
   200: Tenant;
   /**
-   * Created demo
+   * Demo created
    */
   201: Tenant;
 };
@@ -10589,7 +10589,7 @@ export type DeleteConnectionError = DeleteConnectionErrors[keyof DeleteConnectio
 
 export type DeleteConnectionResponses = {
   /**
-   * Connection removed
+   * Connection deleted
    */
   204: void;
 };
@@ -10832,7 +10832,7 @@ export type DeleteLtiConnectionError = DeleteLtiConnectionErrors[keyof DeleteLti
 
 export type DeleteLtiConnectionResponses = {
   /**
-   * Connection removed
+   * Connection deleted
    */
   204: void;
 };

@@ -36,9 +36,9 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xAnonymous: true,
     summary: 'Get list of invitations',
     description:
-      'Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.',
+      'Returns pending invitations for the current user along with each target channel. Invitations whose sender no longer has permission to invite are deleted and omitted.',
     request: { query: pageQuerySchema },
-    responses: { 200: json('Invitations pending', listPageSchema(mePendingInvitationSchema), mockInvitationsPageResponse()) },
+    responses: { 200: json('Pending invitations', listPageSchema(mePendingInvitationSchema), mockInvitationsPageResponse()) },
   }),
   acceptInvitation: xRoute({
     method: 'post',
@@ -47,9 +47,9 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Accept membership invitation',
     description:
-      "Makes the caller a member of the invited channel, or leaves a membership they hold as it is. Returns the invitation's organization.",
+      "Adds the current user to the invited channel (or leaves an existing membership unchanged) and returns the invitation's organization.",
     request: { params: myInvitationParamSchema },
-    responses: { 200: json("The invitation's organization", channelBaseSchema), ...errors(404, 409) },
+    responses: { 200: json("Invitation's organization", channelBaseSchema), ...errors(404, 409) },
   }),
   declineInvitation: xRoute({
     method: 'post',
@@ -57,9 +57,9 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Decline membership invitation',
-    description: "Declines the invitation, and its emailed link stops working. Returns the invitation's organization.",
+    description: "Declines the invitation, invalidating its email link, and returns the invitation's organization.",
     request: { params: myInvitationParamSchema },
-    responses: { 200: json("The invitation's organization", channelBaseSchema), ...errors(404, 409) },
+    responses: { 200: json("Invitation's organization", channelBaseSchema), ...errors(404, 409) },
   }),
   updateMe: xRoute({
     method: 'patch',
@@ -79,7 +79,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Delete self',
     description:
-      "Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.",
+      'Deletes the current user, cascades membership removal, and nulls out remaining user references. Rejected while the user is the last admin of any organization; assign another admin or delete the organization first. Requires step-up authentication.',
     responses: { 204: { description: 'User deleted' }, ...errors(409) },
   }),
   leaveMembership: xRoute({
@@ -101,11 +101,11 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xRateLimiter: [uploadTokenLimiter],
     summary: 'Get upload token',
     description:
-      "Generates and returns an upload token for uploading files or images, for the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.",
+      "Generates an upload token for the current user and optional organization. The upload template selects the bucket (avatars, covers, and newsletter images are public; attachments are private). Attachment tokens require attachment create permission in the organization and are rejected if the tenant's attachment quota is reached; newsletter image tokens require system admin access.",
     request: { query: uploadTokenQuerySchema },
     responses: {
       200: json(
-        'Upload token\n\nIts storage prefix names the organization, when given, and the user; a newsletter image goes under the system prefix.',
+        'Upload token\n\nThe storage prefix includes the organization (when provided) and user; newsletter images use the system prefix.',
         uploadTokenSchema,
       ),
       ...errors(403),
@@ -117,7 +117,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get my memberships',
-    description: 'Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.',
+    description: "Returns the current user's memberships across all channel entities in tenants accessible to this session.",
     request: { query: pageQuerySchema },
     responses: { 200: json('User memberships', listPageSchema(membershipBaseSchema)) },
   }),
@@ -127,7 +127,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get authorized apps',
-    description: 'Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.',
+    description: 'Lists OAuth clients the current user has authorized (such as MCP clients and registered apps) along with their granted scopes.',
     request: { query: pageQuerySchema },
     responses: { 200: json('Authorized apps', listPageSchema(authorizedAppSchema), { results: [mockAuthorizedApp()], totalSize: 1 }) },
   }),
@@ -137,7 +137,7 @@ export const meRoutes = createXRoutes(['me', 'cella'], {
     xGuard: [userGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Revoke authorized app',
-    description: 'Revokes a consent and deletes every token issued under it.',
+    description: 'Revokes an authorized app consent and deletes all tokens issued under it.',
     request: { params: authorizedAppParamSchema },
     responses: { 204: { description: 'Consent revoked' }, ...errors(404) },
   }),

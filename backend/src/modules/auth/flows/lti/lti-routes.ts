@@ -22,12 +22,17 @@ import { listPageSchema, locationSchema, tenantOrgParamSchema } from '#/schemas'
 const formBody = <T>(schema: T) => ({ content: { 'application/x-www-form-urlencoded': { schema } }, required: true });
 
 const loginDescription =
-  "A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page.";
+  "Handles LTI 1.3 OIDC third-party login initiation (via GET or form POST) inside an iframe of the platform; rejects requests outside a frame. Looks up the active LTI connection by issuer and client ID, stores a single-use nonce in frame storage (or platform storage when frame storage is unavailable and the platform specifies a storage target), and redirects to the platform's authorization endpoint. The login page allows framing only from the platform's authorization and recorded page origins; text-only rejection responses allow framing from any origin.";
 
 const loginResponses = {
-  200: { description: 'Login page\n\nA page that keeps the launch value in the frame, or in platform storage, and moves on to the platform.' },
-  400: { description: 'Login refused\n\nA field is longer than a login carries.' },
-  401: { description: 'Platform unknown\n\nA page: no active LTI connection matches the issuer and client id, or the login hint is missing.' },
+  200: {
+    description: 'Login page\n\nHTML page that stores the launch nonce in frame or platform storage and redirects to the platform.',
+  },
+  400: { description: 'Login rejected\n\nA parameter exceeds the maximum allowed length.' },
+  401: {
+    description:
+      'Platform unknown\n\nHTML page reporting that no active LTI connection matches the issuer and client ID, or that `login_hint` is missing.',
+  },
 };
 
 export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
@@ -36,24 +41,24 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     path: '/lti/register',
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
-    summary: 'Register at an LTI platform',
+    summary: 'Register LTI platform',
     description:
-      "The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's URL, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.",
+      'LTI Dynamic Registration endpoint opened in a platform iframe using a single-use registration link from an organization admin. Validates the link, tenant connection quota, and OpenID configuration URL, then consumes the link, fetches the platform configuration, registers the tool, and saves the connection. Rejections before the link is consumed leave it usable; any platform may frame this sessionless page.',
     request: { query: ltiRegisterQuerySchema },
     responses: {
-      200: { description: 'Registered\n\nA page with one line of text that sends the platform the close message as it loads.' },
+      200: { description: 'Registered\n\nHTML page with a status line that sends the close message to the platform on load.' },
       400: {
         description:
-          'Registration refused\n\nA page naming why the configuration URL, the platform or its answer was refused, with a button that sends the close message. A refused URL leaves the link usable.',
+          'Registration rejected\n\nHTML page explaining why the configuration URL, platform, or platform response was rejected, with a close button. A rejected URL leaves the link usable.',
       },
-      401: { description: 'Registration link refused\n\nThe refusal page: the link was used before, never existed or expired.' },
+      401: { description: 'Registration link rejected\n\nHTML rejection page: the link was already used, does not exist, or has expired.' },
       403: {
         description:
-          'Connection limit reached\n\nThe refusal page: the tenant holds as many LTI connections as its quota allows. Found before the link is spent, it leaves the link usable; found under the quota lock after, it says the link is used.',
+          'Connection limit reached\n\nHTML rejection page: the tenant has reached its LTI connection quota. Detecting this before consuming the link leaves it usable; hitting the limit under the quota lock consumes the link.',
       },
       409: {
         description:
-          "Client id taken\n\nThe refusal page: the platform gave a client id a connection holds already, named only when the link's tenant holds it.",
+          "Client ID already registered\n\nHTML rejection page: the platform returned a client ID already used by an existing connection (identified only if owned by the link's tenant).",
       },
     },
   }),
@@ -63,7 +68,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
-    summary: 'Start an LTI launch',
+    summary: 'Start LTI launch',
     description: loginDescription,
     request: { query: ltiLoginParamsSchema },
     responses: loginResponses,
@@ -74,8 +79,8 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLoginLimiter],
-    summary: 'Start an LTI launch by form post',
-    description: `${loginDescription} A cross-site form post by design: the CSRF check leaves it out.`,
+    summary: 'Start LTI launch by form POST',
+    description: `${loginDescription} Exempt from CSRF checks because cross-site form POSTs are required by LTI 1.3.`,
     // The spec specifies the storage frame in the login URL (OIDC Login with Client Side postMessages 0.1, 2.1).
     request: { query: ltiLoginParamsSchema.pick({ lti_storage_target: true }), body: formBody(ltiLoginParamsSchema) },
     responses: loginResponses,
@@ -86,16 +91,19 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
-    summary: 'Receive an LTI launch',
+    summary: 'Receive LTI launch',
     description:
-      "The launch URL a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.",
+      'Receives the cross-site LTI 1.3 ID token POST from the platform (exempt from CSRF checks). Returns an HTML page that reads the stored nonce from frame storage or platform storage (accepting messages only from the platform origin) and posts it with the ID token and state to the finish route. Rejects requests outside a frame.',
     request: { body: formBody(ltiLaunchFormSchema) },
     responses: {
       200: {
-        description: 'Launch page\n\nA page that reads the launch value back from the frame, or from platform storage, and posts it on, same-origin.',
+        description:
+          'Launch page\n\nHTML page that retrieves the launch nonce from frame or platform storage and submits a same-origin POST to the finish route.',
       },
-      400: { description: 'Launch refused\n\nA field is longer than a launch carries.' },
-      401: { description: 'Launch refused\n\nA page: the state names no active LTI connection, or the platform posted an error.' },
+      400: { description: 'Launch rejected\n\nA parameter exceeds the maximum allowed length.' },
+      401: {
+        description: 'Launch rejected\n\nHTML page reporting that the state matches no active LTI connection or that the platform returned an error.',
+      },
     },
   }),
   getLtiKeySet: xRoute({
@@ -106,14 +114,14 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiKeySetLimiter],
     summary: 'Get LTI key set',
     description:
-      "The key set of one LTI connection, the `jwks_uri` the app registered at its platform: the public halves of the connection's own keys, which sign the client assertions the app sends that platform alone. It holds one key, and two while the key rotates: the next key is published days before it signs, and the key it replaces stays days after. It answers from before the platform answers the registration until the connection is deleted, and a platform may keep it five minutes. A connection without a key that decrypts answers 404.",
+      'Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.',
     request: { params: ltiKeySetParamSchema },
     responses: {
       200: {
         ...json('Key set', ltiKeySetSchema, {
           keys: [{ kty: 'RSA', n: 'example-modulus', e: 'AQAB', kid: 'example-key-id', alg: 'RS256', use: 'sig' }],
         }),
-        headers: { 'Cache-Control': { description: 'How long a platform may keep the key set: five minutes', schema: { type: 'string' } } },
+        headers: { 'Cache-Control': { description: 'Cache duration for platforms (5 minutes).', schema: { type: 'string' } } },
       },
       ...errors(404),
     },
@@ -124,23 +132,26 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
-    summary: 'Finish an LTI launch',
+    summary: 'Finish LTI launch',
     description:
-      "Posted same-origin by the launch page; a request the browser does not mark same-origin is refused. Checks the ID token in the order of the 1EdTech Security Framework and spends the login's nonce with the value the frame kept. Maps the launch's context to a channel, finds or creates the person by the platform's issuer and user id and applies the mapped role there. A launch without a context, or with one the app maps to no channel (by default one whose types name no course or group, such as a Canvas account), signs in only a person known here as a member of the organization, and adds no membership, role or seat. Then it keeps the browser key in a partitioned cookie, set at the first launch on the platform's site and kept by later ones, and redirects to the channel's embedded page with a one-use code for the embedded session in the address fragment. Refusals answer a page naming why.",
+      'Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel, finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.',
     request: { body: formBody(ltiFinishFormSchema) },
     responses: {
       303: {
-        description: 'Launched\n\nTo the embedded page of the channel, with the code that redeems the session in the fragment.',
+        description: 'Launched\n\nRedirects to the embedded channel page with the single-use session handoff code in the URL fragment.',
         headers: locationSchema,
       },
-      400: { description: "Launch refused\n\nThe platform's key set could not be read, or a field is longer than a launch carries." },
-      401: { description: 'Launch not valid\n\nA page naming the check the launch failed, or the platform it names is not connected.' },
+      400: { description: "Launch rejected\n\nThe platform's key set could not be loaded, or a parameter exceeds the maximum allowed length." },
+      401: { description: 'Launch invalid\n\nHTML page identifying the failed launch check or reporting that the platform is not connected.' },
       403: {
         description:
-          'Launch refused\n\nA page: not same-origin, a launch without a deployment or from one past what the connection takes, an anonymous launch, a launch without a role the app takes, a test user, a launch without a context by someone not known here yet, an archived channel, a new member when the organization has no seat left, or a context whose channel would pass a quota of the tenant.',
+          'Launch rejected\n\nHTML page for non-same-origin requests, missing or disallowed deployments, anonymous launches, unmapped roles, test users, unknown users launching without context, archived channels, exhausted organization seats, or tenant channel quotas.',
       },
-      404: { description: "Organization gone\n\nA page: the connection's tenant holds no organization." },
-      409: { description: 'Not set up yet\n\nA page: someone who sets the context up opens the app from it first.' },
+      404: { description: "Organization not found\n\nHTML page reporting that the connection's tenant has no organization." },
+      409: {
+        description:
+          'Context not configured\n\nHTML page reporting that an instructor or admin must launch from this context first to initialize it.',
+      },
     },
   }),
   redeemLtiHandoff: xRoute({
@@ -149,9 +160,9 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'lti' },
     xGuard: [publicGuard],
     xRateLimiter: [ltiLaunchLimiter],
-    summary: 'Redeem an LTI handoff',
+    summary: 'Redeem LTI handoff',
     description:
-      "Posted by the embedded page a finished launch opened, with the code from its URL fragment. Spends the hand-over and only then starts the embedded session, answering its secret, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.",
+      'Exchanges the single-use handoff code from the embedded launch URL fragment for an embedded session token kept in memory by the client. The code is valid once for 2 minutes, requires the matching partitioned browser-key cookie and an active LTI connection, and returns 401 on replay, browser or site mismatch, or a disabled/deleted connection. System admins outside allowed system-access IP addresses receive 403.',
     request: { body: jsonBody(ltiHandoffBodySchema, { code: 'example-handoff-code' }) },
     responses: {
       200: json('Session token', ltiHandoffResponseSchema, { token: 'example-session-token' }),
@@ -169,7 +180,7 @@ export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI contexts',
     description:
-      "The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.",
+      "Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: listLtiContextsQuerySchema },
     responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
   }),

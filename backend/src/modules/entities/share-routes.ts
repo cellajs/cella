@@ -28,7 +28,7 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
       method: 'post',
       path: `/{${idParam}}/~share`,
       summary: `Share ${entityType}`,
-      description: `Answers the link that opens this ${entityType} to whoever holds it, beside the ${entityType} as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until \`~unshare\`, its end or its deletion.`,
+      description: `Creates or updates a public share link for this ${entityType} and returns the link with the updated ${entityType}. Requires update permission in a tenant with public sharing enabled. Calling again returns the existing link and updates its expiration when specified; the link stays active until unshared, expired, or deleted.`,
       request: { params, body: jsonBody(shareBodySchema) },
       responses: { 200: json('Shared row', shareAnswerSchema(entityType, entitySchema)) },
     }),
@@ -40,9 +40,9 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
       method: 'post',
       path: `/{${idParam}}/~unshare`,
       summary: `Unshare ${entityType}`,
-      description: `Ends the share of this ${entityType} and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.`,
+      description: `Revokes the public share link for this ${entityType} and returns the updated ${entityType}. Allowed for callers with update permission, the user who shared it, or an organization admin; succeeds idempotently if already unshared.`,
       request: { params, body: jsonBody(unshareBodySchema) },
-      responses: { 200: json('Share ended', entitySchema) },
+      responses: { 200: json('Share revoked', entitySchema) },
     }),
   });
 
@@ -51,7 +51,7 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
 
 /** How every visitor route refuses, as its description states it. */
 export const visitorRefusals =
-  "A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.";
+  'Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.';
 
 /** The tenant from the share page's path. */
 export const visitorParamSchema = z.object({ tenantId: validIdSchema });
@@ -67,7 +67,7 @@ export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityTyp
       method: 'post',
       path: '/~open-share',
       summary: `Open shared ${entityType}`,
-      description: `Answers the shared ${entityType} that holds the link code as its visitor view: what a visitor of its short link reads, with no id but the row's own and its files'. ${visitorRefusals}`,
+      description: `Returns the visitor view of the shared ${entityType} matching the link code, exposing only the item's ID and its attachment IDs. ${visitorRefusals}`,
       request: { params: visitorParamSchema, body: jsonBody(linkCodeBodySchema) },
       responses: { 200: json(`Shared ${entityType}`, viewSchema) },
     }),

@@ -673,7 +673,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Get attachments
  *
- * Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.
+ * Lists the organization's attachments with optional search, sorting, and pagination. Returns metadata and plain-text descriptions.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
  *
@@ -705,7 +705,7 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs
  *
- * Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.
+ * Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls** ·· [presignAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
  *
@@ -732,7 +732,7 @@ export const presignAttachmentUrls = <ThrowOnError extends boolean = true>(
 /**
  * Get attachment
  *
- * Returns one attachment: its metadata and the description as text.
+ * Returns a single attachment, including its metadata and plain-text description.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [getAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
@@ -784,7 +784,7 @@ export const updateAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Create attachments
  *
- * Registers one or more new attachments after client side upload. Includes metadata like name, content type, size and storage keys. Every storage key must lie under the caller's own upload prefix and name a stored object; the size comes from storage.
+ * Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create** ·· [batchCreateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create) ·· _attachments · cella · product_
  *
@@ -810,7 +810,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Update attachments
  *
- * Renames up to 50 attachments or replaces their descriptions, each with its own ops, in one transaction. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
+ * Renames or updates descriptions for up to 50 attachments in one transaction, each with its own ops. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
@@ -836,7 +836,7 @@ export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Link attachment keys
  *
- * Stores the storage keys of a file its uploader uploaded after creating the attachment, for a file added offline. Only the uploader may link them, under their own upload prefix, and only while the attachment has no stored file. Repeating the same keys returns the attachment unchanged.
+ * Attaches storage keys for a file uploaded after the attachment was created (for offline uploads). Only the original uploader can link keys under their upload prefix while the attachment has no stored file; repeating the same keys returns the attachment unchanged.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys** ·· [linkAttachmentKeys](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys) ·· _attachments · cella · product_
  *
@@ -865,7 +865,7 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
 /**
  * Replace attachment file
  *
- * Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.
+ * Replaces an attachment's stored file with a new file uploaded under the caller's upload prefix (requires update permission). Keeps the attachment ID, name, description, and link, updates keys, size, content type, and replacement metadata, and deletes the previous file. Rejects link attachments, unstored or public-bucket files, and stale replacements where the file changed since read; repeating the same keys returns the attachment unchanged.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file** ·· [replaceAttachmentFile](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file) ·· _attachments · cella · product_
  *
@@ -898,7 +898,7 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
 /**
  * Delete attachments
  *
- * Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.
+ * Deletes one or more attachments by ID. Stored files are retained for the deleted-items period and removed by the nightly retention job.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
  *
@@ -926,7 +926,7 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Share attachment
  *
- * Answers the link that opens this attachment to whoever holds it, beside the attachment as the share left it, for a caller who may update it in an organization whose tenant shares with the public. The row keeps one link: a second call answers the same link and moves its end when it names one. The link opens the row as it is, until `~unshare`, its end or its deletion.
+ * Creates or updates a public share link for this attachment and returns the link with the updated attachment. Requires update permission in a tenant with public sharing enabled. Calling again returns the existing link and updates its expiration when specified; the link stays active until unshared, expired, or deleted.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
  *
@@ -955,7 +955,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Unshare attachment
  *
- * Ends the share of this attachment and answers it as the end left it: its link opens it no more. A caller who may update the row, the one who shared it and an organization admin may end it; a row not shared answers as well.
+ * Revokes the public share link for this attachment and returns the updated attachment. Allowed for callers with update permission, the user who shared it, or an organization admin; succeeds idempotently if already unshared.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
  *
@@ -983,7 +983,7 @@ export const unshareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Open shared attachment
  *
- * Answers the shared attachment that holds the link code as its visitor view: what a visitor of its short link reads, with no id but the row's own and its files'. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte.
+ * Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.
  *
  * **POST /share/tenants/{tenantId}/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:open-share) ·· _attachments · cella · product_
  *
@@ -1007,9 +1007,9 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get presigned URLs of a share
+ * Get presigned URLs for a share
  *
- * Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. A code no row holds, a row that is not shared, an ended share, a deleted or unpublished row, a tenant other than the row's and a tenant that serves no visitor read answer the same 404, byte for byte. So does a type other than the row's.
+ * Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled. A mismatched entity type returns the same 404.
  *
  * **POST /share/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
@@ -1037,7 +1037,7 @@ export const presignAttachmentShareUrls = <ThrowOnError extends boolean = true>(
 /**
  * Get sign-in offer
  *
- * Returns what the sign-in page may offer now, including whether the client IP is rate-limited for email enumeration protection.
+ * Returns the options the sign-in page may display, including whether the client IP is rate-limited for email enumeration protection.
  *
  * **GET /auth/sign-in-offer** ·· [getSignInOffer](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sign-in-offer) ·· _auth · cella_
  *
@@ -1057,7 +1057,7 @@ export const getSignInOffer = <ThrowOnError extends boolean = true>(
 /**
  * Check email
  *
- * Tells whether this browser has signed in to the account with this email address before, by its device cookie. Any other browser gets `recognized: false`, whether or not the address has an account.
+ * Reports whether this browser has previously signed in to the account with the given email address using its device cookie. Any other browser receives `recognized: false`, regardless of whether the address has an account.
  *
  * **POST /auth/check-email** ·· [checkEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/check-email) ·· _auth · cella_
  *
@@ -1082,7 +1082,7 @@ export const checkEmail = <ThrowOnError extends boolean = true>(
 /**
  * Get MFA challenge
  *
- * For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.
+ * Returns the email address of the account for the pending MFA challenge stored in this browser.
  *
  * **GET /auth/mfa-challenge** ·· [getMfaChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/mfa-challenge) ·· _auth · cella_
  *
@@ -1100,9 +1100,9 @@ export const getMfaChallenge = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Open a link token
+ * Open link token
  *
- * Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.
+ * Opens an emailed token link and redirects to the app. A magic link signs in once in the browser that requested it. An invitation link is held in the browser for the confirmation page to redeem via `redeemLinkToken`, preventing email scanners from consuming it; a link already redeemed in this browser continues immediately.
  *
  * **GET /auth/invoke-token/{kind}/{token}** ·· [openLinkToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/invoke-token/{kind}/{token}) ·· _auth · cella_
  *
@@ -1123,7 +1123,7 @@ export const openLinkToken = <ThrowOnError extends boolean = true>(
 /**
  * Redeem held link
  *
- * Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use cookie. Answers where the browser goes next, which the page navigates to.
+ * Redeems the invitation link held by this browser after confirmation, sets a single-use cookie, and returns the redirect URL for the app.
  *
  * **POST /auth/invoke-token/{kind}** ·· [redeemLinkToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/invoke-token/{kind}) ·· _auth · cella_
  *
@@ -1144,7 +1144,7 @@ export const redeemLinkToken = <ThrowOnError extends boolean = true>(
 /**
  * Get redeemed link
  *
- * Gets basic data of the token held in the single-use cookie: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the cookie is valid.
+ * Returns metadata for the token stored in the single-use cookie, including the email address, invitation sender, and assigned membership target. Responds only while the cookie is valid.
  *
  * **GET /auth/token/{kind}/{id}** ·· [getRedeemedLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/token/{kind}/{id}) ·· _auth · cella_
  *
@@ -1166,7 +1166,7 @@ export const getRedeemedLink = <ThrowOnError extends boolean = true>(
 /**
  * Accept invitation token as current user
  *
- * Accepts the membership invitation held in the single-use cookie as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet collected by another user can be accepted this way.
+ * Accepts the membership invitation in the single-use cookie for the signed-in user, who must hold the invited email address. Accounts on another email must confirm it first via `confirmInvitationAddress` or receive 403 `invitation_address_unproven`; accounts without a verified email receive 403 `anonymous_account`. Rejects invitations already accepted by another user.
  *
  * **POST /auth/accept-invitation-token** ·· [acceptInvitationToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/accept-invitation-token) ·· _auth · cella_
  *
@@ -1184,9 +1184,9 @@ export const acceptInvitationToken = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Confirm the invited address
+ * Confirm invited email address
  *
- * Emails the address the invitation in the single-use cookie went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address collects none (403 `anonymous_account`).
+ * Emails a new confirmation link for the signed-in account to the invited address in the single-use cookie, invalidating older links. Opening the link lets the account accept the invitation without adding the email to the account. Returns 403 `anonymous_account` for accounts without a verified email.
  *
  * **POST /auth/confirm-invitation-address** ·· [confirmInvitationAddress](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/confirm-invitation-address) ·· _auth · cella_
  *
@@ -1206,7 +1206,7 @@ export const confirmInvitationAddress = <ThrowOnError extends boolean = true>(
 /**
  * Resend invitation
  *
- * Re-sends a pending invitation, named by the id of one of its tokens, to the address it went to. The fresh link replaces the older ones. Answers 204 whether or not an email went out.
+ * Resends a pending invitation identified by one of its token IDs to the original email address, invalidating older links. Always returns 204 regardless of whether an email was sent.
  *
  * **POST /auth/resend-invitation** ·· [resendInvitationWithToken](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/resend-invitation) ·· _auth · cella_
  *
@@ -1231,7 +1231,7 @@ export const resendInvitationWithToken = <ThrowOnError extends boolean = true>(
 /**
  * Sign out
  *
- * Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, and the demo organization it is the admin of.
+ * Revokes the current session and clears the session cookie, leaving the revoked row in the sessions list for audit retention. Targeting an embedded session leaves the regular session active, and vice versa. Signing out an anonymous session also deletes its account and the demo organization it administers.
  *
  * **POST /auth/sign-out** ·· [signOut](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-out) ·· _auth · cella_
  *
@@ -1251,7 +1251,7 @@ export const signOut = <ThrowOnError extends boolean = true>(
 /**
  * Get auth data
  *
- * Returns authentication related data of current user, including sessions, passkeys, TOTP and the institutions whose identity the user can add.
+ * Returns authentication data for the current user, including sessions, passkeys, TOTP, and institution connections the user can link.
  *
  * **GET /auth/me** ·· [getMyAuth](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/me) ·· _auth · cella_
  *
@@ -1271,7 +1271,7 @@ export const getMyAuth = <ThrowOnError extends boolean = true>(
 /**
  * Toggle MFA
  *
- * Enable or disable multifactor authentication for the current user. Needs a session stepped up with a passkey or TOTP.
+ * Enables or disables multi-factor authentication for the current user. Requires a session stepped up with a passkey or TOTP.
  *
  * **POST /auth:toggle-mfa** ·· [toggleMfa](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth:toggle-mfa) ·· _auth · cella_
  *
@@ -1296,7 +1296,7 @@ export const toggleMfa = <ThrowOnError extends boolean = true>(
 /**
  * Revoke sessions
  *
- * Revokes sessions of the current user by id. The rows stay for the audit trail and the sessions list shows them as revoked for the retention period. Revoking the current session signs out; revoking any other needs a recent proof of presence on this session (step-up).
+ * Revokes sessions for the current user by ID. Revoked rows remain visible in the sessions list for audit retention. Revoking the current session signs out; revoking other sessions requires a recent step-up verification.
  *
  * **POST /auth/sessions:revoke** ·· [revokeMySessions](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sessions:revoke) ·· _auth · cella_
  *
@@ -1319,9 +1319,9 @@ export const revokeMySessions = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Sign a user out everywhere
+ * Revoke all user sessions
  *
- * Ends every session of the user and every app they consented to, for a person locked out or whose account is compromised. The rows stay revoked for their sessions list, every stream they hold closes, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Revokes all sessions and consented OAuth apps for a locked-out or compromised user, closes active streams, and sends a notification email. Revoked rows remain in the sessions list for audit retention. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
  * **DELETE /auth/users/{userId}/sessions** ·· [revokeUserSessions](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/sessions) ·· _auth · cella_
  *
@@ -1340,9 +1340,9 @@ export const revokeUserSessions = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove a user's lost factor
+ * Remove user's lost factor
  *
- * Removes every passkey, or the authenticator app, of the user, for a person who lost them. When MFA is on and a required method is now gone, MFA turns off. The person is emailed about the removal, and about MFA when it turned off. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
  * **DELETE /auth/users/{userId}/factors/{factor}** ·· [removeUserFactor](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/factors/{factor}) ·· _auth · cella_
  *
@@ -1362,9 +1362,9 @@ export const removeUserFactor = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove an institution identity
+ * Remove institution identity
  *
- * Removes an institution identity from the current user: it no longer signs in to the account. Every other session of the user ends, and the user is emailed. An id the user does not hold answers 204 too.
+ * Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
  *
  * **DELETE /auth/identities/{identityId}** ·· [removeMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
  *
@@ -1383,9 +1383,9 @@ export const removeMyIdentity = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove a sign-in address
+ * Remove sign-in email
  *
- * Removes a proven address besides the primary from the current user: a sign-in link to it no longer reaches the account. Every other session of the user ends, and the user is emailed. The primary address stays, and an id the user does not hold answers 204 too.
+ * Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.
  *
  * **DELETE /auth/emails/{emailId}** ·· [removeMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
  *
@@ -1404,9 +1404,9 @@ export const removeMyEmail = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove a user's identities
+ * Remove user's identities
  *
- * Removes every institution identity of the user and every address besides their primary, for an account someone else got into: either may be theirs. Every session of the user ends as well, and the person is emailed. For system administrators with a second factor proven on this session; not for their own account, nor for another system administrator.
+ * Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
  * **DELETE /auth/users/{userId}/identities** ·· [removeUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
  *
@@ -1427,7 +1427,7 @@ export const removeUserIdentities = <ThrowOnError extends boolean = true>(
 /**
  * Send magic link
  *
- * Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.
+ * Sends a magic link sign-in email to the specified address and returns 204 regardless of whether an account exists. Accounts whose organization requires SSO receive an email pointing to the institution sign-in instead; browsers that previously signed in to that account receive 403 `sso_required`.
  *
  * **POST /auth/send-magic-link** ·· [sendMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-magic-link) ·· _auth · cella_
  *
@@ -1453,7 +1453,7 @@ export const sendMagicLink = <ThrowOnError extends boolean = true>(
 /**
  * Get pending magic link
  *
- * For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.
+ * Returns the email address for a magic link opened in a browser that did not request it, allowing the user to verify the account before confirming.
  *
  * **GET /auth/pending-magic-link** ·· [getPendingMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/pending-magic-link) ·· _auth · cella_
  *
@@ -1473,7 +1473,7 @@ export const getPendingMagicLink = <ThrowOnError extends boolean = true>(
 /**
  * Confirm magic link
  *
- * Signs in with the magic link this browser holds, confirmed from the app page. A form post from the app origin; redirects like opening the link.
+ * Completes sign-in for the magic link held by this browser after confirmation on the app page. Expects a same-origin form POST and redirects to the app.
  *
  * **POST /auth/confirm-magic-link** ·· [confirmMagicLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/confirm-magic-link) ·· _auth · cella_
  *
@@ -1492,7 +1492,7 @@ export const confirmMagicLink = <ThrowOnError extends boolean = true>(
 /**
  * Generate TOTP key
  *
- * Generates a new TOTP key for current user and returns a provisioning URI and Base32 manual key.
+ * Generates a new TOTP secret for the current user and returns a provisioning URI and Base32 manual key.
  *
  * **POST /auth/generate-totp-key** ·· [generateTotpKey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-totp-key) ·· _auth · cella_
  *
@@ -1512,7 +1512,7 @@ export const generateTotpKey = <ThrowOnError extends boolean = true>(
 /**
  * Delete TOTP
  *
- * Delete the current user's authenticator app (TOTP).
+ * Deletes the current user's TOTP authenticator app.
  *
  * **DELETE /auth/totp** ·· [deleteTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/totp) ·· _auth · cella_
  *
@@ -1532,7 +1532,7 @@ export const deleteTotp = <ThrowOnError extends boolean = true>(
 /**
  * Set TOTP
  *
- * Confirms TOTP setup by verifying a code from the authenticator app for the first time. On success, TOTP is registered for current user.
+ * Confirms TOTP setup by verifying an initial code from the authenticator app and registers TOTP for the current user.
  *
  * **POST /auth/totp** ·· [createTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/totp) ·· _auth · cella_
  *
@@ -1556,7 +1556,7 @@ export const createTotp = <ThrowOnError extends boolean = true>(
 /**
  * Verify TOTP
  *
- * Validates the TOTP code and completes TOTP based authentication.
+ * Validates the TOTP code and completes TOTP-based authentication.
  *
  * **POST /auth/sign-in-with-totp** ·· [signInWithTotp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-in-with-totp) ·· _auth · cella_
  *
@@ -1581,7 +1581,7 @@ export const signInWithTotp = <ThrowOnError extends boolean = true>(
 /**
  * Create passkey
  *
- * Register a passkey for passwordless authentication by verifying a signed passkey challenge and linking it to the current user. Multiple passkeys can be created for different devices/browsers.
+ * Registers a passkey for passwordless authentication by verifying a signed challenge and linking it to the current user. Users can register multiple passkeys across devices and browsers.
  *
  * **POST /auth/passkeys** ·· [createPasskey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/passkeys) ·· _auth · cella_
  *
@@ -1608,7 +1608,7 @@ export const createPasskey = <ThrowOnError extends boolean = true>(
 /**
  * Delete passkey
  *
- * Delete a passkey by id from the current user.
+ * Deletes a passkey by ID from the current user.
  *
  * **DELETE /auth/passkeys/{passkeyId}** ·· [deletePasskey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/passkeys/{passkeyId}) ·· _auth · cella_
  *
@@ -1629,7 +1629,7 @@ export const deletePasskey = <ThrowOnError extends boolean = true>(
 /**
  * Generate passkey challenge
  *
- * Starts the passkey registration or authentication flow by generating a passkey challenge tied to this device.
+ * Generates a WebAuthn passkey challenge tied to the current device to start passkey registration or authentication.
  *
  * **POST /auth/generate-passkey-challenge** ·· [generatePasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-passkey-challenge) ·· _auth · cella_
  *
@@ -1654,7 +1654,7 @@ export const generatePasskeyChallenge = <ThrowOnError extends boolean = true>(
 /**
  * Verify passkey
  *
- * Validates the signed passkey challenge and completes passkey based authentication.
+ * Validates the signed passkey challenge and completes passkey-based authentication.
  *
  * **POST /auth/sign-in-with-passkey** ·· [signInWithPasskey](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sign-in-with-passkey) ·· _auth · cella_
  *
@@ -1678,9 +1678,9 @@ export const signInWithPasskey = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get an SSO entry
+ * Get SSO entry
  *
- * What the entry page of an institution's sign-in shows: the organization, the institution and whether sign-in is active. Public by the connection id, the link an institution shares with its members.
+ * Returns public entry details for an institution's SSO sign-in page, including the organization, institution, and whether sign-in is active. Accessible publicly via the connection ID shared with members.
  *
  * **GET /auth/sso/connections/{connectionId}** ·· [getSsoEntry](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sso/connections/{connectionId}) ·· _auth · cella_
  *
@@ -1699,9 +1699,9 @@ export const getSsoEntry = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Start adding an institution identity
+ * Start adding institution identity
  *
- * Ties this browser's next institution sign-in with `kind=add-identity` to the current user, for ten minutes and once: the callback adds that identity to the user that started it. Call it right before sending the browser there.
+ * Binds this browser's next `kind=add-identity` SSO sign-in to the current user for a single use within 10 minutes. Call immediately before redirecting the browser to the SSO start endpoint.
  *
  * **POST /auth/sso/add-identity** ·· [startSsoAddIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/sso/add-identity) ·· _auth · cella_
  *
@@ -1719,9 +1719,9 @@ export const startSsoAddIdentity = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Sign in through an institution
+ * Sign in through institution
  *
- * Sends the browser to the connection's federation, straight to the institution's identity providers, so its own picker is skipped. `kind=add-identity` adds the institution identity to the signed-in user instead; other types are refused.
+ * Redirects the browser to the connection's federation and directly to the institution's identity providers, bypassing the federation picker. Setting `kind=add-identity` links the identity to the signed-in user instead; other kinds are rejected.
  *
  * **GET /auth/sso/connections/{connectionId}/start** ·· [startSso](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sso/connections/{connectionId}/start) ·· _auth · cella_
  *
@@ -1741,9 +1741,9 @@ export const startSso = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Sign in through a federation
+ * Sign in through federation
  *
- * Sends the browser to the federation without naming an institution: the federation's own picker lists the connected ones, and the callback finds the connection by the institution the sign-in asserts.
+ * Redirects the browser to the federation without specifying an institution. The federation's picker lists connected institutions, and the callback resolves the connection from the asserted institution.
  *
  * **GET /auth/sso/federations/{federation}/start** ·· [startSsoFederation](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sso/federations/{federation}/start) ·· _auth · cella_
  *
@@ -1763,9 +1763,9 @@ export const startSsoFederation = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Callback for SSO
+ * Handle SSO callback
  *
- * The redirect URI registered at every federation. Verifies the tokens, asserts the institution against the connection, signs the user in (creating the account and its membership on a first sign-in) or links the identity, and redirects to the frontend.
+ * Handles the OIDC redirect URI registered at each federation. Verifies tokens, validates the asserted institution against the connection, signs the user in (creating the account and membership on first sign-in) or links the identity, and redirects to the frontend.
  *
  * **GET /auth/sso/callback** ·· [ssoCallback](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/sso/callback) ·· _auth · cella_
  *
@@ -1788,9 +1788,9 @@ export const ssoCallback = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Send an SSO recovery link
+ * Send SSO recovery link
  *
- * For a browser whose institution sign-in was refused because an account already holds the asserted address or the institution does not prove it: emails a magic link to that address, which returns to the account page to add the institution identity. Takes no input; the browser holds the offer for ten minutes and spends it by asking.
+ * Emails a magic link to a browser whose SSO sign-in was rejected because an existing account holds the asserted email or the institution does not verify emails. The link returns to the account page to link the institution identity. Takes no input and consumes the 10-minute browser offer.
  *
  * **POST /auth/send-sso-recovery-link** ·· [sendSsoRecoveryLink](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-sso-recovery-link) ·· _auth · cella_
  *
@@ -1808,9 +1808,9 @@ export const sendSsoRecoveryLink = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Register at an LTI platform
+ * Register LTI platform
  *
- * The registration link an organization admin pastes into an LTI platform, which opens it in a frame (LTI Dynamic Registration). Checks the one-use link, the tenant's quota of LTI connections and the configuration's URL, then spends the link, reads the platform's OpenID configuration, registers the app as an LTI tool and stores the connection for the link's tenant. A refusal before the link is spent leaves it usable. Any LTI platform may frame the page, which holds no session.
+ * LTI Dynamic Registration endpoint opened in a platform iframe using a single-use registration link from an organization admin. Validates the link, tenant connection quota, and OpenID configuration URL, then consumes the link, fetches the platform configuration, registers the tool, and saves the connection. Rejections before the link is consumed leave it usable; any platform may frame this sessionless page.
  *
  * **GET /auth/lti/register** ·· [registerLtiPlatform](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/lti/register) ·· _auth · cella_
  *
@@ -1830,9 +1830,9 @@ export const registerLtiPlatform = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Start an LTI launch
+ * Start LTI launch
  *
- * A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page.
+ * Handles LTI 1.3 OIDC third-party login initiation (via GET or form POST) inside an iframe of the platform; rejects requests outside a frame. Looks up the active LTI connection by issuer and client ID, stores a single-use nonce in frame storage (or platform storage when frame storage is unavailable and the platform specifies a storage target), and redirects to the platform's authorization endpoint. The login page allows framing only from the platform's authorization and recorded page origins; text-only rejection responses allow framing from any origin.
  *
  * **GET /auth/lti/login** ·· [initiateLtiLogin](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/lti/login) ·· _auth · cella_
  *
@@ -1856,9 +1856,9 @@ export const initiateLtiLogin = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Start an LTI launch by form post
+ * Start LTI launch by form POST
  *
- * A platform's login initiation for a launch (LTI 1.3, OIDC third-party login), as a GET or a form post into a frame of the platform's page; the page refuses outside a frame. Finds the active LTI connection by issuer and client id, stores a one-use nonce and answers a page that keeps the nonce's value in the frame's own storage, or in platform storage when the frame keeps nothing and the platform names a storage frame, then goes on to the platform's authorization endpoint. Its page may be framed by the origin of the platform's authorization endpoint and the origin of the platform's own pages its registration recorded; a refusal, text only, by any page. A cross-site form post by design: the CSRF check leaves it out.
+ * Handles LTI 1.3 OIDC third-party login initiation (via GET or form POST) inside an iframe of the platform; rejects requests outside a frame. Looks up the active LTI connection by issuer and client ID, stores a single-use nonce in frame storage (or platform storage when frame storage is unavailable and the platform specifies a storage target), and redirects to the platform's authorization endpoint. The login page allows framing only from the platform's authorization and recorded page origins; text-only rejection responses allow framing from any origin. Exempt from CSRF checks because cross-site form POSTs are required by LTI 1.3.
  *
  * **POST /auth/lti/login** ·· [initiateLtiLoginByPost](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/lti/login) ·· _auth · cella_
  *
@@ -1888,9 +1888,9 @@ export const initiateLtiLoginByPost = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Receive an LTI launch
+ * Receive LTI launch
  *
- * The launch URL a platform posts the ID token to, cross-site by design: the CSRF check leaves it out. Acts on nothing: answers a page that reads the login's value back from the frame's own storage, or else from platform storage, accepting an answer from the platform's origin alone, and posts it with the ID token and the state to the finish route. The page refuses outside a frame.
+ * Receives the cross-site LTI 1.3 ID token POST from the platform (exempt from CSRF checks). Returns an HTML page that reads the stored nonce from frame storage or platform storage (accepting messages only from the platform origin) and posts it with the ID token and state to the finish route. Rejects requests outside a frame.
  *
  * **POST /auth/lti/launch** ·· [receiveLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/lti/launch) ·· _auth · cella_
  *
@@ -1918,7 +1918,7 @@ export const receiveLtiLaunch = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI key set
  *
- * The key set of one LTI connection, the `jwks_uri` the app registered at its platform: the public halves of the connection's own keys, which sign the client assertions the app sends that platform alone. It holds one key, and two while the key rotates: the next key is published days before it signs, and the key it replaces stays days after. It answers from before the platform answers the registration until the connection is deleted, and a platform may keep it five minutes. A connection without a key that decrypts answers 404.
+ * Returns the public JWKS (`jwks_uri`) registered for an LTI connection, used to verify client assertions signed for that platform. Contains one key normally and two during rotation (with the next key published days ahead and the previous key retained days after). Cached by platforms for up to 5 minutes; returns 404 if the connection has no decryptable key.
  *
  * **GET /auth/lti/connections/{connectionId}/jwks** ·· [getLtiKeySet](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/lti/connections/{connectionId}/jwks) ·· _auth · cella_
  *
@@ -1937,9 +1937,9 @@ export const getLtiKeySet = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Finish an LTI launch
+ * Finish LTI launch
  *
- * Posted same-origin by the launch page; a request the browser does not mark same-origin is refused. Checks the ID token in the order of the 1EdTech Security Framework and spends the login's nonce with the value the frame kept. Maps the launch's context to a channel, finds or creates the person by the platform's issuer and user id and applies the mapped role there. A launch without a context, or with one the app maps to no channel (by default one whose types name no course or group, such as a Canvas account), signs in only a person known here as a member of the organization, and adds no membership, role or seat. Then it keeps the browser key in a partitioned cookie, set at the first launch on the platform's site and kept by later ones, and redirects to the channel's embedded page with a one-use code for the embedded session in the address fragment. Refusals answer a page naming why.
+ * Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel, finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.
  *
  * **POST /auth/lti/finish** ·· [finishLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/lti/finish) ·· _auth · cella_
  *
@@ -1964,9 +1964,9 @@ export const finishLtiLaunch = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Redeem an LTI handoff
+ * Redeem LTI handoff
  *
- * Posted by the embedded page a finished launch opened, with the code from its URL fragment. Spends the hand-over and only then starts the embedded session, answering its secret, which the page keeps in memory alone and sends with every request. The code works once, for two minutes, only beside the browser key cookie the launch set and while its LTI connection is active: a second redemption, another browser, another platform's site and a deleted or disabled connection get a 401. A system admin outside the addresses allowed for system access gets a 403, as at any sign-in.
+ * Exchanges the single-use handoff code from the embedded launch URL fragment for an embedded session token kept in memory by the client. The code is valid once for 2 minutes, requires the matching partitioned browser-key cookie and an active LTI connection, and returns 401 on replay, browser or site mismatch, or a disabled/deleted connection. System admins outside allowed system-access IP addresses receive 403.
  *
  * **POST /auth/lti:redeem-handoff** ·· [redeemLtiHandoff](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/lti:redeem-handoff) ·· _auth · cella_
  *
@@ -1991,7 +1991,7 @@ export const redeemLtiHandoff = <ThrowOnError extends boolean = true>(
 /**
  * Get step-up state
  *
- * Whether this session stands stepped up for a kind of action, and what the user can offer to step up: a passkey or TOTP they hold, an emailed code, or setting up a second factor.
+ * Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.
  *
  * **GET /auth/step-up** ·· [getStepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/GET/auth/step-up) ·· _auth · cella_
  *
@@ -2010,9 +2010,9 @@ export const getStepUp = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Step up
+ * Step up session
  *
- * Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.
+ * Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.
  *
  * **POST /auth/step-up** ·· [stepUp](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/step-up) ·· _auth · cella_
  *
@@ -2037,9 +2037,9 @@ export const stepUp = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get a step-up passkey challenge
+ * Generate step-up passkey challenge
  *
- * Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.
+ * Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.
  *
  * **POST /auth/generate-step-up-passkey-challenge** ·· [generateStepUpPasskeyChallenge](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/generate-step-up-passkey-challenge) ·· _auth · cella_
  *
@@ -2057,9 +2057,9 @@ export const generateStepUpPasskeyChallenge = <ThrowOnError extends boolean = tr
   });
 
 /**
- * Email a step-up code
+ * Email step-up code
  *
- * For a user without a passkey or TOTP, or one replacing a lost factor while MFA is off: emails a code that steps up this session when entered within ten minutes. An account without a proven address is offered no code.
+ * Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.
  *
  * **POST /auth/send-step-up-code** ·· [sendStepUpCode](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/send-step-up-code) ·· _auth · cella_
  *
@@ -2079,7 +2079,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI contexts
  *
- * The contexts of the LTI connections of the organization's tenant, or of the one `connectionId` names, that a launch mapped to one of the organization's channels the caller can read, each with how its last member import ran. Requires permission to update the organization.
+ * Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
  *
@@ -2106,7 +2106,7 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
 /**
  * Get bundles
  *
- * Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.
+ * Returns a paginated list of the caller's private bundles in the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [listBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2135,7 +2135,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
 /**
  * Create bundle
  *
- * Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of active bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.
+ * Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
@@ -2191,7 +2191,7 @@ export const getBundle = <ThrowOnError extends boolean = true>(
 /**
  * Start bundle volume
  *
- * Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed URLs and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.
+ * Starts packing a volume within 12 hours of bundle creation, validating file paths and read permissions before instructing the packer to fetch signed URLs and wait for tus uploads to `tusUrl` (each with `path` and `assemblyUrl` metadata). Concurrent start attempts return 409, while retries after upload starts return the same target. Unreadable files reject the entire request without identifying them; readable files that cannot be signed are skipped and counted in `filesMissing`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume** ·· [startBundleVolume](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume) ·· _bundles · cella · product_
  *
@@ -2222,7 +2222,7 @@ export const startBundleVolume = <ThrowOnError extends boolean = true>(
 /**
  * Refresh bundle
  *
- * Asks the packer how each volume still packing stands and records the outcome, for a callback that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.
+ * Queries the packer for the status of in-progress volumes and records their outcomes when a callback was missed. Volumes still packing 1 hour after start, and unstarted volumes in a bundle idle for 1 hour, are marked failed.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh** ·· [refreshBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh) ·· _bundles · cella · product_
  *
@@ -2245,7 +2245,7 @@ export const refreshBundle = <ThrowOnError extends boolean = true>(
 /**
  * Download bundle volume
  *
- * Signs a URL to one zip of a ready bundle. Each download is recorded as a security event.
+ * Returns a signed download URL for a zip volume of a ready bundle and records a security event.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
  *
@@ -2273,7 +2273,7 @@ export const downloadBundle = <ThrowOnError extends boolean = true>(
 /**
  * Notify bundle volume
  *
- * The packer's callback once a volume's Assembly ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and Assembly of that volume. A callback sent again changes nothing.
+ * Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
  *
@@ -2305,7 +2305,7 @@ export const notifyBundle = <ThrowOnError extends boolean = true>(
 /**
  * Delete bundles
  *
- * Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.
+ * Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
  *
@@ -2333,7 +2333,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug
  *
- * Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.
+ * Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.
  *
  * **POST /tenants/{tenantId}:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}:check-slug) ·· _entities · cella_
  *
@@ -2360,7 +2360,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
 /**
  * Archive channel
  *
- * Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.
+ * Archives a channel under an organization, making it and its child channels read-only until unarchived (members can still leave or be removed, and reads/streams continue). Child channels keep their own archived flag unless `includeDescendants` is set. Requires update permission on the channel; organizations are archived at the tenant level instead.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
@@ -2389,7 +2389,7 @@ export const archiveChannel = <ThrowOnError extends boolean = true>(
 /**
  * Unarchive channel
  *
- * Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.
+ * Reopens an archived channel under an organization. Descendant channels keep their own archived flag unless `includeDescendants` clears it, and any descendant still flagged remains read-only. Requires update permission on the channel.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:unarchive** ·· [unarchiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive) ·· _entities · cella_
  *
@@ -2418,7 +2418,7 @@ export const unarchiveChannel = <ThrowOnError extends boolean = true>(
 /**
  * SSE stream
  *
- * SSE stream of what changed for the current user, with ids only: a `change` event for product rows it may read, a `signal` event for anything else, such as its own memberships and inbox.
+ * Opens an SSE stream of ID-only change notifications for the current user. Emits `change` events for readable product rows and `signal` events for other updates such as memberships and inbox items.
  *
  * **GET /me/stream** ·· [getMyStream](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/GET/me/stream) ·· _entities · cella_
  *
@@ -2438,7 +2438,7 @@ export const getMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Stream catchup
  *
- * Fetch what a client missed since its last sync: a frontier per declared lane (an organization, a product type and its cursor in the body), and per organization the counters of its counted signals.
+ * Returns changes missed since the client's last sync: a frontier per declared lane (organization, product type, and cursor) and per-organization signal counters.
  *
  * **POST /me/stream:catch-up** ·· [catchUpMyStream](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/me/stream:catch-up) ·· _entities · cella_
  *
@@ -2461,9 +2461,9 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Resolve a link card
+ * Resolve link card
  *
- * Reads the head of the page a member pasted and answers a card: its title, description, publisher and type, with copies of its preview image and icon in the app's public bucket. The page is fetched once from the API, under size, time and redirect limits and never on a private network; the tenant's card is cached for an hour and a failure for five minutes. A link without a card answers `link_card_unavailable` with a `reason`, and the editor keeps the plain link.
+ * Fetches page metadata for a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, and public-bucket copies of its preview image and icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *
@@ -2489,9 +2489,9 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Import an image
+ * Import image
  *
- * Copies an image from another site into the organization's folder of the app's public bucket, which goes with the organization, and answers its asset URL, which a media block may reference. The image's bytes decide its format: a JPEG, PNG, GIF or WebP of at most 2 MB is stored, anything else answers `link_card_unavailable` with a `reason`.
+ * Copies a remote image into the organization's folder in the public bucket and returns its asset URL for use in media blocks. Sniffs image bytes to allow JPEG, PNG, GIF, or WebP up to 2 MB; unsupported or oversized files return `link_card_unavailable` with a `reason`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
  *
@@ -2518,7 +2518,7 @@ export const importLinkImage = <ThrowOnError extends boolean = true>(
 /**
  * Locate link
  *
- * Answers where the product row of a 14-character link code sits, which is what the app needs to open the row's page. A caller who may not read the row gets the 404 of a code no row holds, also where the row is shared.
+ * Returns the tenant, organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.
  *
  * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}:locate) ·· _short-links · cella_
  *
@@ -2539,7 +2539,7 @@ export const locateLink = <ThrowOnError extends boolean = true>(
 /**
  * Open short link
  *
- * Answers the page of a 14-character link code. For a row that is shared, it is the unfurl of the row's visitor view, which sends a browser on to the app page of the share. Every other code answers one page, which sends a browser on to the app page that opens the row for a signed-in reader of it: a code no row holds and a row that is not shared read alike. Capitals in the code count as lowercase.
+ * Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
  *
  * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
  *
@@ -2559,7 +2559,7 @@ export const openShortLink = <ThrowOnError extends boolean = true>(
 /**
  * Open labeled short link
  *
- * Answers as `/{code}` does, whatever the label says. The label is the row's type letter and number such as `a7`, which tells a person what the link names: it opens nothing, and a label that names another row refuses nothing.
+ * Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
  *
  * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
  *
@@ -2580,7 +2580,7 @@ export const openLabeledShortLink = <ThrowOnError extends boolean = true>(
 /**
  * Start LTI tool registration
  *
- * Starts an LTI tool's Dynamic Registration: answers the LTI tool's registration URL with the platform's configuration URL and a one-use registration token added, to open in a frame or a new tab. The LTI tool registers itself with the token; its registration is private to the organization's tenant and waits for an admin's approval. Requires permission to update the organization.
+ * Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration** ·· [startLtiToolRegistration](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration) ·· _lti-platform · cella_
  *
@@ -2607,7 +2607,7 @@ export const startLtiToolRegistration = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI installations
  *
- * The LTI tools installed in the organization's tenant, pending, approved or disabled, each with its registration. Requires permission to update the organization.
+ * Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-installations** ·· [listLtiInstallations](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-installations) ·· _lti-platform · cella_
  *
@@ -2631,9 +2631,9 @@ export const listLtiInstallations = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get tabs of LTI installation
+ * Get LTI installation tabs
  *
- * Every tab of an LTI tool in the organization, on or off: the channel it sits in, by name, why it does not open, and whether the caller may remove it. The LTI tool reads the people of the channels of its tabs that open. Requires permission to update the organization.
+ * Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs** ·· [listLtiInstallationTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs) ·· _lti-platform · cella_
  *
@@ -2660,7 +2660,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
 /**
  * Approve LTI installation
  *
- * Approves a pending LTI tool: its service account becomes active. It starts with no personal field released, no access scope granted and no channel type allowed: it gets no tab and reads nothing until an update sets them. Disable it later as a service account.
+ * Approves a pending LTI installation and activates its service account. It starts with no released personal fields, no granted access scopes, and no allowed channel types until updated; disable it later via its service account.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve** ·· [approveLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve) ·· _lti-platform · cella_
  *
@@ -2683,7 +2683,7 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Delete LTI installation
  *
- * Deletes an LTI tool for good, waiting, approved or disabled: its registration, its service account, its tabs in every channel and their launches that have not reached the LTI tool. Rejecting a waiting LTI tool is this delete. Its tokens are refused at their next request. Adding it again takes a new registration. Requires permission to update the organization, and the step-up an approval asks.
+ * Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [deleteLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -2706,7 +2706,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI installation
  *
- * Replaces the personal fields an approved LTI tool's launches and member rows may carry, or the access scopes its own tokens may carry, each one the LTI tool asked for, or the channel types it may get a tab in. A field taken away here is gone from its next launch and its next read of members. A token that carries a scope taken away here is refused at its next request, and its tabs in a channel type taken away stop opening, and stop letting it read members, until the type is allowed again. Requires permission to update the organization.
+ * Updates an approved LTI installation's released personal fields, granted access scopes (from those requested by the tool), or allowed channel types. Removing a field, scope, or channel type takes effect immediately: removed fields stop appearing in launches and member reads, tokens carrying removed scopes are rejected, and tabs in disallowed channel types stop opening and reading members. Requires permission to update the organization.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
@@ -2736,7 +2736,7 @@ export const updateLtiInstallation = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI tabs
  *
- * A channel's tabs of LTI tools: each approved LTI tool of the organization's tenant, a disabled one or one not allowed in the channel's type only where it has a tab there, whether its tab there lets it read who is in the channel, why the caller may not place it or switch it on, which is also why its tab there does not open, and its resource link once placed, on or off. None in a channel type that holds no tabs: one the app makes no LTI context, other than the organization. Requires permission to update the channel, which an archived channel refuses.
+ * Lists LTI tools available or placed as tabs in a channel, including disabled or disallowed tools that already have a tab there, member-read access, any placement or launch restriction, and the resource link state. Returns no results for non-organization channel types that are not LTI contexts. Requires permission to update the channel (rejected for archived channels).
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-tabs** ·· [listLtiTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-tabs) ·· _lti-platform · cella_
  *
@@ -2764,7 +2764,7 @@ export const listLtiTabs = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI resource links
  *
- * The tabs of LTI tools switched on in a channel that open for the caller, by default in the order they follow until the channel's own tab order names them. A tab for its members opens for whoever holds a membership in the channel, and one for its editors for whoever may update it; a launch decides alike. Tabs switched off are listed for whoever may switch them, in the channel's LTI tabs. Requires permission to read the channel.
+ * Lists enabled LTI tool tabs in a channel that the caller can open, ordered by default until overridden by the channel's tab order. Member-audience tabs open for channel members and editor-audience tabs open for users with channel update permission; disabled tabs appear in the channel's LTI tabs list. Requires permission to read the channel.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links** ·· [listLtiResourceLinks](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
  *
@@ -2792,7 +2792,7 @@ export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
 /**
  * Create LTI resource link
  *
- * Places an approved LTI installation of the organization's tenant in a channel, as a tab that launches it as that channel; a channel holds one tab of an installation, and a channel type the app makes no LTI context holds none, the organization excepted. Requires permission to update the channel.
+ * Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links** ·· [createLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
  *
@@ -2822,7 +2822,7 @@ export const createLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Delete LTI resource link
  *
- * Removes a tab for good: its resource link and its launches that have not reached the LTI tool. What the LTI tool keeps under its id may be lost, which switching the tab off avoids. Requires permission to update its channel.
+ * Permanently deletes an LTI resource link tab and any pending launches. Data stored by the LTI tool under this resource link ID may be lost; disable the tab instead to preserve it. Requires permission to update the channel.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [deleteLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
@@ -2845,7 +2845,7 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Update LTI resource link
  *
- * Changes whom a resource link's tab opens for, or switches it on or off, keeping its id. Requires permission to update its channel; switching on also takes an active LTI tool allowed in the channel's type.
+ * Updates a resource link's audience or enabled state while preserving its ID. Requires permission to update the channel; enabling also requires an active LTI installation allowed in the channel's type.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [updateLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
@@ -2874,7 +2874,7 @@ export const updateLtiResourceLink = <ThrowOnError extends boolean = true>(
 /**
  * Start LTI launch
  *
- * Starts a launch of the resource link's LTI tool for the signed-in user: a one-use launch record, bound to this session and answered as the login initiation page a frame loads. The launch endpoint issues the ID token only to this session, in this browser, and checks again, when the LTI tool comes back, that the user may read the channel and that the tab opens for them. Requires permission to read its channel and a place in the tab's audience, which a 404 refuses as a tab that does not exist. A tab that does not open is refused with why: switched off, an LTI tool not active, a channel type that holds no tabs or is not allowed for it (409), or an archived channel (403).
+ * Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch** ·· [startLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch) ·· _lti-platform · cella_
  *
@@ -2897,7 +2897,7 @@ export const startLtiLaunch = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI members
  *
- * The members of a channel where an installed LTI tool has a tab that opens, as Names and Role Provisioning Services 2.0 (NRPS) lists them, for the LTI tool's own access token. The channel is the LTI context a launch of that tab names, and a launch's NRPS claim carries this URL. Each member is the id a launch sends as `sub`, their LTI roles there from their membership there, and the personal claims a launch would carry. It answers whom the installation's least privileged role there may see, ordered by id, and a `Link` header continues to the next page. `limit` is a hint, at least 25. A resource link's members (`rlid`) and the differences link are not served. A channel where it has no tab that opens, a channel above or below one, or a channel type the app does not have, answers 403, as for an installation placed nowhere
+ * Returns channel members in LTI Names and Role Provisioning Services 2.0 (NRPS) format for an installed tool's access token, scoped to the installation's least-privileged visibility and ordered by ID. Each entry includes the launch `sub`, LTI roles, and released personal claims; paginate with the `Link` header (`limit` is a hint of at least 25, while `rlid` filtering and differences links are not supported). Returns 403 if the tool has no open tab in that channel or the channel type is unsupported.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}** ·· [listLtiMembers](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}) ·· _lti-platform · cella_
  *
@@ -2925,7 +2925,7 @@ export const listLtiMembers = <ThrowOnError extends boolean = true>(
 /**
  * Initiate LTI login
  *
- * The page a launch frame loads: it posts the login initiation (1EdTech Security Framework, section 5.1.1.1) to the LTI tool's login URL, with hints that refer to the launch record. Loading it leaves the record for the launch endpoint, which spends it.
+ * Returns an HTML page for the launch frame that auto-posts the LTI login initiation (1EdTech Security Framework, section 5.1.1.1) with launch-record hints to the tool's login URL. Loading this page does not consume the launch record; the launch endpoint consumes it.
  *
  * **GET /lti-launches:initiate-login** ·· [initiateLtiLaunchLogin](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/lti-launches:initiate-login) ·· _lti-platform · cella_
  *
@@ -2945,7 +2945,7 @@ export const initiateLtiLaunchLogin = <ThrowOnError extends boolean = true>(
 /**
  * Protected resource metadata
  *
- * RFC 9728 metadata of this organization's MCP endpoint: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.
+ * Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource** ·· [getMcpProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/GET/tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource) ·· _mcp · cella_
  *
@@ -2967,7 +2967,7 @@ export const getMcpProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * MCP endpoint
  *
- * Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) endpoint, for the revisions that open with initialize. Requires an access token from the authorization server; exposes the MCP tools that modules registered (initialize, tools/list, tools/call). A missing token answers 401 with a WWW-Authenticate challenge naming where to find the authorization server metadata, and an invalid token or an API key adds invalid_token. A call outside the token scopes answers 403 with a WWW-Authenticate challenge naming the scope to step up to; in a batch it gets its own insufficient_scope error, the other calls keep their results, and the 200 carries the challenge. A browser Origin other than the app answers 403, and an MCP-Protocol-Version this server does not implement answers 400. GET and DELETE answer 405: the endpoint opens no stream and holds no session.
+ * Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/mcp** ·· [receiveMcpMessage](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/tenants/{tenantId}/organizations/{organizationId}/mcp) ·· _mcp · cella_
  *
@@ -2992,7 +2992,7 @@ export const receiveMcpMessage = <ThrowOnError extends boolean = true>(
 /**
  * Delete self
  *
- * Deletes the current user. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. No organization goes along: while the user is an organization's last admin the delete is refused, until another member is its admin or the organization is deleted.
+ * Deletes the current user, cascades membership removal, and nulls out remaining user references. Rejected while the user is the last admin of any organization; assign another admin or delete the organization first. Requires step-up authentication.
  *
  * **DELETE /me** ·· [deleteMe](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/DELETE/me) ·· _me · cella_
  *
@@ -3066,7 +3066,7 @@ export const updateMe = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the pending invitations of the signed-in user, each with its channel. One whose sender may no longer send it is deleted and left out.
+ * Returns pending invitations for the current user along with each target channel. Invitations whose sender no longer has permission to invite are deleted and omitted.
  *
  * **GET /me/invitations** ·· [listMyInvitations](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/invitations) ·· _me · cella_
  *
@@ -3089,7 +3089,7 @@ export const listMyInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Accept membership invitation
  *
- * Makes the caller a member of the invited channel, or leaves a membership they hold as it is. Returns the invitation's organization.
+ * Adds the current user to the invited channel (or leaves an existing membership unchanged) and returns the invitation's organization.
  *
  * **POST /me/invitations/{invitationId}:accept** ·· [acceptInvitation](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/POST/me/invitations/{invitationId}:accept) ·· _me · cella_
  *
@@ -3110,7 +3110,7 @@ export const acceptInvitation = <ThrowOnError extends boolean = true>(
 /**
  * Decline membership invitation
  *
- * Declines the invitation, and its emailed link stops working. Returns the invitation's organization.
+ * Declines the invitation, invalidating its email link, and returns the invitation's organization.
  *
  * **POST /me/invitations/{invitationId}:decline** ·· [declineInvitation](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/POST/me/invitations/{invitationId}:decline) ·· _me · cella_
  *
@@ -3157,7 +3157,7 @@ export const leaveMembership = <ThrowOnError extends boolean = true>(
 /**
  * Get upload token
  *
- * Generates and returns an upload token for uploading files or images, for the current user and organization. The upload template decides the bucket: avatars, covers and newsletter images are public, attachments private. An attachment token needs an organization the user may create attachments in, and is refused at its tenant's attachment quota before any file is stored. Only a system admin gets a newsletter image token.
+ * Generates an upload token for the current user and optional organization. The upload template selects the bucket (avatars, covers, and newsletter images are public; attachments are private). Attachment tokens require attachment create permission in the organization and are rejected if the tenant's attachment quota is reached; newsletter image tokens require system admin access.
  *
  * **GET /me/upload-token** ·· [getUploadToken](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/upload-token) ·· _me · cella_
  *
@@ -3179,7 +3179,7 @@ export const getUploadToken = <ThrowOnError extends boolean = true>(
 /**
  * Get my memberships
  *
- * Returns the memberships of the current user across all channel entities, in the tenants that serve this sign-in now.
+ * Returns the current user's memberships across all channel entities in tenants accessible to this session.
  *
  * **GET /me/memberships** ·· [listMyMemberships](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/memberships) ·· _me · cella_
  *
@@ -3202,7 +3202,7 @@ export const listMyMemberships = <ThrowOnError extends boolean = true>(
 /**
  * Get authorized apps
  *
- * Lists the OAuth clients the user consented to (MCP clients, registered apps) with their scopes.
+ * Lists OAuth clients the current user has authorized (such as MCP clients and registered apps) along with their granted scopes.
  *
  * **GET /me/authorized-apps** ·· [listAuthorizedApps](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/GET/me/authorized-apps) ·· _me · cella_
  *
@@ -3225,7 +3225,7 @@ export const listAuthorizedApps = <ThrowOnError extends boolean = true>(
 /**
  * Revoke authorized app
  *
- * Revokes a consent and deletes every token issued under it.
+ * Revokes an authorized app consent and deletes all tokens issued under it.
  *
  * **DELETE /me/authorized-apps/{authorizedAppId}** ·· [deleteAuthorizedApp](https://www.cellajs.com/docs/operations?operationTag=me#tag/me/DELETE/me/authorized-apps/{authorizedAppId}) ·· _me · cella_
  *
@@ -3246,7 +3246,7 @@ export const deleteAuthorizedApp = <ThrowOnError extends boolean = true>(
 /**
  * Protected resource metadata (API)
  *
- * RFC 9728 metadata of this tenant as an API resource: its resource identifier, the authorization server that issues tokens for it, and the scopes it understands.
+ * Returns RFC 9728 metadata for this tenant as an API resource, including its resource identifier, authorization server, and supported scopes.
  *
  * **GET /tenants/{tenantId}/.well-known/oauth-protected-resource** ·· [getApiProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=oauth-server#tag/oauth-server/GET/tenants/{tenantId}/.well-known/oauth-protected-resource) ·· _oauth-server · cella_
  *
@@ -3267,7 +3267,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites addresses to a channel entity such as an organization and says per address what happened: a new invitation, the earlier one sent again at the role this invite names, with the caller as its sender, an organization member added at once, or a declined invitation or a member left out. An invitation the channel holds at a role the caller may not hand out is not sent again: its address comes back in `refusedEmails`. A declined invitation keeps its address from being invited again until the sweep removes it, `retention.declinedInvitationHoldDays` after the decline. A tenant emails an address at most once a day: an address it emailed within the day gets no email and no new link, and the link it holds keeps working. Past the tenant's daily invitation emails (`invitationEmailsPerDay`) the request answers 429 and changes nothing. A created membership carries muted, hidden and display order only when it is the caller's own. A role that administers asks for a step-up.
+ * Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3295,9 +3295,9 @@ export const inviteMembers = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Check addresses before inviting
+ * Check emails before inviting
  *
- * Says per address what an invite would do, from what the caller already sees: members by their listed address and the channel's own invitations. Writes and sends nothing. Requires update permission on the channel.
+ * Previews the invite outcome for each email using members and channel invitations visible to the caller, without making changes or sending emails. Requires update permission on the channel.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:check-invite** ·· [checkMemberInvite](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:check-invite) ·· _memberships · cella_
  *
@@ -3326,7 +3326,7 @@ export const checkMemberInvite = <ThrowOnError extends boolean = true>(
 /**
  * Remove members
  *
- * Deletes the memberships of one or more members of a channel entity, named by their user IDs; the users themselves stay. An ID without a membership in the channel comes back in `refusedIds`.
+ * Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/members:batch-delete** ·· [batchDeleteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete) ·· _memberships · cella_
  *
@@ -3355,7 +3355,7 @@ export const batchDeleteMembers = <ThrowOnError extends boolean = true>(
 /**
  * Update membership
  *
- * Updates a membership: its role, or the muted, hidden or display order status. Send at least one field. Muted, hidden and display order are set by the member only, and the response carries them only on the caller's own membership. A hide that sends no display order moves the row to the top of the hidden rows, a show to the bottom of the active ones. A role change, and any change to another member's membership, requires update permission on the channel. A role that administers asks for a step-up.
+ * Updates a membership's role or self-only display fields (muted, hidden, display order; at least one field required). Display fields are returned only on the caller's own membership, with default ordering moving hidden rows to the top of hidden and shown rows to the bottom of active. Role changes or editing another member require channel update permission; admin roles require step-up authentication.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}** ·· [updateMembership](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/PATCH/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}) ·· _memberships · cella_
  *
@@ -3386,7 +3386,7 @@ export const updateMembership = <ThrowOnError extends boolean = true>(
 /**
  * Get list of members
  *
- * Retrieves members (users) of a channel entity by ID, including their associated membership data, for a caller whose roles read the channel's people. Pass ?include=counts for per-member counts, and ?include=mfa for `mfaRequired`, which only admins of the organization receive.
+ * Lists members of a channel entity with their membership data for callers permitted to view the channel's users. Pass `?include=counts` for per-member counts and `?include=mfa` for `mfaRequired` (returned only to organization admins).
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/members** ·· [listMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/members) ·· _memberships · cella_
  *
@@ -3418,7 +3418,7 @@ export const listMembers = <ThrowOnError extends boolean = true>(
 /**
  * Get list of invitations
  *
- * Returns the draft and pending invitations of a channel entity, identified by ID, to a user who may update it and whose roles read its people, as inviting requires; an archived channel still lists them. Each row names the address it went to, its role and its inviter, and looks the same whether an account holds the address or not.
+ * Lists draft and pending invitations for a channel entity (including archived channels). Requires channel update permission and permission to read its users. Each row includes the target email, role, and inviter identically regardless of whether an account exists for that email.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/invitations** ·· [listInvitations](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/invitations) ·· _memberships · cella_
  *
@@ -3446,7 +3446,7 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Resend pending invitation
  *
- * Re-sends the invitation email for a pending invitation, named by its own id; an invitation holding a token gets a fresh one, and a draft one waits for its channel's publish. An address the tenant emailed within the day gets nothing, and the link it holds keeps working. Answers 204 alike for every pending invitation, and 429 past the tenant's daily invitation emails. Requires what sending it requires: update permission on the invited channel and the right to hand out its role; the public auth resend endpoint stays for invitees holding an expired token.
+ * Resends the email for a pending invitation by ID, issuing a fresh token when applicable (draft invitations wait until the channel is published). Skips sending if the tenant already emailed that address today, returning 204 for any pending invitation and 429 past the tenant's daily limit. Requires channel update permission and permission to assign the invitation's role; invitees with expired tokens should use the public auth resend endpoint.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
  *
@@ -3469,7 +3469,7 @@ export const resendInvitation = <ThrowOnError extends boolean = true>(
 /**
  * Withdraw pending invitation
  *
- * Withdraws a pending invitation, named by its own id, with its links, so its seat frees. A declined invitation is the invitee's answer and is not withdrawn. Requires what sending it requires: update permission on the invited channel and the right to hand out its role.
+ * Withdraws a pending invitation by ID and invalidates its links to free the seat. Declined invitations cannot be withdrawn. Requires channel update permission and permission to assign the invitation's role.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}** ·· [deleteInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/DELETE/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}) ·· _memberships · cella_
  *
@@ -3492,7 +3492,7 @@ export const deleteInvitation = <ThrowOnError extends boolean = true>(
 /**
  * Get public counts
  *
- * Returns the number of users and of each channel entity type, such as organizations. This endpoint is public and uses a 1 minute in memory cache for performance.
+ * Returns public counts of users and each channel entity type (such as organizations). Cached in memory for 1 minute.
  *
  * **GET /public/metrics** ·· [getPublicCounts](https://www.cellajs.com/docs/operations?operationTag=metrics#tag/metrics/GET/public/metrics) ·· _metrics · cella_
  *
@@ -3512,7 +3512,7 @@ export const getPublicCounts = <ThrowOnError extends boolean = true>(
 /**
  * Send app counts
  *
- * Starts a count of the app and answers before it runs. The count leaves as one log record of the event `app.counts` over the app’s OpenTelemetry export, to the monitor that receives its telemetry. A process counts at most once in 10 minutes: an ask within them answers 429. Without a telemetry export it answers 409 `telemetry_export_off`.
+ * Triggers an asynchronous app count and responds immediately with 202. Emits a single `app.counts` log record via OpenTelemetry export; rate-limited to once every 10 minutes per process (returns 429 within that window) and returns 409 `telemetry_export_off` if telemetry export is disabled.
  *
  * **POST /public/metrics:send-counts** ·· [sendAppCounts](https://www.cellajs.com/docs/operations?operationTag=metrics#tag/metrics/POST/public/metrics:send-counts) ·· _metrics · cella_
  *
@@ -3531,7 +3531,7 @@ export const sendAppCounts = <ThrowOnError extends boolean = true>(
 /**
  * List notifications
  *
- * Returns the current user notification inbox, newest first, with the unread count. Ambient posts are not included: those are covered by unseen counts. Rows older than the retention window are removed nightly.
+ * Returns the current user's notification inbox, newest first, along with the unread count. Excludes ambient posts (tracked via unseen counts); entries older than the retention window are pruned nightly.
  *
  * **GET /notifications** ·· [listNotifications](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/GET/notifications) ·· _notifications · cella_
  *
@@ -3555,7 +3555,7 @@ export const listNotifications = <ThrowOnError extends boolean = true>(
 /**
  * Mark notifications as read
  *
- * Marks specific notifications read by id, everything in one thread, or all unread notifications when the body is empty. An empty `ids` marks none, and `ids` with `threadId` is refused. Idempotent.
+ * Marks specific notifications by ID, an entire thread, or all unread notifications (when the body is empty) as read. An empty `ids` array marks none, combining `ids` with `threadId` is rejected, and repeated calls are idempotent.
  *
  * **POST /notifications:mark-read** ·· [markNotificationsRead](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/POST/notifications:mark-read) ·· _notifications · cella_
  *
@@ -3581,7 +3581,7 @@ export const markNotificationsRead = <ThrowOnError extends boolean = true>(
 /**
  * Get notification preferences
  *
- * Email and digest preferences for the current user. In-app delivery is not opt-out.
+ * Returns email and digest notification preferences for the current user. In-app delivery cannot be disabled.
  *
  * **GET /me/notification-preferences** ·· [getNotificationPreferences](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/GET/me/notification-preferences) ·· _notifications · cella_
  *
@@ -3601,7 +3601,7 @@ export const getNotificationPreferences = <ThrowOnError extends boolean = true>(
 /**
  * Update notification preferences
  *
- * Partial update; unspecified keys keep their stored value.
+ * Partially updates notification preferences for the current user; omitted keys keep their stored values.
  *
  * **PATCH /me/notification-preferences** ·· [updateNotificationPreferences](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/PATCH/me/notification-preferences) ·· _notifications · cella_
  *
@@ -3626,9 +3626,9 @@ export const updateNotificationPreferences = <ThrowOnError extends boolean = tru
   });
 
 /**
- * Open an unsubscribe link
+ * Open unsubscribe link
  *
- * Redirects an unsubscribe link from an email to the page that asks to confirm it, and changes nothing: email scanners and link previews open links on their own. No auth.
+ * Redirects an email unsubscribe link to a confirmation page without modifying preferences, protecting against automated email scanners and link previews. No authentication required.
  *
  * **GET /notifications/unsubscribe** ·· [openUnsubscribeLink](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/GET/notifications/unsubscribe) ·· _notifications · cella_
  *
@@ -3650,7 +3650,7 @@ export const openUnsubscribeLink = <ThrowOnError extends boolean = true>(
 /**
  * Unsubscribe from a notification category
  *
- * Turns off one email category. The token identifies the user and the category, so unsubscribing from the digest leaves other email untouched. The confirmation page and an email client's one-click unsubscribe (RFC 8058) post here. No auth.
+ * Disables email notifications for the single category encoded in the token without affecting other categories. Used by the confirmation page and RFC 8058 one-click unsubscribe clients. No authentication required.
  *
  * **POST /notifications/unsubscribe** ·· [unsubscribeNotifications](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/POST/notifications/unsubscribe) ·· _notifications · cella_
  *
@@ -3671,9 +3671,9 @@ export const unsubscribeNotifications = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Turn a notification category back on
+ * Resubscribe to a notification category
  *
- * Undoes an unsubscribe with the same link token, from the page that confirmed it. No auth.
+ * Re-enables a previously unsubscribed notification category using the same link token from the confirmation page. No authentication required.
  *
  * **POST /notifications:resubscribe** ·· [resubscribeNotifications](https://www.cellajs.com/docs/operations?operationTag=notifications#tag/notifications/POST/notifications:resubscribe) ·· _notifications · cella_
  *
@@ -3696,7 +3696,7 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
 /**
  * Get list of organizations
  *
- * Returns a list of organizations across tenants: the `-` tenant covers every tenant. With `memberUserId` it lists that user's organizations where the caller sees them.
+ * Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.
  *
  * **GET /tenants/-/organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/-/organizations) ·· _organizations · cella · channel_
  *
@@ -3725,7 +3725,7 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Create organization
  *
- * Creates the organization of a tenant, which holds one: the body takes one item.
+ * Creates the single organization for a tenant. The request body accepts one item.
  *
  * **POST /tenants/{tenantId}/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations:batch-create) ·· _organizations · cella · channel_
  *
@@ -3750,7 +3750,7 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get organization
  *
- * Retrieves an organization by ID within a tenant. Pass ?slug=true to resolve by slug instead. A scoped API key or access token gets no `counts`.
+ * Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
  *
@@ -3817,7 +3817,7 @@ export const updateOrganization = <ThrowOnError extends boolean = true>(
 /**
  * Publish organization
  *
- * Publishes a draft organization, then sends its draft invitations, of every role except its prepare roles. Safe to repeat: on a published organization it sends invitations an earlier call left waiting.
+ * Publishes a draft organization and sends its draft invitations for all non-prepare roles. Idempotent: calling again on a published organization sends any remaining unsent invitations.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}:publish** ·· [publishOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations/{organizationId}:publish) ·· _organizations · cella · channel_
  *
@@ -3839,7 +3839,7 @@ export const publishOrganization = <ThrowOnError extends boolean = true>(
 /**
  * Delete organizations
  *
- * Deletes organizations by ID within a tenant. Deleting marks the tenant deleted: members lose access at once, and the organization with everything in it is removed after the deleted-tenant period; until then a system admin can restore it.
+ * Deletes organizations by ID within a tenant by marking the tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.
  *
  * **POST /tenants/{tenantId}/organizations:batch-delete** ·· [batchDeleteOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations:batch-delete) ·· _organizations · cella · channel_
  *
@@ -3863,9 +3863,9 @@ export const batchDeleteOrganizations = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Get the Web Push application server key
+ * Get Web Push VAPID key
  *
- * Returns the VAPID public key `PushManager.subscribe()` needs, or null while push sending is off (push turned off, VAPID keys missing, or keys or subject refused); the client then offers no push toggle. `subscribed` tells whether the current user's notifications are pushed to this browser.
+ * Returns the VAPID public key required by `PushManager.subscribe()`, or `null` when push notifications are disabled or misconfigured. `subscribed` indicates whether the current user's notifications are pushed to this browser.
  *
  * **GET /push/vapid** ·· [getPushVapid](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/GET/push/vapid) ·· _push · cella_
  *
@@ -3883,9 +3883,9 @@ export const getPushVapid = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Register a Web Push subscription
+ * Register Web Push subscription
  *
- * Stores the push subscription of this browser for the current user, in place of the browser's earlier one. The endpoint must be an https URL of a known browser push service. An embedded session, which belongs to no known browser, is refused. The subscription goes when the user signs out of this browser, from here or from another one; it outlasts a session that expires.
+ * Registers or replaces the current user's Web Push subscription for this browser, requiring an `https` endpoint from a known browser push service. Embedded sessions are rejected. The subscription persists across session expiry and is removed when the user signs out of this browser.
  *
  * **POST /push/subscriptions** ·· [createPushSubscription](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/POST/push/subscriptions) ·· _push · cella_
  *
@@ -3909,9 +3909,9 @@ export const createPushSubscription = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove the Web Push subscription
+ * Remove Web Push subscription
  *
- * Stops pushing the current user's notifications to this browser; without a subscription it changes nothing.
+ * Removes the current user's Web Push subscription for this browser; has no effect if no subscription exists.
  *
  * **POST /push/subscriptions:remove** ·· [removePushSubscription](https://www.cellajs.com/docs/operations?operationTag=push#tag/push/POST/push/subscriptions:remove) ·· _push · cella_
  *
@@ -3931,7 +3931,7 @@ export const removePushSubscription = <ThrowOnError extends boolean = true>(
 /**
  * Get unseen counts
  *
- * Returns the number of unseen product entities per parent channel entity and entity type for the current user. Counts only entities created or published within the seen window: an older one is never unseen.
+ * Returns unseen product entity counts per parent channel and entity type for the current user. Only entities created or published within the seen window are counted.
  *
  * **GET /me/unseen-counts** ·· [getUnseenCounts](https://www.cellajs.com/docs/operations?operationTag=seen#tag/seen/GET/me/unseen-counts) ·· _seen · cella_
  *
@@ -3951,7 +3951,7 @@ export const getUnseenCounts = <ThrowOnError extends boolean = true>(
 /**
  * Mark entities as seen
  *
- * Records that the current user has viewed one or more product entities. Deduplicates against existing records. Updates entity view counts for newly seen entities.
+ * Records that the current user has viewed one or more product entities, deduplicating existing entries and incrementing view counts for newly seen items.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}:mark-seen** ·· [markSeen](https://www.cellajs.com/docs/operations?operationTag=seen#tag/seen/POST/tenants/{tenantId}/organizations/{organizationId}:mark-seen) ·· _seen · cella_
  *
@@ -4005,7 +4005,7 @@ export const listServiceAccounts = <ThrowOnError extends boolean = true>(
 /**
  * Create service account
  *
- * Creates a machine actor bound to this organization at the given role (capped at your own), optionally issuing its first API key in the same call.
+ * Creates a service account bound to this organization with the specified role (capped at the caller's role), optionally issuing its first API key.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts** ·· [createServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts) ·· _service-accounts · cella_
  *
@@ -4034,7 +4034,7 @@ export const createServiceAccount = <ThrowOnError extends boolean = true>(
 /**
  * Update service account
  *
- * Renames, disables or re-enables a service account. An account that acted is disabled, never deleted. A pending LTI tool installation changes status only by its approval or rejection.
+ * Renames, disables, or re-enables a service account. Active accounts are disabled rather than deleted, and a pending LTI tool installation changes status only through approval or rejection.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}** ·· [updateServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/PATCH/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}) ·· _service-accounts · cella_
  *
@@ -4063,7 +4063,7 @@ export const updateServiceAccount = <ThrowOnError extends boolean = true>(
 /**
  * Get API keys
  *
- * Lists the API keys of a service account. Secrets are never returned here.
+ * Lists the API keys of a service account. Secrets are never returned.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [listApiKeys](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/GET/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
  *
@@ -4089,7 +4089,7 @@ export const listApiKeys = <ThrowOnError extends boolean = true>(
 /**
  * Create API key
  *
- * Issues an API key for a service account; the plaintext is returned once. With `rollFrom`, the previous key keeps working for the overlap window. An account that installs an app or an LTI tool takes no key: it acts through its registration.
+ * Issues an API key for a service account and returns the plaintext secret once. Passing `rollFrom` keeps the previous key valid during the overlap window; app and LTI tool service accounts authenticate via their registration and cannot issue API keys.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [createApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
  *
@@ -4116,7 +4116,7 @@ export const createApiKey = <ThrowOnError extends boolean = true>(
 /**
  * Revoke API key
  *
- * Revokes an API key: it stops working within 10 seconds in every process. The row stays for the audit trail.
+ * Revokes an API key across all processes within 10 seconds while preserving the record for auditing.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke** ·· [revokeApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke) ·· _service-accounts · cella_
  *
@@ -4140,7 +4140,7 @@ export const revokeApiKey = <ThrowOnError extends boolean = true>(
 /**
  * Get list of submissions
  *
- * Returns a list of submissions of every kind: contact form, info request and waitlist.
+ * Lists all submissions across contact forms, info requests, and waitlist entries.
  *
  * **GET /submissions** ·· [listSubmissions](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/GET/submissions) ·· _submissions · cella_
  *
@@ -4165,7 +4165,7 @@ export const listSubmissions = <ThrowOnError extends boolean = true>(
 /**
  * Create submission
  *
- * Submits a contact form message, an info request or a waitlist entry. Every submission gets the same answer: a waitlist entry from an address that has an account gets an email pointing to sign-in, and a repeat of a waitlist entry or info request is dropped. A waitlist entry answers 404 while the app keeps no waitlist.
+ * Submits a contact message, info request, or waitlist entry. Returns the same 204 response for valid submissions; waitlist entries for existing accounts trigger a sign-in email, duplicate waitlist or info requests are ignored, and waitlist entries return 404 when the waitlist is disabled.
  *
  * **POST /submissions** ·· [createSubmission](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/POST/submissions) ·· _submissions · cella_
  *
@@ -4192,7 +4192,7 @@ export const createSubmission = <ThrowOnError extends boolean = true>(
 /**
  * Delete submissions
  *
- * Deletes one or more submissions from the system by their IDs. An ID that names no submission comes back in `refusedIds`.
+ * Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.
  *
  * **POST /submissions:batch-delete** ·· [batchDeleteSubmissions](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/POST/submissions:batch-delete) ·· _submissions · cella_
  *
@@ -4217,7 +4217,7 @@ export const batchDeleteSubmissions = <ThrowOnError extends boolean = true>(
 /**
  * Invite to system
  *
- * Invites one or more users to the system via email. Can be used to onboard system level users or admins.
+ * Invites one or more users to the system by email to onboard system-level users or admins.
  *
  * **POST /users:invite** ·· [inviteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:invite) ·· _system · cella_
  *
@@ -4242,7 +4242,7 @@ export const inviteUsers = <ThrowOnError extends boolean = true>(
 /**
  * Count pending system invitations
  *
- * Returns how many addresses hold an unexpired system invitation, one sent outside any organization.
+ * Returns the count of email addresses with an active, unexpired system invitation sent outside any organization.
  *
  * **GET /system:count-invitations** ·· [countSystemInvitations](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/GET/system:count-invitations) ·· _system · cella_
  *
@@ -4262,7 +4262,7 @@ export const countSystemInvitations = <ThrowOnError extends boolean = true>(
 /**
  * Delete users
  *
- * Deletes one or more users from the system based on a list of IDs. This also removes the user's memberships (cascade) and sets references to the user to null where applicable. An ID that names no user, the acting admin's own account, another system admin's or an organization's last admin comes back in `refusedIds`, and that account stays.
+ * Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `refusedIds`.
  *
  * **POST /users:batch-delete** ·· [batchDeleteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:batch-delete) ·· _system · cella_
  *
@@ -4287,7 +4287,7 @@ export const batchDeleteUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get user
  *
- * Retrieves a user by ID. The requesting user's roles must let it see the user, through one of the user's memberships. Pass ?slug=true to resolve by slug instead. Pass ?include=mfa for `mfaRequired`, which only the user themselves, system admins and admins of an organization the user is a member of receive.
+ * Retrieves a user by ID (or by slug with `?slug=true`) if the caller has permission to view them through a shared membership. Pass `?include=mfa` to include `mfaRequired`, visible only to the user, system admins, and admins of an organization the user belongs to.
  *
  * **GET /users/{userId}** ·· [getUser](https://www.cellajs.com/docs/operations?operationTag=users#tag/users/GET/users/{userId}) ·· _users · cella_
  *
@@ -4310,7 +4310,7 @@ export const getUser = <ThrowOnError extends boolean = true>(
 /**
  * Update user
  *
- * Updates a user identified by ID.
+ * Updates a user by ID.
  *
  * **PATCH /users/{userId}** ·· [updateUser](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/PATCH/users/{userId}) ·· _system · cella_
  *
@@ -4339,7 +4339,7 @@ export const updateUser = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Newsletter to members
+ * Send newsletter to members
  *
  * Sends a newsletter to members of one or more specified organizations.
  *
@@ -4370,7 +4370,7 @@ export const sendNewsletter = <ThrowOnError extends boolean = true>(
 /**
  * Join organization
  *
- * Makes the caller a member of the organization at its most privileged role. A system admin then works in it as any member does, until they leave. A membership the caller holds at a lower role is raised to that role; one that holds it already is answered unchanged. A new membership takes a seat of the tenant's member limit: a tenant without a free seat answers 403, and one that is suspended, deleted or expired answers 404.
+ * Adds the calling system admin to an organization at its highest role (upgrading any lower existing membership, or returning an existing top-role membership unchanged). New memberships consume a tenant seat; returns 403 if no seat is available and 404 if the tenant is suspended, deleted, or expired.
  *
  * **POST /system:join-organization** ·· [joinOrganization](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/system:join-organization) ·· _system · cella_
  *
@@ -4395,7 +4395,7 @@ export const joinOrganization = <ThrowOnError extends boolean = true>(
 /**
  * Get list of tenants
  *
- * Returns a paginated list of tenants of the listed kinds, or of the kinds named. System admin access required.
+ * Returns a paginated list of tenants filtered by default or specified kinds. Requires system admin access.
  *
  * **GET /tenants** ·· [listTenants](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/GET/tenants) ·· _tenants · cella_
  *
@@ -4420,9 +4420,9 @@ export const listTenants = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Create a tenant for yourself
+ * Create tenant
  *
- * Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.
+ * Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.
  *
  * **POST /tenants** ·· [createTenant](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/POST/tenants) ·· _tenants · cella_
  *
@@ -4440,9 +4440,9 @@ export const createTenant = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Update a tenant
+ * Update tenant
  *
- * Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.
+ * Updates a tenant by ID. Requires system admin access; a tenant's kind cannot be changed after creation.
  *
  * **PATCH /tenants/{tenantId}** ·· [updateTenant](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/PATCH/tenants/{tenantId}) ·· _tenants · cella_
  *
@@ -4469,9 +4469,9 @@ export const updateTenant = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Take a demo
+ * Create demo
  *
- * Gives this browser a demo: a throwaway account signed in by a demo session, with a tenant of kind `demo` and the organization it administers, filled by the app. The tenant goes after the demo period with everything in it and the account. A demo session invites no one, creates no tenant, adds no sign-in method and hands out no lasting access. A browser that holds a demo gets it back; one whose demo ended gets a new one.
+ * Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.
  *
  * **POST /demos** ·· [createDemo](https://www.cellajs.com/docs/operations?operationTag=tenants#tag/tenants/POST/demos) ·· _tenants · cella_
  *
@@ -4491,7 +4491,7 @@ export const createDemo = <ThrowOnError extends boolean = true>(
 /**
  * Get connections
  *
- * The tenant's connections: the institutions whose members sign in to its organization through an SSO federation. System admin access required.
+ * Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.
  *
  * **GET /tenants/{tenantId}/connections** ·· [listConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/connections) ·· _connections · cella_
  *
@@ -4515,7 +4515,7 @@ export const listConnections = <ThrowOnError extends boolean = true>(
 /**
  * Create connection
  *
- * Connects an institution to the tenant: the federation it signs in through, its domains and its IdP entity ids. Starts `pending` until the institution activated the service at the federation; one SSO connection per tenant, and a domain belongs to one connection.
+ * Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.
  *
  * **POST /tenants/{tenantId}/connections** ·· [createConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/tenants/{tenantId}/connections) ·· _connections · cella_
  *
@@ -4546,7 +4546,7 @@ export const createConnection = <ThrowOnError extends boolean = true>(
 /**
  * Delete connection
  *
- * Removes a connection and ends every session that came through it. Identities that came through it keep their rows; members stay members.
+ * Deletes a connection and revokes all active sessions created through it. Existing user identities and memberships are preserved.
  *
  * **DELETE /tenants/{tenantId}/connections/{connectionId}** ·· [deleteConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
  *
@@ -4568,7 +4568,7 @@ export const deleteConnection = <ThrowOnError extends boolean = true>(
 /**
  * Update connection
  *
- * Changes the name, domains, IdP entity ids, status or provisioning of a connection; the federation stays what it was.
+ * Updates the name, domains, IdP entity IDs, status, or provisioning settings of an existing connection; the federation cannot be changed.
  *
  * **PATCH /tenants/{tenantId}/connections/{connectionId}** ·· [updateConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/PATCH/tenants/{tenantId}/connections/{connectionId}) ·· _connections · cella_
  *
@@ -4599,7 +4599,7 @@ export const updateConnection = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI connections
  *
- * The LTI platforms the app is registered at for the organization's tenant. Requires permission to update the organization.
+ * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/connections) ·· _connections · cella_
  *
@@ -4624,7 +4624,7 @@ export const listLtiConnections = <ThrowOnError extends boolean = true>(
 /**
  * Create LTI registration link
  *
- * A one-use link to paste into an LTI platform's Dynamic Registration. Whoever opens it first registers the platform's connection for the organization's tenant, so it is answered once and only its hash is stored. Requires permission to update the organization.
+ * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
  *
@@ -4646,7 +4646,7 @@ export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
 /**
  * Delete LTI connection
  *
- * Removes an LTI connection: its platform launches the app no more, and every session its launches started ends. Identities that came through it keep their rows; members stay members.
+ * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
  *
  * **DELETE /tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
  *
@@ -4669,7 +4669,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
 /**
  * Get list of users
  *
- * Returns a list of users. Only system admins receive the system `role`, and only they may filter or sort by it.
+ * Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.
  *
  * **GET /users** ·· [listUsers](https://www.cellajs.com/docs/operations?operationTag=users#tag/users/GET/users) ·· _users · cella_
  *
@@ -4696,7 +4696,7 @@ export const listUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get Yjs token
  *
- * Returns an Ed25519-signed token for collaboratively editing one product entity the caller may update. It names the entity, its tenant and organization, and expires after 90 seconds; the Yjs relay verifies it with the public key alone, without a backend callback, and closes the socket when it expires. Before then the editor fetches a fresh token here and sends it on the open socket, so a caller this route refuses loses the socket within 90 seconds. Costs no API points.
+ * Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity, tenant, and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/tenants/{tenantId}/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
  *
@@ -4720,7 +4720,7 @@ export const getYjsToken = <ThrowOnError extends boolean = true>(
 /**
  * Pull Yjs document
  *
- * Returns what the caller's copy of one product entity's collaborative document lacks, for a client that cannot reach the Yjs relay: the document's seed id, an update holding what the caller's state vector lacks, and the server's state vector. A document never opened is seeded from the stored description first, as the relay seeds it; a description the server cannot convert answers 400 `invalid_request`, and its document stays unopened. The caller must be allowed to update the entity, as for a Yjs token. A POST, since a state vector can outgrow a URL. Costs no API points.
+ * Returns the document seed ID, missing Yjs update diff, and server state vector for a product entity when a client cannot reach the Yjs relay (uses POST because state vectors can exceed URL limits). Unopened documents are seeded from the stored description first; an unconvertible description returns 400 `invalid_request` and leaves the document unopened. Requires update permission on the entity and costs no API points.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/yjs/pull** ·· [pullYjsDocument](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/tenants/{tenantId}/organizations/{organizationId}/yjs/pull) ·· _yjs · cella_
  *
@@ -4749,7 +4749,7 @@ export const pullYjsDocument = <ThrowOnError extends boolean = true>(
 /**
  * Push Yjs update
  *
- * Appends one Yjs update to a product entity's collaborative document, for a client that cannot reach the Yjs relay. The answer follows the commit, so a 200 means the server holds the update; the relay passes it to open collab sessions and folds it into the document. An update made under another seed id than the document's answers 409 `document_reseeded` with the current one in `meta.seedId`, and with null when the document has no row: pull, which seeds it, then post again. At most 512 KB of update per request, base64url-encoded. The caller must be allowed to update the entity, as for a Yjs token. Costs no API points.
+ * Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/yjs/push** ·· [pushYjsUpdate](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/tenants/{tenantId}/organizations/{organizationId}/yjs/push) ·· _yjs · cella_
  *
