@@ -1,32 +1,31 @@
 <!-- review:unreviewed -->
 # Refusals
 
-This page lists the answer each refused request gets on a tenant, a channel, a row or a person, and why.
+This page maps each rejected request on a tenant, channel, row, or user to its exact HTTP status, error type, and rationale.
 
 ### TL;DR
 
-Each situation has one answer: no route, app or test meets two shapes for one cause. No answer confirms an id to a
-caller who may not read what it names. A refusal the caller brings about is no fault of the app.
+Every rejection condition maps to one consistent response across all routes and tests. Error responses never confirm whether a resource ID exists to callers who cannot read it, and caller-triggered errors are never logged as application faults.
 
-## What an answer carries
+## Error response format
 
-A refusal the caller's request or state brings about carries severity `warn` or `info` and no log id. Severity `error` is kept for the app's faults, such as a row that must exist and is gone.
+Rejections caused by the caller's request or state log at `warn` or `info` severity with no log ID. Severity `error` is reserved for application faults, such as a required row unexpectedly missing.
 
-The members an answer names beside its type, such as `resource`, are top-level members of the error body.
+Extra fields listed beside an error type (such as `resource`, `entityType`, or `reason`) appear as top-level properties in the RFC 9457 error body.
 
 ## Situations
 
-| Situation | Answer | Why |
+| Situation | Response | Why |
 | --- | --- | --- |
-| The tenant: missing, inactive, none of the actor's, or not an API key's tenant | 403 `forbidden`, `resource: 'tenant'` | A tenant id is no secret: every member knows it, and the one answer only says "not yours" |
-| Anything under a tenant the caller may not read, missing and unreadable alike: an organization the tenant does not hold, a channel or product, a home channel named in a list query or a create, an invitation | 404 `not_found` with `entityType` | A 403 would confirm the id. An API key or access token without the scope of a type the route reaches beyond its own gets the same 404, except the home a create names |
-| An action denied on a row the caller reads, a create its home denies, or a bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller already knows the row |
-| An API key or access token whose scopes cover none of those the route declares | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | The answer confirms no id: the refusal comes before any row is loaded |
-| A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
-| A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel: the answer names the state that refuses, not the id |
-| A role above the caller's on the channel: assigned, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
-| A list option the caller may not use, such as another user's role filter | 403 `forbidden`, `reason` | Refused, never dropped: a dropped option answers a narrower question with the wider list |
-| Another user the caller does not see, missing and unseen alike | 403 `forbidden`, `entityType: 'user'` | One answer hides existence, as a 404 would |
-| A channel slug another channel of the same type holds in the tenant | `slug_exists` from create and rename. The slug check answers 409 taken, 204 free | A slug is unique inside its tenant alone, which every channel URL names. No answer tells one tenant another's channel names |
+| Tenant is missing, inactive, not bound to the actor, or not the API key's tenant | 403 `forbidden`, `resource: 'tenant'` | Tenant IDs are not secret (every member knows theirs); one response simply states "not yours" |
+| Unreadable or missing resource inside a tenant: wrong organization, channel, product, home channel in a list query or create, or invitation | 404 `not_found`, `entityType` | Returning 403 would confirm the ID exists. API keys or access tokens missing the scope of a secondary entity type also get 404, except on the home channel specified in a create |
+| Denied action on a readable row, denied create in a readable home, or bulk call where nothing is allowed | 403 `forbidden`, `entityType` | The caller can already read the target resource |
+| API key or access token lacks all scopes declared by the route | 403 `forbidden`, `reason: 'insufficient_scope'`, `scope` | Confirms no resource ID because the check runs before loading any row |
+| Channel members, invitation list, or invite request without `user` read at that channel | 403 `forbidden`, `entityType: 'user'` | The caller can read the channel; the response identifies the unreadable entity type |
+| Write inside or targeting an archived channel | 403 `channel_archived`, `entityType` | The caller can read the channel; the response identifies the blocking state |
+| Assigning a channel role higher than the caller's, or acting on a member or service account with a higher role | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller can act on the channel; the response identifies the disallowed role |
+| Disallowed list option (such as filtering by another user's role) | 403 `forbidden`, `reason` | Rejected rather than ignored; dropping a filter would return a wider list than requested |
+| Another user the caller cannot see (missing or unseen) | 403 `forbidden`, `entityType: 'user'` | One uniform response hides whether the user account exists |
+| Channel slug already used by another channel of the same type in the tenant | `slug_exists` on create/rename; slug check returns 409 (taken) or 204 (free) | Slugs are unique only per tenant (included in every channel URL), avoiding cross-tenant disclosure |
 
-The answers of a sign-in, a token, a quota and a step-up are in [Authentication](../AUTHENTICATION.md#refusals).
+For sign-in, token, quota, and step-up errors, see [Authentication](../AUTHENTICATION.md#refusals).

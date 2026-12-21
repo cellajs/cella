@@ -1,170 +1,143 @@
 <!-- review:unreviewed -->
 # Authentication
 
-This page explains how people sign in and sign up, and the tokens, [passkeys](https://www.w3.org/TR/webauthn/), second factors, step-up and rate limits behind it.
+This page explains passwordless sign-in, account sign-up, single-use tokens, [WebAuthn passkeys](https://www.w3.org/TR/webauthn/), MFA, step-up verification, and rate limits.
 
 ### TL;DR
 
-Nobody has a password. A person signs in with a magic link, a passkey or an institution account, and gets a session cookie
-that holds a random secret. Anything that must work once, such as an emailed link, is a token with one lifecycle.
-Changing how an account is protected first asks the session to prove its user again.
+Authentication is passwordless, using magic links, passkeys, or institutional SSO, and issues a signed session cookie backed by a hashed secret. Single-use actions (emailed links, challenges, and verification codes) share one token lifecycle. Sensitive account and system operations require step-up verification.
 
 ## Sign-in methods
 
-| Method | What proves the person |
+| Method | Proof mechanism |
 | --- | --- |
-| Magic link | The inbox: a link emailed to the address, opened in the browser that asked for it |
-| Passkey | A WebAuthn passkey on the device |
-| Institutional sign-in | An account at the institution, asserted through an identity federation ([Institutional sign-in](./authentication/SSO.md)) |
-| TOTP | A code from an authenticator app, as a second factor only |
+| Magic link | Inbox access: a link emailed to the address and opened in the requesting browser |
+| Passkey | A WebAuthn passkey on the user's device |
+| Institutional sign-in | An institution account asserted via an OIDC identity federation ([Institutional sign-in](./authentication/SSO.md)) |
+| TOTP | A time-based code from an authenticator app (second factor only) |
 
-You turn methods on in `appConfig.enabledAuthMethods`. A method that is off refuses its routes, and the sessions it started stay until they expire. A passkey or TOTP already set up can still be deleted.
+Enable methods in `appConfig.enabledAuthMethods`. Disabling a method blocks its routes while existing sessions remain valid until expiry; configured passkeys and TOTP authenticators can still be deleted.
 
-The sign-in page first asks for the address. A browser that signed in to that account before goes on to sign in. Every other browser sees the same page, account or not: the link, if any, arrives by email.
+Sign-in requests an email address first. Browsers that previously signed in to that account proceed directly to sign-in. Other browsers receive the same generic page regardless of whether the account exists, with any magic link delivered by email.
 
-A sign-in ends in a [session](./authentication/SESSIONS.md), after an MFA challenge when the account requires one. An institutional sign-in starts a session of the app's own. Signing out at the institution ends nothing here.
+Every sign-in ends in a [session](./authentication/SESSIONS.md) after an MFA challenge if enabled. Institutional sign-in creates an independent app session; signing out at the institution does not end it.
 
-From an address outside `SYSTEM_ADMIN_IP_ALLOWLIST`, a system administrator can neither sign in nor act as one. They act as a plain user until the session proves their passkey or authenticator app, by the sign-in or a step-up. Until then a system route answers `step_up_required`, which offers `enroll` to an administrator without a factor. The system panel asks for the step-up as it opens.
+System admins can sign in and use system routes only from IPs in `SYSTEM_ADMIN_IP_ALLOWLIST` ([System admins](./PERMISSIONS.md#system-admins)). Until their session verifies a passkey or TOTP factor (at sign-in or via step-up), they act as regular users and system routes return `step_up_required` (offering `enroll` when no factor is configured).
 
-The allowlist and rate limits read the address the outermost proxy in front of the API appended. `trustedProxyHops` in the mode's config says how many such proxies there are: one in the template's production and staging, its load balancer. A count above the real one lets a client choose the address, and one below gives every client the same address, which the allowlist never matches.
+Both the IP allowlist and rate limiters read the client IP appended by the outermost trusted proxy, configured via `trustedProxyHops` (1 in staging and production behind a load balancer). Setting this too high allows clients to spoof IPs. Setting it too low collapses all clients to the proxy IP and breaks allowlists and rate limits.
 
 ## Sign-up
 
-An account exists only once its inbox is proven. An account is identified by the proofs it holds, never by an address. Sign-up needs open registration or a pending invitation, checked at the start and at completion.
+Accounts require a verified email inbox (except anonymous accounts) and are identified by stored auth proofs rather than raw email addresses. Sign-up requires either open registration or a pending invitation, checked at both initiation and completion.
 
-The account is created at the proof, with its address and its pending invitations: the click on a magic link to an unknown address.
+New accounts are created when proof completes (opening a magic link for an unknown address), attaching pending invitations automatically. Addresses asserted by an identity federation are marked verified only under the SSO connection's domain rule ([Institutional sign-in](./authentication/SSO.md)).
 
-An address an external party asserts becomes proven only under its connection's address rule ([Institutional sign-in](./authentication/SSO.md)).
+Holding an invitation link proves nothing because links can be forwarded:
 
-Holding an invitation link proves nothing, since it can be forwarded:
+- **Inbox verification:** Accepting requires the signed-in account to hold the invited address, or to open a verification link emailed to that inbox for the current account.
+- **No address attachment:** Accepting creates the channel membership without adding the invited address to the account.
+- **Account conflict notice:** Accepting informs a signed-in link holder if another account already holds that address.
+- **Redirect target:** Accepting opens the joined channel directly from both sign-in and the Accept button.
 
-- **Accepting.** The account holds the invited address, or opens a link emailed to that inbox for this account.
-- **Address stays off.** Accepting creates the membership and never adds the invited address to the account.
-- **One disclosure.** Accepting tells a signed-in link holder whether another account holds that one address.
-- **Landing.** An accept opens the channel joined, from the sign-in that accepts a followed link and from the Accept button alike.
-
-Say a person signed in to a work account opens an invitation sent to their personal address. The accept is refused until they open a new link, emailed to that address for the work account. The personal address stays off the work account.
-
-An anonymous account is the exception to a proven inbox: nothing about it is proven. The account of a [demo tenant](./MULTI_TENANCY.md#tenant-kinds) is one. Only the [anonymous session](./ANONYMOUS_SESSIONS.md) minted for it signs it in, never an emailed link: an address is proven only from a signed-in session.
+[Anonymous accounts](./ANONYMOUS_SESSIONS.md) (used for [demo tenants](./MULTI_TENANCY.md#tenant-kinds) and LTI launches) are the exception to inbox verification. They sign in only through their minted session, never via emailed links.
 
 ## Tokens
 
-A token is anything that must work once. The `auth/core/tokens/` module issues, opens and spends every token, with one policy per kind. Only a hash is stored. The raw value exists only in the link, the cookie or the emailed code that carries it.
+`auth/core/tokens/` issues, redeems, and consumes all single-use tokens under per-kind policies. Only a hash is stored in the database; the raw secret exists only in the link, cookie, or emailed code.
 
-| Kind | Carried in | What it is for | Expires after |
+| Kind | Transport | Purpose | Lifetime |
 | --- | --- | --- | --- |
-| `magic` | link | Signing in or up through the inbox | minutes |
-| `invitation` | link | Joining the channel it invites to | a week |
-| `mfa-challenge` | cookie | The MFA challenge between the first proof and the session | minutes |
-| `sso-add-identity` | cookie | Adding an institution identity to the signed-in account | minutes |
-| `step-up` | code | Proving presence again with an emailed code | minutes |
+| `magic` | Link | Sign-in or sign-up via email inbox | Minutes |
+| `invitation` | Link | Joining an invited channel | 1 week |
+| `mfa-challenge` | Cookie | Second-factor verification between first proof and session start | Minutes |
+| `sso-add-identity` | Cookie | Linking an institutional identity to a signed-in account | Minutes |
+| `step-up` | Code | Re-verifying presence with an emailed code | Minutes |
 
-Seven rules decide what opening a link does:
+Token redemption follows four rules:
 
-- Opening a link only holds it in the browser. A click on the app's page then redeems it with a POST: an email scanner or a link preview does not use it up.
-- A magic link is the one link that redeems on opening, and only in the browser that asked for it.
-- A planted link signs nobody in: opened anywhere else, the link waits on a page that names the address.
-- The first redemption wins. The token then works for a short while in that browser alone.
-- A magic link signs in once, and its sign-in spends it: a second click needs a new link. After a failed second factor the MFA challenge stays open until it expires.
-- A link of another account than the signed-in one is refused.
-- An expired link leads to a page that offers a new one.
-
-A token or code issued for a session serves that session alone and dies with it.
+- **Two-step redemption:** Opening a link stores it in the browser and requires a `POST` click to redeem, preventing email scanners and link previews from consuming it. Magic links are the sole exception and auto-redeem only in the requesting browser.
+- **Planted-link protection:** A magic link opened in any other browser pauses on a confirmation page displaying the target address instead of signing in.
+- **Single-use & race safety:** The first redemption wins and binds the token briefly to that browser. Completing a magic-link sign-in consumes it; a failed second factor keeps the `mfa-challenge` open until expiry.
+- **Account & session binding:** Links belonging to another signed-in account are rejected. Tokens and codes issued for a session work only for that session and expire with it. Expired links direct users to a reissue page.
 
 ## Second factors and MFA
 
-With MFA on, the inbox alone no longer signs in. MFA needs both a passkey and an authenticator app. When one is lost, the other still signs in.
+Enabling MFA requires configuring both a passkey and a TOTP authenticator app so losing one still allows sign-in. Once MFA is active, inbox access alone cannot sign in.
 
-A passkey sign-in needs no MFA challenge. A passkey proves both factors itself: every passkey registration and sign-in requires user verification. Any other sign-in of such an account issues an `mfa-challenge` token. Only a passkey or an authenticator code completes it.
+Passkey sign-ins satisfy MFA directly because every passkey registration and sign-in requires user verification. All other sign-in methods issue an `mfa-challenge` token requiring a passkey or TOTP code. Adding a factor or linking an institutional identity sends a security email to the account.
 
-Setting up a factor or adding an institution identity sends a security email to the account's address.
+In NIST SP 800-63B terms, a magic link is a recovery link rather than an authenticator. Accounts requiring AAL2 must enable MFA.
 
-In NIST SP 800-63B terms a magic link is a recovery link, not an authenticator. An account that needs AAL2 turns MFA on.
+Five safeguards protect second factors:
 
-Five rules protect the factors:
-
-- **One-time passkey challenge.** A passkey challenge serves one purpose and answers at most once.
-- **Random user handle.** Every registration makes a new one, and a sign-in finds the account by its credential id.
-- **Unknown passkeys.** A distinct refusal for them reveals no account, since a passkey names no address.
-- **No framed ceremony.** The frontend refuses to be framed by another origin.
-- **TOTP secret.** It is encrypted at rest under `DATA_ENCRYPTION_KEY`.
+- **One-time passkey challenges:** Each passkey challenge is bound to one purpose and consumed on first use.
+- **Random user handles:** Every passkey registration generates a fresh handle; sign-in looks up accounts by WebAuthn credential ID.
+- **Unknown passkeys:** Returning `404 passkey_not_found` reveals no account because passkeys carry no email address.
+- **Anti-framing:** The frontend blocks framing by other origins.
+- **Encrypted TOTP secrets:** Stored encrypted at rest under `DATA_ENCRYPTION_KEY`.
 
 ## Step-up
 
-A request that changes the account or hands out lasting access needs a session that proved its user present within the last ten minutes. A step-up also sets a cookie of its own. Only a browser holding it counts as stepped up. A session cookie copied before the proof stays unproven.
+Requests that modify account security or grant persistent access require a session verified within the 10-minute step-up window. Verification sets a dedicated `session-step-up` cookie; a session cookie copied earlier cannot pass step-up checks.
 
-How much proof a request asks depends on what it does:
-
-| Request | Holds a passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
+| Action | Holds passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
-| Read a system route | factor, at any time in the session | set up a factor | set up a factor |
-| Mint an API key, create or re-enable a service account, consent to an OAuth client, any write on a system route | factor | set up a factor | set up a factor |
-| Add an institution identity, invite or promote someone to a role that administers | factor | emailed code | emailed code |
-| Set up a passkey or authenticator app, end another session, delete the account | factor | passes | emailed code |
-| Delete a passkey or the authenticator app, turn MFA on or off | factor | | |
+| Read a system route | Factor (anytime in session) | Set up a factor | Set up a factor |
+| Mint an API key, create/re-enable a service account, grant OAuth consent, write on a system route | Factor | Set up a factor | Set up a factor |
+| Link an SSO identity, invite or promote to a role that administers | Factor | Emailed code | Emailed code |
+| Add a passkey or TOTP, end another session, delete the account | Factor | Passes | Emailed code |
+| Delete a passkey or TOTP, toggle MFA | Factor | | |
 
-- **Factor**: a passkey or TOTP proven on this session within the window.
-- **SSO factor**: an SSO sign-in counts when the institution asserted MFA within the window.
-- **Set up a factor**: the dialog adds a passkey or authenticator app, then sends the request again.
-- **Passes**: the recent sign-in suffices.
-- **Emailed code**: emailed for this session and typed into the same dialog. Any device can read the email.
+- **Factor:** A passkey or TOTP verified on this session within the step-up window.
+- **SSO factor:** Counts when the institution asserted MFA within the step-up window.
+- **Set up a factor:** The verification dialog registers a passkey or TOTP app, then retries the request.
+- **Passes:** The recent sign-in satisfies the check.
+- **Emailed code:** Issued for this session and entered in the dialog (readable on any device with mailbox access).
 
-An emailed code is no factor: it is only as strong as the mailbox. With MFA off, it may set up a new factor after one is lost: the mailbox signs in anyway. With MFA on, the other factor replaces the lost one.
+An emailed code is only as strong as the mailbox and is not a second factor. With MFA off, it can register a replacement factor after a loss; with MFA on, the remaining factor must be used.
 
-A system administrator steps up only with their own passkey or TOTP, and an SSO sign-in never counts. While they hold a factor, setting up another asks for it, and so do deleting one and turning MFA off. Their first factor rests on the mailbox: only an emailed code sets it up, never a recent sign-in. A system administrator who loses every factor has no way back through the app. Recovery refuses another system administrator as its target.
+System admins can step up only with their own passkey or TOTP (SSO MFA never counts). Their first factor requires an emailed code rather than a recent sign-in. Once a factor exists, adding or removing factors and disabling MFA require it. System admins who lose every factor cannot be recovered through the app, and system admin recovery rejects system admin targets.
 
-On the frontend, wrap the request in `withStepUp(request)`. On a `step_up_required` refusal it opens the "Confirm it's you" dialog and sends the request once more.
+On the frontend, wrap protected calls in `withStepUp(request)` to catch `step_up_required`, open the verification dialog, and retry. Actions that only revoke access require no step-up: signing out, revoking an API key or authorized app, disabling a service account, and leaving an organization.
 
-Acts that only take access away need no step-up: signing out, revoking an API key or an authorized app, disabling a service account and leaving an organization.
-
-A system administrator recovers another account from the users table, with a step-up of their own: sign the person out everywhere, or remove every passkey or the authenticator app they lost. MFA turns off when a required method is gone. The person is emailed about each act.
+System admins (with their own step-up) can recover regular user accounts from the users table by signing the user out everywhere or removing lost passkeys or TOTP. Removing a required method disables MFA, and the user is emailed on each action.
 
 ## Module boundary
 
-The auth module keeps what every sign-in relies on apart from the sign-in methods, in three folders:
+The `auth` module separates shared primitives from sign-in methods across three directories: `core/` (sessions, tokens, step-up), `flows/` (sign-in methods), and `account/` (account settings).
 
-- `core/`: sessions, tokens and step-up.
-- `flows/`: the sign-in methods.
-- `account/`: the account page.
+To add or swap an authenticator, implement it in `flows/` and finish sign-in through `finishSignIn`, which enforces MFA unless the flow reports a verified second factor (redirect flows like magic link and SSO all use it). Email-backed accounts are created via `createAccount`; email-less LTI and demo accounts use `insertAnonymousUser`.
 
-To use another authenticator, you replace the methods in `flows/` and end its sign-in in `finishSignIn`, which asks an account with MFA on for its second factor before a session starts. `core/index.ts` names what the rest of the app may import, and `backend/tests/auth-boundary.test.ts` holds three rules:
-
-- Outside code imports the index only.
-- The core imports no flow but the one read of the factors a user holds.
-- The tokens module has an opener for every link kind. A flow registers its link kinds with `registerLinkOpener` when its handlers load.
-
-Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSignIn`, whose extras report the proof: a second factor already proven skips the app's own MFA challenge. An account with an address comes from `createAccount`. An LTI or demo account starts without one and comes from `insertAnonymousUser`.
+Boundary tests (`backend/tests/auth-boundary.test.ts`) enforce three rules: external code imports only `core/index.ts`; `core/` imports no flow except reading a user's configured factors; every link token kind registers an opener via `registerLinkOpener`.
 
 ## Rate limits
 
-Rate limits slow down heavy use and guessing. Every read runs through a default limiter, counted per user or service account, or per IP address for a visitor. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range fetch served by the [range response cache](./SYNC_ENGINE.md#range-response-cache) does not count against the read rate limit.
+Every read route runs through a default read limiter keyed per user or service account (or per client IP for visitors). Declare route limiters via `xRateLimiter` (required on writes; overrides the default on reads). Requests served from the [range response cache](./SYNC_ENGINE.md#range-response-cache) do not count against read limits. For machine hourly budgets, see [Interoperability](./INTEROPERABILITY.md#access-scopes).
 
-The OpenAPI docs show each limiter with its budget. A refusal is a 429 with `Retry-After`. The default read limiter also reports what is left of its budget in `RateLimit` header fields.
+OpenAPI docs list each limiter's budget. Exceeded limits return `429` with `Retry-After`; the default read limiter also sends `RateLimit` headers.
 
-- **HMAC pseudonyms.** An IP or email address enters a limiter key as an HMAC pseudonym, never in the clear.
-- **Shared counts.** Processes share counts. While the database is unreachable, each process counts on its own. A service in a process of its own can decide when that is, and how long a count may wait.
-- **Lost on a crash.** A database crash or failover clears every count.
+- **HMAC-hashed keys:** Client IPs and email addresses enter limiter keys as HMAC pseudonyms, never plaintext.
+- **Shared with fallback:** Counts are shared across processes in Postgres and fall back to per-process memory if the database is unreachable (standalone services configure their own fallback timeout).
+- **Volatile on crash:** Database crashes or failovers clear active counters.
 
-Email and failed proofs carry limits of their own:
+Email and failed-verification limits add stricter controls:
 
-- **Typed addresses.** An email to an address someone else typed is also capped per address.
-- **Failed proofs.** They count per client address even for a signed-in user. Failed second factors also count per account.
-- **Daily tier.** Every failure budget also has one, which slows a patient guesser.
-- **Weeks for TOTP.** Its failures also count over weeks. A correct code never resets that count.
-- **Self-lifting block.** It lifts once the weeks pass, where NIST SP 800-63B disables the authenticator.
+- **Recipient caps:** Emails sent to user-entered addresses are additionally capped per target address.
+- **Failed verifications:** Counted per client IP even for signed-in users, with failed second factors also counted per account.
+- **Daily tier & TOTP lockouts:** Every failure budget includes a daily tier. TOTP failures additionally accumulate over weeks without resetting on success, lifting automatically once that multi-week window passes (unlike NIST SP 800-63B's permanent lockout).
 
 ## Refusals
 
-Each situation has one answer. Those on a tenant, a channel, a row or a person are in [Refusals](./permissions/REFUSALS.md).
+Each auth failure maps to one error response. For tenant, channel, row, and user error responses, see [Refusals](./permissions/REFUSALS.md).
 
-| Situation | Answer | Why |
+| Condition | Response | Reason |
 | --- | --- | --- |
-| A token this browser does not hold, or one that expired | 401 `<kind>_not_found` or `<kind>_expired` | The token was the proof: without it the request is not authenticated |
-| A passkey the server does not hold for the account | 404 `passkey_not_found` | The credential id comes from the caller's authenticator: the answer reveals no account |
-| A link or invitation of another account than the signed-in one | 409 `user_mismatch` | The request conflicts with the signed-in account, not with the request's shape |
-| An institution account, or an address the institution asserted, that another account holds | 409 `sso_conflict` or `sso_email_exists` | The caller's state, not a fault of the app |
-| Not signed in, or a session that ended | 401 `unauthorized`, `no_session`, `session_expired` or `session_revoked` | The frontend sends a person to sign-in on these four alone |
-| A tenant quota that is full | 403 `restrict_by_app`, or `restrict_by_org` for member seats | The tenant's quota, not a rate. Waiting does not lift it, so never a 429 |
-| A tenant's invitation emails for the day spent | 429 `invitation_limit_reached` with `retryAfter` | A rate: the next day lifts it, and a system admin raises the tenant's `invitationEmailsPerDay` |
-| An account-security route without the recent proof it asks | 403 `step_up_required` naming the methods | `withStepUp` opens the proof dialog on it and sends the request again |
-| A sign-in method the tenant does not allow for this person | 403 `sso_required` with the connection | The tenant decides how the people it knows through a connection sign in |
+| Token missing in this browser or expired | `401` `<kind>_not_found` or `<kind>_expired` | Without a valid token proof, the request is unauthenticated |
+| Passkey not registered on the server | `404` `passkey_not_found` | Credential ID comes from the authenticator; reveals no account |
+| Link or invitation belongs to another signed-in account | `409` `user_mismatch` | Conflicts with the active account state, not request syntax |
+| Institutional identity or asserted address held by another account | `409` `sso_conflict` or `sso_email_exists` | Caller account state conflict, not a server fault |
+| Unauthenticated or ended session | `401` `unauthorized`, `no_session`, `session_expired`, or `session_revoked` | The only four responses that trigger a frontend redirect to sign-in |
+| Tenant quota reached | `403` `restrict_by_app` (or `restrict_by_org` for member seats) | Quota limit, not a rate limit; waiting does not lift it |
+| Tenant daily invitation email limit reached | `429` `invitation_limit_reached` with `retryAfter` | Rate limit that resets daily (adjustable via `invitationEmailsPerDay`) |
+| Account-security route missing recent step-up proof | `403` `step_up_required` listing allowed methods | Triggers `withStepUp` to prompt verification and retry |
+| Sign-in method blocked by tenant SSO policy | `403` `sso_required` with the SSO connection | Tenant restricts linked users to its configured SSO connection |
