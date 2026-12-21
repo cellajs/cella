@@ -22,7 +22,7 @@ export const memberRoleIn = (channelType: ChannelEntityType, entityType: EntityT
 
 /** Call at a suite's top: each test runs with `permissions` merged into a plain member's attachment policies. */
 export function assumeMemberAttachmentPolicy(permissions: Partial<EntityActionPermissions>) {
-  const memberRole = hierarchy.getLeastPrivilegedRole('organization');
+  const memberRole = hierarchy.getLeastInviteRole('organization');
   const policyIndex = buildPolicyIndex(policyMatrix, 'attachment');
   const homes = hierarchy.possibleHomeChannels('attachment').filter((channelType) => channelType !== 'organization');
   const assumed = [

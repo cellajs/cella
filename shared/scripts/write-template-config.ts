@@ -161,11 +161,13 @@ interface ShapeEdit {
   file: string;
   from: string;
   to: string;
+  /** Homes the attachments in the project. No template test creates a project: the suites run without this edit. */
+  typecheckOnly?: true;
 }
 
-/** The channel shape's table, with the columns every channel table has; the check writes it and removes it again. */
+/** The channel shape's table, in a folder the migration generator reads; the check writes it and removes the folder again. */
 export const channelShapeTable = {
-  file: 'backend/src/db/shape-project-db.ts',
+  file: 'backend/src/modules/shape-project/shape-project-db.ts',
   source: `import { snakeCase, unique, uuid } from 'drizzle-orm/pg-core';
 import { channelColumns, channelSlugConstraints } from '#/db/utils/channel-columns';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -180,8 +182,9 @@ export const projectsTable = snakeCase.table('projects', { ...channelColumns('pr
 } as const;
 
 /**
- * Edits that give the repo a `project` channel below the organization that holds every attachment, for
- * `check-config-shape.ts channels`: the registrations an app's first channel takes, without a module of its own.
+ * Edits that give the repo a `project` channel below the organization that holds every attachment: the registrations an
+ * app's first channel takes, without a module of its own. `check-config-shape.ts channels` typechecks all of them, and
+ * `app` runs the suites on those that leave the attachments in the organization.
  */
 export const channelShapeEdits: readonly ShapeEdit[] = [
   {
@@ -198,11 +201,18 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
     file: 'shared/config/hierarchy-config.ts',
     from: ".product('attachment', { parent: 'organization', drafts: true })",
     to: ".product('attachment', { parent: 'project', drafts: true })",
+    typecheckOnly: true,
   },
   {
     file: 'shared/config/permissions-config.ts',
     from: "    case 'attachment':",
-    to: "    case 'project':\n      channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.organization.member({ read: 1 });\n      channels.project.admin({ read: 1, update: 1, delete: 1 });\n      channels.project.member({ read: 1 });\n      break;\n    case 'attachment':\n      channels.project.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.project.member({ create: 1, read: 1, update: 'own', delete: 'own' });",
+    to: "    case 'project':\n      channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.organization.member({ read: 1 });\n      channels.project.admin({ read: 1, update: 1, delete: 1 });\n      channels.project.member({ read: 1 });\n      break;\n    case 'attachment':",
+  },
+  {
+    file: 'shared/config/permissions-config.ts',
+    from: "    case 'attachment':\n",
+    to: "    case 'attachment':\n      channels.project.admin({ create: 1, read: 1, update: 1, delete: 1 });\n      channels.project.member({ create: 1, read: 1, update: 'own', delete: 'own' });\n",
+    typecheckOnly: true,
   },
   { file: 'shared/config/config.default.ts', from: 'nestedType: null } as const],', to: "nestedType: 'project' } as const]," },
   { file: 'shared/config/config.default.ts', from: '      user: 1000,\n', to: '      user: 1000,\n      project: 100,\n' },
@@ -214,14 +224,19 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
   {
     file: 'backend/src/db/channel-tables.app.ts',
     from: "import { organizationsTable } from '#/modules/organization/organization-db';",
-    to: "import { projectsTable } from '#/db/shape-project-db';\nimport { organizationsTable } from '#/modules/organization/organization-db';",
+    to: "import { projectsTable } from '#/modules/shape-project/shape-project-db';\nimport { organizationsTable } from '#/modules/organization/organization-db';",
   },
   {
     file: 'backend/src/db/channel-tables.app.ts',
     from: '{ organization: () => organizationsTable }',
     to: '{ organization: () => organizationsTable, project: () => projectsTable }',
   },
-  { file: 'backend/src/modules/attachment/attachment-seed-homes.app.ts', from: 'home: {} }));', to: 'home: { projectId: org.id } }));' },
+  {
+    file: 'backend/src/modules/attachment/attachment-seed-homes.app.ts',
+    from: 'home: {} }));',
+    to: 'home: { projectId: org.id } }));',
+    typecheckOnly: true,
+  },
   {
     file: 'frontend/src/background-fill.app.ts',
     from: '\n} satisfies Record<ChannelEntityType, (place: BackgroundFillPlace)',
