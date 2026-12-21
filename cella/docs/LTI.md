@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # LTI
 
-This page covers [LTI 1.3](https://www.1edtech.org/standards/lti): hosting external tools as channel tabs (**platform** role) and running your app embedded inside external platforms (**LTI tool** role).
+This page covers [LTI 1.3](https://www.1edtech.org/standards/lti): running tools as in your app (**platform** role) and/or embedding your app inside external platforms (**tool** role).
 
 ### TL;DR
 

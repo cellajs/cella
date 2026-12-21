@@ -6235,7 +6235,7 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachments",
-        "description": "Renames or updates descriptions for up to 50 attachments in one transaction, each with its own ops. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.",
+        "description": "Renames up to 50 attachments in one transaction. A description is replaced through `updateAttachment`. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.",
         "x-enabled-by": {
           "product": "attachment"
         },

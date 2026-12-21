@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Interoperability
 
-This page explains how external software integrates with your app via [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0), [OAuth 2.1](https://oauth.net/2.1/), [MCP](https://modelcontextprotocol.io), [LTI 1.3](https://www.1edtech.org/standards/lti), and share links. For the full RFC and compliance matrix, see [Open standards](./OPEN_STANDARDS.md).
+This page explains how external software integrates with your app via [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0), [OAuth 2.1](https://oauth.net/2.1/), [MCP](https://modelcontextprotocol.io), [LTI 1.3](https://www.1edtech.org/standards/lti).
 
 ### TL;DR
 
@@ -9,7 +9,7 @@ External systems call your app using standard REST, OAuth 2.1, MCP, and LTI prot
 
 ## Service accounts
 
-Every request acts as a row in `actors`: either a **user** (including [anonymous users](./ANONYMOUS_SESSIONS.md); see [Authentication](./AUTHENTICATION.md) for human sign-in) or a **service account**. Because every row's writer reference embeds an `ActorRef`, service accounts are disabled rather than deleted so provenance stays intact.
+Every request acts as a row in `actors`: either a **user** (including [anonymous users](./authentication/SESSIONS.md#anonymous-sessions); see [Authentication](./AUTHENTICATION.md) for human sign-in) or a **service account**. Because every row's writer reference embeds an `ActorRef`, service accounts are disabled rather than deleted so provenance stays intact.
 
 A **service account** lets software act inside one tenant with role bindings like a regular member. Creating an API key in organization settings creates a matching service account (requires `update` on the organization). An API key stays valid only while its creator retains permission to create it: if they leave or are demoted, it stops working until remaining admins roll it.
 

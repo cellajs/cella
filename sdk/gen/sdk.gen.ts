@@ -810,7 +810,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Update attachments
  *
- * Renames or updates descriptions for up to 50 attachments in one transaction, each with its own ops. A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.
+ * Renames up to 50 attachments in one transaction. A description is replaced through `updateAttachment`. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *

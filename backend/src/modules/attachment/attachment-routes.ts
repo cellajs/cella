@@ -74,7 +74,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
     summary: 'Update attachments',
-    description: `Renames or updates descriptions for up to ${batchUpdateMax} attachments in one transaction, each with its own ops. ${batchUpdateTerms}`,
+    description: `Renames up to ${batchUpdateMax} attachments in one transaction. A description is replaced through \`updateAttachment\`. ${batchUpdateTerms}`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),

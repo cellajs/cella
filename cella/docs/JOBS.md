@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Jobs
 
-This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues, and daemons, plus operating the job store.
+This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss).
 
 ### TL;DR
 

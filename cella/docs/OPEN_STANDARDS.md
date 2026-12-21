@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Open standards
 
-This page summarizes the open standards and RFCs Cella implements across authentication, APIs, realtime sync, messaging, observability, and accessibility.
+This page summarizes the open standards and RFCs Cella implements.
 
 ## Identity & auth
 

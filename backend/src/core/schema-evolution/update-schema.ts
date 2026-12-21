@@ -27,8 +27,7 @@ export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
 }
 
 /** Shared batch-update response semantics appended to each route's `description`. */
-export const batchUpdateTerms =
-  'A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.';
+export const batchUpdateTerms = 'Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.';
 
 /** A product's batch update body: its rows, each the single update's `{ ops, stx }` with the id of a different row. */
 export const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T) =>

@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Observability
 
-This page explains how services export [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics, and logs, how to instrument a new service, and how health checks work.
+This page explains how services export [OpenTelemetry](https://opentelemetry.io/docs/) traces, metrics and logs.
 
 ### TL;DR
 
