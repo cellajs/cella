@@ -6,9 +6,7 @@ import { federationKeys } from '#/modules/auth/core/federations/federation-keys'
 
 const builtInLabels = {
   passkey: 'Passkey',
-  totp: 'Authenticator app',
   magic: 'Magic link',
-  email: 'Email',
   anonymous: 'Anonymous',
   lti: 'Platform launch',
 } as const satisfies Record<Exclude<AuthMethod, FederationKey>, string>;

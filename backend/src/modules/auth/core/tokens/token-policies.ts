@@ -1,7 +1,23 @@
 // review:unreviewed
 
-import { appConfig, type TokenKind } from 'shared';
+import { appConfig } from 'shared';
 import { TimeSpan } from '#/utils/time-span';
+
+/** Every token kind; `tokenPolicies` holds the rules of each. */
+export const tokenKinds = [
+  'invitation',
+  'magic',
+  'mfa-challenge',
+  'sso-add-identity',
+  'step-up',
+  'lti-registration',
+  'lti-tool-registration',
+  'lti-launch',
+  'lti-nonce',
+  'lti-handoff',
+] as const;
+
+export type TokenKind = (typeof tokenKinds)[number];
 
 type SameSite = 'lax' | 'strict';
 
@@ -71,7 +87,7 @@ export type AddressedTokenKind = Exclude<TokenKind, HandoffTokenKind>;
 const isLinkTokenKind = (kind: TokenKind): kind is LinkTokenKind => tokenPolicies[kind].carrier === 'link';
 
 /** The link token kinds as a runtime list. */
-export const linkTokenKinds = appConfig.tokenKinds.filter(isLinkTokenKind);
+export const linkTokenKinds = tokenKinds.filter(isLinkTokenKind);
 
 const isHeldLinkKind = (kind: LinkTokenKind): kind is HeldLinkKind => kind !== 'magic';
 

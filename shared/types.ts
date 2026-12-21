@@ -73,8 +73,6 @@ export const changeEventTypes = [...appConfig.entityTypes, ...appConfig.resource
   activityActions.map((action): ChangeEventType => `${type}.${actionToVerb(action)}`),
 );
 
-export type TokenKind = (typeof appConfig.tokenKinds)[number];
-
 export type EntityRole = (typeof roles.all)[number];
 
 /** The roles the hierarchy declares for one channel, a subset of `EntityRole`. */

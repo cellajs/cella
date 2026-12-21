@@ -73,7 +73,7 @@ export const config = {
     allowUnregisteredClients: false,
   },
 
-  /** Max tenants per user via `selfCreateTenant` (`0` disables self-service; system admins are uncapped). */
+  /** Max tenants per user via `batchCreateOrganizations` (`0` disables self-service; system admins are uncapped). */
   selfServiceTenantsPerUser: 10,
 
   /** Visibility, counting, and restriction rules per tenant kind (`live`, `test`, `demo`). */
@@ -207,18 +207,6 @@ export const config = {
    * declares `surfconext` as a worked example.
    */
   federations: {} as Record<string, FederationConfig>,
-  tokenKinds: [
-    'invitation',
-    'mfa-challenge',
-    'magic',
-    'sso-add-identity',
-    'step-up',
-    'lti-registration',
-    'lti-tool-registration',
-    'lti-launch',
-    'lti-nonce',
-    'lti-handoff',
-  ] as const,
 
   /** Max concurrent regular and MFA sessions per user; oldest sessions beyond the cap are revoked (`session_cap`). */
   maxSessionsPerUser: 10,

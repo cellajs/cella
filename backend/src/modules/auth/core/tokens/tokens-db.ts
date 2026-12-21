@@ -2,13 +2,13 @@
 
 import { sql } from 'drizzle-orm';
 import { check, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { knownAuthMethods } from '#/modules/auth/core/auth-methods';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
+import { tokenKinds } from '#/modules/auth/core/tokens/token-policies';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { ltiResourceLinksTable } from '#/modules/lti-platform/lti-resource-links-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
@@ -23,7 +23,7 @@ export const tokensTable = snakeCase.table(
     secretHash: varchar({ length: maxLength.field }).notNull(),
     /** Hash of the cookie that ties the token to one browser: a redeemed link's single-use value, or an `lti-handoff`'s browser key. */
     singleUseToken: varchar({ length: maxLength.field }),
-    kind: varchar({ enum: appConfig.tokenKinds }).notNull(),
+    kind: varchar({ enum: tokenKinds }).notNull(),
     /** Null on a handoff token, which goes to another system. */
     email: varchar({ length: maxLength.field }),
     /** For a handoff token: the tenant it acts for. */
