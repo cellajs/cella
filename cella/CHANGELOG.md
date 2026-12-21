@@ -1,5 +1,107 @@
 # Changelog
 
+## [0.55.0](https://github.com/cellajs/cella/compare/0.54.0...0.55.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **counters:** recount in one statement, shape channel counts in TypeScript, drop two unread columns ([#2108](https://github.com/cellajs/cella/issues/2108))
+* bound rows, brought-along memberships, the menu parent rule and the federation cap are gone, and the permissions page holds the model only ([#2105](https://github.com/cellajs/cella/issues/2105))
+* the permission engine takes its rules as one value, and its tests call what production calls ([#2104](https://github.com/cellajs/cella/issues/2104))
+* a row has one link that a share opens to visitors, services read their mode from config, and list totals, CDC flushes and the active-days stamp cost less ([#2097](https://github.com/cellajs/cella/issues/2097))
+* helpers with one caller are written at that caller, and shared exports only what another package imports ([#2095](https://github.com/cellajs/cella/issues/2095))
+* TypeScript 7.1 in every package, media exports only from the app's storage, and copy-link buttons on legal and about titles ([#2094](https://github.com/cellajs/cella/issues/2094))
+* every product row gets a link code for a short link, and a number is the highest in its home plus one ([#2091](https://github.com/cellajs/cella/issues/2091))
+* template code compiles in an app's hierarchy, a memory boot starts without a blank page, and pnpm check runs the React Compiler ([#2093](https://github.com/cellajs/cella/issues/2093))
+* quiet channels, inactive accounts and quiet organizations end by themselves ([#2092](https://github.com/cellajs/cella/issues/2092))
+* one write queue ordered by edit time, deletes in batches, and one shared form for each step a channel or product module repeats ([#2090](https://github.com/cellajs/cella/issues/2090))
+* "read" and about fifty other words each name one thing ([#2089](https://github.com/cellajs/cella/issues/2089))
+* names say their shape and unit, and the app shell keeps what it mounts or starts ([#2087](https://github.com/cellajs/cella/issues/2087))
+* **frontend:** lib has one way per job, and its files sit where they are used ([#2086](https://github.com/cellajs/cella/issues/2086))
+* "mark" names two things, and each other use says what it does ([#2085](https://github.com/cellajs/cella/issues/2085))
+* **infra:** a service folds into the singleVM host by default, and the description takes no coHosted ([#2083](https://github.com/cellajs/cella/issues/2083))
+* one file moves the sync cursor, stored with the queries it speaks for ([#2079](https://github.com/cellajs/cella/issues/2079))
+* **frontend:** overlays, stores and look-alike components work one way ([#2080](https://github.com/cellajs/cella/issues/2080))
+* a table CDC reads is a captured table, and a row change's event a change event ([#2078](https://github.com/cellajs/cella/issues/2078))
+* **frontend:** long sheets keep their header, and ui parts repeat less ([#2077](https://github.com/cellajs/cella/issues/2077))
+* a system admin reads only on a session that proved a factor, and an SSO identity ends with its connection ([#2075](https://github.com/cellajs/cella/issues/2075))
+* the client's record of a rate limit is named after the rate limit ([#2076](https://github.com/cellajs/cella/issues/2076))
+* giving an admin role or connecting an institution account asks for a step-up ([#2074](https://github.com/cellajs/cella/issues/2074))
+* the footer links the company's name to companyUrl, and a cover without an image draws a blob ([#2073](https://github.com/cellajs/cella/issues/2073))
+* the frontend core has one home per concept, and the build refuses an effect with a missing dependency ([#2071](https://github.com/cellajs/cella/issues/2071))
+* types have one form and one source, outside data is parsed where it enters, and CI refuses a bare promise ([#2069](https://github.com/cellajs/cella/issues/2069))
+* CLI 0.17.0: a review line keeps its status in one place, and the deploy description declares one database ([#2068](https://github.com/cellajs/cella/issues/2068))
+* the invite form's files move to user/invite ([#2067](https://github.com/cellajs/cella/issues/2067))
+* the selection bar shows no receipt, and the changelog keeps minor releases only ([#2066](https://github.com/cellajs/cella/issues/2066))
+
+### 🎉 New features
+
+* a membership given or ended and an invitation made dispatch on the mutation bus, where an app's handler can refuse the write ([#2107](https://github.com/cellajs/cella/issues/2107)) ([21f71ff](https://github.com/cellajs/cella/commit/21f71ff7c17f69a61a7ab4571799ed8dccd08129))
+* a row has one link that a share opens to visitors, services read their mode from config, and list totals, CDC flushes and the active-days stamp cost less ([#2097](https://github.com/cellajs/cella/issues/2097)) ([00a5b73](https://github.com/cellajs/cella/commit/00a5b7378bc1dbbbb50bc91fc68922af018afd6e))
+* align vocabulary across docs, OpenAPI, locales, and improve MCP tool metadata ([#2110](https://github.com/cellajs/cella/issues/2110)) ([9456067](https://github.com/cellajs/cella/commit/94560671b185a87d2037c2e7c944552a5b7a86d1))
+* every product row gets a link code for a short link, and a number is the highest in its home plus one ([#2091](https://github.com/cellajs/cella/issues/2091)) ([8f1640a](https://github.com/cellajs/cella/commit/8f1640a50615d831c8f2b1dfd3139389488935de))
+* quiet channels, inactive accounts and quiet organizations end by themselves ([#2092](https://github.com/cellajs/cella/issues/2092)) ([82e108c](https://github.com/cellajs/cella/commit/82e108c9a5e7d7e2b825bc871db5acf354850a09))
+* text files open in their row, and an institution proves addresses only on its own domain ([#2082](https://github.com/cellajs/cella/issues/2082)) ([099ebef](https://github.com/cellajs/cella/commit/099ebefc9dc00571299d27e4afa897dcde361933))
+* the attachments table names each row's type, and its search field filters on one type or several ([#2103](https://github.com/cellajs/cella/issues/2103)) ([3d0cbf4](https://github.com/cellajs/cella/commit/3d0cbf4d0c921af3c0d28bb9cc30e88d8cc8e39e))
+* the footer links the company's name to companyUrl, and a cover without an image draws a blob ([#2073](https://github.com/cellajs/cella/issues/2073)) ([8ba00ef](https://github.com/cellajs/cella/commit/8ba00ef345584121ef7431ebf7685384710313b8))
+
+
+### 🐞 Bug fixes
+
+* a system admin reads only on a session that proved a factor, and an SSO identity ends with its connection ([#2075](https://github.com/cellajs/cella/issues/2075)) ([b719a66](https://github.com/cellajs/cella/commit/b719a66f2a4b06434f4e75adaa54012430642d57))
+* an embedded LTI session ends with its iframe, its page fetches its organization once, and an abandoned launch record goes at its expiry ([#2100](https://github.com/cellajs/cella/issues/2100)) ([70a7d85](https://github.com/cellajs/cella/commit/70a7d85c40de7d3ef06aef276300100ce3ee85fa))
+* **frontend:** long sheets keep their header, and ui parts repeat less ([#2077](https://github.com/cellajs/cella/issues/2077)) ([fee02d1](https://github.com/cellajs/cella/commit/fee02d160165aff4fa494bfd5b07af654902d0e1))
+* giving an admin role or connecting an institution account asks for a step-up ([#2074](https://github.com/cellajs/cella/issues/2074)) ([a0f25ab](https://github.com/cellajs/cella/commit/a0f25abfeee04af82cf120ea3bd4a857c27e3520))
+* half-typed docs front matter no longer stops the dev server, and only the app's own page edits docs ([#2088](https://github.com/cellajs/cella/issues/2088)) ([8d4a07e](https://github.com/cellajs/cella/commit/8d4a07ed6491528e0b94b6b5995e70c81b3258ed))
+* **pentest:** a scan's servers get no mail or chat key ([#2064](https://github.com/cellajs/cella/issues/2064)) ([897d1d5](https://github.com/cellajs/cella/commit/897d1d52f59335bbe991675a697a30bf92c05b3a))
+* prose takes the theme's colors, and content no longer shows around a dialog's stuck header ([#2070](https://github.com/cellajs/cella/issues/2070)) ([9dc4c57](https://github.com/cellajs/cella/commit/9dc4c575485139bf06fe4cf14568789e26a1efa5))
+* **security:** one tenant holds at most three quarters of the database connections, stream slots and relay memory that all tenants use together ([#2096](https://github.com/cellajs/cella/issues/2096)) ([0286f0c](https://github.com/cellajs/cella/commit/0286f0ce1bae0a95f214e50464fb450c3d71a03e))
+* seven frontend core bugs, among them a modifier click that sorted nothing and an idle takeover during an upload ([#2063](https://github.com/cellajs/cella/issues/2063)) ([97a9ba3](https://github.com/cellajs/cella/commit/97a9ba377b7eb6f4cbee21aa9fde4eba35505f78))
+* template code compiles in an app's hierarchy, a memory boot starts without a blank page, and pnpm check runs the React Compiler ([#2093](https://github.com/cellajs/cella/issues/2093)) ([26474c5](https://github.com/cellajs/cella/commit/26474c56e6a67a820390f9b12fec16f5f1a343fd))
+
+
+### 🔧 Small improvements
+
+* "mark" names two things, and each other use says what it does ([#2085](https://github.com/cellajs/cella/issues/2085)) ([290f275](https://github.com/cellajs/cella/commit/290f275991805f5ed1490c83eaedae87d05fe29e))
+* "read" and about fifty other words each name one thing ([#2089](https://github.com/cellajs/cella/issues/2089)) ([aa3c3ec](https://github.com/cellajs/cella/commit/aa3c3ec29bce694d069f7199c201cbf4dd486942))
+* a table CDC reads is a captured table, and a row change's event a change event ([#2078](https://github.com/cellajs/cella/issues/2078)) ([f5e8fd4](https://github.com/cellajs/cella/commit/f5e8fd49bdab6cd28398326c228b2a892e3d706a))
+* an API error keeps the API's title and detail, and a rate-limited read waits until it goes through ([#2084](https://github.com/cellajs/cella/issues/2084)) ([b7dc956](https://github.com/cellajs/cella/commit/b7dc956ac3e9c2fa65b6c187946fee5688d3cc14))
+* bound rows, brought-along memberships, the menu parent rule and the federation cap are gone, and the permissions page holds the model only ([#2105](https://github.com/cellajs/cella/issues/2105)) ([0a69cd2](https://github.com/cellajs/cella/commit/0a69cd22194ac826d256be77fa8b6db98816d00f))
+* CLI 0.17.0: a review line keeps its status in one place, and the deploy description declares one database ([#2068](https://github.com/cellajs/cella/issues/2068)) ([17b1bb5](https://github.com/cellajs/cella/commit/17b1bb59b559339587cfe957c1b3c3062d7d4ba2))
+* **counters:** recount in one statement, shape channel counts in TypeScript, drop two unread columns ([#2108](https://github.com/cellajs/cella/issues/2108)) ([584655b](https://github.com/cellajs/cella/commit/584655bb107a9b15d15a74c9444c3dbd1d7f2a49))
+* **db:** build a product row's home channel in SQL from one rule ([#2109](https://github.com/cellajs/cella/issues/2109)) ([a899104](https://github.com/cellajs/cella/commit/a899104a01e9730e966e1af2f53e0cd898ce6cef))
+* **frontend:** lib has one way per job, and its files sit where they are used ([#2086](https://github.com/cellajs/cella/issues/2086)) ([29bf199](https://github.com/cellajs/cella/commit/29bf19934f1c8e2d031c49d8a093c7eb149c60d3))
+* **frontend:** overlays, stores and look-alike components work one way ([#2080](https://github.com/cellajs/cella/issues/2080)) ([1d57da8](https://github.com/cellajs/cella/commit/1d57da8c8e05d24856e5b27de19a94b65d7fc9f6))
+* helpers with one caller are written at that caller, and shared exports only what another package imports ([#2095](https://github.com/cellajs/cella/issues/2095)) ([5893faf](https://github.com/cellajs/cella/commit/5893faf11f25108f303ba1a303413ed8aa9c2991))
+* **infra:** a service folds into the singleVM host by default, and the description takes no coHosted ([#2083](https://github.com/cellajs/cella/issues/2083)) ([ce16aed](https://github.com/cellajs/cella/commit/ce16aedcdc6d097d8236528d3a50ca6e9752b6a5))
+* names say their shape and unit, and the app shell keeps what it mounts or starts ([#2087](https://github.com/cellajs/cella/issues/2087)) ([db123fe](https://github.com/cellajs/cella/commit/db123fe0e1b2e6eeb9a05715214fe86b34460412))
+* one file moves the sync cursor, stored with the queries it speaks for ([#2079](https://github.com/cellajs/cella/issues/2079)) ([697a237](https://github.com/cellajs/cella/commit/697a237f24a70f77d2ec8f8195882fad04baafd9))
+* one write queue ordered by edit time, deletes in batches, and one shared form for each step a channel or product module repeats ([#2090](https://github.com/cellajs/cella/issues/2090)) ([6ac303b](https://github.com/cellajs/cella/commit/6ac303b145f5889c17e08f5d71a117e8494d4ac8))
+* the client's record of a rate limit is named after the rate limit ([#2076](https://github.com/cellajs/cella/issues/2076)) ([97d0b5a](https://github.com/cellajs/cella/commit/97d0b5a5444e67f71d11420da48c6fee7a4ec83c))
+* the frontend core has one home per concept, and the build refuses an effect with a missing dependency ([#2071](https://github.com/cellajs/cella/issues/2071)) ([771d329](https://github.com/cellajs/cella/commit/771d32951bdf1d8cbc95dc3cd314d6a78a30dfd2))
+* the invite form's files move to user/invite ([#2067](https://github.com/cellajs/cella/issues/2067)) ([59e6864](https://github.com/cellajs/cella/commit/59e686403df54c11f1e61580c97bdbe790a96b07))
+* the permission engine takes its rules as one value, and its tests call what production calls ([#2104](https://github.com/cellajs/cella/issues/2104)) ([c39f9b5](https://github.com/cellajs/cella/commit/c39f9b5ebe39b21a8fa7f8772a45e8f3526b17db))
+* the selection bar shows no receipt, and the changelog keeps minor releases only ([#2066](https://github.com/cellajs/cella/issues/2066)) ([162e314](https://github.com/cellajs/cella/commit/162e314b6135b5dc751091599f0aeb04ea525f65))
+* types have one form and one source, outside data is parsed where it enters, and CI refuses a bare promise ([#2069](https://github.com/cellajs/cella/issues/2069)) ([4ebca2d](https://github.com/cellajs/cella/commit/4ebca2d6c722ef7470b12e01528ad66182c8d353))
+
+
+### 🏗️ Build & deps
+
+* **deps:** an install runs no script and refuses a version that lost its publish evidence, and 214 packages that never load leave the lockfile ([#2101](https://github.com/cellajs/cella/issues/2101)) ([6e27d1c](https://github.com/cellajs/cella/commit/6e27d1c396105eb815559bf208b06a1dd45f1b78))
+* **deps:** BlockNote 0.58 and minor updates, and an auth page's entrance waits for its content ([#2072](https://github.com/cellajs/cella/issues/2072)) ([94e925f](https://github.com/cellajs/cella/commit/94e925f97587c0b5d0abac587461563f6cfa2f1e))
+* **deps:** optional peers nothing uses stay out of the lockfile, with their advisories ([#2081](https://github.com/cellajs/cella/issues/2081)) ([235b3ad](https://github.com/cellajs/cella/commit/235b3adb77c1260dd65d806341cc7676e500ab49))
+
+
+### 🧹 Chores
+
+* TypeScript 7.1 in every package, media exports only from the app's storage, and copy-link buttons on legal and about titles ([#2094](https://github.com/cellajs/cella/issues/2094)) ([547f34d](https://github.com/cellajs/cella/commit/547f34ddc82fc6ab5dc6a32e073f336f863098a8))
+
+
+### 🧪 Tests
+
+* frontend tests load the browser build of tus-js-client, and the table bar stories name the attachment type filter ([#2106](https://github.com/cellajs/cella/issues/2106)) ([c895935](https://github.com/cellajs/cella/commit/c8959354dd715b11ac7e1b85e21b693de7cccf8d))
+* read two reworded texts by their locale key ([#2111](https://github.com/cellajs/cella/issues/2111)) ([a3b06e5](https://github.com/cellajs/cella/commit/a3b06e576c6e0b63e848692e04f4d6573e3dc71e))
+
 ## [0.54.0](https://github.com/cellajs/cella/compare/0.53.0...0.54.0) (2026-12-14)
 
 
