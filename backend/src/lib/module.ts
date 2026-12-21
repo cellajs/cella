@@ -31,18 +31,13 @@ export interface BackendJob {
 /** A pg-boss job handler, called with one batch (`batchSize` 1 by default); a throw fails every job of the batch. */
 export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Promise<unknown>;
 
-/**
- * Module queue worked by the jobs service when `handler` is set, or by another service otherwise.
- * Any referenced dead-letter queue must also be declared as a queue.
- */
-export type BackendQueue = Omit<Queue, 'name' | 'notify'> & { name: string } & (
-    | {
-        handler: BackendQueueHandler;
-        /** pg-boss work options for `handler`; `notify` wake-ups are on. */
-        work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
-      }
-    | { handler?: never; work?: never }
-  );
+/** Module queue, worked by the jobs service through `handler`; a job that fails its last retry stays failed in this queue. */
+export type BackendQueue = Omit<Queue, 'name' | 'notify' | 'deadLetter'> & {
+  name: string;
+  handler: BackendQueueHandler;
+  /** pg-boss work options for `handler`; `notify` wake-ups are on. */
+  work?: Omit<WorkOptions, 'includeMetadata' | 'transactional' | 'perJobResults'>;
+};
 
 type DaemonStop = () => unknown;
 
