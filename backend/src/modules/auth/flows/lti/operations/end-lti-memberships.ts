@@ -44,12 +44,16 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
 
   const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => ({ id }));
   const gone = await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { rows: below });
+  // Before the seat check: an app's handler may end more of the person's memberships, and each one left keeps the seat.
+  if (gone.length) await dispatchMutation(ctx, 'membership.deleted', { before: gone });
   const seat = ending.find(({ channelType }) => channelType === 'organization');
   if (seat && organizationRoles.includes(seat.role) && administersNothing('organization', seat.role)) {
     const lone = await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role });
-    if (lone) gone.push(lone);
+    if (lone) {
+      await dispatchMutation(ctx, 'membership.deleted', { before: [lone] });
+      gone.push(lone);
+    }
   }
-  await dispatchMutation(ctx, 'membership.deleted', { before: gone });
   const ended = gone.map(({ id }) => id);
   if (ended.length) log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: ended.length });
   return ended;
