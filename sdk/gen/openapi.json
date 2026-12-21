@@ -4919,8 +4919,8 @@
         ],
         "operationId": "listAttachments",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Get attachments",
-        "description": "Lists the organization's attachments with optional search, sorting, and pagination. Returns metadata and plain-text descriptions.",
+        "summary": "List attachments",
+        "description": "Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -5041,9 +5041,11 @@
           {
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "description": "Filter to attachments homed at or below this channel ID; omit for the whole organization."
             },
             "required": false,
+            "description": "Filter to attachments homed at or below this channel ID; omit for the whole organization.",
             "name": "channelId",
             "in": "query"
           },
@@ -5451,7 +5453,7 @@
         "operationId": "getAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get attachment",
-        "description": "Returns a single attachment, including its metadata and plain-text description.",
+        "description": "Returns one attachment by ID, including its metadata and plain-text description.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -5492,9 +5494,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 50,
+              "description": "Attachment ID."
             },
             "required": true,
+            "description": "Attachment ID.",
             "name": "attachmentId",
             "in": "path"
           }
@@ -5572,7 +5576,7 @@
         "operationId": "updateAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Update attachment",
-        "description": "Renames an attachment or replaces its description.",
+        "description": "Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.",
         "parameters": [
           {
             "name": "If-Match",
@@ -5604,9 +5608,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 50,
+              "description": "Attachment ID."
             },
             "required": true,
+            "description": "Attachment ID.",
             "name": "attachmentId",
             "in": "path"
           }
@@ -5643,13 +5649,16 @@
                     "properties": {
                       "name": {
                         "type": "string",
-                        "maxLength": 255
+                        "maxLength": 255,
+                        "description": "Display name of the attachment."
                       },
                       "description": {
                         "type": "string",
-                        "maxLength": 1000000
+                        "maxLength": 1000000,
+                        "description": "Attachment description as BlockNote blocks JSON."
                       }
-                    }
+                    },
+                    "description": "Fields to update; provide at least one field."
                   },
                   "stx": {
                     "$ref": "#/components/schemas/StxBase"
@@ -6234,8 +6243,8 @@
         ],
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
-        "summary": "Update attachments",
-        "description": "Renames up to 50 attachments in one transaction. A description is replaced through `updateAttachment`. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.",
+        "summary": "Batch rename attachments",
+        "description": "Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6290,16 +6299,19 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "format": "uuid"
+                      "format": "uuid",
+                      "description": "ID of the item to update."
                     },
                     "ops": {
                       "type": "object",
                       "properties": {
                         "name": {
                           "type": "string",
-                          "maxLength": 255
+                          "maxLength": 255,
+                          "description": "Display name of the attachment."
                         }
-                      }
+                      },
+                      "description": "Fields to update; provide at least one field."
                     },
                     "stx": {
                       "$ref": "#/components/schemas/StxBase"
@@ -6308,7 +6320,8 @@
                   "required": ["id", "ops", "stx"]
                 },
                 "minItems": 1,
-                "maxItems": 50
+                "maxItems": 50,
+                "description": "Items to update in one transaction (up to 50 unique IDs)."
               }
             }
           }
@@ -6527,9 +6540,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 50,
+              "description": "Attachment ID."
             },
             "required": true,
+            "description": "Attachment ID.",
             "name": "attachmentId",
             "in": "path"
           }
@@ -6678,9 +6693,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 50,
+              "description": "Attachment ID."
             },
             "required": true,
+            "description": "Attachment ID.",
             "name": "attachmentId",
             "in": "path"
           }
@@ -6818,7 +6835,7 @@
         "operationId": "batchDeleteAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Delete attachments",
-        "description": "Deletes one or more attachments by ID. Stored files are retained for the deleted-items period and removed by the nightly retention job.",
+        "description": "Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6861,7 +6878,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   },
                   "stx": {
                     "type": "object",
@@ -8194,7 +8212,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   }
                 },
                 "required": ["ids"]
@@ -12167,7 +12186,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   },
                   "stx": {
                     "type": "object",
@@ -16896,7 +16916,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   }
                 },
                 "required": ["ids"]
@@ -19984,7 +20005,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   }
                 },
                 "required": ["ids"]
@@ -21554,7 +21576,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   }
                 },
                 "required": ["ids"]
@@ -21796,7 +21819,8 @@
                       "maxLength": 50
                     },
                     "minItems": 1,
-                    "maxItems": 50
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
                   }
                 },
                 "required": ["ids"]

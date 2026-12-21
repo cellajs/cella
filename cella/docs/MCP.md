@@ -42,6 +42,8 @@ Opt any organization JSON route into MCP via `xMcpTool` in its `xRoute` config (
 
 ```ts
 xMcpTool: { entity: 'attachment' },
+// Optional overrides when a model needs different guidance or a non-destructive write:
+// xMcpTool: { entity: 'task', description: '...', destructive: false },
 ```
 
 Guards must accept access tokens (cookie-only routes fail at module load). Tool definitions are derived automatically from the route:
@@ -49,13 +51,25 @@ Guards must accept access tokens (cookie-only routes fail at module load). Tool 
 | Tool field | Derived from |
 | --- | --- |
 | `name` | Route `operationId` (its key in `createXRoutes` unless overridden) |
-| `title`, `description` | Route `summary` and `description` (read by models; English only, not translated) |
-| `inputSchema` | Path params (minus resolved tenant/org), query, and request body |
+| `title`, `description` | Route `summary` and `xMcpTool.description ?? route.description` (English only, read by models) |
+| `inputSchema` | Path params (minus `tenantId`/`organizationId`), query (minus sync cursors `afterSeq`/`untilSeq`), and JSON body (minus `stx`), preserving both `.describe()` and `.openapi({ description, example })` |
+| `outputSchema` | Derived from the 200 or 201 JSON response when it is an object schema |
 | Scope (`_meta.scope`) | `GET` → `<entity>:read`; any other method → `<entity>:write` |
-| `annotations` | `GET` marked read-only; other methods marked destructive so clients prompt first |
+| `annotations` | `GET` marked read-only; writes default to `destructiveHint: true` (override with `xMcpTool.destructive: false` for non-destructive creates) |
 
 - **`tools/list` shows all tools** even when the current token lacks their scope; clients use the list to discover which scopes to step up to.
 - **Results and errors:** Route JSON responses return as both `text` and `structuredContent`. Validation, permission, and domain errors return as structured tool results the model can act on; unknown tool names return JSON-RPC `invalid-params`; 5xx internals are redacted.
+
+## Tool descriptions
+
+Because `summary`, `description`, and Zod field descriptions serve both OpenAPI docs and MCP tool calling, write them for humans and models together:
+
+- **Distinct verb + entity titles:** Use `"List attachments"` vs `"Get attachment"` (≤60 chars) instead of near-identical titles across sibling routes.
+- **Disambiguate sibling tools:** When both single and batch routes carry `xMcpTool`, state when to pick each (for example, `"Use batchUpdateAttachments to rename multiple attachments in one transaction."`).
+- **Describe every input field:** Add `.describe()` (or `.openapi({ description })`) on every path param, query param, and body field, including expected text formats (plain text vs BlockNote JSON) and pagination (`nextPageToken`).
+- **State outputs and partial failures, skip backend internals:** Mention returned keys like `items`, `nextPageToken`, or `refusedIds`. Use `xMcpTool.description` only when REST docs need HTTP details that would distract a model.
+
+`backend/src/modules/mcp/mcp-tools.test.ts` enforces this contract on every mounted MCP tool (non-empty concise `title`/`description`, zero leaked sync/tenant params, and a `description` on every top-level input property).
 
 ## Transport and constraints
 

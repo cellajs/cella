@@ -972,6 +972,9 @@ export const zBatchCreateAttachmentsResponse = z.union([
   }),
 ]);
 
+/**
+ * Items to update in one transaction (up to 50 unique IDs).
+ */
 export const zBatchUpdateAttachmentsBody = z
   .array(
     z.object({

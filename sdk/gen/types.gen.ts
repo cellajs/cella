@@ -1143,6 +1143,9 @@ export type ListAttachmentsData = {
       | 'contentType'
       | 'contentType asc'
       | 'contentType desc';
+    /**
+     * Filter to attachments homed at or below this channel ID; omit for the whole organization.
+     */
     channelId?: string;
     /**
      * Filter to shared items (`true`) or unshared items (`false`); omit to return both.
@@ -1308,6 +1311,9 @@ export type GetAttachmentData = {
   path: {
     tenantId: string;
     organizationId: string;
+    /**
+     * Attachment ID.
+     */
     attachmentId: string;
   };
   query?: never;
@@ -1354,8 +1360,17 @@ export type GetAttachmentResponse = GetAttachmentResponses[keyof GetAttachmentRe
 
 export type UpdateAttachmentData = {
   body: {
+    /**
+     * Fields to update; provide at least one field.
+     */
     ops: {
+      /**
+       * Display name of the attachment.
+       */
       name?: string;
+      /**
+       * Attachment description as BlockNote blocks JSON.
+       */
       description?: string;
     };
     stx: StxBase;
@@ -1369,6 +1384,9 @@ export type UpdateAttachmentData = {
   path: {
     tenantId: string;
     organizationId: string;
+    /**
+     * Attachment ID.
+     */
     attachmentId: string;
   };
   query?: never;
@@ -1574,9 +1592,21 @@ export type BatchCreateAttachmentsResponses = {
 export type BatchCreateAttachmentsResponse = BatchCreateAttachmentsResponses[keyof BatchCreateAttachmentsResponses];
 
 export type BatchUpdateAttachmentsData = {
+  /**
+   * Items to update in one transaction (up to 50 unique IDs).
+   */
   body: Array<{
+    /**
+     * ID of the item to update.
+     */
     id: string;
+    /**
+     * Fields to update; provide at least one field.
+     */
     ops: {
+      /**
+       * Display name of the attachment.
+       */
       name?: string;
     };
     stx: StxBase;
@@ -1663,6 +1693,9 @@ export type LinkAttachmentKeysData = {
   path: {
     tenantId: string;
     organizationId: string;
+    /**
+     * Attachment ID.
+     */
     attachmentId: string;
   };
   query?: never;
@@ -1749,6 +1782,9 @@ export type ReplaceAttachmentFileData = {
   path: {
     tenantId: string;
     organizationId: string;
+    /**
+     * Attachment ID.
+     */
     attachmentId: string;
   };
   query?: never;
@@ -1807,6 +1843,9 @@ export type ReplaceAttachmentFileResponse = ReplaceAttachmentFileResponses[keyof
 
 export type BatchDeleteAttachmentsData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
     stx?: {
       /**
@@ -2717,6 +2756,9 @@ export type ToggleMfaResponse = ToggleMfaResponses[keyof ToggleMfaResponses];
 
 export type RevokeMySessionsData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
   };
   path?: never;
@@ -5061,6 +5103,9 @@ export type NotifyBundleResponse = NotifyBundleResponses[keyof NotifyBundleRespo
 
 export type BatchDeleteBundlesData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
     stx?: {
       /**
@@ -7621,6 +7666,9 @@ export type CheckMemberInviteResponse = CheckMemberInviteResponses[keyof CheckMe
 
 export type BatchDeleteMembersData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
   };
   path: {
@@ -8912,6 +8960,9 @@ export type PublishOrganizationResponse = PublishOrganizationResponses[keyof Pub
 
 export type BatchDeleteOrganizationsData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
   };
   path: {
@@ -9723,6 +9774,9 @@ export type CreateSubmissionResponse = CreateSubmissionResponses[keyof CreateSub
 
 export type BatchDeleteSubmissionsData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
   };
   path?: never;
@@ -9881,6 +9935,9 @@ export type CountSystemInvitationsResponse = CountSystemInvitationsResponses[key
 
 export type BatchDeleteUsersData = {
   body: {
+    /**
+     * One to 50 entity IDs.
+     */
     ids: Array<string>;
   };
   path?: never;

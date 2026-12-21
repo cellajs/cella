@@ -244,7 +244,8 @@ export const idsBodySchema = (maxItems = batchDeleteMax) =>
     ids: z
       .array(validIdSchema)
       .min(1, translatedError('error:invalid_min_items', { min: 'one', name: 'ID' }))
-      .max(maxItems, translatedError('error:invalid_max_items', { max: maxItems, name: 'ID' })),
+      .max(maxItems, translatedError('error:invalid_max_items', { max: maxItems, name: 'ID' }))
+      .describe(`One to ${maxItems} entity IDs.`),
   });
 
 /** The `Location` header of a redirect. */

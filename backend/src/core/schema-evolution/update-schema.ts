@@ -22,7 +22,7 @@ const checkOps = (val: { ops: Record<string, unknown>; stx: StxBase }, ctx: z.Re
 
 /** Update schema for `{ ops, stx }`: an op is an AWSet delta (`{ add, remove }`) or an LWW scalar, ordered by its HLC timestamp. */
 export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
-  const partialOps = z.object(opsShape).partial();
+  const partialOps = z.object(opsShape).partial().describe('Fields to update; provide at least one field.');
   return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
 }
 
@@ -32,7 +32,11 @@ export const batchUpdateTerms = 'Rows the caller may not update are listed in `r
 /** A product's batch update body: its rows, each the single update's `{ ops, stx }` with the id of a different row. */
 export const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T) =>
   z
-    .object({ id: validUuidSchema, ops: z.object(opsShape).partial(), stx: stxBaseSchema })
+    .object({
+      id: validUuidSchema.describe('ID of the item to update.'),
+      ops: z.object(opsShape).partial().describe('Fields to update; provide at least one field.'),
+      stx: stxBaseSchema,
+    })
     .superRefine(checkOps)
     .array()
     .min(1)
@@ -40,4 +44,5 @@ export const createBatchUpdateBodySchema = <T extends z.ZodRawShape>(opsShape: T
     .refine(
       (items) => new Set(items.map(({ id }) => id.toLowerCase())).size === items.length,
       translatedError('error:invalid_duplicate_items', { name: 'ID' }),
-    );
+    )
+    .describe(`Items to update in one transaction (up to ${batchUpdateMax} unique IDs).`);

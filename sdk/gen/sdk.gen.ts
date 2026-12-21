@@ -671,9 +671,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * Get attachments
+ * List attachments
  *
- * Lists the organization's attachments with optional search, sorting, and pagination. Returns metadata and plain-text descriptions.
+ * Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
  *
@@ -732,7 +732,7 @@ export const presignAttachmentUrls = <ThrowOnError extends boolean = true>(
 /**
  * Get attachment
  *
- * Returns a single attachment, including its metadata and plain-text description.
+ * Returns one attachment by ID, including its metadata and plain-text description.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [getAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
@@ -755,7 +755,7 @@ export const getAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Update attachment
  *
- * Renames an attachment or replaces its description.
+ * Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.
  *
  * **PATCH /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [updateAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/PATCH/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
@@ -808,9 +808,9 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Update attachments
+ * Batch rename attachments
  *
- * Renames up to 50 attachments in one transaction. A description is replaced through `updateAttachment`. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.
+ * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
@@ -898,7 +898,7 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
 /**
  * Delete attachments
  *
- * Deletes one or more attachments by ID. Stored files are retained for the deleted-items period and removed by the nightly retention job.
+ * Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
  *

@@ -144,8 +144,11 @@ and the renderers.
   `xEnabledBy: { product: '<name>' }` (`appConfig.switchedOffProductTypes` then switches the product off),
   `xGuard: [actorGuard, tenantGuard, orgGuard]` and attachment's limiters, and `...errors(…)` in
   `responses` for the statuses its handler throws beyond its guards and limiters, as attachment's
-  routes list them. A route agents may call takes `xMcpTool`, which implies its scope; any other route
-  takes `xScope: '<name>:read'` or `'<name>:write'`.
+  routes list them. A route agents may call takes `xMcpTool` (which implies its scope; supports optional
+  `description` and `destructive` overrides); any other route takes `xScope: '<name>:read'` or
+  `'<name>:write'`. For every route with `xMcpTool`, give a distinct `summary` (e.g. `List <plural>` vs
+  `Get <singular>`), disambiguate single vs batch siblings in `description`, and add `.describe()` to
+  every path param, query param, and body field (`mcp-tools.test.ts` enforces this on all mounted tools).
 - `<name>-module.ts`: `defineBackendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
   description, product: { entityType: '<name>' }, routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
   imported in `backend/src/modules.app.ts`.

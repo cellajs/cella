@@ -128,9 +128,9 @@ const attachmentCreateBodySchema = attachmentInsertSchema
 export const attachmentContract = evolutionContract.product('attachment', {
   createItem: attachmentCreateBodySchema,
   fieldOps: {
-    name: z.string().max(maxLength.field),
+    name: z.string().max(maxLength.field).describe('Display name of the attachment.'),
     /** BlockNote blocks JSON; the collaborative editor persists it through the Yjs materializer. */
-    description: z.string().max(maxLength.html),
+    description: z.string().max(maxLength.html).describe('Attachment description as BlockNote blocks JSON.'),
   },
   blockFields: ['description'],
 });
@@ -187,12 +187,12 @@ export const attachmentBatchResponseSchema = batchResponseSchema(attachmentSchem
 const attachmentSortKeys = attachmentSelectSchema.keyof().extract(['name', 'createdAt', 'contentType']);
 
 /** The path of one attachment in its organization. */
-export const attachmentParamSchema = tenantOrgParamSchema.extend({ attachmentId: validIdSchema });
+export const attachmentParamSchema = tenantOrgParamSchema.extend({ attachmentId: validIdSchema.describe('Attachment ID.') });
 
 export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
-  channelId: validUuidSchema.optional(),
+  channelId: validUuidSchema.optional().describe('Filter to attachments homed at or below this channel ID; omit for the whole organization.'),
   shared: sharedQuerySchema,
   kinds: csvQuerySchema(z.enum(attachmentKinds), attachmentKinds.length).describe(
     'Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds.',
