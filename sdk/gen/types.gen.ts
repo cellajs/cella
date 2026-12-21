@@ -1150,6 +1150,10 @@ export type ListAttachmentsData = {
      * Only the shared rows (true) or only the others (false); both when left out.
      */
     shared?: 'true' | 'false';
+    /**
+     * Kinds to list, comma-separated: `link`, or a kind of file such as `image`, `video`, `audio`, `pdf` or `text`. Several kinds widen each other, and absent lists every kind.
+     */
+    kinds?: string;
   };
   url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
 };

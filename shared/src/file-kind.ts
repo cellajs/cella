@@ -17,8 +17,8 @@ export const fileKindNames = [
 
 export type FileKindName = (typeof fileKindNames)[number];
 
-/** The first match wins: every family comes before the catch-alls `vnd` and `text`. */
-const kindMatches: [FileKindName, string[]][] = [
+/** The first kind with a part the content type holds wins: every family comes before the catch-alls `vnd` and `text`. */
+export const fileKindMatches: [FileKindName, string[]][] = [
   ['spreadsheet', ['spreadsheet', 'excel', 'csv']],
   ['presentation', ['presentation', 'powerpoint']],
   ['archive', ['zip', 'rar']],
@@ -33,6 +33,24 @@ const kindMatches: [FileKindName, string[]][] = [
 
 /** The content type of an attachment that holds a link and no file. */
 export const linkContentType = 'application/internet-shortcut';
+
+/** Kinds an attachment list filters on, in the order its search field offers them: the kind of the file a row holds, or a link. */
+export const attachmentKinds = [
+  'image',
+  'video',
+  'audio',
+  'pdf',
+  'document',
+  'spreadsheet',
+  'presentation',
+  'text',
+  'json',
+  'archive',
+  'link',
+  'file',
+] as const;
+
+export type AttachmentKind = (typeof attachmentKinds)[number];
 
 /** Code languages by VS Code language id; a new file of a language takes its first extension. */
 export const codeLanguages: Record<string, { name: string; extensions: [string, ...string[]]; contentType?: string }> = {
@@ -85,8 +103,8 @@ export const splitFileName = (name: string) => {
   return dot > 0 ? { base: name.slice(0, dot), extension: name.slice(dot + 1).toLowerCase() } : { base: name, extension: '' };
 };
 
-// A browser types some text formats wrong or not at all (`.ts` as MPEG video): the file name decides first.
-const textFileTypes: Record<string, string> = {
+/** Content types by file extension. A browser types some text formats wrong or not at all (`.ts` as MPEG video): the file name decides first. */
+export const textFileTypes: Record<string, string> = {
   ...Object.fromEntries(
     Object.values(codeLanguages).flatMap(({ extensions, contentType = 'text/plain' }) => extensions.map((extension) => [extension, contentType])),
   ),
@@ -103,5 +121,9 @@ export const textFileTypeOf = (name?: string | null): string | undefined => {
 /** A file's kind by its name for a text format, else by its content type; `file` when neither matches. */
 export const fileKindOf = (contentType?: string | null, name?: string | null): FileKindName => {
   const type = textFileTypeOf(name) ?? contentType;
-  return (type && kindMatches.find(([, match]) => match.some((part) => type.includes(part)))?.[0]) || 'file';
+  return (type && fileKindMatches.find(([, match]) => match.some((part) => type.includes(part)))?.[0]) || 'file';
 };
+
+/** An attachment's kind: `link` by its content type, whatever its hostname ends in, else its file's kind. */
+export const attachmentKindOf = (contentType: string, filename: string): AttachmentKind =>
+  contentType === linkContentType ? 'link' : fileKindOf(contentType, filename);

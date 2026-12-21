@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { and, count, eq, inArray, isNull, type SQL } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import { type AttachmentKind, fileKindMatches, fileKindNames, fileKindOf, linkContentType, textFileTypes } from 'shared/file-kind';
 import type { ActorContext, DbContext, OrgContext, TenantOrgIdsContext } from '#/core/context';
 import { type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
@@ -44,6 +45,30 @@ export const findAttachmentsByIds = async (ctx: DbContext & TenantOrgIdsContext,
     .where(and(inArray(attachmentsTable.id, ids), requestOrganizationWhere(ctx, attachmentsTable), isNull(attachmentsTable.deletedAt)));
 
 const attachmentOrderColumns = pick(attachmentsTable, ['name', 'createdAt', 'contentType']);
+
+// The extension as `splitFileName` reads it: what follows the last dot, unless that dot starts the name.
+const extensionSql = sql<string>`lower(substring(${attachmentsTable.filename} from '.\\.([^.]*)$'))`;
+
+const textExtensionsOf = (kind: AttachmentKind) => Object.keys(textFileTypes).filter((extension) => fileKindOf(textFileTypes[extension]) === kind);
+
+/** A row's kind as `attachmentKindOf` gives it, from the tables that function reads. */
+const attachmentKindSql = sql.join(
+  [
+    sql`case when ${eq(attachmentsTable.contentType, linkContentType)} then 'link'`,
+    ...fileKindNames.flatMap((kind) => {
+      const extensions = textExtensionsOf(kind);
+      return extensions.length ? [sql`when ${inArray(extensionSql, extensions)} then ${kind}`] : [];
+    }),
+    ...fileKindMatches.map(
+      ([kind, parts]) => sql`when ${or(...parts.map((part) => sql`strpos(${attachmentsTable.contentType}, ${part}) > 0`))} then ${kind}`,
+    ),
+    sql`else 'file' end`,
+  ],
+  sql` `,
+);
+
+/** Admits the rows of `kinds`, which widen each other. */
+export const attachmentKindsWhere = (kinds: AttachmentKind[]) => inArray(attachmentKindSql, kinds);
 
 interface FindAttachmentsPageOpts extends OrderBy<typeof attachmentListQuerySchema> {
   /** The request's organization and the caller's read grants (`listedProductsWhere`), with the list's own filters. */

@@ -823,6 +823,7 @@ export const zListAttachmentsQuery = z.object({
     .default('createdAt desc'),
   channelId: z.uuid().optional(),
   shared: z.enum(['true', 'false']).optional(),
+  kinds: z.string().max(2048).optional(),
 });
 
 /**

@@ -17,6 +17,7 @@ import {
 } from 'sdk';
 import { zAttachment } from 'sdk/zod.gen';
 import { appConfig, hierarchy } from 'shared';
+import type { AttachmentKind } from 'shared/file-kind';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
 import { ApiError } from '~/lib/api';
@@ -78,10 +79,12 @@ const handleError = createEntityError('attachment');
 /** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
-interface AttachmentsListParams extends AttachmentFilters {
+interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds'> {
   tenantId: string;
   organizationId: string;
   limit?: number;
+  /** None lists every kind. */
+  kinds: AttachmentKind[];
 }
 
 export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
@@ -91,9 +94,11 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
     q = attachmentsSearchDefaults.q,
     orderBy = attachmentsSearchDefaults.orderBy,
     limit = appConfig.pageSizes.attachments,
+    kinds,
   } = params;
 
-  const filters = { q, orderBy };
+  // The API reads the kinds comma-separated, and no kinds as an absent param.
+  const filters = { q, orderBy, kinds: kinds.join(',') || undefined };
 
   const paging = tokenPaging(limit, (page, signal) =>
     listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
