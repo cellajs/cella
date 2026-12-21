@@ -21,8 +21,7 @@ export const exactTotal = (countQuery: PromiseLike<{ total: number }[]>): ListTo
 });
 
 /**
- * Runs the items query and a `counter` total in parallel; an `exact` count waits for the page and runs only when the page
- * leaves the total open.
+ * Runs items and `counter` total in parallel; `exact` count runs after the page only when needed.
  * @param page - The slice `itemsQuery` reads.
  */
 export async function resolveListTotal<TItem>(itemsQuery: PromiseLike<TItem[]>, source: ListTotalSource, page: PageSlice): Promise<SliceRows<TItem>> {

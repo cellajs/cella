@@ -17,14 +17,9 @@ export interface ValidProductResult<K extends ProductEntityType> {
 }
 
 /**
- * Checks `action` on a product; no caller reaches a row outside the request's organization.
- * The tenant and organization checks repeat RLS: the answer is the same with RLS bypassed.
- * A write of the row passes `forUpdate` in its own transaction: no other write commits between this read and the
- * write, which its `before`, its field clock and the request's preconditions each rest on.
- * `ignoreArchive` skips the archive check, only for ending a share: an archive must not keep a share open.
- * @throws AppError 404 when the product is not found or the caller may not read it.
- * @throws AppError 403 `channel_archived` when its home channel, or one above it, is archived and `action` is no read.
- * @throws AppError 403 `forbidden` when the caller reads it but may not perform `action`.
+ * Resolves a product within the request's organization and authorizes `action`.
+ * Pass `forUpdate` inside a write transaction to lock the row for preconditions and field clocks; `ignoreArchive` is only for ending shares.
+ * @throws AppError 404 (missing, out-of-organization, or unreadable), 403 `channel_archived`, or 403 `forbidden`.
  */
 export const getValidProduct = async <K extends ProductEntityType>(
   ctx: TenantDbContext & TenantOrgIdsContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<GuardVariables, 'actor'> },
@@ -33,15 +28,14 @@ export const getValidProduct = async <K extends ProductEntityType>(
   action: Exclude<EntityActionType, 'create'>,
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
-  // The ids come from tenantGuard + orgGuard, or from `tenantRead` with an `organizationId`; a context without them is a bug, not a request error.
   const { tenantId, organizationId } = requestOrganization(ctx, entityType);
 
-  // A lock ends with its transaction, and the read below opens a read-only transaction of its own.
+  // Row locks require an active write transaction; `tenantRead` would otherwise open a short-lived read transaction.
   if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
   const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate }));
 
-  // Missing, foreign and unreadable rows answer one 404: no row's existence is revealed outside its organization.
+  // Return 404 for missing, foreign, and unreadable rows to avoid leaking row existence.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });
   if (!entity || entity.organizationId !== organizationId) throw notFound();
 
@@ -50,7 +44,6 @@ export const getValidProduct = async <K extends ProductEntityType>(
 
   const allows = (asked: EntityActionType) => checkAccess(access, asked, row).allowed;
 
-  // An unreadable row answers 404 too: a 403 would confirm the id.
   if (!allows('read')) throw notFound();
   if (!ignoreArchive) requireUnarchived(ctx, action, row);
   if (action !== 'read' && !allows(action)) {

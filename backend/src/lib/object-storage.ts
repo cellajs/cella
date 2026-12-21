@@ -12,8 +12,8 @@ let s3Client: S3Client | undefined;
 export const isObjectStorageConfigured = (): boolean => !!env.S3_ACCESS_KEY_ID && !!env.S3_ACCESS_KEY_SECRET;
 
 /**
- * The backend's client for Scaleway Object Storage.
- * @throws AppError 503 when S3 keys are not configured, so a deployment without them is diagnosable.
+ * Scaleway Object Storage client.
+ * @throws AppError 503 when S3 keys are unconfigured for clear deployment diagnostics.
  */
 export function getS3Client(): S3Client {
   if (s3Client) return s3Client;
@@ -52,7 +52,7 @@ const deleteBatchSize = 1000;
 /**
  * Deletes the objects under `keys`; a key the bucket does not hold counts as deleted.
  * The upload buckets are versioned: the bytes stay until the bucket's noncurrent-version expiry.
- * @throws When the request fails or the bucket refuses any key.
+ * @throws When the request fails or the bucket rejects any key.
  */
 export async function deleteStoredObjects(bucketName: string, keys: string[]): Promise<void> {
   for (const batch of chunks(keys, deleteBatchSize)) {

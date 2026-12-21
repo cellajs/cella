@@ -26,7 +26,7 @@ export function createUpdateSchema<T extends z.ZodRawShape>(opsShape: T) {
   return registerFieldOperations(z.object({ ops: partialOps, stx: stxBaseSchema }).superRefine(checkOps));
 }
 
-/** The terms every batch update route answers by, appended to its own first sentence in the route's `description`. */
+/** Shared batch-update response semantics appended to each route's `description`. */
 export const batchUpdateTerms =
   'A row the caller may not update is listed in `refusedIds`, and a row whose ops change nothing is answered as stored. Takes no `If-Match`: send a conditional update to the single route.';
 

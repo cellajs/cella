@@ -17,7 +17,7 @@ export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   thumbnailUrl: varchar({ length: maxLength.url }),
   bannerUrl: varchar({ length: maxLength.url }),
   ...channelPublishedColumn,
-  /** Closes the channel to writes; the archive route refuses an organization, which archives through its tenant. */
+  /** Closes the channel to writes; the archive route rejects organizations, which archive through their tenant. */
   archived: boolean().notNull().default(false),
   /** When an archived channel is removed with all it holds: set at its archive, null while it is open. */
   expiresAt: isoTimestamp(),

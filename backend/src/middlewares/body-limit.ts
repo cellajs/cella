@@ -13,8 +13,8 @@ const tooLarge = () => {
 const streamedBodyLimit = bodyLimit({ maxSize: appConfig.maxBodyBytes, onError: tooLarge });
 
 /**
- * Refuses (413) a body past `maxBodyBytes` of any Content-Type: JSON routes parse every `+json` type.
- * The method and a declared length go first: Hono's `bodyLimit` reads `body`, which builds a native request on node.
+ * Rejects (413) bodies exceeding `maxBodyBytes` for any Content-Type (JSON routes parse every `+json` type).
+ * Checks method and `content-length` first because Hono's `bodyLimit` reads `body` (allocating a native Request on Node).
  */
 export const dynamicBodyLimit: MiddlewareHandler<Env> = (ctx, next) => {
   const { method, headers } = ctx.req.raw;

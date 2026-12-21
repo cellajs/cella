@@ -15,11 +15,11 @@ export type MatrixResult<T> =
   | { ok: true; data: T }
   | {
       ok: false;
-      /** The HTTP status; null when no answer came. */
+      /** HTTP status code, or null when no response arrived. */
       status: number | null;
       /** The homeserver's `M_*` code, else `http_<status>`, or `timeout`, `unreachable`, `bad_response`. */
       errcode: string;
-      /** How long a 429 asks the sender to wait; absent when it names no wait. */
+      /** Retry delay from a 429 response; absent when unspecified. */
       retryAfterMs?: number;
     };
 
@@ -31,7 +31,7 @@ const whoamiSchema = z.object({ user_id: z.string() });
 const joinedRoomsSchema = z.object({ joined_rooms: z.array(z.string()) });
 const sentSchema = z.object({ event_id: z.string() });
 
-/** The wait a 429 names: the `Retry-After` header in seconds, or the body's `retry_after_ms` of an older homeserver. */
+/** Parses the 429 retry delay from `Retry-After` (seconds) or legacy body `retry_after_ms`. */
 const retryAfterMs = (res: Response, error: z.infer<typeof errorSchema> | undefined) => {
   const seconds = Number.parseInt(res.headers.get('retry-after') ?? '', 10);
   return seconds > 0 ? seconds * 1000 : error?.retry_after_ms;

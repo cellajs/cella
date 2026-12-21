@@ -25,7 +25,7 @@ const registerTag = (tag: OpenApiTag): void => {
 /** Every registered tag, in display order. */
 export const getRegisteredTags = (): OpenApiTag[] => [...tagRegistry.values()];
 
-/** Default maintainer tags, registered eagerly so module tags can reference them as parents. */
+// Registered eagerly so module tags can reference them as parents.
 registerTag({ tag: 'cella', kind: 'maintainer', description: 'Core modules provided by the template.' });
 
 registerTag({ tag: 'app', kind: 'maintainer', description: 'Application-specific modules.' });
@@ -50,7 +50,7 @@ registerTag({ tag: 'channel', kind: 'entity', description: 'Operations on channe
 
 registerTag({ tag: 'product', kind: 'entity', description: 'Operations on product entities: the content entities, which have no memberships.' });
 
-/** Registers a backend module's tag under its maintainer's; the module description, which wraps across source lines, becomes one line. */
+/** Registers a backend module tag under its maintainer, collapsing multiline descriptions to one line. */
 export const registerModuleTag = ({ name, maintainer, description, packages, hidden }: ModuleConfig): void => {
   if (packages.includes('backend')) {
     registerTag({ tag: name, kind: hidden ? 'hidden' : 'module', parent: maintainer, description: description.replace(/\s+/g, ' ') });

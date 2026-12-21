@@ -27,7 +27,7 @@ export interface ChannelTable extends AnyPgTable {
 /** Called only while drizzle builds constraints, which makes the channel-product import cycle harmless. */
 const channelTable = (channelType: ChannelEntityType): ChannelTable => channelTables[channelType]();
 
-/** A row can never name a channel of another tenant; a null channel id goes unchecked. */
+/** Ensures a row cannot reference a channel in another tenant; null channel ids are unchecked. */
 const channelForeignKeys = (table: Record<string, PgColumn>, channelTypes: readonly ChannelEntityType[]) =>
   channelTypes
     .filter((type) => type !== 'organization')

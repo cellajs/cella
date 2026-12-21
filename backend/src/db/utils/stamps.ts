@@ -4,9 +4,9 @@ import type { ActorId } from '#/db/utils/ids';
 import { getIsoDate } from '#/utils/iso-date';
 
 /**
- * The one way to set `updatedAt` and `updatedBy` on an `auditColumns` row: every write spreads these stamps.
- * @param actorId - Null for a server-driven write; its brand lets a user-only table refuse a service account.
- * @param at - The moment, when the write already holds it.
+ * Standard `updatedAt`/`updatedBy` fields for `auditColumns` rows; every write spreads these stamps.
+ * @param actorId - Null for server-driven writes; branding prevents service accounts in user-only tables.
+ * @param at - Explicit timestamp when the caller already computed it.
  */
 export const updateStamps = <A extends ActorId | null>(actorId: A, at: string = getIsoDate()) => ({ updatedAt: at, updatedBy: actorId });
 

@@ -17,9 +17,9 @@ export const recordReadableRows = (entityType: string): void => {
 };
 
 /**
- * Refuses a list page with product or channel rows of a type the request read through no readable-rows filter.
- * It proves a readable-rows filter ran for the type, not that the query used its SQL; a row without `entityType` goes unchecked.
- * @throws AppError 500 `server_error` naming the type and its filters.
+ * Rejects a list page containing product or channel rows whose type bypassed readable-rows filtering.
+ * Verifies a filter ran for the type (not that the query applied its SQL); rows without `entityType` are skipped.
+ * @throws AppError 500 `server_error` identifying the type and required filter.
  */
 export const requireReadableRows = (items: unknown[]): void => {
   const request = ambientRequest();

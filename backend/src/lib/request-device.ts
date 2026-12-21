@@ -37,7 +37,7 @@ const browserPatterns: [RegExp, string][] = [
   [/\bVersion\/[\d.]+.*\bSafari\//, 'Safari'],
 ];
 
-// iPhone UAs contain "like Mac OS X" and Android UAs contain "Linux", so the specific patterns come first.
+// Specific patterns precede generic ones: iPhone UAs contain "like Mac OS X" and Android UAs contain "Linux".
 const osPatterns: [RegExp, string][] = [
   [/\b(?:iPhone|iPod)\b/, 'iOS'],
   [/\biPad\b/, 'iPadOS'],

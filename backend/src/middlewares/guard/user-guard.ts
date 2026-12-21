@@ -41,7 +41,7 @@ export const userGuard = xMiddleware(
   },
   async (ctx, next) => {
     const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx).catch((err: unknown) => {
-      // The browser stops presenting a refused session cookie; an embedded session's browser key serves other frames and stays.
+      // Clear rejected session cookies; keep embedded browser keys (shared across frames).
       if (!asksForEmbeddedSession(ctx) && err instanceof AppError && err.status === 401) deleteAuthCookie(ctx, 'session');
       throw err;
     });

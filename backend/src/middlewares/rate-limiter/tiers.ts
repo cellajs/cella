@@ -25,16 +25,16 @@ export const slowTier = (keyPrefix: string): Tier => ({
   resetsOnSuccess: false,
 });
 
-/** An attempt reserved in its tiers; `held` names only the tiers that counted it, each with its store and count. */
+/** Reserved attempt across tiers; `held` lists only tiers that counted it, with store and count. */
 export interface Reservation {
   key: string;
   held: { tier: Tier; store: LimiterStore; count: number }[];
 }
 
 /**
- * Counts an attempt in every tier before the work it bounds runs: a parallel burst passes at most `points` attempts.
- * A refusal counts and blocks in no tier; a tier whose store fails leaves the attempt uncounted there.
- * @returns The reservation the calling code settles with `settleTiers` once the outcome is known.
+ * Counts an attempt in every tier before guarded work runs (parallel bursts pass at most `points` attempts).
+ * Rejections neither count nor block in any tier; store failures leave the attempt uncounted in that tier.
+ * @returns Reservation to settle with `settleTiers` once the outcome is known.
  * @throws AppError 429 `too_many_requests` (or `refusalType`) while a tier is spent.
  */
 export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey): Promise<Reservation> => {

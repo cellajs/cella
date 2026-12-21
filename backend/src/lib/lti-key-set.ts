@@ -29,7 +29,7 @@ interface LtiSigner {
   /** The connection or registration id. */
   id: string;
   jwksUri: string;
-  /** Meta a refused read adds to its error, e.g. `{ connectionId }`. */
+  /** Extra metadata added to errors on failed reads, e.g. `{ connectionId }`. */
   meta: Record<string, string>;
 }
 

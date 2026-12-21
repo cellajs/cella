@@ -158,7 +158,7 @@ export const mailer = {
     const failures: unknown[] = [];
 
     for (const [lng, lngRecipients] of Map.groupBy(deliverable, (recipient) => recipient.lng)) {
-      // With a nonce in every key, text a user typed can never name a placeholder that `neutralizeBrevoTags` keeps.
+      // Per-call nonce prevents user text from matching placeholders kept by `neutralizeBrevoTags`.
       const nonce = randomBytes(8).toString('hex');
       const paramKey = (key: string) => `${key}_${nonce}`;
       const htmlParams: Partial<Record<string, SafeHtmlPolicy>> = {};
@@ -174,7 +174,7 @@ export const mailer = {
       const frame = emailFrame(template, staticProps, lng, details, param);
       const html = await render(template.component({ ...componentProps, ...placeholderProps, frame }));
 
-      // Brevo takes headers per request only, so a per-recipient unsubscribe header means one recipient per request.
+      // Brevo accepts headers per request only: a per-recipient unsubscribe header requires one recipient per request.
       const unsubscribeKey = template.listUnsubscribe;
       const batchSize = unsubscribeKey ? 1 : maxVersionsPerCall;
       const sends: (() => Promise<void>)[] = [];
@@ -183,7 +183,7 @@ export const mailer = {
         const versions = batch.map((recipient) => {
           const params: Record<string, unknown> = {};
           for (const key of recipientKeys) params[paramKey(key)] = asRecord(recipient)[key];
-          // The recipient's address, which a template names through `param('email')`
+          // Recipient address referenced by templates via `param('email')`.
           params[paramKey('email')] = recipient.email;
           return { to: [{ email: env.SEND_ALL_TO_EMAIL || recipient.email }], params };
         });

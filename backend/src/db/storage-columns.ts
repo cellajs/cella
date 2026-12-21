@@ -15,8 +15,8 @@ export const imageColumns = imageFields.map(toSnakeCase);
 const fileColumns = ['bucket_name', 'keys'] as const;
 
 /**
- * Columns of an entity table that name stored files: its delete trigger copies them into `deleted_storage`.
- * A product table names files only in an attachment's shape; a table of neither shape answers none.
+ * Storage columns of an entity table copied into `deleted_storage` by delete triggers.
+ * Returns `imageColumns` for users/channels, `fileColumns` for file-bearing products, or `[]`.
  */
 export const storageColumnsOf = (tableName: string): readonly string[] => {
   if (tableName === 'users' || Object.values(channelTables).some((table) => getTableName(table()) === tableName)) return imageColumns;
@@ -27,10 +27,10 @@ export const storageColumnsOf = (tableName: string): readonly string[] => {
   return fileColumns.every((column) => columns.includes(column)) ? fileColumns : [];
 };
 
-/** The stamp a replace moves: a file table that holds it lets a row name another file. */
+/** Timestamp column advanced on file replacement, allowing a file table row to reference a new file. */
 export const replaceStampColumn = 'file_replaced_at';
 
-/** Whether a file table's rows may name another file after a replace. */
+/** Whether rows of a file table may reference a new file after replacement. */
 export const holdsReplaceableFiles = (tableName: string): boolean => {
   const product = Object.values(productTables)
     .map((table) => table())
@@ -42,7 +42,7 @@ export const holdsReplaceableFiles = (tableName: string): boolean => {
   );
 };
 
-/** The product tables whose rows name stored files. */
+/** Product tables whose rows reference stored files. */
 export const fileTables = (): string[] =>
   Object.values(productTables)
     .map((table) => getTableName(table()))

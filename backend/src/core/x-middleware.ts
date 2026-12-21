@@ -12,9 +12,9 @@ type XMiddlewareOpts<P extends readonly Guarded[], Q extends readonly Guarded[]>
   /** The label the docs show; `description` holds the text behind it, in plain sentences. */
   name?: string;
   description?: string;
-  /** The error statuses this middleware refuses a request with; every route that lists it documents them. */
+  /** Error statuses this middleware may reject with; documented on every route that uses it. */
   errors?: readonly ErrorCode[];
-  /** The context this middleware reads; `createXRoute` refuses a route where no earlier guard provides it. */
+  /** Context keys this middleware reads; `createXRoute` rejects routes lacking an earlier provider. */
   requires?: Q;
 } & (
   | {
@@ -47,8 +47,8 @@ export const getExtensionValueMetadata = () => extensionValueMetadata;
 type Promised<Q extends readonly Guarded[]> = number extends Q['length'] ? never : Q[number];
 
 /**
- * Prepares `middleware` for OpenAPI introspection: sets its `.name` and the `__`-prefixed metadata.
- * Its handler sees what `requires` names; the handlers of the routes listing it also see what `provides` names.
+ * Attaches OpenAPI introspection metadata (`__`-prefixed) and `.name` to `middleware`.
+ * Handler sees `requires` context; downstream route handlers also see `provides` context.
  */
 export const xMiddleware = <const P extends readonly Guarded[] = [], const Q extends readonly Guarded[] = []>(
   options: XMiddlewareOpts<P, Q>,

@@ -36,7 +36,7 @@ interface Presented {
   fromKnownBrowser?: boolean;
 }
 
-/** Whether a bearer JWT names this app's issuer, read without checking its signature. */
+/** Whether a bearer JWT specifies this app's issuer (checked without verifying its signature). */
 const isAppAccessToken = (jwt: string) => {
   try {
     return decodeJwt(jwt).iss === appConfig.oauthUrl;

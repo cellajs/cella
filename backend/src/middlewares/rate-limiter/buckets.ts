@@ -37,7 +37,7 @@ export const getRateLimiterInstance = (options: LimiterStoreOpts): LimiterStore 
   if (env.NODB) {
     instance = new RateLimiterMemory(options);
   } else {
-    // Fail-open: an unreachable database falls back to `insurance`, and the request never answers 500 for it.
+    // Fail-open: an unreachable database falls back to `insurance` without returning 500.
     // The retention sweep (`sweepRules`) deletes aged rows: the store runs no timer of its own.
     const insurance = new RateLimiterMemory(options);
     instance = new RateLimiterDrizzle({
@@ -60,7 +60,7 @@ const msUntil = (expire: Date | null) => (expire ? Math.max(expire.getTime() - D
 
 /**
  * Adds `cost` to a bucket's row in one statement; with `within`, an active row takes it only up to `within` points.
- * @returns The row with the cost, or none when `within` refused it.
+ * @returns The updated row, or empty when `within` rejected it.
  */
 const addToRow = (key: string, cost: number, duration: number, within?: number) => {
   const now = new Date();
@@ -80,7 +80,7 @@ const addToRow = (key: string, cost: number, duration: number, within?: number) 
 };
 
 /**
- * Takes `cost` points from a bucket while its budget lasts; a refusal adds `debt` alone.
+ * Consumes `cost` points while within budget; a rejection adds `debt` only.
  * @returns The bucket with this attempt, or null when its budget cannot hold it.
  */
 const takeAttempt = async (
@@ -123,14 +123,14 @@ export const setLimiterDatabaseGate = (gate: LimiterDatabaseGate) => {
   databaseGate = gate;
 };
 
-/** An attempt {@link reserveAttempt} counted in `store`, or refused. */
+/** Attempt reserved in `store`, or rejected. */
 export type AttemptReservation = { allowed: true; store: LimiterStore; state: RateLimiterRes } | { allowed: false; state: RateLimiterRes };
 
 /**
- * Counts an attempt before the work it bounds runs; a spent budget refuses it without counting or blocking.
- * @param cost - Points the attempt takes: one per item on a bulk route, 1 per request for an outcome tier.
- * @param debt - Points the fast path let through since its last count in the store, counted even on a refusal.
- * @returns The store that holds the attempt, which is process memory while the database is down.
+ * Counts an attempt before running the guarded work; an exhausted budget rejects without counting or blocking.
+ * @param cost - Points consumed (1 per item on bulk routes, 1 per request for outcome tiers).
+ * @param debt - Unflushed fast-path points counted even on rejection.
+ * @returns Store holding the attempt (process memory while the database is unreachable).
  */
 export const reserveAttempt = async (
   store: LimiterStore,
@@ -152,7 +152,7 @@ export const reserveAttempt = async (
     taken = await takeAttempt(holder, rateLimitKey, limits, cost, debt);
   }
   if (taken) return { allowed: true, store: holder, state: taken };
-  // Read for Retry-After; a bucket reset, expired or given back since the refusal lets the client retry at once.
+  // Read for Retry-After; a bucket reset, expired, or refunded since rejection allows immediate retry.
   const state = await holder.get(rateLimitKey);
   const spent = state !== null && state.consumedPoints + cost > limits.points;
   return { allowed: false, state: spent ? state : new RateLimiterRes(0, 1000, limits.points) };
@@ -196,8 +196,8 @@ export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string
 };
 
 /**
- * The refusal carries the wait alone: the limiter key names an identifier, which no client needs and no log line repeats.
- * @param type - The limiter's own refusal type, when a client shows a more specific message than "too many requests".
+ * Throws 429 with `retryAfter` only (omits the limiter key identifier from responses and logs).
+ * @param type - Custom error key for a more specific client message than `too_many_requests`.
  */
 export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests') => {
   const retryAfter = getRetryAfter(limitState.msBeforeNext);
@@ -242,7 +242,7 @@ export const extractIdentifiers = async (ctx: RequestContext, identifiersToExtra
   return results;
 };
 
-/** Reports whether the limiter refuses the next request for `rateLimitKey`, without counting one. */
+/** Reports whether the limiter would reject the next request for `rateLimitKey` without consuming points. */
 export const checkRateLimitStatus = async (
   { buckets }: RateLimiterHandler,
   rateLimitKey: string,
@@ -272,10 +272,10 @@ export const bulkBodyLength = async (ctx: RequestContext): Promise<number> => {
 };
 
 /**
- * Charges `limiter` for the ambient request, for a library hook that has no request context of its own.
- * @throws AppError 400 `invalid_request` for a request without an identifier the limiter keys on.
- * @throws AppError 429 the limiter's `refusalType` once the budget is spent, with the wait in `meta.retryAfter`.
- * @returns False outside a request, so the caller can refuse the work.
+ * Charges `limiter` for the ambient request (for library hooks lacking a request context).
+ * @throws AppError 400 `invalid_request` when a required limiter identifier is missing.
+ * @throws AppError 429 (`refusalType`) once the budget is spent, with wait time in `meta.retryAfter`.
+ * @returns False outside a request to let the caller reject the work.
  */
 export const chargeLimiter = async (limiter: RateLimiterHandler): Promise<boolean> => {
   const ctx = ambientRequest();

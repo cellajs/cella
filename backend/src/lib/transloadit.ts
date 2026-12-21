@@ -103,7 +103,7 @@ const bundleParamsMaxBytes = 950_000;
 /** The webhook body keeps the Assembly's outcome and its ignored errors, and leaves out every file and signed link. */
 const notificationPayload = ['without_uploads', 'without_results', 'without_params', 'without_upload_meta_data', 'without_result_meta_data'];
 
-/** The import step of the file at `index`; an `ignored_errors` entry names a missing file by this step name. */
+/** Import step name for the file at `index`, referenced by `ignored_errors` for missing files. */
 const importStepName = (index: number) => `f${String(index + 1).padStart(4, '0')}`;
 
 const importStepPattern = /^f\d{4,}$/;
@@ -137,7 +137,7 @@ const bundleAssemblyParams = (input: BundleAssemblyInput, auth: { key: string; e
         use: { steps: [':original', ...Object.keys(imports)], bundle_steps: true },
         format: 'zip',
         archive_name: input.archiveName,
-        // The fastest level: 0 is refused
+        // Fastest compression level (0 is rejected).
         compression_level: -1,
         // biome-ignore lint/suspicious/noTemplateCurlyInString: Transloadit's own variable, which it fills per file
         path: '${file.user_meta.path}',
@@ -174,7 +174,7 @@ export type AssemblyStatus = z.infer<typeof assemblyStatusSchema>;
 /** The status in an Assembly's JSON text; undefined for text that is no status. */
 export const parseAssemblyStatus = (text: string): AssemblyStatus | undefined => assemblyStatusSchema.safeParse(parseJson(text)).data;
 
-/** An Assembly was refused or unreachable; `code` is Transloadit's error code or the transport's, never params. */
+/** Thrown when an Assembly is rejected or unreachable; `code` is Transloadit's or the transport's error code, never params. */
 export class TransloaditError extends Error {
   readonly code: string;
 
@@ -197,7 +197,7 @@ export interface CreatedAssembly {
 
 /**
  * Creates a bundle volume's Assembly with signed params that never leave the server.
- * @throws TransloaditError when Transloadit is not configured, refuses the Assembly or does not answer.
+ * @throws TransloaditError when Transloadit is unconfigured, rejects the Assembly, or does not respond.
  * @throws RangeError when the params pass `bundleParamsMaxBytes`.
  */
 export async function createBundleAssembly(input: BundleAssemblyInput): Promise<CreatedAssembly> {
@@ -236,7 +236,7 @@ const isAssemblyUrl = (url: string): boolean => {
 
 /**
  * Reads an Assembly's status from its URL, which needs no key.
- * @throws TransloaditError for a URL outside transloadit.com, an answer past the size cap or one that is no status.
+ * @throws TransloaditError for a URL outside transloadit.com, an oversized response, or invalid status JSON.
  */
 export async function readAssemblyStatus(statusUrl: string): Promise<AssemblyStatus> {
   if (!isAssemblyUrl(statusUrl)) throw new TransloaditError('status_url_refused');

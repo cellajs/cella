@@ -62,7 +62,7 @@ async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
   const databaseConnected = await checkDatabase();
   components.api = { status: gradeEventLoop(getEventLoopDelayMs()) };
   components.database = gradeDatabase(databaseConnected);
-  // The job store lives in the database: a read while the database does not answer would wait out the pool.
+  // The job store lives in Postgres: querying while the database is unresponsive would stall on the pool.
   const readJobs = () => (databaseConnected ? cachedJobsGrade() : jobsUnreadable);
 
   if (env.SERVICE === 'jobs') {
@@ -70,7 +70,7 @@ async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
   } else if (env.SERVICE === 'api') {
     if (appConfig.services.cdc.enabled) components.cdc = gradeCdcSocket();
 
-    // Folded under singleVM, the mcp listener answers with this health app: probing it would run this aggregate again.
+    // Under singleVM, the mcp listener serves this same health app: probing it would recurse.
     const enabledServices = probedServices.filter(({ name }) => appConfig.services[name].enabled && !(name === 'mcp' && appConfig.singleVM));
     const serviceProbes = await Promise.all(enabledServices.map(async ({ name, url }) => [name, await probeService(url)] as const));
     for (const [name, component] of serviceProbes) components[name] = component;
@@ -81,5 +81,5 @@ async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
   return components;
 }
 
-/** The health routes of both listeners, answering with the release SHA the load balancer contract requires. */
+/** Health routes for both listeners, returning the release SHA required by the load balancer contract. */
 export const healthApp = createHealthApp({ version: env.RELEASE_SHA, components: getHealthComponents });

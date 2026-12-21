@@ -32,18 +32,18 @@ interface ColumnRules {
   onlyEarlier?: readonly string[];
   /** Stamps of an act that repeats, which only move later; null (never) is the earliest value. */
   onlyLater?: readonly string[];
-  /** Maps of storage keys: an entry naming a stored object stays; a local one (`isLocalStorageKey`) may change. */
+  /** Storage key maps where stored object entries must stay; local entries (`isLocalStorageKey`) may change. */
   keepsStoredKeys?: readonly string[];
   /** The stamp whose move lets `keepsStoredKeys` entries change: a replace writes both. */
   replaceStamp?: string;
 }
 
-/** The entries of `OLD.<col>` that name a stored object, as one jsonb object. */
+/** SQL expression aggregating entries of `OLD.<col>` that reference stored objects into one jsonb object. */
 export const storedKeysOf = (col: string) =>
   `COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.${col}) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)`;
 
-/** Raises an unmapped SQLSTATE 23000: a refused update answers 500, and its log line names the trigger. */
+/** Raises unmapped SQLSTATE 23000; a rejected update returns 500 and logs the trigger name. */
 function buildFunctionSQL(
   functionName: string,
   { fixed = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp }: ColumnRules,
@@ -110,13 +110,13 @@ const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.m
   return { tableName, functionName: channelRulesByTable[tableName] ? columnRuleFunctionName(tableName) : 'base_entity_immutable_keys' };
 });
 
-/** A tombstone is never lifted: its stored files are queued for removal, and clients that were away drop the row. */
+/** Tombstones are never cleared: stored files are queued for removal and offline clients drop the row. */
 const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
 
-/** A product table that stores files in an attachment's shape also keeps which file a row names. */
+/** Product file tables also freeze the row's bucket and stored file keys. */
 const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmutableColumns, 'bucket_name'], keepsStoredKeys: ['keys'] };
 
-/** A file table with the replace stamp: a stored key leaves a row only in the write that moves the stamp later. */
+/** Replaceable file tables allow removing a stored key only when advancing `replaceStampColumn`. */
 const replaceableFileRules: ColumnRules = { ...productFileRules, onlyLater: [replaceStampColumn], replaceStamp: replaceStampColumn };
 
 const storesFiles = (tableName: string) => ['bucket_name', 'keys'].every((column) => storageColumnsOf(tableName).includes(column));
@@ -139,8 +139,8 @@ const membershipConfigs: TableImmutabilityConfig[] = [
 const appendOnlyConfigs: TableImmutabilityConfig[] = [{ tableName: 'activities', functionName: 'append_only_immutable_row' }];
 
 /**
- * No update schema carries these columns: a refusal here is a server bug.
- * A column whose foreign key sets it null on delete stays out of these rules: the delete would fail.
+ * Immutable columns omitted from update schemas; a rejection here indicates a server bug.
+ * Columns with ON DELETE SET NULL foreign keys are excluded.
  */
 const columnRulesByTable: Record<string, ColumnRules> = {
   // What a demo or a test tenant may do follows from its kind.
@@ -178,7 +178,7 @@ const columnRuleConfigs: TableImmutabilityConfig[] = Object.keys(columnRulesByTa
   functionName: columnRuleFunctionName(tableName),
 }));
 
-/** Each table with the function that refuses a change of its immutable columns or, for `activities`, any update. */
+/** Tables paired with their immutability trigger function (or append-only trigger for `activities`). */
 export const allImmutabilityTables: TableImmutabilityConfig[] = [
   ...channelConfigs,
   ...productConfigs,

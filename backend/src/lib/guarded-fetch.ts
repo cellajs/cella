@@ -9,7 +9,7 @@ import { appConfig } from 'shared';
 import { AppError } from '#/core/error';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
-/** A platform's configuration or registration answer is a few kilobytes. */
+/** Default response cap (256 KB); platform config and registration responses are a few kilobytes. */
 const defaultMaxBytes = 256 * 1024;
 
 /** From the request until the last byte of the body, across every redirect. */
@@ -39,7 +39,7 @@ interface GuardedRequest {
   signal: AbortSignal;
 }
 
-/** Sends one request and answers as it arrives: no redirect followed, the body unread. */
+/** Sends one request and returns the raw response without following redirects or reading the body. */
 export type GuardedTransport = (request: GuardedRequest) => Promise<Response>;
 
 export interface GuardedFetchInit {
@@ -52,8 +52,8 @@ export interface GuardedFetchInit {
   /** From the request until the last byte of the body, across redirects. Defaults to 10 seconds. */
   timeoutMs?: number;
   /**
-   * Redirects followed (default none), each to a vetted address; past them the request is refused `redirect`.
-   * Every hop resends the method, headers and body: a caller that sends a secret follows none.
+   * Maximum redirects to follow (default 0), each to a vetted address; exceeding it rejects with `redirect`.
+   * Every hop resends method, headers, and body: callers sending secrets must follow none.
    */
   maxRedirects?: number;
   resolve?: HostResolver;
@@ -61,7 +61,7 @@ export interface GuardedFetchInit {
 }
 
 export interface GuardedResponse {
-  /** The URL that answered: the one requested, or the last redirect's target. */
+  /** Responding URL: the requested URL or final redirect target. */
   url: string;
   status: number;
   headers: Headers;
@@ -88,7 +88,7 @@ export const isFetchableUrl = (url: string): boolean => {
 
 const systemResolver: HostResolver = (hostname) => lookup(hostname, { all: true, verbatim: true });
 
-/** Answers every socket lookup with the vetted addresses: all of them in the `all` form, the first in the single form. */
+/** Resolves socket lookups to the vetted addresses: all entries for `all`, first entry otherwise. */
 const pinnedLookup =
   (targets: ResolvedAddress[]): LookupFunction =>
   (_hostname, options, callback) => {
@@ -167,10 +167,9 @@ export const readCapped = async (response: Response, maxBytes: number): Promise<
 };
 
 /**
- * Checks made before any request is sent: an allowed scheme, and a host whose every address is public.
- * @returns The parsed URL and the addresses a request may connect to, never empty.
- * @throws AppError 400 `outbound_request_refused` for a scheme or an address it refuses, 400 `outbound_request_failed`
- *   for a host that does not resolve.
+ * Validates URL scheme and verifies every resolved address is public before sending a request.
+ * @returns Parsed URL and non-empty list of vetted target addresses.
+ * @throws AppError 400 `outbound_request_refused` on rejected scheme/address, `outbound_request_failed` on DNS failure.
  */
 export const requirePublicHost = async (url: string, resolve: HostResolver = systemResolver) => {
   if (!isFetchableUrl(url)) throw refused('scheme');
@@ -183,11 +182,9 @@ export const requirePublicHost = async (url: string, resolve: HostResolver = sys
 };
 
 /**
- * Fetches a URL a tenant, a member or a third party supplied: the one way the backend reaches such an address.
- * The connection reuses the vetted addresses: a host cannot pass the check with one address and serve another.
- * @throws AppError 400 `outbound_request_refused` for a scheme, an address or a redirect it refuses, 400
- *   `outbound_request_failed` for a host that does not resolve, answer in time or within the size cap.
- * @throws the reason of `init.signal` once it aborts the request.
+ * Fetches an untrusted URL using only the vetted addresses (preventing DNS rebinding).
+ * @throws AppError 400 `outbound_request_refused` on rejected scheme/address/redirect, `outbound_request_failed` on DNS, timeout, or size failure.
+ * @throws Reason of `init.signal` when aborted.
  */
 export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> => {
   const { method = 'GET', headers = {}, body, maxBytes = defaultMaxBytes, maxRedirects = 0 } = init;

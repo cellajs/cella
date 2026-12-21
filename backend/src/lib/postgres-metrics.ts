@@ -114,7 +114,7 @@ async function readStatistics(pool: Pool, connectMs: number, statementMs: number
     failed = true;
     throw error;
   } finally {
-    // A failed connection is destroyed, so its aborted transaction never returns to the pool.
+    // Destroy failed connections to prevent aborted transactions from returning to the pool.
     client.release(failed);
   }
 }

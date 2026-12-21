@@ -6,22 +6,15 @@ import { bundlesTable } from '#/modules/bundle/bundle-db';
 import type { ResolvableTable, RuntimePrivilege, SweepRule } from '#/tables';
 
 /**
- * Product tables by type as lazy getters (pinned; apps list theirs): the product half of the
- * registration `tables.ts` resolves into `entityTables`, which drives RLS privileges, the CDC
- * publication, immutability triggers and activity tracking. Channels live in `channel-tables.app.ts`,
- * kept apart on purpose: product tables read that map while loading, so one map importing both
- * would be a load-order cycle under drizzle-kit's per-file loading. `satisfies` makes a missing
- * product a compile error.
+ * Product tables by type as lazy getters (pinned; apps list theirs), resolved into `entityTables` by `tables.ts`.
+ * Kept separate from `channel-tables.app.ts` to avoid load-order cycles under drizzle-kit's per-file loading; `satisfies` catches missing types.
  */
 export const productTables = { attachment: () => attachmentsTable, bundle: () => bundlesTable } satisfies Record<
   ProductEntityType,
   () => ResolvableTable
 >;
 
-/**
- * Privileges runtime_role holds on each app table outside RLS, merged over the template's map in the RLS migration: a
- * table no map names gets none, and the release verify refuses a privilege beyond it. Name only what runtime code uses.
- */
+/** Extra `runtime_role` privileges on non-RLS app tables, merged over template defaults; release verify rejects undeclared privileges. */
 export const appRuntimePrivileges: Record<string, RuntimePrivilege[]> = {};
 
 /**
@@ -30,7 +23,7 @@ export const appRuntimePrivileges: Record<string, RuntimePrivilege[]> = {};
  */
 export const appRlsTables: string[] = [];
 
-/** App tables with a `tenant_id` column left outside RLS on purpose, each with its reason: the release verify refuses any other. */
+/** App tables with `tenant_id` intentionally outside RLS, mapped to their reason; release verify rejects unlisted tables. */
 export const appTenantTablesOutsideRls: Record<string, string> = {};
 
 /** Regenerable app tables, which the migrate step sets UNLOGGED beside the template's: a crash of Postgres empties them. */

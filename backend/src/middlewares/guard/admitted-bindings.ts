@@ -11,9 +11,9 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 export type SignedInPerson = Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>;
 
 /**
- * Why the tenant admits none of the actor's bindings now.
- * @param signIn - Left out for a service account and before a session exists: no sign-in methods judge those.
- * @returns The refusal, with the connection to sign in through when the sign-in methods refuse; null when admitted.
+ * Returns why the tenant rejects the actor's bindings, or null if admitted.
+ * @param signIn - Omitted for service accounts and pre-session checks (not subject to sign-in methods).
+ * @returns Rejection details (including `connectionId` when sign-in methods reject), or null when admitted.
  */
 export const admissionRefusal = async (
   ctx: DbContext,
@@ -38,10 +38,7 @@ export const sessionMemberships = <B extends { tenantId: string }>(
   { authMethod, connectionTenantId }: { authMethod: string; connectionTenantId: string | null },
 ): B[] => (authMethod === 'lti' ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held);
 
-/**
- * Sets the actor with the admitted memberships alone: the request knows nothing of a tenant that refuses this sign-in.
- * Runs after the guard set `db`.
- */
+/** Sets the actor with admitted memberships only (hiding tenants that reject this sign-in); requires `db`. */
 export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, held: GuardVariables['memberships']): Promise<void> => {
   const admitted = await admitUserMemberships(ctx, actor, held);
   ctx.set('memberships', admitted);

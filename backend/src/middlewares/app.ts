@@ -29,14 +29,14 @@ export const app = new OpenAPIHono<Env>();
 // First in the chain: every downstream log carries the request ids.
 app.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
 
-// A response with CSP `frame-ancestors` sends no X-Frame-Options: a browser reading only that header refuses the frame.
-// Mounted ahead of `secureHeaders`: its code after `next()` runs once the header is set.
+// Omit X-Frame-Options when CSP `frame-ancestors` is set (browsers reading only X-Frame-Options would reject the frame).
+// Mounted before `secureHeaders` to run after it sets the header.
 app.use('*', async (ctx, next) => {
   await next();
   if (ctx.res.headers.get('Content-Security-Policy')?.includes('frame-ancestors')) ctx.res.headers.delete('X-Frame-Options');
 });
 
-// A response without its own Cache-Control is never cached: a shared cache would hand one person's answer to the next.
+// Default to `private, no-store` to prevent shared caches from serving one user's response to another.
 app.use('*', async (ctx, next) => {
   await next();
   if (!ctx.res.headers.has('Cache-Control')) ctx.res.headers.set('Cache-Control', 'private, no-store');

@@ -21,7 +21,7 @@ const omitKeys = <S extends object, K extends PropertyKey>(shape: S, keys: reado
 
 const shareColumnNames = Object.keys(shareColumns());
 
-/** Refuses at boot a body that names a share column: only `~share` and `~unshare` write them, after their checks. */
+/** Rejects at boot any body specifying a share column; only `~share` and `~unshare` write them. */
 const validateNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
@@ -112,7 +112,7 @@ export const evolutionContract = {
         if (typeof value === 'string' && value) requireBlockMediaUrls(value, organizationId, entityType, field);
       }
     };
-    /** Reads the request's organization only for a product with block fields: a product without any is written outside the guards too. */
+    /** Resolves the request organization only when block fields exist; other products may be written outside guards. */
     const requireRequestBlockFields = (ctx: ActorContext, inputs: Record<string, unknown>[]): void => {
       if (!blockFields.length) return;
       const { organizationId } = requestOrganization(ctx, entityType);
@@ -143,7 +143,7 @@ export const evolutionContract = {
         return resolveFieldOps<T>(entity, ops, rawStx);
       },
       resolveServerFieldOps: <T extends Record<string, unknown>>(entity: StxRow, rawOps: T) => resolveServerFieldOps(entity, rawOps),
-      /** For a block document the server builds itself: refuses (400) `blockFields` of `input` that reference media outside `organizationId`. */
+      /** Rejects (400) server-built `blockFields` referencing media outside `organizationId`. */
       requireBlockFields,
     };
   },
