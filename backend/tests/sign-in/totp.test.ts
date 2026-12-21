@@ -80,7 +80,7 @@ describe('TOTP Authentication', async () => {
   describe('TOTP Setup with an authenticator app in place', () => {
     it('should refuse a new key and a new authenticator app with 409', async () => {
       const user = await createTotpUser(signUpUser.email);
-      const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { authMethod: 'totp' }) };
+      const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { authMethod: 'totp', steppedUpVia: 'totp' }) };
 
       await expectRefusal(await call(generateTotpKey, { headers }), 409, 'resource_already_exists');
       await expectRefusal(await call(createTotp, { body: { code: '123456' }, headers }), 409, 'resource_already_exists');

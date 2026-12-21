@@ -10,7 +10,7 @@ export type StepUpMethod = (typeof stepUpMethods)[number];
 
 /**
  * How much an action asks of the session:
- * - `system`, to read system routes: a held factor this session proved at any time, by its sign-in or a step-up.
+ * - `system`, to read system routes: a held factor as this session's last proof, by its sign-in or a step-up at any time.
  * - `factor`, to hand out lasting access: a held second factor, or an SSO sign-in whose institution asserted MFA.
  * - `code`, to let someone in for longer than the session lives: a held factor, else an emailed code.
  * - `account`, to change or end the account: a held factor, else a sign-in within the window or an emailed code.

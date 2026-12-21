@@ -26,4 +26,4 @@ export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, give
 
 /** Signs in to an anonymous account; beyond its tenant routes, the session reaches only routes with `xAnonymous`. */
 export const startAnonymousSession = (ctx: RequestContext, user: UserModel, { expiresAt }: { expiresAt: string }) =>
-  setUserSession(ctx, user, 'anonymous', 'regular', { expiresAt });
+  setUserSession(ctx, user, 'anonymous', { expiresAt });

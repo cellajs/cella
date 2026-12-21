@@ -28,9 +28,9 @@ const amrValuesOf = (method: AuthMethod | StepUpProof): string[] => {
   return [`ext:${method}`];
 };
 
-/** The RFC 8176 `amr` values of a sign-in; a passkey sign-in proves both factors and takes `mfa` by itself. */
+/** The RFC 8176 `amr` values of a sign-in and its step-up proof; a second-factor proof, a passkey sign-in's included, adds `mfa`. */
 export const amrOf = (method: AuthMethod, factor: StepUpProof | null): string[] => {
   const values = new Set([...amrValuesOf(method), ...(factor ? amrValuesOf(factor) : [])]);
-  if (method === 'passkey' || isSecondFactor(factor)) values.add('mfa');
+  if (isSecondFactor(factor)) values.add('mfa');
   return [...values];
 };

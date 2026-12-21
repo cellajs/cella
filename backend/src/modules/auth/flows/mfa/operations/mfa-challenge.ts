@@ -60,5 +60,5 @@ export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof)
 
   // The challenge is spent only after the factor verifies: of two concurrent completions, exactly one passes.
   if (!(await spendCookieToken(ctx, 'mfa-challenge'))) throw new AppError(401, 'mfa-challenge_not_found', 'warn');
-  await setUserSession(ctx, user, authMethod, 'mfa', { steppedUpVia: proof.factor, connectionId: token.connectionId });
+  await setUserSession(ctx, user, authMethod, { steppedUpVia: proof.factor, connectionId: token.connectionId });
 };
