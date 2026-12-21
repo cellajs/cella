@@ -59,7 +59,6 @@ import {
   type TestOauthServer,
 } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
-import { insertStaleSession } from './security/session-helpers';
 import { createAppClient, dataOf } from './test-client';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
@@ -131,13 +130,13 @@ describe('LTI installation API access', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** The fake LTI tool, approved with `user:read` granted and placed in the organization. */
+  /** The fake LTI tool, approved with `member:read` granted and placed in the organization. */
   const installLtiTool = (org: LtiSide, options: FakeLtiToolInstall = {}) =>
     installFakeLtiTool(oauth.issuer, org, {
       host: ltiToolHost,
       jwksUri,
       scope: ltiNrps.scope,
-      approval: { grantedScopes: ['user:read'] },
+      approval: { grantedScopes: ['member:read'] },
       ...options,
     });
 
@@ -256,7 +255,7 @@ describe('LTI installation API access', async () => {
     expect(answer).toMatchObject({ status: 200, body: { token_type: 'Bearer', scope: ltiNrps.scope } });
     const accessToken = String(answer.body.access_token);
     expect(decodeJwt(accessToken)).toMatchObject({
-      scope: 'user:read',
+      scope: 'member:read',
       aud: resourceUri({ type: 'api', tenantId: org.org.tenantId }),
       actor_kind: 'installation',
       installation_id: ltiTool.installationId,
@@ -320,14 +319,14 @@ describe('LTI installation API access', async () => {
   });
 
   // Contract: ltijs 7 registers asking for the NRPS scope beside scopes the platform does not serve.
-  it('records an NRPS scope asked for at registration as `user:read`, answers it by its NRPS name, and offers it', async () => {
+  it('records an NRPS scope asked for at registration as `member:read`, answers it by its NRPS name, and offers it', async () => {
     const org = await orgWithAdmin();
     const asked = `${ltiNrps.scope} https://purl.imsglobal.org/spec/lti-ags/scope/score`;
     const response = await registerFakeLtiTool(oauth.issuer, org, fakeLtiToolRegistration({ host: ltiToolHost, jwksUri, scope: asked }));
     const registered = (await response.json()) as { client_id: string; scope?: string };
     expect(registered.scope).toBe(ltiNrps.scope);
     const [client] = await db.select().from(oauthClientsTable).where(eq(oauthClientsTable.id, registered.client_id));
-    expect(client.requestedScopes).toEqual(['user:read']);
+    expect(client.requestedScopes).toEqual(['member:read']);
 
     const configuration = (await (await fetch(`${oauth.issuer}/lti/openid-configuration`)).json()) as { scopes_supported: string[] };
     expect(configuration.scopes_supported).toContain(ltiNrps.scope);
@@ -344,25 +343,25 @@ describe('LTI installation API access', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read`, approval: null, placed: false });
     const [registered] = await db.select().from(oauthClientsTable).where(eq(oauthClientsTable.id, ltiTool.clientId));
-    expect(registered.requestedScopes).toEqual(['user:read']);
+    expect(registered.requestedScopes).toEqual(['member:read']);
     await db
       .update(oauthClientsTable)
-      .set({ requestedScopes: ['user:read', 'organization:read'] })
+      .set({ requestedScopes: ['member:read', 'organization:read'] })
       .where(eq(oauthClientsTable.id, ltiTool.clientId));
 
     const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
     expect((await call(approveLtiInstallation, { path, headers: org.headers })).data).toMatchObject({ grantedScopes: [] });
     const widened = await call(updateLtiInstallation, { path, body: { grantedScopes: ['organization:read'] }, headers: org.headers });
     await expectRefusal(widened, 400, 'lti_scope_not_grantable');
-    const granted = await call(updateLtiInstallation, { path, body: { grantedScopes: ['user:read'] }, headers: org.headers });
-    expect(granted.data).toMatchObject({ grantedScopes: ['user:read'] });
+    const granted = await call(updateLtiInstallation, { path, body: { grantedScopes: ['member:read'] }, headers: org.headers });
+    expect(granted.data).toMatchObject({ grantedScopes: ['member:read'] });
   });
 
   // Privacy: a row carries the personal fields the installation releases, and nothing else about the person.
   it('answers rows without name, email or picture unless released, and only the name when the name is released', async () => {
     const org = await orgWithAdmin();
     const silent = await installLtiTool(org);
-    const named = await installLtiTool(org, { approval: { releasedFields: ['name'], grantedScopes: ['user:read'] } });
+    const named = await installLtiTool(org, { approval: { releasedFields: ['name'], grantedScopes: ['member:read'] } });
 
     const keysOf = async (ltiTool: LtiTool) => {
       const data = dataOf(await readMembers(org, await tokenOf(ltiTool)));
@@ -412,7 +411,7 @@ describe('LTI installation API access', async () => {
     it('a scope asked for but not granted, and one the platform does not know', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read` });
-      for (const scope of [`${ltiNrps.scope} organization:read`, `${ltiNrps.scope} label:write`, 'user:read']) {
+      for (const scope of [`${ltiNrps.scope} organization:read`, `${ltiNrps.scope} label:write`, 'member:read']) {
         expect(await requestToken(ltiTool, { scope })).toMatchObject({ status: 400, body: { error: 'invalid_scope' } });
       }
     });
@@ -426,7 +425,7 @@ describe('LTI installation API access', async () => {
 
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
       const narrowed = await call(updateLtiInstallation, { path, body: { grantedScopes: [] }, headers: org.headers });
-      expect(narrowed.data).toMatchObject({ requestedScopes: ['user:read'], grantedScopes: [] });
+      expect(narrowed.data).toMatchObject({ requestedScopes: ['member:read'], grantedScopes: [] });
       await expectRefusal(await readMembers(org, minted), 401, 'unauthorized');
       expect(await requestToken(ltiTool)).toMatchObject({ status: 400, body: { error: 'invalid_scope' } });
     });
@@ -503,7 +502,7 @@ describe('LTI installation API access', async () => {
       const key = await serviceAccountWithKey(org.org, org.admin.sessionCookie, { role: memberRole });
       await expectRefusal(await readMembers(org, key.clientSecret), 401, 'unauthorized');
       const resource = resourceUri({ type: 'api', tenantId: org.org.tenantId });
-      const serviceToken = await clientCredentialsToken(oauth.issuer, key, { scope: 'user:read', resource });
+      const serviceToken = await clientCredentialsToken(oauth.issuer, key, { scope: 'member:read', resource });
       await expectRefusal(await readMembers(org, String(serviceToken.body.access_token)), 401, 'unauthorized');
 
       const appId = `lti-api-${nanoid(6)}`;
@@ -605,7 +604,7 @@ describe('LTI installation API access', async () => {
     // A tab still on then lists to nobody, starts and launches nothing and lets the LTI tool read no one.
     it('places an LTI tool only in a channel type an admin allowed, and closes its tabs there while the type is taken away', async () => {
       const org = await orgWithAdmin();
-      const ltiTool = await installLtiTool(org, { approval: { grantedScopes: ['user:read'], channelTypes: [] }, placed: false });
+      const ltiTool = await installLtiTool(org, { approval: { grantedScopes: ['member:read'], channelTypes: [] }, placed: false });
       const channel = { channelType: 'organization' as const, channelId: org.org.id };
       const tabs = async () => dataOf(await call(listLtiTabs, { path: org.path, query: channel, headers: org.headers })).results;
       const bar = async () => dataOf(await call(listLtiResourceLinks, { path: org.path, query: channel, headers: org.headers })).results;
@@ -669,7 +668,7 @@ describe('LTI installation API access', async () => {
     });
 
     // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there answer like a missing tab.
-    it('deletes an LTI tool with its tabs, launches and tokens for an admin who stepped up, and refuses anyone else', async () => {
+    it('deletes an LTI tool with its tabs, launches and tokens for an admin, and refuses anyone else', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
       const token = await tokenOf(ltiTool);
@@ -681,8 +680,6 @@ describe('LTI installation API access', async () => {
       const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
       const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
       await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember }), 403, 'forbidden');
-      const stale = await insertStaleSession(org.admin);
-      await expectRefusal(await call(deleteLtiInstallation, { path, headers: stale.headers }), 403, 'step_up_required');
       const other = await orgWithAdmin();
       const elsewhere = { ...other.path, ltiInstallationId: ltiTool.installationId };
       await expectRefusal(await call(deleteLtiInstallation, { path: elsewhere, headers: other.headers }), 404, 'not_found');

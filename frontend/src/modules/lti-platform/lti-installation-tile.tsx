@@ -85,8 +85,8 @@ function LtiToolPageLinks({ pages }: { pages: ReturnType<typeof ltiToolPages> })
   );
 }
 
-/** `user:read` gets its own label: the LTI tool reads people only in contexts where it has a tab that opens. */
-const ltiScopeLabel = (t: TFunction, scope: RequestedScope) => (scope === 'user:read' ? t('c:lti_scope_user_read') : scopeLabel(t, scope));
+/** `member:read` gets its own label: the LTI tool reads people only in contexts where it has a tab that opens. */
+const ltiScopeLabel = (t: TFunction, scope: RequestedScope) => (scope === 'member:read' ? t('c:lti_scope_member_read') : scopeLabel(t, scope));
 
 /** Shows what an approval trusts; the tile sets personal fields, access scopes and channel types after approval. */
 function ApproveLtiToolDialog({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {

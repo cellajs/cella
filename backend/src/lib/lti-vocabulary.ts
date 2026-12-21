@@ -38,7 +38,7 @@ export const ltiNrps = {
   /** OAuth scope requested for reading context memberships (section 3.6.1.2). */
   scope: 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly',
   /** Internal access scope mapped from the NRPS OAuth scope. */
-  accessScope: 'user:read' satisfies AccessScope,
+  accessScope: 'member:read' satisfies AccessScope,
   /** NRPS membership container media type (section 2.1). */
   mediaType: 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json',
   /** Service version specified in the claim and returned by the members endpoint. */

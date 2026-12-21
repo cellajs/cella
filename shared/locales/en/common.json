@@ -704,7 +704,7 @@
   "lti_launch_failed": "{{name}} could not be opened.",
   "lti_launch_loading": "Opening {{name}}...",
   "lti_registration_frame.text": "The app registers itself here, and this window closes once it is done.",
-  "lti_scope_user_read": "Read member lists and shared personal fields in locations where it has an active tab",
+  "lti_scope_member_read": "Read member lists and shared personal fields in locations where it has an active tab",
   "lti_tab_channel_types": "Where it may get a tab",
   "lti_tab_channel_types.none": "No page types are allowed. This app cannot be added as a tab anywhere.",
   "lti_tab_channel_types.none_closed": "No page types are allowed. Existing tabs will not open, and no new tabs can be added.",

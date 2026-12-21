@@ -231,7 +231,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     });
 
     /** Tenant A as the platform with two learners, tenant B as an LTI tool approved and placed in A's organization. */
-    async function connectThroughRegistration({ grantedScopes = ['user:read'] }: { grantedScopes?: AccessScope[] } = {}) {
+    async function connectThroughRegistration({ grantedScopes = ['member:read'] }: { grantedScopes?: AccessScope[] } = {}) {
       const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
       const learners = await Promise.all(
         [1, 2].map(() => createFactorOrgUser(call, platformSide.org.tenantId, platformSide.org.id, `lti-${nanoid(8)}`, memberRole)),
