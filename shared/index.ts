@@ -58,6 +58,7 @@ export {
   rowToCheck,
   rowToCheckFrom,
   scopeAllows,
+  sessionAccess,
   visitorViews,
 } from './src/permissions/index.ts';
 export { isUnpublishedDraft } from './src/published-rows.ts';
@@ -91,7 +92,6 @@ export type {
   SeqRange,
   Severity,
   Theme,
-  TokenKind,
   UploadTemplateId,
   UserFlags,
   YjsDocKey,

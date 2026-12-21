@@ -1,12 +1,20 @@
 // review:unreviewed
 
-import { appConfig, type ChannelEntityType, type CheckableRow, checkAccess, type EntityActionType, hierarchy, rowToCheck } from 'shared';
+import {
+  appConfig,
+  type ChannelEntityType,
+  type CheckableRow,
+  checkAccess,
+  type EntityActionType,
+  hierarchy,
+  rowToCheck,
+  sessionAccess,
+} from 'shared';
 import type { ActorBinding } from '#/core/context';
 import { isLisRole } from '#/lib/lti-vocabulary';
 import { linkContext } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiContextTypes, ltiInstitutionRolesFor, ltiRolesFor } from '#/modules/lti-platform/launch-context.app';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
-import { accessFrom, membershipActorVars } from '#/permissions/access';
 
 /** Every `can` the app-owned role functions may be called with: one per subset of the entity actions. */
 const everyCan = Array.from(
@@ -36,7 +44,7 @@ validateLisRoles();
 
 /** What a person may do in a channel, judged by `memberships` alone. */
 const canIn = (personId: string, memberships: ActorBinding[], channelType: ChannelEntityType, channel: CheckableRow) => {
-  const access = accessFrom({ var: membershipActorVars(personId, memberships) });
+  const access = sessionAccess(personId, memberships);
   const row = rowToCheck(channelType, channel);
   return (action: EntityActionType) => checkAccess(access, action, row).allowed;
 };
