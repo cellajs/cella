@@ -1,30 +1,28 @@
 <!-- review:unreviewed -->
 # Jobs
 
-This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues and daemons, the job store and operating it.
+This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss): declaring cron jobs, queues, and daemons, plus operating the job store.
 
 ### TL;DR
 
-Modules declare cron jobs and queues the way they declare routes. One jobs service per deployment runs the schedule and the template's queues, and the API only enqueues. The job store is a Postgres schema in the app's database: no broker to run.
+Modules declare cron jobs and queues alongside their routes. One jobs service per deployment runs schedules and template queues, while the API only enqueues. Jobs live in the `pgboss` schema inside Postgres—no separate broker required.
 
 ## How it fits
 
-The jobs service runs the work no request waits for.
-
 ```text
 API process (producer)                 jobs service (supervisor)
-  send('webhook.deliver', { id })        cron: one job per period per schedule
+  send('webhook.deliver', { id })        cron: scheduled jobs (UTC)
         │                                supervise: expiry, retries, retention
-        ▼                                work: handlers of the declared queues
+        ▼                                work: declared queue handlers
 PostgreSQL schema pgboss  ◀──────────────────────┘
   queue · job · schedule · version
         ▲
-        └── a consumer process works its own queues (SERVICE of its own)
+        └── dedicated consumer process (own SERVICE) for handlerless queues
 ```
 
 ## Declaring jobs and queues
 
-You declare cron jobs and queues on `defineBackendModule`:
+Declare cron jobs and queues in `defineBackendModule`:
 
 ```ts
 defineBackendModule({
@@ -37,29 +35,19 @@ defineBackendModule({
 });
 ```
 
-A cron job is `{ name, cron, run }`, with five cron fields in UTC. A rule that only deletes old rows is no job of its own: the nightly `retention` job runs it ([Data lifecycle](./ARCHITECTURE.md#data-lifecycle)). A cron job's runs follow four rules:
+- **Cron jobs (`{ name, cron, run }`):** 5-field UTC schedule. Row-deletion sweeps belong in the nightly retention job instead ([Data lifecycle](./ARCHITECTURE.md#data-lifecycle)). Missed periods trigger one catch-up run, thrown errors log without stopping future runs, and runs never overlap while finishing before their expiry (if overlap is unsafe, stop accepting work before expiry).
+- **Queues:** Accept pg-boss queue options plus an optional `handler` and `work` options. Queues with a handler run on the jobs service; handlerless queues belong to a dedicated consumer process. Queue `policy` and partitioning are fixed at creation; other options update on startup.
 
-- One run per period. A missed period sends one catch-up job.
-- A run that throws is logged, and the next period runs again.
-- Two runs never overlap while each ends within its expiry, the time a run may stay active.
-- Past its expiry, a second jobs process can start the next run beside the first.
-
-If your job's runs must not overlap, have each run stop taking work before its expiry.
-
-A queue takes pg-boss's queue options plus a `handler` and its `work` options. The jobs service runs the handler of every queue that has one. A queue without one belongs to a consumer process. Policy and partitioning are fixed at creation, and the jobs service updates the other options at every start.
-
-To enqueue, call `send` on the process instance:
+Enqueue from any producer process—always pass IDs, never row bodies (handlers re-read through normal API queries):
 
 ```ts
 const boss = await getPgBoss('producer');
 await boss.send('webhook.deliver', { endpointId, activityId }, { singletonKey: `${endpointId}:${activityId}` });
 ```
 
-Send ids, never row bodies: the handler re-reads the row through the query the API uses.
-
 ## Daemons
 
-A daemon is long-lived work that is neither a request nor a job: a loop, a listener or a child process. A module declares each with the service that runs it: `api` for every API process, `jobs` for the one jobs service. The service starts its daemons after its own start, in module registration order. At its shutdown it calls the stop each start resolved to. Under `singleVM` the API also stops the folded jobs service's daemons.
+Daemons handle long-lived background work (loops, listeners, child processes) scoped to `api` (every API process) or `jobs` (the single jobs service). They start after service boot in module registration order, shut down cleanly via their returned stop callback (including folded jobs daemons under `singleVM`), and fail boot if `start` throws. Always import daemon code lazily because every service loads every module:
 
 ```ts
 defineBackendModule({
@@ -68,27 +56,18 @@ defineBackendModule({
 });
 ```
 
-A start that throws fails the service's boot. Every service loads every module, so a start imports its code lazily.
-
 ## Roles and the store
 
-Only the installer migrates the job store: every other process connects as `runtime_role`.
+Only the **Installer** (the migrate companion over the maintenance connection) creates or migrates the `pgboss` schema and declared queues—it aborts startup on incomplete background migrations or invalid queue table names. Every other process connects as `runtime_role` (which cannot delete/empty queues or rebuild indexes):
 
-- **Installer**: the migrate companion. It installs or upgrades the schema and creates every declared queue over the maintenance connection. It refuses to start over a background migration that never completed or a queue table name pg-boss would not derive, and names each.
-- **Producer**: the API. It only enqueues.
-- **Consumer**: a process that works the queues declared without a handler.
-- **Supervisor**: the jobs service, one per deployment: supervision, cron and the template's handlers.
-
-`runtime_role` cannot delete or empty a queue. A queue is declared on its module, and the release creates it.
+- **Producer:** API processes (enqueue only).
+- **Consumer:** Dedicated process running handlerless queues.
+- **Supervisor:** Single jobs service per deployment (cron, supervision, and template queue handlers).
 
 ## Operating
 
-The `jobs` component of `/health?depth=full` grades the scheduler and the queues, on the API and on the jobs service.
-
-The component degrades when the scheduler stalls, a queue backs up or the last run of a cron job failed, and its reason names which. It never fails: jobs can wait minutes, and a deploy's switch must not wait on them.
-
-You run index rebuilds, since the supervisor runs as `runtime_role`. For those and for recent failures, query the job store schema over the maintenance connection.
+The `jobs` component in `/health?depth=full` ([Health endpoints](./OTEL.md#health-endpoints)) degrades when the scheduler stalls, a queue backs up, or the last cron run failed, but **never** fails deploys (`unhealthy`). Query `pgboss` over the maintenance connection to inspect failures or run index rebuilds.
 
 ### Database connections
 
-Every database pool of every process draws on the database's one `max_connections`, the job store's included. Pool maxima are ceilings, not footprints. The managed database's metrics show the real count. Shrink database pools before raising the limit: raising it restarts an instance that has no standby. You set a deployed service's pool size in its `env` in [description.yml](../infra/description.yml).
+Every service's DB pool (including pg-boss) shares Postgres's `max_connections` ceiling. Configure pool sizes in `env` inside [description.yml](../infra/description.yml), and shrink pool ceilings before raising `max_connections` (raising it restarts single-node managed databases).

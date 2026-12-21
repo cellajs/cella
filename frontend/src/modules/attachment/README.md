@@ -43,7 +43,7 @@ In a document a link is a tile among the file tiles; a link typed or pasted in t
 
 **One id, minted early.** `onBeforeFileAdded` assigns `file.meta.attachmentId` when a file is picked. That id keys the local blob, rides through Transloadit as `user_meta.attachmentId`, and becomes the row id; the upload-status badge, raw-blob eviction and blob deletion with the entity all look the blob up by it. A custom Uppy instance must pass that meta.
 
-Every path stores the raw file locally before the Tus upload. Creates go through the mutation: an offline upload leaves an optimistic row that renders from local bytes and replays as a [paused write](../../../../cella/docs/SYNC_ENGINE.md#paused-writes).
+Every path stores the raw file locally before the Tus upload. Creates go through the mutation: an offline upload leaves an optimistic row that renders from local bytes and replays as a [paused write](../../../../cella/docs/CLIENT.md#paused-writes).
 
 ## Editing a picture
 

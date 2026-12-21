@@ -143,7 +143,7 @@ While it is open, `pnpm cella infra apply` offers to close it first, as it would
 
 ## CDC is down
 
-While CDC is down, its replication slot keeps WAL until the database volume fills. Dropping the slot loses the activities and notifications of rows changed meanwhile ([What happens when](../SYNC_ENGINE.md#what-happens-when)). When CDC cannot be brought back, [open the database](#open-the-database) and drop the slot:
+While CDC is down, its replication slot keeps WAL until the database volume fills. Dropping the slot loses the activities and notifications of rows changed meanwhile ([Resilience and multi-tab](../SYNC_ENGINE.md#resilience-and-multi-tab)). When CDC cannot be brought back, [open the database](#open-the-database) and drop the slot:
 
 ```sql
 SELECT pg_drop_replication_slot('cdc_slot');

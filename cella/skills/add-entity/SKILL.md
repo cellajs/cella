@@ -218,7 +218,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     calls no propagation of its own.
   - At the end of the file, `queryClient.setMutationDefaults(keys.create, …)` for all three and
     `setDetailQueryDefaults('<name>', fetchRow)` for the detail
-    ([Paused writes](../../docs/SYNC_ENGINE.md#paused-writes)), as attachment's `query.ts` sets them.
+    ([Paused writes](../../docs/CLIENT.md#paused-writes)), as attachment's `query.ts` sets them.
   - Lists filtered on a row column: `registerEqualityFilterKeys('<name>', ['<column>'])`, so a new
     row refetches only the lists it can belong to.
 - `query-mutations.ts` from attachment's, for a product the client creates, updates and deletes: the variable types and
@@ -362,8 +362,8 @@ Rows that already exist need a data migration that gives them the new id column.
   in the backend module's `product`. A served column the update derives from it, such as a title, registers in
   `query.ts` through one `registerDescriptionColumns(type, { columns, derive })` call; the search
   column `keywords` reaches no client and registers nowhere. Model:
-  [Sync engine](../../docs/SYNC_ENGINE.md#yjs).
-- **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#drafts)): spread `...publishedColumn`
+  [Yjs relay](../../../yjs/README.md).
+- **Drafts** ([Sync engine](../../docs/SYNC_ENGINE.md#delivery-and-access)): spread `...publishedColumn`
   (`backend/src/db/utils/published-column.ts`) into the table and generate again. On a table that already
   holds rows, add `UPDATE <table> SET published_at = created_at` to the migration: without it every stored
   row becomes a draft. Publishing is a route of its own: read the row with
@@ -372,7 +372,7 @@ Rows that already exist need a data migration that gives them the new id column.
   `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() }, undefined)`
   (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
   with the fields it accepted.
-- **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#kept-answers)): on the list route
+- **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
   `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
   depends on the reader class and the URL alone: a field that differs per user rules it out.
   A filter the list resolves per user does not: a range fetch that names one takes no kept answer.

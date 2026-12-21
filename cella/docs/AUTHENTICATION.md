@@ -137,7 +137,7 @@ Every sign-in that ends in a redirect (magic link, SSO) goes through `finishSign
 
 ## Rate limits
 
-Rate limits slow down heavy use and guessing. Every read runs through a default limiter, counted per user or service account, or per IP address for a visitor. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range fetch that takes a [kept answer](./SYNC_ENGINE.md#kept-answers) spends nothing.
+Rate limits slow down heavy use and guessing. Every read runs through a default limiter, counted per user or service account, or per IP address for a visitor. You declare a route's limiter in `xRateLimiter`: a write declares one, and on a read it replaces the default. A range fetch served by the [range response cache](./SYNC_ENGINE.md#range-response-cache) does not count against the read rate limit.
 
 The OpenAPI docs show each limiter with its budget. A refusal is a 429 with `Retry-After`. The default read limiter also reports what is left of its budget in `RateLimit` header fields.
 

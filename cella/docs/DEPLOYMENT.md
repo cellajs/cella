@@ -237,7 +237,7 @@ The new machine fetches the file once through a link in its user data and keeps 
 
 ## Load balancer and DNS
 
-Deploys never change the load balancer: the deploy key only reads it. The install's first apply makes it, before any machine. Its pools, their reserved addresses, its DNS records and its certificates come with it. They change only in an apply. Every apply also replaces a certificate that failed for good.
+Deploys never change the load balancer: the deploy key only reads it. The install's first apply makes it, before any machine. Its pools, their reserved addresses, its DNS records and its certificates come with it. They change only in an apply. Every apply also replaces a certificate that failed for good. Any proxy or load balancer in front of the API must keep idle connections open longer than the SSE ping interval.
 
 ## Configuration
 

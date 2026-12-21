@@ -1,23 +1,23 @@
 <!-- review:unreviewed -->
 # OAuth
 
-This page covers the OAuth service: the app's own [OAuth 2.1](https://oauth.net/2.1/) authorization server, issuing the access tokens the REST API and MCP accept.
+This page covers the built-in [OAuth 2.1](https://oauth.net/2.1/) authorization server (`/oauth`), which issues access tokens for the REST API and MCP endpoints.
 
 ### TL;DR
 
-A person consents to a client on an app page, and the client's access token acts as that person in one tenant, within the approved scopes. A service account can get an access token from its API key, and an installed LTI tool from the signing key it registered. The OAuth service runs `node-oidc-provider` on the app origin under `/oauth`. Signing keys, consents and tokens live in the app database, and a guard verifies every access token locally.
+Users grant scoped consent to clients on `/auth/consent`, producing single-tenant access tokens that act on their behalf. Service accounts obtain tokens via `client_credentials` with an API key, and installed LTI tools via signed assertions. The service runs `node-oidc-provider` on the app origin, stores keys and payloads in Postgres, and guards verify JWTs locally.
 
 ## How it fits
 
 ```text
 MCP client / registered app
-        │  authorization code + PKCE (person)  or  client_credentials (service account, installed LTI tool)
+        │  authorization_code + PKCE (user)  or  client_credentials (service account, LTI tool)
         ▼
 OAuth service  (/oauth/*)
-  ├─ discovery, authorize, pushed authorization requests, token, revocation, JWKS
-  ├─ interaction routes the app renders as /auth/consent
-  ├─ LTI platform routes (has.ltiPlatform): configuration, LTI tool registration, launch
-  └─ store: oauth_clients rows, oidc_payloads, signing_keys
+  ├─ discovery, authorize, PAR, token, revocation, JWKS
+  ├─ interaction routes rendered by the app at /auth/consent
+  ├─ LTI platform routes (has.ltiPlatform): config, registration, launch
+  └─ Postgres store: oauth_clients, oidc_payloads, signing_keys
         │
         ▼
 access token (RS256 JWT, one tenant, one API resource)
@@ -26,94 +26,55 @@ access token (RS256 JWT, one tenant, one API resource)
 REST API (machineGuard / actorGuard)   MCP endpoint (tokenGuard)
 ```
 
-The issuer shares the app origin with the API and the consent page: the reverse proxy routes `/oauth/*` to it. The OAuth service issues no ID tokens to OAuth clients: the app is an authorization server, not an identity provider. `pnpm dev` starts it beside the API.
+The reverse proxy routes `/oauth/*` to this service on the app origin (`pnpm dev` starts it beside the API). It is an authorization server, not an identity provider: it issues no OIDC ID tokens to OAuth clients (only LTI launch ID tokens).
 
 ## Clients and consent
 
-MCP clients and registered apps act for the person who consented. A service account and an installed LTI tool act without a person, as themselves.
-
-| Client | Identified by | Authenticates with | Who consents |
+| Client | Identified by | Authenticates with | Consent |
 | --- | --- | --- | --- |
-| MCP client (Claude Desktop, VS Code) | A Client ID Metadata Document: `client_id` is the HTTPS URL of its metadata | Nothing (public client, PKCE) | The person, if the tenant allows unregistered clients, which only development mode or a system admin turns on |
-| Registered app (a portfolio site, a partner) | A row in `oauth_clients` | Its secret, or nothing when public | The person, if the app is installed in the tenant |
-| Service account | Its own id | Any of its active API keys as the client secret, which caps the token at that API key's scopes | None: `client_credentials` |
-| Installed LTI tool | Its registration's `client_id` | An assertion signed with a signing key of the key set it registered (`private_key_jwt`) | The admin's approval: `client_credentials`, within the scopes the admin gave |
+| MCP client (Claude Desktop, VS Code) | HTTPS Client ID Metadata Document URL | Public client (PKCE) | User consent (if tenant allows unregistered clients—dev or system admin opt-in only) |
+| Registered app | Row in `oauth_clients` | Client secret (or public + PKCE) | User consent (when installed in tenant) |
+| Service account | Account ID | Active API key as secret (caps token scopes) | None (`client_credentials`) |
+| Installed LTI tool | Registration `client_id` | `private_key_jwt` signed with registered JWKS | Admin approval (`client_credentials`, within approved scopes) |
 
-A client that registers only through dynamic client registration (RFC 7591) cannot be authorized. It needs a Client ID Metadata Document or a registered app.
+RFC 7591 dynamic client registration is not supported; clients must use a Client ID Metadata Document or a registered `oauth_clients` entry.
 
-An authorization request brings the browser to the consent page, through sign-in when needed. The page shows who asks, the tenant the grant reaches and the requested scopes. For an MCP endpoint it also names the organization.
-
-A registered app shows its registered name and logo. A client known by its metadata document shows only the host that serves it. Beside either, the page names the host of the redirect URI, which a client's name does not vouch for.
-
-The grant policy on the server decides whether a consent is possible. The person must also be a member of the API resource's tenant. The page shows a refusal and disables Accept. A posted accept is refused all the same.
-
-A consent is a grant, bound to one API resource with the approved scopes. It holds only while the grant policy says so. Every code exchange and every refresh asks again.
-
-A refused grant is deleted with every token issued under it. People list and revoke their grants under Authorized apps on their account page. Deleting an account deletes all of them.
-
-The provider keeps a session of its own in the browser. It skips the consent page only while that browser's app session belongs to the same person. The next person on a shared computer never extends someone else's grant.
-
-Signing out of the app, ending one's other sessions or turning on MFA ends the person's provider sessions. Grants and refresh tokens stay.
+- **Consent & policy checks:** `/auth/consent` displays the client identity (registered name/logo or metadata host), redirect URI host, tenant/organization, and requested scopes. The server enforces membership and grant policy on consent, every code exchange, and every refresh—rejected grants are deleted along with all their tokens.
+- **Revocation:** Users manage and revoke grants under Authorized apps in account settings; deleting an account removes all grants.
+- **Shared-computer isolation:** The provider's browser session skips re-consent only when the active app session belongs to the same user. Signing out, ending other sessions, or enabling MFA clears provider sessions without revoking existing grants or refresh tokens.
 
 ### Installed LTI tools
 
-An LTI tool registers at the service's own LTI routes, with a one-use token an organization admin started ([LTI](./LTI.md)). Its row in `oauth_clients` is private to that tenant. Once an admin approves it, it is a client of the provider at the token endpoint alone: no authorization request or consent names it.
+Each approved LTI tool has a tenant-private row in `oauth_clients` and uses the token endpoint only (no interactive authorization; see [LTI](./LTI.md) for registration, approval, and launch flows). The service fetches the tool's JWKS through the guarded public-HTTPS fetch and maps LTI service scopes (such as NRPS) to app scopes (`user:read`) in the JWT while returning the service scope in the token response.
 
-Its access token acts as the installation in its own tenant's API and carries only scopes the admin gave it. The LTI tool asks for them by the LTI service scopes that stand for them, such as the NRPS scope for `user:read`: the access token carries the access scope, and the answer names the service scope.
+`private_key_jwt` assertions must pass four checks:
 
-The service reads the LTI tool's key set itself, through the guarded fetch every URL a tenant supplies goes through, and hands the keys to the provider.
+- **Single-use:** Replay of a `jti` is rejected.
+- **Short-lived:** Must expire within 5 minutes.
+- **Exact audience:** One string (or single-element array) matching the published issuer or token endpoint URL.
+- **Exact public host:** Mismatched host headers or proxy URLs are rejected.
 
-An LTI tool's assertion meets four rules:
+## Tokens and storage
 
-- **Once:** an assertion counts once.
-- **Lifetime:** it must expire within five minutes.
-- **Audience:** one, a string or a list of one: the issuer, which the LTI configuration gives as the authorization server, or the token endpoint's URL as the configuration publishes it.
-- **Host:** a URL built from another host a request names is refused. The provider takes the token endpoint's URL only at the host it sees: behind a proxy, the public host.
+Every access token is scoped to one tenant API resource (`RFC 8707`): `<apiUrl>/tenants/<tenant>` or `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` (other targets or missing targets fail with `invalid_target`; installed LTI tools omit `resource` and receive a tenant API token).
 
-A launch of that LTI tool reaches the service's own launch endpoint, not the provider's authorization endpoint. No session cookie is read there: a one-use launch record the API made names the person, and the service signs the launch's ID token, the only one it issues, with the provider's current signing key.
-
-## Tokens
-
-An access token never crosses tenants. Every access token names an API resource (RFC 8707): `<apiUrl>/tenants/<tenant>` for the REST API, or `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` for one organization's MCP endpoint and that organization's REST routes. A request for any other API resource fails with `invalid_target`, as does an authorization request that names none. An installed LTI tool names none, as LTI tools do.
-
-| Part | What a client gets |
+| Component | Details |
 | --- | --- |
-| Grant types | `authorization_code` (PKCE required), `refresh_token` (rotated), `client_credentials` (service accounts and installed LTI tools only) |
-| Access token | RS256 JWT bearer token, bound to no client key, 1 hour |
-| Refresh token | 30 days, rotated on use. Grants live 30 days. |
-| Scopes | The app's access scopes (`attachment:read`, …), never `openid` |
+| Grant types | `authorization_code` (PKCE required), `refresh_token` (rotated), `client_credentials` (service accounts and LTI tools only) |
+| Access token | RS256 JWT bearer token, 1-hour lifetime |
+| Refresh token & grant | 30-day lifetime; refresh tokens rotate on use |
+| Scopes | App access scopes (`attachment:read`, …), never `openid` |
 
-The guard reads, at every request, what an access token rests on:
-
-- **A person's access token:** its grant.
-- **A service account's access token:** the API key it was minted with.
-- **An installed LTI tool's access token:** its installation, approved, active and still granted every scope the access token carries.
-
-Anything that ends a grant or an API key, disables an installation or takes a scope from it stops its access tokens at the next request, in every process. A membership change counts just as fast.
-
-A change to anything else the grant policy reads, such as the user row, counts at once in the process that made it. Other processes see it within seconds.
+- **Immediate revocation:** Guards verify the backing grant, API key, or LTI installation (and current memberships) on every request, so revocations take effect immediately across all processes. Other user-row policy changes propagate within seconds.
+- **Hashed single-use payloads:** `oidc_payloads` stores authorization codes and refresh tokens as hashes only. Reusing a spent code or refresh token is treated as replay and revokes the entire grant and all its tokens.
 
 ## Keystore
 
-`signing_keys` holds the RS256 key pairs that sign the service's tokens, with the private key encrypted at rest. Three key pairs are active:
-
-- `current`: signs.
-- `next`: published ahead of use.
-- `previous`: still published for the tokens it signed before the last rotation.
-
-The key pairs rotate on a schedule while the OAuth service runs, with no restart. You revoke every token a leaked signing key signed by deleting its row. The OAuth service replaces it at its next rotation check, or at once after a restart.
-
-## Store and sweep
-
-`oidc_payloads` keeps the provider's state between requests: grants, codes and refresh tokens.
-
-A code or a refresh token is stored only as the hash of its value. Each is spent once. A second spend is a replay and revokes the grant with every token issued under it.
+`signing_keys` stores encrypted RS256 key pairs (`current`, `next`, `previous`) that rotate automatically without restarts. For rotation timing and leaked-key recovery, see [Signing key rotation](./deployment/RUNBOOKS.md#signing-key-rotation).
 
 ## Operational constraints
 
-- **Same origin.** Keep the issuer on the app origin: discovery, the consent page and interaction cookies assume it.
-- **Discovery.** Both documents live under `/oauth/.well-known/`. The RFC 8414 root location answers too.
-- **OpenID discovery.** Published for MCP clients that discover through it, though the server refuses `openid`.
-- **Reads the app database.** Give it `runtime_role`: it reads sessions and memberships directly.
-- **Clients are read per request.** A disabled account or a changed redirect URI counts at once.
-- **Fetch budget.** Metadata fetches are limited per IP.
+- **Same origin required:** Discovery, consent, and interaction cookies assume `/oauth` shares the app origin.
+- **Discovery paths:** Metadata is served under `/oauth/.well-known/` and the RFC 8414 root path (including OpenID discovery for MCP clients, even though `openid` scope is rejected).
+- **Database role:** Needs `runtime_role` to read sessions and memberships directly; client configs are read per request so disabled accounts and redirect URI changes apply immediately.
+- **Fetch budget:** Metadata URL fetches are rate-limited per IP.
