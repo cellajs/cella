@@ -10,10 +10,10 @@ import { anyFrameAncestor, protocolPage, refusalOf } from '#/lib/protocol-page';
 const closeScript =
   "const message = { subject: 'org.imsglobal.lti.close' }; window.parent.postMessage(message, '*'); if (window.opener) window.opener.postMessage(message, '*');";
 
-/** The close message waits for the person, who reads the refusal first. */
+/** Sends the close message on click so the user can read the error first. */
 const closeOnClickScript = `document.getElementById('close').addEventListener('click', () => { ${closeScript} });`;
 
-/** Any origin may frame the page, which holds no session; `unsafe-none` lets an opener hear the close message. */
+/** Any origin may frame the page, which holds no session; `unsafe-none` lets an opener receive the close message. */
 const registrationEndPage = (ctx: RequestContext, body: ReturnType<typeof html>, script: string, status: ContentfulStatusCode) => {
   ctx.header('Cross-Origin-Opener-Policy', 'unsafe-none');
   return protocolPage(ctx, { body, script, frameAncestors: anyFrameAncestor, status });
@@ -22,7 +22,7 @@ const registrationEndPage = (ctx: RequestContext, body: ReturnType<typeof html>,
 /** A registration that went through: one line of text, and the close message on load. */
 export const registeredPage = (ctx: RequestContext) => registrationEndPage(ctx, html`<p>${i18n.t('backend:lti.registered')}</p>`, closeScript, 200);
 
-/** A refused registration: why, and a button that sends the close message. */
+/** Error page for a rejected registration, showing the reason and a button that sends the close message. */
 export const registrationRefusalPage = (ctx: RequestContext, err: unknown) => {
   const { title, text, status } = refusalOf(ctx, err);
   const body = html`<h1>${title}</h1>

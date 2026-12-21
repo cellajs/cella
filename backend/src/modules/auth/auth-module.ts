@@ -49,7 +49,7 @@ defineBackendModule({
     { type: 'auth.factor_removed', kind: 'auth', details: ['factor'] },
     { type: 'auth.step_up', kind: 'auth', details: ['via', 'limiter', 'status', 'lockedOut'] },
   ],
-  // LTI login and launch are cross-site posts by design; a one-use nonce and the value the frame keeps prove them.
+  // LTI login and launch are cross-site POSTs verified by a one-use nonce and frame state.
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && ltiProtocolPosts.has(ctx.req.path) }],
   emails: [magicLinkEmail, ssoRequiredEmail, stepUpEmail, accountSecurityEmail, invitationAddressEmail, welcomeEmailTemplate],
 });

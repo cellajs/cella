@@ -32,7 +32,7 @@ import { isExpiredDate } from '#/utils/is-expired-date';
 import { isoDateIn } from '#/utils/iso-date';
 import { TimeSpan } from '#/utils/time-span';
 
-// A passkey registered on one host never answers on another: a staging passkey fails on production.
+// A passkey registered on one host never works on another: a staging passkey fails on production.
 const relyingPartyId = new URL(appConfig.frontendUrl).hostname;
 const expectedOrigin = appConfig.frontendUrl;
 
@@ -83,8 +83,8 @@ export const issuePasskeyChallenge = async (ctx: RequestContext, { purpose, user
 };
 
 /**
- * Deletes this browser's challenge before the response is checked: a challenge is answered once, pass or fail.
- * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is answered or expired,
+ * Deletes this browser's challenge before checking the response: each challenge is consumed once, pass or fail.
+ * @throws AppError 401 `passkey_verification_failed` for a challenge that was never issued, is already used or expired,
  *   was issued for another purpose, or for another account than `userId`.
  */
 const spendPasskeyChallenge = async (ctx: RequestContext, purpose: PasskeyChallengePurpose, userId?: string) => {
@@ -139,7 +139,7 @@ export const verifyPasskeyRegistration = async (ctx: RequestContext, attestation
 interface VerifyPasskeyAssertionOpts {
   assertion: WebAuthnAssertion;
   purpose: Exclude<PasskeyChallengePurpose, 'registration'>;
-  /** The account the passkey must belong to; omitted for a sign-in, where the passkey names its account. */
+  /** The account the passkey must belong to; omitted for a sign-in, where the passkey identifies its account. */
   userId?: string;
 }
 
@@ -147,7 +147,7 @@ interface VerifyPasskeyAssertionOpts {
  * Verifies a passkey authentication response against the challenge of `purpose` this browser holds.
  * @returns The id of the account the passkey belongs to.
  * @throws AppError 401 `passkey_verification_failed`, or 404 `passkey_not_found` for a credential that is not
- *   registered (to the account `userId` names).
+ *   registered (to the account `userId` specifies).
  */
 export const verifyPasskeyAssertion = async (ctx: RequestContext, { assertion, purpose, userId }: VerifyPasskeyAssertionOpts): Promise<string> => {
   const challenge = await spendPasskeyChallenge(ctx, purpose, userId);
@@ -155,7 +155,7 @@ export const verifyPasskeyAssertion = async (ctx: RequestContext, { assertion, p
   const passkey = await findPasskeyByCredentialId(dbCtx, { credentialId: assertion.id, userId });
   if (!passkey) throw new AppError(404, 'passkey_not_found', 'warn');
 
-  // The library throws for most mismatches and answers false for a bad signature.
+  // The library throws for most mismatches and returns false for a bad signature.
   const { verified, authenticationInfo } = await verifyAuthenticationResponse({
     // The same gap as the registration's: `clientExtensionResults`.
     response: assertion as AuthenticationResponseJSON,

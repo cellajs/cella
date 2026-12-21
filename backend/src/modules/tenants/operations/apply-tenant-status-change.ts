@@ -6,10 +6,7 @@ import { closeOrganizationStreams } from '#/modules/entities/helpers/session-str
 import { bumpTenantBindingsVersions } from '#/modules/memberships/memberships-queries';
 import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 
-/**
- * Applies a tenant's status change beyond its row, after the commit; a deleted tenant's memberships count for no one.
- * No membership write announces the change: each client reconnects and drops or restores the organization.
- */
+/** Propagates a committed tenant status change: invalidates cached state and forces client streams to reconnect. */
 export async function applyTenantStatusChange(ctx: DbContext, tenantId: string): Promise<void> {
   invalidateCache.tenant(tenantId);
   for (const userId of await bumpTenantBindingsVersions(ctx, { tenantId })) invalidateCache.user(userId);

@@ -10,10 +10,10 @@ import { channelTables } from '#/db/channel-tables.app';
 /** A channel row with its ancestor id columns. */
 type ArrangedRow = { id: string; toolsConfig?: ToolsConfig } & Record<string, unknown>;
 
-/** When `orgGuard` ran, its organization saves reading the ancestor every row of the request shares. */
+// Reuses `ctx.var.organization` when `orgGuard` ran to avoid re-querying it.
 type InheritedLayerContext = DbContext & { var: Pick<ActorContext['var'], 'organization'> };
 
-/** Per ancestor type, the ancestor ids the rows name and `known` lacks. */
+/** Collects ancestor ids referenced by `rows` that are missing from `known`, grouped by ancestor type. */
 export function ancestorIdsToRead(
   entityType: string,
   rows: readonly ArrangedRow[],
@@ -33,7 +33,7 @@ export function ancestorIdsToRead(
   return toRead;
 }
 
-/** Per slot the row may store, its ancestors' arrangements stacked organization first; unarranged slots are absent. */
+/** Merges ancestor slot arrangements (organization first) for each slot storable on `entityType`. */
 export function inheritedLayer(
   entityType: string,
   row: ArrangedRow,
@@ -57,10 +57,7 @@ export function inheritedLayer(
   return layer;
 }
 
-/**
- * Each row's inherited layer, aligned with `rows`: a response carries it since a reader can lack access to the ancestors.
- * It never holds an ancestor's arrangement of the ancestor's own pages.
- */
+/** Computes each row's inherited tools config layer (aligned with `rows`), excluding ancestors' own-page slots. */
 export async function getInheritedToolsConfigs(
   ctx: InheritedLayerContext,
   entityType: ChannelEntityType,
@@ -84,7 +81,7 @@ export async function getInheritedToolsConfigs(
 }
 
 /**
- * The row's own arrangement of `slot` stacked over its ancestors' layer; the app's `arrangements` are not applied.
+ * Returns `row`'s `slot` config merged over its inherited ancestor layer (without app default arrangements).
  * @public
  */
 export async function getStackedSlotConfig(

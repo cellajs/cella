@@ -18,13 +18,13 @@ const dbCtx = { var: { db: baseDb } };
 
 const unusedPeriod = new TimeSpan(appConfig.retention.unusedDays, 'd');
 
-/** One check covers an uploader's day, and an upload that began at its end may take the next. */
+// Wait an extra 2 days beyond `unusedDays` so uploads near the end of the 24h singleton window age out.
 const checkAfter = new TimeSpan(appConfig.retention.unusedDays + 2, 'd');
 
-/** Whose uploads to check: what one person stored in one bucket since `since`, under one organization or under none. */
+// Job payload identifying an uploader's bucket prefix and start time to scan.
 const uploadsSchema = z.object({
   bucketName: z.string(),
-  /** The prefix the upload token allowed. */
+  /** Upload prefix granted by the upload token. */
   sub: z.string(),
   organizationId: z.string().nullable(),
   since: z.iso.datetime(),
@@ -34,9 +34,9 @@ type UnusedUploadsInput = z.infer<typeof uploadsSchema>;
 
 const withoutLeadingSlash = (key: string) => key.replace(/^\/+/, '');
 
-/** The keys no row names. A tombstone's file stays, and so does an image on any user or channel: a system admin uploads it for them. */
+// Returns keys unreferenced by any file row (including tombstones) or any user/channel image column.
 async function unnamedKeys(keys: string[], tenantId: string | null): Promise<string[]> {
-  // A stored key may keep the leading slash of the signed upload path, which the row may have dropped.
+  // Match both slash variants because stored keys may retain a leading slash dropped in DB rows.
   const spellings = keys.map(withoutLeadingSlash).flatMap((key) => [key, `/${key}`]);
   const files = tenantId
     ? await tenantReadById(tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId, keys: spellings }), { includeDeleted: true })
@@ -48,15 +48,14 @@ async function unnamedKeys(keys: string[], tenantId: string | null): Promise<str
 }
 
 /**
- * Deletes the uploads no row has named for `appConfig.retention.unusedDays`: a form left unsaved, a tab closed too early.
- * Files stored before `since` stay, whatever names them.
- * @returns The number of files deleted.
+ * Deletes unreferenced uploads stored since `since` that are older than `appConfig.retention.unusedDays`.
+ * @returns Number of objects deleted.
  */
 export async function deleteUnusedUploads({ bucketName, sub, organizationId, since }: UnusedUploadsInput): Promise<number> {
   const organization = organizationId
     ? (await baseDb.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))).at(0)
     : undefined;
-  // A removed organization took everything under its prefix with it.
+  // Skip if organization was already deleted (its prefix was cleared on deletion).
   if (organizationId && !organization) return 0;
 
   const from = Date.parse(since);
@@ -84,7 +83,7 @@ export const unusedUploadsQueue = {
   },
 } satisfies BackendQueue;
 
-/** Schedules the check of what an upload token lets its holder store, once a day per prefix; a job store that refuses is logged, never thrown. */
+/** Schedules a daily unused-upload cleanup job for an upload prefix; logs and swallows queue errors. */
 export const scheduleUnusedUploads = async ({ bucketName, sub, organizationId }: Omit<UnusedUploadsInput, 'since'>): Promise<void> => {
   if (!isObjectStorageConfigured()) return;
   try {

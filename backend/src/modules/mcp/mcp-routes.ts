@@ -9,7 +9,7 @@ import { mockProtectedResourceResponse } from '#/modules/oauth-server/oauth-serv
 import { protectedResourceSchema } from '#/modules/oauth-server/oauth-server-schema';
 import { tenantOrgParamSchema, translatedError } from '#/schemas';
 
-/** The MCP endpoint's mount path: a token's audience names it. */
+/** MCP endpoint mount path used as the access token audience. */
 export const mcpMountPath = '/tenants/:tenantId/organizations/:organizationId/mcp';
 
 const jsonRpcErrorSchema = z.object({
@@ -21,10 +21,7 @@ const jsonRpcErrorSchema = z.object({
 /** Caps a batch: the limiter charges it once, and the handler runs its messages one after another. */
 const mcpMaxBatchSize = 20;
 
-/**
- * One JSON-RPC message or a batch; the handler answers a message that is no request object with Invalid Request.
- * An array reaches the second branch only when it is over the cap: that branch's refusal names the cap.
- */
+/** Single JSON-RPC message or batch; oversized arrays reach the second branch, whose rejection specifies the cap. */
 const mcpBodySchema = z.union([
   z.array(z.unknown()).max(mcpMaxBatchSize),
   z.unknown().refine((body) => !Array.isArray(body), translatedError('error:invalid_max_items', { max: mcpMaxBatchSize, name: 'messages' })),
@@ -47,7 +44,7 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     path: '/',
     xEnabledBy: { service: 'mcp' },
     xGuard: [tokenGuard, tenantGuard, orgGuard],
-    // Each tool call checks its own scope; a token holding none of these scopes is refused here.
+    // Each tool call checks its own scope; tokens lacking any listed scope are rejected here.
     xScope: accessScopes.all,
     xRateLimiter: [mcpRequestLimiter],
     summary: 'MCP endpoint',

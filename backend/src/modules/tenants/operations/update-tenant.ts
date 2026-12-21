@@ -30,11 +30,11 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
     if (!existing) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
 
     const statusChanged = otherUpdates.status !== undefined && otherUpdates.status !== existing.status;
-    // Compared as sets: a list sent with a duplicate may name fewer methods at the same length.
+    // Compare as sets because duplicate entries can produce fewer distinct methods at the same length.
     const sent = new Set(otherUpdates.authMethods);
     const stored = new Set(existing.authMethods);
     const policyChanged = !!otherUpdates.authMethods && (sent.size !== stored.size || [...sent].some((method) => !stored.has(method)));
-    // Merged onto the stored patch: a field the update leaves out stays absent and keeps following the config.
+    // Merge onto the stored patch; omitted fields stay absent and continue inheriting config defaults.
     const restrictions = restrictionsUpdate && applyMergePatch(await findStoredRestrictions(txCtx, { id: tenantId }), restrictionsUpdate);
     const values = { ...otherUpdates, ...(restrictions && { restrictions }) };
     const updated = await updateTenant(txCtx, { id: tenantId, values, by: ctx.var.actor.id });
@@ -52,6 +52,6 @@ export async function updateTenantOp(ctx: UserContext, tenantId: string, updates
 
   log.info('Tenant updated', { tenantId, updates });
 
-  // An update leaves the tenant's organization as it was.
+  // Preserve existing organization relation which the update query does not return.
   return withActorRef(ctx, { ...existing, ...updated, restrictions: normalizeRestrictions(updated.restrictions) });
 }

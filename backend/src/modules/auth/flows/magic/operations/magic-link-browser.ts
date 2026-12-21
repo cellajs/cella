@@ -13,7 +13,7 @@ const dbCtx = { var: { db: baseDb } };
 const confirmSignInPath = '/auth/confirm-sign-in';
 
 /**
- * The unredeemed, unexpired magic link a raw value names.
+ * Returns the unredeemed, unexpired magic link identified by a raw token.
  * @throws AppError 401 `magic_not_found` without a link, else what `requireRedeemable` throws.
  */
 export const readOpenableMagicLink = async (rawToken: string) => {
@@ -39,7 +39,7 @@ export const readPendingMagicLink = (ctx: RequestContext) => {
  */
 export const holdMagicLinkOutsideItsBrowser = async (ctx: RequestContext, rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind: 'magic', rawToken });
-  // The direct path refuses an unknown link, and a redeemed one in any browser without that link's single-use cookie.
+  // The direct path rejects an unknown link, and a redeemed one in any browser without that link's single-use cookie.
   if (!token || token.redeemedAt) return null;
   if (isMagicLinkRequestedHere(ctx, token.id)) return null;
 

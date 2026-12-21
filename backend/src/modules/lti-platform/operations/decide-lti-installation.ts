@@ -22,11 +22,7 @@ import { countActiveServiceAccounts } from '#/modules/service-accounts/service-a
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { log } from '#/utils/logger';
 
-/**
- * The pending installation a decision is about, locked in the caller's transaction.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, 409 `lti_installation_not_pending` once
- *   decided.
- */
+/** Locks a pending LTI installation; throws 404 if missing or 409 if already decided. */
 const lockPendingInstallation = async (txCtx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
   const found = await lockLtiInstallation(txCtx, { id, tenantId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
@@ -34,19 +30,13 @@ const lockPendingInstallation = async (txCtx: DbContext, { id, tenantId }: { id:
   return found;
 };
 
-/**
- * Refuses a scope the LTI tool did not ask for, or one that stands for no LTI service the platform serves.
- * @throws AppError 400 `lti_scope_not_grantable` naming the first such scope.
- */
+/** Rejects any scope not requested by the LTI tool or unsupported by the platform with 400 `lti_scope_not_grantable`. */
 const requireScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) => {
   const refused = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
   if (refused) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: refused } });
 };
 
-/**
- * Refuses a personal field whose claims the LTI tool did not ask for.
- * @throws AppError 400 `lti_field_not_requested` naming the first such field.
- */
+/** Rejects any personal field not requested by the LTI tool's claims with 400 `lti_field_not_requested`. */
 const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'>, releasedFields: LtiReleasableField[]) => {
   const requested = requestedFields(client.ltiToolConfig.claims);
   const unrequested = releasedFields.find((field) => !requested.includes(field));
@@ -54,9 +44,8 @@ const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'
 };
 
 /**
- * Approves a pending installation with no personal field released, no access scope granted and no channel type allowed.
- * @throws AppError 403 when the tenant's service account quota is spent, and what `getManagedServiceAccount` and
- *   `lockPendingInstallation` throw.
+ * Approves a pending LTI installation with empty initial grants, checking tenant service-account quota.
+ * @throws AppError 403 (quota exceeded), 404 (not found), or 409 (not pending).
  */
 export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
   const { tenantId } = ctx.var;
@@ -83,12 +72,8 @@ const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
 };
 
 /**
- * Replaces the released personal fields, granted access scopes or allowed channel types of an approved installation.
- * A token that loses a scope is refused at its next request; tabs in a channel type taken away stop opening.
- * Values already stored write nothing.
- * @throws AppError 400 `lti_field_not_requested` or `lti_scope_not_grantable`, 404 `not_found` for no LTI installation
- *   of the tenant, 409 `lti_installation_not_approved` while it waits for an approval, and what
- *   `getManagedServiceAccount` throws.
+ * Updates released fields, granted scopes, or allowed channel types on an approved LTI installation; unchanged values skip writes.
+ * @throws AppError 400 (unrequested field/scope), 404 (not found), or 409 (`lti_installation_not_approved`).
  */
 export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id: string, changes: UpdateLtiInstallationInput) {
   const { tenantId } = ctx.var;
@@ -117,9 +102,8 @@ export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id:
 }
 
 /**
- * Deletes an installation in any state with its service account and tabs; rejecting a pending one is this delete.
- * Its tokens are refused at their next request: the guard reads the installation at every request.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, and what `getManagedServiceAccount` throws.
+ * Deletes an LTI installation in any state (including rejecting pending ones) along with its service account and tabs.
+ * @throws AppError 404 when the installation does not exist in the tenant.
  */
 export async function deleteLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
   const { tenantId } = ctx.var;

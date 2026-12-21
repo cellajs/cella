@@ -13,10 +13,10 @@ import { getEntityTable } from '#/tables';
 
 const tableNameOf = (entityType: EntityType) => getTableName(getEntityTable(entityType));
 
-/** CDC decrements e:c: counters on soft-delete, so the recount must exclude tombstones to agree. */
+// Exclude soft-deleted tombstones to match CDC's e:c: decrements.
 const andExisting = (entityType: EntityType, alias: string) => (hasDeletedAt(getEntityTable(entityType)) ? ` AND ${alias}.deleted_at IS NULL` : '');
 
-/** CDC never counts drafts, so the recount must exclude them from the table to agree. */
+// Exclude unpublished drafts to match CDC counters.
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
 
@@ -30,7 +30,7 @@ const membershipPairs = (alias: string, idColumn: string, channelType: string, c
   countPair('m:c:pending', 'invitations im', `im.${idColumn} = ${alias}.id AND im.channel_type = '${channelType}' AND im.status <> 'declined'`),
 ];
 
-/** A forward-only key keeps the stored value when higher: CDC may have handed out sequence values the count misses. */
+// Preserve higher stored values on forward-only keys (in-flight or deleted sequences).
 const upsertChannelCounters = (db: DbOrTx, selectSql: string) =>
   db.execute(
     sql.raw(`
@@ -46,10 +46,10 @@ const upsertChannelCounters = (db: DbOrTx, selectSql: string) =>
   `),
   );
 
-/** SELECTs of `(channel_key, counts)` rows in merge order: the seed and CDC both recount through them to agree. */
+// Shared by seeding and CDC recounts to compute identical `(channel_key, counts)` rows.
 const channelCounterSelects = (): string[] => {
   const selects: string[] = [];
-  // Every descendant counts on every ancestor level it has a non-null FK for, as in getEntityDeltas.
+  // Count each descendant on every non-null ancestor FK, matching getEntityDeltas.
   for (const channelType of hierarchy.channelTypes) {
     const idColumn = entityIdColumnName(channelType);
     const descendants = hierarchy.getOrderedDescendants(channelType);
@@ -70,7 +70,7 @@ const channelCounterSelects = (): string[] => {
     `);
   }
 
-  // Tombstones stay part of the sequence frontier, as in CDC; a row CDC has not sequenced holds a seq below 0.
+  // Include tombstones in the sequence max; unsequenced rows have negative `seq`.
   const sequenceMaxes = appConfig.productEntityTypes.map(
     (entityType) => `(SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id)`,
   );
@@ -83,7 +83,7 @@ const channelCounterSelects = (): string[] => {
 
   for (const entityType of appConfig.productEntityTypes) {
     const tableName = tableNameOf(entityType);
-    // The organization's frontier, as in CDC: drafts are not range-fetchable and stay out; tombstones stay in.
+    // Organization frontier excludes drafts and includes tombstones, matching CDC.
     selects.push(`
       SELECT t.organization_id, jsonb_build_object('e:f:${entityType}', GREATEST(MAX(t.seq), 0)), NOW()
       FROM ${tableName} t
@@ -101,7 +101,7 @@ const channelCounterSelects = (): string[] => {
       GROUP BY ${homeExpr}
     `);
 
-    // The COALESCE mirrors the source of CDC's e:li:h: activity time (publishedAt ?? createdAt).
+    // Mirrors CDC's e:li:h: source (publishedAt ?? createdAt).
     const liSource = hasPublishedAt(getEntityTable(entityType)) ? 'COALESCE(t.published_at, t.created_at)' : 't.created_at';
     selects.push(`
       SELECT ${homeExpr}, jsonb_strip_nulls(jsonb_build_object(
@@ -114,7 +114,7 @@ const channelCounterSelects = (): string[] => {
     `);
   }
 
-  // A channel below the organization counts at its deepest ancestor too, like a product row in CDC.
+  // Count child channels at their direct parent channel, matching CDC.
   for (const channelType of hierarchy.channelTypes.filter((type) => type !== 'organization')) {
     const homeExpr = hierarchy.homeIdSql(channelType, 't');
     if (!homeExpr) continue;
@@ -130,8 +130,8 @@ const channelCounterSelects = (): string[] => {
 };
 
 /**
- * Counts the channel counters from the tables without writing; run it in REPEATABLE READ to count at one snapshot.
- * @returns Counter keys and values per channel key.
+ * Computes channel counters from source tables without writing; run in REPEATABLE READ for a consistent snapshot.
+ * @returns Counter keys and values keyed by channel id.
  */
 export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string, Record<string, number>>> => {
   const counted = new Map<string, Record<string, number>>();
@@ -148,13 +148,13 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
 };
 
 /**
- * Replaces the channel counters by a recount from the tables; the sequence counter and the frontiers never go down.
- * Run it in one transaction: no reader outside it sees the counts at zero.
- * @returns How many channels have a counter row afterwards.
+ * Recomputes all channel counters from source tables without lowering `sequence` or frontiers.
+ * Run inside a single transaction so external readers never see zeroed counts.
+ * @returns Total channel counter rows present after the recount.
  */
 export const recountChannelCounters = async (ctx: DbContext) => {
   const { db } = ctx.var;
-  // Zero every plain count first: the selects below write only the counts the tables give a row for.
+  // Zero plain counts first; the selects below only emit channels with matching rows.
   await db.execute(
     sql.raw(`
     UPDATE channel_counters SET counts = counts || (
@@ -169,8 +169,8 @@ export const recountChannelCounters = async (ctx: DbContext) => {
 };
 
 /**
- * Recounts each product's view count from `seen_by`: its unique users within `appConfig.retention.activityDays`.
- * @returns How many products have a view count afterwards.
+ * Recomputes per-product view counts from `seen_by` within `appConfig.retention.activityDays`.
+ * @returns Total product counter rows present after the recount.
  */
 export const recountViewCounts = async (ctx: DbContext) => {
   const { db } = ctx.var;

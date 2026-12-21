@@ -21,7 +21,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * Creates the account of a first SSO sign-in; with `jitProvisioning` it joins the organization with the claims' role,
- * unless an open invitation there names the role.
+ * unless an open invitation specifies the role.
  * @throws AppError 400 `sso_email_missing` without an address, 409 `sso_email_unproven` for an address the institution
  *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when neither the
  *   connection nor an invitation admits the address.
@@ -33,7 +33,7 @@ export const createSsoAccount = async (
   const email = profile.email;
   if (!email) throw new AppError(400, 'sso_email_missing', 'warn', { meta: { authMethod: federation.key } });
 
-  // Refused before the lookup: the refusal tells nothing about who holds the address.
+  // Rejected before the lookup: the rejection reveals nothing about who holds the address.
   if (!provenEmail) {
     rememberSsoCollision(ctx, { email, connectionId: connection.id });
     throw new AppError(409, 'sso_email_unproven', 'warn', { meta: { authMethod: federation.key } });

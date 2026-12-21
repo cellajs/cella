@@ -38,7 +38,7 @@ const tiers: Tier[] = [
  */
 export const takeTotpAttempt = (userId: string) => reserveTiers(tiers, `userId:${userId}`);
 
-/** Settles an attempt after its code is checked; a lockout emails the user once, naming the longest block. */
+/** Settles an attempt after its code is checked; a lockout emails the user once with the longest block duration. */
 export const settleTotpAttempt = async (attempt: Reservation, user: TotpUser, verified: boolean) => {
   const lockedOut = await settleTiers(attempt, verified ? 'success' : 'fail');
   const [longest] = lockedOut.map(({ limits }) => limits).sort((a, b) => b.blockDuration - a.blockDuration);

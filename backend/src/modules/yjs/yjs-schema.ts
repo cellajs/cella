@@ -49,10 +49,7 @@ export const yjsMaterializeBodySchema = z.object({
   editors: z.array(validUuidSchema).min(1).max(50),
   /** When the log took the newest of the editors' updates: `description` counts as edited then. */
   editedAt: z.iso.datetime(),
-  /**
-   * Outside writes merged into `description`, by id; another outside write of the document refuses the write (409).
-   * Absent means none: a window that holds an outside write then gets 409.
-   */
+  /** Outside write ids merged into `description` (default empty); any unmerged outside write rejects the request with 409. */
   outsideWriteIds: z.array(z.number().int()).max(yjsMaxOutsideWriteIds).default([]),
 });
 

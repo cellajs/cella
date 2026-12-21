@@ -12,21 +12,21 @@ import { log } from '#/utils/logger';
 type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
 
 interface DeleteReplacedImagesOpts {
-  /** The user or organization the images belong to; an organization's channel rows also keep its images. */
+  /** Owner whose rows (including child channels for orgs) are checked for remaining references. */
   holder: { userId: string } | { organizationId: string; tenantId: string };
   before: ImageValues;
-  /** The values the write set; a column left out was not written. */
+  /** Newly written image fields; omitted fields were not modified. */
   after: ImageValues;
 }
 
 /**
- * Deletes images a committed write replaced that no row of the holder and no existing attachment of the tenant names.
- * An image outside the holder's prefix is never deleted.
+ * Deletes S3 images replaced by a committed write if no remaining row or attachment references them.
+ * Ignores URLs outside the holder's storage prefix.
  */
 export async function deleteReplacedImages({ holder, before, after }: DeleteReplacedImagesOpts): Promise<void> {
   if (!isObjectStorageConfigured()) return;
   const stillNamed = new Set(imageFields.map((field) => (after[field] === undefined ? before[field] : after[field])));
-  // A user's uploads lie under their id the way an organization's lie under its id: one prefix rule fits both.
+  // Both user and organization uploads share the `{holderId}/` prefix rule.
   const holderPrefix = 'userId' in holder ? holder.userId : holder.organizationId;
   const keys = imageFields.flatMap((field) => {
     const url = before[field];

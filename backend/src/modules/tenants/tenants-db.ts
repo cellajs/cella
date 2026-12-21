@@ -25,10 +25,7 @@ export const tenantsTable = snakeCase.table(
     statusChangedAt: isoTimestamp().defaultNow().notNull(),
     /** When the tenant is removed with everything in it, in any status; null for no end. */
     expiresAt: isoTimestamp(),
-    /**
-     * A merge patch each read lays over `appConfig.defaultRestrictions` (`normalizeRestrictions`).
-     * The default holds no config value, which a migration would freeze in the mode `pnpm generate` ran in.
-     */
+    /** Merge patch overlaid on `appConfig.defaultRestrictions` at read time; empty default avoids baking config into migrations. */
     restrictions: jsonb().$type<MergePatch<Restrictions>>().notNull().default({}),
     /** Sign-in methods the tenant's members may use (empty = every enabled method); `tenantGuard` enforces them. */
     authMethods: jsonb().$type<AuthMethod[]>().notNull().default([]),

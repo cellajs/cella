@@ -13,7 +13,7 @@ import type { LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
-/** Tests point `resolve` and `transport` at a fake platform; production leaves both to the guarded fetch. */
+/** Tests point `resolve` and `transport` at a fake platform; production delegates both to `guardedFetch`. */
 export type PlatformFetchOpts = Pick<GuardedFetchInit, 'resolve' | 'transport'>;
 
 /** Fetch options of a member read, and a `signal` that aborts the read, also mid-page. */
@@ -27,7 +27,7 @@ const membersPageSize = 50;
 /** The most pages one import reads; the platform's later pages stay unread. */
 export const maxMembersPages = 40;
 
-/** The most people one import reads: a platform may answer a page with more members than `limit` asks for. */
+/** Maximum members read per import: a platform may return more members per page than `limit` requests. */
 const maxMembers = maxMembersPages * membersPageSize;
 
 /** How long a client assertion is good for: one token request. */
@@ -53,7 +53,7 @@ const namesRoleServiceSchema = z.object({
 });
 
 /**
- * A verified launch's NRPS membership address, when its claim offers the version the import reads or names none.
+ * Returns a verified launch's NRPS membership URL when its claim includes the supported version or omits versions.
  * Only a launch through the context's connection stores the URL.
  */
 export const launchMembershipsUrl = (claims: JWTPayload): string | undefined => {
@@ -93,8 +93,8 @@ const oauthErrorSchema = z.object({ error: z.string().max(maxLength.field) });
 type TokenOutcome = { accessToken: string } | { refusal: LtiImportIssue };
 
 /**
- * A `client_credentials` token for the NRPS scope, or a refusal when the platform answers an OAuth error.
- * @throws AppError 400 `outbound_request_failed` for any other answer, and what `guardedFetch` throws.
+ * Requests a `client_credentials` token for the NRPS scope, or returns a rejection when the platform returns an OAuth error.
+ * @throws AppError 400 `outbound_request_failed` for any other response, and errors thrown by `guardedFetch`.
  */
 const platformToken = async (connection: LtiConnection, signingKey: SigningKey, options: PlatformFetchOpts): Promise<TokenOutcome> => {
   const body = new URLSearchParams({
@@ -172,7 +172,7 @@ const readMemberPages = async (
       signal,
     });
 
-    // A 4xx is the platform's refusal, such as Sakai's 400 for a missing scope; a timeout or a throttle is not.
+    // A 4xx is a platform rejection (such as Sakai's 400 for a missing scope); timeouts and rate limits are not.
     if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return { refusal: 'members_refused' };
     const container = response.status === 200 && membershipContainerSchema.safeParse(parseJson(response.text)).data;
     if (!container) throw readFailed('members_page', connection);
@@ -195,10 +195,10 @@ const readMemberPages = async (
 };
 
 /**
- * The active members of an LTI context by NRPS 2.0, test users and rows that fail validation left out.
- * Every request goes through the guarded fetch, to the membership URL a launch of the connection named.
- * @returns The people, with an issue when the read left some out, or the refusal of the key, URL, access token or list.
- * @throws AppError 400 `outbound_request_failed` for an answer that is neither a page nor a refusal, or no answer.
+ * Fetches active members of an LTI context via NRPS 2.0, excluding test users and rows that fail validation.
+ * All requests go through `guardedFetch` using the membership URL provided by a launch on this connection.
+ * @returns Members with an issue if truncated or skipped, or a rejection for the key, URL, access token, or list.
+ * @throws AppError 400 `outbound_request_failed` for an unexpected response or no response.
  */
 export const readLtiMembers = async (
   connection: LtiConnection,
@@ -210,7 +210,7 @@ export const readLtiMembers = async (
   const first = trustedMembershipsUrl(membershipsUrl);
   if (!first) return { refusal: 'address_refused' };
   return readMemberPages(connection, signingKey, first, options).catch((error: unknown) => {
-    // The guarded fetch refuses a URL for good, unlike a platform that failed to answer.
+    // `guardedFetch` permanently rejects disallowed URLs, unlike a platform that failed to respond.
     if (error instanceof AppError && error.type === 'outbound_request_refused') return { refusal: 'address_refused' as const };
     throw error;
   });

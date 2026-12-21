@@ -21,7 +21,7 @@ import { runWithLogContext } from '#/utils/logger';
 
 const oauthMount = servicePaths.oauth;
 
-/** The `?depth=full` components: unhealthy unless the store answers and a signing key exists. */
+/** Checks database connectivity and signing key availability for `?depth=full` health checks. */
 async function healthComponents(): Promise<Record<string, HealthComponent>> {
   const components: Record<string, HealthComponent> = {};
   let hasSigningKey = false;
@@ -30,7 +30,6 @@ async function healthComponents(): Promise<Record<string, HealthComponent>> {
     components.database = gradeDatabase(true);
     hasSigningKey = (await currentSigningKeyId()) !== undefined;
   } catch {
-    // A failed store or key query shows as an unhealthy component below.
     components.database ??= gradeDatabase(false);
   }
   components.signingKey = hasSigningKey ? { status: 'healthy' } : { status: 'unhealthy', reason: 'signing_key_missing' };
@@ -39,10 +38,7 @@ async function healthComponents(): Promise<Record<string, HealthComponent>> {
 
 type Listener = (req: IncomingMessage, res: ServerResponse) => void;
 
-/**
- * Binds each request for the metadata fetch hook, which charges the fetch budget only when a client id is fetched.
- * The provider reads the body and answers on the raw response.
- */
+/** Wraps an oidc-provider handler in Hono log context for per-IP fetch limiting while passing raw Node req/res through. */
 function withAmbientRequest(handle: (req: IncomingMessage, res: ServerResponse) => unknown): Listener {
   const app = new Hono<Env>();
   app.onError(appErrorHandler);

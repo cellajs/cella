@@ -16,7 +16,7 @@ import { log } from '#/utils/logger';
 
 const batchSize = 500;
 
-/** No batch starts after this: the job expires at 15 minutes. */
+// Stop starting new batches after 8 min (job expires at 15 min).
 const runBudgetMs = 8 * 60 * 1000;
 
 interface StoredObject {
@@ -24,7 +24,7 @@ interface StoredObject {
   key: string;
 }
 
-/** Objects a deleted row named under its organization's or user's prefix; a seeded or shared object stays. */
+// Extracts storage objects under the row's org/user prefix; skips seeded or external objects.
 function storedObjectsOf({ entityType, entityId, organizationId, storage }: DeletedStorageModel): StoredObject[] {
   const objects: StoredObject[] = [];
   const { bucket_name: bucketName, keys } = storage;
@@ -37,13 +37,13 @@ function storedObjectsOf({ entityType, entityId, organizationId, storage }: Dele
   for (const column of imageColumns) {
     const url = storage[column];
     const key = typeof url === 'string' ? publicKeyOf(url) : null;
-    // `isOrganizationKey` is the prefix rule of every upload path, a user's personal prefix included.
+    // `isOrganizationKey` enforces the upload prefix rule for both orgs and user personal uploads.
     if (key && prefixId && isOrganizationKey(key, prefixId)) objects.push({ bucketName: appConfig.s3.publicBucketName, key });
   }
   return objects;
 }
 
-/** Retires documents, then deletes files no existing attachment or remaining image names; a user's rows have no tenant. */
+// Retires Yjs documents and deletes unreferenced files for a tenant's queue rows (user rows have null `tenantId`).
 async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[]): Promise<void> {
   const objects = rows.flatMap(storedObjectsOf);
   let released = objects;
@@ -57,7 +57,7 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
     released = await tenantWriteById(tenantId, async (db) => {
       for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
       const named = await findNamedFileKeys({ var: { db } }, { tenantId, keys: objects.map(({ key }) => key) });
-      // Another organization's images keep no key under this organization's prefix.
+      // Check image references per organization; prefixes are org-scoped.
       for (const [organizationId, held] of Map.groupBy(rows, (row) => row.organizationId)) {
         if (!organizationId) continue;
         const keys = held.flatMap(storedObjectsOf).map(({ key }) => key);
@@ -74,7 +74,7 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
   }
   for (const { entityType, entityId } of rows) {
     if (entityType !== 'organization') continue;
-    // A stored key may keep the leading slash of the signed upload path, which `isOrganizationKey` tolerates too.
+    // Delete both slash variants because stored keys may keep a leading slash.
     for (const prefix of [`${entityId}/`, `/${entityId}/`]) {
       for (const bucketName of [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName]) await deleteStoredPrefix(bucketName, prefix);
     }
@@ -82,14 +82,14 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
 }
 
 /**
- * Clears what deleted entity rows left outside their tables, from the queue their delete triggers fill.
- * @returns The number of queue rows cleared.
- * @throws After the last batch, when any tenant failed: the jobs service records a failed run.
+ * Processes the `deleted_storage` queue to retire Yjs documents and delete unreferenced S3 objects.
+ * @returns Number of queue rows cleared.
+ * @throws Error after the last batch if any tenant failed.
  */
 export async function clearDeletedStorage(): Promise<number> {
   const deadline = Date.now() + runBudgetMs;
   let cleared = 0;
-  // The next batch starts after the last row this run read: a failed tenant's rows stay in the queue.
+  // Advance cursor past failed tenant rows so they remain queued for the next run.
   let afterId = 0;
   const failed = new Set<string | null>();
 

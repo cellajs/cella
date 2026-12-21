@@ -6,12 +6,11 @@ import type { zeroChannelCounts } from '#/modules/entities/helpers/build-zero-co
 import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 import { readsPeople } from '#/permissions/readable-people';
 
-/** A channel's counts as its counter row holds them, before {@link countsReadableBy}. */
+/** Full channel counts before permission filtering via {@link countsReadableBy}. */
 export type ChannelCounts = ReturnType<typeof zeroChannelCounts>;
 
 /**
- * A channel's counts as the caller may read them: a type's counts need a read of every row of it under the channel.
- * Members per role need a read of the channel's people; `pending` also needs an update, like the invitation list.
+ * Filters channel counts to what `access` may read: descendant counts require full-channel read, member counts require people read, and `pending` also requires channel update.
  */
 export const countsReadableBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
   const idAt = channelIdsAt(channelType, channel);
@@ -31,5 +30,5 @@ export const countsReadableBy = (access: Access<ActorBinding>, channelType: Chan
   };
 };
 
-/** A channel's counts as {@link countsReadableBy} leaves them for the caller. */
+/** Permission-filtered channel counts returned by {@link countsReadableBy}. */
 export type ReadableChannelCounts = ReturnType<typeof countsReadableBy>;

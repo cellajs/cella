@@ -76,7 +76,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiLoginLimiter],
     summary: 'Start an LTI launch by form post',
     description: `${loginDescription} A cross-site form post by design: the CSRF check leaves it out.`,
-    // The spec names the storage frame in the login URL (OIDC Login with Client Side postMessages 0.1, 2.1).
+    // The spec specifies the storage frame in the login URL (OIDC Login with Client Side postMessages 0.1, 2.1).
     request: { query: ltiLoginParamsSchema.pick({ lti_storage_target: true }), body: formBody(ltiLoginParamsSchema) },
     responses: loginResponses,
   }),

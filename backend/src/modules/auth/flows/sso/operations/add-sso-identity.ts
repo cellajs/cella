@@ -31,7 +31,7 @@ export const touchSsoIdentity = async (
 };
 
 /**
- * Adds an institution identity to the user the `sso-add-identity` token names; the new identity is verified at once.
+ * Adds an institution identity to the user identified by the `sso-add-identity` token; marks the new identity verified immediately.
  * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 409 `sso_conflict` when the institution account
  *   belongs to another user, and `addProvenEmail`'s 409 when another account holds the asserted address.
  */

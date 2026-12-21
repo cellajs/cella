@@ -55,7 +55,6 @@ export const mockSsoEntryResponse = (key = 'sso-entry:default') =>
 export const mockMeAuthResponse = (key = 'me-auth:default') =>
   withFakerSeed(key, () => {
     const sessionCreatedAt = faker.date.past({ refDate: mockRefDate });
-    // One session lifetime later.
     const sessionExpiresAt = new Date(sessionCreatedAt.getTime() + new TimeSpan(1, 'w').milliseconds());
 
     return {
@@ -94,7 +93,7 @@ export const mockMeAuthResponse = (key = 'me-auth:default') =>
     };
   });
 
-/** A course of an LTI connection whose last member import read everyone. */
+/** Mock LTI context response after a successful member import. */
 export const mockLtiContextResponse = (key = 'ltiContext:default') =>
   withFakerSeed(key, () => {
     const { createdAt, updatedAt } = mockTimestamps();

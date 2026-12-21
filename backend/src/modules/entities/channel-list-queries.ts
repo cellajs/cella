@@ -10,38 +10,37 @@ import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries'
 import { readableChannelsWhere } from '#/permissions/readable-rows';
 import { searchFilter } from '#/utils/sql';
 
-/** Whose channels a list holds: every row of one organization, another user's, or the caller's own. */
+/** Channel list scope: all rows in an organization, another user's memberships, or the caller's own. */
 export type ChannelListNarrowing =
   | {
       readsAs: 'organization';
-      /** Leaves these channels out: the caller's hidden memberships on a list beyond their memberships. */
+      /** Excludes these channel ids (e.g. the caller's hidden memberships). */
       hiddenChannelIds?: string[];
     }
   | {
       readsAs: 'member';
-      /** Only the channels this user holds a membership in. */
+      /** Filter to channels this user belongs to. */
       memberUserId: string;
-      /** Only rows in these organizations: where the caller sees the listed user. */
+      /** Restrict to organizations where the caller can see the target user. */
       organizationIds?: string[];
     }
   | {
       readsAs: 'own';
-      /** Only these channels, out of the caller's memberships (`ownChannelIds`). */
+      /** Caller's membership channel ids to include (from `ownChannelIds`). */
       channelIds: string[];
     };
 
-/** A channel list's row filters, on top of the rows the caller reads. */
+/** Row filters for a channel list query, applied on top of read permissions. */
 export type ChannelListFilters = {
   q?: string;
-  /** Only rows of this organization. */
   organizationId?: string;
-  /** Also lists archived channels; without it a list holds unarchived ones alone. */
+  /** Include archived channels. Defaults to false. */
   includeArchived?: boolean;
-  /** The list's own narrowing, such as to a parent channel. */
+  /** Additional caller-supplied SQL conditions (e.g. parent channel filter). */
   narrowedBy?: (SQL | undefined)[];
 } & ChannelListNarrowing;
 
-/** The caller's channels of one type in `ctx.var.memberships`, which holds the tenants serving them now. */
+/** Returns the caller's channel ids of `channelType` from `ctx.var.memberships`. */
 export const ownChannelIds = (
   ctx: UserContext,
   channelType: ChannelEntityType,
@@ -51,20 +50,19 @@ export const ownChannelIds = (
     .filter((membership) => membership.channelType === channelType && (!role || membership.role === role) && !(excludeHidden && membership.hidden))
     .map(({ channelId }) => channelId);
 
-/** The caller's hidden channels of one type, which a list beyond their memberships leaves out under `excludeHidden`. */
+/** Returns the caller's hidden channel ids of `channelType`. */
 export const hiddenChannelIds = (ctx: UserContext, channelType: ChannelEntityType) =>
   ctx.var.memberships.filter((membership) => membership.channelType === channelType && membership.hidden).map(({ channelId }) => channelId);
 
 /**
- * The row filter, exact total and sort columns of a list of one channel type; the list adds its select, order and page.
- * A row is one `getValidChannel` admits for a read, in a tenant that is not deleted, narrowed by `filters`.
- * `displayOrder` is the caller's own menu order: a list that holds rows beyond their memberships orders by name.
+ * Builds the `where` clause, `sortColumns`, and exact `total` for a channel list query.
+ * Uses `displayOrder` from the caller's memberships when `readsAs === 'own'`; falls back to `name` otherwise.
  */
 export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityType, filters: ChannelListFilters) => {
   const { db, user } = ctx.var;
   const { q, organizationId, includeArchived, narrowedBy = [] } = filters;
   const table = channelTables[channelType]();
-  // An organization row is its own organization; a channel below it names its organization in a column.
+  // Organizations match on `id`; child channels match on their organization id column.
   const organizationColumn = channelType === 'organization' ? sql`${table.id}` : sql`${table}.${sql.identifier(entityIdColumnName('organization'))}`;
 
   const membershipOf = (userId: string) =>

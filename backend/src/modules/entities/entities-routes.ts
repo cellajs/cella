@@ -10,7 +10,7 @@ import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entitie
 import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
-/** Update scope on any channel type passes here; the engine checks the type of the channel the body names. */
+// Allow update scope for any channel type; the handler validates the specific channel type from the body.
 const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScopes.required(type, 'update'));
 
 export const entityRoutes = createXRoutes(['entities', 'cella'], {

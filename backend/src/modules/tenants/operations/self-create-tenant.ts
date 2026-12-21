@@ -10,10 +10,8 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { countTenantsCreatedBy, findOrphanTenant, findTenant, lockTenantCreation } from '#/modules/tenants/tenants-queries';
 
 /**
- * Creates a tenant for the signed-in user, or reuses the one they created that holds no organization yet.
- * @throws AppError 403 `restrict_by_app` when a user who is not a system admin created `selfServiceTenantsPerUser`
- * tenants already.
- * @throws AppError 500 `server_error` when the tenant it wrote cannot be read back.
+ * Creates a tenant for the signed-in user, or reuses their existing tenant that has no organization yet.
+ * @throws AppError 403 `restrict_by_app` when a non-admin reaches `selfServiceTenantsPerUser`.
  */
 export async function selfCreateTenantOp(ctx: UserContext) {
   const { actor, isSystemAdmin } = ctx.var;

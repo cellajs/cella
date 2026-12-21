@@ -50,19 +50,19 @@ export const toggleMfaBodySchema = z.object({ mfaRequired: z.boolean() });
 export const identityIdParamSchema = z.object({ identityId: validIdSchema });
 export const emailIdParamSchema = z.object({ emailId: validIdSchema });
 
-/** What an administrator's sign-out of a user did. */
+/** Result of an admin revoking a user's sessions. */
 export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Sessions ended') });
 
-/** The factor an administrator removes from another account: every passkey, or the authenticator app. */
+/** Factor an admin removes from another account: all passkeys or TOTP. */
 export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(['passkey', 'totp']) });
 
-/** What an administrator's removal of a lost factor did. */
+/** Result of an admin removing a user's lost factor. */
 export const factorRemovedSchema = z.object({
   removed: z.number().describe('Passkeys removed, or 1 for the authenticator app'),
   mfaDisabled: z.boolean().describe('Whether MFA turned off because a required method is gone'),
 });
 
-/** What an administrator's removal of a user's identities did. */
+/** Result of an admin removing a user's SSO identities and secondary emails. */
 export const identitiesRemovedSchema = z.object({
   identities: z.number().describe('Institution identities removed'),
   emails: z.number().describe('Addresses besides the primary removed'),

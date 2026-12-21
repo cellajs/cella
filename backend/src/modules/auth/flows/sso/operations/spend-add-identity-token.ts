@@ -8,7 +8,7 @@ import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { findUserById } from '#/modules/user/user-queries';
 
 /**
- * Spends this browser's `sso-add-identity` token, only while the session that issued it lives, and returns its account.
+ * Spends this browser's `sso-add-identity` token while the issuing session is active, and returns its account.
  * @throws AppError 401 `sso-add-identity_not_found` without an active add-identity token, 404 `not_found` when its user is gone.
  */
 export const spendAddIdentityToken = async (ctx: RequestContext): Promise<UserWithActorTimes> => {

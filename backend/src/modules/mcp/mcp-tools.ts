@@ -14,11 +14,11 @@ export interface McpToolDescriptor {
   description?: string;
   inputSchema: Record<string, unknown>;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
-  /** Beyond the MCP schema: the scope a token needs, so a client can ask for it up front. */
+  /** Extension field specifying the required token scope for upfront client authorization. */
   _meta: { scope: string };
 }
 
-/** The route's JSON body, or the type and detail of the error the route answered with. */
+/** Route JSON body on success, or the error type and detail returned by the route. */
 type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
@@ -48,7 +48,7 @@ const unroutableSegments = new Set(['', '.', '..']);
 /** `stx` is never model input: the server builds one before the route's schema validates the body. */
 function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
   if (isZodObject(schema) && 'stx' in schema.shape) {
-    // Rebuilt from the shape (`.omit()` refuses refined objects); the route's own schema still validates the call.
+    // Rebuild from shape because `.omit()` rejects refined objects; the route schema still validates the call.
     const { stx: _stx, ...shape } = schema.shape;
     return {
       mcpInputSchema: z.object(shape),
@@ -74,10 +74,7 @@ function toInputSchema(schema: z.ZodType): Record<string, unknown> {
   return json;
 }
 
-/**
- * The route's answer as a tool outcome: a refused argument is named by its path, its `field` in the error body.
- * The model never sees a server error's internals, in any mode.
- */
+/** Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals. */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
@@ -166,7 +163,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   };
 }
 
-/** One tool per route carrying `xMcpTool`; pass the app the routes are mounted on, since calls go through it. */
+/** Builds one MCP tool per route with `xMcpTool` on the given mounted app. */
 export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
   for (const definition of app.openAPIRegistry.definitions) {

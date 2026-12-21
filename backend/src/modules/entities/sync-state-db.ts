@@ -4,51 +4,51 @@ import { bigint, integer, jsonb, snakeCase, text, uuid, varchar } from 'drizzle-
 import { maxLength } from '#/db/utils/constraints';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 
-/** The id of the one row of `sync_state`. */
+/** Singleton row id for `sync_state`. */
 export const syncStateId = 'sync';
 
-/** One counter key on which a verify found the books to differ from the tables. */
+/** Single counter discrepancy found when verifying sync counters against tables. */
 export interface SyncCorrection {
   channelKey: string;
   key: string;
-  /** What the counter held, plus the changes the recount already saw. */
+  /** Stored counter value adjusted for changes captured during the recount. */
   stored: number;
-  /** What the recount from the tables gave. */
+  /** Exact count read from the tables. */
   counted: number;
 }
 
-/** A rebuild the stream has not passed yet; when CDC finds one at its start, it was interrupted and rebuilds again. */
+/** Active rebuild marker; if present on CDC startup, the interrupted rebuild restarts. */
 export interface SyncFence {
-  /** Content of the logical message written after the snapshot; when it arrives, the stream has passed the rebuild. */
+  /** Logical WAL message id emitted after the snapshot; its arrival clears the fence. */
   id: string;
 }
 
 /**
- * The one row naming the generation of the books clients may trust; a client holding another generation refetches.
- * A generation grows at each rebuild, never below the clock in minutes, and only tells two states of the books apart.
+ * Singleton table tracking the current sync counter generation; clients with a different generation trigger a full reset.
+ * Generation advances on each rebuild (at least epoch minutes) to distinguish counter states.
  */
 export const syncStateTable = snakeCase.table('sync_state', {
   id: varchar({ length: maxLength.field }).primaryKey().default(syncStateId),
   generation: integer().notNull().default(1),
   requested: varchar({ enum: ['verify', 'rebuild'] }),
-  /** When CDC last answered a request; a rebuild's own moment is on its incident. */
+  /** Timestamp of the last completed CDC request; rebuild times are recorded on `sync_incidents`. */
   answeredAt: isoTimestamp(),
   fence: jsonb().$type<SyncFence>(),
 });
 
-/** One row per rebuild of the books from the tables: a rare failure leaves a record. */
+/** Audit log of sync counter rebuilds from tables. */
 export const syncIncidentsTable = snakeCase.table('sync_incidents', {
   id: uuid().primaryKey().defaultRandom(),
   createdAt: isoTimestamp().notNull().defaultNow(),
-  /** For a `bulk_write`, `error` holds the label of its `sync_bulk_writes` row, or `oversized:<count>` past the size limit. */
+  /** For `bulk_write`, `error` holds the `sync_bulk_writes` label or `oversized:<count>`. */
   reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_books', 'interrupted', 'bulk_write'] }).notNull(),
-  /** For a lost slot: the position CDC read again from, null when the subscription failed, and the error. */
+  /** For `lost_slot`: WAL position CDC resumed from, or null when subscription failed. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),
-  /** For a discarded transaction: its id, and how many captured changes it had per table. */
+  /** Transaction id and per-table change counts for a discarded transaction. */
   xid: bigint({ mode: 'number' }),
   discardedChanges: jsonb().$type<Record<string, number>>(),
-  /** Commit times between which changes got no activity; null for a reason that loses counts, not activities. */
+  /** Commit time bounds where changes missed activity recording; null when only counters were affected. */
   unrecordedFrom: isoTimestamp(),
   unrecordedUntil: isoTimestamp(),
   corrections: jsonb().$type<SyncCorrection[]>().notNull().default([]),
@@ -56,12 +56,12 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
 });
 
 /**
- * A bulk write's first change: CDC records none of its changes and rebuilds the books at the commit.
- * Only the database owner writes it: no other login can hide its writes from the history.
+ * Sentinel table written at the start of a bulk write; CDC skips per-row activity and rebuilds sync counters on commit.
+ * Writable only by the database owner login.
  */
 export const syncBulkWritesTable = snakeCase.table('sync_bulk_writes', {
   id: uuid().primaryKey().defaultRandom(),
-  /** Names the transaction in its rebuild's incident; `migrate:<name>` for a migration. */
+  /** Identifier recorded on the rebuild incident (`migrate:<name>` for migrations). */
   label: varchar({ length: maxLength.field }).notNull(),
   createdAt: isoTimestamp().notNull().defaultNow(),
 });

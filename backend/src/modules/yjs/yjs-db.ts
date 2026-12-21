@@ -20,7 +20,7 @@ export const yjsDocumentsTable = snakeCase.table(
       .references(() => tenantsTable.id),
     organizationId: uuid().notNull(),
     state: bytea().notNull(),
-    /** Names one seed by its bytes; a client whose document has another seed id rebuilds from the server state. */
+    /** Identifies a specific document seed; clients with a different seed id rebuild from server state. */
     seedId: uuid().defaultRandom().notNull(),
     /** Stamped at seed, compaction and each minute of a collab session; the sweep reads a stale stamp as no session. */
     updatedAt: isoTimestamp().defaultNow().notNull(),

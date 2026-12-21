@@ -12,7 +12,7 @@ export const ssoConnectionParamSchema = z.object({ connectionId: validIdSchema }
 
 export const ssoFederationParamSchema = z.object({ federation: z.string().min(1).max(64) });
 
-/** What a tenant's SSO entry page shows before the browser leaves for the federation. */
+/** Public data shown on a tenant's SSO entry page before redirecting to the federation. */
 export const ssoEntrySchema = z
   .object({
     id: z.string(),
@@ -35,7 +35,7 @@ export const ssoStartQuerySchema = z.object({ kind: z.enum(ssoFlowKinds).default
 /** The request of a route that starts a round trip. */
 export type SsoStartContext = Context<Env, string, { out: { query: z.infer<typeof ssoStartQuerySchema> } }>;
 
-/** The state cookie of one round trip; `connectionId` is the institution the start named. */
+/** State cookie payload for one round trip; `connectionId` identifies the requested institution. */
 export const roundTripSchema = z.object({
   state: z.string(),
   federation: z.string(),
@@ -52,7 +52,7 @@ export type RoundTrip = z.infer<typeof roundTripSchema>;
 export const ssoCallbackQuerySchema = z.object({
   code: z.string().max(maxLength.url).optional(),
   state: z.string().max(maxLength.field),
-  /** The issuer that answered (RFC 9207), which the client compares with the server it sent the browser to. */
+  /** The responding issuer (RFC 9207), compared against the authorization server. */
   iss: z.string().max(maxLength.url).optional(),
   error: z.string().max(maxLength.field).optional(),
   error_description: z.string().max(maxLength.url).optional(),

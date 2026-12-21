@@ -8,7 +8,7 @@ import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import type { OrganizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 
-/** An LTI context as a launch names it (LTI Core 1.3, section 5.4.1). */
+/** An LTI context from a launch claim (LTI Core 1.3, section 5.4.1). */
 export interface LtiContext {
   id: string;
   label?: string;
@@ -22,7 +22,7 @@ export interface LtiContextChannelFacts {
   /** The organization of the connection's tenant: the channel goes below it. */
   organization: OrganizationModel;
   context: LtiContext;
-  /** The channel type `ltiContextChannelType` answered for the context. */
+  /** The channel type returned by `ltiContextChannelType` for the context. */
   channelType: ChannelEntityType;
   /** The person whose launch creates it, who sets the context up (`ltiContextRole`). */
   createdBy: string;
@@ -43,20 +43,18 @@ export interface LtiRoleFacts {
 }
 
 /**
- * The channel type an LTI context becomes, or null for a launch that counts as one without a context, which provisions
- * nobody new. The app fills this pinned file: a channel below the organization, one type per kind of context (a
- * course, a group), or the organization itself. The template's answer: the organization for a LIS course or group type,
- * or for no type, which some platforms send; null for any other, such as Canvas's `Account` and `User` navigation.
+ * Maps an LTI context to a channel type, or null to treat the launch as contextless (provisions no new members).
+ * Apps customize this pinned file to map contexts to sub-organization channels or the organization itself.
+ * Default: `'organization'` for LIS course/group types or empty types; null otherwise (e.g. Canvas Account/User navigation).
  */
 export const ltiContextChannelType = ({ types }: LtiContext): ChannelEntityType | null =>
   !types.length || types.some(isLisContextType) ? 'organization' : null;
 
 /**
- * Creates the channel an LTI context becomes, below the organization and named after the context, on the first launch
- * by someone who sets it up (`ltiContextRole`). It runs in the launch's tenant transaction as that person, like the
- * type's create operation: the insert goes through `insertWithinTenantQuota(memberCtx, '<type>', insert)` and
- * `<type>.created` is dispatched with `memberCtx`. The launch gives the person their role in the channel after this
- * returns. Never called while `ltiContextChannelType` answers the organization, which is the template's answer.
+ * Creates the sub-organization channel for an LTI context on the first setup launch (`ltiContextRole`).
+ * Runs inside the launch's tenant transaction: insert via `insertWithinTenantQuota(memberCtx, '<type>', insert)` and
+ * dispatch `<type>.created` with `memberCtx`; the launch assigns the caller's role after this returns.
+ * Never called while `ltiContextChannelType` returns `'organization'`.
  */
 export const createLtiContextChannel = async (
   _memberCtx: OrganizationMemberContext,
@@ -69,16 +67,13 @@ export const createLtiContextChannel = async (
 const setUpRoles: readonly string[] = [lisContextRoles.instructor, lisContextRoles.administrator];
 
 /**
- * The role a launch or an import gives in a channel of `channelType`, or null for none: the launch is refused with a
- * page, and the import leaves the person out. An answer that is no role of that type gives its least privileged role.
- * Re-applied at every launch: a role in a channel below the organization follows the launch up and down. The
- * organization membership takes the organization's least role, whatever this answers: an LTI administrator never
- * becomes an app admin. Whoever this gives a role that may
- * update a channel of that type, as the permission engine judges the role alone, sets the context up: their launch
- * creates its channel and starts its member import. The template's answer, by case:
- * - Instructor or Administrator of the context: the most privileged role: they set it up;
- * - any other context role: the least privileged role;
- * - institution or system roles alone, or no roles at all: null.
+ * Maps LTI roles to a channel role for `channelType`, or null to reject the launch and skip the person during import.
+ * Unknown roles fall back to the channel's least privileged role; organization membership always uses the least privileged role.
+ * Re-applied on every launch for sub-organization channels. Users whose returned role can update `channelType` set up the context
+ * (creating its channel and starting member import). Default:
+ * - Instructor or Administrator context role: most privileged role (sets up the context)
+ * - Any other context role: least privileged role
+ * - Institution/system roles alone or no roles: null
  */
 export const ltiContextRole = ({ channelType, ltiRoles }: LtiRoleFacts): MembershipModel['role'] | null => {
   if (ltiRoles.some((role) => setUpRoles.includes(role))) return hierarchy.getMostPrivilegedRole(channelType);

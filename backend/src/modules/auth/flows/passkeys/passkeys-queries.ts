@@ -38,7 +38,7 @@ interface FindPasskeyByCredentialIdOpts {
   userId?: string;
 }
 
-/** The passkey a credential id names, public key and counter included: never for a response. */
+/** Returns the passkey for a credential id, including public key and counter: never return in an HTTP response. */
 export const findPasskeyByCredentialId = async (ctx: DbContext, { credentialId, userId }: FindPasskeyByCredentialIdOpts) => {
   const rows = await ctx.var.db
     .select()
@@ -67,7 +67,7 @@ interface UpdatePasskeyCounterOpts {
 
 /**
  * Stores the counter and the moment of use only when the counter advances or stays 0; undefined otherwise.
- * Of two copies of one authenticator answering at once, one fails.
+ * Of two concurrent assertions from a cloned authenticator, one fails.
  */
 export const updatePasskeyCounter = async (ctx: DbContext, { id, counter, userHandle }: UpdatePasskeyCounterOpts) => {
   const counterAdvances = counter > 0 ? lt(passkeysTable.counter, counter) : eq(passkeysTable.counter, 0);

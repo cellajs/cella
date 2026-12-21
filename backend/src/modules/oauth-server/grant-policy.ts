@@ -18,9 +18,9 @@ interface UserGrantRef {
   tenantId: string;
 }
 
-/** Why a person's grant does not hold, or null while it does: the token endpoint and the guards ask at every use. */
+/** Returns why a user grant is invalid, or null if it remains valid. */
 export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef): Promise<UserGrantRefusal | null> {
-  // The users row, not the actors row: an actor outlives its user.
+  // Query `users` directly; an `actors` row outlives a deleted user.
   const [person] = await baseDb
     .select({ membershipId: membershipsTable.id })
     .from(usersTable)
@@ -41,32 +41,29 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef)
         eq(serviceAccountsTable.status, 'active'),
       ),
     )
-    // An LTI tool's registration grants a person nothing: it reaches the app only through a launch.
+    // Exclude LTI tool registrations; they do not issue user grants.
     .where(and(eq(oauthClientsTable.id, clientId), isNull(oauthClientsTable.ltiToolConfig)))
     .limit(1);
   if (app) return app.installationId ? null : 'app_not_installed';
 
-  // An id that is no metadata document URL belonged to a registered app whose row is gone.
+  // Non-HTTPS client ids belonged to a deleted registered app.
   if (!/^https:\/\//i.test(clientId)) return 'app_not_installed';
   return (await allowsUnregisteredClients(tenantId)) ? null : 'unregistered_clients_not_allowed';
 }
 
-/** Why a grant in use does not hold: the grant policy's answer, or its connection's end. */
+/** Reason an active grant is rejected, including an inactive SSO connection. */
 export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
 
 /**
- * `grantRefusal` for a grant in use, which also ends once its connection is disabled or deleted.
- * @param connectionId - The connection stamped on the grant; null for a sign-in through none.
+ * Checks whether an active grant remains valid, rejecting if its SSO connection is inactive.
+ * @param connectionId - SSO connection recorded on the grant, or null if not signed in via SSO.
  */
 export async function usedGrantRefusal(grant: UserGrantRef, connectionId: string | null): Promise<UsedGrantRefusal | null> {
   if (connectionId && !(await isActiveConnection({ var: { db: baseDb } }, { id: connectionId }))) return 'connection_inactive';
   return grantRefusal(grant);
 }
 
-/**
- * Reads the stored restriction whatever the tenant's status: `tenantGuard` refuses a suspended tenant at use.
- * A grant deleted for a suspension would never come back.
- */
+/** Reads `allowUnregisteredClients` regardless of tenant status; `tenantGuard` rejects suspended tenants without revoking grants. */
 async function allowsUnregisteredClients(tenantId: string): Promise<boolean> {
   const tenant = await loadTenant(tenantId);
   return !!tenant && tenant.restrictions.allowUnregisteredClients;

@@ -12,13 +12,13 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { type EntityModel, getEntityTable } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** A product row as a server-driven write answers it: its writers as references. */
+/** Product response returned by server-driven writes with hydrated actor refs. */
 export type ProductResponse = WithActorRefs<Omit<EntityModel<ProductEntityType>, UnservedColumnsOf<UpdatableTable>>>;
 
-/** The destination's home id, under the key a create item uses (`homeFieldsSchema`), and the move's `stx`. */
+/** Move payload containing destination home id fields (`homeFieldsSchema`) and `stx`. */
 type MoveInput = { stx: StxBase } & Record<string, unknown>;
 
-/** App values a move writes beside the ancestor columns; on a shared name the ancestor column wins. */
+/** Optional callback producing extra column updates; resolved ancestor columns take precedence on conflict. */
 type MoveValues = (
   txCtx: OrgContext,
   row: EntityModel<ProductEntityType>,
@@ -26,12 +26,8 @@ type MoveValues = (
 ) => Promise<Record<string, unknown>>;
 
 /**
- * Moves a product row the caller may update and may create at the home `input` names.
- * A move writes all its columns under one server timestamp: a replayed move applies whole.
- * @returns The row as the move left it, or as stored when it names the home the row has.
- * @throws AppError 404 for a row or a destination the caller cannot read.
- * @throws AppError 403 for a row the caller may not update or may not create at the destination.
- * @throws AppError 400 for a destination `validateHomeIds` refuses.
+ * Moves a product row to the home channel specified in `input`, checking update permission on the row and create permission at the destination.
+ * @throws AppError 400 (invalid home ids), 403 (update or create denied), or 404 (row or destination unreadable).
  * @public
  */
 export async function moveProductOp(

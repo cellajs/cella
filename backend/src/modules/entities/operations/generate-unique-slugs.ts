@@ -6,7 +6,7 @@ import type { SlugLookup } from '#/modules/entities/entities-queries';
 import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { slugFromName } from '#/utils/slug';
 
-/** The shortest slug `validSlugSchema` accepts. */
+// Minimum slug length accepted by `validSlugSchema`.
 const minSlugLength = 2;
 
 const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLookup, taken: Set<string>): Promise<string> => {
@@ -23,10 +23,10 @@ const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLook
 };
 
 /**
- * Slugifies each name, with a random suffix when the slug is too short, stored or given out earlier in this call.
- * A slug another request takes between this check and the insert still fails on the unique index.
- * @param lookup - The channel type and its tenant, or `user`, whose rows the slugs must be free among.
- * @returns One slug per name, in the same order, each passing `validSlugSchema`.
+ * Generates unique valid slugs for `names`, appending a random suffix when too short or already taken.
+ * Concurrent requests may still race on the unique index at insert time.
+ * @param lookup - Scope for uniqueness (channel type + tenant, or `user`).
+ * @returns Slugs aligned with `names`.
  */
 export const generateUniqueSlugs = async (ctx: DbContext, names: string[], lookup: SlugLookup): Promise<string[]> => {
   const taken = new Set<string>();

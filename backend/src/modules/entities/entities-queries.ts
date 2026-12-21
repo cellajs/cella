@@ -36,7 +36,7 @@ import { getEntityTable } from '#/tables';
 
 const hasSlug = (table: ResolvableTable): table is TableWithIdAndSlug => 'slug' in table;
 
-/** The counter rows of the given channel keys; a key without a row is left out. */
+/** Fetches `channel_counters` rows for the given keys; missing keys are omitted. */
 export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys: string[] }) =>
   ctx.var.db
     .select({ channelKey: channelCountersTable.channelKey, counts: channelCountersTable.counts })
@@ -77,8 +77,8 @@ const channelCountsSelect = (entityType: ChannelEntityType) => {
 };
 
 /**
- * Each channel's counts as the caller may read them; zeros while CDC has written none.
- * @returns The counts by channel id.
+ * Fetches each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
+ * @returns Readable counts keyed by channel id.
  */
 export const readChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
   const rows = channels.length
@@ -99,7 +99,7 @@ export const readChannelCounts = async (ctx: DbContext & AccessContext, channelT
   );
 };
 
-/** How many users viewed a product; 0 before the first view. */
+/** Returns the unique viewer count for a product (0 if unviewed). */
 export const findProductViewCount = async (ctx: DbContext, { productId }: { productId: string }) => {
   const query = ctx.var.db
     .select({ viewCount: productCountersTable.viewCount })
@@ -113,7 +113,7 @@ export const findProductViewCount = async (ctx: DbContext, { productId }: { prod
 /** Pair with {@link productViewCountJoin}. */
 export const productViewCountSelect = () => sql<number>`coalesce(${productCountersTable.viewCount}, 0)`.as('view_count');
 
-/** The join condition of `product_counters` on a product id column. */
+/** Join condition linking `product_counters` to a product id column. */
 export const productViewCountJoin = (productIdColumn: AnyColumn) => eq(productCountersTable.productId, productIdColumn);
 
 interface GetOrganizationPublishedCountOpts {
@@ -121,7 +121,7 @@ interface GetOrganizationPublishedCountOpts {
   entityType: EntityType;
 }
 
-/** The organization's existing `entityType` rows as its counter row counts them; drafts never count. */
+// Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
 const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
   const [row] = await ctx.var.db
     .select({ count: sql<number>`${sql.raw(jsonbIntRaw('"channel_counters"."counts"', `e:c:${entityType}`))}` })
@@ -131,16 +131,13 @@ const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, e
 };
 
 interface ProductListTotalOpts {
-  /** The list filters nothing beyond the read grants: no search, channel or field filter. */
+  /** True when no search, channel, or field filters are applied beyond read grants. */
   unfiltered: boolean;
-  /** The list's `count()` query, run only for an exact total. */
+  /** Exact `COUNT` query, executed only when the counter cannot be used. */
   countQuery: PromiseLike<{ total: number }[]>;
 }
 
-/**
- * A product list's total: the organization's counter for an unfiltered list whose caller reads every `entityType` row
- * of the organization, an exact `COUNT` otherwise.
- */
+/** Uses the organization counter for unfiltered full-org product reads, or an exact `COUNT` otherwise. */
 export const productListTotal = (
   ctx: OrgContext,
   entityType: ProductEntityType,
@@ -153,10 +150,7 @@ export const productListTotal = (
   return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
 };
 
-/**
- * Counts the tenant's existing `entityType` rows, drafts included, on the table: a counter row would wait for CDC.
- * A product table sits under RLS: its count runs in a tenant transaction, the caller's when it holds one.
- */
+/** Counts existing `entityType` rows (including drafts) directly on the table; runs in `tenantRead` for RLS-protected products. */
 export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) => {
   const table: AnyPgTable & { tenantId: PgColumn } = getEntityTable(entityType);
   const countRows = async (readCtx: DbContext) => {
@@ -170,10 +164,7 @@ export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: {
   return isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
 };
 
-/**
- * The sync books' generation, which CDC moves on at each rebuild; a client that holds another generation refetches.
- * @returns 1 on a database whose books were never rebuilt.
- */
+/** Returns the current sync counter generation, incremented on each CDC rebuild (defaults to 1). */
 export const findSyncGeneration = async (ctx: DbContext): Promise<number> => {
   const [state] = await ctx.var.db.select({ generation: syncStateTable.generation }).from(syncStateTable).limit(1);
   return state?.generation ?? 1;
@@ -182,24 +173,23 @@ export const findSyncGeneration = async (ctx: DbContext): Promise<number> => {
 interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   entityType: T;
   identifier: string;
-  /** The tenant the row must belong to: the guard's, or the tenant of the row that named the id. */
+  /** Required tenant id for the lookup. */
   tenantId: string;
   bySlug?: boolean;
-  /** Locks the row for the caller's read-write transaction; a product's lock never blocks inserts referencing it. */
+  /** Locks the row in the active transaction (`FOR NO KEY UPDATE` for products, `FOR UPDATE` for channels). */
   forUpdate?: boolean;
 }
 
 const lookupWhere = (table: AnyPgTable & { tenantId: PgColumn }, tenantId: string, identity: SQL) => {
-  // An empty tenant id is a caller's bug and must never read every tenant.
+  // Guard against an empty tenant id matching across tenants.
   if (!tenantId) throw new Error('Entity lookup refused: no tenant');
   return and(eq(table.tenantId, tenantId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
 };
 
 /**
- * A row inside `tenantId`, with no permission check: handlers read via `getValidChannel` or `getValidProduct`.
- * The row holds served columns only: a response may spread it.
- * @returns undefined for a missing or soft-deleted row and for a row of another tenant.
- * @throws An empty `tenantId`.
+ * Fetches a single entity row within `tenantId` (served columns only, no permission check).
+ * @returns The row, or undefined if missing, soft-deleted, or in another tenant.
+ * @throws Error when `tenantId` is empty.
  */
 export const resolveEntity = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
@@ -219,7 +209,7 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
   return entity as EntityModel<T> | undefined;
 };
 
-/** The rows of `ids` inside `tenantId`, as {@link resolveEntity} reads one; a missing or foreign id is left out. */
+/** Fetches served columns for matching `ids` within `tenantId`; missing or foreign ids are omitted. */
 export const resolveEntities = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
   {
@@ -231,7 +221,7 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
     entityType: T;
     ids: string[];
     tenantId: string;
-    /** Locks the rows in id order: two writes over shared rows wait in turn and never deadlock. */
+    /** Locks rows in id order to prevent deadlocks across concurrent writes. */
     forUpdate?: boolean;
   },
 ): Promise<EntityModel<T>[]> => {
@@ -247,12 +237,12 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
   return entities as EntityModel<T>[];
 };
 
-/** The rows a slug must be free among: a channel's tenant, or every user, since a user spans tenants. */
+/** Scope for slug uniqueness: within a tenant for channels, or global for users. */
 export type SlugLookup = { entityType: ChannelEntityType; tenantId: string } | { entityType: 'user' };
 
 /**
- * Whether an existing row of the lookup holds `slug`.
- * @throws An empty `tenantId`.
+ * Returns true if an existing row in the lookup scope already uses `slug`.
+ * @throws Error when `tenantId` is empty.
  */
 export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) => {
   const table: TableWithIdAndSlug = getEntityTable(lookup.entityType);
@@ -266,15 +256,15 @@ export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup 
 interface FindRangeIdsOpts {
   entityType: ProductEntityType;
   afterSeq: number;
-  /** The rows the caller may read, in the organization it names (`listedProductsWhere`). */
+  /** Caller's read permission predicate (`listedProductsWhere`). */
   readWhere: SQL;
-  /** The most rows read, in no order. */
+  /** Maximum number of rows to return (unordered). */
   limit: number;
 }
 
 /**
- * Rows sequenced after `afterSeq`; a tombstone shows only in a transaction that includes deleted rows.
- * @returns Existing and tombstone ids, and the highest seq among them, null when none.
+ * Fetches ids of rows sequenced after `afterSeq`; tombstones appear only when the transaction includes deleted rows.
+ * @returns Updated ids, deleted ids, and the highest `seq` seen (null when empty).
  */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
@@ -302,11 +292,10 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
 
 interface FindNamedFileKeysOpts {
   tenantId: string;
-  /** Storage keys to look for among the files' variants. */
   keys: string[];
 }
 
-/** The keys among `keys` that a product row of the tenant names, a tombstone only in an `includeDeleted` transaction. */
+/** Returns the subset of `keys` still referenced by file tables in `tenantId` (tombstones only in `includeDeleted` transactions). */
 export const findNamedFileKeys = async (ctx: DbContext, { tenantId, keys }: FindNamedFileKeysOpts): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
   const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE tenant_id = ${tenantId}`);
@@ -318,16 +307,12 @@ export const findNamedFileKeys = async (ctx: DbContext, { tenantId, keys }: Find
 };
 
 interface FindNamedImageKeysOpts {
-  /** Storage keys to look for among the image URLs. */
   keys: string[];
-  /** Whose rows can still name a key: the user's own row, the organization's and its channels' rows, or any row. */
+  /** Scope of rows checked for image references: one user, one organization and its channels, or all rows. */
   holder: { userId: string } | { organizationId: string } | 'any';
 }
 
-/**
- * The keys among `keys` that an image column of the holder's rows still names, parsed as `publicKeyOf` does.
- * Only the holder's rows keep an upload stored: an image column takes any URL on the public CDN.
- */
+/** Returns the subset of `keys` still referenced by image columns in `holder`, parsed like `publicKeyOf`. */
 export const findNamedImageKeys = async (ctx: DbContext, { keys, holder }: FindNamedImageKeysOpts): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
   const base = `${appConfig.s3.publicCDNUrl}/`;

@@ -34,11 +34,8 @@ async function countTenantRows(tenantId: string): Promise<string[]> {
 }
 
 /**
- * Removes the tenants deleted over `deletedDays` ago or past `expiresAt`, with everything in them.
- * A member with no proven address and no membership left goes too, an app's fixture account included.
- * A tenant that fails stays due: the next run tries it again.
- * @returns The number of tenants removed.
- * @throws After every tenant ran, when any of them failed: the jobs service records a failed run.
+ * Hard-deletes tenants past `deletedDays` or `expiresAt`, along with orphaned unproven accounts.
+ * @returns Count of removed tenants; throws after all tenants are processed if any failed.
  */
 export async function removeDueTenants(): Promise<number> {
   const due = { deletedBefore: isoDateAgo(new TimeSpan(appConfig.retention.deletedDays, 'd')), now: getIsoDate() };

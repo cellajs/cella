@@ -22,7 +22,7 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
     error: { code: insufficientScopeCode, message: 'insufficient_scope', data: { scope } },
   }) satisfies JsonRpcResponse;
 
-/** The scope step-up challenge (RFC 6750 3.1) names the missing scopes: the client re-authorizes with them and retries. */
+/** Scope step-up challenge (RFC 6750 3.1) listing missing scopes for client re-authorization. */
 const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
   bearerChallenge(
     { type: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
@@ -31,13 +31,13 @@ const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organi
 
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
-/** Refuses a page on another origin (403, against DNS rebinding) and an unimplemented protocol revision (400). */
+/** Rejects cross-origin requests (403, DNS rebinding protection) and unsupported protocol revisions (400). */
 const requireAllowedTransport = (ctx: RequestContext) => {
   const origin = ctx.req.header('origin');
   if (origin !== undefined && origin !== appOrigin) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'invalid_origin' } });
 
   const version = ctx.req.header('mcp-protocol-version');
-  // A problem body: a stateless-revision client takes it for an older server's answer and sends `initialize`.
+  // Problem body lets stateless-revision clients detect an older server and send `initialize`.
   if (version !== undefined && !isProtocolVersion(version)) {
     throw new AppError(400, 'invalid_request', 'info', { meta: { reason: 'unsupported_protocol_version', supported: [...protocolVersions] } });
   }
@@ -59,8 +59,7 @@ app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
   const body: unknown = ctx.req.valid('json');
   const tools = await getMcpTools();
 
-  // A scope error stays per call: one 403 for the batch would make a retrying client run the earlier calls twice.
-  // The 200 still carries the challenge for a client that steps up on the header.
+  // Keep scope errors per call in batches to prevent duplicate retries; the 200 header still carries the challenge.
   if (Array.isArray(body) && body.length > 0) {
     const responses: JsonRpcResponse[] = [];
     const missingScopes: string[] = [];

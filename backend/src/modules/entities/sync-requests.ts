@@ -5,26 +5,24 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { DbOrTx } from '#/db/db';
 import { type SyncCorrection, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 
-/** A request to CDC: `verify` its books against the tables, or `rebuild` them from the tables. */
+/** CDC sync counter command: `verify` counters against tables or `rebuild` them from tables. */
 export type SyncCounterRequest = NonNullable<typeof syncStateTable.$inferSelect.requested>;
 
-/** CDC's answer to a request. */
+/** CDC response to a sync counter command. */
 export interface SyncCounterResult {
-  /** False when CDC stamped nothing within the wait: it is not running, or it reads no stream. */
+  /** False when CDC did not respond within the timeout. */
   answered: boolean;
-  /** Counters a verify found wrong, then rebuilt by CDC; empty for right books and for a rebuild. */
+  /** Counter discrepancies detected and rebuilt during `verify`; empty on clean verify or `rebuild`. */
   differences: SyncCorrection[];
-  /** The generation of the books after the answer. */
+  /** Sync counter generation after the response. */
   generation: number;
 }
 
 const answerPollMs = 500;
 
 /**
- * Asks CDC to verify or rebuild its books; a rebuild request also reaches CDC at its next start.
- * @param db - A connection that may write `sync_state`.
- * @param options - `unlessRequested` leaves a request that already waits as it is.
- * @returns The database's clock right before the write: an `answered_at` after it answers this request.
+ * Requests CDC to verify or rebuild sync counters (`unlessRequested` preserves any pending request).
+ * @returns Database timestamp before the write; a later `answered_at` marks completion.
  */
 export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterRequest, { unlessRequested = false } = {}): Promise<string> => {
   const [{ since }] = (await db.execute<{ since: string }>(sql`SELECT clock_timestamp()::timestamp::text AS since`)).rows;
@@ -39,13 +37,13 @@ export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterReques
   return since;
 };
 
-/** The request that waits for CDC, or null when nothing is asked for. */
+/** Returns the pending CDC sync counter request, or null if none is queued. */
 export const findSyncCounterRequest = async (db: DbOrTx): Promise<SyncCounterRequest | null> => {
   const [state] = await db.select({ requested: syncStateTable.requested }).from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   return state?.requested ?? null;
 };
 
-/** Takes a given-up request out of `sync_state`; a request of the other kind, written since, stays. */
+/** Clears an abandoned request from `sync_state` without overwriting a newer request of the other kind. */
 export const clearSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
   await db
     .update(syncStateTable)
@@ -53,7 +51,7 @@ export const clearSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRe
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/** Clears a request CDC answered and stamps `answered_at`, which ends the asker's wait. */
+/** Marks a CDC request complete by clearing `requested` and stamping `answered_at`. */
 export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
   await db
     .update(syncStateTable)
@@ -61,11 +59,7 @@ export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounte
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/**
- * Waits for CDC's answer; a request unanswered in time is taken back and does not run later.
- * @param db - The connection the request was written on.
- * @param since - What `requestSyncCounters` returned.
- */
+/** Polls `sync_state` until CDC responds after `since` or `waitSeconds` elapses, clearing timed-out requests. */
 export const awaitSyncCounterResult = async (
   db: DbOrTx,
   request: SyncCounterRequest,

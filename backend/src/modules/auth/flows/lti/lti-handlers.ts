@@ -17,7 +17,7 @@ import { readListPage } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
-// A refusal answers a page with its own status: the platform's frame shows the outcome either way.
+// Rejections return an HTML error page with their HTTP status: the platform frame displays the outcome.
 app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
   try {
     await registerLtiPlatformOp(ctx.req.valid('query'));

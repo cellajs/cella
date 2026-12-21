@@ -9,9 +9,8 @@ import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
- * Removes what a person who took over another user's account may have added to keep signing in: every institution
- * identity and every address besides the primary. The user's sessions end with them.
- * @throws What `findRecoveryTarget` throws.
+ * Removes all institution identities and secondary emails for a target user and revokes their sessions.
+ * @throws Same errors as `findRecoveryTarget`.
  */
 export async function removeUserIdentitiesOp(ctx: UserContext, userId: string) {
   const user = await findRecoveryTarget(ctx, userId);

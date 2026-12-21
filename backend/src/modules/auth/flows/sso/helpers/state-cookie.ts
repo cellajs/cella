@@ -8,9 +8,9 @@ import { type RoundTrip, roundTripSchema } from '#/modules/auth/flows/sso/sso-sc
 import { safeEqual } from '#/utils/safe-equal';
 
 /**
- * The state cookie a callback resumes, deleted once its state matches: a state serves one round trip.
- * Call it before judging the federation's answer: from this read on, the refusals of an identity add go back to the account page.
- * @returns null when the cookie is missing, unreadable or holds another round trip's state.
+ * Reads and deletes the matching state cookie: each state serves one round trip.
+ * Call before handling the federation's response: rejections during add-identity redirect to `/account`.
+ * @returns null when the cookie is missing, unreadable, or holds another round trip's state.
  */
 export const readStateCookie = (ctx: Context<Env>, state: string): RoundTrip | null => {
   if (!state) return null;

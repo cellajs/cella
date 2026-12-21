@@ -6,13 +6,13 @@ import type { UserId } from '#/db/utils/ids';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-/** What a challenge is for; a response answers only a challenge of its own purpose. */
+/** Challenge purpose; a response only matches a challenge with the same purpose. */
 const passkeyChallengePurposes = ['registration', 'authentication', 'mfa', 'step-up'] as const;
 export type PasskeyChallengePurpose = (typeof passkeyChallengePurposes)[number];
 
 /**
- * WebAuthn challenges issued and not answered yet, stored as hashes; the nightly retention run drops expired rows.
- * Verifying a response deletes its row, pass or fail: a challenge is answered once, even from a copied cookie.
+ * Pending WebAuthn challenges stored as hashes; the nightly retention run deletes expired rows.
+ * Verifying a response deletes its row, pass or fail, preventing replay even from a copied cookie.
  */
 export const passkeyChallengesTable = snakeCase.table(
   'passkey_challenges',

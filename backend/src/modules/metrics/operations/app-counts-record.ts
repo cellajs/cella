@@ -24,7 +24,7 @@ const countWindowMs = 10 * 60_000;
 const maxEscapedBytes = 3 * 1024 * 1024;
 const maxGzippedBytes = 900 * 1024;
 
-/** Over budget, organization names are cut to this many characters before any organization leaves the list. */
+/** Truncation limit for organization names when over budget before dropping organizations from the list. */
 const cutNameLength = 64;
 
 const gzipText = promisify(gzip);
@@ -41,14 +41,14 @@ const typeKeys = [firstProductType, ...appConfig.channelEntityTypes.filter((type
 /** A counter row's values of the keys, in their order, zeros included. */
 const columnOf = (counts: Record<string, number>, keys: readonly (readonly [string, string])[]) => keys.map(([, key]) => counts[key] ?? 0);
 
-/** One organization: its id, its name, its members by role and its rows by type, each in the order the body names them. */
+/** One organization: id, name, member counts by role, and row counts by type, matching the body header order. */
 type OrganizationCounts = [id: string, name: string, memberCounts: number[], entityCounts: number[]];
 
-/** The app's counts in columns, the record's body a monitor reads: role and type names once. No field names a person. */
+/** Columnar app counts emitted to monitoring: role and type headers once, with no personal identifiers. */
 export interface AppCountsBody {
   /** The public user count, `countPublicUsers`. */
   userCount: number;
-  /** All organizations of counted tenants, also those the list leaves out. */
+  /** All organizations in counted tenants, including those omitted from the list. */
   organizationCount: number;
   roles: string[];
   /** The first product type, the channel types below the organization, the other product types. */
@@ -105,10 +105,7 @@ const cutName = (name: string) => (name.length <= cutNameLength ? name : [...nam
 
 const sizeOf = ([, , members, entities]: OrganizationCounts) => [...members, ...entities].reduce((sum, count) => sum + count, 0);
 
-/**
- * The body as text within its budget. Over it, names are cut to 64 characters first, then the smallest organizations
- * by members plus rows leave the list until the text fits. The totals still count them.
- */
+/** Serializes the body within budget, truncating names to 64 chars then dropping the smallest organizations while keeping totals intact. */
 export async function budgetedText(body: AppCountsBody): Promise<string> {
   let measured = await measure(body);
   if (measured.over <= 1) return measured.text;
@@ -138,10 +135,7 @@ export function requireNoRecentCount() {
   lastCountAt = now;
 }
 
-/**
- * Counts the app and emits the counts as one log record of the event `app.counts`, its body the JSON text within its
- * budget. The logger's processor exports the record alone, at once.
- */
+/** Counts the app and emits one `app.counts` log record within budget; the processor exports it immediately. */
 export async function sendAppCounts(logger: Logger) {
   const text = await budgetedText(await countApp());
   logger.emit({ eventName: 'app.counts', body: text, severityNumber: SeverityNumber.INFO, severityText: 'info' });

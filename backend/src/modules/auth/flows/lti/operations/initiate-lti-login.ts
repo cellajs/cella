@@ -11,7 +11,7 @@ import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
 import { log } from '#/utils/logger';
 
-/** Connections and tokens sit outside RLS, and a login runs before any transaction names a tenant. */
+/** Connections and tokens sit outside RLS, and login runs before any transaction sets a tenant. */
 const dbCtx = { var: { db: baseDb } };
 
 /**

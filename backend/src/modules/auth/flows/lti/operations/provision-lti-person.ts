@@ -63,7 +63,7 @@ interface ProvisionLtiPersonOpts extends LtiPersonOpts {
 }
 
 /**
- * Finds or creates the account of a person a platform names, by their `lti` identity.
+ * Finds or creates the account for an LTI person by their `lti` identity.
  * @returns The account and its seat; undefined when the person needs a seat and none is left, with nothing written.
  */
 export const provisionLtiPerson = async (
@@ -88,7 +88,7 @@ export const signInKnownLtiMember = async (ctx: DbContext, { signedInAt, ...opts
   return identity.userId;
 };
 
-/** An answer of `ltiContextRole` that is no role of `channelType` falls back to that type's least privileged role. */
+/** Maps LTI roles via `ltiContextRole`; an unknown role falls back to `channelType`'s least privileged role. */
 export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFacts, 'channelType'>): MembershipModel['role'] | null => {
   const role = ltiContextRole({ ...facts, channelType });
   if (role === null) return null;

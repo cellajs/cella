@@ -9,8 +9,8 @@ import { findGrantsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
 
 /**
- * Ends every session of another user and every app consent they gave: a stolen session may have given one.
- * @throws What `findRecoveryTarget` throws.
+ * Revokes all sessions and OAuth app grants for a target user.
+ * @throws Same errors as `findRecoveryTarget`.
  */
 export async function revokeUserSessionsOp(ctx: UserContext, userId: string) {
   const user = await findRecoveryTarget(ctx, userId);

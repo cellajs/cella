@@ -22,7 +22,6 @@ import { getIp } from '#/utils/get-ip';
 const app = new OpenAPIHono<Env>();
 
 app.openapi(authGeneralRoutes.getSignInOffer, async (ctx) => {
-  // Check emailEnum rate limit status without consuming points
   const limitStatus = checkRateLimitStatus(emailEnumLimiter, keyPartOf('ip', getIp(ctx) ?? ''));
   const [{ isLimited, retryAfter }, federations] = await Promise.all([limitStatus, listSignInFederations()]);
 
@@ -32,20 +31,18 @@ app.openapi(authGeneralRoutes.getSignInOffer, async (ctx) => {
 app.openapi(authGeneralRoutes.checkEmail, async (ctx) => {
   const { email } = ctx.req.valid('json');
 
-  // True only for a browser that signed in to the address before; any other browser gets false, account or not.
   const recognized = await isRecognizedBrowser(ctx, email);
 
   return ctx.json({ recognized }, 200);
 });
 
 app.openapi(authGeneralRoutes.getMfaChallenge, async (ctx) => {
-  // Reads only: the MFA challenge stays open for its second factor.
   const { email } = await readCookieToken(ctx, 'mfa-challenge');
   return ctx.json({ email }, 200, { 'Cache-Control': 'no-store' });
 });
 
 app.openapi(authGeneralRoutes.openLinkToken, (ctx) => {
-  // The URL carries a single-use secret in its path, which `no-referrer` keeps out of a Referer.
+  // Prevent leaking the path token via the Referer header.
   ctx.header('Referrer-Policy', 'no-referrer');
   const { token, kind } = ctx.req.valid('param');
   return openLinkToken(ctx, kind, token);
@@ -60,7 +57,7 @@ app.openapi(authGeneralRoutes.getRedeemedLink, async (ctx) => {
   const { kind, id: tokenId } = ctx.req.valid('param');
 
   const token = await readCookieToken(ctx, kind);
-  // The browser holds a token of this kind, not the one the URL names: the same answer as holding none.
+  // Return 401 not_found when the cookie token id differs from the path param.
   if (token.id !== tokenId) throw new AppError(401, `${kind}_not_found`, 'warn');
 
   return ctx.json(await getRedeemedLinkOp(ctx, token), 200, { 'Cache-Control': 'no-store' });
@@ -69,7 +66,7 @@ app.openapi(authGeneralRoutes.getRedeemedLink, async (ctx) => {
 app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
   const token = await readCookieToken(ctx, 'invitation');
 
-  // Accepting deletes the invitation's tokens; spending the cookie token also clears this browser's cookie.
+  // Clear the browser's invitation cookie after acceptance deletes the DB tokens.
   const entity = await acceptInvitationTokenOp(ctx, token);
   await spendCookieToken(ctx, 'invitation');
 
@@ -79,7 +76,6 @@ app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
 app.openapi(authGeneralRoutes.confirmInvitationAddress, async (ctx) => {
   const token = await readCookieToken(ctx, 'invitation');
 
-  // The new link replaces this browser's token: afterwards the browser's cookie names no token.
   await confirmInvitationAddressOp(ctx, token);
 
   return ctx.body(null, 204);
@@ -88,7 +84,7 @@ app.openapi(authGeneralRoutes.confirmInvitationAddress, async (ctx) => {
 app.openapi(authGeneralRoutes.resendInvitationWithToken, async (ctx) => {
   const { tokenId } = ctx.req.valid('json');
 
-  // One answer whether the id names a pending invitation or not, so the route tells nobody which invitations exist.
+  // Always return 204 to avoid disclosing whether an invitation id exists.
   await resendInvitationByTokenOp(ctx, tokenId);
 
   return ctx.body(null, 204);

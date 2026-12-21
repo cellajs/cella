@@ -5,10 +5,7 @@ import { isRecord } from 'shared/utils/as-record';
 
 // Database-free: the relay shares this file through `#/`.
 
-/**
- * The `pg_notify` name for appends and retirements: a wake-up for relays that never carries content.
- * A write notifies inside its transaction; an HTTP push and a relay's own appends notify after they commit.
- */
+/** `pg_notify` channel for append and retirement wake-ups (no payload content); HTTP pushes and relay appends notify after commit. */
 export const yjsLogChannel = 'yjs_log';
 
 /** Keeps a notice with the longest keys and ids below the 8,000-byte `pg_notify` payload limit. */
@@ -17,13 +14,10 @@ export const yjsLogNoticeMaxIds = 200;
 /** The largest update the log takes: the relay socket's cap on one frame. */
 export const yjsMaxUpdateBytes = 2 * 1024 * 1024;
 
-/**
- * The most a document may hold after an append, base and log together: every handshake, compaction and outside write
- * merges all of it.
- */
+/** Maximum combined base + log bytes per document; every handshake, compaction, and outside write merges the full state. */
 export const yjsMaxDocumentBytes = 8 * 1024 * 1024;
 
-/** Outside writes one materialize request may name: the route refuses more with 400, which no retry overcomes. */
+/** Maximum outside write ids per materialize request; exceeding this returns 400. */
 export const yjsMaxOutsideWriteIds = 10_000;
 
 /** Base64url-encoded, a third larger, a chunk stays under the API's 1 MB JSON body limit. */
@@ -45,10 +39,7 @@ export interface YjsDocumentRead {
   rows: LogRow[];
 }
 
-/**
- * Rows appended to a document's log (at least one) or the document's retirement, by keys only.
- * A relay acts on a notice holding any row it has not relayed: rows of one batch can commit out of id order.
- */
+/** Append or retirement notice carrying keys only; relays act on any un-relayed row because batch rows can commit out of id order. */
 export type LogNotice = YjsDocKey & ({ logIds: number[] } | { retired: true });
 
 /** Encodes a notice with short keys to stay far below the 8,000-byte `pg_notify` payload limit. */

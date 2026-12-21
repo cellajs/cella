@@ -43,14 +43,14 @@ export const ltiPlatformConfigurationSchema = z.object({
     product_family_code: z.string().max(maxLength.field),
     version: z.string().max(maxLength.field),
     messages_supported: z.array(z.object({ type: z.string().max(maxLength.field) })).max(100),
-    // The domain goes into a page's `frame-ancestors`: a value that is no bare host is refused.
+    // The domain goes into a page's `frame-ancestors`: anything other than a bare host is rejected.
     [canvasMembers.accountDomain]: validDomainSchema.optional(),
   }),
 });
 
 export type LtiPlatformConfiguration = z.infer<typeof ltiPlatformConfigurationSchema>;
 
-/** The platform's answer to a registration: the client id it gave the app. */
+/** The platform's registration response: the client id assigned to the app. */
 export const ltiRegistrationResponseSchema = z.object({ client_id: z.string().min(1).max(maxLength.field) });
 
 /** An opaque value a platform hands over, such as a login or message hint; Canvas's message hint is a signed token. */
@@ -62,7 +62,7 @@ const idTokenSchema = z
   .max(32 * 1024)
   .optional();
 
-/** A login initiation (Security Framework 1.1, 5.1.1.1); the login, not this schema, refuses a missing member. */
+/** Login initiation params (Security Framework 1.1, 5.1.1.1); the login handler rejects missing fields. */
 export const ltiLoginParamsSchema = z.object({
   iss: z.string().max(maxLength.field).optional().describe("The platform's issuer"),
   login_hint: platformValueSchema.describe("The platform's hint of who launches, echoed in the authentication request"),

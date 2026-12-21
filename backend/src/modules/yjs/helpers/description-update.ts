@@ -11,10 +11,7 @@ const createServerEditor = () => BlockNoteEditor.create({ schema: serverBlockNot
 
 let serverEditor: ReturnType<typeof createServerEditor> | undefined;
 
-/**
- * One editor for every conversion, built on first use: schema construction is expensive and conversions are stateless.
- * A conversion never renders: BlockNote core runs here with no DOM and no jsdom.
- */
+/** Lazily constructed stateless BlockNote editor used for headless conversions (no DOM or jsdom). */
 const editor = () => {
   serverEditor ??= createServerEditor();
   return serverEditor;

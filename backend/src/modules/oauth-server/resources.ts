@@ -6,10 +6,7 @@ import { escapeRegExp } from 'shared/utils/escape-regexp';
 
 export type { ResourceRef };
 
-/**
- * The tenant-qualified RFC 8707 resource identifier of `ref`: a token never crosses tenants.
- * Ids are percent-encoded: a guard builds its challenge header from path ids before anything checks them.
- */
+/** Builds the tenant-scoped RFC 8707 resource URI for `ref`, percent-encoding path ids. */
 export function resourceUri(ref: ResourceRef): string {
   const tenantId = encodeURIComponent(ref.tenantId);
   return ref.type === 'mcp'
@@ -23,7 +20,7 @@ const withLowercaseOrigin = (uri: string) => uri.replace(/^[^:/?#]+:\/\/[^/?#]*/
 const mcpResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.mcpUrl))}/tenants/([^/]+)/organizations/([^/]+)/mcp$`);
 const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.apiUrl))}/tenants/([^/]+)$`);
 
-/** Null for a URI outside this deployment's resources; the tenant id is lowercased to match `routeTarget`. */
+/** Parses an API or MCP resource URI with lowercased `tenantId`, or returns null if unrecognized. */
 export function parseResource(uri: string): ResourceRef | null {
   const canonical = withLowercaseOrigin(uri);
   const mcp = mcpResource.exec(canonical);
@@ -33,13 +30,13 @@ export function parseResource(uri: string): ResourceRef | null {
   return null;
 }
 
-/** Every offered read scope, which an MCP client asks for first: its first consent grants no write. */
+/** Read-only scopes offered initially to MCP clients before write step-up. */
 const readScopes = accessScopes.offered.filter((scope) => scope.endsWith(':read'));
 
-/** The read scopes, space-separated, as the MCP endpoint's 401 challenge names them. */
+/** Space-separated read scopes advertised in MCP 401 challenges. */
 export const mcpInitialScope = readScopes.join(' ');
 
-/** RFC 9728: where a protected resource publishes its metadata; the `WWW-Authenticate` challenge points here. */
+/** Returns the RFC 9728 protected resource metadata URL for `ref`. */
 export function resourceMetadataUrl(ref: ResourceRef): string {
   return `${resourceUri(ref)}/.well-known/oauth-protected-resource`;
 }
@@ -47,8 +44,8 @@ export function resourceMetadataUrl(ref: ResourceRef): string {
 type ChallengeRefusal = { error: 'invalid_token'; description: string } | { error: 'insufficient_scope'; scope: string };
 
 /**
- * The `WWW-Authenticate` value of every machine-facing refusal (RFC 6750 §3, RFC 9728 §5.1).
- * @param ref - The addressed resource; null on a route outside every tenant, which leaves out `resource_metadata`.
+ * Builds a `WWW-Authenticate` Bearer challenge header (RFC 6750 §3, RFC 9728 §5.1).
+ * @param ref - Target resource, or null outside tenant routes (omits `resource_metadata`).
  */
 export function bearerChallenge(ref: ResourceRef | null, refusal?: ChallengeRefusal): string {
   const initialScope = ref?.type === 'mcp' ? mcpInitialScope : '';
@@ -68,7 +65,7 @@ export function protectedResourceMetadata(ref: ResourceRef) {
     resource: resourceUri(ref),
     resource_name: `${appConfig.name} ${ref.type === 'mcp' ? 'MCP' : 'API'}`,
     authorization_servers: [appConfig.oauthUrl],
-    // An MCP client asks for these when no challenge names a scope, and steps up from there.
+    // Advertise read scopes initially for MCP clients; write scopes require step-up.
     scopes_supported: ref.type === 'mcp' ? readScopes : [...accessScopes.offered],
     bearer_methods_supported: ['header'],
     resource_documentation: `${appConfig.frontendUrl}/docs`,

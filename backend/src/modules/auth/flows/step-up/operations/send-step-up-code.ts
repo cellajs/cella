@@ -10,7 +10,7 @@ import { log } from '#/utils/logger';
 import { stepUpEmail } from '../../../../../../emails';
 
 /**
- * Emails a code that steps up this session only, within ten minutes; the email names the browser that asked.
+ * Emails a code that steps up this session only within ten minutes; the email identifies the requesting browser.
  * @throws AppError 400 `invalid_request` when the user may not step up by email, 409 `resource_already_exists` with no
  *   email when a concurrent request issued the session's code first.
  */

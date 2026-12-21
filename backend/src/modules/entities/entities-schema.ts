@@ -8,7 +8,7 @@ export const checkSlugBodySchema = z.object({ slug: validSlugSchema, entityType:
 
 const channelTypesBelowOrganization = appConfig.channelEntityTypes.filter((channelType) => channelType !== 'organization');
 
-/** The channel an archive or unarchive acts on: never the organization, whose tenant archives. */
+/** Target channel for archive/unarchive (organizations are archived via their tenant). */
 export const channelArchiveBodySchema = z.object({
   channelType: z.enum(channelTypesBelowOrganization),
   channelId: validIdSchema,

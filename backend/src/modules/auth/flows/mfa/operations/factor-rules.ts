@@ -22,7 +22,7 @@ export const mfaFactorRules = {
     });
   },
 
-  /** Refuses turning MFA on unless both methods are enabled for the app and enrolled by the user. */
+  /** Rejects enabling MFA unless both methods are enabled for the app and enrolled by the user. */
   async requireCanEnable(ctx: DbContext, userId: string) {
     const missing = (['passkey', 'totp'] as const).find((method) => !isAuthMethodEnabled(method));
     if (missing) throw new AppError(400, 'forbidden_auth_method', 'warn', { meta: { authMethod: missing } });
@@ -32,7 +32,7 @@ export const mfaFactorRules = {
   },
 
   /**
-   * Deletes a factor through `remove` in a `locked` transaction; a refusal rolls the delete back.
+   * Deletes a factor through `remove` in a `locked` transaction; a rejection rolls the delete back.
    * @throws AppError 400 `mfa_factor_in_use` when MFA is on and the user now lacks a passkey or an authenticator app.
    */
   removeFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {

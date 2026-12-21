@@ -26,11 +26,11 @@ const roundTripLifetime = new TimeSpan(15, 'm');
 export type SsoTarget = { connectionId: string } | { federation: string };
 
 /**
- * Starts an SSO round trip: stores its state, verifier, nonce and connection in the state cookie and redirects to the
- * federation. The cookie never names a user, and each start replaces it: repeated starts cannot grow the request headers.
+ * Starts an SSO round trip: stores state, verifier, nonce, and connection in the state cookie and redirects to the
+ * federation. The cookie contains no user id and is overwritten on each start to keep request headers bounded.
  * @throws AppError 404 `not_found` for an unknown connection or federation, 403 `sso_not_active` for a connection
  *   that does not serve (`connectionServes`), 401 `sso-add-identity_not_found` for an identity add whose token this browser's
- *   session does not hold, and `getFederation`'s refusal.
+ *   session does not hold, and errors thrown by `getFederation`.
  */
 export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
   const { kind, redirectPath } = ctx.req.valid('query');
@@ -44,7 +44,7 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
     if (connection?.kind !== 'sso' || !isFederationKey(connection.federation)) {
       throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
     }
-    // Refused here, before the redirect: the federation's own refusal pages never return to the app.
+    // Rejected here before redirecting: the federation's error pages never return to the app.
     if (!(await connectionServes(connection))) throw new AppError(403, 'sso_not_active', 'warn', { meta: { connectionId: connection.id } });
 
     federation = getFederation(connection.federation);
@@ -61,7 +61,7 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
   const url = await createFederationAuthorizationUrl(federation, { state, codeVerifier, nonce, loginHint });
 
   if (kind === 'add-identity') {
-    // An identity add starts from the account page, which explains its refusals.
+    // An identity add starts from the account page, which displays its rejections.
     ctx.set('errorPagePath', '/account');
     const [addIdentityToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-add-identity'), resolveSession(ctx)]);
     const ofOtherSession = addIdentityToken.userId !== user.id || addIdentityToken.sessionId !== session.id;

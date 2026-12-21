@@ -18,7 +18,7 @@ export function getYjsMaterializer(entityType: ProductEntityType): YjsMaterializ
   return getProductModule(entityType)?.yjsMaterializer;
 }
 
-/** Warns when Yjs is on but no module declares a materializer: every materialize call would be refused. */
+/** Warns when Yjs is enabled with no registered materializer, which would reject all materialize calls. */
 export function warnWhenNoYjsMaterializer(): void {
   if (appConfig.services.yjs.enabled && !appConfig.productEntityTypes.some(getYjsMaterializer)) {
     console.warn(

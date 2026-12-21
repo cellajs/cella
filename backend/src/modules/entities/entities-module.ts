@@ -15,14 +15,14 @@ defineBackendModule({
     relations), or actor-like. These routes check whether a slug is free and serve the stream and its catchup,
     which tell a signed-in client about changes to the entities it may read and send it signals about the rest.`,
   jobs: [
-    // Hourly, at the three-quarter offset clear of the digest's run.
+    // Runs hourly at :45 to stay clear of the digest job.
     { name: 'deleted-storage-cleanup', cron: '45 * * * *', run: () => clearDeletedStorage() },
-    // A database's first retention run may remove a large backlog.
+    // Extended expiry for initial retention runs with large backlogs.
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],
   queues: [unusedUploadsQueue],
   routes: [{ path: '/', app: entityHandlers }],
-  // Sent to a channel's readers when its row is updated (an archive too) or deleted, except an organization's delete.
+  // Sent to channel readers on update (including archive) or non-organization channel delete.
   signals: [
     { type: 'channel.deleted', audiences: ['readers'] },
     { type: 'channel.updated', audiences: ['readers'] },

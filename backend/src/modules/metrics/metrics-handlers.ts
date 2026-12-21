@@ -17,7 +17,7 @@ app.openapi(metricRoutes.sendAppCounts, async (ctx) => {
   const logger = appCountsLogger();
   if (!logger) throw new AppError(409, 'telemetry_export_off', 'info');
   requireNoRecentCount();
-  // Unawaited: the answer never waits on the count.
+  // Unawaited: the response never waits on the count.
   sendAppCounts(logger).catch((error) => log.error('App counts: the count was not sent', { error }));
   return ctx.body(null, 202);
 });

@@ -4,22 +4,18 @@ import { bigint, boolean, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg
 import { tenantIdLength } from '#/db/utils/constraints';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 
-/**
- * What a deleted entity row held outside its table, recorded by the entity tables' delete trigger on any delete,
- * and the files a replace took from a row that stays, recorded by a file table's update trigger.
- * Outside RLS and outside the CDC publication.
- */
+/** Queue of external storage references recorded by entity delete/update triggers, outside RLS and CDC. */
 export const deletedStorageTable = snakeCase.table('deleted_storage', {
   id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   entityType: varchar({ length: 50 }).notNull(),
   entityId: uuid().notNull(),
-  /** Null for a user, which belongs to no tenant. */
+  /** Null for user rows, which have no tenant. */
   tenantId: varchar({ length: tenantIdLength }),
-  /** The row's own id for an organization, null for a user. */
+  /** Organization's own id for organization rows; null for users. */
   organizationId: uuid(),
-  /** The row's storage columns (`storage-columns.ts`) as it held them. */
+  /** Snapshot of the row's storage columns (`storage-columns.ts`). */
   storage: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-  /** True for the files of a row that stays: the cleanup deletes them and leaves the row's document. */
+  /** True when files were replaced on an existing row; cleanup skips retiring its Yjs document. */
   replaced: boolean().notNull().default(false),
   createdAt: timestampColumns.createdAt,
 });

@@ -14,7 +14,7 @@ import { countUserIdentities, insertIdentity } from '#/modules/user/identities-q
 import { findUserById, isProvenAccount, updateUser } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
-/** A person as a platform names them: their `sub` and what the platform released of them. */
+/** Person identity and profile fields released by an LTI platform. */
 export interface LtiPerson {
   sub: string;
   name?: string;

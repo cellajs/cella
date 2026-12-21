@@ -45,7 +45,7 @@ export const readMfaChallenge = async (ctx: RequestContext): Promise<{ user: Use
 export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; assertion: WebAuthnAssertion };
 
 /**
- * Signs the challenge's account in once the offered factor verifies; a factor that fails leaves the challenge open.
+ * Signs the challenge's account in once the offered factor verifies; a failed factor keeps the challenge open.
  * @throws AppError 401 `mfa-challenge_not_found` or `mfa-challenge_expired` without an active challenge.
  * @throws AppError 403 `system_access_forbidden` before the factor is checked, for a system admin outside the IP allow-list.
  * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).

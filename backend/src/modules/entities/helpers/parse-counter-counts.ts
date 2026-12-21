@@ -2,7 +2,7 @@
 
 import { frontierPrefix, signalCounterPrefix } from '#/modules/entities/counter-keys';
 
-/** Reads signal counters by signal type and frontiers by entity type from the `counts` of a `channel_counters` row. */
+/** Extracts durable signal counters and entity frontiers from a `channel_counters.counts` object. */
 export function parseCounterCounts(counts: Record<string, unknown>) {
   const frontiers: Record<string, number> = {};
   const signals: Record<string, number> = {};

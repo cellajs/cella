@@ -28,7 +28,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { log } from '#/utils/logger';
 
-/** The registration runs before any transaction names a tenant, and connections sit outside RLS. */
+/** Registration runs before any transaction sets a tenant, and connections sit outside RLS. */
 const dbCtx = { var: { db: baseDb } };
 
 const invalidConfiguration = (reason: string) => new AppError(400, 'lti_configuration_invalid', 'warn', { meta: { reason } });
@@ -46,8 +46,8 @@ const isUnder = (url: URL, base: URL) => {
 };
 
 /**
- * Refuses a configuration URL the app would not contact, before any request to the platform.
- * @throws AppError 400 `lti_configuration_address_refused` naming the reason.
+ * Rejects a disallowed configuration URL before making any outbound request.
+ * @throws AppError 400 `lti_configuration_address_refused` with the reason in `meta.reason`.
  */
 const vetConfigurationUrl = async (href: string, options: PlatformFetchOpts) => {
   const refused = (reason: unknown) => new AppError(400, 'lti_configuration_address_refused', 'warn', { meta: { reason: String(reason) } });
@@ -72,7 +72,7 @@ const fetchPlatformConfiguration = async (configurationUrl: URL, options: Platfo
 
   const parsed = ltiPlatformConfigurationSchema.safeParse(parseJson(response.text));
   if (!parsed.success) throw invalidConfiguration('members');
-  // A configuration served from elsewhere could name any issuer, and the app would trust launches signed in its name.
+  // A configuration served from elsewhere could claim any issuer, letting it forge launches for that issuer.
   if (!isUnder(configurationUrl, new URL(parsed.data.issuer))) throw invalidConfiguration('issuer');
   if (!supportsLtiTool(parsed.data)) throw new AppError(400, 'lti_platform_unsupported', 'warn', { meta: { issuer: parsed.data.issuer } });
   return parsed.data;
@@ -105,7 +105,7 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 };
 
 /**
- * Refuses a link whose tenant is gone or holds as many LTI connections as its quota allows.
+ * Rejects a link whose tenant is deleted or has reached its LTI connection quota.
  * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
  *   `lti_connection_limit`.
  */
@@ -115,7 +115,7 @@ const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
   await requireLtiConnectionQuota(ctx, tenant);
 };
 
-/** The refusal of a client id already taken, else `err`; another tenant's connection that holds it stays unnamed. */
+/** Returns a 409 error when the client id is already taken, else `err`; hides other tenants' connections. */
 const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }: { tenantId: string; issuer: string; clientId: string }) => {
   if (constraintErrorType(err) !== 'lti_client_id_taken') return err;
   const holder = await findLtiConnectionByClient(dbCtx, { issuer, clientId });

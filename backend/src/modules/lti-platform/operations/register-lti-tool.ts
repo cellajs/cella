@@ -14,10 +14,7 @@ import { log } from '#/utils/logger';
 
 const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata_invalid', 'warn', { meta: { member } });
 
-/**
- * The request's URLs may lie on any host: an admin approves the origins of its launch URLs and key set.
- * @throws AppError 400 `lti_tool_metadata_invalid` naming the first member refused.
- */
+/** Parses and filters an LTI registration payload; throws 400 `lti_tool_metadata_invalid` on the first invalid field. */
 const parseRegistrationRequest = (body: unknown) => {
   const parsed = ltiToolRegistrationRequestSchema.safeParse(body);
   if (!parsed.success) throw metadataInvalid(parsed.error.issues[0]?.path.map(String).join('.') || 'body');
@@ -39,7 +36,7 @@ interface RecordedRegistration {
   requestedScopes: AccessScope[];
 }
 
-/** The recorded registration (Dynamic Registration 3.6.1), with the installation as its LTI deployment. */
+/** Builds the Dynamic Registration 3.6.1 response with the installation id as `deployment_id`. */
 const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRegistration, clientId: string, deploymentId: string) => {
   const { client_uri, tos_uri, policy_uri, ...ltiConfig } = recorded;
   return {
@@ -63,10 +60,8 @@ const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRe
 };
 
 /**
- * Registers an LTI tool by Dynamic Registration in one transaction: a refused request leaves the token unspent.
- * Of two requests presenting the same token, only one registers.
- * @throws AppError 401 `lti-tool-registration_not_found` or `lti-tool-registration_expired`, also when the tenant no
- *   longer holds its organization; 400 `lti_tool_metadata_invalid`.
+ * Registers an LTI tool via Dynamic Registration in one transaction; rejected payloads roll back and leave the registration token unspent.
+ * @throws AppError 400 (`lti_tool_metadata_invalid`) or 401 (missing, expired, or orphaned registration token).
  */
 export async function registerLtiToolOp({ registrationToken, body }: { registrationToken: string; body: unknown }) {
   return baseDb.transaction(async (tx) => {

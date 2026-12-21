@@ -28,15 +28,15 @@ import { safeEqual } from '#/utils/safe-equal';
 const hourSeconds = 60 * 60;
 const daySeconds = 24 * hourSeconds;
 
-/** How long a presented client assertion may still be valid: a leaked assertion stays redeemable once for that long. */
+/** Maximum remaining lifetime allowed on `private_key_jwt` client assertions (5 minutes). */
 const maxAssertionLifetimeSeconds = 5 * 60;
 
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
-/** The API key a token request authenticated with, set by client authentication before the resource lookup reads it. */
+/** Per-request API key authenticated in `compareClientSecret`, read during scope and claim assembly. */
 const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; tenantId: string }>();
 
-/** The scopes a token may carry: never more than its API key or LTI installation holds. */
+/** Returns the maximum scopes grantable to a token for the authenticated client. */
 function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   const kind = clientKindOf(client);
   if (kind === 'lti') return ltiInstallationOf(client)?.granted_scopes ?? [];
@@ -47,10 +47,7 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
 }
 
-/**
- * Checks an LTI tool's token request and maps its service scopes to access scopes.
- * Refuses a resource other than its own tenant's API, and a scope an admin did not grant, unknown ones included.
- */
+/** Validates an LTI tool token request against its tenant API and granted scopes, mapping NRPS scope to `accessScope`. */
 function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: { type: string; tenantId: string }) {
   const installation = ltiInstallationOf(client);
   if (!installation) return;
@@ -65,10 +62,7 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
   if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
 
-/**
- * Claims this server adds to every access token, read by the guard; `amr` follows RFC 8176.
- * `auth_time` is when the proof the consent rested on was made, not the consent time.
- */
+/** Custom JWT claims added to issued access tokens (`amr` follows RFC 8176; `auth_time` is step-up proof time). */
 type IssuedTokenClaims =
   | {
       actor_kind: 'user';
@@ -82,7 +76,7 @@ type IssuedTokenClaims =
   | { actor_kind: 'service_account'; tenant_id: string; key_id: string }
   | { actor_kind: 'installation'; tenant_id: string; installation_id: string };
 
-/** The `amr` values of a grant's stamped sign-in; empty for an unknown method, and an unknown proof adds nothing. */
+/** Computes RFC 8176 `amr` values from recorded grant sign-in metadata. */
 const amrOfStamp = (authMethod: string | null, proof: string | null) => {
   const method = knownAuthMethods.find((known) => known === authMethod);
   const stamp = stepUpProofs.find((known) => known === proof) ?? null;
@@ -96,7 +90,7 @@ interface GrantSource {
   resource?: unknown;
 }
 
-/** Whether the grant policy lets this code exchange or refresh go on; only a policy refusal revokes the grant. */
+/** Verifies grant policy during code exchange or refresh, revoking the grant on policy rejection. */
 async function userMayUseGrant(sub: string, source: GrantSource | undefined): Promise<boolean> {
   if (!source) {
     const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
@@ -116,30 +110,30 @@ async function userMayUseGrant(sub: string, source: GrantSource | undefined): Pr
   return false;
 }
 
-/** Charges the per-IP fetch budget of the request `server.ts` bound; a fetch outside a bound request is refused. */
+/** Charges the per-IP client metadata fetch limiter bound in `server.ts`; rejects unbound fetches. */
 async function allowClientMetadataFetch(ctx: KoaContextWithOIDC | undefined): Promise<boolean> {
   try {
     return await chargeLimiter(clientMetadataFetchLimiter);
   } catch (err) {
-    // The interaction routes (no provider context) answer the limiter's own error.
+    // Interaction routes have no OIDC context and rethrow the limiter's AppError directly.
     if (!ctx || !(err instanceof AppError) || err.status !== 429) throw err;
     ctx.set('Retry-After', String(err.meta?.retryAfter ?? 1));
     throw new TooManyFetches();
   }
 }
 
-/** Runs on every metadata document client, cached ones too: only the adapter sets a client's kind and installation. */
+/** Rejects CIMD metadata documents that set internal adapter fields or non-`none` auth methods. */
 function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
   const claimed = appClientProperties.find((property) => property in client);
   if (claimed) throw new errors.InvalidClientMetadata(`client_id metadata document must not set ${claimed}`);
-  // A signing client makes the provider fetch its key set outside the guarded fetch: a document client uses `none`.
+  // Disallow signing auth methods on CIMD clients to prevent unguarded JWKS fetches.
   if ('tokenEndpointAuthMethod' in client && client.tokenEndpointAuthMethod !== 'none') {
     throw new errors.InvalidClientMetadata('client_id metadata document must use token_endpoint_auth_method none');
   }
   return true;
 }
 
-/** Routes the provider's outbound fetch through `guardedFetch`; the dispatcher the provider sets goes unused. */
+/** Routes oidc-provider outbound HTTP requests through `guardedFetch`. */
 async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const headers = Object.fromEntries(new Headers(init.headers));
@@ -147,7 +141,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
   return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
 }
 
-/** The authorization server: `node-oidc-provider` on the app's keystore and store. */
+/** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */
 export async function createProvider(): Promise<Provider> {
   const jwks = await readSigningJwks();
 
@@ -159,12 +153,12 @@ export async function createProvider(): Promise<Provider> {
     clientAuthMethods: ['none', 'client_secret_basic', 'private_key_jwt'],
     // The one algorithm an LTI tool signs with (LTI Security Framework 1.0, section 6.1).
     enabledJWA: { clientAuthSigningAlgValues: ['RS256'] },
-    // Keeps the adapter's own metadata on its clients; `allowClient` refuses a metadata document that sets any.
+    // Preserve adapter-managed metadata properties; `allowClient` rejects them in CIMD documents.
     extraClientMetadata: { properties: [...appClientProperties] },
     responseTypes: ['code'],
     // `openid` stays out: this server issues no ID tokens.
     scopes: [...accessScopes.offered],
-    // One published audience: the provider's own check also accepts the token endpoint at the host a request names.
+    // Restrict `aud` to the issuer or configured token endpoint and cap assertion lifetime.
     assertJwtClientAuthClaimsAndHeader: (ctx, claims) => {
       if (typeof claims.exp === 'number' && claims.exp - Date.now() / 1000 > maxAssertionLifetimeSeconds) {
         throw new errors.InvalidClientAuth('client assertion must expire within five minutes');
@@ -175,7 +169,7 @@ export async function createProvider(): Promise<Provider> {
       }
     },
     pkce: { required: () => true },
-    // Subjects are public, and checking a sector identifier fetches its URI outside the fetch budget at every use.
+    // Disable sector identifier validation; subjects are public and validation bypasses the fetch budget.
     sectorIdentifierUriValidate: () => false,
     features: {
       devInteractions: { enabled: false },
@@ -189,7 +183,7 @@ export async function createProvider(): Promise<Provider> {
       clientIdMetadataDocument: { enabled: true, ack: 'draft-03', allowFetch: allowClientMetadataFetch, allowClient },
       resourceIndicators: {
         enabled: true,
-        // Every token names its resource (RFC 8707 §2.1); an LTI tool sends none, and its tenant has one API.
+        // Require an explicit RFC 8707 resource on authorization routes; default LTI tools to their tenant API.
         defaultResource: (ctx, client, oneOf) => {
           if (!oneOf && authorizationRoutes.has(ctx.oidc.route)) throw new errors.InvalidTarget('resource indicator is required');
           const installation = ltiInstallationOf(client);
@@ -199,11 +193,11 @@ export async function createProvider(): Promise<Provider> {
         getResourceServerInfo: (ctx, resourceIndicator, client) => {
           const resource = parseResource(resourceIndicator);
           if (!resource) throw new errors.InvalidTarget();
-          // A service account acts in its own tenant: its token never names another tenant's resource.
+          // Restrict service accounts to resources within their own tenant.
           if (clientKindOf(client) === 'service' && presentedKeys.get(ctx)?.tenantId !== resource.tenantId) throw new errors.InvalidTarget();
           readLtiTokenRequest(ctx, client, resource);
           const scope = grantableScopes(ctx, client).join(' ');
-          // The audience matches the guards' spelling, even for an origin or tenant id sent in another case.
+          // Canonicalize `audience` to match guard verification regardless of input casing.
           return { scope, audience: resourceUri(resource), accessTokenFormat: 'jwt', accessTokenTTL: hourSeconds };
         },
       },
@@ -231,10 +225,10 @@ export async function createProvider(): Promise<Provider> {
     extraTokenClaims: async (ctx, token) => {
       const aud = Array.isArray(token.aud) ? token.aud[0] : token.aud;
       const resource = parseResource(aud ?? '');
-      // A token without one of this deployment's resources is never minted; the verifier would refuse it anyway.
+      // Reject unrecognized resource audiences before minting a token.
       if (!resource) throw new errors.InvalidTarget();
       if ('accountId' in token && token.accountId) {
-        // The method and connection of the session that consented: a tenant's sign-in methods judge them.
+        // Include consenting session sign-in metadata for tenant auth-method checks.
         const signIn = await findGrantSignIn({ var: { db: baseDb } }, { grantId: token.grantId });
         return {
           actor_kind: 'user',
@@ -246,17 +240,17 @@ export async function createProvider(): Promise<Provider> {
           ...(signIn.authTime && { auth_time: Math.floor(Date.parse(signIn.authTime) / 1000) }),
         } satisfies IssuedTokenClaims;
       }
-      // An installed LTI tool acts as its installation, which `getResourceServerInfo` kept to its own tenant.
+      // Installed LTI tools authenticate as their tenant-scoped installation.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
       if (installation)
         return { actor_kind: 'installation', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
-      // Without a consenting person the token acts as a service account: the client must have presented its API key.
+      // Service account tokens require an API key authenticated in `compareClientSecret`.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
       return { actor_kind: 'service_account', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
     },
     renderError: async (ctx, out, error) => {
-      // A client's own mistake is request noise; only the server's faults are warnings.
+      // Log 5xx provider faults at warn and 4xx client errors at info.
       const level = ctx.status >= 500 ? 'warn' : 'info';
       log[level]('OAuth provider error', { error: out.error, description: out.error_description, ...(level === 'warn' && { err: error }) });
       ctx.type = 'json';
@@ -267,7 +261,7 @@ export async function createProvider(): Promise<Provider> {
   const provider = new Provider(appConfig.oauthUrl, configuration);
   provider.proxy = true;
 
-  // An LTI tool asked for an LTI service scope: the token response names that scope, not its access scope.
+  // Translate internal access scope back to the LTI NRPS scope URI in token responses.
   provider.use(async (ctx, next) => {
     await next();
     const body: unknown = ctx.body;
@@ -279,7 +273,7 @@ export async function createProvider(): Promise<Provider> {
   provider.Client.prototype.compareClientSecret = async function compare(this: { clientId: string; clientSecret?: string }, actual: string) {
     const presented = hashToken(actual);
     if (clientKindOf(this) === 'service') {
-      // Read here, not from the cached client: a disabled account stops minting the moment it is disabled.
+      // Verify API key and account status live on every token request.
       const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash: presented }, actorId: this.clientId });
       if (!found || apiKeyRefusal(found)) return false;
       const { apiKey, account } = found;

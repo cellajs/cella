@@ -14,7 +14,7 @@ const keyCheckMs = 60 * 60 * 1000;
 /** Starts the OAuth service; the reverse proxy on the same public origin routes `/oauth/*` to it. */
 export async function startOauthService(): Promise<void> {
   const { port } = appConfig.services.oauth;
-  // Loaded here so an app with the service off never loads oidc-provider, which warns about the Node version on import.
+  // Dynamic import avoids loading oidc-provider (and its Node version warning) when the OAuth service is off.
   const [{ currentSigningKeyId, mintMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
     import('#/modules/oauth-server/keystore'),
     import('#/modules/oauth-server/provider'),
@@ -22,10 +22,10 @@ export async function startOauthService(): Promise<void> {
   ]);
   await mintMissingSigningKeys();
   await rotateSigningKeys();
-  // Read before the provider loads its keys: a rotation in between costs one extra rebuild, never a missed one.
+  // Snapshot `kid` before provider creation; a mid-init rotation triggers one extra rebuild and never misses a key.
   let signerKid = await currentSigningKeyId();
   let listener = createOauthListener(await createProvider());
-  // Each request runs on the listener of its arrival: a swap leaves requests in flight on the old provider.
+  // Dispatch via mutable `listener`; in-flight requests finish on the previous provider after a swap.
   server = createServer((req, res) => listener(req, res));
 
   keyCheckTimer = setInterval(async () => {
