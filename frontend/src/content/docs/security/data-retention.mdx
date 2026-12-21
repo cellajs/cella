@@ -1,6 +1,6 @@
 ---
 title: Data retention
-description: "How long each entity type and data kind lives and when its last copy is gone, rendered from the spec's x-retention."
+description: "How long each entity type and data kind is retained before permanent deletion, generated from OpenAPI x-retention."
 order: 4
 keywords: retention, gdpr, deletion, backups, tombstone, privacy, periods, x-retention
 ---
@@ -13,9 +13,9 @@ import { RetentionCopies, RetentionEntities, RetentionDataKinds } from "~/module
 
 ## How to read it
 
-A row is gone after its period, plus the wait for the next run of the job that deletes it, nightly for most data kinds. Its last copy is gone after that, plus the storage cleanup run when files or a collaborative document follow, plus the longest copy period. Each time is an upper bound to the hour; the privacy page rounds it to whole days.
+A row is deleted after its retention period plus the wait for the next cleanup run (nightly for most data kinds). Its last copy is removed after storage cleanup (when files or collaborative documents follow) plus the longest backup copy period. Each table value is an upper bound rounded to the hour; the privacy page rounds to whole days.
 
-A hold differs per kind. A deleted tenant can be restored by a system admin until its period ends. A deleted product is a hidden tombstone that tells absent clients of the delete, and nobody restores it.
+Retention holds behave differently by kind: a system admin can restore a deleted tenant until its hold ends, while a deleted product stays as a hidden tombstone for offline sync and cannot be restored.
 
 ## Entities
 
@@ -29,12 +29,12 @@ A hold differs per kind. A deleted tenant can be restored by a system admin unti
 
 <RetentionCopies />
 
-Database backups are kept in another region and serve disaster recovery only. Uploaded files have no copy outside their region.
+Database backups are stored in another region for disaster recovery only. Uploaded files have no copy outside their region.
 
 ## Changing a period
 
-A raised period changes the privacy page at the next deploy, and the policy promises two weeks' notice of a material change: announce a raised period before it ships. A lowered period needs no notice. The `sdk/gen/openapi.json` diff of a pull request shows every change.
+Increasing a retention period updates the privacy page at the next deploy. Because the privacy policy promises two weeks' notice for material increases, announce raised periods before shipping (lowering a period requires no notice). Pull request diffs in `sdk/gen/openapi.json` highlight every retention change.
 
-The tables above are generated, the privacy page's schedule is written by hand. A new rule that removes personal data needs a row in `retentionRows` of `frontend/src/modules/legal/legal-config.ts`, and an app's own rule one in `appRetentionRows` of `legal-config.app.ts` beside it. A row takes its number from `appConfig.retention`, so a changed period shows by itself. A processor's own period shows in the subprocessors table.
+The tables above are generated from `x-retention`, while the privacy page schedule is maintained manually. Add template personal-data rules to `retentionRows` in `frontend/src/modules/legal/legal-config.ts` and app-specific rules to `appRetentionRows` in `legal-config.app.ts`. Each row reads its duration from `appConfig.retention`, while third-party processor periods live in the subprocessors table.
 
-Above that schedule the page states the periods a person asks about in sentences, the `c:retention.summary_*` keys. A period of the app's own that belongs there gets a sentence in the app's privacy text, with its number read from `appConfig.retention`.
+The prose summary above the privacy schedule uses `c:retention.summary_*` locale keys; add matching app-specific sentences reading from `appConfig.retention` when introducing new user-facing periods.

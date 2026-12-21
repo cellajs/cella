@@ -372,9 +372,9 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 
 ### D2 Enumeration and side channels
 - **Gain:** reconnaissance for A1 and E1.
-- **Merges:** account enumeration, the Refusals tables of `permissions/REFUSALS.md` and `AUTHENTICATION.md` as the policy, timing-safe comparison of tokens and hashes, invited addresses, `listUsers` search by address, a 429 as an oracle, error `type` differences, response sizes.
+- **Merges:** account enumeration, the Error responses tables of `permissions/ENFORCEMENT.md` and `AUTHENTICATION.md` as the policy, timing-safe comparison of tokens and hashes, invited addresses, `listUsers` search by address, a 429 as an oracle, error `type` differences, response sizes.
 - **Advisories:** 1 (hono timing comparison).
-- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `getUsersOp`, `getUserOp`, `magicLinkLimiter`; the Refusals tables of `cella/docs/permissions/REFUSALS.md` and `cella/docs/AUTHENTICATION.md`.
+- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `getUsersOp`, `getUserOp`, `magicLinkLimiter`; the Error responses tables of `cella/docs/permissions/ENFORCEMENT.md` and `cella/docs/AUTHENTICATION.md`.
 - **Holds:**
   - `account-enumeration`: an email in the passkey challenge body changing the answer; a passkey no account holds naming an email (same 404 for account and stranger); `recognized` true for an address the prober's browser never signed in to; a waitlist form answering account, stranger and repeat differently. The owner's browser still learns `recognized: true` (positive control).
   - `product-existence`: getAttachment and updateAttachment confirming an unreadable id (404 for missing and unreadable; 403 only for a readable row).
@@ -385,7 +385,7 @@ One class is one review iteration. A class names no files. Its `Search` line giv
   - `brute-force-limits`: emailing one address forever, the magic budget telling account from none, check-email lookups without end.
   - `resend-invitation`: resend by address against an unknown id answer alike. `cross-org`: `getUser`/`listUsers` outside the organizations the reader reads people in.
   - `unsubscribe-tokens`: the token is verified before the user lookup (401 first, 404 only after a valid HMAC).
-- **Asks:** every "does X exist" answer in the API as a table against the Refusals table; every comparison of a secret.
+- **Asks:** every "does X exist" answer in the API as a table against the Error responses table; every comparison of a secret.
 - **Not this class:** invitation token takeover and invoke-token under a cross-site GET belong to C7. Cookie MAC forgery, session revocation and the device cap belong to A2 and A1. `sso_email_unproven` and SSO address trust belong to A4. Brute-force budgets of TOTP and step-up codes belong to A3. Email content, who can email whom and Brevo params belong to D3. Secrets at rest and in logs belong to D1. Relay tokens belong to B5.
 
 ### D3 Email, push and notification channels

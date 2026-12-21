@@ -1,85 +1,53 @@
 <!-- review:unreviewed -->
 # Permissions
 
-This page explains Cella's contextual RBAC: how the permission engine evaluates whether an actor can perform an action on a row across routes, lists, streams, and the UI.
+How Cella's contextual RBAC evaluates whether an actor can perform an action on a row across routes, lists, streams, Yjs, and the UI.
 
 ### TL;DR
 
-Every check evaluates an **access** (actor, bindings, scopes) against the configured **policy matrix** and returns a permission decision. Roles live on container channels (such as organizations), and nested content inherits access from those channels. Creator-only rules compare the actor with the row's `createdBy` column.
-
-The engine is pure and runs no database queries. Single-row checks evaluate passed-in row fields; list queries request read grants as data and compile them into SQL.
+Every check evaluates an **access** (actor, bindings, scopes) against the configured **policy matrix** and returns a permission decision. Roles live on container channels (such as organizations), and nested content inherits access from those channels. The engine lives in `shared/`, runs no database queries, and compiles read grants into SQL for list queries.
 
 ## Vocabulary
 
 | Term | Meaning |
 | --- | --- |
-| **Channel** | Container entity holding roles and memberships. `organization` is the root channel every other channel nests under. |
-| **Product** | Content entity with no roles of its own; inherits permissions from ancestor channels. Must have a channel parent. |
+| **Channel** | Container entity holding roles and memberships; `organization` is the root channel. |
+| **Product** | Content entity with no roles of its own; must declare a channel parent. |
 | **Home** | Deepest non-null ancestor channel of a product row (where the row lives). |
-| **Actor** | A user or a service account making a request. |
-| **Binding** | A channel role assigned to an actor: a **membership** for a user, or a stored binding for a service account. |
-| **Grant** | Permission a channel role provides for one action on an entity type: all reached rows, or rows matching a row condition. |
-| **Elevated role** | A channel role whose grants on products and users cascade down to rows homed in nested channels. |
-| **Participant** | The lowest organization role in an app with nested channels; grants `read` on the organization itself and nothing else. |
-| **Row to check** | Target descriptor containing entity type, optional ID, ancestor channel IDs, and optional row fields. |
-| **Policy cell** | Matrix value: `0` (deny), `1` (allow), or a row condition such as `'own'`. |
-| **Action** | `create`, `read`, `update`, or `delete`. |
-| **Access scope** | Mask on an API key or access token restricting what the actor's bindings can exercise. |
+| **Actor** | A user or service account making a request (vs a **visitor** with no actor). |
+| **Binding** | A channel role assigned to an actor (user membership or service-account binding). |
+| **Elevated role** | Channel role whose product and `user` grants cascade down to rows homed in nested channels. |
+| **Participant** | Lowest organization role when nested channels exist; grants `read` on the organization alone. |
+| **Policy cell** | Matrix value for `(entity, channel, role, action)`: `0` (deny), `1` (allow), or `'own'` (`createdBy` match). |
 
 ## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                           Permission decision flow                           │
-├──────────────────────────────────────────────────────────────────────────────┤
-│  Config, validated once at boot                                              │
-│  ┌───────────────────────────────┐  ┌─────────────────────────────────────┐  │
-│  │ hierarchy-config.ts           │  │ permissions-config.ts               │  │
-│  │   kinds, ancestor chains,     │  │   policy matrix: entity × channel   │  │
-│  │   roles, elevated roles       │  │   × role → 0 | 1 | 'own'            │  │
-│  │                               │  │   visitor view per product type     │  │
-│  └──────────────┬────────────────┘  └────────────────┬────────────────────┘  │
-│                 │                                    │                       │
-│                 └────────────────┬───────────────────┘                       │
-│                                  ▼                                           │
-│      ┌──────────────────────────────────────────────────────────┐            │
-│      │      Permission engine: shared/, tier-neutral, ORM-free  │            │
-│      │                                                          │            │
-│      │  1. order channels   most-specific → organization        │            │
-│      │  2. bindings         policy cell per (channelType, role) │            │
-│      │       1           → grant                                │            │
-│      │       condition   → grant on matching rows               │            │
-│      │       0           → deny                                 │            │
-│      │  3. single row     draft, grants, share → can per action │            │
-│      │  4. list query       read grants returned as data        │            │
-│      └───┬───────────┬────────────────┬────────────────┬────────┘            │
-│          │           │                │                │                     │
-│   ┌──────▼─────┐ ┌───▼──────────┐ ┌───▼───────────┐ ┌──▼─────────────┐       │
-│   │ Backend    │ │ SSE dispatch │ │ Yjs relay     │ │ Frontend       │       │
-│   │ routes     │ │              │ │               │ │                │       │
-│   │ single row │ │ per change,  │ │ WS upgrade,   │ │ `useCan` per   │       │
-│   │ + grants   │ │ all org      │ │ no API        │ │ control over   │       │
-│   │ as SQL for │ │ subscribers  │ │ round-trip    │ │ memberships    │       │
-│   │ lists      │ │ at once      │ │               │ │ (never trusted)│       │
-│   └────────────┘ └──────────────┘ └───────────────┘ └────────────────┘       │
-└──────────────────────────────────────────────────────────────────────────────┘
+hierarchy-config.ts + permissions-config.ts (validated at boot)
+  ↓
+Permission engine (shared/, pure, ORM-free)
+  1. Order channels most-specific → organization
+  2. Match actor bindings to policy cells (1 | 'own' | 0)
+  3. Evaluate draft, grants, and share (single row) or return read grants (lists)
+  ↓
+Backend routes (single row + SQL grants) · SSE dispatch · Yjs relay · Frontend (`useCan`, UI only)
 ```
 
-The engine lives in `shared/` with no ORM or database dependencies. Callers pass in bindings and row fields, allowing the API, Yjs relay, and browser to evaluate identical rules.
+Because callers pass bindings and row fields in memory, the API, SSE dispatcher, Yjs relay, and browser evaluate identical rules.
 
 ## The access presented
 
-Every check requires an `Access` value representing either an actor (with its bindings and scopes) or a visitor. Backend handlers build it via `accessFrom(ctx)`, never manually.
+Every check takes an `Access` value built by backend handlers via `accessFrom(ctx)`:
 
 - **Session:** Unmasked actor bindings.
-- **API key or access token:** Narrowed by its [access scopes](./INTEROPERABILITY.md#access-scopes). Reading users (`user` entity) requires `user:read`.
-- **Visitor:** No actor and no bindings; can read only explicitly shared rows.
+- **API key or access token:** Narrowed by [access scopes](./INTEROPERABILITY.md#access-scopes) (reading `user` requires `user:read`).
+- **Visitor:** No actor or bindings; reads only explicitly shared rows.
 
-Access revocations propagate within bounded timeframes across REST, SSE streams, and Yjs ([Revocation](./authentication/SESSIONS.md#revocation)).
+Access revocations propagate within bounded windows across REST, SSE, and Yjs ([Revocation](./authentication/SESSIONS.md#revocation)).
 
 ## The policy consulted
 
-Declare channels, channel roles, and products in **`shared/config/hierarchy-config.ts`**:
+Declare channels, roles, and products in `shared/config/hierarchy-config.ts` and policy cells in `shared/config/permissions-config.ts` together (policies are default-deny: omitted actions and rows deny):
 
 ```ts
 export const roles = createRoleRegistry(["admin", "member"] as const);
@@ -90,8 +58,6 @@ export const hierarchy = createEntityHierarchy(roles)
   .product("attachment", { parent: "organization" })
   .build();
 ```
-
-Declare role grants in **`shared/config/permissions-config.ts`**:
 
 ```ts
 export const { policyMatrix, visitorViews, accessScopes } = configurePermissions(
@@ -115,120 +81,80 @@ export const { policyMatrix, visitorViews, accessScopes } = configurePermissions
 );
 ```
 
-Edit both files together because the matrix references the hierarchy's channels and roles. Each line such as `channels.organization.member(...)` sets policy cells for one channel role. Policies are default-deny: omitted actions and missing rows deny.
+A product row's **home** is its parent channel (or nearest non-null ancestor when declared in `nullableAncestors`). Moving a row between homes requires a `~move` endpoint checked as `create` in the target home; updates never change ancestor IDs, and channels never change parents.
 
-A product row's **home** is its declared parent channel, or the nearest non-null ancestor when the parent is declared in `nullableAncestors` and omitted on the row. Memberships are homed at their channel. Moving a row to another home requires a `~move` endpoint (checked as a `create` in the target home). Updates never modify ancestor channel IDs, and channels never change parents.
+Policy rows govern four target shapes:
 
-- **Self rows** (channel on itself): What members of a channel can do to that channel.
-- **Parent rows** (ancestor channel on a child channel): What parent members can do to child channels. Only parent rows grant `create`, since no user belongs to a channel before creation. Only elevated roles may hold `update` or `delete` here because managing a channel grants control over all its roles.
-- **Home rows** (products): What a channel role can do to rows homed at its channel (`create` permits creating inside that channel).
-- **User rows** (`user`): Only `read` is valid; controls directory and member visibility ([What members see](#what-members-see)).
-
-Grants on products and users follow three cascade rules:
-
-- Standard channel roles apply only to rows homed at their channel.
-- `elevated` roles apply to rows homed at their channel and all nested channels.
-- Grants never propagate upward to ancestor channels.
-
-Channels have no home: grants on any ancestor channel apply in full. For example, if projects are the parent of attachments, a regular organization member accesses a project's attachments only through a project role, whereas an elevated organization admin can access all of them.
+- **Channel on itself:** What channel members can do to that channel.
+- **Ancestor on child channel:** What parent members can do to child channels. Only parent rows grant `create`; only `elevated` roles may hold `update` or `delete` here.
+- **Channel on product:** Standard roles apply only to rows homed at their channel; `elevated` roles cascade down to nested channels; grants never propagate upward.
+- **Channel on `user`:** Only `read` is valid; controls directory and member visibility ([What members see](#what-members-see)).
 
 ### Role rank and bindings
 
-Declare a channel's roles from most to least privileged, with elevated roles first. Startup validation fails if any policy contradicts this rank: a lower-ranked role cannot hold a channel or `user` grant that a higher-ranked role lacks, and the lowest role cannot hold any grant another role lacks.
+Declare a channel's roles from most to least privileged, with elevated roles first. Startup validation fails if a lower role holds a channel or `user` grant that a higher role lacks, or if the lowest role holds any grant another role lacks.
 
-When an app defines nested channels, the organization's lowest role must be `participant`, restricted to `read` on `organization` alone (startup validation rejects any extra grants). Adding a user's first membership in a nested channel automatically assigns them `participant` on the organization until explicitly removed.
+When an app defines nested channels, the organization's lowest role must be `participant` (restricted strictly to `read` on `organization`). Adding a user's first nested-channel membership assigns `participant` automatically until explicitly removed.
 
-Role rank governs who can grant or modify access:
-
-- **No privilege escalation:** Actors cannot assign a channel role higher than their own, nor demote or remove a member holding a higher role.
-- **Invitations:** Checked when sent. Withdrawing, resending, or re-inviting an email address requires permission to assign that invitation's role. Removing a member deletes their pending invitations in that channel and nested channels.
-- **Lowest role and elevated parents:** Any channel manager can assign the channel's lowest role. An elevated role on an ancestor channel can assign any role on nested channels.
-- **Dropped roles:** A channel role removed from configuration cannot be assigned, and existing memberships or invitations with that role reject edits until migrated.
-- **Federations:** LTI provisioning and institutional sign-in assign the organization's lowest role. Startup validation fails if `lti` or `sso` is enabled while that role is elevated or holds `update` or `delete` on the organization or any nested channel.
-- **Service accounts:** Creating a service account, issuing or rotating its API keys, and re-enabling it follow the same rank rules.
+- **No privilege escalation:** Actors cannot assign a role higher than their own, nor demote or remove a higher-ranked member (applies equally to invitations and service accounts).
+- **Elevated parents and lowest role:** Any channel manager can assign the channel's lowest role; an elevated ancestor role can assign any role on nested channels. Removing a member deletes their pending invitations in that channel and nested channels.
+- **Dropped roles:** Roles removed from config cannot be assigned; existing memberships or invitations reject edits until migrated.
+- **Federations:** LTI and institutional SSO assign the organization's lowest role (startup fails if enabled while that role is elevated or can `update`/`delete` any channel).
 
 ## The permission returned
 
-Every tier calls the **`checkAccess*` family**:
+Every tier calls the `checkAccess*` family:
 
 ```ts
-checkAccess(access, action, row); // → PermissionResult: single-row request check
-checkAccessPerRow(access, action, rows); // → Map<string, PermissionResult>: one actor, many rows (bulk splits)
-checkAccessPerActor(accesses, action, row); // → boolean[]: many actors, one row (stream fan-out)
+checkAccess(access, action, row);         // single-row check
+checkAccessPerRow(access, action, rows);  // one actor, many rows (bulk splits)
+checkAccessPerActor(accesses, action, row); // many actors, one row (SSE fan-out)
 ```
 
-Each ancestor channel ID on a row to check is **tri-state**:
+Each ancestor channel ID on a row is **tri-state**: a string ID, `null` (explicitly absent), or `undefined` (missing required ID, throws).
 
-- a channel ID string
-- `null`: explicitly not under that ancestor
-- `undefined`: missing required ID (throws an error)
-
-All enforcement paths are documented in [Enforcement](./permissions/ENFORCEMENT.md). Core guarantee: **any grant the single-row path allows must appear in lists and over SSE**.
+All enforcement paths live in [Enforcement](./permissions/ENFORCEMENT.md). Core guarantee: **any grant the single-row path allows must appear in lists and over SSE**.
 
 ## Row conditions
 
-Two mechanisms evaluate permissions against a row's own columns:
+Two closed mechanisms evaluate permissions against a row's own columns (no custom or cross-row conditions, because every rule must also compile to SQL for list queries):
 
-- **Row condition (`'own'`):** A policy cell such as `'own'` grants access only on matching rows (`createdBy` matches the actor), unlike `1` which grants access to every reached row.
-- **Share (`shared`):** Extends visitor `read` access to one published product row via its [link code](./INTEROPERABILITY.md#links-and-shares).
+- **`'own'`:** Grants access only when `createdBy` matches the actor.
+- **`shared`:** Extends visitor `read` access to one published product row via its [link code](./INTEROPERABILITY.md#links-and-shares). Signed-in actors never read through shares, and lists never return shared rows to visitors.
 
-This set is **closed** to `own` and `shared`. Every rule must evaluate locally from one row in memory and compile to SQL for list queries, with no cross-row or app-defined conditions.
-
-Product types supporting public shares declare `visitorView()` in permissions config and spread `shareColumns` on their database table (release verification rejects mismatches). A signed-in actor never reads through a share, and list queries never return shared rows to visitors.
-
-Sharing (`~share`) requires `update` permission on the row in a tenant whose kind permits public sharing; calling `~share` again can update the end date. Ending a share (`~unshare`) is allowed for anyone with `update`, the member who shared it, or an organization admin. Members see the row's `shared` state and end date, and can filter lists by `shared`. Because a row keeps its link code permanently, re-sharing reactivates the same link.
+Shareable product types declare `visitorView()` in permissions config and spread `shareColumns` on their table. Sharing (`~share`) requires `update` permission in a tenant whose kind permits public sharing; ending a share (`~unshare`) is allowed for anyone with `update`, the sharer, or an organization admin. Because link codes are permanent, re-sharing reactivates the same link.
 
 ### Drafts
 
-Any row with `publishedAt === null` is a draft. The engine enforces draft rules identically across single-row checks, lists, and SSE streams.
+Any row with `publishedAt === null` is a draft, enforced identically across single rows, lists, and SSE.
 
-Product drafts are visible only to their author (`createdBy`). They stay out of regular lists (`listedProductsWhere`) and sync, appearing only in the caller's drafts list (`ownDraftsWhere`). Declaring `drafts: true` requires `publishedColumn` on the table (mismatches fail startup), and passing a draft-capable row without `publishedAt` throws an error.
-
-Files uploaded into a draft row with `draft: true` sign only for their uploader until the row is published or saved into a published description. This prevents other channel readers from opening files attached to an invisible draft.
-
-A channel starts as a draft only when its hierarchy entry declares `drafts: { prepareRoles }` and creation requests a draft. Draft channels are visible to their members and anyone who can update them. Pending invitations wait until publish, except those for `prepareRoles`, which send immediately so preparers can set up the channel.
+- **Product drafts:** Visible only to their author (`createdBy`), excluded from regular lists and sync. Declaring `drafts: true` requires `publishedColumn` on the table; passing a draft-capable row without `publishedAt` throws. Pre-publish files uploaded with `draft: true` sign only for their uploader until published.
+- **Channel drafts:** Enabled via `drafts: { prepareRoles }` in hierarchy config. Visible to members and editors; pending invitations wait until publish except those for `prepareRoles`, which send immediately.
 
 ## Archived channels
 
-Archiving a nested channel makes it read-only before the permission engine runs. Organizations cannot be archived; only their tenant can be suspended or deleted.
+Archiving a nested channel makes it read-only before the permission engine runs (organizations cannot be archived; suspend or delete their tenant instead):
 
-- **Writes blocked:** Rejects edits to the channel or nested channels, creating items inside them, and updating or deleting products homed in them.
-- **Reads open:** Fetches, SSE streams, and explicit list queries continue to work.
-- **Exit paths open:** Members can still leave or be removed (including in nested channels), invitations can be listed or withdrawn, and existing product shares can be ended.
-- **LTI tabs closed:** LTI tabs cannot launch, and installed LTI tools cannot read members while archived.
-- **Unarchive or delete:** Remain permitted with `update` or `delete` grants.
-- **Scheduled removal:** Archiving sets `expiresAt` for automatic deletion with all nested content; unarchiving clears it.
-- **Nested channels:** Inherit the read-only block while an ancestor is archived, while keeping their own archived flag. Archiving can optionally flag nested channels; unarchiving the parent keeps flags set directly on nested channels intact.
+- **Writes blocked, reads open:** Rejects edits, creates, and product updates/deletes in the channel and its nested channels while fetches, SSE, and list queries stay open.
+- **Exit paths and management:** Leaving, member removal, invitation listing/withdrawal, ending shares, unarchiving (`update`), and deleting (`delete`) remain open. LTI tabs cannot launch or read members while archived.
+- **Inheritance and expiry:** Nested channels inherit the parent's read-only block while keeping their own archived flag. Archiving sets `expiresAt` for scheduled removal; unarchiving clears it.
 
 ## In the interface
 
-The frontend runs the permission engine strictly to shape UI controls; the backend always enforces authorization. Components call `can(action, entityType, row)` from `useCan`, which evaluates `checkAccess` against cached memberships. Controls without an existing row (such as create buttons) pass a synthetic row homed at the target channel.
+The frontend runs the permission engine strictly to shape UI controls; the backend always enforces authorization. Components call `can(action, entityType, row)` from `useCan` over cached memberships (passing a synthetic row homed at the target channel for create buttons).
 
-`useCan` also applies the archive rule from cached channel rows. Pass `useCan({ ignoreArchive: true })` for controls that must remain enabled on archived channels (Settings tab, unarchive control, and member removal).
-
-Channel navigation uses `guardNavTabs` to redirect from a channel tab whose `requires` grants fail to the first allowed tab, or to the channel's default path. If memberships fail to load, it permits navigation and lets the server decide.
+`useCan` applies the archive rule from cached channels; pass `useCan({ ignoreArchive: true })` for controls that stay enabled on archived channels (Settings, unarchive, member removal).
 
 ## What members see
 
-A channel role's `read` grant on `user` determines whom its holders see. A member sees another user when their roles grant `user` read on any channel where that user holds a membership:
+A channel role's `read` grant on `user` controls whom members can see across member lists, profiles, and user search (exposing `UserBase` fields including email and `lastSeenAt`):
 
-- Every member holds an organization membership: an organization role with `user` read sees the entire organization directory.
-- A nested channel role with `user` read sees that channel's members.
-- An elevated role sees members of its channel and all nested channels.
-- Every user sees themselves; a system admin sees all accounts in the system users table and user search.
-
-Users in an organization only through a nested channel hold the `participant` role and see only members of their own channels. Visible users expose `UserBase` fields (including email) and `lastSeenAt` (last activity in any tenant) in member lists, profiles, and user search (matching name and email).
-
-The organization directory and a channel's member list are separate reads. Viewing a channel's member list requires a `user` read grant reaching that channel (either on the channel itself or via an elevated ancestor role). A non-elevated organization member with directory read still cannot open a project's member list without a project role that reads users.
-
-Listing or sending channel invitations requires `update` on the channel and `user` read at that channel; resending requires `update`. Invitations expose invited email addresses, never underlying accounts. If an inviter cannot see an existing organization member, inviting them sends an invitation they must accept, just like an external address.
-
-Role member counts go to anyone who reads the channel's users; pending invitation counts require invitation list access. Author names and avatars on readable rows remain visible regardless of user visibility. If you change what members see, update the privacy statement to match.
+- **Directory vs channel members:** An organization role with `user` read sees the full organization directory, while a nested-channel role sees only that channel's members (`elevated` roles cascade down). Viewing a specific channel's member list requires a `user` read grant reaching that channel.
+- **Participants:** Users who hold only `participant` on the organization see only members of their own nested channels. Every user sees themselves; author names and avatars on readable rows remain visible regardless.
+- **Invitations:** Listing or sending channel invitations requires `update` on the channel plus `user` read there (resending requires `update`). Invitations expose only invited email addresses; inviting an unseen org member sends a standard invitation they must accept.
 
 ## System admins
 
-A system admin holds the `admin` system role, active only on requests from an allowlisted IP address using a session with a verified second factor ([Authentication](./AUTHENTICATION.md)). It unlocks system routes (accounts, tenants, SSO connections, submissions, and the newsletter), with every write requiring a second factor verified within the step-up window.
+The `admin` system role activates only from an allowlisted IP on a session with a verified second factor ([Authentication](./AUTHENTICATION.md)) and unlocks system routes (accounts, tenants, SSO connections, submissions, newsletter). System admins cannot read a user's inbox, menu, preferences, or exports, and recovery or deletion cannot target themselves or another system admin.
 
-System admins cannot access a user's inbox, menu, notification preferences, or exports, and user profiles list only organizations shared with the admin. Account security access is limited to recovery (signing the user out everywhere or removing a lost factor, emailing the user each time). Recovery and deletion cannot target the admin's own account or another system admin.
-
-Inside tenants, the system role grants no permissions. A system admin who needs to work inside an organization must join it as a member ([Support an organization](./deployment/RUNBOOKS.md#support-an-organization)).
+Inside tenants, the system role grants no permissions; to work inside an organization, a system admin must join it as a member ([Support an organization](./deployment/RUNBOOKS.md#support-an-organization)).
