@@ -15,29 +15,28 @@ import { cursorOf, keepOrgs, type Lane, setCursor, setRoles, syncStore } from '~
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';
 
-// A cached product query holds every change up to its lane's cursor, or it is invalidated.
-// Only this file moves a cursor, so only this file can break that.
+// Every cached product query reflects all changes through its lane's cursor or is invalidated.
+// Only this module advances cursors.
 
 // #region State
 
-/** What sync did to a product query while it was being read: the answer may lack it, and replaces the cached rows. */
+// Tracks sync mutations applied while a product query fetch is in flight so its stale response cannot overwrite them.
 interface ReadUnderWay {
   queryKey: QueryKey;
   startedAt: number;
   organizationId: string;
-  /** By id, the newest copy sync wrote. */
+  /** Latest synced row per id written during the in-flight fetch. */
   rows: Map<string, RowBase>;
-  /** Whether the query was invalidated. */
+  /** True if the lane was invalidated while the fetch was in flight. */
   missed: boolean;
 }
 
-/** By query hash. */
 const readsUnderWay = new Map<string, ReadUnderWay>();
 
-/** Lanes the last catchup answered `opaque`: it names no frontier, and invalidates their queries at every connection. */
+// Lanes returned as `opaque` by catchup (no frontier; invalidated on every reconnect).
 const opaqueLanes = new Set<string>();
 
-/** When what is on screen refetches after a start over, in epoch ms; null when none is due. */
+// Epoch ms for the next scheduled full-reset refetch; null when none is pending.
 let refetchDueAt: number | null = null;
 let refetchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -53,12 +52,11 @@ export const msUntilRefetch = (): number => Math.max(0, (refetchDueAt ?? 0) - Da
 
 // #region The cursor moves
 
-/** Changes of a lane between two sequence values, which compare only within one generation of the books. */
+/** Lane sequence range scoped to one sync counter generation. */
 export interface LaneRange extends Lane, SeqRange {
   generation: number | null;
 }
 
-/** The range as announced now. */
 export const rangeOf = (organizationId: string, productType: ProductEntityType, range: SeqRange): LaneRange => ({
   organizationId,
   productType,
@@ -68,22 +66,19 @@ export const rangeOf = (organizationId: string, productType: ProductEntityType, 
 
 interface RangeRows {
   rows: RowBase[];
-  /** False when the range holds changes `rows` lacks. */
+  /** False when the range contains changes omitted from `rows`. */
   complete: boolean;
 }
 
-/**
- * Writes the rows a range fetch answered and moves the cursor past them, in one step.
- * @returns The rows it wrote: none when another read passed the range; null when the range counts in no current checkpoint.
- */
+/** Applies range-fetched rows and advances the cursor; returns applied rows, `[]` if already covered, or `null` if stale. */
 export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refetch: 'active' | 'none'): RowBase[] | null {
   const { generation, orgs } = syncStore.getState();
-  // The books were rebuilt or the organization left while the range was read.
+  // Sync counters were reset or the organization was removed mid-flight.
   if (range.generation !== generation || !orgs[range.organizationId]) return null;
 
   const cursor = cursorOf(range);
   if (cursor !== undefined && cursor >= range.untilSeq) return [];
-  // At or before the cursor another read wrote the row, from an answer that may be newer.
+  // Skip rows at or below the current cursor because a newer fetch already applied them.
   const unread = cursor === undefined ? rows : rows.filter((row) => (seqOf(row) ?? cursor + 1) > cursor);
 
   writeServerRows(range.productType, unread, range.organizationId);
@@ -92,7 +87,7 @@ export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refe
     for (const row of unread) if (read.queryKey[1] === 'list' || read.queryKey[2] === row.id) read.rows.set(row.id, row);
   }
 
-  // A lane without a start stays without: only a catchup knows what came before this range.
+  // Keep an uninitialized lane without a cursor until catchup sets its frontier.
   const next = cursor !== undefined || isOpaqueLane(range) ? range.untilSeq : undefined;
   const startsPast = cursor !== undefined && cursor < range.afterSeq;
   if (!complete || startsPast) invalidateLane(range, refetch, next);
@@ -100,13 +95,13 @@ export function applyRange(range: LaneRange, { rows, complete }: RangeRows, refe
   return unread;
 }
 
-/** Invalidates every cached query of the lane, and with `cursor` moves past changes nobody read. */
+/** Invalidates all cached queries for `lane` and optionally advances its cursor. */
 export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: number): void {
   if (cursor !== undefined) setCursor(lane, cursor);
   for (const read of readsOf(lane)) read.missed = true;
 
   const { list, detail } = getEntityQueryKeys(lane.productType);
-  // A start over reads what is on screen at its own moment.
+  // Defer active refetches while a full-reset timer is already scheduled.
   const refetchType = refetchDueAt === null ? refetch : 'none';
   void queryClient.invalidateQueries({ queryKey: list.org(lane.organizationId), refetchType });
   void queryClient.invalidateQueries({
@@ -116,10 +111,7 @@ export function invalidateLane(lane: Lane, refetch: 'active' | 'none', cursor?: 
   });
 }
 
-/**
- * Notes the user's roles, and invalidates every lane of an organization whose cached queries were read under others:
- * no range fetch names the rows a role opened or closed.
- */
+/** Records current membership roles and invalidates org lanes when roles change (range fetches cannot reflect permission shifts). */
 export function noteRoles(memberships: MembershipBase[]): void {
   for (const [organizationId, { roles: known }] of Object.entries(syncStore.getState().orgs)) {
     const held = memberships.filter((membership) => membership.organizationId === organizationId);
@@ -131,7 +123,7 @@ export function noteRoles(memberships: MembershipBase[]): void {
   }
 }
 
-/** Takes rows this reader can no longer fetch out of every cached query of the lane. */
+/** Removes rows this client can no longer access from all cached queries in `lane`. */
 export function dropRows(lane: Lane, ids: string[]): void {
   const keys = getEntityQueryKeys(lane.productType);
   removeDetailQueriesById(keys.detail.base, ids);
@@ -142,7 +134,7 @@ export function dropRows(lane: Lane, ids: string[]): void {
   for (const read of readsOf(lane)) read.missed = true;
 }
 
-/** Empties each organization's checkpoint and invalidates every cached product query; the ones on screen refetch after `delayMs`. */
+/** Resets all organization checkpoints, invalidates all cached product queries, and schedules an on-screen refetch after `delayMs`. */
 export function startOver(delayMs: number): void {
   clearTimeout(refetchTimer);
   refetchDueAt = Date.now() + delayMs;
@@ -158,7 +150,7 @@ export function startOver(delayMs: number): void {
   }
 }
 
-/** Beyond the route organization's, lists stay invalidated until the background fill or their opening reads them. */
+// Refetches only active route-org lists and details; other orgs wait for background fill or navigation.
 async function refetchOnScreen(): Promise<void> {
   refetchDueAt = null;
   await whenVisible();
@@ -174,15 +166,14 @@ async function refetchOnScreen(): Promise<void> {
 
 // #region Queries being read
 
-/** A list key names its organization; a detail key does not, so each detail of the type counts. */
+// List keys include `organizationId`; detail keys do not, matching all in-flight details of the product type.
 const readsOf = ({ organizationId, productType }: Lane): ReadUnderWay[] =>
   [...readsUnderWay.values()].filter(({ queryKey: [type, kind, id] }) => type === productType && (kind !== 'list' || id === organizationId));
 
-/** Does to the query again what sync did to it while it was read. */
+// Reapplies sync updates or invalidations that occurred while a query fetch was in flight.
 function repeatOnceRead(query: Query, productType: ProductEntityType, { rows, missed, startedAt, organizationId }: ReadUnderWay): void {
-  // Past a miss the rows may be older than what the other queries were read with since.
   if (rows.size && !missed) {
-    // A write of this browser tab that succeeded meanwhile stored a newer row than the range held.
+    // Skip rows updated by a local mutation that succeeded during the fetch.
     const own = rowIdsOfMutations(queryClient, productType, { predicate: (mutation) => succeededSince(mutation, startedAt) });
     writeServerRows(
       productType,
@@ -191,13 +182,13 @@ function repeatOnceRead(query: Query, productType: ProductEntityType, { rows, mi
     );
   }
   if (missed) query.invalidate();
-  // After the success this runs in, which has not settled the read yet.
+  // Defer refetch to a microtask so TanStack Query finishes settling the current success action.
   if (query.state.isInvalidated && !isRefetchDue()) {
     queueMicrotask(() => void queryClient.refetchQueries({ queryKey: query.queryKey, exact: true, type: 'active' }));
   }
 }
 
-// Runs inside the event that caches a read: no reader and no other write sees the answer without it.
+// Runs synchronously on query cache updates before observers read stale fetch responses.
 queryClient.getQueryCache().subscribe((event) => {
   const { query } = event;
   if (event.type === 'removed') readsUnderWay.delete(query.queryHash);
@@ -211,7 +202,7 @@ queryClient.getQueryCache().subscribe((event) => {
     readsUnderWay.delete(query.queryHash);
     if (!read) return;
     if (event.action.type === 'success') repeatOnceRead(query, productType, read);
-    // A cancel puts back the state from before the read, without an invalidation since.
+    // Cancelled fetches restore pre-fetch data without mid-flight invalidations.
     else if (query.state.data !== undefined) query.invalidate();
   }
 });

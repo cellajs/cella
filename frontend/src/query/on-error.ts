@@ -28,7 +28,7 @@ const getToastDescription = (error: ApiError, message: string): ReactNode => {
     return createElement(Fragment, null, `${message} `, wait);
   }
 
-  // A server answers a 5xx with its own message in development only; elsewhere that message is a fixed text.
+  // Server only returns its raw 5xx message in development.
   const errorMessage = error.status >= 500 && appConfig.mode === 'development' ? getErrorMessage(error) : '';
   const cause = errorMessage && errorMessage !== message ? errorMessage : undefined;
   const report = error.severity === 'error' && error.instance ? error : undefined;
@@ -67,6 +67,6 @@ export const onError = (error: Error | ApiError, meta?: QueryMeta) => {
   if (!isSessionLost(error)) return;
   const currentLocation = location.pathname + location.search;
 
-  // A bare `/` names nothing to return to: a sign-in without a redirect reaches the same home page.
+  // Omit redirect for `/` because sign-in opens the home page by default.
   void endSession('lost', { redirect: currentLocation === '/' ? undefined : currentLocation });
 };

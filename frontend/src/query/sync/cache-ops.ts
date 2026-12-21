@@ -24,7 +24,7 @@ import { queryClient } from '~/query/query-client';
 import type { Lane } from '~/query/sync/sync-store';
 import { rowIdsOfMutations } from '~/query/writes/mutation-queue';
 
-/** Drops cached details of rows below `channelId`, which may be an organization id, once nothing observes them. */
+/** Removes cached detail queries for rows under `channelId` once unobserved. */
 export function removeEntityDetailsBelow(entityType: ProductEntityType, channelId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const columns = hierarchy.getOrderedAncestors(entityType).map((type) => appConfig.entityIdColumnKeys[type]);
@@ -37,7 +37,7 @@ export function removeEntityDetailsBelow(entityType: ProductEntityType, channelI
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 
-/** Filters combine with AND: one declared key excludes the row, unless the row lacks the field. */
+// Equality filters combine with AND; missing fields on a row do not exclude it.
 const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equalityKeys: readonly string[]): boolean =>
   filters
     .flatMap((filter) => Object.entries(filter))
@@ -48,7 +48,7 @@ const filtersExcludeRow = (filters: object[], row: Record<string, unknown>, equa
       return isScalar(rowValue) && String(rowValue) !== String(value);
     });
 
-/** Whether a filtered list's server filters may take one of `newRows`; a home list is patched directly. */
+// True when a filtered list's server filters could match at least one row in `newRows`.
 function mayTake(entityType: ProductEntityType, queryKey: QueryKey, newRows: RowBase[]): boolean {
   const filters = queryKey.slice(2).filter(isFilterSegment);
   if (!filters.length || !newRows.length) return false;
@@ -56,7 +56,6 @@ function mayTake(entityType: ProductEntityType, queryKey: QueryKey, newRows: Row
   return !equalityKeys || !newRows.every((row) => filtersExcludeRow(filters, asRecord(row), equalityKeys));
 }
 
-/** Whether a filtered list lacks one of `rows` that it may take. */
 function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityType, rows: RowBase[]): boolean {
   const held = new Set(listRows<RowBase>(state.data).map(({ id }) => id));
   return mayTake(
@@ -66,14 +65,11 @@ function lacksWrittenRow({ queryKey, state }: Query, entityType: ProductEntityTy
   );
 }
 
-/**
- * Writes rows as the server answered them into every cached query of the organization that holds or takes them.
- * A detail and a row new to a list guard their Yjs-owned fields against the cached copy read before any write.
- */
+/** Applies server-returned rows across cached detail and list queries, preserving Yjs-owned fields and pending mutations. */
 export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], organizationId: string): void {
   const keys = getEntityQueryKeys(entityType);
   const tombstones = rows.filter(isTombstone);
-  // A row with a pending mutation is skipped: its optimistic state survives until the mutation's answer replaces it.
+  // Skip rows with pending mutations so optimistic state holds until the mutation response arrives.
   const pendingIds = rowIdsOfMutations(queryClient, entityType, { status: 'pending' });
   const toApply = rows.filter((row) => {
     if (isTombstone(row)) return false;
@@ -93,7 +89,7 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
     guardYjsOwnedFields(entityType, entity, cachedItem ?? references.get(entity.id)),
   );
 
-  // A new row that no list takes stays invisible; the cause is a home list cached outside `keys.list.home`.
+  // Warn if a new row matched no home list and no filtered list exists to invalidate.
   if (!sawFilteredList) {
     for (const row of toApply) {
       const homeChannelId = hierarchy.resolveHomeId(entityType, row);
@@ -105,11 +101,11 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
     }
   }
 
-  // Filtered lists filter on the server: a row one lacks may have come to match it, which its next read tells.
+  // Invalidate filtered lists that might now include a newly modified row.
   for (const query of queryClient.getQueryCache().findAll({ queryKey: keys.list.org(organizationId) })) {
     if (query.state.data !== undefined && lacksWrittenRow(query, entityType, toApply)) query.invalidate();
   }
-  // A new row is worth a read now: one invalidation per write lets the active lists refetch and place it.
+  // Trigger active refetches for filtered lists that may include newly created rows.
   const newRows = toApply.filter((row) => !seen.has(row.id));
   if (!newRows.length) return;
   void queryClient.invalidateQueries({
@@ -118,17 +114,17 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
   });
 }
 
-/** The caller invalidates the lane of a range that came back short or not `ok`; only `error` may retry. */
+// Non-`ok` or incomplete responses trigger lane invalidation; only `error` is retryable.
 interface RangeAnswer {
   status: 'ok' | 'overflow' | 'unsupported' | 'refused' | 'error';
   rows: RowBase[];
-  /** Whether the answer reaches the range's end. */
+  /** True when the response includes rows through `untilSeq`. */
   complete: boolean;
 }
 
 const failedRange = (status: Exclude<RangeAnswer['status'], 'ok'>): RangeAnswer => ({ status, rows: [], complete: false });
 
-/** Reads the rows of one range; it writes nothing. */
+/** Fetches rows for a single sequence range without writing to the query cache. */
 export async function fetchRange(
   { organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange,
   tenantId: string | null,
@@ -144,13 +140,13 @@ export async function fetchRange(
   try {
     const { results: rows } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
 
-    // A stream flush fetches no backlog past one chunk: the caller invalidates the range's lists.
+    // Backlogs exceeding one chunk fall back to list invalidation.
     if (rows.length >= rangeChunkSize) {
       console.debug(`[CacheOps] Range fetch: ${label} overflows one chunk → invalidation`);
       return failedRange('overflow');
     }
 
-    // Writing a page that ignored the range would move the cursor past deletions this client never received.
+    // Reject out-of-range responses so the cursor never skips missed deletions.
     const outside = rowOutsideRange(rows, range);
     if (outside) {
       console.warn(`[CacheOps] Range fetch: ${label} returned seq ${seqOf(outside)} → invalidation`);
@@ -161,7 +157,7 @@ export async function fetchRange(
     return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
-    // A refusal, as of a lane this reader lost, is final.
+    // Non-429 4xx rejections are terminal for this lane.
     return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'refused' : 'error');
   }
 }

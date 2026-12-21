@@ -22,7 +22,7 @@ export function withVariablesFrom<
 
   const mutateAsync = async (input: TInput, options?: TOptions): Promise<TData | (null extends TBuilt ? undefined : never)> => {
     const variables = toVariables(input);
-    // Cast: undefined is in the answer's type whenever `toVariables` may answer null.
+    // Cast: undefined is in the return type whenever `toVariables` can return null.
     return variables === null ? (undefined as never) : mutation.mutateAsync(variables, options);
   };
 

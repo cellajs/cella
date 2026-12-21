@@ -4,12 +4,12 @@ import { create } from 'zustand';
 import type { WaitingRelease } from '~/service-worker/app-update';
 
 interface WaitingUpdate {
-  /** Set when the waiting worker names a release newer than this page's. */
+  /** Set when the waiting worker reports a release newer than this page. */
   release: WaitingRelease | undefined;
 }
 
 interface WaitingUpdateStoreState {
-  /** Null while no new version waits to take over, or once its prompt is closed. */
+  /** Null when no update is waiting or after the prompt is dismissed. */
   update: WaitingUpdate | null;
   setUpdate: (update: WaitingUpdate | null) => void;
 }

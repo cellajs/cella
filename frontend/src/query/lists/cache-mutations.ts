@@ -10,10 +10,7 @@ import type { ListData } from '~/query/types';
 
 type QueryDataAction = 'create' | 'update' | 'remove';
 
-/**
- * `setQueryData` that leaves an invalidated query invalidated: a cache write is no read of the server.
- * @param update - Returning the same data or undefined writes nothing and keeps the timestamp.
- */
+/** `setQueryData` wrapper that preserves existing `isInvalidated` state; returning the same reference or undefined is a no-op. */
 export function writeKeepingInvalidated<T>(queryKey: QueryKey, update: (data: T | undefined) => T | undefined, options?: SetDataOptions): void {
   const query = queryClient.getQueryCache().get(queryClient.defaultQueryOptions({ queryKey }).queryHash);
   const wasInvalidated = query?.state.isInvalidated ?? false;
@@ -28,10 +25,7 @@ export function writeKeepingInvalidated<T>(queryKey: QueryKey, update: (data: T 
   if (written !== undefined && wasInvalidated) query?.invalidate();
 }
 
-/**
- * A cancel restores the last write as fresh: each query that was invalidated or reading is invalidated again.
- * Spares a first read: nothing would start it again, and a list without data takes no optimistic row.
- */
+/** Cancels in-flight fetches for populated queries under `queryKey` and re-invalidates those that were invalidated or fetching. */
 export async function cancelKeepingInvalidated(queryKey: QueryKey): Promise<void> {
   const filters: QueryFilters = { queryKey, predicate: ({ state }) => state.data !== undefined };
   const owed = queryClient
@@ -64,7 +58,7 @@ function changePageItems<T extends RowBase>(pageItems: T[], changedItems: T[], a
   }
 }
 
-/** Totals move only by rows that enter or leave: a partial overlap cannot drift them. */
+// Adjust totals only by rows actually added or removed to prevent drift on partial overlap.
 function changeListItems(data: ListData<RowBase>, items: RowBase[], action: QueryDataAction, insertOrder?: 'asc' | 'desc') {
   const cachedIds = new Set(listRows(data).map(({ id }) => id));
   const changedItems = items.filter(({ id }) => (action === 'create' ? !cachedIds.has(id) : cachedIds.has(id)));
@@ -87,7 +81,7 @@ function changeListItems(data: ListData<RowBase>, items: RowBase[], action: Quer
   );
 }
 
-/** A paged list takes new rows in the createdAt order its key names; a flat list prepends them. */
+// Paged lists insert new rows by the key's `createdAt` order; flat lists prepend them.
 function changeListData(queryKey: QueryKey, items: RowBase[], action: QueryDataAction): void {
   writeKeepingInvalidated<ListData<RowBase>>(
     queryKey,
@@ -101,7 +95,7 @@ export interface ListChanges {
   create: RowBase[];
 }
 
-/** Rows need distinct ids; each goes where `changeListData` would put it alone, and the last prepended row leads. */
+/** Applies removals, updates, and inserts in one write (requires distinct row ids). */
 export function writeListChanges(queryKey: QueryKey, { remove, update, create }: ListChanges): void {
   writeKeepingInvalidated<ListData<RowBase>>(queryKey, (data) => {
     if (!data) return data;
@@ -140,10 +134,7 @@ export function removeDetailQueriesById(detailBase: QueryKey, ids: Iterable<stri
   if (filters) queryClient.removeQueries(filters);
 }
 
-/**
- * Removes an observed detail once its page lets go: its observer would fetch it again at once.
- * An optimistic delete uses {@link removeDetailQueriesById}: its callbacks read a missing detail as deleted.
- */
+/** Removes detail queries once they have zero observers (prevents immediate refetch of mounted details). */
 export function removeDetailQueriesOnceUnobserved(detailBase: QueryKey, ids: Iterable<string>) {
   const filters = detailsById(detailBase, ids);
   if (!filters) return;

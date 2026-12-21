@@ -21,65 +21,63 @@ import {
 import { postTabMessage, yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import { getLocalUserDb, type LocalUserDatabase, type ParkedYDocEntry, type ParkReason, type YDocEntry, type YDocKey } from '~/query/local-user-db';
 
-/** A document's update rows are trimmed into its base past this many rows, or past `trimBytes`. */
+// Compaction thresholds for folding update rows into the base snapshot.
 const trimRows = 100;
 const trimBytes = 256 * 1024;
 
-/** Origin of applied stored state: not a local edit, and not stored again. */
+/** Transaction origin for replayed stored updates so they are not re-persisted. */
 export const storageOrigin = Symbol('yjs-store');
 
-/** The update rows a connection's document holds. */
+/** Stored update rows currently applied to a connection's document. */
 export interface AppliedRows {
-  /** The newest row id the load read; 0 when nothing was loaded. */
+  /** Highest row id loaded from storage; 0 when nothing was loaded. */
   upTo: number;
-  /** Rows past `upTo` the document holds: this tab's own, and those other tabs sent. */
+  /** Row ids beyond `upTo` committed by this browser tab or received from peer tabs. */
   ids: Set<number>;
 }
 
-/** The proof that the server holds a document's local rows: a saved handshake, or a connection that turned clean. */
+/** Server confirmation allowing stored local rows to be marked synced. */
 export type StoreProof = { type: 'handshake'; applied: AppliedRows } | { type: 'clean' };
 
-/** Stores an edited document on the device. A `local` row holds an edit not proven saved; only a proof clears it. */
+/** Persists collaborative document updates to IndexedDB; `local` rows remain unsynced until proven. */
 export interface YDocWriter {
-  /** Queues an applied update; flushed per task. `local` rows are broadcast to other tabs after the commit. */
+  /** Queues an update for the next task flush; broadcasts local rows to peer tabs after commit. */
   append: (update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }) => void;
-  /** Clears local rows: every row in `applied` (handshake), or this tab's own (clean). */
+  /** Marks covered local rows synced (all `applied` rows on handshake, or own rows on clean). */
   prove: (proof: StoreProof) => Promise<void>;
-  /** Moves the document to `unsaveableYDocs` and stops writing. A rejection leaves the edits only in the document. */
+  /** Moves unsaved state to `unsaveableYDocs` and stops writing. */
   park: (reason: ParkReason) => Promise<ParkedYDocEntry>;
-  /** Deletes the stored document, and writes nothing more. */
+  /** Deletes the stored document and stops writing. */
   drop: () => Promise<void>;
-  /** True once storing failed for good (the quota, after eviction and one retry); edits still sync online. */
+  /** True after persistent storage fails permanently (after eviction and one retry). */
   readonly failed: boolean;
-  /** True while local edits wait for their commit: until then they live only in the document. */
+  /** True while local edits are queued or committing to IndexedDB. */
   readonly pending: boolean;
 }
 
 interface YDocWriterOptions {
-  /** The connection's rows; the writer adds each own row once committed. */
+  /** Tracks committed row ids for handshake proofs. */
   applied?: AppliedRows;
-  /** Runs when `pending` or `failed` changed, never while the writer is built. */
+  /** Invoked when `pending` or `failed` changes after construction. */
   onChange?: () => void;
-  /** The text of the offline seed the document started from, stored with its entry. */
+  /** Offline seed metadata stored on the document entry. */
   seed?: YDocEntry['seed'];
-  /** The document holds edits no row has: the first write stores the whole document as a local row. */
+  /** Writes the full document as a local row on first commit for pre-existing unsaved edits. */
   unsaved?: boolean;
 }
 
-/** True for the browser's quota error, which Dexie may wrap. */
+// Handles Dexie-wrapped `QuotaExceededError`.
 function isQuotaError(error: unknown): boolean {
   if (!isRecord(error)) return false;
   return error.name === 'QuotaExceededError' || (isRecord(error.inner) && error.inner.name === 'QuotaExceededError');
 }
 
 interface Batch {
-  /** Local edits, merged into one `local` row and broadcast. */
   local: Uint8Array[];
-  /** Updates from the relay, the HTTP routes, or a tab whose own write failed: one row, not local. */
   remote: Uint8Array[];
-  /** The writer's first batch: stamps `lastOpenedAt` and replaces a stored document of another seed id. */
+  /** Stamps `lastOpenedAt` and replaces any stored document from a different seed id. */
   isFirst: boolean;
-  /** The document holds unsaved edits no row has: a local row of its whole state. */
+  /** Encodes the entire document as a local row for edits made before storage started. */
   fullLocal: boolean;
 }
 
@@ -88,13 +86,12 @@ const isEmptyBatch = (batch: Batch) => !batch.local.length && !batch.remote.leng
 
 interface Commit {
   ownRowId: number | null;
-  /** The row that holds exactly the batch's local edits; null when the local row holds more. */
+  /** Row id containing only this batch's local edits; null if merged with fuller state. */
   broadcastRowId: number | null;
-  /** The document was written whole: first stored, or rewritten after an eviction. */
+  /** True when the base document row was newly created. */
   created: boolean;
-  /** The document's update rows passed a trim threshold. */
   trimDue: boolean;
-  /** The stored document is another seed id's: this writer's document was replaced. */
+  /** True when another browser tab already replaced storage with a different seed id. */
   superseded: boolean;
 }
 
@@ -102,22 +99,19 @@ class StoreWriter implements YDocWriter {
   failed = false;
   private batch: Batch = emptyBatch();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** Batches being written, and those of them holding local edits. */
   private writing = 0;
   private writingLocal = 0;
   private chain: Promise<void> = Promise.resolve();
-  /** Own `local` rows committed and not yet cleared by a proof. */
+  // Own committed local rows not yet cleared by a proof.
   private readonly ownRows = new Set<number>();
-  /** Parked or dropped: nothing more is written. */
   private closed = false;
-  /** Set on destroy, park or drop: the writer leaves `writers` once its writes finish. */
+  // Removed from `writers` once in-flight writes finish.
   released = false;
 
   readonly key: YDocKey;
   private readonly docRef: YjsDocRef;
   private readonly db: LocalUserDatabase;
   private readonly doc: Y.Doc;
-  /** The history the stored rows belong to. */
   private readonly seedId: string;
   private readonly options: YDocWriterOptions;
 
@@ -145,7 +139,7 @@ class StoreWriter implements YDocWriter {
 
   append(update: Uint8Array, local: boolean, fromTab?: { rowId: number | null }) {
     if (this.closed) return;
-    // Another tab already stored this edit; an edit whose write failed there (null `rowId`) is stored here.
+    // Skip edits already persisted by the sender tab; persist when sender storage failed (`rowId: null`).
     if (fromTab && fromTab.rowId !== null) return;
     if (this.failed) {
       if (local && !fromTab) this.broadcast(update, null);
@@ -158,7 +152,7 @@ class StoreWriter implements YDocWriter {
     if (this.pending !== wasPending) this.options.onChange?.();
   }
 
-  /** Writes what is queued now; resolves once every write so far committed. */
+  /** Commits any queued batch and resolves once all prior writes settle. */
   flush(): Promise<void> {
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
@@ -182,7 +176,7 @@ class StoreWriter implements YDocWriter {
 
   prove(proof: StoreProof): Promise<void> {
     if (this.closed) return Promise.resolve();
-    // What the proof covers is fixed now: rows committed later stay local until the next proof.
+    // Snapshot covered rows now so later commits stay local until the next proof.
     const own = proof.type === 'clean' ? [...this.ownRows] : null;
     if (own && own.length === 0) return Promise.resolve();
     const covers = (id: number) => (own ? own.includes(id) : proof.type === 'handshake' && (id <= proof.applied.upTo || proof.applied.ids.has(id)));
@@ -191,7 +185,7 @@ class StoreWriter implements YDocWriter {
       await this.db
         .transaction('rw', this.db.yDocs, this.db.yDocUpdates, async () => {
           const entry = await this.db.yDocs.get(keyPath(this.key));
-          // Another seed id's rows are another history, which this proof says nothing about.
+          // Ignore proofs for a different seed id.
           if (!entry || entry.seedId !== this.seedId) return;
           await rowsOf(this.db, this.key)
             .filter((row) => row.local === 1 && covers(row.id))
@@ -201,7 +195,7 @@ class StoreWriter implements YDocWriter {
             .count();
           await this.db.yDocs.put({ ...entry, unsynced: left > 0 ? 1 : 0 });
         })
-        // A proof that failed leaves rows local, which is the safe direction: the next proof clears them.
+        // Leaving rows marked local on error is safe; a later proof clears them.
         .catch((error) => console.warn('[yjs-store] Proof not stored', error));
       for (const id of this.ownRows) if (covers(id)) this.ownRows.delete(id);
     });
@@ -209,7 +203,7 @@ class StoreWriter implements YDocWriter {
 
   park(reason: ParkReason): Promise<ParkedYDocEntry> {
     this.close();
-    // Encoded before returning: the caller destroys the document next. The writer's first write loaded Yjs.
+    // Encode synchronously before the caller destroys `this.doc`.
     const state = loadedYjs()?.encodeStateAsUpdate(this.doc);
     return this.enqueueTask(async () => {
       const Yjs = await loadYjs();
@@ -248,14 +242,14 @@ class StoreWriter implements YDocWriter {
     if (!this.busy) writers.delete(this);
   }
 
-  /** Runs `task` after every earlier write and proof of this writer; the chain itself never rejects. */
+  // Serializes operations per writer; `chain` swallows rejections so subsequent tasks run.
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.chain.then(task);
     this.chain = run.then(noop, noop);
     return run;
   }
 
-  /** Like `enqueue`, for a proof, park or drop: `flushYjsStore` waits for these too. */
+  // Enqueues and registers the task for `flushYjsStore`.
   private enqueueTask<T>(task: () => Promise<T>): Promise<T> {
     return track(this.enqueue(task));
   }
@@ -283,7 +277,7 @@ class StoreWriter implements YDocWriter {
       try {
         commit = await this.commit(Yjs, { batch, local, remote, unproven: this.ownRows.size > 0 });
       } catch (error) {
-        // Signed out, or deleted in another tab: the database is gone, and the write with it.
+        // Stop if the database was closed or replaced by sign-out.
         if (getLocalUserDb() !== this.db) {
           this.closed = true;
           return;
@@ -292,14 +286,14 @@ class StoreWriter implements YDocWriter {
           this.fail(error);
           break;
         }
-        // The one retry follows eviction and a trim on a quota error, and reopens a database another tab upgraded.
+        // Retry once after relieving quota or letting Dexie reopen after a version upgrade.
         if (isQuotaError(error)) await relieveQuota(this.key);
       }
     }
     if (commit?.superseded) this.fail(new Error('the stored document is another seed id'));
     if (this.closed) return;
 
-    // A document written whole holds no row this writer wrote before.
+    // A full rewrite replaces all prior local row ids.
     if (commit?.created) this.ownRows.clear();
     if (commit?.ownRowId) {
       this.ownRows.add(commit.ownRowId);
@@ -310,7 +304,7 @@ class StoreWriter implements YDocWriter {
     if (commit?.created) scheduleEviction();
   }
 
-  /** One `rw` transaction: the batch's rows, or the whole document when nothing is stored, and the metadata. */
+  // Writes update rows (or a full snapshot if absent) and updates metadata in one rw transaction.
   private commit(
     Yjs: typeof Y,
     { batch, local, remote, unproven }: { batch: Batch; local: Uint8Array | null; remote: Uint8Array | null; unproven: boolean },
@@ -322,9 +316,8 @@ class StoreWriter implements YDocWriter {
       let entry = await db.yDocs.get(keyPath(key));
 
       if (entry && entry.seedId !== seedId) {
-        // A later batch finds a document another tab replaced: this writer's document is stale.
         if (!batch.isFirst) return { ...result, superseded: true };
-        // Starting on a reseed: the stored document is another history, whose unsaved edits are parked.
+        // Park unsynced edits from the old seed history before writing the reseeded document.
         if (entry.unsynced) await parkStored(Yjs, db, entry, 'replaced', []);
         else await deleteStored(db, key);
         entry = undefined;
@@ -333,7 +326,7 @@ class StoreWriter implements YDocWriter {
       const addRow = (update: Uint8Array, isLocal: boolean) => db.yDocUpdates.add({ ...key, update, local: isLocal ? 1 : 0 });
 
       if (!entry) {
-        // Unproven own rows of a document deleted under this tab are gone, but `doc` still holds their edits.
+        // Rewrite full state; `unproven` preserves edits whose earlier rows were deleted.
         const state = Yjs.encodeStateAsUpdate(doc);
         await db.yDocStates.put({ ...key, state });
         const unsaved = batch.fullLocal || local !== null || unproven;
@@ -358,7 +351,7 @@ class StoreWriter implements YDocWriter {
         added += remote.byteLength;
       }
       if (batch.fullLocal) {
-        // Edits made before storing started are in no row: the whole document covers them, and the batch's own.
+        // Capture edits made before storage started alongside this batch.
         const state = Yjs.encodeStateAsUpdate(doc);
         result.ownRowId = await addRow(state, true);
         added += state.byteLength;
@@ -389,7 +382,7 @@ class StoreWriter implements YDocWriter {
   }
 }
 
-/** Starts storing `doc` of history `seedId` on the bound user's database; null while no database is bound. */
+/** Starts persisting `doc` under `seedId` in the user's IndexedDB; returns null if no database is open. */
 export function createYDocWriter(docRef: YjsDocRef, doc: Y.Doc, seedId: string, options: YDocWriterOptions = {}): YDocWriter | null {
   const db = getLocalUserDb();
   if (!db) return null;

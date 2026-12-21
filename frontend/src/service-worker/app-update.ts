@@ -10,12 +10,12 @@ import { swMessage } from '~/service-worker/sw-messages';
 /** Whether this page registers the service worker: the dev server serves none, and an embedded page loses its token on a reload. */
 export const registersWorker = (): boolean => appConfig.has.pwa && !import.meta.env.DEV && !isEmbedded && !memoryBoot;
 
-/** Whether this page hears of a newer release and can move to it: a service worker controls it, whose successor raises the reload prompt. */
+/** Whether this page receives update prompts from an active controlling service worker. */
 export const takesUpdates = (): boolean => registersWorker() && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
 
-// What the waiting worker gets to take control before the takeover gives up.
+// Timeout for the waiting worker to take control before aborting takeover.
 const activateTimeoutMs = 5000;
-// Every answer of an API on another release asks for a check.
+// Minimum interval between update checks triggered by API release mismatches.
 const updateCheckThrottleMs = 30 * 1000;
 let lastUpdateCheckAt = 0;
 
@@ -23,18 +23,18 @@ const getRegistration = async () => ('serviceWorker' in navigator ? navigator.se
 
 const takeoverProbeMs = 2000;
 
-/** A release that raised `clientCacheVersion` drops the stored queries, and offline nothing fills them again. */
+/** Takeover requires connectivity: a `clientCacheVersion` bump clears stored queries that offline mode cannot refill. */
 export const mayTakeOver = async () => navigator.onLine && (await isReachable(takeoverProbeMs));
 
-/** Lets a waiting service worker take over first: a plain reload stays on the old worker's release. */
+/** Activates a waiting service worker before reloading so the page moves off the old release. */
 export async function reloadApp() {
   if (!(await takeOverAndReload())) window.location.reload();
 }
 
-/** A page opened with this search param takes over first, as a reload does: the reload prompt's link carries it. */
+/** Query parameter set by the reload prompt to trigger takeover on boot. */
 export const takeOverSearchParam = 'update';
 
-/** Returns false, without a reload, when no worker takes over. */
+/** Returns false without reloading when no waiting worker takes over. */
 export async function takeOverAndReload() {
   const waiting = (await getRegistration())?.waiting;
   if (!waiting || !(await mayTakeOver())) return false;
@@ -48,7 +48,6 @@ export async function takeOverAndReload() {
   return tookOver;
 }
 
-/** Without the parameter the next boot renders. */
 function reloadWithoutTakeOverParam() {
   const url = new URL(window.location.href);
   if (url.searchParams.has(takeOverSearchParam)) {
@@ -62,28 +61,27 @@ export async function reloadOntoWaitingWorker() {
   const [navigation] = performance.getEntriesByType('navigation');
   const reloaded = navigation instanceof PerformanceNavigationTiming && navigation.type === 'reload';
   if (!reloaded && !new URLSearchParams(window.location.search).has(takeOverSearchParam)) return false;
-  // No plain reload when the takeover fails: with the worker still waiting, every boot would reload again.
+  // Skip plain reload on failure: a still-waiting worker would cause a reload loop.
   return takeOverAndReload();
 }
 
 const releasesSchema = z.array(z.object({ version: z.string(), releasedAt: z.iso.datetime({ local: true }) }));
 
-/** The release headings of the changelog the docs page imports, newest first (`vite/changelog-releases.ts`). */
+/** Changelog releases newest first (`vite/changelog-releases.ts`). */
 export type Releases = z.infer<typeof releasesSchema>;
 
-/** A waiting worker's version, newer than this page's, and when the release after this page's came out. */
+/** Waiting worker version newer than this page and the release date of the first newer version. */
 export interface WaitingRelease {
   version: string;
   behindSince: Date;
 }
 
-// A rollback's worker can lack the `swMessage.getReleases` handler and never answers.
+// A rolled-back worker may lack the `swMessage.getReleases` handler and never respond.
 const releasesReplyTimeoutMs = 1000;
 
 /**
- * Asks the waiting worker which releases it brings.
- * @returns undefined when no worker waits or answers, answers in a shape a later release chose, or brings no release
- * newer than this page's, as a build of main or a rollback.
+ * Queries the waiting worker for its release list.
+ * @returns undefined when no worker waits or responds, the response shape is unrecognized, or no newer release exists.
  */
 export async function readWaitingRelease(): Promise<WaitingRelease | undefined> {
   const waiting = (await getRegistration())?.waiting;
@@ -104,24 +102,24 @@ export async function readWaitingRelease(): Promise<WaitingRelease | undefined> 
   return { version: releases[0].version, behindSince: new Date(releases[index - 1].releasedAt) };
 }
 
-/** A newer worker the browser finds installs and waits, which raises the reload prompt. */
+/** Triggers a throttled service worker update check. */
 export async function checkForUpdate() {
   if (Date.now() - lastUpdateCheckAt < updateCheckThrottleMs) return;
   lastUpdateCheckAt = Date.now();
   await (await getRegistration())?.update().catch(() => {});
 }
 
-/** An answer from an API on another release looks for this page's update; an answer that names no release says nothing. */
+/** Triggers an update check when an API response reports a different release version. */
 export function noteApiRelease(release: string | null): void {
   if (release && release !== __APP_VERSION__) void checkForUpdate();
 }
 
 let staleRelease = false;
 
-/** Whether a newer release runs beside this one, which then writes none of the stored queries. */
+/** True once a newer release is detected in another browser tab or persisted store; blocks cache writes. */
 export const isReleaseStale = (): boolean => staleRelease;
 
-/** Records that this release is stale after a newer release announces itself in another browser tab or wrote the store, and looks for the new release: a worker it finds raises the reload prompt. */
+/** Marks this release stale and checks for an updated service worker. */
 export function setReleaseStale(): void {
   if (staleRelease) return;
   staleRelease = true;

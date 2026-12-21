@@ -29,11 +29,10 @@ const docsFiles = new Set(['/static/openapi.json', '/static/types.gen.ts', '/sta
 
 const linkCodePath = new RegExp(linkCodePathname);
 
-/** How long a short link waits for the server before its app page opens from the cached shell. */
+// Timeout waiting for the server on a short link before falling back to the cached shell.
 const shortLinkServerMs = 3000;
 
-// Ahead of Serwist's listener: the server knows whether a short link's row is shared, which opens it to a visitor.
-// Without an answer the app page opens from the cached shell, for a signed-in reader whose device holds the row.
+// Registered before Serwist: the server resolves shared visitor links, while timeout or 5xx falls back to the cached shell.
 self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate') return;
   const url = new URL(event.request.url);
@@ -45,7 +44,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(Promise.race([fetch(event.request), unanswered]).then((response) => (response.status >= 500 ? appPage() : response), appPage));
 });
 
-// A new release waits until a browser tab posts `swMessage.skipWaiting`: from the prompt, a reload or the idle takeover.
+// A new release waits until a browser tab sends `swMessage.skipWaiting`.
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: false,
@@ -53,7 +52,7 @@ const serwist = new Serwist({
   precacheOptions: { cleanupOutdatedCaches: true, concurrency: 10, navigateFallback: 'index.html', navigateFallbackDenylist: navigationDenylist },
   runtimeCaching: [
     {
-      // Docs files keep stable names per release; the app appends ?v=<sha> so each release keys fresh cache entries.
+      // Docs files keep stable paths; the app appends `?v=<sha>` to bust cache per release.
       matcher: ({ url }) => url.origin === self.location.origin && (url.pathname.startsWith('/static/docs.gen/') || docsFiles.has(url.pathname)),
       handler: new StaleWhileRevalidate({ cacheName: 'docs-gen', plugins: [new ExpirationPlugin({ maxEntries: 40 })] }),
     },
@@ -61,7 +60,7 @@ const serwist = new Serwist({
 });
 serwist.addEventListeners();
 
-// While this worker waits, the reload prompt asks which releases it brings.
+// Replies to the reload prompt with the releases bundled in this waiting worker.
 self.addEventListener('message', (event) => {
   if (event.data?.type !== swMessage.getReleases) return;
   const [port] = event.ports;
@@ -72,7 +71,7 @@ self.addEventListener('message', (event) => {
 // English only: the payload carries ids and a kind, never localized text.
 const pushTitles: Record<string, string> = { mention: 'You were mentioned', reply: 'New reply', comment: 'New comment' };
 
-/** Checked by hand: the worker bundle carries no Zod. */
+// Manual guard because the worker bundle excludes Zod.
 const isNotificationPush = (value: unknown): value is NotificationPushPayload =>
   isRecord(value) &&
   value.t === 'notif' &&
@@ -83,7 +82,7 @@ const isNotificationPush = (value: unknown): value is NotificationPushPayload =>
 
 self.addEventListener('push', (event) => {
   const data = event.data ? parseJson(event.data.text()) : undefined;
-  // Not an app payload; showing nothing is safe since the server never sends opaque pushes.
+  // Ignore non-app payloads; the server only sends structured notification pushes.
   if (!isNotificationPush(data)) return;
   event.waitUntil(handleNotificationPush(data));
 });
@@ -97,7 +96,7 @@ async function handleNotificationPush(data: NotificationPushPayload): Promise<vo
   await updateUnreadBadge();
 }
 
-/** The push carries no count; the API's recount is current and cheap. */
+// Push payloads omit counts; query the API for the current unread total.
 async function updateUnreadBadge(): Promise<void> {
   try {
     const response = await fetch(`${__BACKEND_URL__}/notifications?maxPageSize=1`, { credentials: 'include' });
@@ -117,7 +116,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(focusOrOpenApp(url));
 });
 
-/** A framed embedded page does not count as an open browser tab. */
+// Embedded frames do not count as an open top-level browser tab.
 async function focusOrOpenApp(url: string): Promise<void> {
   const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const existing = clientList.find((client) => client.frameType === 'top-level');
@@ -129,7 +128,7 @@ async function focusOrOpenApp(url: string): Promise<void> {
   if ('navigate' in existing) await existing.navigate(url);
 }
 
-// Re-subscribe after a rotation, or the device gets no pushes until the user toggles push off and on again.
+// Re-subscribe on key rotation so push delivery continues without manual toggling.
 self.addEventListener('pushsubscriptionchange', (event) => event.waitUntil(resubscribe(event.oldSubscription)));
 
 async function resubscribe(oldSubscription: PushSubscription | null): Promise<void> {

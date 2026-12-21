@@ -67,7 +67,7 @@ export function invalidateEmbeddingHosts(embeddedProductType: ProductEntityType,
     if (!hasEntityQueryKeys(embedding.hostProductType)) continue;
     const keys = getEntityQueryKeys(embedding.hostProductType);
     void queryClient.invalidateQueries({ queryKey: keys.list.org(organizationId) });
-    // A host's detail holds the same copies under a key that names no organization.
+    // Host detail keys omit `organizationId`; filter by cached row data.
     void queryClient.invalidateQueries({
       queryKey: keys.detail.base,
       predicate: ({ state }) => isRecord(state.data) && state.data.organizationId === organizationId,

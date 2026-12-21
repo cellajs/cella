@@ -7,11 +7,11 @@ const syncTrustedStaleTime = Number.POSITIVE_INFINITY;
 
 const syncFallbackStaleTime = 5 * 60 * 1000;
 
-/** What the leader tab's stream says of live delivery. */
+/** Live sync delivery health broadcast by the leader tab. */
 export const syncHealthSchema = z.object({
-  /** False only after a hard stream error: catchup reconciles every connection. */
+  /** False only after a hard stream error; catchup reconciles every reconnect. */
   streamHealthy: z.boolean(),
-  /** True while the server says CDC reads nothing: the open stream brings no change of others. */
+  /** True while the server reports CDC is unreachable. */
   cdcAway: z.boolean(),
 });
 

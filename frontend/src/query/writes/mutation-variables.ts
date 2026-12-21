@@ -18,7 +18,7 @@ export interface UpdateVariables<TOps> extends QueryOrgContext {
   stx: StxBase;
 }
 
-/** A delete of rows, each as the cache held it: their channel columns name the lists they leave. */
+/** Delete payload carrying cached rows so their channel columns identify which lists to remove them from. */
 export interface DeleteVariables<TRow> extends QueryOrgContext {
   rows: TRow[];
   stx: StxBase;
@@ -93,11 +93,7 @@ export const withVariablesVersion = (mutation: DehydratedMutation): DehydratedMu
 /** Only a sync write carries an stx: the server arbitrates the write when it is sent again. */
 export const hasStx = (variables: unknown): boolean => isRecord(variables) && isRecord(variables.stx);
 
-/**
- * Brings one mutation of a restored queue to the shape this release reads, before it is hydrated. One the upgrade does not know or throws
- * on, and one a newer release stored, is left out: replayed as it is, its `mutationFn` would misread it.
- * @returns The mutation to hydrate, carrying the stamp of its shape, or null when it is left out.
- */
+/** Upgrades a persisted mutation's variables to the current release version; returns null if unreadable or from a newer release. */
 export function upgradePersistedMutation(mutation: DehydratedMutation): DehydratedMutation | null {
   const stored = mutation.meta?.variablesVersion ?? 1;
   const registered = versions.get(versionKey(mutation.mutationKey));

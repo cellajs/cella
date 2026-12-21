@@ -7,67 +7,65 @@ import { type FinalAnswer, pullYjsDiff, pushYjsDiff } from '~/modules/common/yjs
 import type { StoreProof } from '~/modules/common/yjs/store-writer';
 import type { ParkReason } from '~/query/local-user-db';
 
-/** How long the socket may take to sync after starting before HTTP takes over, while the API answers. */
+/** Max WebSocket sync wait before falling back to HTTP transport. */
 export const wsSyncDeadlineMs = 5_000;
-/** Pull interval for peers' edits while an editor holds the connection and the tab is visible. */
+// Pull interval for remote edits while an editor is mounted and visible.
 const httpPullMs = 10_000;
-/** Local edits wait this long for more before one post carries them all, and never longer than `httpPushMaxWaitMs`. */
+// Debounce and max-wait bounds for batching local edits into one HTTP push.
 const httpPushDebounceMs = 500;
 const httpPushMaxWaitMs = 2_000;
 /**
- * Matches the push route's limit: under the API's 1 MB body limit once base64url-encoded.
+ * Max unencoded push chunk size, keeping base64url payloads under the 1 MB API body limit.
  * @testSeam
  */
 export const httpChunkBytes = 512 * 1024;
-/** Focus, or the tab turning visible, pulls at most this often. */
+// Minimum interval between focus/visibility-triggered pulls.
 const httpPullGapMs = 2_000;
-/** A failed request retries after 1 s, doubling up to 60 s: the routes' limiter counts a caller per minute. */
+// Exponential backoff bounds (rate limiter counts requests per minute).
 const httpRetryMs = 1_000;
 const httpRetryMaxMs = 60_000;
 
-/** What the link reads of a connection and reports to it; the connection builds one per document. */
+/** Connection callbacks and state accessors required by `HttpLink`. */
 export interface HttpLinkPort {
   docRef: YjsDocRef;
   yDoc: Y.Doc;
   seedId: () => string | null;
-  /** The first announcement sets the seed id; false: another seed id, a reseed. */
+  /** Records the initial seed id; returns false on a mismatched reseed. */
   adoptSeedId: (seedId: string) => boolean;
   unsaved: () => boolean;
-  /** Every stored row the document holds now. */
   handshakeProof: () => StoreProof;
-  /** Skipped once a rebuild replaced the document. */
+  /** Skipped if a rebuild already replaced the document. */
   prove: (proof: StoreProof) => void;
   applyRemote: (update: Uint8Array) => void;
-  /** An editor holds the connection: pulls run. */
+  /** True while an editor holds the connection and periodic pulls should run. */
   watched: () => boolean;
-  /** The ledger changed: the connection checks whether the server now holds every edit. */
+  /** Invoked when transport state changes so the connection can re-check cleanliness. */
   onChange: () => void;
-  /** Runs on the routes' final answer, after the link left. */
+  /** Invoked on a terminal server response after leaving HTTP transport. */
   onEnd: (reason: ParkReason) => void;
 }
 
-/** A 409's `seedId` is the server's current seed id, or null when the server holds no document. */
+// A 409 `seedId` is the server's current seed id, or null when no document exists yet.
 type Failure = { type: 'end'; reason: FinalAnswer } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
 
 function classify(error: unknown): Failure {
-  // A network failure, or an answer that failed validation.
   if (!(error instanceof ApiError)) return { type: 'retry' };
   if (error.status === 403) return { type: 'end', reason: 'denied' };
   if (error.status === 404) return { type: 'end', reason: 'deleted' };
-  // The API of another release cannot read this request: the edits wait for the page's update.
+  // Release mismatch: wait for the page update.
   if (isUpdateRequired(error)) return { type: 'retry' };
   if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'refused' };
   if (error.status === 409) {
     const seedId = error.seedId;
     return { type: 'conflict', seedId: typeof seedId === 'string' ? seedId : null };
   }
-  // 401, 429 and 5xx.
+  // 401, 429, and 5xx retry with backoff.
   return { type: 'retry' };
 }
 
 const retryDelay = (attempt: number) => Math.min(httpRetryMs * 2 ** attempt, httpRetryMaxMs);
 
-/** Merges updates in order into posts of up to `cap` bytes; a bigger update waits for the socket, which takes 2 MB. */
+// Groups updates into chunks up to `cap` bytes; larger updates wait for the 2 MB WebSocket limit.
 function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: Uint8Array[]; oversize: number } {
   const batches: Uint8Array[] = [];
   let oversize = 0;
@@ -76,7 +74,7 @@ function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: U
   const close = () => {
     if (group.length === 0) return;
     const merged = group.length === 1 ? group[0] : Y.mergeUpdates(group);
-    // A merge that grew past the cap sends the group unmerged: each update fits.
+    // Send updates individually if merging expanded past `cap`.
     if (merged.length <= cap) batches.push(merged);
     else batches.push(...group);
     group = [];
@@ -96,34 +94,29 @@ function batchUpdates(updates: Uint8Array[], cap = httpChunkBytes): { batches: U
 }
 
 /**
- * A connection's HTTP transport while the relay is out of reach: pulls peers' edits and posts its own.
- * Ledger: a post's 200 is its update's `Saved`; the handshake's 200 proves the server holds the document as encoded.
- * Posts go one at a time and are never aborted: a 200 after the link left still proves the rows it covered.
+ * HTTP fallback transport when the Yjs relay is unreachable.
+ * Posts run serially and are never aborted so a 200 after `leave()` still proves its rows.
  */
 export class HttpLink {
   private readonly port: HttpLinkPort;
   private readonly doc: Y.Doc;
 
-  // Bumped by each enter and leave; a request of an earlier count settles, but changes nothing past its proof.
+  // Incremented on each enter/leave to ignore stale completions.
   private enterCount = 0;
   private active = false;
   private entering: Promise<boolean> | null = null;
-  /** True once the current enter's pull answered: its handshake may be encoded. */
   private entered = false;
   private pulling: { count: number; done: Promise<boolean> } | null = null;
   private lastPullAt = Number.NEGATIVE_INFINITY;
   private pullTimer: ReturnType<typeof setInterval> | undefined;
-  /** Backoffs being waited out, which a leave ends at once. */
   private readonly backoffs = new Set<() => void>();
 
-  // Handshake: `held` when the document is too large to post.
+  // `held` when the handshake diff exceeds `httpChunkBytes`.
   private handshake: 'pending' | 'proven' | 'held' = 'pending';
-  /** The server's state vector as the last pull answered it. */
   private serverVector: Uint8Array | undefined;
 
-  // Outbox
   private queued: Uint8Array[] = [];
-  /** True when a queued edit is too large to post and waits for the socket. */
+  // True when a queued edit exceeds `httpChunkBytes` and must wait for WebSocket.
   private oversized = false;
   private posting = false;
   private inFlight = 0;
@@ -140,7 +133,7 @@ export class HttpLink {
     return this.handshake === 'proven' && !this.oversized && !this.posting && this.inFlight === 0 && this.queued.length === 0;
   }
 
-  /** Resolves true once a pull answered, false only when the link left first or a final answer ended it. */
+  /** Resolves true once the initial pull succeeds, or false if left or ended first. */
   enter(): Promise<boolean> {
     if (this.active) return this.entering ?? Promise.resolve(true);
     this.active = true;
@@ -159,7 +152,7 @@ export class HttpLink {
     return this.entering;
   }
 
-  /** Drops queued edits, which the next handshake on either transport carries. A post in flight still settles. */
+  /** Stops HTTP sync and drops queued edits (the next handshake carries them); in-flight posts settle. */
   leave() {
     this.active = false;
     this.enterCount++;
@@ -177,7 +170,7 @@ export class HttpLink {
     this.backoffs.clear();
   }
 
-  /** Queues a local edit for the next post, or for the next handshake's batches while the link is out. */
+  /** Queues a local update for the next debounced push or handshake batch. */
   queue(update: Uint8Array) {
     this.queued.push(update);
     if (this.active && this.handshake === 'proven') this.schedule(this.enterCount);
@@ -187,7 +180,7 @@ export class HttpLink {
     return this.active && count === this.enterCount;
   }
 
-  /** Waits out a backoff; false when the link left meanwhile. */
+  // Waits out a backoff delay; returns false if `leave()` cancels it.
   private wait(ms: number, count: number) {
     return new Promise<boolean>((resolve) => {
       const cancel = () => {
@@ -227,7 +220,7 @@ export class HttpLink {
     }
   }
 
-  /** One pull at a time per enter: true once its diff is applied. */
+  // Deduplicates concurrent pulls within one `enter()` cycle.
   private pullOnce(count: number): Promise<boolean> {
     if (this.pulling?.count === count) return this.pulling.done;
     const current = { count, done: this.requestPull(count) };
@@ -238,7 +231,7 @@ export class HttpLink {
     return current.done;
   }
 
-  /** Pulls until the API answers; false once the link left or a final answer ended it. */
+  // Retries pulls until the API responds or the link disconnects or ends.
   private async pullUntilAnswered(count: number) {
     for (let attempt = 0; this.isCurrent(count); attempt++) {
       if (await this.pullOnce(count)) return this.isCurrent(count);
@@ -247,10 +240,10 @@ export class HttpLink {
     return false;
   }
 
-  /** True on the update's 200, even if the link left meanwhile; false on a final answer or once the link left. */
+  // Returns true on 200 (even after `leave()`), false on terminal failure or cancellation.
   private async post(update: Uint8Array, count: number): Promise<boolean> {
     const seedId = this.port.seedId();
-    // A pull precedes every post and sets the seed id.
+    // Every post follows a pull that sets `seedId`.
     if (seedId === null) return false;
     this.inFlight++;
     try {
@@ -260,7 +253,6 @@ export class HttpLink {
           await pushYjsDiff(this.port.docRef, seedId, update);
           return true;
         } catch (error) {
-          // The link left: the failure is ignored, and the next handshake carries the document.
           if (!this.isCurrent(count)) return false;
           const failure = classify(error);
           if (failure.type === 'end') {
@@ -271,7 +263,7 @@ export class HttpLink {
             this.finish('replaced');
             return false;
           }
-          // No document: the pull seeds it, and the post goes again at once.
+          // Missing server document: pull to seed it, then retry immediately.
           if (failure.type === 'conflict' && !pulledForConflict) {
             pulledForConflict = true;
             if (await this.pullUntilAnswered(count)) continue;
@@ -285,7 +277,7 @@ export class HttpLink {
     }
   }
 
-  /** Posts the diff the server lacks; a diff too large for one post sends the queued edits in batches first. */
+  // Posts the missing diff; oversized diffs first push queued edits in smaller batches.
   private async runHandshake(count: number): Promise<boolean> {
     const backlog = this.queued;
     this.queued = [];
@@ -299,7 +291,7 @@ export class HttpLink {
       for (const batch of batchUpdates(backlog).batches) {
         if (!(await this.post(batch, count)) || !this.isCurrent(count)) return false;
       }
-      // A pull that went out before the batches answers a vector without them.
+      // Wait for any earlier pull before refreshing the state vector after batching.
       if (this.pulling) await this.pulling.done;
       if (!(await this.pullUntilAnswered(count))) return false;
       proof = this.port.handshakeProof();
@@ -315,7 +307,7 @@ export class HttpLink {
     return this.isCurrent(count);
   }
 
-  /** Posts one at a time: the handshake first, then queued edits in batches. */
+  // Runs handshake then drains queued batches serially.
   private async pump(count: number) {
     if (this.posting) return;
     this.posting = true;
@@ -333,7 +325,7 @@ export class HttpLink {
     } finally {
       this.posting = false;
       this.port.onChange();
-      // An enter while these posts ran found the pump busy: the newer enter pumps now.
+      // Resume pumping if a newer `enter()` occurred while this pump was running.
       if (this.active && this.entered && this.enterCount !== count) void this.pump(this.enterCount);
     }
   }
@@ -356,7 +348,7 @@ export class HttpLink {
     this.maxWaitTimer ??= setTimeout(() => this.flush(count), httpPushMaxWaitMs);
   }
 
-  // Pulls are for an editor someone looks at: a connection kept only to save its edits pulls nothing.
+  // Only poll while an editor is actively observing in a visible tab.
   private readonly pullForEditor = () => {
     if (this.active && this.port.watched() && document.visibilityState === 'visible') void this.pullOnce(this.enterCount);
   };

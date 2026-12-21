@@ -12,7 +12,7 @@ const checkWhileVisible = () => {
   if (document.visibilityState === 'visible') void checkForUpdate();
 };
 
-/** Registers the service worker, looks for a newer one as long as the page lives, and stores the update that waits. */
+/** Registers the service worker, polls for updates, and stores any waiting release. */
 export async function registerWorker() {
   if (!registersWorker()) return;
 

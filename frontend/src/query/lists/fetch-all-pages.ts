@@ -10,10 +10,7 @@ export interface PageRequest {
   pageToken?: string;
 }
 
-/**
- * Pages past the first page's `totalSize` read on by token: a total that trails the list truncates nothing.
- * Skips step by the first page's length: a list may cap `maxPageSize`, and every page but the last is full.
- */
+/** Fetches all pages concurrently by `skip` using the first page's size, then continues by `pageToken` if `totalSize` grew. */
 export async function fetchAllPages<T>(fetchPage: (page: PageRequest) => Promise<ListPage<T>>, maxPageSize = pageSizeCap): Promise<ListPage<T>> {
   const first = await fetchPage({ maxPageSize });
   const pageSize = first.results.length;

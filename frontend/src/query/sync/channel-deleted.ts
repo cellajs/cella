@@ -36,7 +36,7 @@ function removeAtOrInside(entityType: EntityType, channelId: string): RowBase[] 
   return [...found.values()];
 }
 
-/** Drops the whole subtree in one pass: a cascade sends one signal, for its root. */
+// Drops the entire cached subtree in one pass because a cascade emits one signal for its root.
 function dropChannel(organizationId: string, channelId: string): Set<string> {
   for (const productType of productTypesBelowChannels()) {
     for (const row of removeAtOrInside(productType, channelId)) {
@@ -53,27 +53,23 @@ function dropChannel(organizationId: string, channelId: string): Set<string> {
   return droppedIds;
 }
 
-/**
- * Drops what is cached at and below a deleted channel, then invalidates the org's lists: they count rows never cached.
- * Missed while away, it names no channel and invalidates no list while a start-over refetch is due.
- */
+/** Removes cached entries at or below a deleted channel and invalidates org lists (skips list invalidation if a full reset is due). */
 export function handleChannelDeleted({ organizationId, subjectId }: StreamSignal): void {
   if (!organizationId) return;
   const droppedIds = subjectId ? dropChannel(organizationId, subjectId) : new Set<string>();
 
-  // The channels' memberships and invitations left by the same cascade.
+  // Cascade-deleted memberships and invitations require invalidation.
   invalidateMemberQueries(organizationId);
   if (!subjectId && isRefetchDue()) return;
 
   const productTypes = productTypesBelowChannels();
-  // The channel's id stands for the path of the rows it held: its ancestors are not read here.
   const path = subjectId ? `${organizationId}/${subjectId}` : organizationId;
   for (const productType of productTypes) {
     invalidateEmbeddingHosts(productType, organizationId);
     invalidateUndelivered(productType, organizationId, path, false);
   }
 
-  // A delete missed while away leaves the unseen recount and the memberships to the catchup that reported it.
+  // Catchup handles recounts and membership refreshes for signals missed while disconnected.
   if (droppedIds.size === 0) return;
   emitRowsMissed({ productTypes });
   const memberships = queryClient.getQueryData(myMembershipsQueryOptions().queryKey)?.results ?? [];

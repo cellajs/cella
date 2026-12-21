@@ -10,13 +10,13 @@ import type { ListPage, PagedList, PageParam } from '~/query/types';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { createRowsOf, deletedIdsOf } from '~/query/writes/mutation-variables';
 
-/** Only a canonical list passes its home: sync puts its new rows in it, and it never goes stale by time. */
+/** Canonical home list context; synced rows splice directly into it and never expire by age. */
 interface ListHome {
   organizationId: string;
   tenantId: string;
 }
 
-/** Any other list names how long its rows stay fresh: `syncStaleTime`, or milliseconds of its own where its rows bring no change frame. */
+/** Explicit staleness for non-home lists (`syncStaleTime` or custom ms when rows receive no stream frames). */
 interface ListStaleTime {
   staleTime: number | (() => number);
 }
@@ -48,7 +48,7 @@ interface PagedListOptions<T extends { queryKey: QueryKey }> {
 }
 type AnyListOptions = ListOptions<{ queryKey: QueryKey }> | PagedListOptions<{ queryKey: QueryKey }>;
 
-/** Query-core cancels a read that took the query's own signal once its last observer leaves, discarding the read. */
+// Passed to list fetchers so query-core does not abort and discard in-flight sync reads when observers unmount.
 const neverAborted = new AbortController().signal;
 
 /** The rows of the entity type's mutations that a list fetch must not undo. */
@@ -94,10 +94,7 @@ function withCachedRows(results: RowBase[], cachedPage: RowBase[], ids: Set<stri
 const cachedCopyOf = (cached: PagedList<unknown>, pageParam: PageParam): RowBase[] =>
   listRows<RowBase>(cached.pages.find((_, index) => cached.pageParams[index] === pageParam));
 
-/**
- * A row a mutation held during the read shows as the cache holds it, or not at all when a delete removed it.
- * A page takes back only a create's rows its cached copy holds; other created rows show once their create settles.
- */
+// Preserves pending mutation rows over fetched list data and hides optimistically deleted rows.
 function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, atStart: PendingRows, atEnd: PendingRows, pageParam?: PageParam): List {
   const cached = client.getQueryData(queryKey);
   const pending = union(atStart, atEnd);
@@ -120,10 +117,7 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
   return { ...read, results: [...takenBack, ...results], totalSize: read.totalSize + takenBack.length - hidden.size };
 }
 
-/**
- * An invalidated list refetches on mount even when the global `refetchOnMount` is false.
- * Offline it shows as it is, with no failed read: it refetches on reconnect.
- */
+// Refetches invalidated lists on mount while online; offline shows cached data until reconnect.
 const refetchOnMount = (): boolean => onlineManager.isOnline();
 
 /** A canonical list passes its home and stays fresh with sync; any other list, a paged one included, passes its `staleTime`. */
@@ -132,7 +126,7 @@ export function syncedListOptions<T extends PagedListOptions<T>>(options: T, fre
 export function syncedListOptions(options: AnyListOptions, freshness: ListHome | ListStaleTime): AnyListOptions {
   const { queryKey } = options;
   const synced = { ...options, staleTime: 'staleTime' in freshness ? freshness.staleTime : syncStaleTime };
-  // A key that names no product has no cursor or queued writes for the sync rules to read.
+  // Non-product keys have no sync cursor or pending write preservation rules.
   const entityType = productTypeOf(queryKey);
   if (!entityType) return synced;
 

@@ -6,18 +6,18 @@ import { asRecord } from 'shared/utils/as-record';
 import type { EntityKeys } from '~/query/lists/create-query-keys';
 import type { RowBase } from '~/query/lists/types';
 
-/** The rows a range fetch asks for: an answer of exactly this many may truncate the range. */
+/** Page size for sync range fetches; a response of exactly this length may be truncated. */
 export const rangeChunkSize = pageSizeCap;
 
 export type { SeqRange };
 
-/** The org sequence position a product row carries, which `RowBase` does not type. */
+/** Returns the org sequence number on a product row (`RowBase` does not type `seq`). */
 export function seqOf(row: RowBase): number | undefined {
   const { seq } = asRecord(row);
   return typeof seq === 'number' ? seq : undefined;
 }
 
-/** A row outside the range shows the server ignored the range and answered an ordinary page, without tombstones. */
+/** Returns any row outside `(afterSeq, untilSeq]`, indicating the server returned an unsequenced page without tombstones. */
 export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq }: SeqRange): RowBase | undefined {
   return rows.find((row) => {
     const seq = seqOf(row);

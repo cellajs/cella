@@ -38,5 +38,5 @@ export function createStxForUpdate(scalarFieldNames: string[] = []): StxBase {
   return { mutationId: uuidv7(), sourceId, fieldTimestamps: createFieldTimestamps(scalarFieldNames) };
 }
 
-/** Deletes carry no field timestamps either, so they share the create stx. */
+/** Deletes carry no field timestamps and share the create `stx` shape. */
 export const createStxForDelete = createStxForCreate;

@@ -19,13 +19,13 @@ import { streamManager } from '~/query/sync/stream-manager';
 import { isOpaqueLane, msUntilRefetch } from '~/query/sync/sync-cursor';
 import { whenVisible } from '~/utils/waits';
 
-/** Options of a standard or an infinite query. */
+/** Options for a standard or infinite background-fill query. */
 export interface BackgroundFillQuery {
   queryKey: readonly unknown[];
   getNextPageParam?: unknown;
 }
 
-/** A menu item's channel with the organization and tenant above it; an organization's own id is both. */
+/** Channel location passed to background-fill builders (for an org, `channelId` equals `organizationId`). */
 export interface BackgroundFillPlace {
   tenantId: string;
   organizationId: string;
@@ -37,14 +37,14 @@ type SyncSingleCall = QueryExecuteOptions<unknown, ApiError, unknown, unknown, Q
 
 const isInfiniteCall = (options: SyncInfiniteCall | SyncSingleCall): options is SyncInfiniteCall => 'getNextPageParam' in options;
 
-/** Primes offline caches once the stream is live, the current organization first. */
+// Primes offline caches once the stream is live, prioritizing the active route organization.
 async function runBackgroundFill(signal: AbortSignal): Promise<void> {
-  // The fill waits a second for the page's own requests, and after a start over for this client's refetch moment.
+  // Yield briefly to page requests, or wait for a scheduled full-reset refetch delay.
   await sleep(Math.max(1000, msUntilRefetch()));
   await whenVisible();
   if (signal.aborted) return;
 
-  // Menu comes from already-cached entity lists; imported dynamically to avoid HMR coupling.
+  // Dynamic import avoids an HMR cycle with navigation menu helpers.
   const { getMenuData } = await import('~/modules/navigation/menu-sheet/helpers/get-menu-data');
   const menu = await getMenuData();
   if (signal.aborted) return;
@@ -64,7 +64,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
 
   for (const item of otherItems) {
     if (signal.aborted) return;
-    // Staggered, so the background priming does not burst the server.
+    // Stagger non-route organizations to avoid bursting the API.
     await sleep(500);
     await fillWithinRateLimit(item, signal);
   }
@@ -72,7 +72,7 @@ async function runBackgroundFill(signal: AbortSignal): Promise<void> {
   console.debug(`[BackgroundFill] Complete: ${routeItems.length} in the route's organization, ${otherItems.length} in others`);
 }
 
-/** Fills one item while the read rate limit leaves the user their share, else once its window ends. */
+// Waits for read rate-limit headroom before priming an item.
 async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Promise<void> {
   const wait = rateLimitWaitMs(userReadFraction);
   if (wait) console.debug(`[BackgroundFill] Waiting ${Math.ceil(wait / 1000)}s for the read rate limit`);
@@ -82,15 +82,15 @@ async function fillWithinRateLimit(item: UserMenuItem, signal: AbortSignal): Pro
 
 const memberListLimit = 200;
 
-/** True for a members list (`['member', 'list', …]`) or an invitations list, the same key behind `'invites'`. */
+// Matches members lists (`['member', 'list', …]`) and invitation lists (`['invites', 'member', 'list', …]`).
 const listsPeople = (key: QueryKey) => [0, 1].some((at) => memberQueryKeys.list.base.every((part, i) => key[at + i] === part));
 
-/** `'static'` fetches only a cold entry: a stale list would otherwise refetch on every stream-live event. */
+// Uses `staleTime: 'static'` on non-synced queries so only cold entries fetch on stream-live.
 async function fillMenuItem(item: UserMenuItem): Promise<void> {
   if (item.membership.hidden || item.archived) return;
 
   const { organizationId } = item.membership;
-  // A channel's members and invitations answer 403 to a user whose roles read none of its people.
+  // Skip people lists when the user lacks permission (the API returns 403).
   const access = await currentAccess();
   const readsPeople = !access || canAccess(access, 'read', 'user', item);
   const place = { tenantId: item.tenantId, organizationId, channelId: item.id };
@@ -98,7 +98,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   const fills: BackgroundFillQuery[] = [members, ...backgroundFillQueries[item.entityType](place)];
   const queries = fills.filter(({ queryKey }) => {
     const product = productTypeOf(queryKey);
-    // A list route of a product that is switched off answers 404.
+    // Disabled product list routes return 404.
     if (product && !isSwitchOn({ product })) return false;
     return readsPeople || !listsPeople(queryKey);
   });
@@ -113,7 +113,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   );
 }
 
-/** Parent items come before their submenu items. */
+// Flattens menu sections in pre-order (parents before submenu items).
 function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] {
   const items: UserMenuItem[] = [];
 
@@ -129,7 +129,7 @@ function flattenMenuItems(menu: Record<string, UserMenuItem[]>): UserMenuItem[] 
   return items;
 }
 
-/** Primes offline caches once the stream is live; the stream connects in the app route's `beforeLoad`. */
+/** Primes offline query caches once the realtime stream is live. */
 export function BackgroundFill() {
   const streamStatus = useStore(streamManager.store, (state) => state.status);
 

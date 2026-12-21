@@ -2,19 +2,16 @@
 
 import { batchDeleteMax } from 'shared/sync/sync-pace';
 
-/** The rows a batch delete refused: their ids, and the ids by reason code. */
+/** Rejected row ids and per-reason groupings returned by a batch delete. */
 export interface BatchRefusals {
   refusedIds: string[];
   refusalReasons: Record<string, string[]>;
 }
 
-/** The batches of an `items` array the server answered, and what they refused. */
+// Tracks completed batches per `items` array so retries resume where the previous attempt stopped.
 const answered = new WeakMap<object, BatchRefusals & { count: number }>();
 
-/**
- * Sends `items` in requests of at most `batchDeleteMax`, one after another, and answers the refusals of all of them.
- * A retry with the same array goes on after the batches the server answered.
- */
+/** Sends `items` sequentially in chunks of `batchDeleteMax` and aggregates rejections; retries resume mid-array. */
 export async function deleteInBatches<TItem>(
   items: TItem[],
   send: (batch: TItem[]) => Promise<Pick<BatchRefusals, 'refusedIds'> & Partial<BatchRefusals>>,

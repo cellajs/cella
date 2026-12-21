@@ -11,19 +11,19 @@ import { withQueuedEdits } from '~/query/writes/product-update';
 
 interface CreatedRows {
   stored: OrgRow[];
-  /** The rows the create showed until the server answered; none on a replay, whose `onMutate` ran before a reload. */
+  /** Optimistic rows displayed until the server responded (omitted on replay after reload). */
   optimistic?: RowBase[];
-  /** The organization's list across homes, which a stored row enters besides its home list (`writeRows`). */
+  /** Cross-home org list that also receives the stored rows via `writeRows`. */
   spanningList?: QueryKey;
 }
 
-/** A failed create's rollback: the hosts that may name its optimistic rows refetch. */
+/** Rolls back optimistic created rows and invalidates embedding hosts that may reference them. */
 export function removeCreatedRows(entityType: ProductEntityType, organizationId: string, optimistic: RowBase[] = []): void {
   if (optimistic.length) cacheRemove(getEntityQueryKeys(entityType).list.org(organizationId), optimistic);
   invalidateEmbeddingHosts(entityType, organizationId);
 }
 
-/** Stored rows enter with the edits queued behind the create; an optimistic row the answer lacks was refused. */
+/** Replaces optimistic rows with server rows (reapplying queued edits) and invalidates hosts if any row was rejected. */
 export function writeCreatedRows(
   entityType: ProductEntityType,
   organizationId: string,

@@ -16,16 +16,15 @@ import { cursorOf, type Lane, syncStore } from '~/query/sync/sync-store';
 import { sourceId } from '~/query/writes/stx';
 import { getRouter } from '~/routes/-router-instance';
 
-/** Spread window of a range that carries none from the server. */
+// Default jitter window when the server omits one.
 const defaultJitterWindowMs = 15_000;
-/** Transient fetch errors retry with exponential backoff before falling back to invalidation. */
+// Max retries for transient fetch errors before falling back to invalidation.
 const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
 
-/** A range still to read. Its read starts at the lane's cursor, or at `afterSeq` while the lane has none. */
 interface OwedRange extends LaneRange {
   tenantId: string | null;
-  /** Product paths of the merged frames, organization first: the entry reads live while any path is on screen. */
+  /** Product paths from merged frames (organization first); fetched live if any path is on screen. */
   paths: Set<string>;
   dueAt: number;
   hasCreates: boolean;
@@ -34,26 +33,26 @@ interface OwedRange extends LaneRange {
 }
 
 interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'tenantId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
-  /** The product path of the announced rows, organization first: the stream frame's `path`. */
+  /** Stream frame product path, organization id first. */
   path: string;
   jitterWindow?: number | null;
   propagation?: StreamChange['propagation'];
 }
 
-/** The range each lane still has to read, by `groupOf`. */
+// Pending ranges keyed by `groupOf`.
 const dirty = new Map<string, OwedRange>();
-/** Running fetches per `groupOf` key: no range fetch of a group starts while the group has a fetch running. */
+// In-flight fetch counts per group; prevents concurrent range fetches for the same lane.
 const busyGroups = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let listenersInstalled = false;
 
-/** A range announced before the books were rebuilt stays apart from those announced since. */
+// Includes generation so ranges from before a sync counter reset stay separate.
 const groupOf = ({ productType, organizationId, generation }: LaneRange | (Lane & Pick<LaneRange, 'generation'>)) =>
   `${generation}:${productType}:${organizationId}`;
 const groupNow = (productType: ProductEntityType, organizationId: string) =>
   groupOf({ productType, organizationId, generation: syncStore.getState().generation });
 
-/** This client's stable moment in a server spread window for one lane; 0 in a window of 0. */
+/** Deterministic offset within a server jitter window for one client and lane (0 when `windowMs <= 0`). */
 export function spreadMoment(spreadKey: string, windowMs: number): number {
   return windowMs > 0 ? hashSpread(`${sourceId}:${spreadKey}`) % windowMs : 0;
 }
@@ -62,12 +61,11 @@ function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number 
   return Math.min(Math.max(tier.min, spreadMoment(key, windowMs)), tier.max);
 }
 
-/** An entry reads on the fastest tier of its paths. */
 function tierOf({ organizationId, paths }: Pick<OwedRange, 'organizationId' | 'paths'>): SyncTier {
   return [...paths].map((path) => getSyncTier(organizationId, path)).reduce((fastest, tier) => (tier.min < fastest.min ? tier : fastest));
 }
 
-/** Enqueue an announced seq range for lazy fetching, live when its rows are on screen. */
+/** Enqueues an announced seq range for prioritized fetching (live when on screen). */
 export function enqueueRange(input: EnqueueInput): void {
   const { productType, organizationId, tenantId, path, afterSeq, untilSeq, hasCreates, propagation } = input;
   if (!hasEntityQueryKeys(productType)) return;
@@ -90,7 +88,7 @@ export function enqueueRange(input: EnqueueInput): void {
   const existing = dirty.get(key);
   if (existing) {
     mergeRange(existing, entry);
-    // More news never postpones.
+    // Newer announcements never postpone an earlier due time.
     existing.dueAt = Math.min(existing.dueAt, dueAt);
   } else {
     dirty.set(key, entry);
@@ -100,7 +98,7 @@ export function enqueueRange(input: EnqueueInput): void {
   armTimer();
 }
 
-/** Holds the hint until the pending range of its embedded product is fetched; false when no range is pending. */
+/** Attaches a propagation hint to a pending range fetch; returns false if no range is queued. */
 export function attachPendingPropagation(
   productType: ProductEntityType,
   organizationId: string,
@@ -112,16 +110,13 @@ export function attachPendingPropagation(
   return true;
 }
 
-/** Flush every pending range now (browser tab hiding, tests). */
+/** Flushes all pending ranges immediately (on tab hide or in tests). */
 export function flushAllNow(): Promise<void> {
   for (const entry of dirty.values()) entry.dueAt = 0;
   return flushDue();
 }
 
-/**
- * Reads in a single attempt, beside a running read of its group.
- * A spent read rate limit leaves the lane queued: a read held that long outlasts the catchup.
- */
+/** Flushes one lane in a single attempt; returns `'requeued'` if the read rate limit is exhausted. */
 export async function flushLaneNow(productType: ProductEntityType, organizationId: string): Promise<'ok' | 'fallback' | 'requeued' | 'none'> {
   const key = groupNow(productType, organizationId);
   const entry = dirty.get(key);
@@ -131,7 +126,7 @@ export async function flushLaneNow(productType: ProductEntityType, organizationI
   return alone(key, () => flushGroup({ ...entry, attempts: maxFlushAttempts - 1 }));
 }
 
-/** No other range fetch of the group starts while `read` runs: changes announced meanwhile join one next fetch. */
+// Serializes fetches per group so changes arriving mid-flight coalesce into the next fetch.
 async function alone<T>(group: string, read: () => Promise<T>): Promise<T> {
   busyGroups.set(group, (busyGroups.get(group) ?? 0) + 1);
   try {
@@ -144,7 +139,7 @@ async function alone<T>(group: string, read: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Drops the ranges still to read, for tests. */
+/** Clears all pending ranges and timers (tests). */
 export function resetFetchPrioritizer(): void {
   dirty.clear();
   if (timer) {
@@ -153,7 +148,6 @@ export function resetFetchPrioritizer(): void {
   }
 }
 
-/** When an entry may read: its tier's due time, and never offline or while its group reads. */
 function readableAt(entry: OwedRange): number {
   return !onlineManager.isOnline() || busyGroups.has(groupOf(entry)) ? Number.POSITIVE_INFINITY : entry.dueAt;
 }
@@ -162,7 +156,7 @@ function armTimer(): void {
   const now = Date.now();
   let earliest = Number.POSITIVE_INFINITY;
   for (const entry of dirty.values()) earliest = Math.min(earliest, readableAt(entry));
-  // Nothing reads offline or before its group's read ends: a timeout past 2^31-1 ms would fire at once.
+  // Guard against `Infinity`, which overflows setTimeout's 32-bit delay and fires immediately.
   if (earliest === Number.POSITIVE_INFINITY) return;
 
   const delay = Math.max(0, earliest - now);
@@ -178,7 +172,7 @@ async function flushDue(): Promise<void> {
   const due: OwedRange[] = [];
   for (const [key, entry] of dirty) {
     if (readableAt(entry) > now) continue;
-    // In-flight ranges leave `dirty`; changes that arrive meanwhile wait in `dirty` for the next read.
+    // Remove before awaiting so changes arriving mid-flight accumulate in `dirty` for the next pass.
     dirty.delete(key);
     due.push(entry);
   }
@@ -186,17 +180,16 @@ async function flushDue(): Promise<void> {
   armTimer();
 }
 
-/** Reads one pending range of the whole organization and settles it; writing routes each row to its home list. */
 async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requeued'> {
   const { productType, organizationId, tenantId, untilSeq, propagations, generation } = pending;
-  // The books were rebuilt while the range waited: its queries are invalidated, and `applyRange` would refuse the answer.
+  // Sync counters were reset while queued; `applyRange` would reject the response.
   if (generation !== syncStore.getState().generation) return 'fallback';
 
   const propagate = () => {
     for (const propagation of propagations) patchEmbeddingHosts(propagation);
   };
 
-  // A read that waited behind another starts where that one ended, and a range the cursor passed reads nothing.
+  // Advance `afterSeq` to the latest cursor and skip if already covered.
   const range = { ...pending, afterSeq: cursorOf(pending) ?? pending.afterSeq };
   if (untilSeq <= range.afterSeq) {
     propagate();
@@ -212,11 +205,9 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
   const written = applyRange(range, answer, refetchOf(range));
   if (!written) return 'fallback';
 
-  // The org id is the fallback home for rows without ancestor ids.
   if (answer.status === 'ok') emitSyncedRows({ productType, organizationId, rows: written });
   if (!answer.complete && range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
-  // Propagate after the source data settled.
   propagate();
   return answer.complete ? 'ok' : 'fallback';
 }
@@ -224,7 +215,7 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
 const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: Iterable<string> }) =>
   [...paths].some((path) => isPathOnScreen(organizationId, path)) ? 'active' : 'none';
 
-/** For rows the client cannot fetch one by one: a refetch recovers their lists, at once when on screen. */
+/** Invalidates a lane when rows cannot be range-fetched; refetches immediately if on screen. */
 export function invalidateUndelivered(productType: ProductEntityType, organizationId: string, path: string, hasCreates: boolean): void {
   invalidateLane({ productType, organizationId }, refetchOf({ organizationId, paths: [path] }));
   if (hasCreates) emitRowsMissed({ productTypes: [productType] });
@@ -233,13 +224,11 @@ export function invalidateUndelivered(productType: ProductEntityType, organizati
 function requeue(entry: OwedRange, delayMs: number): void {
   const key = groupOf(entry);
   const existing = dirty.get(key);
-  // A newer change re-enqueued this group mid-flight: merge this range back into it.
   if (existing) mergeRange(existing, entry);
   else dirty.set(key, { ...entry, dueAt: Date.now() + delayMs });
   armTimer();
 }
 
-/** Widens a pending entry by another range of its group; the pending entry keeps its own due time. */
 function mergeRange(into: OwedRange, from: Pick<OwedRange, 'tenantId' | 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'propagations'>): void {
   into.tenantId ??= from.tenantId;
   for (const path of from.paths) into.paths.add(path);
@@ -249,7 +238,6 @@ function mergeRange(into: OwedRange, from: Pick<OwedRange, 'tenantId' | 'paths' 
   into.propagations.push(...from.propagations);
 }
 
-/** Flush the pending ranges whose rows came on screen. */
 function promoteOnScreen(): void {
   const now = Date.now();
   let changed = false;
@@ -266,7 +254,7 @@ function installListeners(): void {
   if (listenersInstalled || typeof document === 'undefined') return;
   listenersInstalled = true;
 
-  // Top up every lane before a hidden browser tab may go offline; a tab shown again reads its lanes on screen at once.
+  // Flush pending lanes when hiding (before potential offline) and promote visible lanes on return.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void flushAllNow();
     else promoteOnScreen();
@@ -276,11 +264,10 @@ function installListeners(): void {
     if (online) armTimer();
   });
 
-  // A mounting list promotes its lane: route loads miss panels opened without navigation and changes just before mount.
+  // Promote lanes when a list mounts without a route navigation (e.g., drawers or panels).
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' && dirty.size > 0) promoteOnScreen();
   });
 
-  // Navigation flushes pending lanes and route context promotes org-level lanes.
   getRouter().subscribe('onLoad', promoteOnScreen);
 }

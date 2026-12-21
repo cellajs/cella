@@ -16,13 +16,13 @@ import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
 import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
 
-/** A 4xx gets no `type`: its status describes the error. */
+// 4xx statuses omit `type` so HTTP status determines the error.
 const apiErrorFromStatus = (status: number) => {
   const type = gatewayStatuses.has(status) ? 'service_unavailable' : status >= 500 ? 'server_error' : undefined;
   return new ApiError({ status, type, severity: status >= 500 ? 'error' : 'warn' });
 };
 
-/** A body with `type` and `status` is the API's: its other members are checked when present, and extension members pass through. */
+// Matches RFC 9457 API error bodies while passing through extension members.
 const errorBodySchema = zApiError.partial().required({ type: true, status: true }).loose();
 
 const failedResponseError = async (response: Response) => {
@@ -32,27 +32,18 @@ const failedResponseError = async (response: Response) => {
   return error;
 };
 
-/** A request pending this long starts the connectivity probe: a lossy link hangs requests without failing them. */
+// Pending request duration that triggers a connectivity probe for hanging links.
 const responseWaitMs = 3000;
-
-/** A request sent offline fails after this wait, kept short for a boot that reads uncached data. */
+// Short timeout for requests fired while already offline.
 const offlineResponseWaitMs = 1000;
-
-/** A read pending this long fails as unreachable: its connection can hang while the probe reaches the API. */
+// Hard timeouts for reads, writes (including uploads), and JSON response bodies.
 const readLimitMs = 30_000;
-
-/** Includes the upload; a cut-off write may have been applied, and its replay by `stx` finds it done. */
 const writeLimitMs = 60_000;
-
-/** A JSON body still arriving this long after its headers fails as unreachable; other bodies have no limit. */
 const jsonBodyLimitMs = 30_000;
 
 const isRead = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
 
-/**
- * Sends a request once and reports what its answer says about the service and the rate limits.
- * @throws {NetworkError} Without a response, or a JSON body, within its limit.
- */
+// Sends one request and updates connectivity, server-down, rate-limit, and release state.
 const send = async (request: Request): Promise<Response> => {
   const unreachable = new AbortController();
   const giveUp = () => unreachable.abort();
@@ -67,60 +58,58 @@ const send = async (request: Request): Promise<Response> => {
   let response: Response;
 
   try {
-    // Firefox takes `keepalive` from the fetch call alone, never from the request
+    // Firefox only honors `keepalive` passed in fetch init, not on the Request object.
     response = await fetch(request, { signal: AbortSignal.any([request.signal, unreachable.signal]), keepalive: request.keepalive });
     noteServerDate(response.headers.get('date'), sentAt);
     if (!isRead(request)) noteOwnWrite(response.headers.get('x-request-id'));
     clearTimeout(slowResponse);
     clearTimeout(limit);
-    // A JSON body is read here to enforce `jsonBodyLimitMs`, and parsed later from memory.
+    // Buffer JSON bodies here to enforce `jsonBodyLimitMs` before downstream parsing.
     if (response.body && response.headers.get('content-type')?.includes('json')) {
       limit = setTimeout(giveUp, jsonBodyLimitMs);
       const { status, statusText, headers } = response;
       response = new Response(await response.arrayBuffer(), { status, statusText, headers });
     }
   } catch (error) {
-    // The caller's own abort passes through.
+    // Re-throw caller-initiated aborts unchanged.
     if (!unreachable.signal.aborted && !(error instanceof TypeError)) throw error;
     void reportNetworkFailure();
-    // A write then pauses and is stored for replay.
     throw new NetworkError('Failed to fetch: the API is unreachable', { cause: error });
   } finally {
     clearTimeout(slowResponse);
     clearTimeout(limit);
     stopListening();
   }
-  // A gateway status does not prove the API is reachable; the connectivity probe reads it the same way.
+  // Gateway statuses do not prove the API itself is reachable.
   if (!gatewayStatuses.has(response.status)) reportReachable();
-  // Below 500 the API itself answered: the service is back.
   if (response.status < 500) serverDownStore.getState().setDown(false);
   recordRateLimit(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };
 
-/** A read the read rate limit refuses waits and goes again, until it is let through or its signal aborts. */
+/** Fetches an API request, retrying reads automatically when held by the read rate limit. */
 export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  // Firefox drops `keepalive` from a request built from another one
+  // Firefox drops `keepalive` when constructing a Request from another Request.
   const keepalive = input instanceof Request ? input.keepalive : init?.keepalive;
   const request = new Request(input, { ...init, credentials: 'include', keepalive });
-  // Only a page that hears of a new release names its own: the API then answers `update_required` to a request it cannot read.
+  // Only pages that receive update prompts send their release header for `update_required` checks.
   if (takesUpdates()) request.headers.set(releaseHeader, __APP_VERSION__);
-  // With this header the API reads only the embedded session; the token stays empty until the handoff.
+  // Embedded session header stays empty until the handoff completes.
   if (isEmbedded) request.headers.set(embeddedSessionHeader, embeddedSessionSecret());
   setPageSessionBaggage(request.headers);
 
   for (;;) {
-    // The wait runs before the request's own limits start.
+    // Wait for rate-limit headroom before starting per-request timeouts.
     if (isRead(request)) await waitForReadRateLimit(request.signal);
     const response = await send(request);
     if (response.ok) return response;
-    // Only a read waited above: any other refused request would go again at once.
+    // Only reads wait on the read rate limiter; retry non-read rejections via caller logic.
     if (!isRead(request) || !isReadRefusal(response)) throw await failedResponseError(response);
   }
 };
 
-/** Runtime config the generated SDK client reads: {@link https://heyapi.dev/openapi-ts/get-started} */
+/** Runtime config for the generated SDK client: {@link https://heyapi.dev/openapi-ts/get-started} */
 export const createClientConfig: CreateClientConfig = (baseConfig) => ({
   ...baseConfig,
   baseUrl: appConfig.apiUrl,

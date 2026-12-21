@@ -25,17 +25,17 @@ const initOptions: InitOptions = {
   },
   react: {
     useSuspense: false,
-    // `Trans` parses its translation as markup, so it escapes interpolated values; it decodes entities after parsing
+    // `Trans` parses markup and must escape interpolated values before decoding entities.
     transDefaultProps: { tOptions: { interpolation: { escapeValue: true } } },
   },
   defaultNS: 'c',
-  // Locale files are flat: a dot is part of the key
+  // Locale files are flat: dots are literal key characters.
   keySeparator: false,
 };
 
 i18n.use(lazyLocaleBackend).use(LanguageDetector).use(initReactI18next);
 
-// The page declares the language its text is in, so screen readers pronounce it right; an unsupported pick falls back
+// Sync document `lang` for screen readers; fall back to `language` when unresolved.
 i18n.on('languageChanged', (language) => {
   if (typeof document !== 'undefined') document.documentElement.lang = i18n.resolvedLanguage ?? language;
 });

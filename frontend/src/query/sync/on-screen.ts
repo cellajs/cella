@@ -8,7 +8,7 @@ import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 
-/** Whether filters name a channel below the organization; a list whose filters name none spans the organization. */
+// True when filters specify a channel below the organization; otherwise the list spans the org.
 function namesChannel(filters: Record<string, unknown>, organizationId: string): boolean {
   const channelKeys = hierarchy.channelTypes.flatMap((type) => (type === 'organization' ? [] : [appConfig.entityIdColumnKeys[type]]));
   return ['channelId', ...channelKeys].some((key) => {
@@ -17,7 +17,7 @@ function namesChannel(filters: Record<string, unknown>, organizationId: string):
   });
 }
 
-/** Whether a mounted list shows rows homed at the last of `channelIds`, the path's channels below the organization. */
+// True when any active list query covers rows homed at `channelIds.at(-1)`.
 function isShownByMountedList(organizationId: string, channelIds: string[]): boolean {
   const home = channelIds.at(-1);
   const pathIds = new Set<unknown>(channelIds);
@@ -35,7 +35,7 @@ function isShownByMountedList(organizationId: string, channelIds: string[]): boo
     });
 }
 
-/** The fetch prioritizer clamps a range's server-spread delay between `min` and `max`; a `min` of 0 reads live. */
+/** Delay bounds (ms) clamped against the server jitter window; `min === 0` fetches live. */
 export interface SyncTier {
   min: number;
   max: number;
@@ -44,14 +44,14 @@ export interface SyncTier {
 const tierOnScreen: SyncTier = { min: 0, max: 0 };
 const tierBackground: SyncTier = backgroundTierMs;
 
-/** Rows below the organization show when a mounted list fetches them: slug and board routes do not name every home. */
+/** True when `path` is displayed by the active route or a mounted list query. */
 export function isPathOnScreen(organizationId: string, path: string): boolean {
   if (getRouteOrganizationId() !== organizationId) return false;
   const [, ...channelIds] = path.split('/');
   return channelIds.length === 0 || isShownByMountedList(organizationId, channelIds);
 }
 
-/** The one sync priority: rows on screen read live, the others in the background. */
+/** Returns live sync tier for visible on-screen paths with rate-limit headroom, else background tier. */
 export function getSyncTier(organizationId: string, path: string): SyncTier {
   if (!isPathOnScreen(organizationId, path)) return tierBackground;
   return document.hidden || rateLimitWaitMs(userReadFraction) > 0 ? tierBackground : tierOnScreen;

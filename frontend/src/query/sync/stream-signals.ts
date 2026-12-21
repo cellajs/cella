@@ -4,7 +4,7 @@ import type { StreamSignal } from 'sdk';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 import { recordProcessedSignal } from '~/query/sync/sync-store';
 
-/** `missed` is true when catchup found an unseen counter: the signal holds only its type and organization. */
+/** `missed` is true when catchup detects an unseen durable signal counter (frame contains only type and org). */
 export type StreamSignalHandler = (frame: StreamSignal, context: { missed: boolean }) => void;
 
 const handlers = new Map<string, StreamSignalHandler[]>();
@@ -16,7 +16,7 @@ export function registerSignalHandlers(signals: Partial<Record<StreamSignalType,
   }
 }
 
-/** Runs the handlers of a signal's type. A type this release does not know is ignored. A browser tab older than the server keeps working. */
+/** Dispatches a stream signal to registered handlers; unknown types are ignored for forward compatibility. */
 export function handleStreamSignal(frame: StreamSignal, missed = false): void {
   const registered = handlers.get(frame.type) ?? [];
   if (registered.length === 0) console.debug('[StreamSignals] No handler for type', frame.type);

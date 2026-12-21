@@ -25,10 +25,10 @@ import { type LoadedYDoc, loadYDoc, storeLoadTimeoutMs } from '~/modules/common/
 import { onTabMessage, postTabMessage, type TabMessage, yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import { getLocalUserDb } from '~/query/local-user-db';
 
-/** An offline seed is no edit of this tab; the first snapshot keeps it once the document is stored. */
+/** Transaction origin for offline seed updates so they are not treated as local edits. */
 export const seedOrigin = Symbol('yjs-offline-seed');
 
-/** Connects after the stored document is applied, for the Step1 to carry it; a timed-out load is applied late. */
+/** Loads any stored document before connecting so Step1 includes it; late loads apply after timeout. */
 export function loadConnection(conn: YjsConnection) {
   if (!getLocalUserDb()) {
     startConnection(conn);
@@ -49,12 +49,12 @@ export function loadConnection(conn: YjsConnection) {
       const late = stateOf(conn).phase !== 'loading';
       if (stored) applyStored(conn, stored);
       if (!late) startConnection(conn);
-      // Only after the load answered: an earlier seed would park a slow stored copy's edits as another seed id.
+      // Wait for load completion before seeding so a slow stored copy is not parked as a mismatched seed id.
       if (!stored) seedOffline(conn);
     });
 }
 
-/** The server builds the same seed from the same description: the next handshake merges both as one history. */
+/** Builds a deterministic offline seed matching the server's seed so the next handshake merges as one history. */
 export function seedOffline(conn: YjsConnection) {
   const { offlineSeed, docRef } = conn;
   if (!offlineSeed || stateOf(conn).phase !== 'syncing' || conn.seedId !== null) return;
@@ -74,7 +74,7 @@ export function seedOffline(conn: YjsConnection) {
   postTabMessage({ type: 'hello', key: yDocKeyString(docRef), seedId: seed.seedId, vector: Y.encodeStateVector(conn.parts.yDoc) });
 }
 
-/** A load after the relay announced another seed id holds another history: its unsaved edits are parked. */
+// Parks stored edits if the relay already announced a different seed id.
 function applyStored(conn: YjsConnection, stored: LoadedYDoc) {
   const { entry } = stored;
   const { parts } = conn;
@@ -89,12 +89,12 @@ function applyStored(conn: YjsConnection, stored: LoadedYDoc) {
   if (entry.seed) conn.seedBase = entry.seed;
   parts.applied.upTo = Math.max(parts.applied.upTo, stored.appliedUpTo);
   conn.stored = true;
-  // Before the phase: `resumeConnection` takes ready without unsaved edits as done.
+  // Set unsaved before ready: `resumeConnection` treats ready without unsaved edits as complete.
   if (entry.unsynced) setUnsaved(conn, true);
   setReady(conn, 'none');
-  // The stored rows exist already: the writer needs no local row of the whole document.
+  // Stored rows already exist; no full-document local row is needed.
   startStoring(conn, false);
-  // The HTTP link's handshake posted the document without the stored edits: they go as an edit.
+  // Queue stored updates if HTTP transport is active without them.
   if (entry.unsynced && transportOf(conn) === 'http') parts.link.queue(Y.mergeUpdates(stored.updates));
   postTabMessage({ type: 'hello', key: yDocKeyString(conn.docRef), seedId: entry.seedId, vector: Y.encodeStateVector(parts.yDoc) });
 }
@@ -105,10 +105,7 @@ export function setStored(conn: YjsConnection) {
   startStoring(conn, stateOf(conn).unsaved);
 }
 
-/**
- * Waits for a sync or load: a writer started before the handshake answered would store an empty document.
- * `unsaved` adds a local row of the whole document, for edits made before.
- */
+/** Starts the IndexedDB writer after sync or load; `unsaved` writes a full local snapshot for prior edits. */
 export function startStoring(conn: YjsConnection, unsaved: boolean) {
   const { parts, seedId } = conn;
   const { phase } = stateOf(conn);
@@ -119,13 +116,10 @@ export function startStoring(conn: YjsConnection, unsaved: boolean) {
   parts.writer = writer;
 }
 
-/** An empty Yjs update is two zero bytes. */
+// Empty Yjs updates are two zero bytes.
 const holdsChanges = (update: Uint8Array) => update.byteLength > 2;
 
-/**
- * Applies only on the same seed id: a tab that rebuilt and a tab that did not hold two histories.
- * An update from another tab is never sent on, nor stored again when its tab stored it.
- */
+// Applies cross-tab updates only for a matching seed id; relayed updates are not rebroadcast or duplicated.
 function receiveTabMessage(message: TabMessage) {
   const conn = findConnection(message.key);
   if (!conn || stateOf(conn).phase === 'ended' || conn.seedId !== message.seedId) return;
@@ -140,7 +134,7 @@ function receiveTabMessage(message: TabMessage) {
 
 onTabMessage(receiveTabMessage);
 
-/** Merged edits leave their quiet park; on a conflict with the server's changes, they stay parked with a notice. */
+/** Merges parked offline edits into the reseeded document, or shows the parked notice on conflict. */
 export function rebase(conn: YjsConnection, { base, state, parked }: PendingRebase) {
   conn.pendingRebase = undefined;
   const local = new Y.Doc();
@@ -158,7 +152,7 @@ export function rebase(conn: YjsConnection, { base, state, parked }: PendingReba
     .catch((error) => console.error('[yjs] Settling parked offline edits failed:', error));
 }
 
-/** Puts the synced document's description in the caches, over parked edits they showed. */
+/** Restores the synced document description into query caches over any parked edits. */
 export function restoreDescription(conn: YjsConnection) {
   const { entityType, entityId, organizationId } = conn.docRef;
   try {

@@ -20,7 +20,7 @@ export type LeaderMessage =
   | { type: 'catchup'; response: CatchUpMyStreamResponse }
   | { type: 'sync-health'; health: SyncHealth };
 
-/** What a tab says as it opens, and again to an older tab that opens after it: the version its release stores the cache under. */
+// Broadcast on boot (and re-sent to older tabs) to detect cache version skew across releases.
 interface TabAnnouncement {
   type: 'tab-announcement';
   cacheVersion: number;
@@ -33,7 +33,7 @@ const announcement: TabAnnouncement = { type: 'tab-announcement', cacheVersion: 
 let broadcastChannel: BroadcastChannel | null = null;
 let lockController: AbortController | null = null;
 let leaderMessageHandler: ((message: LeaderMessage) => void) | null = null;
-/** Health this tab last posted while leading, repeated to a later tab; null once another leader's health arrives. */
+// Cached leader health replayed to newly opened follower tabs; cleared when following another leader.
 let lastSyncHealth: SyncHealth | null = null;
 let initPromise: Promise<void> | null = null;
 
@@ -43,7 +43,7 @@ const untilAborted = (signal: AbortSignal): Promise<void> =>
     signal.addEventListener('abort', () => resolve(), { once: true });
   });
 
-/** Idempotent: resolves once leader status is known. */
+/** Idempotent: initializes BroadcastChannel and resolves once leader election completes. */
 export async function initTabCoordinator(): Promise<void> {
   if (initPromise) return initPromise;
 
@@ -54,7 +54,7 @@ export async function initTabCoordinator(): Promise<void> {
       broadcastChannel = new BroadcastChannel(channelName);
       broadcastChannel.onmessage = handleBroadcastMessage;
       console.debug('[TabCoordinator] BroadcastChannel initialized');
-      // Tabs running another release learn of the skew, and the leader answers with the health of its stream.
+      // Announce cache version so peers detect skew and the leader replies with sync health.
       broadcastChannel.postMessage(announcement);
     }
 
@@ -70,7 +70,7 @@ export async function initTabCoordinator(): Promise<void> {
   return initPromise;
 }
 
-/** Call when the tab leaves the authenticated app: a leader that does not stream starves every follower. */
+/** Releases leader lock when exiting the authenticated app so followers do not starve. */
 export function releaseTabLeadership(): void {
   const store = tabCoordinatorStore.getState();
 
@@ -84,12 +84,12 @@ export function releaseTabLeadership(): void {
 
 function attemptLeaderElection(): Promise<void> {
   const store = tabCoordinatorStore.getState();
-  // Aborting releases the held or awaited lock; `ifAvailable` takes no signal, and its callback awaits the abort.
+  // Aborting releases the lock (`ifAvailable` cannot take a signal; the callback awaits abort).
   lockController = new AbortController();
   const { signal } = lockController;
 
   return new Promise<void>((resolveElection) => {
-    // `ifAvailable` resolves leader status immediately; a plain request would block until the held lock frees.
+    // `ifAvailable` determines leadership immediately without blocking.
     navigator.locks
       .request(leaderLockName, { ifAvailable: true }, async (lock) => {
         if (lock) {
@@ -98,7 +98,7 @@ function attemptLeaderElection(): Promise<void> {
           store.setIsReady(true);
           resolveElection();
 
-          // Returning frees the lock, so hold it until leadership is released or the tab closes.
+          // Hold the lock open until leadership is released or the browser tab closes.
           await untilAborted(signal);
           return;
         }
@@ -112,7 +112,7 @@ function attemptLeaderElection(): Promise<void> {
       })
       .catch((error) => {
         console.debug('[TabCoordinator] Leader election error:', error);
-        // No election result means no other tab can be assumed to stream: take the role.
+        // Assume leader on Web Locks error so this tab still opens a stream.
         store.setIsLeader(true);
         store.setIsReady(true);
         resolveElection();
@@ -128,7 +128,7 @@ function waitForLeadership(signal: AbortSignal): void {
       console.debug('[TabCoordinator] Promoted to leader');
       store.setIsLeader(true);
 
-      // Returning frees the lock, so hold it until leadership is released.
+      // Hold the lock open until leadership is released.
       await untilAborted(signal);
     })
     .catch((error) => {
@@ -144,21 +144,21 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   if (message.type === 'tab-announcement') {
     const { cacheVersion } = message;
     if (cacheVersion > appConfig.clientCacheVersion) {
-      // A newer release runs in another tab: save the queue alone and look for the new release.
+      // Newer release detected in another browser tab: mark stale and check for updates.
       setReleaseStale();
     } else if (cacheVersion < appConfig.clientCacheVersion) {
-      // An older tab announced itself after this tab booted: announce again so the older tab learns.
+      // Re-announce so the older browser tab detects version skew.
       broadcastChannel?.postMessage(announcement);
     }
-    // The leader answers every announcement with the health of its stream, which a new tab has no way to know.
+    // Reply with current stream health for newly opened tabs.
     if (store.isLeader && lastSyncHealth) broadcastChannel?.postMessage({ type: 'sync-health', health: lastSyncHealth } satisfies BroadcastMessage);
     return;
   }
 
-  // The leader acts on its own stream and catchup answers.
+  // Leaders process their own stream and catchup responses directly.
   if (store.isLeader) return;
   if (message.type === 'sync-health') lastSyncHealth = null;
-  // Logged and dropped here: a throw would leave the channel handler as an uncaught error.
+  // Isolate handler errors from the BroadcastChannel event loop.
   try {
     leaderMessageHandler?.(message);
   } catch (error) {
@@ -166,7 +166,7 @@ function handleBroadcastMessage(event: MessageEvent<BroadcastMessage>): void {
   }
 }
 
-/** Sets the one handler of what the leader posts; it runs only while this tab follows. */
+/** Registers the follower callback for messages broadcast by the leader tab. */
 export function onLeaderMessage(handler: (message: LeaderMessage) => void): void {
   leaderMessageHandler = handler;
 }

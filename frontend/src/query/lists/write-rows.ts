@@ -39,10 +39,7 @@ interface SpliceResult {
   sawFilteredList: boolean;
 }
 
-/**
- * Rows must have distinct ids; a row no list holds enters only its unfiltered home list.
- * A tombstone, or a row whose channel changed, leaves every list.
- */
+/** Splices distinct rows into matching org lists: tombstones and moved rows are removed, matches update in place, and new rows enter only their canonical home list. */
 export function spliceRowsIntoLists(
   entityType: EntityType,
   organizationId: string,
@@ -80,7 +77,7 @@ export function spliceRowsIntoLists(
   return result;
 }
 
-/** Enters no row in a list: an edit leaves a row where the lists hold it, also when it names another parent. */
+/** Updates existing cached list and detail entries in place without inserting or moving rows across lists. */
 export function overwriteRows(rows: OrgRow[]): void {
   for (const row of rows) {
     const keys = getEntityQueryKeys(row.entityType);
@@ -98,10 +95,7 @@ function enterList(listKey: QueryKey, rows: RowBase[]): void {
   if (absent.length) writeListChanges(listKey, { remove: [], update: [], create: absent });
 }
 
-/**
- * A row any list holds updates in place, and a new row enters its home list and `spanningList`.
- * The row replaces a cached detail whole: a stored row drops what only the optimistic one carries.
- */
+/** Splices rows into lists (and optional `spanningList`) and replaces matching cached detail entries whole. */
 export function writeRows(rows: OrgRow[], spanningList?: QueryKey): void {
   for (const row of rows) {
     spliceRowsIntoLists(row.entityType, row.organizationId, [row]);

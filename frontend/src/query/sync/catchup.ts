@@ -16,29 +16,27 @@ import { emitRowsMissed } from '~/query/sync/sync-events';
 import { cursorOf, keepOrgs, type Lane, setSignalCounter, signalCounterOf, syncStore } from '~/query/sync/sync-store';
 import { dayMs } from '~/utils/format-date';
 
-/** Matches the stored orgs to the cached memberships: catchup declares one lane per stored org and entity type. */
+/** Syncs tracked organizations with cached memberships so catchup declares one lane per org and product type. */
 export function declareLanesFromMemberships(): void {
   const memberships = getCachedMemberships();
-  // Prune only against a loaded cache: null until memberships arrive.
   if (!memberships) return;
 
-  // A new organization's entry lets the next catchup declare its lanes and give them a start.
   keepOrgs(new Set(memberships.map((membership) => membership.organizationId)));
 }
 
-/** Gives each lane a start, or reads the changes between its cursor and the server's frontier. */
+/** Initializes lane cursors or fetches changes between each lane's cursor and the server frontier. */
 export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Promise<void> {
   const { organizations, lanes, generation } = response;
   const held = syncStore.getState();
-  // The first catchup only takes the frontiers: the cache holds no more than what route loaders just read.
+  // First catchup records frontiers only; route loaders just fetched fresh data.
   const isFirstCatchup = held.caughtUpAt === null;
 
   const rebuilt = held.generation !== null && held.generation !== generation;
-  // Away longer than a tombstone lives (less a margin), this device may hold rows whose tombstones are gone.
+  // Trigger full reset if disconnected longer than tombstone retention (minus safety margin).
   const away = held.caughtUpAt !== null && Date.now() - held.caughtUpAt > (appConfig.retention.deletedDays - syncAwayMarginDays) * dayMs;
   if (rebuilt || away) {
     console.debug(`[Catchup] ${rebuilt ? 'The books were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
-    // Every client hears of a rebuild at once: each refetches at a random moment in the widest window the answer names.
+    // Stagger full-reset refetches across the widest jitter window returned by the server.
     const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
     startOver(rebuilt ? Math.random() * jitterWindowMs : 0);
   }
@@ -58,7 +56,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     if (status === 'opaque') {
       noteOpaqueLane(lane);
       const hint = organizations[organizationId]?.propagation?.find(({ embeddedProductType }) => embeddedProductType === productType);
-      // Readable but not provably complete: an active list refetches, the others stay invalidated until opened.
+      // Readable but without a complete seq frontier: refetch active lists and invalidate others.
       invalidateLane(lane, 'active', hint && Math.max(cursorOf(lane) ?? 0, hint.untilSeq));
       if (hint?.update.length) invalidateEmbeddingHosts(productType, organizationId);
       console.debug(`[Catchup] Lane ${laneKey}: opaque → staleness fallback`);
@@ -68,7 +66,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     const cursor = cursorOf(lane);
     if (cursor !== undefined && frontier <= cursor) continue;
 
-    // Without a start nothing says what the cached rows miss, and without a cached list no read of the gap is worth it.
+    // Without a cursor or any cached list, record the frontier and invalidate active queries.
     if (cursor === undefined || !hasAnyCachedList(lane)) {
       invalidateLane(lane, 'active', frontier);
       console.debug(
@@ -77,7 +75,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
       continue;
     }
 
-    // Awaiting the viewed organization's flush lets the buffered changes drain into a reconciled cache.
+    // Flush the active route organization synchronously so buffered stream changes drain onto a reconciled cache.
     enqueueRange({
       ...lane,
       tenantId: getTenantIdForOrg(organizationId),
@@ -100,17 +98,16 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   for (const organizationId of organizationIds) {
     const { signals, propagation } = organizations[organizationId];
 
-    // An unstored counter means a missed live signal: its handler runs once, without a frame.
+    // Unseen durable signal counters run their handler once in missed mode.
     for (const [type, counter] of Object.entries(signals)) {
       if (counter === signalCounterOf(organizationId, type)) continue;
       setSignalCounter(organizationId, type, counter);
       if (!isFirstCatchup) handleStreamSignal({ type, organizationId, subjectId: null }, true);
     }
 
-    // Propagation runs after the range fetch of the embedded rows: a pending range carries the hint to its flush.
+    // Attach propagation hints to pending range fetches so host patches run after embedded rows arrive.
     if (!isFirstCatchup && propagation?.length) {
       for (const hint of propagation) {
-        // More rows changed than a hint names.
         if (hint.overflow) {
           invalidateEmbeddingHosts(hint.embeddedProductType, organizationId);
           continue;
@@ -129,10 +126,9 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   invalidateChannelDetails(null, 'none');
   noteRoles(await refetchMemberships());
 
-  // Synced-row deltas miss what happened while disconnected: an exact recount re-anchors the counts.
+  // Re-anchor derived counts after missed offline deltas.
   emitRowsMissed({ productTypes: getRegisteredProductEntityTypes() });
 }
 
-/** With no list cached, a range fetch has nothing to write but single rows. */
 const hasAnyCachedList = ({ organizationId, productType }: Lane): boolean =>
   queryClient.getQueriesData({ queryKey: getEntityQueryKeys(productType).list.org(organizationId) }).some(([, data]) => data !== undefined);

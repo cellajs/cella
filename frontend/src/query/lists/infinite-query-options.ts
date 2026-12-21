@@ -37,10 +37,7 @@ interface TokenPageContext {
   queryKey: QueryKey;
 }
 
-/**
- * A token the server cannot open (`invalid_page_token`) starts the list over from its first page, without a toast.
- * A call site that sets its own `meta` must spread this `meta` into it.
- */
+/** Infinite query paging helper that resets to page 1 without a toast on `invalid_page_token` (callers adding `meta` must spread this `meta`). */
 export const tokenPaging = <TPage extends ListPage<unknown>>(
   limit: number,
   fetchPage: (page: PageRequest, signal: AbortSignal) => Promise<TPage>,

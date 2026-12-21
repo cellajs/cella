@@ -1,9 +1,8 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 21ccb900)
 
-/** Tracks touch and pen input per gesture: focusing a text field after a tap opens the on-screen keyboard. */
-
 let touch: boolean | null = null;
 
+/** True when the last gesture used touch or pen (or coarse pointer before first input). */
 export const isTouchInteraction = () => touch ?? window.matchMedia('(pointer: coarse)').matches;
 
 /** Call once at boot, before the first input. */

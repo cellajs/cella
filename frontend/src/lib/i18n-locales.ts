@@ -24,7 +24,7 @@ export const locales = {
   }),
 };
 
-/** Lazy, so each language ships as a hashed chunk the service worker precaches. */
+// Lazy-loaded per language into separate hashed chunks for service worker precaching.
 const localeModules = import.meta.glob<Record<string, string>>('../../../shared/locales/*/*.json', { import: 'default' });
 
 const loadNamespace = (language: string, namespace: string): Promise<Record<string, string>> =>

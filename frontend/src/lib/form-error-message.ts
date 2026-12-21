@@ -9,7 +9,7 @@ type Issue = z.core.$ZodRawIssue;
 const isBlank = (input: unknown) =>
   input === undefined || input === null || (typeof input === 'string' && input.trim() === '') || (Array.isArray(input) && input.length === 0);
 
-/** The characters of `input` that a pattern of one character class (`/^[...]+$/`) refuses. */
+// Returns distinct characters in `input` rejected by a single-character-class regex (`/^[...]+$/`).
 const refusedChars = (pattern: string | undefined, input: unknown) => {
   const match = pattern && /^\/\^\[(.+)\][+*]\$\/([a-z]*)$/.exec(pattern);
   if (!match || typeof input !== 'string') return [];

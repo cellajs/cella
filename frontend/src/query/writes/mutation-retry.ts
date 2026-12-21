@@ -11,14 +11,11 @@ const maxNetworkRetries = 3;
 /** Retries only network failures, for offline-first mutations to enter the persisted queue. */
 export const mutationRetry = (failureCount: number, error: unknown): boolean => isNetworkError(error) && failureCount < maxNetworkRetries;
 
-/**
- * Whether the error leaves a write undecided: no answer came, the API was down or busy, it runs another release, or
- * the database put another write first. Every other answer is final.
- */
+/** True when the write outcome is undecided (transient failure, release mismatch, or DB write conflict). */
 export const isUndecided = (error: unknown): boolean =>
   isTransient(error) || isUpdateRequired(error) || (error instanceof ApiError && error.type === 'write_conflict');
 
-/** A sync write is sent until the server decides it, with no count: settling an undecided one would roll its edit back. */
+/** Retries sync writes indefinitely while undecided so optimistic edits are not rolled back prematurely. */
 export function syncWriteRetry(variablesOf: () => unknown) {
   return (failureCount: number, error: unknown): boolean => {
     if (!hasStx(variablesOf())) return mutationRetry(failureCount, error);
@@ -27,10 +24,7 @@ export function syncWriteRetry(variablesOf: () => unknown) {
   };
 }
 
-/**
- * Resolves once a pending write waits for this page's update: the API of another release refused it, or the write its scope sends first.
- * The write is stored and replays after the reload. Never resolves for a write that settles first.
- */
+/** Resolves when a pending write (or an earlier write in its scope) is held for a release update; never resolves if settled first. */
 export function untilHeldForUpdate<TData, TError, TVariables, TContext>(
   queryClient: QueryClient,
   mutation: Mutation<TData, TError, TVariables, TContext>,
@@ -55,7 +49,7 @@ export function untilHeldForUpdate<TData, TError, TVariables, TContext>(
   });
 }
 
-/** The wait before the next try, in ms: the `retryAfter` a rate limit names, else query-core's capped backoff. */
+/** Retry backoff in ms: uses 429 `retryAfter` when present, else exponential backoff capped at 30 s. */
 export const retryDelayMs = (failureCount: number, error: unknown): number => {
   const retryAfterSeconds = error instanceof ApiError && error.status === 429 ? Number(error.retryAfter) : Number.NaN;
   return retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : Math.min(1000 * 2 ** failureCount, 30_000);
