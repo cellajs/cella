@@ -20,6 +20,8 @@ const config: StorybookConfig = {
   core: {
     disableTelemetry: true,
   },
+  // The docgen server reads props through TypeScript's own API; builder docgen and its packages stay off.
+  typescript: { reactDocgen: false },
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: {
     name: '@storybook/react-vite',

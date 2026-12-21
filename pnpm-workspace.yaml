@@ -3,39 +3,94 @@
 allowBuilds:
   # Without this verdict pnpm fails a checkout installed before the switch to `lefthook`; remove once all reinstalled.
   '@evilmartians/lefthook': false
-  esbuild: true
-  lefthook: true
+  # esbuild finds its platform package without its install script, and the root `prepare` installs the git hooks.
+  esbuild: false
+  lefthook: false
   protobufjs: false
 blockExoticSubdeps: true
-# An optional dependency of a code path the app never runs: pdfjs's Node canvas (PDFs render in the browser).
+# Optional dependencies of code paths the app never runs: pdfjs's Node canvas (PDFs render in the browser), pg's
+# Cloudflare Workers socket, Tailwind's WebAssembly build for a machine without a native one, and the Tiptap menus
+# that BlockNote replaces with its own.
 ignoredOptionalDependencies:
   - '@napi-rs/canvas'
+  - '@tailwindcss/oxide-wasm32-wasi'
+  - '@tiptap/extension-bubble-menu'
+  - '@tiptap/extension-floating-menu'
+  - pg-cloudflare
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@cellajs/cli'
-  # TypeScript 7.1.2 came out on 2026-12-17 at 21:00 UTC: drop these two once it is a day old.
-  - typescript
-  - '@typescript/*'
 overrides:
   # BlockNote's shadcn kit asks for lucide-react 0.525; on the app's copy its icons follow LucideProvider's stroke.
   '@blocknote/shadcn>lucide-react': ^1.59.0
+  # gRPC loads its proto loader only for its channelz and ORCA services, and Pulumi its OTLP exporter only for a run
+  # that sets TRACEPARENT. A deploy starts neither, and the loader brought protobufjs with its install script.
+  '@grpc/grpc-js>@grpc/proto-loader': '-'
   # Optional peers nothing here uses. A lockfile that once held one keeps it, with the advisories it collects.
   '@hookform/resolvers>ajv': '-'
   '@hookform/resolvers>joi': '-'
   '@hookform/resolvers>typanion': '-'
+  # Vite 8 bundles with Rolldown. These ask for rollup 4 as a peer for its types alone.
+  '@mdx-js/rollup>rollup': '-'
   # instrumentation-pg lists these type packages as runtime dependencies, so every service image installed them.
   '@opentelemetry/instrumentation-pg>@types/pg': '-'
   '@opentelemetry/instrumentation-pg>@types/pg-pool': '-'
+  '@pulumi/pulumi>@opentelemetry/exporter-trace-otlp-grpc': '-'
+  '@rollup/pluginutils>rollup': '-'
+  # The plugin parses with Oxc only to annotate components, which is off, and skips the step without the parser.
+  '@sentry/bundler-plugins>oxc-parser': '-'
+  '@sentry/bundler-plugins>rollup': '-'
+  '@serwist/vite>rollup': '-'
+  # Storybook's docgen server reads props through TypeScript's own API, and builder docgen is off in `.storybook/main.ts`.
+  '@storybook/react-vite>@joshwooding/vite-plugin-react-docgen-typescript': '-'
+  '@storybook/react-vite>react-docgen': '-'
+  '@storybook/react-vite>react-docgen-typescript': '-'
+  '@storybook/react>react-docgen': '-'
+  '@storybook/react>react-docgen-typescript': '-'
+  # The query devtools and Gleap ship one compiled file each, and still declare what is compiled into it.
+  '@tanstack/query-devtools>@kobalte/core': '-'
+  '@tanstack/query-devtools>@solid-primitives/keyed': '-'
+  '@tanstack/query-devtools>@solid-primitives/resize-observer': '-'
+  '@tanstack/query-devtools>@solid-primitives/storage': '-'
+  '@tanstack/query-devtools>@tanstack/match-sorter-utils': '-'
+  '@tanstack/query-devtools>@tanstack/solid-virtual': '-'
+  '@tanstack/query-devtools>solid-js': '-'
+  '@tanstack/query-devtools>solid-transition-group': '-'
+  '@tanstack/query-devtools>superjson': '-'
+  # express types behind oidc-provider's cookie types, which no code here names.
+  '@types/cookies>@types/express': '-'
+  'gleap>@rrweb/packer': '-'
+  'gleap>@rrweb/record': '-'
+  'gleap>modern-screenshot': '-'
   glob@<=14.0.5: ^14.0.6
   glob@>=13.0.5 <=14.0.5: ^14.0.6
   js-yaml@>=5.0.0 <=5.4.0: ^5.4.1
+  # Formats the files `knip --fix --format` rewrites, which no script here runs.
+  knip>formatly: '-'
   minimatch@>=7.0.0 <11.0.1: ^11.0.8
   minimatch@>=7.4.0 <=11.0.7: ^11.0.8
   # Storybook pins an older oxc-resolver exactly; knip's version serves both.
   oxc-resolver: 11.25.0
+  # pino requires it in a deprecations file that none of its other files loads.
+  pino>process-warning: '-'
   postcss-selector-parser@<6.1.5: ^6.1.5
+  # The command lines of react-grab, react-scan and the visualizer; the app and the build import only their modules.
+  react-grab>@react-grab/cli: '-'
+  react-scan>commander: '-'
+  react-scan>prompts: '-'
   # react-scan's CLI linter (eslint, oxlint, a second TypeScript) at "latest"; the app imports only the runtime.
   react-scan>react-doctor: '-'
+  rollup-plugin-visualizer>rollup: '-'
+  rollup-plugin-visualizer>yargs: '-'
+  # Storybook compiles its own copy in and calls the package deprecated.
+  storybook>@storybook/global: '-'
+  # Storybook asks for an older oxc-parser minor; knip's version serves both.
+  storybook>oxc-parser: 0.162.0
+  # The browser build is what the app bundles; only the Node build imports these.
+  tus-js-client>combine-errors: '-'
+  tus-js-client>lodash.throttle: '-'
+  tus-js-client>proper-lockfile: '-'
+  unplugin>rollup: '-'
   # Vite minifies with Oxc, and takes terser only for `minify: 'terser'`.
   vite>terser: '-'
 packages:
@@ -54,10 +109,16 @@ peerDependencyRules:
   allowedVersions:
     # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.
     '@pulumi/pulumi>typescript': '7'
+# Refuses a version with less publish evidence (a trusted publisher, provenance) than an earlier version of its package
+# has, as a publish with a stolen token would show. A listed maintainer published each of these by hand. solid-js is
+# listed for an app's lockfile, which holds it until the install of its upgrade drops it.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - '@pierre/theme@2.1.0'
+  - '@preact/signals@2.9.1'
+  - solid-js@1.9.20
 updateConfig:
   ignoreDependencies:
-    # 2.6 rewrites about 280 files and adds new lint errors, so it waits for an upgrade of its own (cella#1450).
-    - '@biomejs/biome'
     # The sdk runs a build of hey-api's main branch: its latest release, 0.99, calls the JS compiler API TypeScript 7 lacks.
     - '@hey-api/openapi-ts'
     - '@hey-api/spec-types'
