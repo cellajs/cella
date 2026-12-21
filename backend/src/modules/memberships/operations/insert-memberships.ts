@@ -3,14 +3,8 @@
 import type { EntityIdColumnKey, EntityType } from 'shared';
 import { defaultOrder, orderGap } from 'shared/utils/display-order';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
-import {
-  channelIdColumnsOf,
-  type MembershipChannel,
-  menuParentOf,
-  organizationMembershipFor,
-} from '#/modules/memberships/helpers/membership-helpers';
+import { channelIdColumnsOf, type MembershipChannel, organizationMembershipFor } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import {
@@ -38,37 +32,17 @@ interface MembershipToInsert {
 }
 
 /**
- * Refuses a membership in a channel nested in `menuStructure` for a user who holds none in the menu parent its row names.
- * @param held - The users' memberships in the organization, as their lock read them.
- * @throws AppError 403 `parent_membership_required`, named by the menu parent's type.
- */
-const requireMenuParentMembership = (
-  items: Array<{ userId: string; entity: MembershipChannel }>,
-  held: Array<{ userId: string; channelId: string }>,
-) => {
-  for (const { userId, entity } of items) {
-    const parent = menuParentOf(entity);
-    if (parent && !held.some((membership) => membership.userId === userId && membership.channelId === parent.channelId))
-      throw new AppError(403, 'parent_membership_required', 'warn', { entityType: parent.channelType });
-  }
-};
-
-/**
  * Inserts memberships in the enclosing transaction; `items` must be deduped, normalized and valid.
- * Locks the users' memberships first: a delete of the same user's rows waits for the commit, and a menu parent's
- * membership it requires stays until then.
+ * Locks the users' memberships first: a delete of the same user's rows waits for the commit.
  * A caller that locks other users' memberships first locks these in the same statement.
- * @throws AppError 403 `parent_membership_required` from `requireMenuParentMembership`.
  * @throws outside a transaction: its locks would end before the insert.
  */
 export const insertMemberships = async (ctx: DbContext, { items }: { items: MembershipToInsert[] }): Promise<MembershipBase[]> => {
   if ('$client' in ctx.var.db) throw new Error('insertMemberships: the membership locks need the transaction of the insert');
   if (!items.length) return [];
 
-  for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId)) {
-    const held = await lockMembershipsOfUsers(ctx, { userIds: inOrganization.map(({ userId }) => userId), organizationId });
-    requireMenuParentMembership(inOrganization, held);
-  }
+  for (const [organizationId, inOrganization] of Map.groupBy(items, ({ entity }) => channelIdColumnsOf(entity).organizationId))
+    await lockMembershipsOfUsers(ctx, { userIds: inOrganization.map(({ userId }) => userId), organizationId });
 
   const userIds = Array.from(new Set(items.map((i) => i.userId)));
 

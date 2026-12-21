@@ -56,8 +56,8 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
    allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
    The model: [Permissions](../../docs/PERMISSIONS.md).
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`.
-   A channel nested under another there takes only members of that parent: settle with the user that
-   people join the parent first.
+   A channel nested under another there lists under a parent its member holds: give it a section of its
+   own too when people join it without the parent.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
    new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
    `product-mocks.app.ts`). The other backend errors follow from those and close with them. The

@@ -25,10 +25,12 @@ const parentIdIn = (membership: UserMenuItem['membership'], field: string) => {
 export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['nestedType'], UserMenuItem[]>, menuStructure: MenuSection[]) {
   const menu = { ...baseMenu };
 
-  // A channel type nested under a parent may have a section of its own too, for the memberships filed under no parent
-  const parentIdFieldOf = new Map<string, string>();
+  // A channel type nested under a parent may have a section of its own too, for the memberships filed under no parent the member holds
+  const nestingOf = new Map<string, { parentIdField: string; parentIds: Set<string> }>();
   for (const section of menuStructure) {
-    if (section.nestedType) parentIdFieldOf.set(section.nestedType, parentIdFieldIn(section));
+    if (!section.nestedType) continue;
+    const parentIds = new Set((byType.get(section.entityType) ?? []).map((item) => item.id));
+    nestingOf.set(section.nestedType, { parentIdField: parentIdFieldIn(section), parentIds });
   }
 
   for (const section of menuStructure) {
@@ -36,9 +38,13 @@ export function buildMenu(byType: Map<MenuSection['entityType'] | MenuSection['n
 
     // Even a hidden row, which shows no submenu, gets its sub-items: unseen badge counts read them.
     if (!section.nestedType) {
-      const parentIdField = parentIdFieldOf.get(section.entityType);
-      const unfiled = parentIdField ? items.filter((item) => !parentIdIn(item.membership, parentIdField)) : items;
-      menu[section.entityType] = unfiled.map((item) => ({ ...item, submenu: [] }));
+      const nesting = nestingOf.get(section.entityType);
+      const filed = (item: UserMenuItem) => {
+        if (!nesting) return false;
+        const parentId = parentIdIn(item.membership, nesting.parentIdField);
+        return !!parentId && nesting.parentIds.has(parentId);
+      };
+      menu[section.entityType] = items.filter((item) => !filed(item)).map((item) => ({ ...item, submenu: [] }));
       continue;
     }
 

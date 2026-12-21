@@ -1,23 +1,7 @@
 // review:unreviewed
 
-import {
-  appConfig,
-  type ChannelEntityType,
-  type ChannelIdColumns,
-  type EntityRole,
-  entityIdColumnKey,
-  hierarchy,
-  menuParentType,
-  type OrganizationRole,
-} from 'shared';
+import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy, type OrganizationRole } from 'shared';
 import type { EntityModel } from '#/tables';
-
-/** The menu parent a channel row names, by `menuParentType` and its id column on the row; null for a row that names none. */
-export const menuParentOf = (channel: { entityType: string } & Record<string, unknown>) => {
-  const channelType = menuParentType(channel.entityType);
-  const channelId = channelType && channel[entityIdColumnKey(channelType)];
-  return channelType && typeof channelId === 'string' ? { channelType, channelId } : null;
-};
 
 /** The organization membership a first membership in the channel also gives, at the least role; null for the organization's own. */
 export const organizationMembershipFor = (channel: {

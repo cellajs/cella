@@ -162,8 +162,6 @@ Say your app makes projects the parent of attachments. An organization member th
 
 A membership is written through a path its channel's managers allow, such as an invitation. A first membership in a channel below the organization also gives a membership of the organization, at its least role, which stays until someone removes it.
 
-A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
-
 You declare a channel's roles from most to least privileged, the elevated ones first, and that order is their rank. The configuration refuses to load when its cells contradict the rank: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The rank decides who may grant what:
 
 - **No higher role:** nobody hands out a role above the one they hold on the channel.
@@ -370,7 +368,6 @@ The members an answer names beside its type, such as `resource`, are top-level m
 | A channel's members or invitations, or an invite, for a caller whose roles do not read that channel's people | 403 `forbidden`, `entityType: 'user'` | The caller reads the channel: the answer names what it may not read |
 | A write in an archived channel, or into one | 403 `channel_archived` with `entityType` | The caller reads the channel, so the answer names the state that refuses, not the id |
 | A role above the caller's on the channel: assigned, or held by the member or service account acted on | 403 `forbidden`, `reason: 'role_exceeds_actor'`, `role` | The caller may act on the channel: the answer names the role it may not hand out |
-| A membership in a channel the menu nests, for someone outside its parent | 403 `parent_membership_required` with the parent's `entityType` | The channel's place decides, not a role: the answer names the channel to join first |
 | A list option the caller may not use, such as another user's role filter | 403 `forbidden`, `reason` | Refused, never dropped: a dropped option answers a narrower question with the wider list |
 | Another user the caller does not see, missing and unseen alike | 403 `forbidden`, `entityType: 'user'` | One answer hides existence, as a 404 would |
 | A channel slug another channel of the same type holds in the tenant | `slug_exists` from create and rename. The slug check answers 409 taken, 204 free | A slug is unique inside its tenant alone, which every channel URL names. No answer tells one tenant another's channel names |

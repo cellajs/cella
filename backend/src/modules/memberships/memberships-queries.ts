@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { and, count, eq, exists, getColumns, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
-import { type Access, appConfig, type ChannelEntityType, type EntityRole, menuNestedTypes } from 'shared';
+import type { Access, ChannelEntityType, EntityRole } from 'shared';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
@@ -44,25 +44,22 @@ interface FindInviteeAccountsOpts {
   emails: string[];
   channelType: ChannelEntityType;
   channelId: string;
-  /** The menu parent the channel's row names, whose memberships decide `inParent`; without it `inParent` is false. */
-  parentId?: string;
-  /** The inviter, whose read of people in this organization decides `visible` and `inParent`. */
+  /** The inviter, whose read of people in this organization decides `visible`. */
   access: Access<ActorBinding>;
 }
 
 /** One row per address an account holds, in one statement: a visible and an unseen member take the same time. */
 export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> }, opts: FindInviteeAccountsOpts) => {
-  const { emails, channelType, channelId, parentId, access } = opts;
+  const { emails, channelType, channelId, access } = opts;
   const { db, organizationId } = ctx.var;
   const orgMemberships = alias(membershipsTable, 'org_memberships');
-  // Whether the account holds a membership the inviter reads, among those `where` names.
-  const holdsReadable = (where?: SQL) =>
-    sql<boolean>`${exists(
-      db
-        .select({ id: membershipsTable.id })
-        .from(membershipsTable)
-        .where(and(eq(membershipsTable.userId, usersTable.id), where, readableMembershipsWhere(access, [organizationId]))),
-    )}`;
+  // Whether the account holds a membership the inviter reads.
+  const visible = sql<boolean>`${exists(
+    db
+      .select({ id: membershipsTable.id })
+      .from(membershipsTable)
+      .where(and(eq(membershipsTable.userId, usersTable.id), readableMembershipsWhere(access, [organizationId]))),
+  )}`;
 
   return db
     .select({
@@ -72,8 +69,7 @@ export const findInviteeAccounts = async (ctx: { var: Pick<OrgContext['var'], 'd
       membershipId: membershipsTable.id,
       membershipRole: membershipsTable.role,
       orgMembershipId: orgMemberships.id,
-      visible: holdsReadable(),
-      inParent: parentId ? holdsReadable(eq(membershipsTable.channelId, parentId)) : sql<boolean>`false`,
+      visible,
     })
     .from(emailsTable)
     .innerJoin(usersTable, eq(usersTable.id, emailsTable.userId))
@@ -143,34 +139,7 @@ const removedColumns = {
 };
 
 /**
- * Deletes each user's memberships in the channels `menuStructure` nests under a parent they lost: the rows of a nested
- * type that carry the parent's id. Run in the transaction that deleted the parent's, so both commit together.
- * @param lost - Memberships just deleted; one of a type nothing nests under needs nothing.
- * @returns The memberships it deleted.
- */
-export const deleteNestedMemberships = async (
-  ctx: DbContext,
-  { lost }: { lost: { userId: string; channelType: ChannelEntityType; channelId: string }[] },
-) => {
-  const columns = getColumns(membershipsTable);
-  const nested = lost.flatMap(({ userId, channelType, channelId }) => {
-    const nestedTypes = menuNestedTypes(channelType);
-    if (!nestedTypes.length) return [];
-    const parentId = columns[appConfig.entityIdColumnKeys[channelType]];
-    return [and(eq(membershipsTable.userId, userId), inArray(membershipsTable.channelType, nestedTypes), eq(parentId, channelId))];
-  });
-  if (!nested.length) return [];
-  return writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db
-      .delete(membershipsTable)
-      .where(or(...nested))
-      .returning(removedColumns),
-  );
-};
-
-/**
- * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below,
- * and a menu parent's those nested under it (`deleteNestedMemberships`).
+ * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
  * @returns Every membership it deleted.
  * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
  */
@@ -205,9 +174,8 @@ export const deleteMembershipsByIds = async (
     const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
-    // The parent's row covers the nested channels' open invitations: they carry its id.
     await deleteOpenInvitationsOfRemoved({ var: { db } }, { removed: deleted });
-    return [...deleted, ...(await deleteNestedMemberships({ var: { db } }, { lost: deleted }))];
+    return deleted;
   });
 };
 

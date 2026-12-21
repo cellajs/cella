@@ -534,7 +534,7 @@ export const zMembershipBase = z.object({
  */
 export const zInviteOutcome = z.object({
   email: z.email().min(4).max(255),
-  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined', 'outside_parent']),
+  outcome: z.enum(['invite', 'resend', 'add', 'member', 'declined']),
   invitedAt: z.string().optional(),
   declinedAt: z.string().optional(),
   role: z.enum(['admin', 'member']).optional(),

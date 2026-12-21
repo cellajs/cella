@@ -21,7 +21,6 @@ export { pathHomeId } from './src/config-builder/row-path.ts';
 export type { CompanyAddress, RestrictionCap, TenantKind, TenantKindConfig } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty } from './src/config-builder/utils.ts';
-export { menuNestedTypes, menuParentType } from './src/menu-parent.ts';
 export type {
   Binding,
   ChannelIdColumns,

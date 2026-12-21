@@ -329,7 +329,7 @@ export interface ProductBinding<P extends string = string> {
   readonly column: string;
 }
 
-/** A menu section of `entityType` rows, each with its `nestedType` rows. A membership under a parent row requires one in that row. */
+/** A menu section of `entityType` rows, each with its `nestedType` rows. */
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
   nestedType: S | null;
