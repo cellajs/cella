@@ -20,7 +20,7 @@ import { memberRole } from '../fixtures';
 import { cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import { clearDatabase, startInProcessCdcWorker, waitFor, waitForEvent } from './test-utils';
 
-describe.skipIf(process.env.TEST_SUITE !== 'full')('Full CDC Flow', () => {
+describe('Full CDC Flow', () => {
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
   let testOrg: { id: string; slug: string; tenantId: string };
   let testUser: { id: string; email: string };

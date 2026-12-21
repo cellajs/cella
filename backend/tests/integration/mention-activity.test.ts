@@ -33,7 +33,7 @@ const mentionDocument = (userId: string) =>
   ]);
 
 /** One client edit stays one `updated` activity: sync and the notification fan-out read the activities. */
-describe.skipIf(process.env.TEST_SUITE !== 'full')('Mention edit activity', async () => {
+describe('Mention edit activity', async () => {
   const call = await createAppClient();
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
   let tenant: TestTenant;
