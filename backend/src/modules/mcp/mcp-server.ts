@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { accessScopes, appConfig, isSwitchOn } from 'shared';
+import { appConfig, isSwitchOn } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { OrgContext, RequestContext } from '#/core/context';
 import { toClientError } from '#/lib/error';
@@ -27,7 +27,7 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string; data?: unknown };
 }
 
-/** Thrown by `tools/call` when the token lacks the required scope; the handler returns an RFC 6750 challenge. */
+/** Thrown by `tools/call` when the tool's route rejects the token's scope; the handler returns an RFC 6750 challenge. */
 export class InsufficientScopeError extends Error {
   readonly scope: string;
   readonly id: string | number | null;
@@ -113,21 +113,18 @@ export async function answerMcpMessage(
       const args = message.params?.arguments;
       if (args !== undefined && !isRecord(args)) return fail(-32602, 'Invalid params: arguments must be an object');
 
-      // Missing scopes trigger a step-up challenge specifying the required scope.
-      if (!accessScopes.allows(ctx.var.actor.scopes, tool.entity, tool.action)) throw new InsufficientScopeError(tool.scope, id);
-
-      try {
-        const outcome = await tool.call(ctx, args);
-        // Permission and domain failures return actionable tool errors, not transport errors.
-        if (!outcome.ok) return respond({ content: [{ type: 'text', text: `${outcome.type}: ${outcome.detail}` }], isError: true });
-        const { output } = outcome;
-        const text = typeof output === 'string' ? output : JSON.stringify(output ?? null);
-        return respond({ content: [{ type: 'text', text }], structuredContent: output ?? undefined });
-      } catch (error) {
+      const outcome = await tool.call(ctx, args).catch((error: unknown) => {
         // Never expose server error internals to third-party model clients.
         const { type, detail } = toClientError(error, { tool: name, organizationId: ctx.var.organizationId }, { exposeServerMessage: false });
-        return respond({ content: [{ type: 'text', text: `${type}: ${detail}` }], isError: true });
-      }
+        return { ok: false, type, detail } as const;
+      });
+      // A scope the route requires and the token lacks triggers a step-up challenge specifying that scope.
+      if (!outcome.ok && 'missingScope' in outcome) throw new InsufficientScopeError(outcome.missingScope, id);
+      // Permission and domain failures return actionable tool errors, not transport errors.
+      if (!outcome.ok) return respond({ content: [{ type: 'text', text: `${outcome.type}: ${outcome.detail}` }], isError: true });
+      const { output } = outcome;
+      const text = typeof output === 'string' ? output : JSON.stringify(output ?? null);
+      return respond({ content: [{ type: 'text', text }], structuredContent: output ?? undefined });
     }
 
     default:

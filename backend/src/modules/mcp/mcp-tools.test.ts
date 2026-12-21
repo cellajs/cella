@@ -76,7 +76,7 @@ const named = (name: string): McpTool => {
 describe('buildMcpTools', () => {
   it("derives the input from params minus the route's own ids plus the query, and runs the route", async () => {
     const list = named('listThings');
-    expect(list.scope).toBe('attachment:read');
+    expect(list.descriptor._meta.scope).toBe('attachment:read');
     expect(Object.keys((list.descriptor.inputSchema as { properties: object }).properties)).toEqual(['id', 'q', 'limit']);
 
     // The route coerces the raw query itself; the organization comes from the MCP request.
@@ -97,13 +97,13 @@ describe('buildMcpTools', () => {
 
   it('nests an array body under items and rebuilds the sync transaction per item', async () => {
     const create = named('createThings');
-    expect(create.scope).toBe('attachment:write');
+    expect(create.descriptor._meta.scope).toBe('attachment:write');
     expect(create.descriptor.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
     expect(Object.keys((create.descriptor.inputSchema as { properties: object }).properties)).toEqual(['items']);
 
     // A sync transaction the model sends is replaced by the server's own, item by item.
     const outcome = await create.call(ctx, { items: [{ name: 'a', stx: { mutationId: 'model', sourceId: 'model' } }, { name: 'b' }] });
-    if (!outcome.ok) throw new Error(outcome.detail);
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
     const body = outcome.output as { name: string; stx: { mutationId: string; sourceId: string } }[];
     expect(body.map((item) => item.name)).toEqual(['a', 'b']);
     expect(body.map((item) => item.stx.sourceId)).toEqual(['server', 'server']);
