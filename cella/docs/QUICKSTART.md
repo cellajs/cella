@@ -1,12 +1,11 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, c008fe83) -->
 # Quickstart
 
-This page explains how you can get started building a modern web app with cella.
-
+This page explains how to create, run, test, and customize a new Cella web app.
 
 ## Create
 
-The [create-cella](https://github.com/cellajs/create-cella) CLI is the best way to build a new web app. It initializes a git repo with cella upstream remote for later upgrades. Requirements: docker, Node.js 26, [pnpm 11](https://pnpm.io/installation). Recommended: [gh cli](https://cli.github.com/)
+Use [create-cella](https://github.com/cellajs/create-cella) to scaffold a new app with a git repository and the `cella` upstream remote configured for upgrades. Requirements: Docker, Node.js 26, and [pnpm 11](https://pnpm.io/installation). Recommended: [GitHub CLI](https://cli.github.com/).
 
 ```bash
 pnpm create @cellajs/cella my-app
@@ -20,67 +19,39 @@ pnpm seed       # start postgres, migrate, seed test data
 pnpm dev
 ```
 
-The app opens at http://localhost:3000. A git worktree gets ports of its own. Sign in with a magic link as the seeded admin (`ADMIN_EMAIL` in `.env`). The  link is shown in console in development.
+The app opens at http://localhost:3000 (each git worktree gets distinct ports). Sign in with a magic link as the seeded system admin (`ADMIN_EMAIL` in `.env`); in development, the link prints to the console.
 
-The system panel opens for the admin once it holds a passkey or an authenticator app. Set them up once in account settings, then keep them through every reseed: `pnpm --filter backend admin-factors:export` prints the two `DEV_ADMIN_*` lines for `.env`. The same lines serve every app you run on localhost.
+The system panel requires a passkey or authenticator app. Configure them once in account settings, then run `pnpm --filter backend admin-factors:export` and copy the two `DEV_ADMIN_*` lines into `.env`. They persist across reseeds and work across every local app.
 
-Commit the SDK files the first `pnpm check` regenerates. Your app starts from the template's migrations: `pnpm generate` writes the next one when your schema changes.
+Commit the regenerated SDK files after your first `pnpm check`. Your app starts from the template's migrations; run `pnpm generate` whenever your database schema changes.
 
-Seeded attachments render from a shared public development bucket. S3 and Transloadit keys are only needed to upload files. `pnpm dev` starts every service `appConfig.services` enables.
+Seeded attachments load from a shared public development bucket; S3 and Transloadit API keys are only needed to upload files. `pnpm dev` starts every service enabled in `appConfig.services`.
 
-## Check
-
-Regenerates the OpenAPI spec and the SDK, checks types, fixes code style:
+## Check and test
 
 ```bash
-pnpm check
+pnpm check    # regenerate OpenAPI spec and SDK, type-check, format
+pnpm test     # run Vitest suites (excluding Storybook UI stories)
+pnpm story    # start interactive Storybook
+pnpm offline  # build frontend with service worker and serve via Vite preview
 ```
 
-## Run tests
+See [Testing](./TESTING.md) for test suites, rules, and Storybook browser tests.
 
-```bash
-pnpm test # Run tests (excluding ui stories)
-pnpm story # Start storybook
-```
+## Customize
 
-## Test offline & PWA
-
-Builds the frontend with its service worker and serves it with vite preview.
-
-```bash
-pnpm offline
-```
-
-## Customize & contribute
-
-1. Set your app identity in `shared/config/config.default.ts`. Your brand goes in `brand/`: colors, fonts, mark and name. Run `pnpm cella brand` after a change there. Other interface colors go in `frontend/src/styling/tailwind.app.css`.
-2. Model entities in `shared/config/hierarchy-config.ts` and access rules in `shared/config/permissions-config.ts`. A coding agent with the `add-entity` skill can help you.
-3. Update root `package.json`. `.env` lists the secrets each feature needs, such as email.
-4. The [MDX files](../../frontend/src/content/docs) mention cella documentation. Change or remove them.
-5. Start building!
-
-Contributions are welcome: [open an issue or PR](https://github.com/cellajs/cella).
+1. Set your app identity in `shared/config/config.default.ts` and brand assets (colors, fonts, mark, name) in `brand/`, then run `pnpm cella brand`. Additional UI colors go in `frontend/src/styling/tailwind.app.css`.
+2. Model entities in `shared/config/hierarchy-config.ts` and permissions in `shared/config/permissions-config.ts` (the `add-entity` agent skill can guide you).
+3. Update the root `package.json` and add feature secrets (such as email provider API keys) to `.env`.
+4. Replace or remove the template docs in [frontend/src/content/docs](../../frontend/src/content/docs).
+5. Start building. Contributions are welcome via [GitHub issues and PRs](https://github.com/cellajs/cella).
 
 ## Cella CLI
 
-Pulls upstream updates without overwriting local changes. Updates can contain alignments that can be used by yourself or your agents to align cella-owned and app-owned code.  Docs: [@cellajs/cli](https://github.com/cellajs/cella-cli#readme).
-
 ```bash
-pnpm cella
+pnpm cella       # pull upstream template updates and alignments
+pnpm cella infra # install and deploy the full stack on Scaleway
+pnpm cella bench # run load tests against the dev stack
 ```
 
-## Install & deploy
-
-Install and deploy the complete stack for your app on Scaleway ([infra guide](../infra/README.md)).
-
-```bash
-pnpm cella infra
-```
-
-## Load tests
-
-Load tests against the dev stack ([bench guide](../../backend/bench/README.md)).
-
-```bash
-pnpm cella bench
-```
+Upstream updates never overwrite app-owned files and include alignments for breaking changes ([@cellajs/cli](https://github.com/cellajs/cella-cli#readme)). See [Infra CLI](../infra/README.md), [Fresh installation](./deployment/FRESH_INSTALLATION.md), and [Bench guide](../../backend/bench/README.md).

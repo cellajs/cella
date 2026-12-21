@@ -5,84 +5,72 @@ This page walks through installing a Cella app's first environment on [Scaleway]
 
 ### TL;DR
 
-A fresh install takes a domain, the Pulumi CLI, Docker and an Owner API key. A private repository also takes a read-only GitHub token. The wizard follows a launch checklist.
-
-In one Owner moment it writes the IAM applications and makes a one-day operator key, on which it makes the state storage and the first infrastructure. You commit the stack file. It ends at the first deploy or your first release. From then on a schedule deploys every release, and the first admin signs in with a magic link.
+A fresh install requires a domain, the Pulumi CLI, Docker, and an expiring Owner API key (plus a read-only GitHub token for private repositories). The wizard follows a launch checklist: it creates IAM applications and a one-day operator key, provisions state storage and base infrastructure, asks you to commit the stack file, and hands off to your first deploy or release.
 
 ## How the CLI runs
 
-The install wizard takes an environment from nothing to its first deploy. Without a local `Pulumi.<mode>.yaml`, `pnpm cella infra` runs it. On a stack that is installed, `pnpm cella infra` opens on the home screen.
+Without a local `Pulumi.<mode>.yaml`, `pnpm cella infra` starts the install wizard (on an installed stack, it opens the home screen).
 
-The wizard opens on the **launch checklist**: Tools, Repository, Domain, Sign in, Create, Connect, Read key, First release and First admin. You can quit at any step: the next `pnpm cella infra` recommends **resume**, which shows the checklist again and continues where the install stopped.
+The wizard tracks progress through the **launch checklist**: Tools, Repository, Domain, Sign in, Create, Connect, Read key, First release, and First admin. You can quit at any step; the next `pnpm cella infra` recommends **resume** to continue.
 
-A fresh install defaults to **production**. Staging is optional and billed apart: you set it up through the same wizard with `pnpm cella infra --mode staging`.
-
-`--defaults` takes every optional default. The admin email then comes from `INFRA_ADMIN_EMAIL`, and the install stops when that holds no email address.
+Installs default to `production`. Staging is optional and billed separately (`pnpm cella infra --mode staging`). Pass `--defaults` to accept all optional defaults; the first system admin email then comes from `INFRA_ADMIN_EMAIL` (missing it aborts the install).
 
 ## 1. Prerequisites
 
-The checklist's first rows check the domain, Pulumi, Docker buildx and the repository URL before anything is made.
+The launch checklist checks these prerequisites before creating any resources:
 
-1. A domain registered as external at https://console.scaleway.com/domains/external, set as `appConfig.domain`.
-2. The Pulumi CLI, at least the version of `@pulumi/pulumi` in `cella/package.json`:
+1. External domain registered at https://console.scaleway.com/domains/external and set as `appConfig.domain`.
+2. Pulumi CLI matching at least `@pulumi/pulumi` in `cella/package.json`:
 
    ```bash
    brew install pulumi/tap/pulumi
    ```
 
-3. Docker with buildx that builds linux/amd64 images, as Docker Desktop and OrbStack do. Every apply builds the engine image, which holds the deploy engine every deploy runs. A Linux machine on another architecture needs QEMU's binfmt.
-4. A Scaleway project per environment, optional. The wizard picks or creates one and writes its id to `cella/infra/Pulumi.<mode>.yaml`.
-5. The root `package.json`'s `repository` set to the https URL of the app's repository, where every deploy fetches its commit. A new app from create-cella leaves it empty.
-6. The GitHub CLI `gh`, signed in with access to the repository's variables, where every apply records its description for the release PR's check.
+3. Docker with `buildx` for `linux/amd64` images (built into Docker Desktop and OrbStack; non-x86 Linux hosts need QEMU `binfmt`). Every `apply` builds the deploy engine image.
+4. Optional Scaleway project per environment (otherwise the wizard selects or creates one and writes its ID to `cella/infra/Pulumi.<mode>.yaml`).
+5. Root `package.json`'s `repository` set to your repo's HTTPS URL (empty in new `create-cella` apps) so deploys can fetch commits.
+6. GitHub CLI (`gh`), signed in with write access to repository variables (each `apply` records its description hash for release PR checks).
 
-## 2. Your Owner API key
+## 2. Owner API key
 
-The key serves the install's **Owner moment**, which writes the IAM applications and their keys. You paste it once at the **Owner key** prompt. The CLI refuses a key without an expiry or with more than a day left. Later Owner moments, such as an IAM update or a key rotation, take a key made for the occasion.
+The **Owner moment** creates IAM applications and keys using an Owner API key pasted once at the prompt. The CLI rejects keys without an expiry or with more than 24 hours left ([API keys](./KEYS.md#api-keys)).
 
-1. Easiest: as an organization Owner, generate an [API key for your user](https://console.scaleway.com/iam/users) with an expiry of hours. The console path is User menu → API keys → Generate.
-2. Or an Application in [IAM → Applications](https://console.scaleway.com/iam/applications) with **ProjectManager + IAMManager** on the organization, with a key that expires.
+1. As an organization Owner, generate an [API key for your user](https://console.scaleway.com/iam/users) expiring in hours (User menu → API keys → Generate).
+2. Or create an Application in [IAM → Applications](https://console.scaleway.com/iam/applications) with **ProjectManager + IAMManager** on the organization and an expiring API key.
 
-## 3. Run the infra CLI
+## 3. Run the install
 
 ```bash
 pnpm cella infra
 ```
 
-The first install has two parts, one per key. The Owner moment runs on the Owner API key you paste:
+**Owner phase** (uses the pasted Owner API key):
 
-1. Picks or creates the Scaleway project.
-2. Creates the deploy and uploads IAM applications with their policies and keys.
-3. Lets the app's operators reach this environment.
-4. Makes a one-day key of `<app>-operator` for the rest of this install. The key stays in this run's memory.
-5. Does the same for the app's observer, and writes its read-only key to `~/.config/<app>/observer.env` on this machine.
-6. Offers to **revoke the Owner API key you pasted**, as nothing after the Owner moment needs it.
+1. Selects or creates the Scaleway project.
+2. Creates deploy and uploads IAM applications, policies, and keys, and grants the app's operators access to this environment.
+3. Creates a one-day `<app>-operator` key kept in memory for the next phase, and writes a read-only `<app>-observer` key to `~/.config/<app>/observer.env`.
+4. Offers to revoke the pasted Owner API key immediately.
 
-The **operator part** runs on the key step 4 made. When that key could not be made, it asks for one ([Operator key](./KEYS.md#operator-key)).
+**Operator phase** (uses the in-memory operator key, or prompts for one if creation failed; see [Operator key](./KEYS.md#operator-key)):
 
-1. Asks for the first account's admin email, which is required. The Brevo API key is optional here. **env** sets it later.
-2. Creates state storage and initializes Pulumi.
-3. Offers the first apply: "Create the database, network and load balancer now?" A yes makes the database, the network, the load balancer with its DNS records and certificates, and the registry. It makes no machine yet.
+1. Prompts for the required first system admin email (Brevo API key is optional here; set it later via `pnpm cella infra env`).
+2. Provisions Pulumi state storage and initializes the stack.
+3. Offers the first `apply` to create the managed database, VPC, load balancer (with DNS records and TLS certificates), and container registry. No application machines are created yet.
 
-A second environment of the same app runs the same two parts. An install of an environment torn down before runs in the project its teardown left in `cella/infra/.env.<mode>` ([Teardown](./RUNBOOKS.md#teardown)).
+Additional environments repeat both phases. Reinstalling a torn-down environment reuses the project ID saved in `cella/infra/.env.<mode>` ([Teardown](./RUNBOOKS.md#teardown)).
 
-## 4. The first deploy
+## 4. First deploy
 
-The install ends with your commit and the first deploy:
+1. **Connect:** Commit `cella/infra/Pulumi.<mode>.yaml` to your default branch (via PR if protected). For staging, also commit the `staging branch:<default-branch>` line added to `cella/infra/environments` so scheduled runs deploy staging.
+2. **Private repositories:** Provide a read-only GitHub token before any deploy ([Repository read key](./KEYS.md#repository-read-key)). Without it, runs cannot read `cella/infra/environments` or release tags. The wizard and `deploy-now` prompt for it; rotate before expiry with `pnpm cella infra repository-key`.
+3. **Required secrets:** The wizard prompts for the admin email if unset and lists any other missing required runtime values that would block a deploy. Set them via `pnpm cella infra env`.
+4. **First release or deploy:** New production repositories have no release tags yet. Publish your first release ([Releases](../RELEASES.md#setup)), and the next scheduled run deploys it. Production stacks with an existing release, and staging stacks, are offered `deploy-now`. If declined, run `pnpm cella infra deploy-now` later and inspect runs with `pnpm cella infra logs`.
 
-1. **Connect.** It names `cella/infra/Pulumi.<mode>.yaml` for you to commit to your default branch. Where that branch is protected, the commit goes through a pull request. For staging it first adds the line `staging branch:main` to `cella/infra/environments`, naming your default branch, and names that file too. Without that line no scheduled run deploys staging. The environment deploys once both files are on the default branch.
-2. **First release.** Production deploys the newest release, and a new repository has none. The install then ends by asking you to publish the first release ([Releases](../RELEASES.md#setup)). The next scheduled run deploys it. Production with a release, and staging, are offered **deploy-now**.
+Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/api-keys) if the Owner phase did not revoke it, and delete any temporary IAM Application. Future sessions use a one-day operator key generated in the console ([Operator key](./KEYS.md#operator-key)).
 
-A private repository needs its read key before any deploy ([Repository read key](./KEYS.md#repository-read-key)). Without it a run reads neither `cella/infra/environments` nor the release tags. The install and **deploy-now** ask for it before a deploy starts. `pnpm cella infra repository-key` replaces it before it expires.
+## 5. First system admin
 
-The install also asks the admin email when none is stored. It names every other required runtime value without one, as a deploy waits for each, and **env** stores them.
-
-A deploy you declined runs with `pnpm cella infra deploy-now`. Once the stack file is on the default branch, the first scheduled run after each change deploys the environment's target. **logs** shows each run.
-
-Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/api-keys) if the Owner moment did not, and delete an Application you made for it. At later sittings you make a one-day operator key in the console ([Operator key](./KEYS.md#operator-key)).
-
-## 5. Sign in as first admin
-
-The install stores the email you gave it as the **required** `admin-email` runtime secret. Every boot of the backend machine provisions one admin from it while the users table is empty. Setting it in **env** starts a blocked deploy again.
+The install stores your admin email in the required `admin-email` runtime secret. Every backend boot provisions that system admin automatically while the `users` table is empty. Setting it in `pnpm cella infra env` also restarts a blocked deploy.
 
 1. Open the app and request a magic link for the admin email.
-2. Sign in. If magic links do not arrive, store the API key of Brevo or your own email provider in **env**. **env-import**, under **more**, sets several values at once, such as a file exported from another host.
+2. Sign in. If magic links do not arrive, store your Brevo (or custom email provider) API key via `pnpm cella infra env`, or import multiple values at once via `pnpm cella infra env-import`.
