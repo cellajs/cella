@@ -57,10 +57,7 @@ const tableOf = (event: MutationEventType): Table => {
   return table;
 };
 
-/**
- * Awaits handlers in registration order and rejects on the first error; a transactional ctx joins the write.
- * A channel's `.updated` runs in the write's `includeDeleted` transaction: a handler reaches soft-deleted rows too.
- */
+/** Awaits handlers in registration order and rejects on the first error; a transactional ctx joins the write. */
 export async function dispatchMutation<E extends MutationEventType>(ctx: MutationContext<E>, event: E, rows: MutationRows<E>): Promise<void> {
   const eventHandlers = handlers.get(event);
   if (!eventHandlers) return;

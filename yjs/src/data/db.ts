@@ -21,17 +21,12 @@ export const db = createPgConnection(env.DATABASE_YJS_URL, {
   sessionTimeouts: resourceLimits.database,
 });
 
-interface RlsOptions {
-  /** When true, RLS permits reading soft-deleted rows. */
-  includeDeleted?: boolean;
-}
-
 /**
  * Runs `fn` inside a tenant-scoped RLS transaction using the tenant's pool share.
  * @throws If `tenantId` contains invalid characters or `TenantConnectionsBusyError` on pool wait timeout.
  */
-export async function withRlsTx<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, { includeDeleted = false }: RlsOptions = {}): Promise<T> {
-  const opening = tenantTransactionOpening({ tenantId, includeDeleted }, false);
+export async function withRlsTx<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const opening = tenantTransactionOpening(tenantId, false);
   return withTenantConnection(db, tenantId, () => transactionOpenedWith(db, opening, fn));
 }
 

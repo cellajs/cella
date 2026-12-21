@@ -39,7 +39,7 @@ async function unnamedKeys(keys: string[], tenantId: string | null): Promise<str
   // Match both slash variants because stored keys may retain a leading slash dropped in DB rows.
   const spellings = keys.map(withoutLeadingSlash).flatMap((key) => [key, `/${key}`]);
   const files = tenantId
-    ? await tenantReadById(tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId, keys: spellings }), { includeDeleted: true })
+    ? await tenantReadById(tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId, keys: spellings, includeTombstones: true }))
     : new Set<string>();
   const named = new Set([...files].map(withoutLeadingSlash));
   const unnamed = keys.filter((key) => !named.has(withoutLeadingSlash(key)));

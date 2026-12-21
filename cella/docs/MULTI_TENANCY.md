@@ -31,7 +31,7 @@ Product reads and writes run inside `backend/src/db/tenant-transaction.ts`, whic
 - `tenantReadById` / `tenantWriteById`: Tenant IDs no request input names (importable only from files allowlisted in `biome.jsonc`).
 - `tenantRead` with `organizationId`: Routes without `tenantGuard`; opens the org's tenant only for an actor bound there (404 otherwise).
 
-Pass `includeDeleted` to reach soft-delete tombstones, and keep all queries inside the callback. Nested helpers for the same tenant join the transaction (writes use a savepoint); opening a different tenant or calling inside a non-tenant transaction (such as `writeTransaction`) is rejected.
+Keep all queries inside the callback; product queries filter soft-deleted rows themselves. Nested helpers for the same tenant join the transaction (writes use a savepoint); opening a different tenant or calling inside a non-tenant transaction (such as `writeTransaction`) is rejected.
 
 ## Tenant policy
 

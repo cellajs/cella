@@ -53,40 +53,36 @@ export async function archiveChannelOp(
   const { tenantId, organizationId } = ctx.var;
   const access = accessFrom(ctx);
 
-  const { channel, changedIds, refusedIds } = await tenantWrite(
-    ctx,
-    async (txCtx) => {
-      const tx = txCtx.var.db;
-      // The type argument widens `channelType`, which is `never` in an app without a channel below the organization.
-      const { entity: channel } = await getValidChannel<ChannelEntityType>(txCtx, channelId, channelType, 'update', {
-        forUpdate: true,
-        ignoreArchive: true,
-      });
+  const { channel, changedIds, refusedIds } = await tenantWrite(ctx, async (txCtx) => {
+    const tx = txCtx.var.db;
+    // The type argument widens `channelType`, which is `never` in an app without a channel below the organization.
+    const { entity: channel } = await getValidChannel<ChannelEntityType>(txCtx, channelId, channelType, 'update', {
+      forUpdate: true,
+      ignoreArchive: true,
+    });
 
-      const changedIds: string[] = [];
-      const refusedIds: string[] = [];
-      if (channel.archived !== archived) changedIds.push(...(await writeArchived(txCtx, channelType, [channel], archived)));
-      if (!includeDescendants) return { channel, changedIds, refusedIds };
+    const changedIds: string[] = [];
+    const refusedIds: string[] = [];
+    if (channel.archived !== archived) changedIds.push(...(await writeArchived(txCtx, channelType, [channel], archived)));
+    if (!includeDescendants) return { channel, changedIds, refusedIds };
 
-      for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
-        const table = channelTables[descendantType]();
-        const insideChannel = sql`${table}.${sql.identifier(entityIdColumnName(channelType))} = ${channel.id}`;
-        const rows: ChannelRows = await tx
-          .select()
-          .from(table)
-          .where(and(insideChannel, ne(table.archived, archived)));
-        if (!rows.length) continue;
+    for (const descendantType of hierarchy.getOrderedDescendants(channelType).filter(isChannel)) {
+      const table = channelTables[descendantType]();
+      const insideChannel = sql`${table}.${sql.identifier(entityIdColumnName(channelType))} = ${channel.id}`;
+      const rows: ChannelRows = await tx
+        .select()
+        .from(table)
+        .where(and(insideChannel, ne(table.archived, archived)));
+      if (!rows.length) continue;
 
-        const toCheck = rows.map((row) => rowToCheck(descendantType, row));
-        const [reads, updates] = [checkAccessPerRow(access, 'read', toCheck), checkAccessPerRow(access, 'update', toCheck)];
-        const allowed = rows.filter((row) => updates.get(row.id)?.allowed);
-        refusedIds.push(...rows.filter((row) => !updates.get(row.id)?.allowed && reads.get(row.id)?.allowed).map(({ id }) => id));
-        if (allowed.length) changedIds.push(...(await writeArchived(txCtx, descendantType, allowed, archived)));
-      }
-      return { channel, changedIds, refusedIds };
-    },
-    { includeDeleted: true },
-  );
+      const toCheck = rows.map((row) => rowToCheck(descendantType, row));
+      const [reads, updates] = [checkAccessPerRow(access, 'read', toCheck), checkAccessPerRow(access, 'update', toCheck)];
+      const allowed = rows.filter((row) => updates.get(row.id)?.allowed);
+      refusedIds.push(...rows.filter((row) => !updates.get(row.id)?.allowed && reads.get(row.id)?.allowed).map(({ id }) => id));
+      if (allowed.length) changedIds.push(...(await writeArchived(txCtx, descendantType, allowed, archived)));
+    }
+    return { channel, changedIds, refusedIds };
+  });
 
   // CDC delivers each changed row as the durable `channel.updated` signal.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);

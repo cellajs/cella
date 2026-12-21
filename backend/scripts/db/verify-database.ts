@@ -40,7 +40,7 @@ const definerTriggerFunctions = [
   // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
   ...deletionQueueTriggers.map(({ functionName }) => functionName),
   ...replacedStorageTriggers.map(({ functionName }) => functionName),
-  // Reads the highest number of a row's home channel, tombstones included: the tenant policy hides those from `runtime_role`.
+  // Reads the highest number of a row's home channel, tombstones included.
   assignNumberFunctionName,
 ];
 

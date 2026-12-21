@@ -19,7 +19,7 @@ export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof at
   const { q, orderBy, channelId, shared, kinds } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [listedProductsWhere(ctx, attachmentsTable)];
+  const filters: SQL[] = [listedProductsWhere(ctx, attachmentsTable, { includeTombstones: !!range })];
 
   // A `channelId` narrows the read to rows at or below it, besides the read grants; the organization's own id narrows nothing.
   const narrowed = !!channelId && channelId !== organizationId;
@@ -28,20 +28,16 @@ export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof at
   if (shared !== undefined) filters.push(eq(attachmentsTable.shared, shared));
   if (kinds.length) filters.push(attachmentKindsWhere(kinds));
 
-  const { items: rawItems, total } = await tenantRead(
-    ctx,
-    (readCtx) =>
-      findAttachmentsPage(readCtx, {
-        filters,
-        unfiltered: !narrowed && shared === undefined && kinds.length === 0,
-        q,
-        ...orderBy,
-        limit,
-        offset,
-        range,
-      }),
-    // A client hears of the rows deleted inside a range from their tombstones.
-    { includeDeleted: !!range },
+  const { items: rawItems, total } = await tenantRead(ctx, (readCtx) =>
+    findAttachmentsPage(readCtx, {
+      filters,
+      unfiltered: !narrowed && shared === undefined && kinds.length === 0,
+      q,
+      ...orderBy,
+      limit,
+      offset,
+      range,
+    }),
   );
 
   return { items: projectTombstones('attachment', await withActorRefs(ctx, rawItems)), total };

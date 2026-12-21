@@ -31,10 +31,7 @@ const dispatched: { updated: MutationRows<'attachment.updated'>[]; deleted: Muta
   deleted: [],
 };
 
-/**
- * Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`.
- * Run it as `TEST_DB_ROLE=runtime` too: only under RLS does a tombstone need the deleted rows readable.
- */
+/** Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`. */
 describe('Product batch parts', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -167,7 +164,6 @@ describe('Product batch parts', async () => {
     const stx = createServerStx();
     dispatched.deleted.length = 0;
 
-    // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
     const tombstoned = await tenantWrite(ctx, async (txCtx) => {
       const { allowedIds } = await splitDeleteByPermission(txCtx, attachmentsTable, 'attachment', [deleted, kept]);
       return tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx });

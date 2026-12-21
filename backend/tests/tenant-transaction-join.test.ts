@@ -17,11 +17,6 @@ const backendPid = async (db: DbOrTx) => {
   return rows[0].pid;
 };
 
-const includeDeletedSetting = async (db: DbOrTx) => {
-  const { rows } = await db.execute<{ v: string }>(sql`SELECT current_setting('app.include_deleted') AS v`);
-  return rows[0].v;
-};
-
 /**
  * A tenant helper inside a tenant transaction runs on the transaction's connection and sees its uncommitted rows.
  * An app's `organization.created` handler, which fills a demo inside its build, depends on this.
@@ -52,7 +47,7 @@ describe('joining an open tenant transaction', () => {
       const ctx = ctxWith(outerTx, tenantId);
       await expect(tenantWrite(ctx, async () => {})).rejects.toThrow('read only');
       // The refusals left the outer transaction usable.
-      expect(await includeDeletedSetting(outerTx)).toBe('false');
+      expect(await backendPid(outerTx)).toBeGreaterThan(0);
     });
   });
 
@@ -61,35 +56,6 @@ describe('joining an open tenant transaction', () => {
     await writeTransaction({ var: { db: baseDb } }, async ({ var: { db } }) => {
       await expect(tenantRead(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
       await expect(tenantWrite(ctxWith(db, tenantId), async () => {})).rejects.toThrow('no tenant helper opened');
-    });
-  });
-
-  it('sets app.include_deleted for the savepoint alone, on return and on a throw', async () => {
-    const tenantId = nanoidTenant();
-    await tenantWriteById(tenantId, async (outerTx) => {
-      const ctx = ctxWith(outerTx, tenantId);
-      expect(await includeDeletedSetting(outerTx)).toBe('false');
-
-      await tenantRead(
-        ctx,
-        async (readCtx) => {
-          expect(await includeDeletedSetting(readCtx.var.db)).toBe('true');
-        },
-        { includeDeleted: true },
-      );
-      expect(await includeDeletedSetting(outerTx)).toBe('false');
-
-      // The savepoint's rollback reverts the setting without the restore statement running.
-      await expect(
-        tenantRead(
-          ctx,
-          async () => {
-            throw new Error('boom');
-          },
-          { includeDeleted: true },
-        ),
-      ).rejects.toThrow('boom');
-      expect(await includeDeletedSetting(outerTx)).toBe('false');
     });
   });
 });

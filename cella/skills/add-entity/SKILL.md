@@ -116,10 +116,11 @@ and the renderers.
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageSlice` (`offset`, `limit`) that the handler's
     `readListPage` passes it, which also opens and issues the page tokens.
-    `seqRangeOf(input)` tells a range fetch, which reads through `tenantRead` with `includeDeleted`, AND-s
-    the `where` of `seqRangeFetch(<name>sTable, range)` and orders by its `orderBy`; a normal read
-    uses `tenantRead` and hides deleted rows. `listedProductsWhere(ctx, <name>sTable)` gives the tenant, organization and
-    read grants, always a condition to AND in: `readListPage` returns 500 in development and tests without it. A
+    `seqRangeOf(input)` tells a range fetch. The read runs in `tenantRead`, AND-s the `where` of
+    `seqRangeFetch(<name>sTable, range)` and orders by its `orderBy`.
+    `listedProductsWhere(ctx, <name>sTable, { includeTombstones: !!range })` gives the tenant, organization and
+    read grants, and keeps deleted rows for a range fetch alone: RLS checks only the tenant. It is always a
+    condition to AND in: `readListPage` returns 500 in development and tests without it. A
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs` to strip content from deleted rows, and

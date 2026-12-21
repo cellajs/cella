@@ -7,7 +7,6 @@ import { AppError } from '#/core/error';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { filterNoOpFields } from '#/core/stx/field-versions';
 import { channelTables } from '#/db/channel-tables.app';
-import { tenantWrite } from '#/db/tenant-transaction';
 import { updateStamps } from '#/db/utils/stamps';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import type { EntityModel } from '#/tables';
@@ -30,23 +29,16 @@ export async function writeChannelUpdate<T extends ChannelEntityType>(
     return { row, written: false };
   }
 
-  // A `.updated` handler reaches soft-deleted rows, whatever transaction the operation opened.
-  return tenantWrite(
-    txCtx,
-    async (writeCtx) => {
-      const table = channelTables[channelType]();
-      const [updated] = await writeCtx.var.db
-        .update(table)
-        .set({ ...changed, ...updateStamps(writeCtx.var.actor.id) })
-        .where(and(eq(table.id, row.id), eq(table.tenantId, row.tenantId)))
-        .returning();
-      if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: channelType });
-      // The event's row types resolve for the type's union alone.
-      const eventType: ChannelEntityType = channelType;
-      await dispatchMutation(writeCtx, `${eventType}.updated`, { before: [row], after: [updated] });
-      // `table` is the table of `channelType`, a link the signature cannot state.
-      return { row: updated as EntityModel<T>, written: true };
-    },
-    { includeDeleted: true },
-  );
+  const table = channelTables[channelType]();
+  const [updated] = await txCtx.var.db
+    .update(table)
+    .set({ ...changed, ...updateStamps(txCtx.var.actor.id) })
+    .where(and(eq(table.id, row.id), eq(table.tenantId, row.tenantId)))
+    .returning();
+  if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: channelType });
+  // The event's row types resolve for the type's union alone.
+  const eventType: ChannelEntityType = channelType;
+  await dispatchMutation(txCtx, `${eventType}.updated`, { before: [row], after: [updated] });
+  // `table` is the table of `channelType`, a link the signature cannot state.
+  return { row: updated as EntityModel<T>, written: true };
 }

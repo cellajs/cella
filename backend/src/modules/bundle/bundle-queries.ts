@@ -34,7 +34,7 @@ export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId 
   return rows.at(0);
 };
 
-/** A bundle's secret column and zip location; a deleted bundle only in a transaction that reads deleted rows. */
+/** A bundle's secret column and zip location, a deleted bundle's too. */
 export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select(pick(bundlesTable, ['assemblies', 'bucketName', 'keys', 'deletedAt']))

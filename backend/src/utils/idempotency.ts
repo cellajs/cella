@@ -86,25 +86,26 @@ export async function splitDeleteByPermission(
 ): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
   if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
   const productTable = getEntityTable(entityType);
-  const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true, includeDeleted: true });
+  const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true });
 
   // Read after acquiring locks to catch rows deleted by a concurrent transaction.
   const alreadyDeleted = split.refusedIds.length
-    ? await tenantRead(
-        ctx,
-        (readCtx) =>
-          readCtx.var.db
-            .select({ id: table.id })
-            .from(table)
-            .where(
-              and(
-                inArray(table.id, split.refusedIds),
-                isNotNull(table.deletedAt),
-                requestOrganizationWhere(ctx, table),
-                or(eq(table.deletedBy, ctx.var.actor.id), listedProductsWhere(ctx, productTable), ownDraftsWhere(ctx, productTable)),
+    ? await tenantRead(ctx, (readCtx) =>
+        readCtx.var.db
+          .select({ id: table.id })
+          .from(table)
+          .where(
+            and(
+              inArray(table.id, split.refusedIds),
+              isNotNull(table.deletedAt),
+              requestOrganizationWhere(ctx, table),
+              or(
+                eq(table.deletedBy, ctx.var.actor.id),
+                listedProductsWhere(ctx, productTable, { includeTombstones: true }),
+                ownDraftsWhere(ctx, productTable),
               ),
             ),
-        { includeDeleted: true },
+          ),
       )
     : [];
   const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));

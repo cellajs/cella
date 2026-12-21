@@ -293,16 +293,11 @@ async function queryWithoutChannel<T = Record<string, unknown>>(queryFn: (tx: No
 describe('RLS Security Tests', () => {
   // The read transaction of code with no request behind it (CDC listeners, jobs): the app's own helper, not a copy.
   describe('tenantReadById', () => {
-    it('sets the tenant for its transaction only, with no deleted rows', async () => {
+    it('sets the tenant for its transaction only', async () => {
       const inside = await tenantReadById(tenantAId, async (tx) =>
-        getRows<{ tenant: string; deleted: string }>(
-          await tx.execute(sql`
-            SELECT current_setting('app.tenant_id', true) AS tenant,
-                   current_setting('app.include_deleted', true) AS deleted
-          `),
-        ),
+        getRows<{ tenant: string }>(await tx.execute(sql`SELECT current_setting('app.tenant_id', true) AS tenant`)),
       );
-      expect(inside[0]).toEqual({ tenant: tenantAId, deleted: 'false' });
+      expect(inside[0]).toEqual({ tenant: tenantAId });
 
       // Transaction-scoped: the pooled connection carries no tenant into its next statement.
       const after = getRows<{ value: string | null }>(await maintenanceDb.execute(sql`SELECT current_setting('app.tenant_id', true) AS value`));
