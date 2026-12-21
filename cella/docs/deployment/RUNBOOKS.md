@@ -5,7 +5,7 @@ This page collects the procedures for a running deployment on [Scaleway](https:/
 
 ### TL;DR
 
-Every procedure runs through the Infra CLI or the Scaleway console, since machines take no logins. Resetting the database
+Every procedure on the stack runs through the Infra CLI or the Scaleway console, since machines take no logins. Resetting the database
 is a hard outage, for pre-production or a planned stop. A teardown deletes everything that runs or costs and keeps what
 cannot be made again for the next install. A clean slate deletes that too.
 
@@ -180,6 +180,22 @@ On staging, `pnpm cella infra db-seed` seeds demo data with the admin. It opens 
 pnpm --filter backend build
 ADMIN_EMAIL=you@example.com DATABASE_ADMIN_URL='<printed connection string>' SERVICE=migrate node backend/dist/main.js
 ```
+
+## Support an organization
+
+To work in an organization, a system admin joins it from the tenants table: a system write that gives the organization's most privileged role, and raises a lower one the admin holds there. A join takes a seat: a tenant without a free seat refuses it until its quota is raised, and a tenant that serves no one refuses it.
+
+From then on the system admin is a member like any other. Their writes there ask for a step-up only where a member's do, and the tenant's sign-in methods and quotas bind them. The organization's admins see the join in the member list and its activities, and each later change under the system admin's name. Nobody acts as another user.
+
+Support reads before it writes: the users table before the join, the organization's members page after it. To see a page as a given role sees it, invite an account with no system role at that role, and remove it after the case. Make the change as yourself, tell the user what changed, then leave the organization as any member does. Never hand anyone a session.
+
+A membership left standing after the case keeps working:
+
+- A stolen admin session reaches the organization without a step-up.
+- A customer who deletes their account leaves their organization alive, held by support. Support is then its only admin, and the last-admin rule refuses their leave: deleting the tenant ends it.
+- In a suspended tenant the membership drops out of the session, and the admin leaves only once the tenant is restored.
+
+A user recovers from account-security trouble, such as a lost factor, through the step-up and recovery paths. A system admin's sign-out ends a user's sessions, as deleting the account or a `cookieVersion` bump for everyone does.
 
 ## Reset the database
 

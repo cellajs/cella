@@ -152,3 +152,19 @@ Email and failed proofs carry limits of their own:
 - **Daily tier.** Every failure budget also has one, which slows a patient guesser.
 - **Weeks for TOTP.** Its failures also count over weeks. A correct code never resets that count.
 - **Self-lifting block.** It lifts once the weeks pass, where NIST SP 800-63B disables the authenticator.
+
+## Refusals
+
+Each situation has one answer. Those on a tenant, a channel, a row or a person are in [Refusals](./permissions/REFUSALS.md).
+
+| Situation | Answer | Why |
+| --- | --- | --- |
+| A token this browser does not hold, or one that expired | 401 `<kind>_not_found` or `<kind>_expired` | The token was the proof: without it the request is not authenticated |
+| A passkey the server does not hold for the account | 404 `passkey_not_found` | The credential id comes from the caller's authenticator: the answer reveals no account |
+| A link or invitation of another account than the signed-in one | 409 `user_mismatch` | The request conflicts with the signed-in account, not with the request's shape |
+| An institution account, or an address the institution asserted, that another account holds | 409 `sso_conflict` or `sso_email_exists` | The caller's state, not a fault of the app |
+| Not signed in, or a session that ended | 401 `unauthorized`, `no_session`, `session_expired` or `session_revoked` | The frontend sends a person to sign-in on these four alone |
+| A tenant quota that is full | 403 `restrict_by_app`, or `restrict_by_org` for member seats | The tenant's quota, not a rate. Waiting does not lift it, so never a 429 |
+| A tenant's invitation emails for the day spent | 429 `invitation_limit_reached` with `retryAfter` | A rate: the next day lifts it, and a system admin raises the tenant's `invitationEmailsPerDay` |
+| An account-security route without the recent proof it asks | 403 `step_up_required` naming the methods | `withStepUp` opens the proof dialog on it and sends the request again |
+| A sign-in method the tenant does not allow for this person | 403 `sso_required` with the connection | The tenant decides how the people it knows through a connection sign in |

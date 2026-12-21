@@ -23,7 +23,7 @@ Base config: [shared/config/config.default.ts](../shared/config/config.default.t
 
 ## Middleware & guards
 
-The API is same-origin: it has no CORS middleware. A form post another site or a server sends by design passes the CSRF check only as an entry of its module's `crossSiteRequests`, beside the protocol that proves it. Guards and their usual chains: [Permissions](./docs/PERMISSIONS.md#guards).
+The API is same-origin: it has no CORS middleware. A form post another site or a server sends by design passes the CSRF check only as an entry of its module's `crossSiteRequests`, beside the protocol that proves it. Guards and their usual chains: [Enforcement](./docs/permissions/ENFORCEMENT.md#guards).
 
 - Type an operation on the narrowest context it needs: `DbContext`, `ActorContext` (no user row), `OrgContext`, `UserContext` (what `userGuard` sets), joined where it reads more (`UserContext & OrgContext`). A helper that reads the request or answers takes `RequestContext`, joined with the context whose variables it reads (`RequestContext & UserContext`); only a function that sets a variable takes `Context<Env>`.
 - A handler's `ctx.var` holds what the guards in its route's `xGuard` set. A handler that misses a variable gets the guard that sets it, never a check of its own.

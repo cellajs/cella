@@ -17,7 +17,7 @@ export interface AccessValue {
   description?: string;
   /** The name to look it up by in the code or the spec. */
   code?: string;
-  /** Adds the link to the permissions page. */
+  /** Adds the link to the docs page on guards. */
   isGuard?: boolean;
 }
 
@@ -50,7 +50,8 @@ function Explanations({ items }: { items: AccessValue[] }) {
       {items.some(({ isGuard }) => isGuard) && (
         <Link
           to="/docs/page/$"
-          params={{ _splat: 'security/permissions' }}
+          params={{ _splat: 'security/permissions/enforcement' }}
+          hash="guards"
           className="focus-effect w-fit rounded-xs text-sm underline underline-offset-3"
         >
           {t('c:docs.permissions_link')}

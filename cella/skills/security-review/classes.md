@@ -372,9 +372,9 @@ One class is one review iteration. A class names no files. Its `Search` line giv
 
 ### D2 Enumeration and side channels
 - **Gain:** reconnaissance for A1 and E1.
-- **Merges:** account enumeration, the Refusals table of PERMISSIONS.md as the policy, timing-safe comparison of tokens and hashes, invited addresses, `listUsers` search by address, a 429 as an oracle, error `type` differences, response sizes.
+- **Merges:** account enumeration, the Refusals tables of `permissions/REFUSALS.md` and `AUTHENTICATION.md` as the policy, timing-safe comparison of tokens and hashes, invited addresses, `listUsers` search by address, a 429 as an oracle, error `type` differences, response sizes.
 - **Advisories:** 1 (hono timing comparison).
-- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `getUsersOp`, `getUserOp`, `magicLinkLimiter`; the Refusals table of `cella/docs/PERMISSIONS.md`.
+- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `getUsersOp`, `getUserOp`, `magicLinkLimiter`; the Refusals tables of `cella/docs/permissions/REFUSALS.md` and `cella/docs/AUTHENTICATION.md`.
 - **Holds:**
   - `account-enumeration`: an email in the passkey challenge body changing the answer; a passkey no account holds naming an email (same 404 for account and stranger); `recognized` true for an address the prober's browser never signed in to; a waitlist form answering account, stranger and repeat differently. The owner's browser still learns `recognized: true` (positive control).
   - `product-existence`: getAttachment and updateAttachment confirming an unreadable id (404 for missing and unreadable; 403 only for a readable row).
