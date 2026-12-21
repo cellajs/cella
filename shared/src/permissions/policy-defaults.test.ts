@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType, EntityType } from '../../types.ts';
 import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
-import { configureWidePermissions, wideBinding, wideEntityTypes, wideHierarchy, wideOverrides, wideRow } from '../testing/wide-fixture.ts';
+import { configureWidePermissions, wideBinding, wideHierarchy, wideRow } from '../testing/wide-fixture.ts';
 import { getDecision } from './engine/check.ts';
 import { configurePermissions } from './policy-matrix.ts';
 import type { PolicyCallback, PolicyCellInput } from './types.ts';
@@ -13,19 +13,14 @@ const adminRole = wideHierarchy.getMostPrivilegedRole('organization');
 
 describe('missing policy rows', () => {
   it('denies every action instead of requiring explicit all-zero rows', () => {
-    const { policyMatrix } = configurePermissions(
-      wideEntityTypes as unknown as readonly EntityType[],
-      ({ entityType, channels }) => {
-        if (entityType === 'attachment') channels.organization.admin({ read: 1 });
-      },
-      wideOverrides,
-    );
+    const rules = configureWidePermissions(({ entityType, channels }) => {
+      if (entityType === 'attachment') channels.organization.admin({ read: 1 });
+    });
 
     const decision = getDecision(
-      policyMatrix,
-      { bindings: [wideBinding('organization', 'org1', 'member')] },
+      rules,
+      { actorId: 'user-1', bindings: [wideBinding('organization', 'org1', 'member')], scopes: null },
       wideRow({ entityType: 'attachment', channelIds: { organization: 'org1', project: 'project1' } }),
-      { ...wideOverrides },
     );
 
     expect(decision.can).toEqual({ create: false, read: false, update: false, delete: false });
@@ -86,7 +81,7 @@ const loadOrder = (
     for (const [role, roleCells] of Object.entries(cells[entityType] ?? {})) channels.organization[role](roleCells);
   };
   // The matrix builder is typed by the app's entities and roles; the fixture vocabulary is cast to them.
-  return () => configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, { hierarchy });
+  return () => configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy);
 };
 
 const manages: Cells = { read: 1, update: 1, delete: 1 };

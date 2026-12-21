@@ -1,20 +1,28 @@
 // review:unreviewed
 
-import { cellReach } from '../permissions/policy-matrix.ts';
-import type { PolicyCellInput } from '../permissions/types.ts';
+import type { EntityActionType } from '../../types.ts';
+import { appConfig } from '../config-builder/app-config.ts';
+import type { EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
+import { deriveAccessScopes } from '../permissions/access-scopes.ts';
+import type { PermissionRules } from '../permissions/engine/types.ts';
+import type { PolicyCellInput, PolicyEntry, PolicyMatrix, VisitorViews } from '../permissions/types.ts';
+import { recordFromKeys } from '../utils/object-keys.ts';
 
-/** Kept out of the public barrel: policy configuration without completeness validation, and the raw engine. */
-export { checksUnderBindings } from '../permissions/check-access.ts';
-export { channelReadGrantsOf, getDecision, readGrantsOf } from '../permissions/engine/check.ts';
-export { configurePolicyMatrix } from '../permissions/policy-matrix.ts';
+/** One role's cells as a test writes them: an action left out denies. */
+export type TestCells = Partial<Record<EntityActionType, PolicyCellInput>>;
 
 /**
- * Brings one action's cells, in the channel's role rank, into the order `configurePermissions` loads.
- * @param ordered - True on a channel or `user` type: each role then reaches at least as far as every role after it.
+ * One role's entry of a policy matrix written as data, which `configurePermissions` never checks: the engine decides on any cells.
+ * Cast: a fixture's channel types and roles are not the app's.
  */
-export const inRoleRank = (cells: readonly PolicyCellInput[], ordered: boolean): PolicyCellInput[] => {
-  const widest = (high: PolicyCellInput, next: PolicyCellInput) => (cellReach(next) > cellReach(high) ? next : high);
-  const narrowest = (low: PolicyCellInput, next: PolicyCellInput) => (cellReach(next) < cellReach(low) ? next : low);
-  if (ordered) return cells.map((_, i) => cells.slice(i).reduce(widest));
-  return cells.map((cell, i) => (i === cells.length - 1 ? cells.reduce(narrowest) : cell));
-};
+export const policyEntry = (channelType: string, role: string, cells: TestCells): PolicyEntry =>
+  ({ channelType, role, permissions: recordFromKeys(appConfig.entityActions, (action) => cells[action] ?? 0) }) as PolicyEntry;
+
+/** Rules over a matrix written as data: no product binding, and the access scopes the matrix derives. */
+export const rulesOf = (hierarchy: EntityHierarchy, policyMatrix: PolicyMatrix, visitorViews: VisitorViews = {}): PermissionRules => ({
+  hierarchy,
+  policyMatrix,
+  visitorViews,
+  productBindings: [],
+  accessScopes: deriveAccessScopes(policyMatrix),
+});

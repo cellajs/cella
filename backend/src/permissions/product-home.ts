@@ -10,7 +10,6 @@ import {
   type EntityIdColumns,
   type EntityType,
   entityIdColumnKey,
-  type HierarchyOverrides,
   type HomeChannelType,
   type NullableAncestorType,
   type ProductEntityType,
@@ -44,9 +43,14 @@ export interface HomeIssue {
   message: string;
 }
 
+/** The hierarchy a home is read from: the app's when left out. */
+interface HomeHierarchy {
+  hierarchy?: EntityHierarchy;
+}
+
 /** The channel types below the organization a row may live in, deepest first. */
 const homeLevels = (entityType: string, hierarchy: EntityHierarchy) => {
-  const homes = resolveHierarchy({ hierarchy }).hierarchy.possibleHomeChannels(entityType);
+  const homes = resolveHierarchy(hierarchy).hierarchy.possibleHomeChannels(entityType);
   return { levels: homes.filter((type) => type !== 'organization'), organizationIsHome: homes.includes('organization') };
 };
 
@@ -63,7 +67,7 @@ type HomeFields<T extends ProductEntityType> = EntityIdColumns<
   EntityIdColumns<Exclude<HomeChannelType<T>, NullableAncestorType<T>> & EntityType, z.ZodType<string | undefined>>;
 
 /** Create-body home fields, one per home below the organization; `validateHomeIds` refuses two ids. */
-export const homeFieldsSchema = <T extends ProductEntityType>(entityType: T, { hierarchy = appHierarchy }: HierarchyOverrides = {}) => {
+export const homeFieldsSchema = <T extends ProductEntityType>(entityType: T, { hierarchy = appHierarchy }: HomeHierarchy = {}) => {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const onlyHome = levels.length === 1 && !organizationIsHome;
   // Cast: the keys are built per hierarchy level at runtime, which the mapped type cannot follow.
@@ -76,7 +80,7 @@ export const homeFieldsSchema = <T extends ProductEntityType>(entityType: T, { h
 export const validateHomeIds = (
   entityType: ProductEntityType,
   item: Record<string, unknown>,
-  { hierarchy = appHierarchy }: HierarchyOverrides = {},
+  { hierarchy = appHierarchy }: HomeHierarchy = {},
 ): HomeIssue | null => {
   const { levels, organizationIsHome } = homeLevels(entityType, hierarchy);
   const provided = levels.filter((type) => hasId(item, type));
@@ -101,7 +105,7 @@ export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<s
 /** A row being created or moved, as its write holds it except for the ancestor columns below the organization. */
 export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
 
-interface ResolveRowHomeOpts extends HierarchyOverrides {
+interface ResolveRowHomeOpts extends HomeHierarchy {
   /** For a bound row, its host row as the calling code loaded it: the create check decides through the host. */
   host?: RowToCheck | null;
   /** Looks the home up; by default a home the actor cannot read answers the same 404 as a missing one. */

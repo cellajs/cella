@@ -1,15 +1,15 @@
 // review:unreviewed
 
-import { createEntityHierarchy, type EntityHierarchy, type PolicyCellInput, type ProductEntityType } from 'shared';
+import { type Access, createEntityHierarchy, type EntityHierarchy, type PolicyCellInput, type ProductEntityType } from 'shared';
+import { readGrantsOf } from 'shared/permissions/engine/check';
 import {
   type DeepChannelType,
   deepChannelRoles,
   deepElevatedHierarchy,
+  deepReadRules,
   deepRoles,
   deepSubtreeHierarchy,
-  deepReadPolicies as policies,
 } from 'shared/testing/deep-fixture';
-import { readGrantsOf } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { laneStatus } from './lane-status';
@@ -30,9 +30,9 @@ interface StatusOpts {
 
 /** Every role is elevated unless a case passes the hierarchy it needs. */
 const statusFor = (opts: StatusOpts) => {
-  const hierarchy = opts.hierarchy ?? deepSubtreeHierarchy;
-  const actor = { bindings: opts.memberships ?? [] };
-  return laneStatus(readGrantsOf(policies(opts.read ?? (() => 0), { hierarchy }), actor, item, rootId, { hierarchy }), rootId);
+  const rules = deepReadRules(opts.read ?? (() => 0), opts.hierarchy ?? deepSubtreeHierarchy);
+  const access: Access<MembershipBase> = { actorId: 'actor', bindings: opts.memberships ?? [], scopes: null };
+  return laneStatus(readGrantsOf(rules, access, item, rootId), rootId);
 };
 
 /** A read policy with one granting cell. */
@@ -41,7 +41,7 @@ const only =
   (ct: DeepChannelType, r: string): PolicyCellInput =>
     ct === channelType && r === role ? cell : 0;
 
-/** A read policy granting every role of one channel: a channel's least role may hold no cell another role lacks. */
+/** A read policy granting every role of one channel. */
 const everyRoleOf =
   (channelType: DeepChannelType, cell: PolicyCellInput = 1) =>
   (ct: DeepChannelType): PolicyCellInput =>

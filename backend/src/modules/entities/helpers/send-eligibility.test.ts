@@ -11,20 +11,17 @@ import { memberRole } from '../../../../tests/fixtures';
 // The template grants no `own` read: the mock adds an `own` read to reach the author re-check in `readerFrames`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { appConfig, hierarchy } = shared;
-  const { configurePolicyMatrix } = await import('shared/testing/policies');
+  const { appRules } = await import('shared/permissions/check-access');
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
-  const policies = configurePolicyMatrix(appConfig.entityTypes, ({ entityType, channels }) => {
-    if (entityType !== 'attachment') return;
-    channels.organization[hierarchy.getMostPrivilegedRole('organization')]({ read: 1 });
-    for (const role of hierarchy.getRoles('organization').slice(1)) channels.organization[role]({ read: 'own' });
-  });
+  const { policyEntry } = await import('shared/testing/policies');
+  const [adminRole, ...plainRoles] = shared.hierarchy.getRoles('organization');
+  const attachment = [
+    policyEntry('organization', adminRole, { read: 1 }),
+    ...plainRoles.map((role) => policyEntry('organization', role, { read: 'own' })),
+  ];
+  const rules = { ...appRules, policyMatrix: { attachment } };
   const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck) =>
-    getDecisionsForAccesses(
-      policies,
-      accesses.map((access) => ('visitor' in access ? { bindings: [] } : access)),
-      row,
-    ).map((can) => can[action]);
+    getDecisionsForAccesses(rules, accesses, row).map((can) => can[action]);
   return { ...shared, checkAccessPerActor };
 });
 

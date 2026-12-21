@@ -2,9 +2,10 @@
 
 import { sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
-import type { Access, EntityHierarchy, PolicyCellInput, PolicyMatrix, ProductEntityType, VisitorViews } from 'shared';
+import type { Access, EntityHierarchy, PermissionRules, PolicyCellInput, PolicyMatrix, ProductEntityType, VisitorViews } from 'shared';
+import { getDecision, readGrantsOf } from 'shared/permissions/engine/check';
 import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { configurePolicyMatrix, getDecision, inRoleRank, readGrantsOf } from 'shared/testing/policies';
+import { policyEntry } from 'shared/testing/policies';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
@@ -71,35 +72,28 @@ const pick = <T>(random: () => number, values: readonly T[]): T => {
 };
 
 interface Scenario {
-  policies: PolicyMatrix;
-  visitorViews: VisitorViews;
+  rules: PermissionRules;
   access: Access<MembershipBase>;
   label: string;
 }
 
 /** The fixture's matrix in half the scenarios, random read cells over its hierarchy in the rest. */
-const randomScenario = (random: () => number, { hierarchy, permissions }: MatrixFixture, product: string, i: number): Scenario => {
+const randomScenario = (random: () => number, fixture: MatrixFixture, product: string, i: number): Scenario => {
+  const { hierarchy } = fixture.rules;
   const chain = hierarchy.getOrderedAncestors(product);
   const real = random() < 0.5;
-  const policies = real
-    ? permissions.policyMatrix
-    : configurePolicyMatrix(
-        // The matrix builder is typed by the app's entities and roles; the fixture vocabulary is cast to them.
-        hierarchy.allTypes as never,
-        (({ entityType, channels }: { entityType: string; channels: Record<string, Record<string, (cells: object) => void>> }) => {
-          if (entityType !== product) return;
-          for (const level of chain) {
-            const roles = hierarchy.getRoles(level);
-            const cells = inRoleRank(
-              roles.map(() => pick(random, [0, 1, 'own'] as PolicyCellInput[])),
-              false,
-            );
-            for (const [i, role] of roles.entries()) channels[level]?.[role]?.({ read: cells[i] });
-          }
-        }) as never,
-        { hierarchy },
-      );
-  const visitorViews = real ? permissions.visitorViews : ((random() < 0.3 ? { [product]: true } : {}) as VisitorViews);
+  const randomCells = () =>
+    chain.flatMap((level) =>
+      hierarchy.getRoles(level).map((role) => policyEntry(level, role, { read: pick(random, [0, 1, 'own'] as PolicyCellInput[]) })),
+    );
+  // Casts: the fixture's product types are not the app's.
+  const rules: PermissionRules = real
+    ? fixture.rules
+    : {
+        ...fixture.rules,
+        policyMatrix: { [product]: randomCells() } as PolicyMatrix,
+        visitorViews: (random() < 0.3 ? { [product]: true } : {}) as VisitorViews,
+      };
 
   // The fixture's channel types are not the app's, so a membership row of them is cast.
   const membership = (channelType: string, channelId: string, organizationId = rootId) =>
@@ -123,8 +117,7 @@ const randomScenario = (random: () => number, { hierarchy, permissions }: Matrix
   const access: Access<MembershipBase> = visitor ? { visitor: true } : { actorId: pick(random, users), bindings: memberships, scopes: null };
   const holds = memberships.map((m) => `${m.channelType}:${m.channelId}:${m.role}`).join(', ');
   return {
-    policies,
-    visitorViews,
+    rules,
     access,
     label: `${product} scenario ${i} (${real ? 'matrix' : 'random cells'}; ${visitor ? 'visitor' : holds})`,
   };
@@ -146,7 +139,7 @@ afterAll(async () => {
 
 // The hierarchies only apps declare: intermediate, home-only and conditional read scopes arise from them alone.
 describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the scope as SQL ≍ engine', (fixture) => {
-  const { hierarchy } = fixture;
+  const { hierarchy } = fixture.rules;
 
   it.each(hierarchy.productTypes)('agrees on every %s row', async (product) => {
     const rows = rowsOf(hierarchy, product);
@@ -163,19 +156,18 @@ describe.each([projectsMatrixFixture, coursesMatrixFixture])('$name matrix: the 
     const random = mulberry32(0xa995 + product.length);
 
     for (let i = 0; i < 100; i++) {
-      const { policies, visitorViews, access, label } = randomScenario(random, fixture, product, i);
-      const actor: { actorId?: string } = 'visitor' in access ? {} : { actorId: access.actorId };
-      const bindings = 'visitor' in access ? [] : access.bindings;
+      const { rules, access, label } = randomScenario(random, fixture, product, i);
+      const actorId = 'visitor' in access ? undefined : access.actorId;
 
       const engineRows = rows.filter((row) => {
         const shareRow = { ...row, deletedAt: null, shareEndsAt: null };
         const toCheck = matrixRow({ entityType: product, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: shareRow });
-        return getDecision(policies, { bindings, ...actor }, toCheck, { visitorViews, hierarchy }).can.read;
+        return getDecision(rules, access, toCheck).can.read;
       });
 
       // Cast: the fixture's product types are not the app's.
-      const grants = readGrantsOf(policies, { bindings, ...actor }, product as ProductEntityType, rootId, { hierarchy });
-      const where = listedWhere(grantsWhere(grants, table, product, actor.actorId), table);
+      const grants = readGrantsOf(rules, access, product as ProductEntityType, rootId);
+      const where = listedWhere(grantsWhere(grants, table, product, actorId), table);
       const sqlIds = (await seedDb.select({ id: table.id }).from(table).where(where)).map(({ id }) => id).sort();
 
       expect(sqlIds, label).toEqual(engineRows.map(({ id }) => id).sort());

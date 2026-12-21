@@ -2,17 +2,10 @@
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { pgTable, varchar } from 'drizzle-orm/pg-core';
-import {
-  hierarchy as appHierarchy,
-  type ChannelEntityType,
-  type EntityHierarchy,
-  entityIdColumnKey,
-  entityIdColumnName,
-  type PolicyMatrix,
-  policyMatrix,
-} from 'shared';
-import { coursesMatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
-import { channelReadGrantsOf, getDecision } from 'shared/testing/policies';
+import { type Access, hierarchy as appHierarchy, type ChannelEntityType, type EntityHierarchy, entityIdColumnKey, entityIdColumnName } from 'shared';
+import { appRules } from 'shared/permissions/check-access';
+import { channelReadGrantsOf, getDecision } from 'shared/permissions/engine/check';
+import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError } from '#/core/error';
 import { baseDb, getSeedDb } from '#/db/db';
@@ -27,17 +20,12 @@ import { actorMembership } from './tests/actor-membership';
 
 const seedDb = getSeedDb();
 
-/** The app's own hierarchy and matrix, and two copied from apps built on the template. */
-const configs: { name: string; hierarchy: EntityHierarchy; policies: PolicyMatrix }[] = [
-  { name: 'app', hierarchy: appHierarchy, policies: policyMatrix },
-  ...[projectsMatrixFixture, coursesMatrixFixture].map(({ name, hierarchy, permissions }) => ({
-    name,
-    hierarchy,
-    policies: permissions.policyMatrix,
-  })),
-];
+/** The app's own rules, and two copied from apps built on the template. */
+const configs: MatrixFixture[] = [{ name: 'app', rules: appRules }, projectsMatrixFixture, coursesMatrixFixture];
 
-const levels = [...new Set(configs.flatMap(({ hierarchy }) => hierarchy.channelTypes.flatMap((type) => hierarchy.getOrderedAncestors(type))))];
+const levels = [
+  ...new Set(configs.flatMap(({ rules: { hierarchy } }) => hierarchy.channelTypes.flatMap((type) => hierarchy.getOrderedAncestors(type)))),
+];
 
 /** Scratch channel table: one row set per config and channel type, and an id column per ancestor level. */
 const table = pgTable('test_channel_list_rows', {
@@ -77,10 +65,10 @@ const rowsOf = (setKey: string, hierarchy: EntityHierarchy, channelType: string)
 
 const columnsOf = (row: ChannelRow) => Object.fromEntries(Object.entries(row.chain).map(([level, id]) => [entityIdColumnKey(level), id]));
 
-const sets = configs.flatMap(({ name, hierarchy, policies }) =>
-  hierarchy.channelTypes.map((channelType) => {
+const sets = configs.flatMap(({ name, rules }) =>
+  rules.hierarchy.channelTypes.map((channelType) => {
     const setKey = `${name}:${channelType}`;
-    return { setKey, hierarchy, policies, channelType, rows: rowsOf(setKey, hierarchy, channelType) };
+    return { setKey, rules, channelType, rows: rowsOf(setKey, rules.hierarchy, channelType) };
   }),
 );
 
@@ -104,7 +92,8 @@ afterAll(async () => {
 });
 
 // The list's SQL holds exactly the rows the engine's single read admits, its draft rule included.
-describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, policies, channelType, rows }) => {
+describe.each(sets)('$setKey list ≍ single read', ({ setKey, rules, channelType, rows }) => {
+  const { hierarchy } = rules;
   const membershipIdsAt = (level: string) => {
     if (level === channelType) return rows.slice(0, 4).map(({ id }) => id);
     return [level === 'organization' ? 'org-1' : `org-1:${level}-1`];
@@ -120,12 +109,13 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, hierarchy, polici
   ];
 
   it.each(cases)('$label', async ({ memberships }) => {
+    const access: Access<MembershipBase> = { actorId: 'actor', bindings: memberships, scopes: null };
     // Cast: the fixtures' channel types are not the app's.
-    const grants = channelReadGrantsOf(policies, { bindings: memberships }, channelType as ChannelEntityType, { hierarchy });
+    const grants = channelReadGrantsOf(rules, access, channelType as ChannelEntityType);
     const reads = (row: ChannelRow) => {
       const columns = { id: row.id, publishedAt: row.publishedAt, ...columnsOf(row) };
       const toCheck = matrixRow({ entityType: channelType, id: row.id, createdBy: row.createdBy, channelIds: row.chain, fields: columns });
-      return getDecision(policies, { bindings: memberships, actorId: 'actor' }, toCheck, { visitorViews: {}, hierarchy }).can.read;
+      return getDecision(rules, access, toCheck).can.read;
     };
 
     const listed = await seedDb

@@ -1,7 +1,8 @@
 // review:unreviewed
 
 import type { EntityActionType } from '../../types.ts';
-import { type HierarchyOverrides, resolveHierarchy } from './engine/resolve-hierarchy.ts';
+import type { EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
+import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import type { RowToCheck } from './engine/types.ts';
 
 /**
@@ -13,10 +14,10 @@ export const archiveCloses = (
   action: EntityActionType,
   row: RowToCheck,
   archivedIds: ReadonlySet<string>,
-  overrides?: HierarchyOverrides,
+  entityHierarchy?: EntityHierarchy,
 ): boolean => {
   if (action === 'read') return false;
-  const { hierarchy } = resolveHierarchy(overrides);
+  const { hierarchy } = resolveHierarchy(entityHierarchy);
   const editsChannel = hierarchy.isChannel(row.entityType) && action !== 'create' && action !== 'delete';
   if (editsChannel && row.fields?.archived === true) return true;
 

@@ -1,8 +1,9 @@
 // review:unreviewed
 
-import { hierarchy, type PolicyMatrix, policyMatrix, type RowToCheck } from 'shared';
-import { configureDeepPolicies, deepDraftHierarchy, deepRow } from 'shared/testing/deep-fixture';
-import { getDecision } from 'shared/testing/policies';
+import { type Access, hierarchy, type RowToCheck } from 'shared';
+import { appRules } from 'shared/permissions/check-access';
+import { getDecision } from 'shared/permissions/engine/check';
+import { configureDeepPermissions, deepDraftHierarchy, deepRow } from 'shared/testing/deep-fixture';
 import { describe, expect, it } from 'vitest';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { actorMembership } from './tests/actor-membership';
@@ -11,19 +12,16 @@ import { actorMembership } from './tests/actor-membership';
 const orgId = 'org-1';
 
 // Organization admins and course staff are elevated.
-const policies: PolicyMatrix = configureDeepPolicies(
-  ({ entityType, channels }) => {
-    if (entityType !== 'project') return;
-    channels.organization.admin({ read: 1, update: 1 });
-    channels.organization.member({ read: 1 });
-    channels.course.staff({ read: 1, update: 1 });
-    channels.courseSection.staff({ read: 1 });
-    channels.courseSection.student({ read: 1 });
-    channels.project.owner({ read: 1, update: 1 });
-    channels.project.follower({ read: 1 });
-  },
-  { hierarchy: deepDraftHierarchy },
-);
+const rules = configureDeepPermissions(({ entityType, channels }) => {
+  if (entityType !== 'project') return;
+  channels.organization.admin({ read: 1, update: 1 });
+  channels.organization.member({ read: 1 });
+  channels.course.staff({ read: 1, update: 1 });
+  channels.courseSection.staff({ read: 1 });
+  channels.courseSection.student({ read: 1 });
+  channels.project.owner({ read: 1, update: 1 });
+  channels.project.follower({ read: 1 });
+}, deepDraftHierarchy);
 
 const membership = (channelType: string, channelId: string, role: string) => actorMembership(channelType, channelId, role, orgId);
 
@@ -38,8 +36,10 @@ const project = (publishedAt: string | null): RowToCheck => {
   });
 };
 
-const reads = (memberships: MembershipBase[], publishedAt: string | null = null, actor: { actorId?: string } = {}) =>
-  getDecision(policies, { bindings: memberships, actorId: 'actor', ...actor }, project(publishedAt), { hierarchy: deepDraftHierarchy }).can.read;
+const actorWith = (memberships: MembershipBase[]): Access<MembershipBase> => ({ actorId: 'actor', bindings: memberships, scopes: null });
+
+const reads = (memberships: MembershipBase[], publishedAt: string | null = null) =>
+  getDecision(rules, actorWith(memberships), project(publishedAt)).can.read;
 
 describe('the channel draft rule', () => {
   it('reads a published channel by its grants alone', () => {
@@ -61,19 +61,18 @@ describe('the channel draft rule', () => {
 
   it('reads a draft for no one without a grant, and for no visitor', () => {
     expect(reads([])).toBe(false);
-    expect(reads([], null, { actorId: undefined })).toBe(false);
+    expect(getDecision(rules, { visitor: true }, project(null)).can.read).toBe(false);
   });
 
   it('refuses a row of a type with drafts that lacks publishedAt, which would read as published', () => {
     const { publishedAt: _, ...narrowed } = project(null).fields ?? {};
     const row = { ...project(null), fields: narrowed };
-    expect(() => getDecision(policies, { bindings: [], actorId: 'actor' }, row, { hierarchy: deepDraftHierarchy })).toThrow(/publishedAt/);
+    expect(() => getDecision(rules, actorWith([]), row)).toThrow(/publishedAt/);
   });
 
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {
     const organization: RowToCheck = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } };
-    const readsOrganization = (memberships: MembershipBase[]) =>
-      getDecision(policyMatrix, { bindings: memberships, actorId: 'actor' }, organization).can.read;
+    const readsOrganization = (memberships: MembershipBase[]) => getDecision(appRules, actorWith(memberships), organization).can.read;
     expect(readsOrganization([membership('organization', orgId, hierarchy.getDefaultRole('organization'))])).toBe(true);
     expect(readsOrganization([membership('organization', 'org-2', hierarchy.getMostPrivilegedRole('organization'))])).toBe(false);
   });

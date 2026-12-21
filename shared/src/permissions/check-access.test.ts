@@ -4,8 +4,8 @@ import { hierarchy } from 'shared';
 import { describe, expect, it } from 'vitest';
 import { existingRowColumns } from '../testing/unbound-columns.ts';
 import type { AccessScope } from './access-scopes.ts';
-import { type Access, checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
-import type { Binding, RowToCheck } from './engine/types.ts';
+import { checkAccess, checkAccessPerActor, checkAccessPerRow } from './check-access.ts';
+import type { Access, Binding, RowToCheck } from './engine/types.ts';
 
 // Read from the app's hierarchy: the fixture holds for any topology.
 const channelIds = Object.fromEntries(hierarchy.getOrderedAncestors('attachment').map((type) => [type, `${type}1`]));

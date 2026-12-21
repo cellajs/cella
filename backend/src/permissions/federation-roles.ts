@@ -11,7 +11,7 @@ export const roleCells = (policies: PolicyMatrix, roleKey: string, types: readon
   );
 
 const administeredBy = (channelType: string, role: string, entityHierarchy: EntityHierarchy, policies: PolicyMatrix) => {
-  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy({ hierarchy: entityHierarchy });
+  const { hierarchy: resolved, channelEntityTypes } = resolveHierarchy(entityHierarchy);
   const cells = roleCells(policies, `${channelType}:${role}`, channelEntityTypes, ['update', 'delete']);
   return resolved.elevatedRoles.has(`${channelType}:${role}`) ? ['elevated', ...cells] : cells;
 };
@@ -44,7 +44,7 @@ export const capFederationRole = <T extends string>(channelType: T, role: string
  * @throws Error naming the role and what it administers.
  */
 export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
-  const least = resolveHierarchy({ hierarchy: entityHierarchy }).hierarchy.getLeastPrivilegedRole('organization');
+  const least = resolveHierarchy(entityHierarchy).hierarchy.getLeastPrivilegedRole('organization');
   const administered = administeredBy('organization', least, entityHierarchy, policies);
   if (!administered.length) return;
   throw new Error(

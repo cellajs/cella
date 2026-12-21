@@ -9,15 +9,12 @@ import type { MembershipBase } from '#/modules/memberships/helpers/select';
 // The template declares no product binding: the mock binds attachments to a bundle through `bundleId`.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
+  const { appRules } = await import('shared/permissions/check-access');
   const { getDecisionsForAccesses } = await import('shared/permissions/engine/check');
   const productBindings = [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'bundleId' }];
+  const rules = { ...appRules, productBindings };
   const checkAccessPerActor = (accesses: Access[], action: EntityActionType, row: RowToCheck) =>
-    getDecisionsForAccesses(
-      shared.policyMatrix,
-      accesses.map((access) => ('visitor' in access ? { bindings: [] } : access)),
-      row,
-      { productBindings },
-    ).map((can) => can[action]);
+    getDecisionsForAccesses(rules, accesses, row).map((can) => can[action]);
   return { ...shared, checkAccessPerActor, productBindingOf: (entityType: string) => shared.productBindingOf(entityType, productBindings) };
 });
 

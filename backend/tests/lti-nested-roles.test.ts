@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ChannelEntityType, RowToCheck } from 'shared';
+import type { Access, ChannelEntityType, RowToCheck } from 'shared';
 import { type DeepChannelType, type DeepRole, deepBinding } from 'shared/testing/deep-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
@@ -12,17 +12,14 @@ import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 // The permission engine on the deep fixture: elevated admin and staff roles also update the channels below their own.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const { configureDeepPolicies, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
-  const { getDecision } = await import('shared/testing/policies');
+  const { getDecision } = await import('shared/permissions/engine/check');
+  const { configureDeepPermissions, deepElevatedHierarchy: nested } = await import('shared/testing/deep-fixture');
   const editors = new Set(['admin', 'staff', 'owner']);
-  const policies = configureDeepPolicies(
-    ({ entityType, channels }) => {
-      if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
-      for (const roles of Object.values(channels))
-        for (const [role, build] of Object.entries(roles)) build({ read: 1, update: editors.has(role) ? 1 : 0 });
-    },
-    { hierarchy: nested },
-  );
+  const rules = configureDeepPermissions(({ entityType, channels }) => {
+    if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
+    for (const roles of Object.values(channels))
+      for (const [role, build] of Object.entries(roles)) build({ read: 1, update: editors.has(role) ? 1 : 0 });
+  }, nested);
   const idColumns: Record<string, string> = { organization: 'organizationId', course: 'courseId', courseSection: 'courseSectionId' };
   return {
     ...actual,
@@ -34,8 +31,8 @@ vi.mock('shared', async (importOriginal) => {
       id: entity.id,
       channelIds: Object.fromEntries(nested.getOrderedAncestors(entityType).map((ancestor) => [ancestor, entity[idColumns[ancestor]] ?? null])),
     }),
-    checkAccess: (access: { bindings: ActorBinding[]; actorId: string }, action: 'read' | 'update', row: RowToCheck) => {
-      const { can, membership } = getDecision(policies, access, row, { hierarchy: nested });
+    checkAccess: (access: Access<ActorBinding>, action: 'read' | 'update', row: RowToCheck) => {
+      const { can, membership } = getDecision(rules, access, row);
       return { allowed: can[action], membership };
     },
   };

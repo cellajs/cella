@@ -18,7 +18,7 @@ export type Slot = SlotOf<ChannelEntityType>;
  * @returns an empty list for a type that is no channel
  */
 export const storableSlots = (entityType: string, entityHierarchy: EntityHierarchy = hierarchy): ChannelSlot[] => {
-  const { hierarchy: resolved } = resolveHierarchy({ hierarchy: entityHierarchy });
+  const { hierarchy: resolved } = resolveHierarchy(entityHierarchy);
   if (!resolved.isChannel(entityType)) return [];
   const channelTypes = [entityType, ...resolved.getOrderedDescendants(entityType).filter(resolved.isChannel)];
   return channelTypes.flatMap((type) => [`${type}.settings` as const, `${type}.tabs` as const]);

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType } from '../../types.ts';
-import { type DeepChannelType, type DeepEntityType, deepOverrides, deepRow } from '../testing/deep-fixture.ts';
+import { type DeepChannelType, type DeepEntityType, deepHierarchy, deepRow } from '../testing/deep-fixture.ts';
 import { archiveCloses } from './archive-closes.ts';
 import type { RowToCheck } from './engine/types.ts';
 
@@ -118,6 +118,6 @@ describe('archiveCloses', () => {
       vetoed: true,
     },
   ])('$name: vetoed $vetoed', ({ action, target, vetoed }) => {
-    expect(archiveCloses(action, target, archivedIds, deepOverrides)).toBe(vetoed);
+    expect(archiveCloses(action, target, archivedIds, deepHierarchy)).toBe(vetoed);
   });
 });

@@ -1,10 +1,10 @@
 // review:unreviewed
 
-import { createEntityHierarchy, createRoleRegistry, type EntityType } from 'shared';
+import { createEntityHierarchy, createRoleRegistry, type PolicyMatrix } from 'shared';
 import { config } from 'shared/config/config.default';
 import { configModes } from 'shared/config-builder/app-config';
 import type { DeepPartial } from 'shared/config-builder/types';
-import { configurePolicyMatrix } from 'shared/testing/policies';
+import { policyEntry } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 import { adminRole, memberRole } from './fixtures';
@@ -18,15 +18,12 @@ const organizationOf = (elevated: Role[]) =>
     .build();
 
 type Cells = Partial<Record<'create' | 'read' | 'update' | 'delete', 0 | 1>>;
-const withLeastCells = (cells: Cells, hierarchy: ReturnType<typeof organizationOf>) =>
-  configurePolicyMatrix(
-    ['organization'] satisfies EntityType[],
-    ({ channels }) => {
-      channels.organization[adminRole]({ create: 1, read: 1, update: 1, delete: 1 });
-      channels.organization[memberRole](cells);
-    },
-    { hierarchy },
-  );
+const withLeastCells = (cells: Cells): PolicyMatrix => ({
+  organization: [
+    policyEntry('organization', adminRole, { create: 1, read: 1, update: 1, delete: 1 }),
+    policyEntry('organization', memberRole, cells),
+  ],
+});
 
 // An app may declare its sign-in methods as a tuple that cannot name `lti`.
 const namesFederation = (methods: readonly unknown[]) => methods.includes('lti') || methods.includes('sso');
@@ -42,7 +39,7 @@ describe('the least organization role a federation may give', () => {
     { name: 'deletes the organization', elevated: [], cells: { read: 1, delete: 1 }, refusal: '(organization.delete = 1)' },
   ] satisfies { name: string; elevated: Role[]; cells: Cells; refusal: string | null }[])('$name', ({ elevated, cells, refusal }) => {
     const hierarchy = organizationOf(elevated);
-    const check = () => validateLeastRoleAdministersNothing(hierarchy, withLeastCells(cells, hierarchy));
+    const check = () => validateLeastRoleAdministersNothing(hierarchy, withLeastCells(cells));
     if (refusal === null) expect(check).not.toThrow();
     else expect(check).toThrow(`the least privileged organization role "${memberRole}" administers ${refusal}`);
   });

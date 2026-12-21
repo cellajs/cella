@@ -2,10 +2,11 @@
 
 import type { ChannelEntityType, EntityRole, EntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
+import type { EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
 import { recordFromKeys } from '../utils/object-keys.ts';
 import { type AccessScopes, deriveAccessScopes } from './access-scopes.ts';
 import { buildPolicyIndex } from './engine/check.ts';
-import { type HierarchyOverrides, type ResolvedHierarchy, resolveHierarchy } from './engine/resolve-hierarchy.ts';
+import { type ResolvedHierarchy, resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import { isRowCondition } from './row-conditions.ts';
 import type {
   ChannelPolicyBuilder,
@@ -54,7 +55,7 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
 };
 
 /** A cell's reach for the rank checks: a row condition opens more than 0 and less than 1. */
-export const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
+const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
 
 /**
  * Refuses a role rank the cells contradict: grants and least-role fallbacks read a channel's declaration order as its role rank.
@@ -128,6 +129,7 @@ export interface PermissionsConfigResult {
 
 /**
  * Builds the permissions config from the app's callback, which runs once per channel type, product type and `user`.
+ * @param hierarchy - The app's when left out; a test passes a fixture's.
  * @throws Error for a channel role set twice on one type, or a `user` cell other than `read: 1`.
  * @throws Error for a row condition on `create`.
  * @throws Error for a visitor view on a channel type or `user`, and when the callback throws for `user`.
@@ -138,12 +140,12 @@ export interface PermissionsConfigResult {
 export const configurePermissions = (
   entityTypes: readonly EntityType[],
   callback: PolicyCallback,
-  overrides?: HierarchyOverrides,
+  hierarchy?: EntityHierarchy,
 ): PermissionsConfigResult => {
   const policies: PolicyMatrix = {};
   const visitorViews: VisitorViews = {};
 
-  const resolved = resolveHierarchy(overrides);
+  const resolved = resolveHierarchy(hierarchy);
   const { channelEntityTypes, getRoles } = resolved;
 
   for (const entityType of entityTypes) {
@@ -183,7 +185,3 @@ export const configurePermissions = (
 
   return { policyMatrix: policies, visitorViews, accessScopes: deriveAccessScopes(policies) };
 };
-
-/** The policy matrix alone, for tests that drive the engine with synthetic policies. */
-export const configurePolicyMatrix = (entityTypes: readonly EntityType[], callback: PolicyCallback, overrides?: HierarchyOverrides): PolicyMatrix =>
-  configurePermissions(entityTypes, callback, overrides).policyMatrix;

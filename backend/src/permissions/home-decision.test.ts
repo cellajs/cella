@@ -10,9 +10,9 @@ import { resolveRowHome } from '#/permissions/product-home';
 // Tasks live in projects, which the template's hierarchy lacks: the engine decides on the wide fixture's grants.
 vi.mock('shared', async (importOriginal) => {
   const shared = await importOriginal<typeof import('shared')>();
-  const { getDecision } = await import('shared/testing/policies');
-  const { configureWidePermissions, wideOverrides, wideRow } = await import('shared/testing/wide-fixture');
-  const { policyMatrix } = configureWidePermissions(({ entityType, channels }) => {
+  const { getDecision } = await import('shared/permissions/engine/check');
+  const { configureWidePermissions, wideHierarchy, wideRow } = await import('shared/testing/wide-fixture');
+  const rules = configureWidePermissions(({ entityType, channels }) => {
     if (entityType === 'project') {
       channels.project.admin({ read: 1, update: 1 });
       channels.project.member({ read: 1 });
@@ -25,15 +25,14 @@ vi.mock('shared', async (importOriginal) => {
     }
   });
   const rowToCheck = (entityType: 'project' | 'task', row: Record<string, unknown> & { id: string }) => {
-    const ancestors = wideOverrides.hierarchy?.getOrderedAncestors(entityType) ?? [];
+    const ancestors = wideHierarchy.getOrderedAncestors(entityType);
     const channelIds = Object.fromEntries(ancestors.map((type) => [type, row[shared.entityIdColumnKey(type)] ?? null]));
     return wideRow({ entityType, id: row.id, fields: row, channelIds });
   };
-  const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => {
-    const bindings = 'visitor' in access ? [] : access.bindings;
-    const allowed = getDecision(policyMatrix, { bindings }, row, wideOverrides).can[action] && shared.scopeAllows(access, row.entityType, action);
-    return { allowed, membership: null };
-  };
+  const checkAccess = (access: import('shared').Access, action: import('shared').EntityActionType, row: import('shared').RowToCheck) => ({
+    allowed: getDecision(rules, access, row).can[action],
+    membership: null,
+  });
   return { ...shared, rowToCheck, checkAccess };
 });
 vi.mock('#/modules/entities/entities-queries', () => ({ resolveEntity: vi.fn() }));
