@@ -110,8 +110,8 @@ export const insertSeenBy = async (ctx: DbContext, { userId, productType, produc
       RETURNING product_id
     ),
     counters AS (
-      INSERT INTO product_counters (product_id, product_type, view_count)
-      SELECT product_id, ${productType}, 1
+      INSERT INTO product_counters (product_id, view_count)
+      SELECT product_id, 1
       FROM inserted
       ON CONFLICT (product_id) DO UPDATE SET
         view_count = product_counters.view_count + 1

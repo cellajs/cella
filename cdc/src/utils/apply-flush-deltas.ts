@@ -21,11 +21,10 @@ async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Pro
 
   // `jsonb_each` gives the keys in one fixed order, and EXCLUDED holds a channel's deltas merged into an empty row.
   const result = await db.execute<{ channel_key: string; counts: Record<string, number> }>(sql`
-    INSERT INTO channel_counters (channel_key, counts, updated_at)
-    SELECT key, apply_flush_deltas('{}'::jsonb, value), NOW() FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
+    INSERT INTO channel_counters (channel_key, counts)
+    SELECT key, apply_flush_deltas('{}'::jsonb, value) FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
     ON CONFLICT (channel_key) DO UPDATE SET
-      counts = apply_flush_deltas(channel_counters.counts, EXCLUDED.counts),
-      updated_at = NOW()
+      counts = apply_flush_deltas(channel_counters.counts, EXCLUDED.counts)
     RETURNING channel_key, counts
   `);
   return new Map(result.rows.map((row) => [row.channel_key, row.counts]));

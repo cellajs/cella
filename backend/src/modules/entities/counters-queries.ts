@@ -126,15 +126,14 @@ export const recountChannelCounters = async (ctx: DbContext) => {
   // A forward-only key keeps the stored value when higher: CDC may have handed out sequence values the count misses.
   await db.execute(
     sql.raw(`
-    INSERT INTO channel_counters (channel_key, counts, updated_at)
-    SELECT counted.channel_key, counted.counts, NOW() FROM (${channelCountersSql()}) counted
+    INSERT INTO channel_counters (channel_key, counts)
+    ${channelCountersSql()}
     ON CONFLICT (channel_key) DO UPDATE SET
       counts = channel_counters.counts || EXCLUDED.counts || (
         SELECT COALESCE(jsonb_object_agg(k, GREATEST((channel_counters.counts->>k)::bigint, (EXCLUDED.counts->>k)::bigint)), '{}'::jsonb)
         FROM jsonb_object_keys(EXCLUDED.counts) k
         WHERE ${forwardOnlyCounterKeySql('k')} AND channel_counters.counts ? k
-      ),
-      updated_at = NOW()
+      )
   `),
   );
 
@@ -151,10 +150,10 @@ export const recountViewCounts = async (ctx: DbContext) => {
   await db.delete(productCountersTable);
   await db.execute(
     sql.raw(`
-    INSERT INTO product_counters (product_id, product_type, view_count)
-    SELECT sb.product_id, sb.product_type, COUNT(*)::int
+    INSERT INTO product_counters (product_id, view_count)
+    SELECT sb.product_id, COUNT(*)::int
     FROM seen_by sb
-    GROUP BY sb.product_id, sb.product_type
+    GROUP BY sb.product_id
     ON CONFLICT (product_id) DO UPDATE SET
       view_count = EXCLUDED.view_count
   `),
