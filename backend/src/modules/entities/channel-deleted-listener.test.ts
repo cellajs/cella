@@ -5,14 +5,15 @@ import { type ActivityEvent, activityBus } from '#/lib/activity-bus';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import './entities-listeners';
 
-// A project stands in for an app's channels; the app's product bindings name types this hierarchy lacks.
+// A project stands in for an app's channels.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
+  const roles = actual.createRoleRegistry(['admin', 'member', 'participant'] as const);
   const hierarchy = actual
-    .createEntityHierarchy(actual.roles)
+    .createEntityHierarchy(roles)
     .user()
-    .organization({ roles: actual.roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] }, broughtAlongRole: actual.roles.all.at(-1) })
-    .channel('project', { parent: 'organization', roles: actual.roles.all })
+    .organization({ roles: roles.all, elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
+    .channel('project', { parent: 'organization', roles: [roles.admin, roles.member] })
     .product('attachment', { parent: 'organization', ...(actual.hierarchy.canDraft('attachment') && { drafts: true as const }) })
     .build();
   return {
@@ -20,7 +21,7 @@ vi.mock('shared', async (importOriginal) => {
     hierarchy,
     isChannel: hierarchy.isChannel,
     isProduct: hierarchy.isProduct,
-    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes, productBindings: [] },
+    appConfig: { ...actual.appConfig, entityTypes: hierarchy.allTypes, channelEntityTypes: hierarchy.channelTypes },
   };
 });
 

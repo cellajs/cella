@@ -2,8 +2,8 @@
 
 import type { SSEStreamingApi } from 'hono/streaming';
 import { appConfig, type EntityRole } from 'shared';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
-import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { sendChange } from '#/modules/entities/helpers/send-to-stream';

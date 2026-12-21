@@ -20,7 +20,7 @@ import { appConfig, buildPolicyIndex, type PolicyIndex, policyMatrix } from 'sha
 import { bundleLimits } from 'shared/bundle/limits';
 import { transloaditService } from 'shared/transloadit-config';
 import { generateId } from 'shared/utils/entity-id';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expiryBatchSql } from '#/db/retention-batches';
 import { expiryRules } from '#/db/retention-rules';
 import { env } from '#/env';
@@ -251,21 +251,6 @@ describe('Bundles', async () => {
     });
     await expectRefusal(answer, 404, 'not_found');
     expect(sentAssemblies()).toEqual([]);
-  });
-
-  it('must not start a volume that names a bound file, though the caller reads it and its host', async () => {
-    const { id } = await create();
-    // No product is bound in cella itself: the file is bound here to a host its creator reads, the bundle.
-    onTestFinished(
-      overrideConfig(appConfig, { productBindings: [{ boundProductType: 'attachment', hostProductType: 'bundle', column: 'groupId' }] }),
-    );
-    const boundId = generateId();
-    await insertAttachmentIn(home, stored(boundId, creator.id, { groupId: id }));
-
-    const answer = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(boundId)], textCount: 0, textBytes: 0 });
-    await expectRefusal(answer, 404, 'not_found');
-    expect(sentAssemblies()).toEqual([]);
-    expect((await rowOf(id))?.volumes[0]?.status).toBe('pending');
   });
 
   it('leaves out a file the caller reads but no signed link reaches, and counts it toward the files missing', async () => {

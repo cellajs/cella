@@ -773,7 +773,6 @@ export type MembershipBase = {
   role: 'admin' | 'member';
   hidden: boolean;
   muted: boolean;
-  broughtAlong: boolean;
   displayOrder: number;
   organizationId: string;
 };
@@ -784,9 +783,9 @@ export type MembershipBase = {
 export type InviteOutcome = {
   email: string;
   /**
-   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline. `outside_parent`: not the listed address of a member the inviter sees in the channel the menu nests this one under, left out.
+   * `invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.
    */
-  outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined' | 'outside_parent';
+  outcome: 'invite' | 'resend' | 'add' | 'member' | 'declined';
   invitedAt?: string;
   declinedAt?: string;
   role?: 'admin' | 'member';
@@ -802,7 +801,6 @@ export type Membership = {
   channelId: string;
   userId: string;
   role: 'admin' | 'member';
-  broughtAlong: boolean;
   organizationId: string;
   createdAt: string;
   createdBy: ActorRef | null;
@@ -5680,7 +5678,7 @@ export type LocateLinkResponses = {
      */
     subjectId: string;
     /**
-     * The row whose page shows the subject: the host of a bound row, else the subject itself
+     * The row whose page shows the subject: the subject itself
      */
     threadId: string;
   };
@@ -7547,7 +7545,6 @@ export type InviteMembersResponses = {
       channelId: string;
       userId: string;
       role: 'admin' | 'member';
-      broughtAlong: boolean;
       organizationId: string;
       hidden?: boolean;
       muted?: boolean;
@@ -7863,7 +7860,6 @@ export type ListMembersResponses = {
           channelId: string;
           userId: string;
           role: 'admin' | 'member';
-          broughtAlong: boolean;
           organizationId: string;
           hidden?: boolean;
           muted?: boolean;

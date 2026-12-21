@@ -139,6 +139,22 @@ Notifications leave the app through standard push and email.
 | [RFC 8030](https://www.rfc-editor.org/rfc/rfc8030), [RFC 8291](https://www.rfc-editor.org/rfc/rfc8291) and [RFC 8292](https://www.rfc-editor.org/rfc/rfc8292) | Web Push to each device a user turns it on for | In full |
 | [RFC 8058](https://www.rfc-editor.org/rfc/rfc8058) | One-click unsubscribe in an email with an unsubscribe link | In full |
 
+## Links and shares
+
+Every product row holds a link code, which the database draws when the row is created and nothing changes after, and every reader of the row holds it. `/{linkCode}` is the row's short link, the one link a row has: the app opens the row for a signed-in reader of it, and a share opens it to a visitor too ([Row conditions](./PERMISSIONS.md#row-conditions)).
+
+While the row is shared, its link unfurls in a chat with the title, description and image of the row's visitor view, the shape its module mounts with `visitorHandlers`, and sends a browser on to the share's page in the app. A label after the code, such as `/a7`, tells a person which row the link names: nothing checks it, and it opens nothing.
+
+The share's page takes the code from its address's fragment and shows the visitor view the type's frontend module registers. It fetches the row's visitor view with the code, and signs the row's own files: the row itself when it is an attachment, and the attachments that are part of it. A row id without its code opens nothing, and a session adds nothing to what a visitor reads.
+
+Every other code answers one page, whatever the reason, which sends a browser on to the app. There a signed-in reader of the row opens it, from the share's page too, and a visitor meets the sign-in page.
+
+A file URL signed under a share lives 15 minutes at most, and never past the share's end date. One signed just before `~unshare` or a delete opens its file until it expires.
+
+| Standard | Where it applies | How far |
+| --- | --- | --- |
+| [Open Graph](https://ogp.me/) | The page a shared row's short link answers | Title, description, image and address |
+
 ## Data and operations
 
 Ids and telemetry use formats that other tools already read.

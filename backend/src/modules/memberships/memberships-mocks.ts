@@ -52,12 +52,8 @@ interface MockMembershipBaseOptions {
   role?: EntityRole;
 }
 
-/** For an organization, skips the role a channel below brings along, unless no other role is left. */
-const randomRole = (channelType: ChannelEntityType) => {
-  const roles = hierarchy.getRoles(channelType);
-  const drawn = channelType === 'organization' ? roles.filter((role) => role !== hierarchy.broughtAlongRole) : roles;
-  return faker.helpers.arrayElement(drawn.length ? drawn : roles);
-};
+/** Skips `participant`, which a membership below gives. */
+const randomRole = (channelType: ChannelEntityType) => faker.helpers.arrayElement(hierarchy.getInviteRoles(channelType));
 
 const generateMembershipBase = (options: MockMembershipBaseOptions = {}): MembershipRowBase => {
   const channelType = options.channelType ?? 'organization';
@@ -73,7 +69,6 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     displayOrder: faker.number.int({ min: 1, max: 100 }),
     muted: false,
     hidden: false,
-    broughtAlong: false,
   } as MembershipRowBase;
 };
 
@@ -178,7 +173,7 @@ export const mockInviteOutcome = () => ({ email: 'p.okafor@example.net', outcome
 const mockInviteOutcomes = () => [
   { email: 'sara.devries@example.com', outcome: 'invite' as const },
   mockInviteOutcome(),
-  { email: 'lena@example.com', outcome: 'member' as const, role: hierarchy.getDefaultRole('organization') },
+  { email: 'lena@example.com', outcome: 'member' as const, role: hierarchy.getLeastPrivilegedRole('organization') },
 ];
 
 export const mockMembershipCheckResponse = () => ({ outcomes: mockInviteOutcomes() });

@@ -4,7 +4,7 @@ import '~/query/tests/query-client-env';
 import { hierarchy } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 
 // The list endpoints answer an empty page; each case reads the request the fetcher sent.
 vi.mock('sdk', async (importOriginal) => {

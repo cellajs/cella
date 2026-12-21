@@ -79,7 +79,7 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
 /** A membership a launch or an import of an LTI context gave or found. */
 export interface LtiContextMembership {
   id: string;
-  /** True when this context made the membership, or took over a membership that another one brought along. */
+  /** True when this context made the membership. */
   given: boolean;
 }
 

@@ -4,11 +4,12 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createEntityHierarchy, createRoleRegistry } from '../entity-hierarchy.ts';
 
 describe('EntityHierarchyBuilder', () => {
-  const roles = createRoleRegistry(['admin', 'member', 'guest'] as const);
+  const roles = createRoleRegistry(['admin', 'member', 'guest', 'participant'] as const);
+  const channelRoles = [roles.admin, roles.member, roles.guest] as const;
 
   describe('createRoleRegistry', () => {
     it('creates registry with all roles and individual accessors', () => {
-      expect(roles.all).toEqual(['admin', 'member', 'guest']);
+      expect(roles.all).toEqual(['admin', 'member', 'guest', 'participant']);
       expect(roles.admin).toBe('admin');
       expect(roles.member).toBe('member');
       expect(roles.guest).toBe('guest');
@@ -103,9 +104,9 @@ describe('EntityHierarchyBuilder', () => {
   describe('hierarchy queries (raak-like model)', () => {
     const hierarchy = createEntityHierarchy(roles)
       .user()
-      .organization({ roles: [roles.admin, roles.member], broughtAlongRole: roles.member })
-      .channel('workspace', { parent: 'organization', roles: roles.all })
-      .channel('project', { parent: 'organization', roles: roles.all })
+      .organization({ roles: [roles.admin, roles.member, roles.participant] })
+      .channel('workspace', { parent: 'organization', roles: channelRoles })
+      .channel('project', { parent: 'organization', roles: channelRoles })
       .product('task', { parent: 'project' })
       .product('label', { parent: 'project' })
       .product('attachment', { parent: 'project' })
@@ -132,12 +133,12 @@ describe('EntityHierarchyBuilder', () => {
     });
 
     it('getRoles returns roles for channel entities', () => {
-      expect(hierarchy.getRoles('organization')).toEqual(['admin', 'member']);
+      expect(hierarchy.getRoles('organization')).toEqual(['admin', 'member', 'participant']);
       expect(hierarchy.getRoles('project')).toEqual(['admin', 'member', 'guest']);
       expect(hierarchy.getRoles('task')).toEqual([]);
-      expectTypeOf(hierarchy.getRoles('organization')).toEqualTypeOf<readonly ('admin' | 'member')[]>();
+      expectTypeOf(hierarchy.getRoles('organization')).toEqualTypeOf<readonly ('admin' | 'member' | 'participant')[]>();
       expectTypeOf(hierarchy.getMostPrivilegedRole('project')).toEqualTypeOf<'admin' | 'member' | 'guest'>();
-      expectTypeOf<ReturnType<typeof hierarchy.getRoles<'task'>>>().toEqualTypeOf<readonly ('admin' | 'member' | 'guest')[]>();
+      expectTypeOf<ReturnType<typeof hierarchy.getRoles<'task'>>>().toEqualTypeOf<readonly ('admin' | 'member' | 'guest' | 'participant')[]>();
     });
 
     it('getParent returns correct parent', () => {
@@ -188,10 +189,10 @@ describe('EntityHierarchyBuilder', () => {
     const deep = () =>
       createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, broughtAlongRole: 'guest' })
-        .channel('course', { parent: 'organization', roles: roles.all })
-        .channel('courseSection', { parent: 'course', roles: roles.all })
-        .channel('project', { parent: 'courseSection', roles: roles.all });
+        .organization({ roles: roles.all })
+        .channel('course', { parent: 'organization', roles: channelRoles })
+        .channel('courseSection', { parent: 'course', roles: channelRoles })
+        .channel('project', { parent: 'courseSection', roles: channelRoles });
 
     it('exposes declared nullable ancestors via accessor and product view', () => {
       const h = deep()
@@ -211,9 +212,9 @@ describe('EntityHierarchyBuilder', () => {
       expect(() =>
         createEntityHierarchy(roles)
           .user()
-          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
-          .channel('workspace', { parent: 'organization', roles: roles.all })
-          .channel('project', { parent: 'organization', roles: roles.all })
+          .organization({ roles: roles.all })
+          .channel('workspace', { parent: 'organization', roles: channelRoles })
+          .channel('project', { parent: 'organization', roles: channelRoles })
           .product('task', { parent: 'project', nullableAncestors: ['workspace'] }),
       ).toThrow('is not an ancestor');
     });
@@ -227,32 +228,18 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
-  // An invitation into a channel below hands out the brought-along role, whatever the role of its sender.
-  describe('broughtAlongRole', () => {
-    it('refuses a role above the last one: a project admin who is a member above would create organization admins', () => {
-      expect(() => createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'admin' })).toThrow(
-        'not its last role "guest"',
-      );
-    });
-
-    it('refuses a channel below an organization that names none', () => {
-      const unnamed = createEntityHierarchy(roles).user().organization({ roles: roles.all });
-      expect(() => unnamed.channel('workspace', { parent: 'organization', roles: ['member'] })).toThrow('names no broughtAlongRole');
-    });
-  });
-
   describe('elevatedRoles', () => {
     it('compiles channel-qualified keys from each channel elevated list', () => {
       const h = createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, elevated: ['admin'], broughtAlongRole: 'guest' })
+        .organization({ roles: roles.all, elevated: ['admin'] })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'], elevated: ['member'] })
         .build();
       expect(h.elevatedRoles).toEqual(new Set(['organization:admin', 'workspace:member']));
     });
 
     it('compiles an empty set when no channel declares elevation', () => {
-      const h = createEntityHierarchy(roles).user().organization({ roles: roles.all }).build();
+      const h = createEntityHierarchy(roles).user().organization({ roles: channelRoles }).build();
       expect(h.elevatedRoles.size).toBe(0);
     });
 
@@ -265,34 +252,36 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
+  describe('participant', () => {
+    it('is the last organization role once a channel sits below it, and no role of another channel', () => {
+      type Role = (typeof roles.all)[number];
+      const declare = (
+        organizationRoles: readonly Role[],
+        { elevated = [], below }: { elevated?: readonly Role[]; below?: readonly Role[] } = {},
+      ) => {
+        const organization = createEntityHierarchy(roles).user().organization({ roles: organizationRoles, elevated });
+        return () => (below ? organization.channel('workspace', { parent: 'organization', roles: below }) : organization).build();
+      };
+
+      expect(declare(channelRoles, { below: channelRoles })).toThrow('declares "participant" as its last role');
+      expect(declare(['participant', 'admin'], { below: channelRoles })).toThrow('declares "participant" as its last role');
+      expect(declare(['participant'], { below: channelRoles })).toThrow('declares only "participant"');
+      expect(declare(roles.all)).toThrow('declares "participant" without a channel below it');
+      expect(declare(roles.all, { below: roles.all })).toThrow('channel "workspace" declares "participant"');
+      expect(declare(roles.all, { elevated: ['participant'], below: channelRoles })).toThrow('"participant" holds no product grants');
+      expect(declare(roles.all, { below: channelRoles })).not.toThrow();
+    });
+  });
+
   describe('drafts', () => {
     it('throws when a prepare role is not one of the channel roles, or none is listed', () => {
-      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'guest' });
+      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all });
       expect(() => builder.channel('workspace', { parent: 'organization', roles: ['member'], drafts: { prepareRoles: ['admin'] as any } })).toThrow(
         'unknown prepare role',
       );
       expect(() => builder.channel('workspace', { parent: 'organization', roles: ['member'], drafts: { prepareRoles: [] } })).toThrow(
         'without prepareRoles',
       );
-    });
-  });
-
-  // Contract: an app that names no default role starts people at the least privileged role.
-  describe('defaultRole', () => {
-    it('is the declared role, the least privileged one when none is declared, and refuses a role of another channel', () => {
-      const h = createEntityHierarchy(roles)
-        .user()
-        .organization({ roles: roles.all, defaultRole: 'member', broughtAlongRole: 'guest' })
-        .channel('workspace', { parent: 'organization', roles: ['member', 'guest'] })
-        .build();
-      expect([h.getDefaultRole('organization'), h.getLeastPrivilegedRole('organization')]).toEqual(['member', 'guest']);
-      expect(h.getDefaultRole('workspace')).toBe('guest');
-      expect(() =>
-        createEntityHierarchy(roles)
-          .user()
-          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
-          .channel('workspace', { parent: 'organization', roles: ['member'], defaultRole: 'admin' as any }),
-      ).toThrow('unknown default role "admin"');
     });
   });
 });

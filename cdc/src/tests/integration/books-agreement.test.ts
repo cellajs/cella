@@ -23,9 +23,8 @@ vi.mock('shared', async (importOriginal) => {
       channelEntityTypes: deepHierarchy.channelTypes,
       productEntityTypes: deepHierarchy.productTypes,
       entityIdColumnKeys: deepHierarchy.idColumnKeys,
-      // A task holds the ids of items: the `labels` of an app. The app's bindings name types this hierarchy lacks.
+      // A task holds the ids of items: the `labels` of an app.
       productEmbeddings: [{ embeddedProductType: 'item', hostProductType: 'task', hostColumn: 'items' }],
-      productBindings: [],
     },
   };
 });

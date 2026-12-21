@@ -2,7 +2,7 @@
 
 import type { ChannelEntityType, EntityRole, EntityType } from '../../types.ts';
 import { appConfig } from '../config-builder/app-config.ts';
-import type { EntityHierarchy } from '../config-builder/entity-hierarchy.ts';
+import { type EntityHierarchy, participantRole } from '../config-builder/entity-hierarchy.ts';
 import { recordFromKeys } from '../utils/object-keys.ts';
 import { type AccessScopes, deriveAccessScopes } from './access-scopes.ts';
 import { buildPolicyIndex } from './engine/check.ts';
@@ -54,6 +54,15 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
   return builder;
 };
 
+/** The organization's `participant` setter: the template sets the role's one cell. */
+const refuseParticipantRow =
+  (entityType: EntityType): PolicySetter =>
+  () => {
+    throw new Error(
+      `[Permission] "organization.${participantRole}" is set on '${entityType}'. The template sets its cells, read on the organization alone: remove the row.`,
+    );
+  };
+
 /** A cell's reach for the rank checks: a row condition opens more than 0 and less than 1. */
 const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
 
@@ -64,7 +73,7 @@ const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition
  */
 const validateRoleRank = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
-    const roles = hierarchy.getRoles(channelType);
+    const roles: readonly string[] = hierarchy.getRoles(channelType);
     const isElevated = (role: string) => hierarchy.elevatedRoles.has(`${channelType}:${role}`);
     const firstPlain = roles.findIndex((role) => !isElevated(role));
     const lateElevated = firstPlain < 0 ? undefined : roles.slice(firstPlain).find(isElevated);
@@ -80,7 +89,8 @@ const validateRoleRank = (entityTypes: readonly EntityType[], policies: PolicyMa
       const ordered = entityType === 'user' || hierarchy.isChannel(entityType);
       roles.forEach((later, position) => {
         const isLast = position === roles.length - 1;
-        if (!ordered && !isLast) return;
+        // A membership below gives `participant` its one cell, read on the organization, whatever the roles above it hold.
+        if (later === participantRole || (!ordered && !isLast)) return;
         for (const earlier of roles.slice(0, position)) {
           for (const action of appConfig.entityActions) {
             const held = index.get(`${channelType}:${later}`)?.[action] ?? 0;
@@ -131,6 +141,7 @@ export interface PermissionsConfigResult {
  * Builds the permissions config from the app's callback, which runs once per channel type, product type and `user`.
  * @param hierarchy - The app's when left out; a test passes a fixture's.
  * @throws Error for a channel role set twice on one type, or a `user` cell other than `read: 1`.
+ * @throws Error for a row of `participant`, whose one cell, `read` on the organization, the template sets.
  * @throws Error for a row condition on `create`.
  * @throws Error for a visitor view on a channel type or `user`, and when the callback throws for `user`.
  * @throws Error for `visitorView()` called twice on one type.
@@ -147,13 +158,18 @@ export const configurePermissions = (
 
   const resolved = resolveHierarchy(hierarchy);
   const { channelEntityTypes, getRoles } = resolved;
+  const organizationRoles: readonly string[] = getRoles('organization');
+  // The hierarchy's load rule puts `participant` last wherever the organization declares it.
+  const participant = organizationRoles.includes(participantRole) ? resolved.hierarchy.getLeastPrivilegedRole('organization') : null;
 
   for (const entityType of entityTypes) {
     const entries: PolicyEntry[] = [];
+    const builders = recordFromKeys(channelEntityTypes, (channelType) =>
+      createChannelPolicyBuilder(entityType, channelType, resolved.hierarchy.getInviteRoles(channelType), entries),
+    );
+    if (participant) builders.organization[participant] = refuseParticipantRow(entityType);
     // Cast: `recordFromKeys` cannot pair each channel with the roles the hierarchy declares for it.
-    const channels = recordFromKeys(channelEntityTypes, (channelType) =>
-      createChannelPolicyBuilder(entityType, channelType, getRoles(channelType), entries),
-    ) as ChannelPolicyBuilder;
+    const channels = builders as ChannelPolicyBuilder;
 
     const config: PolicyConfiguration = {
       entityType,
@@ -176,6 +192,11 @@ export const configurePermissions = (
           'see people, or none, ahead of a `default` branch that throws.',
         { cause: error },
       );
+    }
+
+    if (participant && entityType === 'organization') {
+      const permissions = recordFromKeys(appConfig.entityActions, (action) => (action === 'read' ? 1 : 0));
+      entries.push({ channelType: 'organization', role: participant, permissions });
     }
 
     if (entries.length > 0) policies[entityType] = entries;

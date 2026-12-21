@@ -20,7 +20,6 @@ const rulesOver = <C extends string, R extends string>(hierarchy: EntityHierarch
   // The matrix builder is typed by the template's entities and roles; the fixture vocabulary is cast to them.
   ...configurePermissions(hierarchy.allTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
-  productBindings: [],
 });
 
 /** A row of a fixture's hierarchy as the engine checks it; cast: the fixture's types are not the app's. */
@@ -32,15 +31,15 @@ export const matrixRow = (input: {
   fields: Record<string, unknown>;
 }): RowToCheck => ({ ...input }) as RowToCheck;
 
-const projectsRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
+const projectsRoles = createRoleRegistry(['admin', 'member', 'guest', 'participant'] as const);
 
 /** Workspaces and projects side by side under the organization; only organization admins are elevated. */
 export const projectsMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(projectsRoles)
     .user()
-    .organization({ roles: ['admin', 'member'], elevated: ['admin'], broughtAlongRole: 'member' })
-    .channel('workspace', { parent: 'organization', roles: projectsRoles.all })
-    .channel('project', { parent: 'organization', roles: projectsRoles.all })
+    .organization({ roles: ['admin', 'member', 'participant'], elevated: ['admin'] })
+    .channel('workspace', { parent: 'organization', roles: ['admin', 'member', 'guest'] })
+    .channel('project', { parent: 'organization', roles: ['admin', 'member', 'guest'] })
     .product('task', { parent: 'project' })
     .product('label', { parent: 'project' })
     .product('attachment', { parent: 'project' })
@@ -98,13 +97,13 @@ export const projectsMatrixFixture: MatrixFixture = (() => {
   return { name: 'projects', rules };
 })();
 
-const coursesRoles = createRoleRegistry(['admin', 'staff', 'student', 'guest', 'owner', 'coach', 'follower'] as const);
+const coursesRoles = createRoleRegistry(['admin', 'staff', 'student', 'guest', 'owner', 'coach', 'follower', 'participant'] as const);
 
 /** A course, section and project chain with products at any depth; staff are elevated on courses and sections. */
 export const coursesMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(coursesRoles)
     .user()
-    .organization({ roles: ['admin', 'staff', 'guest'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] }, broughtAlongRole: 'guest' })
+    .organization({ roles: ['admin', 'staff', 'participant'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
     .channel('course', { parent: 'organization', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })
     .channel('courseSection', { parent: 'course', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })
     .channel('project', { parent: 'courseSection', roles: ['owner', 'coach', 'follower'], drafts: { prepareRoles: ['owner'] } })
@@ -121,12 +120,10 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'organization':
         channels.organization.admin({ read: 1, update: 1, delete: 1 });
         channels.organization.staff({ read: 1, update: 0, delete: 0 });
-        channels.organization.guest({ read: 1, update: 0, delete: 0 });
         break;
       case 'course':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({ create: 1, read: 1 });
-        channels.organization.guest({});
         channels.course.staff({ read: 1, update: 1, delete: 1 });
         channels.course.student({ read: 1 });
         channels.course.guest({ read: 1 });
@@ -134,7 +131,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'courseSection':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({ read: 1 });
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ read: 1 });
         channels.course.guest({});
@@ -145,7 +141,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'project':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({ create: 1, read: 1 });
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ create: 1, read: 1 });
         channels.course.guest({});
@@ -160,7 +155,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
         visitorView();
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({});
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ create: 1, read: 1, update: 'own', delete: 'own' });
         channels.course.guest({ read: 1 });
@@ -174,7 +168,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'label':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({});
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ read: 1 });
         channels.course.guest({ read: 1 });
@@ -188,7 +181,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'material':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({});
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ read: 1 });
         channels.course.guest({ read: 1 });
@@ -200,7 +192,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
         visitorView();
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({});
-        channels.organization.guest({});
         channels.course.staff({ create: 1, read: 1, update: 'own', delete: 1 });
         channels.course.student({ create: 1, read: 1, update: 'own', delete: 'own' });
         channels.course.guest({ create: 1, read: 1, update: 'own', delete: 'own' });
@@ -214,7 +205,6 @@ export const coursesMatrixFixture: MatrixFixture = (() => {
       case 'attachment':
         channels.organization.admin({ create: 1, read: 1, update: 1, delete: 1 });
         channels.organization.staff({ create: 1, read: 1, update: 'own', delete: 'own' });
-        channels.organization.guest({ create: 1, read: 1, update: 'own', delete: 'own' });
         channels.course.staff({ create: 1, read: 1, update: 1, delete: 1 });
         channels.course.student({ create: 1, read: 1, update: 'own', delete: 'own' });
         channels.course.guest({ read: 1 });

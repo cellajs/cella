@@ -296,69 +296,10 @@ describe('Role grants above the actor', async () => {
       await expectRefusal(await attempt, 409, 'write_conflict');
       expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
     });
-
-    it("must not judge an accept on the sender it read before another admin's resend in flight", async () => {
-      const shared = await fixture('resent');
-      const invitee = await createTestUser(`resent-${nanoid(6).toLowerCase()}@security-test.com`);
-      const { invitation } = await createInvitation({
-        organization: shared.org,
-        email: invitee.email,
-        createdBy: shared.admin.id,
-        role: adminRole,
-        userId: invitee.id,
-      });
-      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
-      const commit = await inFlight((tx) =>
-        tx
-          .update(invitationsTable)
-          .set({ updatedBy: shared.otherAdmin.id, updatedAt: new Date().toISOString() })
-          .where(eq(invitationsTable.id, invitation.id)),
-      );
-
-      const attempt = call(acceptInvitation, {
-        path: { invitationId: invitation.id },
-        headers: headers({ sessionCookie: await createTestSession(invitee) }),
-      });
-      await commit();
-
-      expect((await attempt).response.status).toBe(200);
-      expect((await orgMembershipOf(invitee.id, shared.org.id)).role).toBe(adminRole);
-    });
   });
 
-  describe("must not let an invitation outlive its sender's role", () => {
-    it('answers 404 to the accept of an invitation at the top role whose sender was demoted, and deletes it', async () => {
-      const shared = await fixture('lapsed');
-      const invited = async (label: string, sender: User) => {
-        const invitee = await createTestUser(`${label}-${nanoid(6).toLowerCase()}@security-test.com`);
-        const { invitation } = await createInvitation({
-          organization: shared.org,
-          email: invitee.email,
-          createdBy: sender.id,
-          role: adminRole,
-          userId: invitee.id,
-        });
-        const accept = async () =>
-          call(acceptInvitation, {
-            path: { invitationId: invitation.id },
-            headers: headers({ sessionCookie: await createTestSession(invitee) }),
-          });
-        return { invitee, accept };
-      };
-      const fromDemoted = await invited('lapsed', shared.admin);
-      const fromAdmin = await invited('kept', shared.otherAdmin);
-      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
-
-      await expectRefusal(await fromDemoted.accept(), 404, 'not_found');
-      expect(await orgMembershipOf(fromDemoted.invitee.id, shared.org.id)).toBeUndefined();
-      expect(await invitationsTo(fromDemoted.invitee.email)).toEqual([]);
-
-      // Rightful control: the invitation of a sender who still holds the role is accepted.
-      expect((await fromAdmin.accept()).response.status).toBe(200);
-      expect((await orgMembershipOf(fromAdmin.invitee.id, shared.org.id)).role).toBe(adminRole);
-    });
-
-    it("must not revive a demoted sender's invitation at its role when another admin invites its address at a lower one", async () => {
+  describe('an address invited again', () => {
+    it('must not keep an invitation at the top role once another admin invites its address at a lower one', async () => {
       const shared = await fixture('revived');
       const invitee = await createTestUser(`revived-${nanoid(6).toLowerCase()}@security-test.com`);
       const { invitation } = await createInvitation({
@@ -368,8 +309,6 @@ describe('Role grants above the actor', async () => {
         role: adminRole,
         userId: invitee.id,
       });
-      expect((await setRole(shared, shared.otherAdmin, shared.admin, memberRole)).response.status).toBe(200);
-
       const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
       expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], refusedEmails: [] });
       const accepted = await call(acceptInvitation, {
@@ -386,22 +325,8 @@ describe('Role grants above the actor', async () => {
     // A role stored before the configuration dropped it: the column takes any name.
     const retired = sql`'retired'`;
 
-    it('counts as the least role for a removal and is given to nobody', async () => {
-      const { org, admin, member } = await fixture('retired');
-      await db
-        .update(membershipsTable)
-        .set({ role: retired })
-        .where(eq(membershipsTable.id, (await orgMembershipOf(member.id, org.id)).id));
-
-      const removed = await call(batchDeleteMembers, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
-        query: { channelId: org.id, channelType: 'organization' },
-        body: { ids: [member.id] },
-        headers: headers(admin),
-      });
-      expect(removed.response.status).toBe(200);
-      expect(await orgMembershipOf(member.id, org.id)).toBeUndefined();
-
+    it('is given to nobody', async () => {
+      const { org, admin } = await fixture('retired');
       const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
       const { invitation } = await createInvitation({
         organization: org,

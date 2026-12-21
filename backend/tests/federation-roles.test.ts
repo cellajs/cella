@@ -7,8 +7,10 @@ import type { DeepPartial } from 'shared/config-builder/types';
 import { policyEntry } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
-import { adminRole, memberRole } from './fixtures';
 
+// Names of its own: an app's least organization role is `participant`, which an organization without a channel below refuses.
+const adminRole = 'admin';
+const memberRole = 'member';
 const roles = createRoleRegistry([adminRole, memberRole] as const);
 type Role = typeof adminRole | typeof memberRole;
 const organizationOf = (elevated: Role[]) =>

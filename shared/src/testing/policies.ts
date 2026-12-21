@@ -18,11 +18,10 @@ export type TestCells = Partial<Record<EntityActionType, PolicyCellInput>>;
 export const policyEntry = (channelType: string, role: string, cells: TestCells): PolicyEntry =>
   ({ channelType, role, permissions: recordFromKeys(appConfig.entityActions, (action) => cells[action] ?? 0) }) as PolicyEntry;
 
-/** Rules over a matrix written as data: no product binding, and the access scopes the matrix derives. */
+/** Rules over a matrix written as data, with the access scopes the matrix derives. */
 export const rulesOf = (hierarchy: EntityHierarchy, policyMatrix: PolicyMatrix, visitorViews: VisitorViews = {}): PermissionRules => ({
   hierarchy,
   policyMatrix,
   visitorViews,
-  productBindings: [],
   accessScopes: deriveAccessScopes(policyMatrix),
 });

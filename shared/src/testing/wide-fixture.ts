@@ -11,7 +11,7 @@ export type WideProductType = 'task' | 'label' | 'attachment';
 export type WideEntityType = 'user' | WideChannelType | WideProductType;
 export type WideRole = 'admin' | 'member' | 'guest';
 
-export const wideRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
+export const wideRoles = createRoleRegistry(['admin', 'member', 'guest', 'participant'] as const);
 
 /** Elevated roles per channel (subtree-wide product grants); `wideHierarchy` declares none. */
 export interface WideElevated {
@@ -20,13 +20,13 @@ export interface WideElevated {
   project?: readonly WideRole[];
 }
 
-/** Sibling channels, deep products and guest roles; a membership below the organization brings along a `member` one. */
+/** Sibling channels, deep products and guest roles; a membership below the organization also gives a `participant` one. */
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>
   createEntityHierarchy(wideRoles)
     .user()
-    .organization({ roles: ['admin', 'member'], elevated: elevated.organization, broughtAlongRole: 'member' })
-    .channel('workspace', { parent: 'organization', roles: wideRoles.all, elevated: elevated.workspace })
-    .channel('project', { parent: 'organization', roles: wideRoles.all, elevated: elevated.project })
+    .organization({ roles: ['admin', 'member', 'participant'], elevated: elevated.organization })
+    .channel('workspace', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.workspace })
+    .channel('project', { parent: 'organization', roles: ['admin', 'member', 'guest'], elevated: elevated.project })
     .product('task', { parent: 'project' })
     .product('label', { parent: 'project' })
     .product('attachment', { parent: 'project' })
@@ -53,7 +53,6 @@ export type WidePolicyCallback = (config: WidePolicyConfiguration) => void;
 export const configureWidePermissions = (callback: WidePolicyCallback, hierarchy: EntityHierarchy = wideHierarchy): PermissionRules => ({
   ...configurePermissions(wideEntityTypes as unknown as readonly EntityType[], callback as unknown as PolicyCallback, hierarchy),
   hierarchy,
-  productBindings: [],
 });
 
 export const wideBinding = (channelType: WideChannelType, channelId: string, role: WideRole): Binding =>

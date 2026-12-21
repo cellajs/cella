@@ -59,7 +59,7 @@ describe('API key scopes at the token endpoint', async () => {
       body: { name: 'Taken over' },
       headers: bearerHeaders(jwt),
     });
-    // Outside the route's scope the key is refused before any row is read (PERMISSIONS.md, Refusals).
+    // Outside the route's scope the key is refused before any row is read (permissions/REFUSALS.md).
     expect(write.response.status).toBe(403);
     const [row] = await db.select().from(organizationsTable).where(eq(organizationsTable.id, account.org.id));
     expect(row.name).toBe(account.org.name);

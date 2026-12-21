@@ -14,8 +14,8 @@ import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
 
 /**
- * Makes the caller a member of the organization at its most privileged role; a lower or brought-along one is raised.
- * @returns The caller's membership, unchanged when it already holds that role directly.
+ * Makes the caller a member of the organization at its most privileged role; a lower one is raised.
+ * @returns The caller's membership, unchanged when it already holds that role.
  * @throws AppError 404 `not_found` for an organization that does not exist or whose tenant serves no one.
  * @throws AppError 403 `restrict_by_org` when a new membership finds no free seat in the tenant.
  */
@@ -33,11 +33,10 @@ export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'd
       const txCtx = { var: { db: tx } };
       const locked = await lockMembershipsOfUsers(txCtx, { userIds: [user.id], organizationId: organization.id });
       const held = locked.find(({ channelId }) => channelId === organization.id);
-      if (held?.role === role && !held.broughtAlong) return held;
-      // A brought-along membership would end with the membership below that brought it along.
+      if (held?.role === role) return held;
       if (held) {
         await updateMembershipRole(txCtx, { id: held.id, role, by: user.id });
-        return { ...held, role, broughtAlong: false };
+        return { ...held, role };
       }
 
       const seats = { tenantId: tenant.id, organizationId: organization.id, quota: tenant.restrictions.quotas.user };

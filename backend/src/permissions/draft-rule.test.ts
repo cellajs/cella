@@ -73,7 +73,7 @@ describe('the channel draft rule', () => {
   it.runIf(hierarchy.canDraft('organization'))('reads a draft organization for its own members alone', () => {
     const organization: RowToCheck = { entityType: 'organization', id: orgId, channelIds: {}, fields: { id: orgId, publishedAt: null } };
     const readsOrganization = (memberships: MembershipBase[]) => getDecision(appRules, actorWith(memberships), organization).can.read;
-    expect(readsOrganization([membership('organization', orgId, hierarchy.getDefaultRole('organization'))])).toBe(true);
+    expect(readsOrganization([membership('organization', orgId, hierarchy.getLeastPrivilegedRole('organization'))])).toBe(true);
     expect(readsOrganization([membership('organization', 'org-2', hierarchy.getMostPrivilegedRole('organization'))])).toBe(false);
   });
 });

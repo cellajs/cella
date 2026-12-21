@@ -71,8 +71,9 @@ const setUpRoles: readonly string[] = [lisContextRoles.instructor, lisContextRol
 /**
  * The role a launch or an import gives in a channel of `channelType`, or null for none: the launch is refused with a
  * page, and the import leaves the person out. An answer that is no role of that type gives its least privileged role.
- * Re-applied at every launch: a role in a channel below the organization follows the launch up and down, an
- * organization role only goes up. An LTI administrator never becomes an app admin. Whoever this gives a role that may
+ * Re-applied at every launch: a role in a channel below the organization follows the launch up and down. The
+ * organization membership takes the organization's least role, whatever this answers: an LTI administrator never
+ * becomes an app admin. Whoever this gives a role that may
  * update a channel of that type, as the permission engine judges the role alone, sets the context up: their launch
  * creates its channel and starts its member import. The template's answer, by case:
  * - Instructor or Administrator of the context: the most privileged role: they set it up;

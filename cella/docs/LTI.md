@@ -171,7 +171,7 @@ A course, a group or another place on the platform that people are members of is
 
 Your app maps each context to one of its channel types in [lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts), or to none. The template maps a course or a group, or a context that names no type, to the organization. Any other context, such as Canvas's account and user navigation, counts as none.
 
-If your contexts are channels below the organization, you name that channel type there, and may name another for a group. The first launch by someone who sets the context up creates the channel, named after the context, and every launch maps LTI roles to the channel's roles. A role in such a channel follows the platform up and down. An organization role only goes up.
+If your contexts are channels below the organization, you name that channel type there, and may name another for a group. The first launch by someone who sets the context up creates the channel, named after the context, and every launch maps LTI roles to the channel's roles. A role in such a channel follows the platform up and down.
 
 Every context mapped to a channel type gets a channel of its own: a platform's course section becomes one too, unless you map it to none.
 
@@ -185,9 +185,9 @@ The mapping also decides who sets a context up: whoever it gives a role that may
 
 The mapping gets the roles as the platform sent them. Canvas sends the institution role Administrator to anyone who administers one of its accounts, with no context role where they are not enrolled. You may answer such roles yourself.
 
-A person a context provisions also becomes a member of the organization, at the organization role their role in the context's channel gives there. When that role administers anything, they get the highest role below it that administers nothing ([Federations](./PERMISSIONS.md#the-policy-consulted)).
+A person a context provisions also becomes a member of the organization, at its least role ([Federations](./PERMISSIONS.md#the-policy-consulted)). A membership of the organization they hold already keeps its role.
 
-A launch in a context below the organization opens that context's channel, and no other channel or person of the organization. The backend does not start with the `lti` sign-in method on while the organization role such a channel's roles bring along is elevated or grants anything on people or on the channels below ([What members see](./PERMISSIONS.md#what-members-see)).
+A launch in a context below the organization opens that context's channel, and no other channel or person of the organization: the person is a participant there ([What members see](./PERMISSIONS.md#what-members-see)).
 
 A launch without a context provisions nobody new. It signs in a person this tenant already knows from the same platform as a member of the organization, from a launch in a context or an import, and changes no membership, role or seat. Anyone else gets a page that asks them to open the app once from another page that shows it.
 

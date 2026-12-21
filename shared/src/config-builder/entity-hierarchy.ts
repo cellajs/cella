@@ -11,6 +11,9 @@ export function createRoleRegistry<const T extends readonly string[]>(roleNames:
 
 export type RoleFromRegistry<R extends { all: readonly string[] }> = R['all'][number];
 
+/** The organization's last role in a hierarchy with a channel below it; the template sets its cells. */
+export const participantRole = 'participant';
+
 /** The roles a channel declared, or every registry role for a type the map does not name. */
 export type DeclaredChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
   ? TRoleMap[T]
@@ -33,11 +36,8 @@ interface ChannelEntry<R extends string = string> {
   kind: 'channel';
   parent: string | null;
   roles: readonly R[];
-  /** Only the organization's entry names one. */
-  broughtAlongRole?: string;
   elevated?: readonly string[];
   drafts?: ChannelDrafts;
-  defaultRole?: string;
 }
 interface ChannelDrafts<R extends string = string> {
   prepareRoles: readonly R[];
@@ -98,10 +98,6 @@ class EntityHierarchyBuilder<
     elevated?: readonly TChannelRoles[number][];
     /** Lets an organization start as a draft; see {@link channel}. */
     drafts?: ChannelDrafts<TChannelRoles[number]>;
-    /** The role the invite and API key forms preselect; see {@link channel}. */
-    defaultRole?: TChannelRoles[number];
-    /** The role of the organization membership that a membership in a channel below brings along: the last of `roles`. */
-    broughtAlongRole?: TChannelRoles[number];
   }): EntityHierarchyBuilder<
     TRoles,
     TChannels | 'organization',
@@ -114,8 +110,6 @@ class EntityHierarchyBuilder<
     this.validateRoles('organization', options.roles);
     this.validateElevated('organization', options.roles, options.elevated);
     this.validateDrafts('organization', options.roles, options.drafts);
-    this.validateDefaultRole('organization', options.roles, options.defaultRole);
-    this.validateBroughtAlongRole(options.roles, options.broughtAlongRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | 'organization',
@@ -131,8 +125,6 @@ class EntityHierarchyBuilder<
         roles: options.roles,
         elevated: options.elevated,
         drafts: options.drafts,
-        defaultRole: options.defaultRole,
-        broughtAlongRole: options.broughtAlongRole,
       }),
     );
   }
@@ -147,8 +139,6 @@ class EntityHierarchyBuilder<
       elevated?: readonly TChannelRoles[number][];
       /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
       drafts?: ChannelDrafts<TChannelRoles[number]>;
-      /** The role a form preselects, by default the least privileged one; the server never reads it. */
-      defaultRole?: TChannelRoles[number];
     },
   ): EntityHierarchyBuilder<
     TRoles,
@@ -163,11 +153,9 @@ class EntityHierarchyBuilder<
     }
     this.validateName(name);
     this.validateParent(name, options.parent, 'channel');
-    this.validateBringsAlong(name);
     this.validateRoles(name, options.roles);
     this.validateElevated(name, options.roles, options.elevated);
     this.validateDrafts(name, options.roles, options.drafts);
-    this.validateDefaultRole(name, options.roles, options.defaultRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | TName,
@@ -183,14 +171,8 @@ class EntityHierarchyBuilder<
         roles: options.roles,
         elevated: options.elevated,
         drafts: options.drafts,
-        defaultRole: options.defaultRole,
       }),
     );
-  }
-
-  private validateDefaultRole(name: string, roles: readonly string[], defaultRole?: string): void {
-    if (defaultRole === undefined || roles.includes(defaultRole)) return;
-    throw new Error(`EntityHierarchy: channel "${name}" names unknown default role "${defaultRole}". Own roles: ${roles.join(', ')}`);
   }
 
   /** At least one prepare role, each one of the channel's own: a draft nobody can be invited to prepare stays empty. */
@@ -211,25 +193,6 @@ class EntityHierarchyBuilder<
         throw new Error(`EntityHierarchy: channel "${name}" elevates unknown role "${role}". Own roles: ${roles.join(', ')}`);
       }
     }
-  }
-
-  /** Every inviter may assign a channel's last role, whatever their own: an invitation below brings along no other. */
-  private validateBroughtAlongRole(roles: readonly string[], broughtAlongRole?: string): void {
-    const last = roles[roles.length - 1];
-    if (broughtAlongRole === undefined || broughtAlongRole === last) return;
-    throw new Error(
-      `EntityHierarchy: the organization brings along "${broughtAlongRole}", which is not its last role "${last}". ` +
-        'Declare the brought-along role last: every inviter of a channel below hands it out.',
-    );
-  }
-
-  private validateBringsAlong(name: string): void {
-    const organization = this.entities.get('organization');
-    if (organization?.kind === 'channel' && organization.broughtAlongRole !== undefined) return;
-    throw new Error(
-      `EntityHierarchy: channel "${name}" is below an organization that names no broughtAlongRole. ` +
-        `Add it to organization(): a membership in "${name}" brings along an organization membership at that role.`,
-    );
   }
 
   /**
@@ -272,7 +235,43 @@ class EntityHierarchyBuilder<
   build(): EntityHierarchy<TRoles, TChannels, TProducts, TParentMap, TNullableMap, TRoleMap> {
     if (!this.entities.has('user')) throw new Error('EntityHierarchy: user() must be called before build()');
     if (!this.entities.has('organization')) throw new Error('EntityHierarchy: organization channel is required');
+    this.validateParticipant();
     return new EntityHierarchy(this.roles, this.entities);
+  }
+
+  /** `participant` is the organization's last role once a channel sits below it, and no other channel's role. */
+  private validateParticipant(): void {
+    const channels = [...this.entities].flatMap(([name, entry]) => (entry.kind === 'channel' ? [{ name, ...entry }] : []));
+    const channelBelow = channels.some(({ parent }) => parent !== null);
+    for (const { name, parent, roles, elevated, drafts } of channels) {
+      const position = roles.indexOf(participantRole);
+      if (parent !== null) {
+        if (position < 0) continue;
+        throw new Error(
+          `EntityHierarchy: channel "${name}" declares "${participantRole}", a role only the organization declares. Remove it from its roles.`,
+        );
+      }
+      if (!channelBelow && position >= 0) {
+        throw new Error(
+          `EntityHierarchy: the organization declares "${participantRole}" without a channel below it. ` +
+            'Remove the role, or declare a channel below the organization.',
+        );
+      }
+      if (channelBelow && position !== roles.length - 1) {
+        throw new Error(
+          `EntityHierarchy: an organization with a channel below it declares "${participantRole}" as its last role. ` +
+            `Add "${participantRole}" to the role registry and end the organization's roles with it.`,
+        );
+      }
+      if (channelBelow && roles.length < 2) {
+        throw new Error(`EntityHierarchy: the organization declares only "${participantRole}". Declare a role above it.`);
+      }
+      if (elevated?.includes(participantRole) || drafts?.prepareRoles.includes(participantRole)) {
+        throw new Error(
+          `EntityHierarchy: "${participantRole}" holds no product grants and prepares no drafts. Remove it from elevated and prepareRoles.`,
+        );
+      }
+    }
   }
 
   private validateName(name: string): void {
@@ -370,8 +369,6 @@ export class EntityHierarchy<
   readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
   /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
   readonly elevatedRoles: ReadonlySet<string>;
-  /** The organization role a membership in a channel below brings along; undefined only with no channel below. */
-  readonly broughtAlongRole: DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
     this.roles = roles;
@@ -393,11 +390,6 @@ export class EntityHierarchy<
       }
     }
     this.elevatedRoles = Object.freeze(elevatedRoles);
-    const organization = entities.get('organization');
-    this.broughtAlongRole =
-      organization?.kind === 'channel'
-        ? (organization.broughtAlongRole as DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined)
-        : undefined;
 
     this.channelTypes = Object.freeze(channels);
     this.productTypes = Object.freeze(products);
@@ -426,6 +418,24 @@ export class EntityHierarchy<
     return entry?.kind === 'channel' ? (entry.roles as readonly DeclaredChannelRole<TRoleMap, TRoles, T>[]) : [];
   };
 
+  /** {@link getRoles} without `participant`: the roles an invitation, service account or API key form offers. */
+  readonly getInviteRoles = <T extends string>(
+    channelType: T,
+  ): readonly Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole>[] =>
+    this.getRoles(channelType).filter(
+      (role): role is Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => role !== participantRole,
+    );
+
+  /**
+   * The last of {@link getInviteRoles}: the role a form preselects.
+   * @throws Error for a type that is not a channel.
+   */
+  readonly getLeastInviteRole = <T extends string>(channelType: T): Exclude<DeclaredChannelRole<TRoleMap, TRoles, T>, typeof participantRole> => {
+    const role = this.getInviteRoles(channelType).at(-1);
+    if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
+    return role;
+  };
+
   /**
    * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
    * @throws Error for a type that is not a channel.
@@ -435,16 +445,6 @@ export class EntityHierarchy<
     const role = roles[roles.length - 1];
     if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
     return role;
-  };
-
-  /**
-   * The role a form preselects: the channel's `defaultRole`, else its least privileged role; only forms read it.
-   * @throws Error for a type that is not a channel.
-   */
-  readonly getDefaultRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
-    const entry = this.entities.get(channelType);
-    const declared = entry?.kind === 'channel' ? entry.defaultRole : undefined;
-    return declared === undefined ? this.getLeastPrivilegedRole(channelType) : (declared as DeclaredChannelRole<TRoleMap, TRoles, T>);
   };
 
   /** The first declared role of a channel; see {@link getLeastPrivilegedRole} for the ordering rule. */

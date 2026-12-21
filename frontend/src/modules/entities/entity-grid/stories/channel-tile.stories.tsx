@@ -25,7 +25,7 @@ import { withApp } from '~/stories/with-app';
 
 /** Previews show the most privileged organization role; most members hold the default one. */
 const mostPrivileged = hierarchy.getMostPrivilegedRole('organization');
-const defaultRole = hierarchy.getDefaultRole('organization');
+const leastRole = hierarchy.getLeastPrivilegedRole('organization');
 const postType = appConfig.memberCountProductTypes[0];
 
 const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({ id: `user-${index}`, name, thumbnailUrl: null }));
@@ -46,7 +46,7 @@ const organization: ChannelTileEntity = {
   publishedAt: '2026-01-10T09:00:00Z',
   included: {
     counts: {
-      membership: { [mostPrivileged]: 7, [defaultRole]: 41, pending: 2, total: 48 },
+      membership: { [mostPrivileged]: 7, [leastRole]: 41, pending: 2, total: 48 },
       entities: { [postType]: 12 },
       activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z') } },
     },
@@ -126,7 +126,7 @@ export const LargeCounts: Story = {
       included: {
         members: previews,
         counts: {
-          membership: { [mostPrivileged]: 1203, [defaultRole]: 1407, pending: 2, total: 2610 },
+          membership: { [mostPrivileged]: 1203, [leastRole]: 1407, pending: 2, total: 2610 },
           entities: { [postType]: 21_312 },
           activity: { [postType]: { created: Date.parse('2026-10-01T12:00:00Z') } },
         },
@@ -161,7 +161,7 @@ export const Composed: Story = {
       <ChannelTileFooter>
         <ChannelTileDescription />
         <ChannelTileMembership fallback={<Button variant="outline">Join</Button>} />
-        <ChannelTileMemberCount countRole={defaultRole} />
+        <ChannelTileMemberCount countRole={leastRole} />
       </ChannelTileFooter>
     </ChannelTileCard>
   ),

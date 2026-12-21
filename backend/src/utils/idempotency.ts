@@ -82,7 +82,6 @@ export async function answerCreate<T extends ReplayTable>(
  * Splits a product delete's ids by permission: a delete sent twice answers the same both times.
  * A row that is already deleted is in neither list, whoever deleted it.
  * Only rows the caller deleted or can read count, and any other deleted row is refused like one that does not exist.
- * That includes a row bound to a host that someone else deleted: a filter of readable rows holds no bound row.
  * It locks the rows it decides on until the delete's transaction ends, and reads the deleted ones after those locks.
  * Both reads run with `includeDeleted`, the setting of that transaction.
  * @throws AppError 403 when the caller may delete none of the ids and none is already deleted.

@@ -7,10 +7,9 @@ import { configurePermissions } from '../policy-matrix.ts';
 import { getDecision } from './check.ts';
 import type { PermissionRules, RowToCheck } from './types.ts';
 
-/** The default organization role: apps with other role names run this file unchanged. */
-const memberRole = hierarchy.getDefaultRole('organization');
-const adminRole = hierarchy.getMostPrivilegedRole('organization');
-const plainRoles = hierarchy.getRoles('organization').slice(1);
+/** The organization's roles but `participant`, whose cell the template sets: apps with other role names run this file unchanged. */
+const [adminRole, ...plainRoles] = hierarchy.getInviteRoles('organization');
+const memberRole = plainRoles.at(-1) ?? adminRole;
 
 interface TestMembership {
   id: string;

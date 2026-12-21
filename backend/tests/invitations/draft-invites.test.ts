@@ -1,7 +1,7 @@
 // review:unreviewed
 
-import { and, eq } from 'drizzle-orm';
-import { acceptInvitation, listInvitations, listMyInvitations, publishOrganization, resendInvitation } from 'sdk';
+import { eq } from 'drizzle-orm';
+import { listInvitations, listMyInvitations, publishOrganization, resendInvitation } from 'sdk';
 import { appConfig, hierarchy } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -167,28 +167,6 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
     const [email] = emailsTo('draft@example.com');
     expect(email.statics.senderName).toBe(nameInEmail(admin.name));
-  });
-
-  it('lapses a draft invitation whose sender lost the role before the publish: the publisher vouches for none', async () => {
-    const { organization, admin, sessionCookie } = await createDraftOrgWorld();
-    const invitee = await createTestUser('draft-invitee@example.com');
-    await inviteToOrganization(organization, [invitee.email], memberRole, sessionCookie);
-    const [draftRow] = await getInactiveRows(organization.id);
-    const publisher = await createOrganizationAdminUser('publisher@example.com', organization.id, adminRole, organization.tenantId);
-    await db
-      .update(membershipsTable)
-      .set({ role: memberRole })
-      .where(and(eq(membershipsTable.userId, admin.id), eq(membershipsTable.channelId, organization.id)));
-
-    expect((await publish(organization, await createTestSession(publisher))).response.status).toBe(200);
-    const accepted = await call(acceptInvitation, {
-      path: { invitationId: draftRow.id },
-      headers: { ...defaultHeaders, Cookie: await createTestSession(invitee) },
-    });
-
-    expect(accepted.response.status).toBe(404);
-    expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, invitee.id))).toEqual([]);
-    expect(await getInactiveRows(organization.id)).toEqual([]);
   });
 
   it.skipIf(!otherLanguage)("emails a draft invitation in the organization's language at the publish", async () => {

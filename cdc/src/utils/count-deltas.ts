@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { ActivityAction, EntityHierarchy, EntityType } from 'shared';
-import { hierarchy, isBoundRow, isUnpublishedDraft } from 'shared';
+import { hierarchy, isUnpublishedDraft } from 'shared';
 import { entityCountHomePrefix, entityCountPrefix, signalCounterPrefix } from '#/modules/entities/counter-keys';
 import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
 import { getStringValue } from '../lib/row-image';
@@ -53,7 +53,7 @@ function getTableDeltas(
 
   // Changes outside the countable set move nothing, matching the SQL repair.
   if (tableMeta.kind === 'entity' && organizationId) {
-    const countAction = deriveCountAction(tableMeta.type, action, newRow, oldRow);
+    const countAction = deriveCountAction(action, newRow, oldRow);
     const deltas = countAction ? getEntityDeltas(countAction, organizationId, tableMeta.type, newRow, oldRow, h) : [];
 
     // A create or an update moves the home channel's activity time; a publish arrives as a create, and a restore moves none.
@@ -79,19 +79,19 @@ function getTableDeltas(
   return [];
 }
 
-/** Existing, published rows count in entity counters and activity times, except a bound row: its host counts it. */
-function isCountableRow(entityType: string, row: CdcRowData): boolean {
-  return row.deletedAt == null && !isUnpublishedDraft(row) && !isBoundRow(entityType, row);
+/** Existing, published rows count in entity counters and activity times. */
+function isCountableRow(row: CdcRowData): boolean {
+  return row.deletedAt == null && !isUnpublishedDraft(row);
 }
 
 /** Maps a WAL action by the countable set: entering it is a create, leaving it a delete, staying outside it null. */
-function deriveCountAction(entityType: string, action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
+function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
   // A soft delete carries the row before the delete; a create or a hard delete carries one row image.
-  if (action === 'delete' && oldRow) return isCountableRow(entityType, oldRow) ? action : null;
+  if (action === 'delete' && oldRow) return isCountableRow(oldRow) ? action : null;
   // The parser refuses an update without its old row.
-  if (action !== 'update' || !oldRow) return isCountableRow(entityType, newRow) ? action : null;
-  const wasCountable = isCountableRow(entityType, oldRow);
-  const nowCountable = isCountableRow(entityType, newRow);
+  if (action !== 'update' || !oldRow) return isCountableRow(newRow) ? action : null;
+  const wasCountable = isCountableRow(oldRow);
+  const nowCountable = isCountableRow(newRow);
   if (wasCountable && !nowCountable) return 'delete';
   if (!wasCountable && nowCountable) return 'create';
   return wasCountable && nowCountable ? 'update' : null;

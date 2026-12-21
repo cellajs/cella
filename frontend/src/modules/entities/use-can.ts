@@ -5,7 +5,6 @@ import type { ActorRef, MembershipBase } from 'sdk';
 import {
   type Access,
   archiveCloses,
-  boundHostIdOf,
   type ChannelEntityType,
   checkAccess,
   checkRoleAssignment,
@@ -14,7 +13,6 @@ import {
   hierarchy,
   type ProductEntityType,
   peopleToCheck,
-  productBindingOf,
   type RowToCheck,
   rowToCheck,
   rowToCheckFrom,
@@ -66,15 +64,7 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
 /** The engine's answer without the archive rule, for code outside React. */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
   const toCheck = toCheckFor(entityType, row);
-  if (!toCheck) return false;
-  const hostId = boundHostIdOf(toCheck);
-  if (!hostId) return checkAccess(access, action, toCheck).allowed;
-
-  // A bound row is decided through its cached host row; without that row the answer is no and the server decides.
-  const hostType = productBindingOf(toCheck.entityType)?.hostProductType;
-  const hostRow = hostType && hierarchy.isProduct(hostType) ? findInCache<CanRow>(hostType, hostId) : undefined;
-  const host = hostRow ? toCheckFor(hostRow.entityType, hostRow) : null;
-  return checkAccess(access, action, toCheck, host).allowed;
+  return !!toCheck && checkAccess(access, action, toCheck).allowed;
 };
 
 /** The signed-in user's access over their memberships; no user is a visitor. */

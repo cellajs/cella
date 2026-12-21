@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { InviteOutcome } from 'sdk';
-import { hierarchy, menuParentType } from 'shared';
+import { hierarchy } from 'shared';
 import { lowercaseLabel } from 'shared/i18n-text';
 import { useDebounce } from '~/hooks/use-debounce';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
@@ -32,12 +32,10 @@ const day = (date?: string | number) => dateShort(date, 'day') ?? '';
 interface OutcomeViewOptions {
   /** Only addresses not emailed yet get an email, on publish. */
   draft?: boolean;
-  /** The channel invited to, whose menu parent `outside_parent` names. */
-  channelType?: string;
 }
 
 /** View of a checked address. */
-export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { draft, channelType }: OutcomeViewOptions = {}): InviteView => {
+export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { draft }: OutcomeViewOptions = {}): InviteView => {
   if (outcome?.outcome === 'member') {
     // A role's own wording is the key's `context` entry in the locale
     const word = outcome.role ? t('c:invite_state_already_role', { role: t(`c:${outcome.role}`), context: outcome.role }) : t('c:already_member');
@@ -48,11 +46,6 @@ export const outcomeView = (outcome: InviteOutcome | undefined, t: TFunction, { 
     const word = t('c:invite_state_declined', { date: day(declinedAt) });
     const note = lowercaseLabel(t('c:invite_state_no_email_until', { date: day(declinedAt && declineHoldEnd(declinedAt)) }));
     return { group: 'out', variant: 'warning', word, note, fact: note };
-  }
-  if (outcome?.outcome === 'outside_parent') {
-    const parentType = channelType ? menuParentType(channelType) : null;
-    const word = parentType ? t('c:invite_state_outside_parent', { resource: t(`c:${parentType}`) }) : t('c:invite_group_out');
-    return { group: 'out', variant: 'warning', word, note: lowercaseLabel(t('c:invite_group_out')), fact: lowercaseLabel(word) };
   }
   if (outcome?.outcome !== 'resend') {
     const note = lowercaseLabel(t(draft ? 'c:invite_state_on_publish' : 'c:invite_state_gets_invitation'));
@@ -99,7 +92,7 @@ export function useInviteCheck(
   for (const email of emails) {
     const outcome = byEmail.get(email.toLowerCase()) ?? people.get(email.toLowerCase())?.outcome;
     if (outcome || !channel) {
-      const view = outcomeView(outcome, t, { draft, channelType: channel?.entityType });
+      const view = outcomeView(outcome, t, { draft });
       // An invite never changes a member's role: the chip names the role they keep
       if (outcome?.outcome === 'member' && outcome.role && channel && role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));

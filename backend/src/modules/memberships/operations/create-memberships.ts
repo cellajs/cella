@@ -10,7 +10,6 @@ import { channelIdColumnsOf, isDraftInvitation } from '#/modules/memberships/hel
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
 import type { InsertInvitationModel } from '#/modules/memberships/invitations-db';
 import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
-import { clearBroughtAlong } from '#/modules/memberships/memberships-queries';
 import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
@@ -83,8 +82,6 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     const createdMemberships = await insertMemberships(txCtx, {
       items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
     });
-    // A member invited again now holds the membership on purpose: `endBroughtAlongMemberships` no longer ends it.
-    await clearBroughtAlong(txCtx, { userIds: planned('member').map(({ userId }) => userId), channelId: entity.id, by: user.id });
     const inserted = await insertInvitations(txCtx, {
       invitations: invites.map(
         ({ email, userId }): InsertInvitationModel => ({

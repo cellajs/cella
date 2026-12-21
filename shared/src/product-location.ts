@@ -2,7 +2,6 @@
 
 import { hierarchy } from '../config/hierarchy-config.ts';
 import type { ChannelEntityType, ProductEntityType } from '../types.ts';
-import { productBindingOf } from './permissions/bound-rows.ts';
 
 /** Where a product row sits: what the app needs to open the row's page. */
 export interface ProductRowLocation {
@@ -13,7 +12,7 @@ export interface ProductRowLocation {
   channelId: string;
   productType: ProductEntityType;
   subjectId: string;
-  /** The row whose page shows the subject: the host of a bound row, else the row itself. */
+  /** The row whose page shows the subject: the subject, or the row a notification names as its thread. */
   threadId: string;
 }
 
@@ -27,8 +26,6 @@ export const productLocationOf = (
 ): ProductRowLocation => {
   const [home] = hierarchy.resolveNonNullAncestors(productType, row);
   if (!home) throw new Error(`productLocationOf: ${productType} row carries no ancestor id`);
-  const binding = productBindingOf(productType);
-  const hostId = binding ? row[binding.column] : undefined;
   return {
     tenantId: row.tenantId,
     organizationId: row.organizationId,
@@ -36,6 +33,6 @@ export const productLocationOf = (
     channelId: home.id,
     productType,
     subjectId: row.id,
-    threadId: typeof hostId === 'string' ? hostId : row.id,
+    threadId: row.id,
   };
 };

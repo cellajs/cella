@@ -3,13 +3,12 @@
 import type { UserContext } from '#/core/context';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { findPendingInvitationsByUser } from '#/modules/memberships/invitations-queries';
-import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { pick } from '#/utils/pick';
 
-/** The user's open invitations with channels and inviters; invitations their sender may no longer send lapse here. */
+/** The user's open invitations with channels and inviters. */
 export async function getMyInvitationsOp(ctx: UserContext) {
-  const rawItems = await dropLapsedInvitations(ctx, await findPendingInvitationsByUser(ctx, { userId: ctx.var.user.id }));
+  const rawItems = await findPendingInvitationsByUser(ctx, { userId: ctx.var.user.id });
   const invitations = await withActorRefs(
     ctx,
     rawItems.map((item) => item.invitation),

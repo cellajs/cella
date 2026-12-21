@@ -6,7 +6,6 @@ import { issueToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationToken, lockInvitationToken, type TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
-import { dropLapsedInvitations } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { sendSystemInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { stampWaitlistSubmissionEmailed } from '#/modules/submissions/submissions-queries';
@@ -30,7 +29,6 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
     resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, tenantId: invitation.tenantId }),
   ]);
   if (!tenant || tenantRefusal(tenant) || !organization || !channel) return;
-  if (!(await dropLapsedInvitations(ctx, [{ invitation, channel }])).length) return;
 
   const tenantCtx = { var: { db: ctx.var.db, tenantId: tenant.id, tenant } };
   await emailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {

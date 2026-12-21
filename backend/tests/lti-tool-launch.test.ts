@@ -35,7 +35,6 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
-import { administersNothing } from '#/permissions/federation-roles';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import {
   authCookie,
@@ -76,9 +75,6 @@ vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
 // The app takes both LTI roles: the round trip launches it in itself.
 setTestConfig({ enabledAuthMethods: ['passkey', 'lti'] });
 overrideConfig(appConfig.has, { ltiPlatform: true });
-
-/** The organization role of a person whose context role is the top one: the highest that administers nothing. */
-const topLtiOrganizationRole = hierarchy.getRoles('organization').find((role) => administersNothing('organization', role));
 
 describe('LTI launch at the app as an LTI tool', async () => {
   const call = await createAppClient();
@@ -409,9 +405,9 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await expectRefusalPage(replay, 401, 'lti-nonce_not_found');
   });
 
-  // Attack: an Instructor, whom the template maps to the most privileged role, administers nothing of the organization.
+  // Attack: an Instructor, whom the template maps to the most privileged role, gets the organization's least role.
   // Canvas sends institution Administrator to anyone who administers any of its accounts: only a context role provisions.
-  it('provisions a Learner at the least privileged role and an Instructor at the highest that administers nothing, and refuses institution roles alone and no roles', async () => {
+  it('provisions a Learner and an Instructor at the least privileged role, and refuses institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
@@ -421,7 +417,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await launch(connected, { sub: 'lms-learner', [ltiClaims.roles]: [lisContextRoles.learner] })).response.status).toBe(303);
     expect(await roleOf('lms-learner')).toBe(hierarchy.getLeastPrivilegedRole('organization'));
     expect((await launch(connected, { sub: 'lms-teacher', [ltiClaims.roles]: [lisContextRoles.instructor] })).response.status).toBe(303);
-    expect(await roleOf('lms-teacher')).toBe(topLtiOrganizationRole);
+    expect(await roleOf('lms-teacher')).toBe(hierarchy.getLeastPrivilegedRole('organization'));
     for (const [sub, roles] of [
       ['lms-admin', [lisInstitutionRoles.administrator]],
       ['lms-staff', [lisInstitutionRoles.staff]],
@@ -779,7 +775,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .select()
       .from(identitiesTable)
       .where(and(eq(identitiesTable.provider, connected.issuer), eq(identitiesTable.subject, 'lms-editor')));
-    expect(await orgMembershipOf(identity.userId, connected.org.id)).toMatchObject({ role: topLtiOrganizationRole });
+    expect(await orgMembershipOf(identity.userId, connected.org.id)).toMatchObject({ role: hierarchy.getLeastPrivilegedRole('organization') });
   });
 
   async function limitMembers({ org }: Connected, free = 0) {
@@ -1081,7 +1077,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
         );
       expect(identity).toMatchObject({ connectionId: connection.id });
       expect(identity.userId).not.toBe(platformSide.admin.id);
-      expect(await orgMembershipOf(identity.userId, toolSide.org.id)).toMatchObject({ role: topLtiOrganizationRole });
+      expect(await orgMembershipOf(identity.userId, toolSide.org.id)).toMatchObject({ role: hierarchy.getLeastPrivilegedRole('organization') });
       expect(await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.connectionId, connection.id))).toMatchObject([
         { contextId: platformSide.org.id, channelType: 'organization', channelId: toolSide.org.id },
       ]);

@@ -8,12 +8,12 @@ import type { RowBase } from '~/query/lists/types';
 // Synthetic app with an embedding: the template configures none.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
-  const roles = actual.createRoleRegistry(['member'] as const);
+  const roles = actual.createRoleRegistry(['member', 'participant'] as const);
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
-    .organization({ roles: roles.all, broughtAlongRole: 'member' })
-    .channel('project', { parent: 'organization', roles: roles.all })
+    .organization({ roles: roles.all })
+    .channel('project', { parent: 'organization', roles: [roles.member] })
     .product('task', { parent: 'project' })
     .product('label', { parent: 'project' })
     .build();

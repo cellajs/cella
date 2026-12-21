@@ -29,8 +29,8 @@ import {
   deepReadRules as deepRules,
   deepSubtreeHierarchy,
 } from 'shared/testing/deep-fixture';
+import { existingRowColumns } from 'shared/testing/existing-row-columns';
 import { policyEntry } from 'shared/testing/policies';
-import { existingRowColumns } from 'shared/testing/unbound-columns';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
 import { canReceiveProductEvent } from '#/modules/entities/helpers/send-to-stream';
@@ -180,7 +180,7 @@ const rowToCheckOf = (row: ParityRow): RowToCheck => ({
   id: row.id,
   createdBy: row.createdBy,
   channelIds: { [root]: rootId, ...(homeType && row.homeChannelId !== null ? { [homeType]: row.homeChannelId } : {}) },
-  // Row data every row-derived rule reads: `'own'` via createdBy, and no host.
+  // Row data every row-derived rule reads: `'own'` via createdBy.
   fields: { createdBy: row.createdBy, ...existingRowColumns('attachment'), publishedAt: row.publishedAt },
 });
 

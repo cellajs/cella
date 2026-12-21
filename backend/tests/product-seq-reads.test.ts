@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { type ProductEntityType, productBindingOf } from 'shared';
+import type { ProductEntityType } from 'shared';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -60,11 +60,11 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
     .values({ ...row, ...(seq !== undefined && { seq }) } as typeof table.$inferInsert);
 };
 
-/** The seq-read contract each product list composes itself, held for every range fetch but a bound product's. */
+/** The seq-read contract each product list composes itself, held for every range fetch. */
 describe('Product range fetches', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  const rangeFetches = (await readProductRangeFetches()).filter(({ entityType }) => !productBindingOf(entityType));
+  const rangeFetches = await readProductRangeFetches();
 
   // The query goes out unchecked, so an out-of-range one reaches the server's own rules.
   const listRows = async ({ path }: ProductRangeFetch, tenant: TestTenant, query: Record<string, string | number>) => {

@@ -70,7 +70,7 @@ export const addSsoIdentity = async (
 
     if (connection.jitProvisioning && organization) {
       const [existing] = await findMembershipsByUserIdsAndChannel(txCtx, { userIds: [user.id], channelId: organization.id });
-      if (!existing) await insertSsoMembership(txCtx, { userId: user.id, organization, federation, connection, claims });
+      if (!existing) await insertSsoMembership(txCtx, { userId: user.id, organization, connection });
     }
   });
 

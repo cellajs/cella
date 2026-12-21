@@ -13,7 +13,6 @@ import {
   type HomeChannelType,
   type NullableAncestorType,
   type ProductEntityType,
-  type RowToCheck,
   resolveHierarchy,
   rowToCheck,
 } from 'shared';
@@ -106,8 +105,6 @@ export const refineHomeIds = (entityType: ProductEntityType) => (items: Record<s
 export type RowWithHome = { id: string; organizationId: string; createdBy?: string | null } & Record<string, unknown>;
 
 interface ResolveRowHomeOpts extends HomeHierarchy {
-  /** For a bound row, its host row as the calling code loaded it: the create check decides through the host. */
-  host?: RowToCheck | null;
   /** Looks the home up; by default a home the actor cannot read answers the same 404 as a missing one. */
   readHome?: (ctx: OrgContext, id: string, type: ChannelEntityType) => Promise<EntityModel<ChannelEntityType>>;
 }
@@ -133,7 +130,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
   entityType: T,
   input: Record<string, unknown>,
   row: RowWithHome,
-  { hierarchy = appHierarchy, host, readHome = resolveReadableHome }: ResolveRowHomeOpts = {},
+  { hierarchy = appHierarchy, readHome = resolveReadableHome }: ResolveRowHomeOpts = {},
 ): Promise<{ columns: ResolvedHome<T>; home: HomeChannel<T> | null }> => {
   const issue = validateHomeIds(entityType, input, { hierarchy });
   if (issue) throw new AppError(400, issue.type, 'warn', { entityType, meta: { field: String(issue.path[0]) } });
@@ -153,7 +150,7 @@ export const resolveRowHome = async <T extends ProductEntityType>(
     }
   }
 
-  requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }), host);
+  requireCanCreate(ctx, rowToCheck(entityType, { ...row, ...stamped }));
   // Casts: the columns and the home are built per hierarchy level at runtime, which the mapped types cannot follow.
   return { columns: stamped as ResolvedHome<T>, home: home as HomeChannel<T> | null };
 };

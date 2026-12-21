@@ -1,15 +1,14 @@
 // review:unreviewed
 
-import { type Access, type ChannelEntityType, checkAccess, checkRoleAssignment, hierarchy, type RoleAssignment, rowToCheck } from 'shared';
-import type { ActorBinding, OrgContext, TenantDbContext } from '#/core/context';
+import { type ChannelEntityType, checkRoleAssignment, hierarchy, type RoleAssignment, rowToCheck } from 'shared';
+import type { OrgContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
-import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import type { ArchiveContext } from '#/permissions/archive';
 import { getValidChannel } from '#/permissions/get-valid-channel';
-import { readsPeople, requirePeopleRead } from '#/permissions/readable-people';
+import { requirePeopleRead } from '#/permissions/readable-people';
 
 /**
  * Refuses assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
@@ -21,12 +20,6 @@ export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssign
     entityType: assignment.channel.entityType,
     meta: { reason: 'role_exceeds_actor', role: assignment.role },
   });
-};
-
-/** Maps a stored role the channel no longer declares to its least privileged role: its member stays removable. */
-export const countedRole = (channelType: ChannelEntityType, storedRole: string): string => {
-  const declared: readonly string[] = hierarchy.getRoles(channelType);
-  return declared.includes(storedRole) ? storedRole : hierarchy.getLeastPrivilegedRole(channelType);
 };
 
 /** The context `requireMemberManagement` reads. */
@@ -63,17 +56,4 @@ export const requireMemberManagement = async <T extends ChannelEntityType>(
   const row = rowToCheck(channelType, entity);
   for (const role of roles) requireRoleAssignment(stored, { channel: row, role, action });
   return { entity, stored };
-};
-
-/**
- * Whether `access` may update the channel, read its people and assign `role`: what `requireMemberManagement` asks at the send.
- * The accept asks it again of the invitation's sender.
- */
-export const mayInvite = (access: Access<ActorBinding>, channelType: ChannelEntityType, entity: MembershipChannel, role: string): boolean => {
-  const row = rowToCheck(channelType, entity);
-  return (
-    checkAccess(access, 'update', row).allowed &&
-    readsPeople(access, channelType, entity) &&
-    checkRoleAssignment(access, { channel: row, role, action: 'update' })
-  );
 };

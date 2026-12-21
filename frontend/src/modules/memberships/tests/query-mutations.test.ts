@@ -6,7 +6,7 @@ import { hierarchy } from 'shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '~/modules/memberships/types';
 
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 
 // The hooks return their options: each lifecycle callback runs without rendering.
 vi.mock('@tanstack/react-query', async (importOriginal) => ({

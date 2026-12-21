@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { ChannelEntityType, ChannelRoleOf, EntityActionType, EntityRole, EntityType } from '../../types.ts';
+import type { participantRole } from '../config-builder/entity-hierarchy.ts';
 import type { RowConditionName } from './row-conditions.ts';
 
 /** Typed as the full `RowConditionName` union the name-keyed switches cover, though `'shared'` is never a cell. */
@@ -28,8 +29,8 @@ export type VisitorViews = Partial<Record<EntityType, true>>;
 /** An omitted action denies: a policy lists only what it grants. */
 export type PolicySetter = (permissions: Partial<Record<EntityActionType, PolicyCellInput>>) => void;
 
-/** Each channel keyed by the roles the hierarchy declares for it, so a role the channel lacks fails to compile. */
-export type ChannelPolicyBuilder = { [C in ChannelEntityType]: Record<ChannelRoleOf<C>, PolicySetter> };
+/** Each channel keyed by the roles the hierarchy declares for it but `participant`: a row for another role fails to compile. */
+export type ChannelPolicyBuilder = { [C in ChannelEntityType]: Record<Exclude<ChannelRoleOf<C>, typeof participantRole>, PolicySetter> };
 
 /** Passed to the policy callback once per entity type. */
 export interface PolicyConfiguration {

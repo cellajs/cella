@@ -1,13 +1,12 @@
 // review:unreviewed
 
-import { boundHostIdOf, type ChannelEntityType, checkAccessPerRow, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
+import { type ChannelEntityType, checkAccessPerRow, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
 import { resolveEntities } from '#/modules/entities/entities-queries';
 import { accessFrom } from '#/permissions/access';
 import { archiveClosesFor } from '#/permissions/archive';
-import { findBoundHosts, lockBoundHostsOf } from '#/permissions/bound-hosts';
 
 /**
  * Splits `ids` into `allowedIds` and `refusedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
@@ -39,25 +38,17 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   { forUpdate = false, includeDeleted = false }: { forUpdate?: boolean; includeDeleted?: boolean } = {},
 ) => {
   // The rows carry `createdBy` for the owner relation.
-  const resolved = await tenantRead(
-    ctx,
-    async (readCtx) => {
-      if (forUpdate) await lockBoundHostsOf(readCtx, entityType, ids);
-      return resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate });
-    },
-    { includeDeleted },
-  );
+  const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate }), {
+    includeDeleted,
+  });
   // The organization row carries no organizationId; a route without `orgGuard` sets none.
   const { organizationId } = ctx.var;
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
   const rows = entities.map((entity) => rowToCheck(entityType, entity));
   const access = accessFrom(ctx);
-  const hosts = rows.some((row) => boundHostIdOf(row))
-    ? await tenantRead(ctx, (readCtx) => findBoundHosts(readCtx, rows), { includeDeleted })
-    : new Map();
   const actions = action === 'read' ? [action] : (['read', action] as const);
-  const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows, hosts));
+  const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows));
 
   // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
   const allowed = new Set(

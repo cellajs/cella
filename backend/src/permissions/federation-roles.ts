@@ -3,7 +3,7 @@
 import { buildPolicyIndex, type EntityHierarchy, type EntityType, hierarchy, type PolicyMatrix, policyMatrix, resolveHierarchy } from 'shared';
 
 /** The non-zero cells a `channelType:role` key holds on `types`, formatted `type.action = cell`. */
-export const roleCells = (policies: PolicyMatrix, roleKey: string, types: readonly EntityType[], actions?: readonly string[]) =>
+const roleCells = (policies: PolicyMatrix, roleKey: string, types: readonly EntityType[], actions?: readonly string[]) =>
   types.flatMap((type) =>
     Object.entries(buildPolicyIndex(policies, type).get(roleKey) ?? {})
       .filter(([action, cell]) => cell !== 0 && (!actions || actions.includes(action)))
@@ -28,19 +28,7 @@ export const administersNothing = (
 ) => administeredBy(channelType, role, entityHierarchy, policies).length === 0;
 
 /**
- * The role an LTI provisioning or institution sign-in gives: the highest at or below `role` that administers nothing.
- * @throws Error when no role at or below `role` administers nothing, which the boot check rules out for `organization`.
- */
-export const capFederationRole = <T extends string>(channelType: T, role: string) => {
-  const capped = hierarchy
-    .getRoles(channelType)
-    .find((candidate) => !hierarchy.outranks(channelType, candidate, role) && administersNothing(channelType, candidate));
-  if (capped === undefined) throw new Error(`capFederationRole: no ${channelType} role at or below "${role}" administers nothing`);
-  return capped;
-};
-
-/**
- * Refuses a config whose least privileged organization role administers anything: a federation could give no role.
+ * Refuses a config whose least privileged organization role administers anything: a federation gives that role.
  * @throws Error naming the role and what it administers.
  */
 export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {

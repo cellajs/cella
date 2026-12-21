@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Sessions and cookies
 
-This page explains how sessions, devices and the auth cookies work.
+This page explains how sessions, devices and the auth cookies work, and how soon a revocation reaches each holder of access.
 
 ### TL;DR
 
@@ -30,6 +30,30 @@ A copied cookie cannot end each new sign-in of the person it was copied from: en
 A client learns of a lost session from a 401's `type`: `unauthorized`, `no_session`, `session_expired` or `session_revoked`. The frontend redirects to sign-in on these. Any other 401 refuses a proof while signed in.
 
 A session route's 401 to a request with a session cookie carries no `WWW-Authenticate`. The body's `type` says what ended or failed.
+
+## Revocation
+
+A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write.
+
+| What a removed or revoked holder keeps | At most | Ended by |
+| --- | --- | --- |
+| REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
+| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `systemRoleStepUpMethods` |
+| REST after a change of a tenant's status or sign-in methods | At the write in its process, 10 s in another | `invalidateCache.tenant` |
+| REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
+| An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
+| An API key | At the revoke in its process, 10 s in another, and 10 s after its creator's membership change | `invalidateCache.serviceAccount` |
+| A session after its connection leaves active, until a re-enable | 10 s | `readSession` |
+| An access token, a JWT of an hour | The consent it was issued under is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
+| A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
+| A stream after a session revoke or expiry | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
+| A stream after a write of a tenant's status or sign-in methods, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
+| A Yjs socket | 90 s after the Yjs token route last signed it a Yjs token. What was typed meanwhile is materialized under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
+| A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
+| A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
+| A share | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsActive` |
+| An export bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
+| An upload signature | 15 min | `signedUploadParams` |
 
 ## Devices
 

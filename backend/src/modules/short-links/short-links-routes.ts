@@ -36,7 +36,7 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
           channelId: validIdSchema,
           productType: productEntityTypeSchema,
           subjectId: validIdSchema.describe('The row the code names'),
-          threadId: validIdSchema.describe('The row whose page shows the subject: the host of a bound row, else the subject itself'),
+          threadId: validIdSchema.describe('The row whose page shows the subject: the subject itself'),
         }),
       ),
       ...errors(404),

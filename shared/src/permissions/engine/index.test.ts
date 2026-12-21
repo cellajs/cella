@@ -48,15 +48,16 @@ describe('configureWidePermissions', () => {
     });
 
     expect(policies.organization).toBeDefined();
-    expect(policies.organization).toHaveLength(2);
+    expect(policies.organization).toHaveLength(3);
     expect(policies.attachment).toBeDefined();
     expect(policies.attachment).toHaveLength(2);
   });
 
-  it('creates empty policies when no config is set', () => {
+  it('creates no policies but the participant one when no config is set', () => {
     const { policyMatrix: policies } = configureWidePermissions(() => {});
 
-    expect(policies.organization).toBeUndefined();
+    expect(Object.keys(policies)).toEqual(['organization']);
+    expect(policies.organization).toHaveLength(1);
   });
 });
 

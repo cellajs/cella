@@ -19,7 +19,6 @@ import { jobsSchema } from '#/lib/pg-boss';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
-import { boundHostTriggers } from '../migrations/10-bound-hosts.migration';
 import { deletionQueueTriggers, replacedStorageTriggers } from '../migrations/10-deletion-queue.migration';
 import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
 import { classifyRlsTables, runtimeFunctions } from './runtime-privileges';
@@ -391,7 +390,6 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
     ...membershipRuleTriggers.map((t) => t.functionName),
     ...deletionQueueTriggers.map((t) => t.functionName),
     ...replacedStorageTriggers.map((t) => t.functionName),
-    ...boundHostTriggers.map((t) => t.functionName),
     'apply_flush_deltas',
   ];
   const expectedTriggers = [
@@ -403,7 +401,6 @@ async function objectFindings(db: DbOrTx): Promise<string[]> {
     ...membershipRuleTriggers,
     ...deletionQueueTriggers,
     ...replacedStorageTriggers,
-    ...boundHostTriggers.flatMap(({ tableName, triggers }) => triggers.map(({ triggerName }) => ({ tableName, triggerName }))),
   ];
 
   const functions = await namesOf(db, sql`SELECT DISTINCT proname::text AS name FROM pg_proc WHERE proname = ANY (${textArray(functionNames)})`);

@@ -56,7 +56,6 @@ function renderPermissionsTable(): string {
           .map((role) => [channelType, role]),
       ),
     ),
-    ...table('Brought-along role', ['Organization role'], hierarchy.broughtAlongRole ? [[hierarchy.broughtAlongRole]] : []),
     ...table(
       'Shares',
       ['Entity'],
@@ -71,11 +70,6 @@ function renderPermissionsTable(): string {
           entityType,
           hierarchy.isChannel(entityType) ? `invites ${hierarchy.getPrepareRoles(entityType).join(', ')}` : 'its author alone reads it',
         ]),
-    ),
-    ...table(
-      'Product bindings',
-      ['Bound entity', 'Host entity', 'Column'],
-      appConfig.productBindings.map(({ boundProductType, hostProductType, column }) => [boundProductType, hostProductType, column]),
     ),
   ].join('\n');
 }

@@ -14,6 +14,7 @@ export type { EntityHierarchy } from './src/config-builder/entity-hierarchy.ts';
 export {
   createEntityHierarchy,
   createRoleRegistry,
+  participantRole,
 } from './src/config-builder/entity-hierarchy.ts';
 
 export { entityIdColumnKey, entityIdColumnName } from './src/config-builder/entity-id-column.ts';
@@ -21,7 +22,6 @@ export { pathHomeId } from './src/config-builder/row-path.ts';
 export type { CompanyAddress, RestrictionCap, TenantKind, TenantKindConfig } from './src/config-builder/types.ts';
 export { tenantKindValues } from './src/config-builder/types.ts';
 export { nonEmpty } from './src/config-builder/utils.ts';
-export { menuNestedTypes, menuParentType } from './src/menu-parent.ts';
 export type {
   Binding,
   ChannelIdColumns,
@@ -42,18 +42,15 @@ export {
   type AccessScopedEntityType,
   accessScopes,
   archiveCloses,
-  boundHostIdOf,
   buildPolicyIndex,
   channelReadGrants,
   checkAccess,
   checkAccessPerActor,
   checkAccessPerRow,
   checkRoleAssignment,
-  isBoundRow,
   MissingAncestorError,
   peopleToCheck,
   policyMatrix,
-  productBindingOf,
   type RoleAssignment,
   readGrants,
   readsWholeChannel,

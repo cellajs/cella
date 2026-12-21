@@ -22,7 +22,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Is | Content in a channel: syncs live, works offline, inherits access from its channel | A place with members and roles: plain CRUD, no offline queue |
 | Name | Singular camelCase (`task`, `courseSection`): becomes the `<name>Id` column, the `<name>s` table and path, the locale keys | Same |
 | Parent | Its home channel. `nullableAncestors` lets a row live higher up the chain | The organization or a channel below it |
-| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated`, `drafts` and `defaultRole`. The first channel below the organization gives the organization a `broughtAlongRole` |
+| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated` and `drafts` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
 Then ask which opt-ins it needs (step 6): a collaborative description, drafts, shares,
@@ -50,14 +50,14 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 1. `shared/config/hierarchy-config.ts`: `.product('<name>', { parent: '<channel>' })` or
    `.channel('<name>', { parent, roles })`, after its parent. Roles come from the
    `roles` registry at the top of the file, listed most privileged first: that order decides who may grant
-   what, since nobody hands out a role above their own. The first channel below the organization also adds
-   `broughtAlongRole` to `.organization()`: its last role, which a membership in such a channel brings along.
+   what, since nobody hands out a role above their own. Once a channel sits below the organization, the
+   organization declares `participant` last, the role a first membership below gives, and writes no policy row for it.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
    allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
    The model: [Permissions](../../docs/PERMISSIONS.md).
 3. `shared/config/config.default.ts`: the opt-ins of step 6; a channel also goes in `menuStructure`.
-   A channel nested under another there takes only members of that parent: settle with the user that
-   people join the parent first.
+   A channel nested under another there lists under a parent its member holds: give it a section of its
+   own too when people join it without the parent.
 4. `pnpm --filter backend ts`. The registries typed `satisfies Record<…EntityType, …>` fail on the
    new type: `channel-tables.app.ts` or `product-tables.app.ts`, and the product mock registry (filled in
    `product-mocks.app.ts`). The other backend errors follow from those and close with them. The
@@ -183,8 +183,8 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
     canonical one passes its home, `organizationId` and `tenantId`: its read merges the changes it
     overlapped, and it stays fresh for as long as sync does. The other list passes
-    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame, as
-    bound rows do. Neither sets `staleTime` inside its own options.
+    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame.
+    Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the

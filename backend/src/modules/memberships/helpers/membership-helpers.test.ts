@@ -1,9 +1,8 @@
 // review:unreviewed
 
-import { type Access, type Binding, createEntityHierarchy } from 'shared';
+import type { Access, Binding } from 'shared';
 import { mayAssignRole } from 'shared/permissions/engine/role-assignment';
-import { rulesOf } from 'shared/testing/policies';
-import { configureWidePermissions, makeWideHierarchy, type WideRole, wideBinding, wideRoles, wideRow } from 'shared/testing/wide-fixture';
+import { configureWidePermissions, makeWideHierarchy, type WideRole, wideBinding, wideRow } from 'shared/testing/wide-fixture';
 import { describe, expect, it } from 'vitest';
 
 const inviterWith = (bindings: Binding[]): Access => ({ actorId: 'inviter', bindings, scopes: null });
@@ -42,22 +41,5 @@ describe("must not hand out a role above the inviter's own on a channel", () => 
     expect(mayAssign([organization('member'), inProject('admin')], 'member')).toBe(true);
     expect(mayAssign([organization('admin')], 'admin')).toBe(true);
     expect(mayAssign([organization('member'), inProject('member')], 'guest')).toBe(true);
-  });
-});
-
-/** The least role, `guest` here, is open to every inviter; the default role `member` above it is not. */
-describe('must not hand out the default role through the least role every inviter may give', () => {
-  const startsAtMember = createEntityHierarchy(wideRoles).user().organization({ roles: wideRoles.all, defaultRole: 'member' }).build();
-  const row = wideRow({ entityType: 'organization', id: 'org-1', channelIds: {} });
-  // An empty matrix: no role above the channel allows the action.
-  const rules = rulesOf(startsAtMember, {});
-  const mayGrant = (role: WideRole, inviterRole: WideRole) =>
-    mayAssignRole(rules, inviterWith([wideBinding('organization', 'org-1', inviterRole)]), { channel: row, role, action: 'update' });
-
-  it('refuses a guest who invites at the default role, and lets the guest give the least role and a member the default (rightful)', () => {
-    expect(startsAtMember.getDefaultRole('organization')).toBe('member');
-    expect(mayGrant('member', 'guest')).toBe(false);
-    expect(mayGrant('guest', 'guest')).toBe(true);
-    expect(mayGrant('member', 'member')).toBe(true);
   });
 });

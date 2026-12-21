@@ -2,14 +2,15 @@
 
 import { describe, expect, it } from 'vitest';
 import type { EntityActionType, EntityType } from '../../types.ts';
-import { createEntityHierarchy, createRoleRegistry } from '../config-builder/entity-hierarchy.ts';
-import { configureWidePermissions, wideBinding, wideHierarchy, wideRow } from '../testing/wide-fixture.ts';
+import { createEntityHierarchy, createRoleRegistry, participantRole } from '../config-builder/entity-hierarchy.ts';
+import { configureDeepPermissions } from '../testing/deep-fixture.ts';
+import { configureWidePermissions, wideBinding, wideRow } from '../testing/wide-fixture.ts';
 import { getDecision } from './engine/check.ts';
 import { configurePermissions } from './policy-matrix.ts';
 import type { PolicyCallback, PolicyCellInput } from './types.ts';
 
-const memberRole = wideHierarchy.getLeastPrivilegedRole('organization');
-const adminRole = wideHierarchy.getMostPrivilegedRole('organization');
+const memberRole = 'member';
+const adminRole = 'admin';
 
 describe('missing policy rows', () => {
   it('denies every action instead of requiring explicit all-zero rows', () => {
@@ -63,20 +64,23 @@ describe('row conditions on create', () => {
 });
 
 type Cells = Partial<Record<EntityActionType, PolicyCellInput>>;
-const orderRoles = createRoleRegistry(['admin', 'member', 'owner'] as const);
-type OrderRole = (typeof orderRoles.all)[number];
+const orderRoles = createRoleRegistry(['admin', 'member', 'owner', 'participant'] as const);
+type OrderRole = Exclude<(typeof orderRoles.all)[number], 'participant'>;
 
+/** Without `channelBelow`, no project channel below the organization, whose roles then end in `roles` alone. */
 const loadOrder = (
   roles: readonly OrderRole[],
   cells: Partial<Record<string, Partial<Record<OrderRole, Cells>>>>,
-  elevated: readonly OrderRole[] = [],
+  { elevated = [], channelBelow = true }: { elevated?: readonly OrderRole[]; channelBelow?: boolean } = {},
 ) => {
-  const hierarchy = createEntityHierarchy(orderRoles)
-    .user()
-    .organization({ roles, elevated, broughtAlongRole: roles.at(-1) })
-    .channel('project', { parent: 'organization', roles: ['admin', 'member'] })
-    .product('attachment', { parent: 'organization' })
-    .build();
+  const builder = createEntityHierarchy(orderRoles).user();
+  const hierarchy = channelBelow
+    ? builder
+        .organization({ roles: [...roles, 'participant'], elevated })
+        .channel('project', { parent: 'organization', roles: ['admin', 'member'] })
+        .product('attachment', { parent: 'organization' })
+        .build()
+    : builder.organization({ roles, elevated }).product('attachment', { parent: 'organization' }).build();
   const callback = ({ entityType, channels }: { entityType: string; channels: Record<'organization', Record<string, (cells: Cells) => void>> }) => {
     for (const [role, roleCells] of Object.entries(cells[entityType] ?? {})) channels.organization[role](roleCells);
   };
@@ -95,22 +99,22 @@ describe('a role rank the cells contradict', () => {
     },
     {
       order: 'an owner appended to the registry',
-      load: loadOrder(orderRoles.all, { organization: { admin: manages, member: { read: 1 }, owner: manages } }),
+      load: loadOrder(['admin', 'member', 'owner'], { organization: { admin: manages, member: { read: 1 }, owner: manages } }),
       refusal: `"organization.owner" holds update: 1 on 'organization', which "organization.member", declared before it, lacks`,
     },
     {
       order: 'an elevated role after one that is not',
-      load: loadOrder(['admin', 'member'], {}, ['member']),
+      load: loadOrder(['admin', 'member'], {}, { elevated: ['member'] }),
       refusal: `"organization.member" is elevated but declared after "organization.admin"`,
     },
     {
       order: 'a least role with a product cell another role lacks',
-      load: loadOrder(['admin', 'member'], { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 } } }),
+      load: loadOrder(['admin', 'member'], { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 } } }, { channelBelow: false }),
       refusal: `"organization.member" is the channel's least role, which every inviter may hand out, and holds create: 1 on 'attachment'`,
     },
     {
       order: 'a middle role with a product cell the first lacks (loads)',
-      load: loadOrder(orderRoles.all, { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 }, owner: { read: 1 } } }),
+      load: loadOrder(['admin', 'member', 'owner'], { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 }, owner: { read: 1 } } }),
       refusal: null,
     },
   ])('$order', ({ load, refusal }) => {
@@ -122,9 +126,30 @@ describe('a role rank the cells contradict', () => {
 describe('a channel managed from above', () => {
   it('is refused to a role that is not elevated, which would hand out every role of the channel', () => {
     const renames = { project: { admin: manages, member: { read: 1, update: 'own' } } } as const;
-    expect(loadOrder(['admin', 'member'], renames, ['admin'])).toThrow(
+    expect(loadOrder(['admin', 'member'], renames, { elevated: ['admin'] })).toThrow(
       `"organization.member" holds update: "own" on 'project', a channel below its own, and is not elevated`,
     );
-    expect(loadOrder(['admin', 'member'], { project: { admin: manages, member: { read: 1 } } }, ['admin'])).not.toThrow();
+    expect(loadOrder(['admin', 'member'], { project: { admin: manages, member: { read: 1 } } }, { elevated: ['admin'] })).not.toThrow();
+  });
+});
+
+describe('the participant', () => {
+  it('reads the organization and nothing else, a cell the template sets and an app row may not', () => {
+    const { policyMatrix } = configureDeepPermissions(({ entityType, channels }) => {
+      if (entityType !== 'organization') return;
+      channels.organization.admin({ read: 1, update: 1 });
+      channels.organization.member({ read: 1 });
+    });
+    const participant: string = participantRole;
+    const rows = Object.entries(policyMatrix).flatMap(([entityType, entries = []]) =>
+      entries.filter(({ role }) => role === participant).map(({ channelType, permissions }) => ({ entityType, channelType, permissions })),
+    );
+    expect(rows).toEqual([{ entityType: 'organization', channelType: 'organization', permissions: { create: 0, read: 1, update: 0, delete: 0 } }]);
+
+    expect(() =>
+      configureDeepPermissions(({ entityType, channels }) => {
+        if (entityType === 'item') channels.organization.participant({ read: 1 });
+      }),
+    ).toThrow(`"organization.participant" is set on 'item'. The template sets its cells`);
   });
 });

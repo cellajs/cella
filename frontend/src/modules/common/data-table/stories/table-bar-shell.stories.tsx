@@ -4,7 +4,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import i18n from 'i18next';
 import type { ReactNode } from 'react';
 import { appConfig, hierarchy } from 'shared';
-import { unboundColumns } from 'shared/testing/unbound-columns';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AttachmentsTableBar } from '~/modules/attachment/table/attachments-bar';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
@@ -30,9 +29,9 @@ const rows = [
   { id: 'r1', name: 'One', email: 'one@example.com', kind: 'waitlist', invited: false, createdBy: null },
   { id: 'r2', name: 'Two', email: 'two@example.com', kind: 'waitlist', invited: true, createdBy: null },
 ];
-// The attachment bar asks the permission engine per row: rows carry an org-homed attachment's id and host columns.
+// The attachment bar asks the permission engine per row: rows carry an org-homed attachment's ids.
 const attachmentIds = hierarchy.ancestorIdsHomedAt('attachment', 'organization', { id: 'org-1' });
-const attachmentRows = rows.map((row) => ({ ...row, entityType: 'attachment', ...attachmentIds, ...unboundColumns('attachment') }));
+const attachmentRows = rows.map((row) => ({ ...row, entityType: 'attachment', ...attachmentIds }));
 const memberships = {
   results: [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: hierarchy.getMostPrivilegedRole('organization') }],
 };
