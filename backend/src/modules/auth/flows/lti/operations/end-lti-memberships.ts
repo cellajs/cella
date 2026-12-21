@@ -3,6 +3,7 @@
 import { hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { baseDb } from '#/db/db';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import type { LtiMember } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextPeopleBefore, releaseLtiContextMemberships } from '#/modules/auth/flows/lti/lti-contexts-queries';
@@ -42,12 +43,14 @@ const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, or
   const ending = await releaseLtiContextMemberships(ctx, { contextId: context.id, userId: person.userId, before });
 
   const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => ({ id }));
-  const deleted = await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { rows: below });
-  const ended = deleted.map(({ id }) => id);
+  const gone = await deleteMembershipsByIds({ var: { db: ctx.var.db, organizationId: organization.id } }, { rows: below });
   const seat = ending.find(({ channelType }) => channelType === 'organization');
   if (seat && organizationRoles.includes(seat.role) && administersNothing('organization', seat.role)) {
-    if (await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role })) ended.push(seat.id);
+    const lone = await deleteLoneOrganizationMembership(ctx, { id: seat.id, role: seat.role });
+    if (lone) gone.push(lone);
   }
+  await dispatchMutation(ctx, 'membership.deleted', { before: gone });
+  const ended = gone.map(({ id }) => id);
   if (ended.length) log.info('LTI memberships ended', { contextId: context.id, userId: person.userId, count: ended.length });
   return ended;
 };

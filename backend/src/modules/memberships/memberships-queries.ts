@@ -131,13 +131,6 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
   );
 };
 
-const removedColumns = {
-  id: membershipsTable.id,
-  userId: membershipsTable.userId,
-  channelType: membershipsTable.channelType,
-  channelId: membershipsTable.channelId,
-};
-
 /**
  * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
  * @returns Every membership it deleted.
@@ -170,7 +163,7 @@ export const deleteMembershipsByIds = async (
     const deleted = await db
       .delete(membershipsTable)
       .where(and(ofOrganization, or(named, inArray(membershipsTable.userId, leaving))))
-      .returning(removedColumns);
+      .returning();
     const changed = rows.filter((row) => row.checkedRole !== undefined && !deleted.some((gone) => gone.id === row.id));
     if (changed.length)
       throw new AppError(409, 'write_conflict', 'warn', { entityType: 'user', meta: { memberships: changed.map((row) => row.id) } });
@@ -182,7 +175,7 @@ export const deleteMembershipsByIds = async (
 /**
  * Deletes an organization membership still at `role` whose user holds no other membership in the organization.
  * Checked in the delete itself: a membership or role committed since the caller's read keeps the row.
- * @returns Whether it went.
+ * @returns The membership it deleted, undefined when the row stays.
  */
 export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, role }: { id: string; role: EntityRole }) => {
   const others = alias(membershipsTable, 'others');
@@ -207,9 +200,9 @@ export const deleteLoneOrganizationMembership = async (ctx: DbContext, { id, rol
           notExists(otherMembership),
         ),
       )
-      .returning({ id: membershipsTable.id });
+      .returning();
   });
-  return gone.length > 0;
+  return gone.at(0);
 };
 
 /** Updates a membership of the request's organization; null when none has the id or its role is not `checkedRole`. */
@@ -364,14 +357,13 @@ interface InsertMembershipRowsOpts {
   values: InsertMembershipModel[];
 }
 
-/** Inserts membership rows and returns them as `MembershipBase`. */
+/** Inserts membership rows and returns them. */
 export const insertMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
-  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).returning(membershipBaseSelect));
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).returning());
 
-/** Inserts the membership rows that do not exist yet; the unique constraint skips the others. */
-export const insertMissingMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) => {
-  await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing());
-};
+/** Inserts the membership rows that do not exist yet and returns those; the unique constraint skips the others. */
+export const insertMissingMembershipRows = async (ctx: DbContext, { values }: InsertMembershipRowsOpts) =>
+  writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing().returning());
 
 /** Admits a row whose tenant is not deleted: an organization its admin deletes leaves every member's list at once. */
 export const undeletedTenantWhere = (tenantId: AnyPgColumn) =>

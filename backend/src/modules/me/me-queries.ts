@@ -14,7 +14,8 @@ interface DeleteMyMembershipOpts {
 }
 
 /**
- * Deletes the user's membership of a channel, plus those below it for an organization; undefined when none exists.
+ * Deletes the user's membership of a channel, plus those below it for an organization.
+ * @returns Every membership it deleted; none when the user holds no membership of the channel.
  */
 export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, channelId }: DeleteMyMembershipOpts) => {
   const ofChannel = and(
@@ -25,21 +26,15 @@ export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, 
   return writeTransaction(ctx, async (txCtx) => {
     const { db } = txCtx.var;
     const held = (await db.select({ organizationId: membershipsTable.organizationId }).from(membershipsTable).where(ofChannel)).at(0);
-    if (!held) return;
+    if (!held) return [];
     const { organizationId } = held;
     await lockMembershipsOfUsers(txCtx, { userIds: [userId], organizationId });
 
-    const left = await db
+    return db
       .delete(membershipsTable)
       .where(
         channelType === 'organization' ? and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, organizationId)) : ofChannel,
       )
-      .returning({
-        id: membershipsTable.id,
-        userId: membershipsTable.userId,
-        channelType: membershipsTable.channelType,
-        channelId: membershipsTable.channelId,
-      });
-    return left.find((row) => row.channelId === channelId);
+      .returning();
   });
 };

@@ -2,17 +2,30 @@
 
 import type { Table } from 'drizzle-orm';
 import type { ActivityVerb, ChannelEntityType, ProductEntityType } from 'shared';
-import type { ActorContext, OrgContext } from '#/core/context';
+import type { ActorContext, DbContext, OrgContext } from '#/core/context';
 import { type SecretColumnsIn, withoutSecretColumns } from '#/db/utils/served-columns';
-import { type CapturedModel, type CapturedTable, type CapturedType, entityTables } from '#/tables';
+import { type CapturedModel, type CapturedTable, type CapturedType, entityTables, resourceTables } from '#/tables';
 
-/** An event the bus carries: each create, update and delete of a channel or product dispatches its own. */
-type MutationEventType = `${ChannelEntityType | ProductEntityType}.${ActivityVerb}`;
+/**
+ * A write of who belongs to a channel: a membership given or ended on its own, and an invitation made. A membership
+ * that ends with its channel, its user or its tenant dispatches none, and neither does a change of role.
+ */
+type MembershipEventType = 'membership.created' | 'membership.deleted' | 'invitation.created';
+
+/** An event the bus carries: each create, update and delete of a channel or product dispatches its own, and so does each `MembershipEventType`. */
+type MutationEventType = `${ChannelEntityType | ProductEntityType}.${ActivityVerb}` | MembershipEventType;
 
 type SubjectOf<E extends MutationEventType> = E extends `${infer T extends CapturedType}.${string}` ? T : never;
 
-/** The context a handler gets: an organization's create runs as its creator inside the new organization. */
-type MutationContext<E extends MutationEventType> = E extends 'organization.created' ? OrgContext : ActorContext;
+/**
+ * The context a handler gets: an organization's create runs as its creator inside the new organization. A membership
+ * event hands the write's transaction and no actor: a sign-in and an LTI launch give memberships before a request has one.
+ */
+type MutationContext<E extends MutationEventType> = E extends 'organization.created'
+  ? OrgContext
+  : E extends MembershipEventType
+    ? DbContext
+    : ActorContext;
 
 /** A row of `T` as a handler gets it: without its table's secret columns. */
 type HandedRow<T extends CapturedType> = T extends CapturedType ? Omit<CapturedModel<T>, SecretColumnsIn<CapturedTable<T>>> : never;
@@ -42,7 +55,7 @@ export function onMutation<E extends MutationEventType>(event: E, handler: Mutat
 let capturedTables: Map<string, Table> | undefined;
 
 const tableOf = (event: MutationEventType): Table => {
-  capturedTables ??= new Map(Object.entries(entityTables));
+  capturedTables ??= new Map(Object.entries({ ...entityTables, ...resourceTables }));
   const table = capturedTables.get(event.slice(0, event.indexOf('.')));
   if (!table) throw new Error(`[mutation-bus] ${event} names no captured table`);
   return table;

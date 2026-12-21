@@ -3,6 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { OrgContext, UserContext } from '#/core/context';
 import { writeTransaction } from '#/db/write-transaction';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { updateStreamMemberships } from '#/modules/entities/stream/subscriber-manager';
 import { deleteMembershipsByIds, findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
@@ -42,7 +43,9 @@ export async function deleteMembershipsOp(ctx: UserContext & OrgContext, { userI
       'delete',
       { ignoreArchive: true, userIds: targets.map((target) => target.userId) },
     );
-    return deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, checkedRole: target.role })) });
+    const gone = await deleteMembershipsByIds(txCtx, { rows: targets.map((target) => ({ id: target.id, checkedRole: target.role })) });
+    await dispatchMutation(txCtx, 'membership.deleted', { before: gone });
+    return gone;
   });
 
   if (deleted.length) {
