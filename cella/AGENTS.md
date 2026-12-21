@@ -67,7 +67,7 @@ The API is same-origin (no CORS). Cross-site form posts bypass CSRF only via the
 
 ## Auth and permissions
 
-- Build backend `Access` via `accessFrom(ctx)` and frontend UI checks via `useCan` (UI shaping only; the backend decides). Never assemble `Access` manually. Pass a `rowToCheck` (never call it a subject).
+- Build `Access` via `accessFrom(ctx)` (`sessionAccess` outside a request) and frontend UI checks via `useCan` (UI shaping only; the backend decides). Never assemble `Access` manually. Pass a `rowToCheck` (never call it a subject).
 - Issue, redeem, and consume tokens only through `auth/core/tokens/` (enforced by Biome).
 - Specify the proof (`session`, `API key`, `access token`). Reserve `credential` exclusively for WebAuthn passkeys ([Permissions](./docs/PERMISSIONS.md), [Interoperability](./docs/INTEROPERABILITY.md)).
 
@@ -77,7 +77,7 @@ The API is same-origin (no CORS). Cross-site form posts bypass CSRF only via the
 
 - **Query modules:** Keep TanStack Query options, keys, and mutations in module `query.ts` ([Client](./docs/CLIENT.md), [query/README.md](../frontend/src/query/README.md)). Use `frontend/src/query/lists/` and `writes/` helpers, and call `setMutationDefaults` at top level of `query.ts` imported by `<name>-module` ([add-entity](./skills/add-entity/SKILL.md)). Read queued mutations via `mutation-variables.ts` (never cast) and call `registerVariablesVersion` on shape changes. Reserve product `list` and `detail` keys for synced rows; other reads need a distinct second key segment.
 - **Zustand stores:** Place module stores in `*-store.ts`, read via single-value selectors (`useShallow` only for derived arrays/objects), call actions on the store alias (`uiStore.getState().setMode()`), and bail before `set` on no-op updates. Look up per-row values by key, keep single-file stores private, and use React context only for compound UI or third-party providers.
-- **Persistence:** Never mirror entities into Zustand or call `localStorage` from hooks/components; UI preferences use Zustand `persist`. New per-user stores use `idbKvStorage('<base>')` with `skipHydration: true`, register in `local-user-storage.ts` (`local-user-stores.app.ts` for apps), and scope tenant/org/entity inside state ([per-user database](./docs/CLIENT.md#the-per-user-database)).
+- **Persistence:** Never mirror entities into Zustand or call `localStorage` from hooks/components; UI preferences use Zustand `persist`. New per-user stores spread `localUserPersist('<base>', ...)` into their `persist` options, load from their `<name>-module`, and scope tenant/org/entity inside state ([per-user database](./docs/CLIENT.md#the-per-user-database)).
 - **SDK & memberships:** Never edit `sdk/gen/`; run `pnpm sdk` after backend route/schema changes and import shared types from `sdk` (module-only types go in `types.ts`). Use `included.membership` only to prime `meKeys.memberships`; never flatten it onto entities or read it in UI/feature logic.
 - **Database tables:** Put Drizzle tables in module `*-db.ts` and register entity tables in pinned `channel-tables.app.ts` or `product-tables.app.ts`. Entity IDs are UUID v7; use nanoid only for short IDs (tenant IDs) or IDs longer than a UUID.
 - **Update forms:** Submit via `handleChanges` from `useFormWithUnsaved` (changed fields only); keep `defaultValues` to rendered fields and reset from the response after save.
@@ -228,7 +228,7 @@ Reserve these terms for one meaning across code and docs (see [Permissions vocab
 | --- | --- |
 | `pnpm dev` | Start all dev servers (starts Postgres via `pnpm docker`). Never pass `--port`. Configured ports belong to the developer; use the running stack or run attached to your session with `DEV_PORT_OFFSET=50 pnpm dev` (never `nohup`), stopped via `DEV_PORT_OFFSET=50 pnpm stop` ([verify](./skills/verify/SKILL.md)) |
 | `pnpm stop` | Stop this checkout's dev stack and watchers (Postgres stays up; `pnpm docker:down` stops it) |
-| `pnpm check` | Run `sdk`, typecheck, React Compiler check, config/permissions write, review markers, and `lint:fix` (Biome, class sort, `pnpm cella style [paths]`) |
+| `pnpm check` | Run `sdk`, typecheck, React Compiler check, config/permissions write, review markers, `lint:fix` (Biome, class sort, `pnpm cella style [paths]`), and `unused` (knip) |
 | `pnpm lint:types` | Type-aware Biome rules (`biome.types.jsonc`, e.g. floating promises); run before PRs |
 | `pnpm generate` / `pnpm sdk` | Generate Drizzle migrations / regenerate OpenAPI spec and SDK |
 | `pnpm seed` / `pnpm test` | Seed test data / run full Vitest suite with coverage summary |
