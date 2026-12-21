@@ -28,7 +28,7 @@ export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiK
   // Locked before the count: two creates in one tenant count one after the other.
   await lockTenantQuota(ctx, { tenantId, key: 'apiKey' });
   requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { tenantId }));
-  const { key: secret, parsed } = mintApiKey('secret');
+  const { key: secret, parsed } = mintApiKey();
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,

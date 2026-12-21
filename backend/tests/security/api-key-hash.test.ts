@@ -23,7 +23,7 @@ describe('API key planted in the database', async () => {
     const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId } = await serviceAccountWithKey(org, admin.sessionCookie);
 
-    const { key, parsed } = mintApiKey('secret');
+    const { key, parsed } = mintApiKey();
     await maintenanceDb.insert(apiKeysTable).values({
       actorId: clientId,
       tenantId: org.tenantId,
