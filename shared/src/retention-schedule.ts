@@ -6,10 +6,8 @@ import type { RetentionConfig } from './config-builder/types.ts';
 export type RetentionKey = keyof RetentionConfig;
 
 /**
- * `end` counts from a revocation, else the expiry; `lastChange` from the last write, else the creation.
- * `lastActivity` counts from the last day a person was active or a row changed, `archive` from a channel's archive.
- * `removal` is the removal of the row the aged rows belong to, `cap` a per-user cap past which the least recent rows go,
- * `replacement` a newer version or a delete replacing a stored copy, `completion` the end of the work the row tracks.
+ * Reference timestamp for a retention rule: `end` (revocation/expiry), `lastChange` (write/creation),
+ * `lastActivity` (activity/write), `archive`, `removal` (parent delete), `cap` (per-user limit), `replacement`, or `completion`.
  */
 export type RetentionAnchor =
   | 'creation'
@@ -64,7 +62,7 @@ export interface RetentionEntity {
   quiet?: RetentionRule;
   /** From a channel's archive to its removal with all it holds. */
   archived?: RetentionRule;
-  /** An owned embedding: a row no existing host names becomes a tombstone this long after its creation. */
+  /** Owned embedding: a row no existing host references becomes a tombstone this long after creation. */
   unreferenced?: RetentionRule;
   /** Its stored files and collaborative document go after the row, at the next run of `job`. */
   storage?: { files: boolean; document: boolean; job: string };

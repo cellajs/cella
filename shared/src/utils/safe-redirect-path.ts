@@ -7,7 +7,7 @@ const controlCharacters = /[\u0000-\u001f\u007f]/;
 /** Raw or encoded backslashes and encoded slashes: browsers and servers disagree on whether they separate segments. */
 const ambiguousSeparators = /\\|%5c|%2f/i;
 const malformedPercent = /%(?![0-9a-f]{2})/i;
-/** Any base works: only the path is returned, and an input that resolves off this base names a host of its own. */
+/** Placeholder base URL: any input resolving to a different origin specifies its own host. */
 const base = new URL('https://redirect.invalid');
 
 /** Decodes each `%XX` for the backend-route check only; the returned path keeps its encoding. */

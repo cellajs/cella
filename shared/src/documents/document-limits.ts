@@ -38,10 +38,6 @@ export const bracketDepth = (json: string, stopAt = Number.POSITIVE_INFINITY): n
 /** Whether `json` nests arrays and objects past `maxBlockDepth`. */
 export const nestsTooDeep = (json: string): boolean => bracketDepth(json, maxBlockDepth + 1) > maxBlockDepth;
 
-/**
- * Why the server would refuse a description's JSON.
- * @returns Null for a description that fits.
- * @public
- */
+/** Reason the server rejects a description's JSON, or null when within limits. */
 export const documentRefusal = (json: string): YjsRefusal | null =>
   documentRequestBytes(json) > maxDocumentRequestBytes ? 'too-large' : nestsTooDeep(json) ? 'too-deep' : null;

@@ -12,13 +12,13 @@ export interface ProductRowLocation {
   channelId: string;
   productType: ProductEntityType;
   subjectId: string;
-  /** The row whose page shows the subject: the subject, or the row a notification names as its thread. */
+  /** Row whose page shows the subject: the subject itself, or the row a notification specifies as its thread. */
   threadId: string;
 }
 
 /**
- * The location of a product row, the same for the API's answer and for a row the client holds.
- * @throws Error for a row without an ancestor id, which a product row with its organization never is.
+ * Location of a product row, shared between API responses and client rows.
+ * @throws Error for a row without an ancestor id.
  */
 export const productLocationOf = (
   productType: ProductEntityType,

@@ -45,9 +45,7 @@ export type PolicyIndex = Map<string, EntityActionPermissions>;
 /** Validated indexes cached by array identity: never mutate a bindings array after passing it to a check. */
 const bindingIndexMemo = new WeakMap<object, BindingIndex<Binding>>();
 
-/**
- * @throws Error for a binding `validateBinding` refuses.
- */
+/** @throws Error for a binding `validateBinding` rejects. */
 const getBindingIndex = <T extends Binding>(bindings: readonly T[]): BindingIndex<T> => {
   const cached = bindingIndexMemo.get(bindings);
   if (cached) return cached as BindingIndex<T>;
@@ -142,8 +140,8 @@ const grantsFrom = (
 };
 
 /**
- * The grants the roles in `bindings` give on an entity type, access scopes aside.
- * @throws Error for a binding `validateBinding` refuses.
+ * Grants from `bindings` on an entity type, independent of access scopes.
+ * @throws Error for a binding `validateBinding` rejects.
  */
 const grantsOf = (rules: PermissionRules, bindings: readonly Binding[], entityType: EntityType): GrantsByAction => {
   const { hierarchy, orderedChannels } = resolveHierarchy(rules.hierarchy);
@@ -190,8 +188,8 @@ const readRules = (rules: PermissionRules): RulesReader => {
 type RowDecider<T extends Binding> = (row: RowToCheck) => PermissionDecision<T>;
 
 /**
- * Decides rows for one access, building a type's grants at its first row.
- * @throws Error for a binding `validateBinding` refuses.
+ * Decides rows for one access, building a type's grants on first lookup.
+ * @throws Error for a binding `validateBinding` rejects.
  */
 const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): RowDecider<T> => {
   const { rules, hierarchy, policiesOf } = reader;
@@ -247,16 +245,15 @@ const deciderFor = <T extends Binding>(reader: RulesReader, access: Access<T>): 
   };
 };
 
-/** A binding that names its organization. */
+/** A binding that specifies its organization. */
 export interface OrganizationBinding extends Binding {
   organizationId: string;
 }
 
 /**
- * Grants for the product or `user` rows the row check admits in one organization, product drafts aside.
- * Only that organization's bindings count, and none when the access scopes leave out `<type>:read`.
- * A visitor holds no grant: a share opens one row, never a list.
- * @throws Error for a binding `validateBinding` refuses.
+ * Grants for product or `user` rows in one organization (excluding product drafts and visitors).
+ * Empty when access scopes omit `<type>:read`.
+ * @throws Error for a binding `validateBinding` rejects.
  */
 export const readGrantsOf = (
   rules: PermissionRules,
@@ -270,17 +267,17 @@ export const readGrantsOf = (
   return grantsOf(rules, bindingsOf(access).filter(inOrganization), entityType).read;
 };
 
-/** What an actor reads of a channel type, as the grants a channel list turns into SQL. */
+/** Grants for listing a channel type as SQL filters. */
 export interface ChannelReadGrants {
   read: Grant[];
-  /** Set for a drafting type: a draft that `read` reaches shows only where one of these grants reaches it too. */
+  /** Set for a drafting type: a draft matched by `read` is visible only if also matched here. */
   drafts?: Grant[];
 }
 
 /**
- * What an actor reads of `channelType` in every organization: the rows the row check admits, draft rule included.
- * None when the access scopes leave out `<type>:read`.
- * @throws Error for a binding `validateBinding` refuses.
+ * Grants for `channelType` across all organizations, including draft channel rules.
+ * Empty when access scopes omit `<type>:read`.
+ * @throws Error for a binding `validateBinding` rejects.
  */
 export const channelReadGrantsOf = (rules: PermissionRules, access: Access, channelType: ChannelEntityType): ChannelReadGrants => {
   if (!scopesAllow(rules, access, channelType, 'read')) return { read: [] };

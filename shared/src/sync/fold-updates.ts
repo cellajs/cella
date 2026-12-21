@@ -11,7 +11,7 @@ export interface FieldOps {
   fieldTimestamps: Record<string, string>;
 }
 
-/** Two set deltas as one: where both name an id, the later one decides. */
+/** Merges two set deltas; when both include an id, the later delta wins. */
 export function mergeArrayDeltas(older: ArrayDelta, newer: ArrayDelta): ArrayDelta {
   const newerIds = new Set([...newer.add, ...newer.remove]);
   return {
@@ -21,9 +21,8 @@ export function mergeArrayDeltas(older: ArrayDelta, newer: ArrayDelta): ArrayDel
 }
 
 /**
- * Two queued updates of one row as one request: a scalar takes the newer value with its HLC timestamp, a field only the older
- * one names keeps its own HLC timestamp, and a set delta both carry merges. The server then decides each field as it would for
- * the update that wrote it last: the stored values match those of the two sent in turn.
+ * Folds two queued updates for one row into a single request: newer scalar values and HLC timestamps win,
+ * fields present only in `older` keep their HLC timestamps, and overlapping set deltas merge.
  */
 export function foldUpdates(older: FieldOps, newer: FieldOps): FieldOps {
   const ops = { ...older.ops, ...newer.ops };

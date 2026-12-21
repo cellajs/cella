@@ -6,9 +6,8 @@ import { resolveHierarchy } from './engine/resolve-hierarchy.ts';
 import type { RowToCheck } from './engine/types.ts';
 
 /**
- * Whether a write is refused because a channel it acts in is archived: every ancestor of the row counts.
- * A channel's own row counts for a change of it, never for its own delete, and the organization is never archived.
- * `archivedIds` holds the organization's archived channel ids.
+ * Whether a write is rejected because the target channel (for updates) or any ancestor in `archivedIds` is archived.
+ * Channel deletes and the organization itself are never blocked by archive state.
  */
 export const archiveCloses = (
   action: EntityActionType,

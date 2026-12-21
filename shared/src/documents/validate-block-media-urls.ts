@@ -71,13 +71,13 @@ export interface DocumentNode {
 export const childNodes = (node: DocumentNode): unknown[] => (Array.isArray(node.children) ? node.children : []);
 
 /**
- * Whether a node is a media block that may not render: its props is no object or its `url` fails the media grammar.
- * The validator refuses such a block, the relay blanks it and the renderer drops it.
+ * Whether a media block has non-object props or an invalid `url`.
+ * Rejected by the validator, blanked by the relay, and dropped by the renderer.
  */
 export const isRefusedMediaBlock = (node: DocumentNode, ctx: MediaRefContext): boolean =>
   typeof node.type === 'string' && mediaBlockTypes.has(node.type) && !(isRecord(node.props) && isAcceptedMediaUrl(node.props.url, ctx));
 
-/** A refused block; `url` holds the refused value as reports show it. */
+/** Rejected block and its reported URL value. */
 interface RefusedMediaBlock {
   block: DocumentNode;
   url: string;
@@ -89,7 +89,7 @@ const reportedReference = (node: DocumentNode): string => {
   return typeof url === 'string' ? url : JSON.stringify(url);
 };
 
-/** Refused media blocks and link cards, depth-first; inline link hrefs are left alone because they need a click. */
+/** Rejected media blocks and link cards, depth-first; inline link hrefs are ignored because they require a click. */
 export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext): RefusedMediaBlock[] => {
   const refused: RefusedMediaBlock[] = [];
 
@@ -104,10 +104,10 @@ export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext):
   return refused;
 };
 
-/** Blanks a refused block's references in place. */
+/** Blanks a rejected block's references in place. */
 export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
   block.props = block.type === linkCardBlockType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
-/** Whether a description holds a refused media block or link card. */
+/** Whether a description contains a rejected media block or link card. */
 export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRefusedMediaBlocks(blocks, ctx).length > 0;

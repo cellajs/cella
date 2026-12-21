@@ -40,7 +40,7 @@ interface Config extends Omit<BaseConfig, 's3' | 'services' | 'company' | 'repos
   mode: ConfigMode;
   isLocal: boolean;
   isDeployed: boolean;
-  /** `development` or `tunnel`: the API migrates the database at start, and the other services wait for it to answer. */
+  /** `development` or `tunnel`: the API migrates the database at start, and other services wait for it to respond. */
   isDevStack: boolean;
   appSlug: string;
   devPortOffset: number;
@@ -56,7 +56,7 @@ export const configModes = { development, tunnel, staging, production, test } sa
 
 export const originEnvName = 'APP_ORIGIN';
 
-/** Days of a tombstone's life a returning device leaves unused, for clock differences and CDC lag. */
+/** Safety margin subtracted from tombstone retention for clock skew and CDC lag. */
 export const syncAwayMarginDays = 30;
 
 /** `'production'` in a service bundle (each service's `rolldown.config.ts` defines it); unset in a source run. */
@@ -92,7 +92,7 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
     if (path !== defaultPath) refuse(`services.${slug}.path differs from the default config's: a service keeps one path in every mode.`);
   }
 
-  // The slug namespaces resource names, the VM's config dir and shell markers: a bad slug is refused, never rewritten.
+  // The slug namespaces resource names, the VM's config dir and shell markers: invalid slugs are rejected.
   for (const slug of [config.slug, defaultConfig.slug]) {
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug)) {
       refuse(`slug "${slug}" must be lowercase alphanumeric, hyphen-separated and start with a letter (e.g. "my-app").`);
@@ -102,18 +102,18 @@ const validateConfig = (config: BaseConfig, name: ConfigMode) => {
     }
   }
 
-  // With `deletedDays` at or under the margin, every catchup would start its sync over.
+  // With `deletedDays` at or under the margin, every catchup would trigger a full reset.
   if (retention.deletedDays <= syncAwayMarginDays) refuse(`retention.deletedDays must be more than ${syncAwayMarginDays}.`);
 
-  // A row is created before the host write that names it, and the nightly retention job must not fall between the two.
+  // Rows are created before the host write that references them; retention must not run between the two.
   if (retention.unusedDays < 1) refuse('retention.unusedDays must be at least 1.');
 
-  // The nightly retention job would delete every row of a self-embedded owned type that no row of that type names.
+  // Nightly retention would delete every unreferenced row of a self-embedded owned type.
   if (productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
     refuse('productEmbeddings: an owned embedding cannot embed a product type in itself.');
   }
 
-  // A short link names its product by letter, `/{code}/a7`, and the edge matches one lowercase letter.
+  // Short links identify a product by a single lowercase letter (`/{code}/a7`).
   const linkLetters = Object.values(config.numberedProducts);
   if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters).size !== linkLetters.length) {
     refuse('numberedProducts: each letter must be one distinct lowercase letter.');
@@ -174,7 +174,7 @@ merged.mediaAssetOrigin ||= s3.publicCDNUrl;
 // The brand is the same in every mode: no mode file can set these keys.
 const { themes, mail, asciiArt } = brand satisfies BrandOutput;
 
-/** The runtime config: the default config, then the overrides of the mode `APP_MODE` (or `NODE_ENV`) names. */
+/** Runtime config: default config merged with the overrides selected by `APP_MODE` (or `NODE_ENV`). */
 export const appConfig: Config = {
   ...merged,
   s3,

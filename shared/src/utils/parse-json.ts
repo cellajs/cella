@@ -1,6 +1,6 @@
 // review:unreviewed
 
-/** The value JSON `text` holds, or undefined when it is no JSON: a schema or a guard then refuses it by name. */
+/** Parses JSON `text`, returning undefined on invalid JSON for downstream schema or guard rejection. */
 export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);

@@ -22,7 +22,7 @@ const refTerms: Partial<Record<ProductEntityType, RegExp>> = Object.fromEntries(
   Object.entries(linkLetters).map(([type, letter]) => [type, new RegExp(`^[${letter}#]([1-9]\\d*)$`)]),
 );
 
-/** The number a folded search term names (`a7`, or `#7` like the number column's heading); null for any other term. */
+/** Product number parsed from a folded search term (`a7` or `#7`), or null for any other term. */
 export const productRefNumber = (type: ProductEntityType, term: string): number | null => {
   const match = refTerms[type]?.exec(term);
   return match ? Number(match[1]) : null;

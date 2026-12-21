@@ -45,7 +45,7 @@ const postgresHost = (connectionString: string): string | undefined => {
   }
 };
 
-/** node-postgres leaves the host out of TLS identity checks, which Node then runs against `localhost`. */
+/** node-postgres omits the host from TLS identity checks, causing Node to verify against `localhost`. */
 const verifiedPostgresSsl = (connectionString: string, ca: string | undefined): VerifiedPostgresSslOptions | undefined => {
   if (!ca) return undefined;
   const host = postgresHost(connectionString);

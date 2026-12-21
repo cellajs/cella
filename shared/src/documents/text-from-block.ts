@@ -11,10 +11,10 @@ export type MediaBlockType = (typeof mediaBlockTypeNames)[number];
 
 export const mediaBlockTypes: ReadonlySet<string> = new Set(mediaBlockTypeNames);
 
-/** The type of `linkCardConfig`, copied: importing the block configs would pull BlockNote into this module. */
+/** Copied from `linkCardConfig` to avoid importing BlockNote. */
 export const linkCardBlockType = 'linkCard';
 
-/** Whether a block of this type names an attachment row: a file's, or a link's. */
+/** Whether a block of this type references an attachment row (file or link). */
 export const holdsAttachment = (type: string) => mediaBlockTypes.has(type) || type === linkCardBlockType;
 
 /** The `attachmentId` prop, else an id-shaped `url` from older blocks; undefined when neither is a UUID. */

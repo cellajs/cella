@@ -2,19 +2,16 @@
 
 import type { AppServiceConfig } from './types.ts';
 
-/**
- * The offsets a linked worktree claims: 100 ports apart, as `devAppIndex` adds at most 90 and two checkouts' ports never meet.
- * They stay below 1000, the distance from the frontend port to the API block.
- */
+/** Worktree port offsets: 100 apart (exceeding max `devAppIndex` shift of 90) and below 1000 (frontend-to-API gap). */
 const offsets = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
-/** Moves the port of a `localhost` URL by `by`; any other URL is returned unchanged. */
+/** Shifts the port of a `localhost` URL by `by`; returns non-localhost URLs unchanged. */
 export const shiftLocalPort = (url: string, by: number): string =>
   url.replace(/^(\w+:\/\/localhost:)(\d+)/, (_, head: string, port: string) => `${head}${Number(port) + by}`);
 
 /**
- * Claims a port offset for the git directory `worktree`: the offset it holds, else a free one.
- * @throws Error naming the holders when other worktrees hold every offset.
+ * Claims an existing or free port offset for the git `worktree` directory.
+ * @throws Error listing current holders when all offsets are taken.
  */
 export function claimPortOffset(offsetsDir: string, worktree: string): number {
   const fs = process.getBuiltinModule('node:fs');
@@ -66,7 +63,7 @@ export function resolveDevPortOffset(): number {
     return offset;
   }
 
-  // The browser bundle evaluates this module with its offset in `DEV_PORT_OFFSET`, and never imports a Node built-in.
+  // Browser bundles inject `DEV_PORT_OFFSET` at build time and cannot load Node built-ins.
   if (typeof process === 'undefined' || typeof process.getBuiltinModule !== 'function') return 0;
   const checkout = linkedWorktree();
   return checkout ? claimPortOffset(checkout.offsetsDir, checkout.worktree) : 0;
@@ -87,7 +84,7 @@ const shiftPorts = (config: DevPortsConfig, frontendBy: number, othersBy: number
     service.port += by;
     if (service.internalPort !== undefined) service.internalPort += by;
   }
-  // The localhost origin follows the frontend port, and so does a frame ancestor that names it: the app launching itself.
+  // Shift localhost origin and matching self-launch frame ancestors alongside the frontend port.
   config.origin = shiftLocalPort(config.origin, frontendBy);
   config.ltiFrameAncestors = config.ltiFrameAncestors.map((ancestor) => shiftLocalPort(ancestor, frontendBy));
 };
@@ -114,10 +111,10 @@ export function shiftByCheckoutOffset(config: DevPortsConfig): number {
   return offset;
 }
 
-/** Fetch-standard bad ports the shifted blocks can reach: fetch refuses them, and the Yjs relay dials `internal` with fetch. */
+/** Fetch-standard bad ports reachable by port shifting; `fetch` rejects them (used by Yjs relay for internal API calls). */
 const refusedPorts = [4045, 4190];
 
-/** @throws Error naming a service port that fetch refuses. */
+/** @throws Error identifying any configured service port rejected by `fetch`. */
 export function validateDevPorts(config: DevPortsConfig): void {
   for (const [slug, service] of Object.entries(config.services)) {
     for (const port of [service.port, service.internalPort]) {

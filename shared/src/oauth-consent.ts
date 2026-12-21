@@ -36,12 +36,12 @@ export const consentDetailsSchema = z.object({
   redirectHost: z.string(),
   scopes: z.array(z.string()),
   resource: resourceRefSchema,
-  /** Name of the organization the grant reaches; null where the user is not a member or the resource names none. */
+  /** Name of the organization the grant reaches; null when the user is not a member or the resource specifies none. */
   organization: z.string().nullable(),
   user: z.object({ id: z.string(), name: z.string() }),
-  /** What the provider is asking for (`login`, `consent`) and why; the page shows the reasons when it refuses. */
+  /** Provider prompt (`login`, `consent`) and reasons shown on rejection. */
   prompt: z.object({ name: z.string(), reasons: z.array(z.string()) }),
-  /** Why the consent page must refuse (the grant policy's answer); null when the user may accept. */
+  /** Reason the consent page must reject (grant policy decision); null when the user may accept. */
   refusal: userGrantRefusalSchema.exclude(['unknown_user']).nullable(),
 });
 

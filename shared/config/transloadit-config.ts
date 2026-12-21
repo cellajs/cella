@@ -142,9 +142,7 @@ const attachment = {
   ] as const,
 };
 
-/**
- * Newsletter images: email clients load them from the public bucket.
- */
+/** Newsletter images stored in the public bucket for email clients. */
 const newsletter = {
   publicBucket: true,
   systemAdminOnly: true,
@@ -154,14 +152,11 @@ const newsletter = {
   use: ['image'] as const,
 };
 
-/** Transloadit's EU host: an assembly made through it is processed in eu-west-1 (Ireland), where the global host picks the nearest region. */
+/** Transloadit EU endpoint (eu-west-1 Ireland). */
 export const transloaditService = 'https://api2-eu-west-1.transloadit.com';
 
 /**
- * Upload templates. Each has `steps` (its Transloadit pipeline), `use` (the results it stores) and two flags:
- * - `publicBucket`: stores public-read in the public bucket, for images anyone may see. Without it, private.
- * - `systemAdminOnly`: only a system admin uploads, under the system prefix, outside every organization.
- *
- * A public template's `use` names only images it re-encoded, never `:original`, which can be an HTML or SVG file.
+ * Upload templates (`publicBucket` stores public-read; `systemAdminOnly` uploads under the system prefix).
+ * Public templates must only list re-encoded images in `use`, never `:original` (which can be HTML or SVG).
  */
 export const uploadTemplates = { thumbnail, banner, attachment, newsletter };

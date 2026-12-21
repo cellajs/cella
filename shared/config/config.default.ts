@@ -18,76 +18,45 @@ import { hierarchy } from './hierarchy-config.ts';
 export { hierarchy, roles } from './hierarchy-config.ts';
 
 export const config = {
-  /** All entity types in the app. */
   entityTypes: nonEmpty(hierarchy.allTypes),
 
-  /** Channel entities with memberships. */
   channelEntityTypes: nonEmpty(hierarchy.channelTypes),
 
-  /** Product entities. */
   productEntityTypes: nonEmpty(hierarchy.productTypes),
 
-  /**
-   * Product entity types tracked for seen/unseen counts.
-   * Unseen counts are grouped by the parent channel entity of each tracked type.
-   */
+  /** Product entity types tracked for seen/unseen counts, grouped by parent channel. */
   seenTrackedProductTypes: ['attachment'] as const,
 
-  /**
-   * Channels whose attachments table offers a direct upload, i.e. a home the create can write into.
-   * Apps whose attachments only come from host media blocks (an owned embedding) declare none.
-   */
+  /** Channels whose attachments table allows direct uploads (empty when attachments only come from host embeddings). */
   attachmentUploadTargets: ['organization'] as const,
 
-  /**
-   * Product types with per-member stats in the members table (`include=counts` on GET /members):
-   * a count and a last activity time per type; the first is the "last posted" sort key.
-   */
+  /** Product types with per-member counts in GET /members (`include=counts`); first entry is the "last posted" sort key. */
   memberCountProductTypes: ['attachment'] as const,
 
-  /**
-   * Product types this app does not offer. Their routes answer 404 to every client. The API docs mark them off
-   */
+  /** Disabled product types whose routes return 404. */
   switchedOffProductTypes: [] as readonly (typeof hierarchy.productTypes)[number][],
 
-  /** Product types numbered per home channel, with the letter their short links carry: a file is `/{code}/a7`. */
+  /** Product types numbered per home channel, mapped to their short-link letter (e.g. `/{code}/a7`). */
   numberedProducts: { attachment: 'a' },
 
-  /** Maps entity types to their ID column names, derived from the hierarchy (`${type}Id`). */
   entityIdColumnKeys: hierarchy.idColumnKeys,
 
   entityActions: ['create', 'read', 'update', 'delete'] as const,
 
-  /**
-   * Not entities, but activities are logged for them. Tenant- or system-owned rows only: rows a user owns
-   * (sessions, identities, passkeys, emails) are self-audited account page and notifications.
-   */
+  /** Non-entity tenant- or system-owned resources recorded in the activity log. */
   resourceTypes: ['submission', 'membership', 'invitation', 'tenant', 'system_role', 'service_account', 'api_key', 'oauth_client'] as const,
 
-  /**
-   * Product embeddings: declares which product entities are embedded as ID arrays inside
-   * other product entities. Apps extend when adding new embedding relationships.
-   * `lifecycle: 'owned'` additionally lets the nightly retention job delete embedded rows that
-   * no existing host references; the default 'shared' only strips references to dead rows.
-   */
+  /** Embedded product ID arrays declared on host products; `lifecycle: 'owned'` lets retention delete unreferenced rows. */
   productEmbeddings: [] as readonly ProductEmbedding<(typeof hierarchy.productTypes)[number]>[],
 
-  /**
-   * User menu structure of channel entities, each with an optional channel type below it.
-   * If nestedType is set, the table must include `${entity}Id` foreign key.
-   */
+  /** Channel hierarchy shown in the user menu; when `nestedType` is set, its table requires a `${entity}Id` foreign key. */
   menuStructure: [{ entityType: 'organization', nestedType: null } as const],
 
-  /** Nav bar, how the menu groups channels and where page tabs show: `NavigationConfig`. */
   navigation: { navBar: true, menu: 'all', pageTabs: {} } satisfies NavigationConfig<(typeof hierarchy.channelTypes)[number]> as NavigationConfig<
     (typeof hierarchy.channelTypes)[number]
   >,
 
-  /**
-   * The placements each slot shows, by id: `order` puts tabs on a channel's bar or sections on a
-   * settings or profile page first, and `hidden` leaves them off. A channel link opens on the first
-   * tab of its bar that needs no grant. The template arranges none.
-   */
+  /** Per-slot placement order and hidden IDs; channel links open the first tab requiring no grant. */
   arrangements: {} as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
 
   defaultRestrictions: {
@@ -97,25 +66,17 @@ export const config = {
       bundle: 50,
       serviceAccount: 20,
       apiKey: 100,
-      // Fewer than the four member imports the jobs service runs at once: one tenant's platforms never hold them all.
+      // Below the 4 concurrent member imports in the jobs service to prevent one tenant saturating all slots.
       ltiConnection: 3,
     },
     rateLimits: { apiPointsPerHour: 1000, invitationEmailsPerDay: 250 },
     allowUnregisteredClients: false,
   },
 
-  /**
-   * Tenants one user may create through onboarding (`selfCreateTenant`); a tenant reused while it holds no organization
-   * counts once, and system admins have no cap. `0` turns self-service creation off.
-   */
+  /** Max tenants per user via `selfCreateTenant` (`0` disables self-service; system admins are uncapped). */
   selfServiceTenantsPerUser: 10,
 
-  /**
-   * What each tenant kind takes part in. A `live` tenant serves customers; the seeds insert this kind too. A `test` tenant
-   * (e2e and pentest runs, staff trying a flow) stays out of the public counts and behind a kind filter in the admin
-   * lists. A `demo` tenant is a visitor's throwaway, which also invites no one, starts with its own restrictions and goes
-   * after `retention.demoTenantDays`.
-   */
+  /** Visibility, counting, and restriction rules per tenant kind (`live`, `test`, `demo`). */
   tenantKinds: {
     live: { listed: true, counted: true, invitations: true, shareLinks: true, operatorEmails: true },
     test: { listed: false, counted: false, invitations: true, shareLinks: true, operatorEmails: false },
@@ -129,13 +90,10 @@ export const config = {
     },
   },
 
-  /** A visitor's demo, taken through `createDemo` while `has.demos` is on. */
+  /** Daily demo cap for `createDemo` while `has.demos` is enabled. */
   demo: { perDay: 500 },
 
-  /**
-   * How long data lives, in days: the nightly `retention` job and the hourly `tenants-removal` job apply it, infra applies `backupDays`, the privacy page states it.
-   * A raised period changes the privacy page at the next deploy, and the policy promises two weeks' notice of a material change: announce it first.
-   */
+  /** Retention periods in days (applied by retention jobs, infra backups, and shown on the privacy page). */
   retention: {
     activityDays: 90,
     deletedDays: 120,
@@ -170,56 +128,30 @@ export const config = {
 
   // Origin & services
 
-  /**
-   * The app's one origin. Every service is a path under it (its `path` in `services`): the builder derives `frontendUrl`,
-   * `apiUrl`, `yjsUrl`, `mcpUrl` and `oauthUrl`, and `services.<slug>.publicUrl`, from it. Same-origin keeps cookies
-   * first-party (`__Host-`, SameSite=Strict), needs no CORS and collapses the CSP to 'self'. A mode file sets its own.
-   */
+  /** Single public origin; service URLs derive from this origin and their paths in `services`. */
   origin: 'https://www.cellajs.com',
 
-  /**
-   * This app's number on a developer's machine, 0 to 9. Stacks of different apps run side by side.
-   * It adds its number to the frontend port and its origin, and ten times its number to every other service port and
-   * to the local database ports (`shared/src/local-database.ts`). With two stacks on one number, whichever API binds
-   * :4000 first answers every app's `/api` proxy.
-   */
+  /** Local stack slot (0-9): offsets frontend port by N and other service/DB ports by 10*N. */
   devAppIndex: 0,
 
-  /**
-   * The services this app runs, each with the port it listens on, as app number 0 has them: the Vite proxy targets in
-   * development, the deploy's container ports, and the folded services' ports under `singleVM`. A mode file flips a
-   * flag, e.g. mcp on in staging only. `frontend` is the Vite fallback
-   * for when the origin carries no port (tunnel mode); otherwise the origin's port wins.
-   * A `path` is where the origin serves the service, the same in every mode: no mode file sets one.
-   * An entry the template does not run is the app's own service, with its secrets (`AppBackendServiceConfig`).
-   */
+  /** Services and base ports (at `devAppIndex: 0`); `path` is fixed across all modes. */
   services: {
     frontend: { enabled: true, port: 3000 },
-    // `internalPort`: the API's internal listener, which CDC and the Yjs relay dial. Keep 4005 free of every service:
-    // app number 4 shifts it to 4045, a port fetch refuses.
+    // `internalPort` is dialed by CDC and Yjs; keep 4005 unused because devAppIndex 4 shifts it to fetch-rejected 4045.
     backend: { enabled: true, port: 4000, internalPort: 4009, path: '/api' },
-    // The port is its health endpoint.
     cdc: { enabled: true, port: 4001 },
     yjs: { enabled: true, port: 4002, path: '/yjs' },
     mcp: { enabled: false, port: 4003, path: '/mcp' },
-    /** The OAuth authorization server (issuer). Same origin under `/oauth`, so the session cookie reaches its consent screen. */
+    // Mounted under `/oauth` on the same origin to share the session cookie with its consent screen.
     oauth: { enabled: false, port: 4004, path: '/oauth' },
-    // The job store's supervisor (cron and queue supervision); off means no sweeps or queues run anywhere.
+    // Cron and queue supervisor; disabling turns off all background sweeps and queues.
     jobs: { enabled: true, port: 4006 },
   },
 
-  // Cost escape hatch: when true the API (SERVICE=api) also folds every enabled
-  // service into its process: one VM for previews/small apps. Default false keeps the
-  // split (one service per process). HTTP keeps its LB overlap on a deploy; the
-  // folded CDC and jobs wait for the old VM's slot and scheduler. Live updates
-  // pause until it is reaped.
+  // Folds all enabled services into the API process for single-VM deployments (CDC and jobs wait for the old VM to exit).
   singleVM: false,
 
-  /**
-   * The proxies in front of the API that each append their peer's address to `X-Forwarded-For`. The client's address is
-   * the entry this many places from the right, and at 0 the socket's peer. A header with fewer entries gives none, which
-   * no system admin allowlist matches.
-   */
+  /** Trusted proxy count in front of the API for reading client IP from `X-Forwarded-For` (`0` uses socket peer). */
   trustedProxyHops: 0,
 
   aboutUrl: '/about',
@@ -255,31 +187,19 @@ export const config = {
   shareTarget: undefined as ShareTargetConfig | undefined,
   matrix: undefined as MatrixConfig | undefined,
 
-  // apiVersion versions the API envelope; cookieVersion invalidates all sessions.
-  // clientCacheVersion, a number that only rises, busts incompatible cached rows while preserving queued mutations.
-  // Bump the relevant version with its change; CI fails a breaking OpenAPI change without a higher clientCacheVersion.
+  // `apiVersion` versions the envelope; `cookieVersion` invalidates sessions; `clientCacheVersion` busts cached rows while preserving queued mutations.
 
   apiVersion: 'v1',
-  // Session cookies use the host-locked __Host- prefix; changing this version invalidates them.
   cookieVersion: 'v3',
   clientCacheVersion: 83,
 
   // Authentication
 
-  // Typed as a list: a mode may name a method the default leaves off, as development names `lti`.
+  // Widened to `readonly BaseAuthMethods[]` for mode overrides (e.g. adding `lti` in development).
   enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] satisfies readonly BaseAuthMethods[] as readonly BaseAuthMethods[],
-  /**
-   * The origins of the LTI platforms whose pages may frame the app's embedded pages (under `/embed/`), per mode while
-   * `enabledAuthMethods` names `lti`: the frontend's CSP for those documents lists them in `frame-ancestors`. Empty
-   * lets no page frame them.
-   */
+  /** LTI platform origins allowed in `frame-ancestors` for `/embed/` pages when `lti` is enabled. */
   ltiFrameAncestors: [] as string[],
-  /**
-   * Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the
-   * identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` /
-   * `SSO_<KEY>_CLIENT_SECRET`); a federation is active when those are set. Every mode but production signs in through
-   * its `sandbox`. A tenant's connection names one entry and the institution behind it.
-   */
+  /** Identity federations for `sso`; active when `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET` are set. */
   federations: {
     surfconext: {
       name: 'SURFconext',
@@ -308,23 +228,14 @@ export const config = {
     'lti-handoff',
   ] as const,
 
-  /**
-   * Maximum concurrent sessions per user. On sign-in, the oldest sessions beyond the cap are
-   * revoked with the reason `session_cap`. Keep comfortably above a realistic device count. This is
-   * bloat/abuse protection (bursts of sign-ins with stolen passwords, unbounded session accumulation), not a UX
-   * feature. Regular and `mfa` sessions count together.
-   */
+  /** Max concurrent regular and MFA sessions per user; oldest sessions beyond the cap are revoked (`session_cap`). */
   maxSessionsPerUser: 10,
-  /**
-   * Maximum embedded sessions per user, counted apart from the others: each open of an LTI tab is a launch and a
-   * session, and the oldest beyond the cap end.
-   */
+  /** Max concurrent embedded LTI sessions per user, counted separately from regular sessions. */
   maxEmbeddedSessionsPerUser: 50,
-  /** Known devices kept per user; the nightly retention job removes the least recently seen beyond it. */
+  /** Max known devices retained per user before the nightly retention job prunes the oldest. */
   maxDevicesPerUser: 50,
 
-  // A code verifies one step either side of now (RFC 6238 §5.2): each step more is one more code a guess can hit.
-  // Google Authenticator reads neither the period nor the digits of the key URI, so other values lock its users out.
+  // RFC 6238 §5.2: +/-1 step tolerance; keep 30s and 6 digits for Google Authenticator compatibility.
   totp: { intervalInSeconds: 30, gracePeriodInSeconds: 30, digits: 6 },
 
   // API configuration
@@ -351,10 +262,7 @@ export const config = {
 
   uploadTemplateIds: ['thumbnail', 'banner', 'attachment', 'newsletter'] as const,
 
-  /**
-   * Origin of the media asset CDN, which serves re-hosted images as immutable content-hash objects. A media block may
-   * reference an asset by URL there. Empty: the public bucket's `s3.publicCDNUrl`, where link cards store their copies.
-   */
+  /** Media asset CDN origin; defaults to `s3.publicCDNUrl` when empty. */
   mediaAssetOrigin: '',
 
   uploads: {
@@ -413,7 +321,7 @@ export const config = {
   defaultLanguageCode: 'en' as const,
   languageCodes: ['en'] as const,
   commonRegionCodes: ['FR', 'DE', 'NL', 'UA', 'US', 'GB'],
-  /** How a date reads in tables and tiles: 'day' as "Today" or "Sep 23" with the time on hover, 'minute' with the time shown. */
+  /** Date precision in tables and tiles: `'day'` shows time on hover, `'minute'` shows time inline. */
   listDatePrecision: 'day' as const,
 
   // Company details

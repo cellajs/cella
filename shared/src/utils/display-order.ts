@@ -30,8 +30,8 @@ export const getEdgeOrder = (existingOrders: number[], edge: 'top' | 'bottom', a
 };
 
 /**
- * Order of a membership after a hide or show whose request names no order, next to the active/hidden line it crossed.
- * The opposite move undoes it. The server writes it and the client predicts it: a moved menu row moves once.
+ * Order for a hide/show membership toggle with no explicit order, placed beside the active/hidden boundary.
+ * Server writes and client predicts this value identically for a single menu move.
  */
 export const getHideMoveOrder = (
   memberships: { channelType: string; hidden: boolean; displayOrder: number }[],
@@ -84,7 +84,7 @@ export const getRelativeOrder = (items: OrderedItem[], targetOrder: number, sour
   const neighbor = sorted[goesBefore ? targetIdx - 1 : targetIdx + 1]?.displayOrder;
   const [prev, next] = goesBefore ? [neighbor, targetOrder] : [targetOrder, neighbor];
 
-  // Dropped on the edge facing it: the place is unchanged, so a new order would only churn a write
+  // Dropped on its facing edge: position is unchanged, skipping a redundant write.
   const staysInPlace = sourceOrder !== undefined && (prev === undefined || prev < sourceOrder) && (next === undefined || sourceOrder < next);
   if (staysInPlace) return sourceOrder;
 

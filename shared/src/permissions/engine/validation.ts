@@ -4,8 +4,8 @@ import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 import type { Binding, RowToCheck } from './types.ts';
 
 /**
- * Refuses a blank id or an entity type unknown to `entityHierarchy`, the engine's own hierarchy, which may be a fixture's.
- * @throws Error naming `Row[index]`
+ * Rejects a blank id or an entity type unknown to `entityHierarchy`.
+ * @throws Error identifying `Row[index]`
  */
 export const validateRowToCheck = (row: RowToCheck, index: number | undefined, entityHierarchy: Pick<EntityHierarchy, 'getKind'>): void => {
   const prefix = index !== undefined ? `Row[${index}]` : 'Row';
@@ -24,8 +24,8 @@ export const validateRowToCheck = (row: RowToCheck, index: number | undefined, e
 };
 
 /**
- * Refuses a binding the engine cannot index.
- * @throws Error naming `Binding[index]`
+ * Rejects a binding the engine cannot index.
+ * @throws Error identifying `Binding[index]`
  */
 export const validateBinding = (binding: Binding, index: number): void => {
   if (!binding.channelType) {

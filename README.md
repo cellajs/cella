@@ -73,19 +73,19 @@ As a reviewer you fill in the review status: `unreviewed`, `partly` or `reviewed
 
 <!-- review-count -->
 <details>
-<summary>Reviewed so far: 414 files fully and 0 partly out of about 3,360 (12%), 259 changed since review</summary>
+<summary>Reviewed so far: 401 files fully and 0 partly out of about 3,360 (12%), 272 changed since review</summary>
 
 | Package | Files | Reviewed | Partly | Share | Changed since |
 | :-- | --: | --: | --: | --: | --: |
-| frontend | 1,500 | 211 | 0 | 14% | 135 |
+| frontend | 1,500 | 200 | 0 | 13% | 146 |
 | backend | 1,250 | 56 | 0 | 4% | 44 |
 | cella | 250 | 119 | 0 | 47% | 32 |
-| shared | 210 | 11 | 0 | 5% | 22 |
+| shared | 210 | 9 | 0 | 4% | 24 |
 | cdc | 68 | 1 | 0 | 1% | 2 |
 | yjs | 52 | 1 | 0 | 2% | 9 |
 | (root) | 16 | 7 | 0 | 44% | 7 |
 | sdk | 16 | 8 | 0 | 50% | 8 |
-| **total** | **3,360** | **414** | **0** | **12%** | **259** |
+| **total** | **3,360** | **401** | **0** | **12%** | **272** |
 
 </details>
 <!-- /review-count -->

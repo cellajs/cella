@@ -21,8 +21,8 @@ export const redactFailedQuery = (text: string): string =>
   text.includes(failedQueryPrefix) ? text.replace(failedQueryPattern, redactedFailedQuery) : text;
 
 /**
- * The database's reason from the cause Drizzle wraps: a failed query's message without its SQL or values.
- * A connection refused at every address of a host name has an empty message, and its code tells the reason.
+ * Extracts the database error reason from Drizzle's wrapped cause without SQL or bound values.
+ * Falls back to `cause.code` when `message` is empty (e.g. multi-address connection failure).
  */
 export const failedQueryReason = (cause: unknown): string => {
   if (!isRecord(cause)) return redactedFailedQuery;
@@ -31,8 +31,8 @@ export const failedQueryReason = (cause: unknown): string => {
 };
 
 /**
- * `stack` with `replacement` wherever it quotes `message`: a stack opens with its error's message.
- * @param message - The error's message; an empty one leaves the stack as it is.
+ * Replaces `message` occurrences in `stack` with `replacement`.
+ * @param message - Error message; an empty string returns `stack` unchanged.
  */
 export const replaceInStack = (stack: string, message: string, replacement: string): string =>
   message ? stack.split(message).join(replacement) : stack;

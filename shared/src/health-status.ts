@@ -6,7 +6,7 @@ const healthStatusSchema = z.enum(['healthy', 'degraded', 'unhealthy']);
 
 export type HealthStatus = z.infer<typeof healthStatusSchema>;
 
-/** One service or dependency a health answer grades: a measurement is a metric, never part of it. */
+/** One service or dependency graded by a health response; measurements belong in metrics. */
 const healthComponentSchema = z.object({
   status: healthStatusSchema,
   /** Short machine-readable reason when degraded or unhealthy; several are joined by commas. */
@@ -15,7 +15,7 @@ const healthComponentSchema = z.object({
 
 export type HealthComponent = z.infer<typeof healthComponentSchema>;
 
-/** What `/health?depth=full` answers on every service; `status` is its worst component's. */
+/** Response body of `/health?depth=full` on every service; `status` is its worst component's. */
 export const healthResponseSchema = z.object({
   status: healthStatusSchema,
   /** Seconds since the process started. */

@@ -108,7 +108,7 @@ export const safePath = (path: string): string =>
     .map(safeFileName)
     .join('/') || 'file';
 
-/** Whether `safePath` leaves `path` unchanged: a writer refuses any other path and never rewrites it. */
+/** Whether `safePath` returns `path` unchanged; writers reject any other path and never rewrite it. */
 export const isSafeBundlePath = (path: string): boolean => path.length > 0 && safePath(path) === path;
 
 /** The key two paths collide on when unpacked: NFC and lowercase, as a case-insensitive file system compares them. */

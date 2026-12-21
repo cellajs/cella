@@ -7,8 +7,8 @@ import { productLinkLetter } from './numbered-products.ts';
 const frontendOrigin = new URL(appConfig.frontendUrl).origin;
 
 /**
- * A row's short link: its link code alone finds the row, and the `/{letter}{number}` tail only names it for a reader.
- * @param number - The row's number in its home channel; 0 or absent where it has none.
+ * Row short link: the link code alone resolves the row; the optional `/{letter}{number}` tail is a human-readable label.
+ * @param number - Row number in its home channel; 0 or absent when unnumbered.
  */
 export const productShortLink = (code: string, entityType: ProductEntityType, number = 0): string => {
   const letter = productLinkLetter(entityType);

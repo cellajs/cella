@@ -13,7 +13,7 @@ export interface BundleVolume {
 
 export type VolumeRefusal = 'too_many_volumes' | 'too_many_text_entries' | 'text_too_large' | 'file_too_large' | 'invalid_size' | 'duplicate_path';
 
-/** The volumes, or why the bundle cannot be packed; `path` names the entry the refusal is about, if any. */
+/** Planned volumes or rejection reason; `path` identifies the rejected entry, if any. */
 export type VolumePlan = { volumes: BundleVolume[] } | { refusal: VolumeRefusal; path?: string };
 
 interface Sized {
@@ -49,7 +49,7 @@ const tallyOf = (items: readonly Sized[], start: Tally = { files: 0, texts: 0, t
 /** Splits entries into volumes: root text and `firstVolume` in volume 1, each top-level folder whole where it fits. */
 export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimits, firstVolume: readonly BundleTextEntry[]): VolumePlan {
   const pinned = new Set<BundleEntry>(firstVolume);
-  // In path order first: the same entries give the same plan, and the same refusal, in any order
+  // Sort by path first for deterministic planning and rejection order.
   const sized = [...entries, ...firstVolume]
     .map((entry): Sized => ({ entry, bytes: isFileEntry(entry) ? (entry.bytes ?? 0) : utf8Length(entry.text) }))
     .sort((a, b) => byPath(a.entry, b.entry));

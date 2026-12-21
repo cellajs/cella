@@ -5,7 +5,7 @@ import process from 'node:process';
 import v8 from 'node:v8';
 import type { Meter } from '@opentelemetry/api';
 
-/** Registers the process gauges the runtime instrumentation leaves out. */
+/** Registers process gauges omitted by the runtime instrumentation. */
 export function registerProcessMetrics(meter: Meter): void {
   const memoryUsage = meter.createObservableGauge('process.memory.usage', { description: 'Resident memory of the process.', unit: 'By' });
   const memoryLimit = meter.createObservableGauge('process.memory.limit', {

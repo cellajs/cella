@@ -4,7 +4,7 @@ import { appConfig } from '../config-builder/app-config.ts';
 import { isUuid } from '../utils/entity-id.ts';
 import { isOriginIn } from '../utils/url-origin.ts';
 
-/** What a media block's `url` may name; any other value, external URLs included, is `invalid` and renders nothing. */
+/** Allowed forms for a media block's `url`; any other value (including external URLs) is `invalid` and renders nothing. */
 export type MediaRef = { kind: 'attachment'; id: string } | { kind: 'orgKey'; key: string } | { kind: 'asset'; url: string } | { kind: 'invalid' };
 
 /** The document a reference sits in. */

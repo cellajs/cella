@@ -10,14 +10,14 @@ import { releaseHeader } from '../release-header.ts';
 type HealthComponents = Record<string, HealthComponent>;
 
 interface HealthAppOptions {
-  /** Release identifier, sent as `X-App-Version` and in the full answer. */
+  /** Release identifier, sent as `X-App-Version` and in the full response. */
   version: string;
   components: () => Promise<HealthComponents> | HealthComponents;
 }
 
 /**
- * The load balancer and `wait-for-version` depend on the 204, the `?depth=full` JSON and the `X-App-Version` header.
- * Anyone may ask for the full answer: one unhealthy component makes it a 503, which still carries every component.
+ * Health check app serving 204, `?depth=full` JSON, and `X-App-Version` (used by load balancer and `wait-for-version`).
+ * Full responses are public and return 503 with all components if any component is unhealthy.
  */
 export const createHealthApp = ({ version, components }: HealthAppOptions): Hono => {
   const app = new Hono();

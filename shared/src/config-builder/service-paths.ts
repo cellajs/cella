@@ -10,10 +10,7 @@ type PathsOf<S> = { [K in keyof S as S[K] extends { path: string } ? K : never]:
 
 const templateServiceNames: readonly string[] = templateServices;
 
-/**
- * The app's own services, by the `SERVICE` value that runs each: the default config's `services` entries the template
- * does not run. A leaf beside the default config: the secrets table reads it before any env is parsed.
- */
+/** App-owned services keyed by `SERVICE`; kept beside `config.default.ts` for reading by the secrets table before env parsing. */
 // Cast: `Object.fromEntries` types the keys of this map as string.
 export const appBackendServices = Object.fromEntries(
   Object.entries(config.services).filter(([name]) => !templateServiceNames.includes(name)),
@@ -29,5 +26,5 @@ export const appBackendServicePaths = pathsOf(appBackendServices);
 /** Each service's `path` under the app origin: one origin keeps cookies first-party and the CSP at 'self'. */
 export const servicePaths = pathsOf(config.services);
 
-/** The auth module's mount under the API, where sign-in flows and federation callbacks land. */
+/** Auth module mount path under the API for sign-in flows and federation callbacks. */
 export const authPath = `${servicePaths.backend}/auth` as const;
