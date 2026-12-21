@@ -1,40 +1,73 @@
 // review:unreviewed
 
-import { getTableName } from 'drizzle-orm';
+import { getTableName, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { appRlsTables, appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
+import type { DbOrTx } from '#/db/db';
+import { appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
 
-/** Classifies tables for ownership, RLS and privileges; the policies live in the Drizzle schema files (`pgPolicy()`). */
-export function classifyRlsTables(): {
+/** Tables in public that carry a tenant_id; a partition goes with its parent. */
+async function findTenantTables(db: DbOrTx): Promise<string[]> {
+  const rows = await db.execute<{ name: string }>(
+    sql`SELECT c.relname::text AS name FROM pg_class c
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
+    'objects',
+  );
+  return rows.map(({ name }) => name);
+}
+
+/**
+ * Classifies the database's tables for ownership, RLS and privileges; the policies live in the Drizzle schema files
+ * (`pgPolicy()`). A table with a tenant_id is under RLS, with its one tenant policy, unless `tenantTablesOutsideRls` lists it.
+ */
+export async function classifyRlsTables(db: DbOrTx): Promise<{
   rlsTables: string[];
   runtimePrivileges: Record<string, RuntimePrivilege[]>;
   relayPrivileges: Record<string, RuntimePrivilege[]>;
   relayLockedTables: string[];
   definerFedTables: string[];
-  tenantTablesOutsideRls: string[];
   tablesWithoutTenant: string[];
-} {
+}> {
   // Channel entity and membership tables use application-layer guards for access control.
   const channelTableNames = appConfig.channelEntityTypes.map((entityType) => getTableName(entityTables[entityType]));
   const membershipTableNames = [getTableName(membershipsTable), getTableName(invitationsTable)];
-
-  // Product entity tables, the Yjs session and update-log tables, and the app's tenant tables use RLS.
   const productTableNames = Object.values(productTables).map((table) => getTableName(table()));
-  const rlsTables = [...productTableNames, getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...appRlsTables];
 
   // Owned by `admin_role` and written only by its definer triggers: a request writes no row of its own.
   const definerFedTables = ['deleted_storage'];
+
+  // Tables with a tenant_id and no tenant policy, each with its reason.
+  const tenantTablesOutsideRls: Record<string, string> = {
+    ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
+    [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
+    [getTableName(invitationsTable)]: "a user's inbox reads their invitations across tenants",
+    notifications: "a user's inbox reads their notifications across tenants",
+    lti_contexts: 'goes with its channel, which has no tenant policy',
+    lti_resource_links: 'goes with its channel, which has no tenant policy',
+    tokens: 'read before a tenant is known: redeeming a handoff token finds the tenant it acts for',
+    identities: "read before a tenant is known: an LTI launch finds its account through the identity of the platform's tenant",
+    connections: 'read before a tenant is known: an SSO or LTI endpoint finds the tenant through its connection',
+    service_accounts: 'read before a tenant is known: a machine guard finds the tenant through the account',
+    api_keys: 'read before a tenant is known: the API key guard finds the tenant through the key',
+    oauth_clients: 'read before a tenant is known: an OAuth endpoint finds the tenant through its client',
+    activities: 'written only by CDC, never by a request',
+    ...Object.fromEntries(definerFedTables.map((t) => [t, 'written only by a definer trigger, never by a request'])),
+    ...appTenantTablesOutsideRls,
+  };
+  // An app's allowlist moves no product entity or Yjs table out of RLS.
+  const tenantTablesUnderRls = (await findTenantTables(db)).filter((table) => !Object.hasOwn(tenantTablesOutsideRls, table));
+  const rlsTables = [...new Set([...productTableNames, getTableName(yjsDocumentsTable), getTableName(yjsUpdatesTable), ...tenantTablesUnderRls])];
 
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
   // A table no entry names gets no privilege, and an entry of the app's map overrides the one here.
   const runtimePrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...rlsTables, ...channelTableNames, ...membershipTableNames].map((t) => [t, crud])),
-    // A tenant and its organization are deleted only by `remove_due_tenant`, which runs as their owner.
+    // A tenant and its organization are deleted only by `remove_due_tenant`, which the owner calls.
     [getTableName(entityTables.organization)]: ['SELECT', 'INSERT', 'UPDATE'],
     tenants: ['SELECT', 'INSERT', 'UPDATE'],
     actors: crud,
@@ -91,25 +124,6 @@ export function classifyRlsTables(): {
   // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
   const relayLockedTables = productTableNames;
 
-  // Tables with a tenant_id and no tenant policy; the release verify refuses any other.
-  const tenantTablesOutsideRls: Record<string, string> = {
-    ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
-    [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
-    [getTableName(invitationsTable)]: "a user's inbox reads their invitations across tenants",
-    notifications: "a user's inbox reads their notifications across tenants",
-    lti_contexts: 'goes with its channel, which has no tenant policy',
-    lti_resource_links: 'goes with its channel, which has no tenant policy',
-    tokens: 'read before a tenant is known: redeeming a handoff token finds the tenant it acts for',
-    identities: "read before a tenant is known: an LTI launch finds its account through the identity of the platform's tenant",
-    connections: 'read before a tenant is known: an SSO or LTI endpoint finds the tenant through its connection',
-    service_accounts: 'read before a tenant is known: a machine guard finds the tenant through the account',
-    api_keys: 'read before a tenant is known: the API key guard finds the tenant through the key',
-    oauth_clients: 'read before a tenant is known: an OAuth endpoint finds the tenant through its client',
-    activities: 'written only by CDC, never by a request',
-    ...Object.fromEntries(definerFedTables.map((t) => [t, 'written only by a definer trigger, never by a request'])),
-    ...appTenantTablesOutsideRls,
-  };
-
   // Tables without a tenant_id that name an organization or key to a tenant table; the release verify refuses any other.
   // A table that holds a tenant's rows carries a tenant_id.
   const tablesWithoutTenant: Record<string, string> = {
@@ -125,7 +139,6 @@ export function classifyRlsTables(): {
     relayPrivileges,
     relayLockedTables,
     definerFedTables,
-    tenantTablesOutsideRls: Object.keys(tenantTablesOutsideRls),
     tablesWithoutTenant: Object.keys(tablesWithoutTenant),
   };
 }
@@ -139,8 +152,6 @@ export function classifyRlsTables(): {
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
-  // Removes a tenant only when it is due, read again under the row lock; `runtime_role` holds no DELETE on tenants.
-  { name: 'remove_due_tenant', definer: true },
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
   // The function answers tenant, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
@@ -148,10 +159,13 @@ export const runtimeFunctions = [
   { name: 'find_linked_row', definer: true },
 ];
 
+/** A table name as a quoted identifier: the catalog supplies the names of RLS tables. */
+export const quotedTable = (table: string) => `"${table.replaceAll('"', '""')}"`;
+
 const grantStatements = (privilegesByTable: Record<string, RuntimePrivilege[]>, login: string): string =>
   Object.entries(privilegesByTable)
     .filter(([, privileges]) => privileges.length > 0)
-    .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${table} TO ${login};`)
+    .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${quotedTable(table)} TO ${login};`)
     .join('\n');
 
 /**
@@ -160,8 +174,8 @@ const grantStatements = (privilegesByTable: Record<string, RuntimePrivilege[]>, 
  * A privilege given outside the migrations ends at the next release, and a `search_path` a restore dropped comes back.
  * It alters no login but the owner's own: a provider's user is the provider's to alter.
  */
-export function runtimePrivilegesSql(): string {
-  const { runtimePrivileges, relayPrivileges, relayLockedTables } = classifyRlsTables();
+export async function runtimePrivilegesSql(db: DbOrTx): Promise<string> {
+  const { runtimePrivileges, relayPrivileges, relayLockedTables } = await classifyRlsTables(db);
   return `DO $$
 DECLARE
   schema_name name;

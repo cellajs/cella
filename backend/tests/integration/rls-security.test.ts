@@ -927,12 +927,16 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
+  // Only the hourly job removes a tenant, as the owner: injected SQL in a request empties no tenant.
   describe('Tenant removal', () => {
-    it('must not remove a tenant that is not due through remove_due_tenant', async () => {
-      const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${tenantAId}) AS removed`));
+    it('must not let runtime_role remove a tenant or its organization', async () => {
+      const statements = [
+        sql`SELECT remove_due_tenant(${tenantAId})`,
+        sql`DELETE FROM organizations WHERE id = ${organizationAId}`,
+        sql`DELETE FROM tenants WHERE id = ${tenantAId}`,
+      ];
+      for (const statement of statements) await expect(unwrapDrizzle(runtimeDb.execute(statement))).rejects.toThrow(/permission denied/);
 
-      expect(rows[0]?.removed).toBe(false);
       expect(getRows(await maintenanceDb.execute(sql`SELECT id FROM organizations WHERE id = ${organizationAId}`))).toHaveLength(1);
     });
   });
