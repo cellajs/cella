@@ -4,7 +4,7 @@ import { auditContrast, defineA11yBase, type Page, type Session, settle } from '
 import { createClient, createConfig } from '../sdk/gen/client/index.ts';
 import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/gen/index.ts';
 
-/** An SDK client for the signed-in user that checks responses against the spec; an error names its request. */
+/** SDK client for the signed-in user that validates responses against the spec and includes request details on error. */
 export const apiClient = ({ apiUrl, header }: Session) => {
   const client = createClient(createConfig({ baseUrl: apiUrl, headers: { cookie: header }, throwOnError: true }));
   client.interceptors.error.use((error, response, _request, options) =>
@@ -13,7 +13,7 @@ export const apiClient = ({ apiUrl, header }: Session) => {
   return client;
 };
 
-/** Presses a nav button by its English name; a dispatched click leaves no hover state or tooltip for a screenshot. */
+/** Presses a nav button by label; dispatching a click avoids hover states and tooltips in screenshots. */
 const pressNavItem = async (page: Page, name: string) => {
   const navs = page.locator('#sidebar-nav, #bottom-bar-nav, #floating-nav');
   // A substring: a count badge or the account's avatar adds to the label

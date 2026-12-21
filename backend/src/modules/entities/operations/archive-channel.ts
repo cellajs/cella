@@ -19,13 +19,10 @@ import { TimeSpan } from '#/utils/time-span';
 
 type ChannelRows = CapturedModel<ChannelEntityType>[];
 
-/**
- * Writes `archived` and its `expiresAt` on rows of one channel type and dispatches their `<type>.updated`.
- * @returns The ids it wrote: a row deleted since it was read is absent.
- */
+// Updates `archived` and `expiresAt` for one channel type and dispatches `<type>.updated`; returns updated ids.
 const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, rows: ChannelRows, archived: boolean) => {
   const table = channelTables[channelType]();
-  // An archive starts the period after which the nightly `retention` job removes the channel; an unarchive ends it.
+  // Archiving schedules removal via nightly retention; unarchiving clears the expiry.
   const expiresAt = archived ? isoDateIn(new TimeSpan(appConfig.retention.archivedChannelDays, 'd')) : null;
   const written: ChannelRows = await txCtx.var.db
     .update(table)
@@ -45,10 +42,9 @@ const writeArchived = async (txCtx: OrgContext, channelType: ChannelEntityType, 
 };
 
 /**
- * Archives or unarchives a channel and, with `includeDescendants`, the channels inside it the caller may update.
- * A descendant the caller reads but may not update is in `refusedIds`; an unreadable descendant is never named.
- * The writes and their `<type>.updated` handlers commit together.
- * @throws The refusals of `getValidChannel` for `update`, which skips the archive check here alone.
+ * Archives or unarchives a channel and optionally its updatable descendants (`includeDescendants`).
+ * Readable descendants without update permission are returned in `refusedIds`; unreadable ones are omitted.
+ * @throws AppError from `getValidChannel` for `update` (ignoring archive state).
  */
 export async function archiveChannelOp(
   ctx: OrgContext,
@@ -92,7 +88,7 @@ export async function archiveChannelOp(
     { includeDeleted: true },
   );
 
-  // CDC delivers each changed row to its readers as the counted `channel.updated`.
+  // CDC delivers each changed row as the durable `channel.updated` signal.
   if (changedIds.length) invalidateCache.org(tenantId, organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, refusedIds });
 

@@ -10,10 +10,7 @@ import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-document
 import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
-/**
- * Records each description written outside the relay into its document.
- * The relay's write records nothing for its window's row; any other row written inside the window is an outside write.
- */
+/** Records non-relay description writes to the Yjs log, skipping only the row belonging to the active materialize window. */
 const recordOnUpdate =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.updated`> =>
   async (ctx, { after = [], changedFields = [] }) => {
@@ -36,10 +33,9 @@ defineBackendModule({
   name: 'yjs',
   maintainer: 'cella',
   packages: ['backend'],
-  description: `Endpoints for Yjs collaborative editing support: a short-lived token per entity for the Yjs relay,
-    and pull and push routes that carry a document's updates through the API while the relay is out of reach. The
-    relay's materialize route, which writes the merged collaborative document to its entity, is served on the internal
-    listener only.`,
+  description: `Endpoints supporting Yjs collaborative editing, including short-lived relay authentication tokens and
+    fallback pull/push routes when the relay is unreachable. The materialize route that persists merged documents to
+    their entity is exposed on the internal listener only.`,
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/yjs', app: yjsHandlers }],
 });
 

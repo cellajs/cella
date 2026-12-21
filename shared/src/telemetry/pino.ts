@@ -21,7 +21,7 @@ interface CreateLoggerOptions {
   redactPaths: readonly string[];
   /** pino-pretty options over the console defaults; unused where the console writes JSON. */
   transportOptions?: Record<string, unknown>;
-  /** Names the exported logs; outside tests they ship to its sink beside the console. */
+  /** Identifies the service for exported logs; outside tests they ship to its sink beside the console. */
   service?: ServiceTelemetry;
   /** Writes every line here and builds no console or OTel target (tests). */
   destination?: pino.DestinationStream;
@@ -30,7 +30,7 @@ interface CreateLoggerOptions {
 /** Depth of nested causes that get redacted; deeper causes stay as the serializer wrote them. */
 const maxCauseDepth = 8;
 
-/** The fields of a database error that quote the row or statement: a unique violation's `detail` names the value. */
+/** Database error fields that quote row or statement data (e.g. unique violation `detail`). */
 const valueQuotingFields = ['detail', 'where', 'internalQuery'] as const;
 
 /** Removes failed queries and URL secrets, in place, from the error nodes the serializer built and their causes. */
@@ -60,13 +60,13 @@ const redactSerializedError = (error: unknown, depth = 0): void => {
 /** Pino's `errWithCause` output without failed-query values or URL secrets. */
 const serializeError = (err: unknown): unknown => {
   const serialized: unknown = pino.stdSerializers.errWithCause(err as Error);
-  // The error's `name` beside its class (`type`): the OTLP log transport names the exception the way a span does.
+  // Include `name` beside class (`type`) for consistent OTLP exception typing.
   if (err instanceof Error && serialized && typeof serialized === 'object' && !('name' in serialized)) Object.assign(serialized, { name: err.name });
   redactSerializedError(serialized);
   return serialized;
 };
 
-/** The OTLP log transport: next to this module in source, and its own entry next to the bundle in a service build. */
+/** Path to the OTLP log transport (beside this file in source, or its own entry in service builds). */
 const otelLogTransportPath = fileURLToPath(new URL(`./otel-log-transport.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url));
 
 const resolvable = (name: string) => {

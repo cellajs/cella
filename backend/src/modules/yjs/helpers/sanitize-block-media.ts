@@ -5,9 +5,9 @@ import { parseBlocks } from 'shared/documents/text-from-block';
 import { blankMediaReference, findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 
 /**
- * Blanks media references the media grammar refuses: a relay write, unlike a client write, must stay persistable.
+ * Blanks media references rejected by the media grammar so relay writes remain persistable.
  * @param ctx - the document's organization, whose upload prefix storage keys must lie under.
- * @returns The count `blankedBlocks`, never the addresses it blanked; content that is no block list becomes `[]`.
+ * @returns Count of `blankedBlocks` (never the blanked URLs); non-block content becomes `[]`.
  */
 export function sanitizeBlockMediaUrls(
   description: string,

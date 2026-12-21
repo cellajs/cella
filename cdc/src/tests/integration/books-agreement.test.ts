@@ -112,7 +112,7 @@ const tables = (await import('#/tables')) as unknown as {
 const { cdcDb } = await import('../../lib/db');
 const { stripEmbeddingReferences } = await import('../../embeddings/embedding-strip');
 const { parseMessage } = await import('../../pipeline/parse-message');
-const { compareBooks } = await import('../../pipeline/verify');
+const { compareSyncCounters } = await import('../../pipeline/verify');
 const { TransactionBuffer } = await import('../../lib/transaction-buffer');
 const { applyFlushDeltas } = await import('../../utils/apply-flush-deltas');
 const { planFlushDeltas } = await import('../../utils/plan-flush-deltas');
@@ -409,7 +409,7 @@ function workloadOn(tx: Tx, seed: number) {
   const differences = async () => {
     const stored = await tx.execute<{ channel_key: string; counts: Record<string, number> }>(sql`SELECT channel_key, counts FROM channel_counters`);
     const counted = await computeChannelCounters({ var: { db: tx } });
-    return compareBooks(new Map(stored.rows.map((row) => [row.channel_key, row.counts])), counted, new Map());
+    return compareSyncCounters(new Map(stored.rows.map((row) => [row.channel_key, row.counts])), counted, new Map());
   };
 
   return { random, steps, log, newId, insert, run, differences };

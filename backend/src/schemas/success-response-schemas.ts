@@ -5,19 +5,19 @@ import type { ProductEntityType } from 'shared';
 import { tombstoneKeys } from '#/utils/seq-range';
 
 /** A list whose count is not exact passes a `totalSize` with its own description. */
-const totalSizeSchema = z.int().min(0).describe('Results across all pages, after filters: an exact count.');
+const totalSizeSchema = z.int().min(0).describe('Exact count of matching results across all pages after applying filters.');
 
 /** A page of a list (AEP-132, AEP-158). */
 export const listPageSchema = <O, I>(schema: z.ZodType<O, I>, totalSize = totalSizeSchema) =>
   z.object({
     results: z.array(schema),
-    nextPageToken: z.string().optional().describe('Pass as `pageToken` to read the next page. Absent on the last page.'),
+    nextPageToken: z.string().optional().describe('Opaque token to pass as `pageToken` for the next page. Omitted on the last page.'),
     totalSize,
     positionLost: z
       .literal(true)
       .optional()
       .describe(
-        "Present on a page fetched by `pageToken` that did not find the previous page's last rows just before its offset, next to each other and in their order: rows left, entered or moved meanwhile, and existing rows may have moved past the page. A client that must hold every row fetches the list again. Absent on every other page.",
+        "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise.",
       ),
   });
 
@@ -26,13 +26,13 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
   const kept = new Set(tombstoneKeys(entityType));
   const tombstone = z
     .object({ ...Object.fromEntries(Object.entries(schema.shape).filter(([key]) => kept.has(key))), deletedAt: z.string() })
-    .describe('A soft-deleted row: the fields that place it, without its content.');
+    .describe('Soft-deleted row containing only positioning and identity fields with `deletedAt`, without row content.');
   const totalSize = totalSizeSchema.describe(
-    "Results across all pages, after filters. Exact, except an organization-wide read without a search on a list that has a counter, which counts from the organization's counter and can trail a write by moments. A range fetch counts its own results.",
+    'Total matching results across all pages after filters. Exact except for unfiltered organization-wide reads backed by an organization counter (which can briefly lag writes), and scoped to the returned slice for range fetches.',
   );
   const page = listPageSchema(z.union([schema, tombstone]), totalSize);
   return page.extend({
-    results: page.shape.results.describe('The rows of the page. A range fetch also returns soft-deleted rows, in the second shape.'),
+    results: page.shape.results.describe('Rows in the current page. Range fetches also include soft-deleted rows in the tombstone shape.'),
   });
 };
 
@@ -40,12 +40,12 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
 export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
   z.object({
     results: itemSchema ? z.array(itemSchema) : z.array(z.unknown()).max(0),
-    refusedIds: z.array(z.string()).describe('Ids the batch refused'),
-    refusalReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of reason code to refused ids'),
+    refusedIds: z.array(z.string()).describe('IDs rejected by the batch operation.'),
+    refusalReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of rejection reason codes to rejected IDs.'),
   });
 
 /**
- * The result of a batch operation that returns no rows: the refused ids, optionally by reason.
+ * The result of a batch operation that returns no rows, containing rejected IDs and optional rejection reasons.
  * @public
  */
 export type BatchResponseEmpty = z.infer<ReturnType<typeof batchResponseSchema<z.ZodNever>>>;

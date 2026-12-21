@@ -33,13 +33,13 @@ import { scopeGuard } from '#/middlewares/guard/scope-guard';
 import { readLimiter } from '#/middlewares/rate-limiter/limiters';
 import { type ErrorCode, sharedErrorResponses } from '#/schemas/error-response-schemas';
 
-/** On a 302 or 303 route, `appErrorHandler` redirects any refusal to this error page; a handler may set another. */
+/** Sets the default error redirect page for 302/303 routes; handlers may override it. */
 const errorPageMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   ctx.set('errorPagePath', '/auth/error');
   await next();
 };
 
-/** Runs first: the error handler reads `operationId` to check the documented statuses and to label refusals by operation. */
+/** Sets `operationId` first for error status validation and rejection tagging. */
 const operationMiddleware =
   (operationId: string): MiddlewareHandler<Env> =>
   async (ctx, next) => {
@@ -49,12 +49,12 @@ const operationMiddleware =
   };
 
 /**
- * Checks a 2xx JSON answer against its response schema; a cached range answer was checked when first served.
- * @throws AppError 500 `server_error` naming the members the schema does not declare.
+ * Checks a 2xx JSON response against its response schema; a cached range response was checked when first served.
+ * @throws AppError 500 `server_error` listing undeclared response members.
  */
 const requireDeclaredResponse = async (ctx: RequestContext, operationId: string) => {
   const { res } = ctx;
-  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Answer')) return;
+  if (res.status < 200 || res.status >= 300 || res.headers.has('X-Range-Cache')) return;
   if (!res.headers.get('Content-Type')?.startsWith('application/json')) return;
   const message = undeclaredResponseMembers(operationId, res.status, await res.clone().json());
   if (message) throw new AppError(500, 'server_error', 'error', { message });
@@ -75,8 +75,8 @@ const withScopes = (requirement: SecurityRequirement, scopes: AccessScope[]): Se
     : [requirement];
 
 /**
- * Typed with every shared error status for `ctx.json(body, status)`; the document lists only the answered ones.
- * It never reads `createRoute`'s return: a route that breaks that constraint fails at its own `.openapi()` call.
+ * Typed with all shared error statuses for `ctx.json`; the OpenAPI document only lists declared ones.
+ * Never reads `createRoute`'s return type: mismatches fail at the route's `.openapi()` call.
  */
 type XRoute<R extends Definition> = Omit<R, ExtensionPropId | 'middleware'> & {
   responses: Omit<typeof sharedErrorResponses, keyof R['responses']>;
@@ -87,7 +87,7 @@ type XRoute<R extends Definition> = Omit<R, ExtensionPropId | 'middleware'> & {
 type GuardChainEnv<G extends readonly XMiddlewareHandler[]> = GuardEnv<ProvidedBy<G[number]>>;
 type ProvidedBy<H> = H extends { __provides?: infer P extends readonly GuardContext[] } ? P[number] : never;
 
-/** Refuses a route at boot where a middleware reads context (`requires`) that no earlier guard provides. */
+/** Rejects at boot any route where middleware reads `requires` context not provided earlier. */
 const validateGuardOrder = (route: string, chain: XMiddlewareHandler[]) => {
   const provided = new Set<GuardContext>();
   for (const mw of chain) {
@@ -114,7 +114,7 @@ const keepsAnonymousOut = (route: string, provided: Set<GuardContext>, admits: b
 
 const kebabCase = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-/** Kebab case split into words the way drizzle names columns: `serviceAccount` becomes `service-account`. */
+/** Splits camelCase to kebab-case matching Drizzle column naming (`serviceAccount` -> `service-account`). */
 const toKebabCase = (text: string) => toSnakeCase(text).replaceAll('_', '-');
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -133,7 +133,7 @@ const namesVerb = (operationId: string, verb: string) => {
   );
 };
 
-/** Refuses at boot a route that breaks the API's resource conventions (aep.dev). */
+/** Rejects at boot any route violating aep.dev resource conventions. */
 const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
   const refuse = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
@@ -166,7 +166,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
 const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
 
 /**
- * Refuses at boot a mount that lets a param shadow the modules mounted after it, or whose path is not kebab-case.
+ * Rejects at boot a mount with a leading param (which shadows later modules) or non-kebab-case segments.
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
 export const validateMountPath = (path: string, routePaths: string[]) => {
@@ -195,7 +195,7 @@ export const validateMountPath = (path: string, routePaths: string[]) => {
 const pickShared = <C extends ErrorCode>(codes: Iterable<C>): Pick<typeof sharedErrorResponses, C> =>
   Object.fromEntries([...codes].map((code) => [code, sharedErrorResponses[code]])) as Pick<typeof sharedErrorResponses, C>;
 
-/** The error statuses a route's chain answers with before its handler, each with what answers it. */
+/** Error statuses returned by a route's middleware chain before the handler, mapped to their source. */
 const chainErrors = (config: RouteOpts, chain: XMiddlewareHandler[]): Map<ErrorCode, string> => {
   const owners = new Map<ErrorCode, string>();
   const claim = (code: ErrorCode, owner: string) => {
@@ -228,7 +228,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const [authGuard, ...listed] = collectExtensionMiddleware(limited);
   const existing = [config.middleware ?? []].flat();
   const target = preconditionTarget(config);
-  // Checked on the route, so no channel's update body can skip it.
+  // Checked on the route to ensure no channel update body can bypass it.
   if (patchMedia && 'schema' in patchMedia && target?.answersEntity && hierarchy.isChannel(target.entityType)) {
     const { schema } = patchMedia;
     if (!(schema instanceof z.ZodObject))
@@ -261,7 +261,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
     );
   }
 
-  // Ahead of the listed guards: an anonymous session, or an API key or access token outside the scopes, is refused for that reason.
+  // Placed ahead of listed guards to reject anonymous sessions and out-of-scope tokens early.
   const provided = new Set(config.xGuard.flatMap((guard) => guard.__provides ?? []));
   const derived = [
     ...(keepsAnonymousOut(route, provided, config.xAnonymous === true) ? [anonymousGuard] : []),
@@ -269,14 +269,14 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   ];
   const configSwitch = config.xEnabledBy ? [configSwitchMiddleware(config.xEnabledBy)] : [];
   const preconditions = target ? [preconditionsMiddleware(target)] : [];
-  // Everything that can refuse the request ahead of validation, in the order it runs.
+  // Middleware that can reject the request before validation, in execution order.
   const chain = [...configSwitch, authGuard, ...derived, ...listed, ...preconditions, ...existing];
   const isXMiddleware = (mw: MiddlewareHandler): mw is XMiddlewareHandler => '__extensionType' in mw;
   // The document lists each `xMiddleware` with its errors and, after a guard, the limiters it runs itself.
   const xMiddlewares = chain.filter(isXMiddleware).flatMap((mw) => [mw, ...(mw.__limiters ?? [])]);
   validateGuardOrder(route, xMiddlewares);
 
-  // The operation name and the error page are set ahead of the config switch: every refusal finds both.
+  // Operation id and error page run before the config switch for all rejections.
   const errorPage = '302' in config.responses || '303' in config.responses ? [errorPageMiddleware] : [];
   // zod-openapi types a handler's env from this list: typed as one handler holding what the guards provide.
   const middleware = [operationMiddleware(config.operationId), ...errorPage, ...chain] as [MiddlewareHandler<GuardChainEnv<R['xGuard']>>];
@@ -309,7 +309,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
     );
   }
 
-  // Extension props leave the route config: middleware, `x-*` keys and `security` carry them.
+  // Strip extension props from route config (carried by middleware, `x-*` keys, and `security`).
   const {
     xCache: _cache,
     xGuard: _guard,
@@ -372,7 +372,7 @@ interface Definition extends DefinitionOpts {
 
 type XRoutes<T extends Record<string, Definition>> = { [K in keyof T]: XRoute<T[K] & { tags: string[] }> };
 
-/** `T`, refusing a key `Shape` lacks: a literal read into a type parameter skips the excess property check. */
+/** Rejects keys absent from `Shape` when excess property checks are bypassed via type parameters. */
 type OnlyKeysOf<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>;
 
 /** One route of a `createXRoutes` module: keeps its literal types. */
@@ -380,7 +380,7 @@ export const xRoute = <P extends string, R extends DefinitionOpts & { path: P }>
   config: OnlyKeysOf<R, Definition> & { xMcpTool?: OnlyKeysOf<R['xMcpTool'], XMcpTool> },
 ): R => config;
 
-/** Gives every route the module's `tags`, and an `operationId` of its route name unless the definition names one. */
+/** Applies module `tags` and defaults each route's `operationId` to its key name. */
 export const createXRoutes = <T extends Record<string, Definition>>(tags: string[], definitions: T): XRoutes<T> =>
   Object.fromEntries(
     Object.entries(definitions).map(([key, definition]) => [key, createXRoute({ operationId: key, tags, ...definition })]),

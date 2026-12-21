@@ -79,8 +79,8 @@ interface StampOpts {
 }
 
 /**
- * Stamps `day` on both of the user's pairs and answers from the rows each write leaves under its lock.
- * @returns The days before `day`, each absent when unknown.
+ * Stamps `day` on both user pairs and returns prior active days from the locked rows.
+ * @returns Prior active days, each absent when unknown.
  */
 export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, day }: StampOpts): Promise<DaysBefore> => {
   const { rows } = await ctx.var.db.execute<{
@@ -129,9 +129,8 @@ interface UsageRequest {
 }
 
 /**
- * The days a request at `at` counts on. A day's first request starts the stamp and names the day alone: its response
- * waits for no write, and the stamp answers the requests after it.
- * A request answered 400 or above and a background read stamp nothing: the monitor counts no user for either.
+ * Returns active days for a request at `at`. The first request of a day starts stamping asynchronously and returns only `day`.
+ * Requests returning >= 400 and background reads do not stamp.
  */
 export const usageDays = ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays => {
   const day = calendarDay(at, organization.timeZone);

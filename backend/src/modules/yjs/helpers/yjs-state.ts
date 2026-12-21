@@ -21,10 +21,7 @@ export function collectGarbage(state: Uint8Array): Uint8Array {
   }
 }
 
-/**
- * Merges `base` and `rows`, leaving out a row that will not merge: one bad row never blocks the rows logged after it.
- * `base` is trusted: compaction and seeding alone write it.
- */
+/** Merges trusted `base` and `rows`, skipping any unmergeable row so one bad row never blocks later updates. */
 export function mergeLog<Row extends { payload: Uint8Array }>(
   base: Uint8Array | null,
   rows: readonly Row[],

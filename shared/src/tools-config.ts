@@ -15,16 +15,15 @@ export interface SlotToolsConfig {
 }
 
 /**
- * Per-slot tool arrangement a channel row stores; a missing slot key falls back to the channels above and `arrangements`.
- * Unknown tool ids are dropped, never widened, and a slot key the row may not store is refused at the wire.
+ * Per-slot tool arrangement stored on a channel row; missing slots fall back to ancestor channels and `arrangements`.
+ * Unknown tool ids are dropped, and disallowed slot keys are rejected at the wire.
  */
 export type ToolsConfig = Partial<Record<ChannelSlot, SlotToolsConfig>>;
 
 /**
- * Merges one slot's channel layers; a narrower layer cannot show what a broader one hides.
- * `order` lists the narrowest layer's ids first, then each broader layer's that it leaves out.
- * @param layers Broadest first.
- * @returns Undefined when no layer names an id.
+ * Merges channel arrangement layers (broadest first); narrower layers cannot unhide tools hidden by broader layers.
+ * `order` puts the narrowest layer's ids first, followed by ids from broader layers it omits.
+ * @returns Undefined when no layer lists an id.
  */
 export function mergeSlotArrangements(...layers: (SlotToolsConfig | undefined)[]): SlotToolsConfig | undefined {
   const hidden = new Set(layers.flatMap((layer) => layer?.hidden ?? []));

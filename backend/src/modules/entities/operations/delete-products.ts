@@ -24,25 +24,22 @@ type TombstoneTable = PgTable &
 interface TombstoneProductsInput<T extends TombstoneTable> {
   entityType: ProductEntityType;
   table: T;
-  /** Ids the caller may delete: `splitDeleteByPermission`'s `allowedIds`, or fewer. */
+  /** Subset of ids the caller is permitted to delete. */
   ids: string[];
-  /** The delete's ids, stored on each row it removes. */
+  /** Sync transaction ids recorded on tombstoned rows. */
   stx: DeleteStx;
-  /** The moment of the tombstone, default now; an app's expiry write sets it. */
+  /** Override timestamp for `deletedAt` (defaults to now; used by expiry jobs). */
   at?: string;
-  /** A condition each row must also meet; an app's expiry write sets it. */
+  /** Extra SQL predicate each row must satisfy (used by expiry jobs). */
   where?: SQL;
 }
 
-/**
- * Tombstones the existing rows among `ids` in the request's tenant and organization, in the transaction `txCtx` holds.
- * That transaction reads deleted rows: RETURNING reads the rows it just tombstoned.
- */
+// Tombstones matching rows in the active `includeDeleted` transaction (needed so RETURNING sees soft-deleted rows).
 const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
   txCtx: ActorContext,
   { entityType, table, ids, stx, at, where }: TombstoneProductsInput<T>,
 ): Promise<InferSelectModel<T>[]> => {
-  // Casts: Drizzle types a generic table's update loosely; `T` holds each written column and RETURNING gives full rows.
+  // Drizzle's generic `.update().set()` and `.returning()` lose column correlation with `T`.
   const values = { ...deleteStamps(txCtx.var.actor.id, at), stx: stxWithIds(table.stx, stx) } as PgUpdateSetSource<T>;
   const rows = await txCtx.var.db
     .update(table)
@@ -50,14 +47,14 @@ const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
     .where(and(inArray(table.id, ids), requestOrganizationWhere(txCtx, table), isNull(table.deletedAt), where))
     .returning();
   const deleted = rows as InferSelectModel<T>[];
-  // `table` is the table of `entityType`, a link the generic signature cannot state.
+  // Drizzle cannot correlate generic `table` with `entityType`.
   await dispatchMutation(txCtx, `${entityType}.deleted`, { before: deleted as CapturedModel<ProductEntityType>[] });
   return deleted;
 };
 
 /**
- * Soft-deletes the existing rows among `ids` and dispatches `<entityType>.deleted`, in the enclosing transaction if any.
- * @returns The rows it tombstoned; an id already deleted, outside the request's organization or refused by `where` is absent.
+ * Soft-deletes existing rows among `ids` and dispatches `<entityType>.deleted` inside a tenant write transaction.
+ * @returns Tombstoned rows; already-deleted, out-of-org, or `where`-filtered ids are omitted.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
   tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input), { includeDeleted: true });
@@ -66,16 +63,16 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;
   table: T;
   ids: string[];
-  /** The ids the client sent with the delete. */
+  /** Client sync transaction ids (defaults to a generated server stx). */
   stx?: DeleteStx;
-  /** Runs with the tombstoned rows in the delete's transaction, which also reads deleted rows. */
+  /** Optional callback executed inside the delete transaction with the tombstoned rows. */
   onDelete?: (txCtx: ActorContext, deleted: InferSelectModel<T>[]) => Promise<R>;
 }
 
 /**
- * Soft-deletes the products the caller may delete; a delete sent again answers as its first attempt did.
- * @returns `onDeleteResult` is undefined when `onDelete` did not run, and never part of the route's answer.
- * @throws AppError 403 when the caller may delete none of them.
+ * Soft-deletes permitted products idempotently (replayed deletes return the original result).
+ * @returns Deleted batch result plus optional `onDeleteResult` (internal only, excluded from HTTP responses).
+ * @throws AppError 403 when no requested product can be deleted.
  */
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
@@ -84,7 +81,7 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   const { allowedIds, refusedIds, onDeleteResult } = await tenantWrite(
     ctx,
     async (txCtx) => {
-      // The split locks the rows until the tombstone commits.
+      // Locks target rows until the tombstone commits.
       const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
       if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
       const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });

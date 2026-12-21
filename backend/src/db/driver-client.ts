@@ -11,7 +11,7 @@ const driverErrors = new WeakSet<Error>();
 /** How long `databaseAnswers` waits for the server, connect included. */
 const answerMs = 2_000;
 
-/** Whether the server answers within `answerMs` on a fresh connection, outside the pool and its frozen connections. */
+/** Returns whether the server responds within `answerMs` on a fresh connection outside the pool. */
 export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
   const ask = new Client({ ...config, connectionTimeoutMillis: answerMs, query_timeout: answerMs });
   ask.on('error', () => undefined);
@@ -28,7 +28,7 @@ export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
     return await Promise.race([asking, silence]);
   } finally {
     clearTimeout(timer);
-    // A frozen server never answers the end.
+    // A frozen server never responds to end().
     void ask.end().catch(() => undefined);
   }
 }
@@ -40,9 +40,8 @@ export interface DriverClientConfig extends ClientConfig {
 }
 
 /**
- * The client of every pool `createPgConnection` opens; it marks its errors for `isDatabaseUnavailable`.
- * Past `clientDeadlineMs` without an answer it ends the connection. The server ends a statement at its own timeout
- * before that: only a frozen server or a dead network leaves one unanswered so long.
+ * Pool client used by `createPgConnection`; tags errors for `isDatabaseUnavailable`.
+ * Ends the connection if a statement goes unanswered past `clientDeadlineMs` (frozen server or dead network).
  */
 export class DriverClient extends Client {
   readonly #config: DriverClientConfig;
@@ -85,7 +84,7 @@ export class DriverClient extends Client {
     }
     const answer = Reflect.apply(super.query, this, args);
     if (typeof callback !== 'function') {
-      // A submittable (a cursor) answers through its own events: none runs on these pools.
+      // Submittables (cursors) emit their own events; none run on these pools.
       if (answer instanceof Promise) answer.then(() => settle(undefined), settle);
       else settle(undefined);
     }
@@ -102,8 +101,8 @@ export class DriverClient extends Client {
 }
 
 /**
- * SQLSTATEs of a server that cannot serve now: shutting down or starting, out of connections or out of disk.
- * A write refused in a read-only transaction (25006) is the calling code's fault: every tenant read opens `BEGIN READ ONLY`.
+ * SQLSTATEs for an unavailable server (shutting down, starting, out of connections or disk).
+ * Read-only transaction write errors (25006) are caller bugs, since tenant reads open `BEGIN READ ONLY`.
  */
 const unavailableStates = new Set(['57P01', '57P02', '57P03', '53300', '53100']);
 

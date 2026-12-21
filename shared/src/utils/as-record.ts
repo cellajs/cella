@@ -1,6 +1,6 @@
 // review:unreviewed
 
-/** The one audited cast of an object to a string-keyed view, for reading columns the hierarchy names at runtime. */
+/** Audited cast of an object to a string-keyed record for reading dynamic hierarchy columns. */
 export const asRecord = (value: object): Record<string, unknown> => value as Record<string, unknown>;
 
 /** Whether a value is an object whose keys can be read: not null and not an array. */

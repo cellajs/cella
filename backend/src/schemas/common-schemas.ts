@@ -11,7 +11,7 @@ import countries from '#json/countries.json';
 
 export { maxLength };
 
-/** A boolean query param; left unnamed, it inlines into each param and gets no component schema in the docs. */
+/** Unnamed boolean query param that OpenAPI inlines per parameter. */
 export const booleanTransformSchema = z
   .union([z.enum(['true', 'false']), z.boolean()])
   .default('false')
@@ -23,7 +23,7 @@ export const channelEntityTypeSchema = z.enum(appConfig.channelEntityTypes);
 
 export const productEntityTypeSchema = z.enum(appConfig.productEntityTypes);
 
-/** A zod error param translated when a value fails: schemas are built before the server initializes i18n. */
+/** Lazy i18n error factory for schemas constructed before i18n initializes. */
 export const translatedError = (key: `error:${TemplateErrorKey}`, options: TOptions = {}): { error: () => string } => ({
   error: () => t(key, options),
 });
@@ -34,7 +34,7 @@ export const validIdSchema = z.string().max(maxLength.id);
 
 export const validUuidSchema = z.uuid(translatedError('error:invalid_id'));
 
-/** A path parameter of a route that takes `?slug=true`: an id, or a slug as long as the slug column holds. */
+/** Path parameter accepting an id or slug for `?slug=true` routes. */
 export const validIdOrSlugSchema = z.string().max(maxLength.field);
 
 export const validTempIdSchema = z
@@ -48,7 +48,7 @@ export const languageSchema = z.enum(appConfig.languageCodes);
 
 const countryCodes = new Set(countries.map(({ code }) => code));
 
-/** An ISO 3166-1 alpha-2 code that `shared/json/countries.json` lists, the codes the country field offers. */
+/** ISO 3166-1 alpha-2 country code from `shared/json/countries.json`. */
 export const regionCodeSchema = z
   .string()
   .max(2)
@@ -64,27 +64,27 @@ const isTimeZone = (zone: string) => {
   }
 };
 
-/** An IANA time zone id the runtime knows, an alias such as Asia/Calcutta included. */
+/** Valid IANA time zone identifier recognized by the runtime, including aliases. */
 export const timeZoneSchema = z
   .string()
   .max(maxLength.field)
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
-  .openapi({ description: 'IANA time zone id.', example: 'Europe/Amsterdam' });
+  .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
 
 export const tenantOnlyParamSchema = z.object({ tenantId: validIdSchema });
 
 /** Tenant and organization params, for RLS-enabled routes. */
 export const tenantOrgParamSchema = z.object({ tenantId: validIdSchema, organizationId: validIdSchema });
 
-/** The path of one user, across tenants: a check that the caller sees the user or system admin access decides. */
+/** Cross-tenant user path param; visibility is enforced by caller access or system admin role. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });
 
-/** A channel entity by type and id. */
+/** Channel entity reference by type and id. */
 export const channelRefSchema = z.object({ channelId: validIdSchema, channelType: channelEntityTypeSchema });
 
 export type ChannelRef = z.infer<typeof channelRefSchema>;
 
-/** Only a string of digits converts: `z.coerce` would turn `''` and null into 0. */
+/** Parses non-negative integer query strings without coercing empty or null values to 0. */
 const integerQuerySchema = (error?: ReturnType<typeof translatedError>) =>
   z.preprocess((value) => (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value), z.int(error).min(0, error));
 
@@ -92,43 +92,42 @@ const directionSchema = z.enum(['asc', 'desc']);
 
 export type OrderDirection = z.infer<typeof directionSchema>;
 
-/** The most results one page holds (AEP-158): absent or 0 means the default, above `max` means `max`. */
+/** Page size query param (AEP-158): defaults when absent or 0, capped at `max`. */
 export const maxPageSizeSchema = (max: number) => {
   const fallback = Math.min(appConfig.pageSizes.default, max);
   return integerQuerySchema(translatedError('error:invalid_page_size'))
     .optional()
     .transform((size) => Math.min(size || fallback, max))
-    .describe(`Most results one page holds. Absent or 0 means ${fallback}; above ${max} means ${max}. A page may hold fewer.`);
+    .describe(`Maximum number of results per page. Defaults to ${fallback} when omitted or 0, capped at ${max}; a page may return fewer items.`);
 };
 
-/** The paging params of a list (AEP-158). */
+/** Pagination query params (AEP-158). */
 export const pageQuerySchema = z.object({
   pageToken: z
     .string()
     .max(maxLength.url)
     .optional()
-    .describe("The previous page's `nextPageToken`. Every other param except `maxPageSize` and `skip` must match the request that returned it."),
+    .describe(
+      'Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.',
+    ),
   maxPageSize: maxPageSizeSchema(pageSizeCap),
   skip: integerQuerySchema(translatedError('error:invalid_skip'))
     .default(0)
-    .describe("Results to pass over after the page token's position, or from the start without a token."),
+    .describe('Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.'),
 });
 
-/** Paging and search: what every list that searches takes. */
+/** Pagination and search query params for searchable lists. */
 export const listQuerySchema = pageQuerySchema.extend({
   q: z
     .string()
     .max(maxLength.field)
     .optional()
     .describe(
-      'Search, case- and accent-insensitive. Spaces and commas separate the words, and every word must appear in a searched field; a quote or a minus is part of its word.',
+      'Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.',
     ),
 });
 
-/**
- * A list's `orderBy` (AEP-132), parsed to the `field` and `direction` that `getOrderColumns` takes.
- * @param fallback the `orderBy` when the param is absent
- */
+/** Parses an AEP-132 `orderBy` query param into `{ field, direction }`, defaulting to `fallback`. */
 export const orderByQuerySchema = <const F extends readonly string[]>(fields: F, fallback: `${F[number]} ${OrderDirection}`) => {
   const fieldSchema = z.enum(fields);
   const values = fields.flatMap((field) => [field, `${field} asc`, `${field} desc`]);
@@ -139,10 +138,10 @@ export const orderByQuerySchema = <const F extends readonly string[]>(fields: F,
       const [field, direction = 'asc'] = value.split(' ');
       return { field: fieldSchema.parse(field), direction: directionSchema.parse(direction) };
     })
-    .openapi({ description: 'A field to order by, then `asc` or `desc`; ascending when left out.', example: fallback });
+    .openapi({ description: 'Sort field with an optional `asc` or `desc` direction (defaults to `asc`).', example: fallback });
 };
 
-/** The `field` and `direction` a list query schema's `orderBy` parses to. */
+/** Parsed `{ field, direction }` type inferred from an `orderBy` query schema. */
 export type OrderBy<S extends z.ZodType<{ orderBy: { field: string; direction: OrderDirection } }>> = z.infer<S>['orderBy'];
 
 const seqRangeShape = {
@@ -150,9 +149,9 @@ const seqRangeShape = {
     .preprocess((value) => (typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value), z.int())
     .optional()
     .describe(
-      'Range fetch: return the rows whose `seq` is above this value. Requires untilSeq. A row not sequenced yet holds a `seq` below 0, which a fetch from the lowest safe integer returns too.',
+      'Lower exclusive `seq` bound for a range fetch; requires `untilSeq`. Unsequenced rows carry a negative `seq` and are included when starting from the minimum safe integer.',
     ),
-  untilSeq: integerQuerySchema().optional().describe('Range fetch: the last sequence value to return. Requires afterSeq.'),
+  untilSeq: integerQuerySchema().optional().describe('Upper inclusive `seq` bound for a range fetch; requires `afterSeq`.'),
 };
 
 interface SeqRangeQuery {
@@ -163,7 +162,7 @@ interface SeqRangeQuery {
   skip: number;
 }
 
-/** A range fetch pairs both bounds and takes no search, no page token and no skip. */
+/** Validates that range fetches supply both bounds without search, page token, or skip. */
 const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuery, ctx: z.RefinementCtx) => {
   if (afterSeq === undefined && untilSeq === undefined) return;
   if (afterSeq === undefined || untilSeq === undefined) {
@@ -180,7 +179,7 @@ const refineSeqRange = ({ afterSeq, untilSeq, q, pageToken, skip }: SeqRangeQuer
     });
 };
 
-/** A product list query, or with both bounds a range fetch: rows in (afterSeq, untilSeq], deleted rows included. */
+/** Product list query supporting paginated reads or `(afterSeq, untilSeq]` range fetches including deleted rows. */
 export const productListQuerySchema = <T extends z.ZodRawShape>(shape: T) =>
   listQuerySchema
     .extend({ ...seqRangeShape, ...shape })
@@ -196,10 +195,7 @@ export const fullResponseQuerySchema = z.object({ fullResponse: booleanTransform
 const includeOptions = ['counts', 'membership', 'members', 'mfa'] as const;
 export type IncludeOption = (typeof includeOptions)[number];
 
-/**
- * A comma-separated query param: absent reads as an empty array, and a value that `item` refuses answers 400.
- * @param item schema of one value, which holds no comma
- */
+/** Comma-separated query param parsed through `item` (no commas per entry); absent parses as `[]`. */
 export const csvQuerySchema = <T extends z.ZodType<unknown, string>>(item: T, maxItems = 50) =>
   z
     .string()
@@ -212,25 +208,23 @@ export const csvQuerySchema = <T extends z.ZodType<unknown, string>>(item: T, ma
         .filter(Boolean),
     )
     .pipe(z.array(item).max(maxItems))
-    .openapi({ description: 'Comma-separated values' });
+    .openapi({ description: 'Comma-separated list of values.' });
 
 export const includeQuerySchema = csvQuerySchema(z.enum(includeOptions));
 
 export const slugIncludeQuerySchema = z.object({ slug: booleanTransformSchema.optional(), include: includeQuerySchema });
 
-/** The query of every channel list: the caller's memberships, or with `memberUserId` that user's. */
+/** Base query schema for channel lists scoped to the caller's or `memberUserId`'s memberships. */
 export const channelListQuerySchema = listQuerySchema.extend({
   orderBy: orderByQuerySchema(['id', 'name', 'createdAt', 'displayOrder'], 'displayOrder asc'),
-  memberUserId: validUuidSchema
-    .optional()
-    .describe('Lists the rows in which this user is a member, in the organizations where the caller sees them.'),
+  memberUserId: validUuidSchema.optional().describe('Filter to channels where this user is a member, scoped to organizations visible to the caller.'),
   role: z.enum(roles.all).optional(),
   excludeHidden: booleanTransformSchema,
   include: includeQuerySchema,
 });
 
 /**
- * What the list of a channel below the organization adds to `channelListQuerySchema`.
+ * Additional list query fields for nested channels below the organization.
  * @public
  */
 export const nestedChannelListShape = {
@@ -240,30 +234,31 @@ export const nestedChannelListShape = {
     .enum(['memberships', 'organization'])
     .default('memberships')
     .describe(
-      '`organization` lists every row the caller reads in `organizationId`, beyond their memberships. It needs `organizationId` and takes no `memberUserId` and no `role`.',
+      "Use `organization` to list all readable channels in `organizationId`, not just the caller's memberships. Requires `organizationId` and cannot be combined with `memberUserId` or `role`.",
     ),
 };
 
-/** A body naming one to `maxItems` rows by id. */
+/** Request body specifying one to `maxItems` entity ids. */
 export const idsBodySchema = (maxItems = batchDeleteMax) =>
   z.object({
     ids: z
       .array(validIdSchema)
       .min(1, translatedError('error:invalid_min_items', { min: 'one', name: 'ID' }))
-      .max(maxItems, translatedError('error:invalid_max_items', { max: maxItems, name: 'ID' })),
+      .max(maxItems, translatedError('error:invalid_max_items', { max: maxItems, name: 'ID' }))
+      .describe(`One to ${maxItems} entity IDs.`),
   });
 
 /** The `Location` header of a redirect. */
 export const locationSchema = z.object({ Location: z.string() });
 
-/** superRefine validator carrying a custom error type, which `defaultHook` reads from `params.type` for i18n. */
+/** `superRefine` helper attaching `params.type` for i18n error handling in `defaultHook`. */
 export const refineWithType =
   <T>(check: (val: T) => boolean, errorType: TemplateErrorKey) =>
   (val: T, ctx: z.RefinementCtx) => {
     if (!check(val)) ctx.addIssue({ code: 'custom', message: t(`error:${errorType}`), input: val, params: { type: errorType } });
   };
 
-/** A bounded list of ids that names each row once. */
+/** Bounded array of unique UUIDs. */
 export const uniqueIdsSchema = (maxItems = 50) =>
   validUuidSchema
     .array()
@@ -271,7 +266,7 @@ export const uniqueIdsSchema = (maxItems = 50) =>
     .refine((ids) => new Set(ids).size === ids.length, 'IDs must be unique');
 
 /**
- * A record of at most `maxKeys` keys, counted before any value parses: an oversized record fails with one issue.
+ * Record schema checking the key count before parsing values; oversized inputs fail with one issue.
  * @public
  */
 export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
@@ -293,7 +288,7 @@ export const boundedRecord = <V extends z.ZodType>(value: V, maxKeys: number) =>
  */
 export const noDuplicateSlugsRefine = (items: { slug: string }[]) => new Set(items.map((i) => i.slug)).size === items.length;
 
-/** Scheme and host are case-insensitive; userinfo, path, query and fragment are not. */
+/** Lowercases case-insensitive URL scheme and host while preserving userinfo, path, query, and fragment. */
 const lowercaseSchemeAndHost = (url: string) => {
   const match = /^([a-z][a-z\d+.-]*:\/\/)([^/\\?#]*)(.*)$/is.exec(url);
   if (!match) return url;
@@ -302,17 +297,17 @@ const lowercaseSchemeAndHost = (url: string) => {
   return `${scheme.toLowerCase()}${authority.slice(0, hostStart)}${authority.slice(hostStart).toLowerCase()}${rest}`;
 };
 
-/** An https URL, trimmed, with its scheme and host lowercased. */
+/** Trimmed HTTPS URL with lowercased scheme and host. */
 export const validUrlSchema = z
   .string()
   .max(maxLength.url)
   .startsWith('https://', translatedError('error:invalid_url'))
   .transform((str) => lowercaseSchemeAndHost(str.trim()));
 
-/** Control characters are `\x` escapes: Python's `re` refuses `\p{Cc}` and Go's RE2 refuses `\u`. */
+// Control characters use `\x` escapes for compatibility with Python `re` and Go RE2.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern refuses
 const namePattern = /^[^\x00-\x1F\x7F-\x9F<>]+$/;
-/** Email clients turn these into links, and an invitation shows its sender's and channel's names. A bare `booking.com` stays a name. */
+// Blocks URL schemes and `www.` prefixes that email clients auto-link in invitations while allowing bare domains.
 const webAddress = /:\/\/|\bwww\./i;
 export const validNameSchema = z
   .string()
@@ -322,7 +317,7 @@ export const validNameSchema = z
   .regex(namePattern, translatedError('error:invalid_name'))
   .refine((name) => !webAddress.test(name), translatedError('error:invalid_name'));
 
-/** An email address, trimmed and lowercased before it is checked; the raw input is bounded first. */
+/** Bounded, trimmed, and lowercased email address. */
 export const validEmailSchema = z
   .string()
   .max(maxLength.field, lengthError('Email', 4))
@@ -332,7 +327,7 @@ export const validEmailSchema = z
   .openapi({ type: 'string', format: 'email', minLength: 4, maxLength: maxLength.field });
 
 const canonicalDomainPattern = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
-/** A host name with at least one dot, trimmed and lowercased before it is checked. */
+/** Trimmed, lowercased hostname containing at least one dot. */
 export const validDomainSchema = z
   .string()
   .trim()
@@ -346,10 +341,9 @@ export const validDomainSchema = z
   )
   .openapi({ type: 'string', format: 'hostname', minLength: 4, maxLength: maxLength.field, pattern: canonicalDomainPattern.source });
 
-// Both cases are spelled out: an OpenAPI pattern carries no flags, and this schema takes upper-case slugs.
-// Each group starts with a dash: otherwise a refused slug backtracks exponentially.
+// Explicit character ranges satisfy flagless OpenAPI patterns; dash-prefixed groups prevent catastrophic backtracking.
 const slugPattern = /^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/;
-/** A slug of 2 to 255 characters, lowercased once it is checked. */
+/** Slug of 2 to 255 characters, lowercased after validation. */
 export const validSlugSchema = z
   .string()
   .min(2, lengthError('Slug', 2))
@@ -357,7 +351,7 @@ export const validSlugSchema = z
   .regex(slugPattern, translatedError('error:invalid_slug'))
   .transform((str) => str.toLowerCase().trim());
 
-/** Trimmed before a superRefine checks the URL: the allowed CDN hosts come from runtime config. */
+/** Trimmed URL validated against allowed CDN hosts from runtime config. */
 export const validCDNUrlSchema = z
   .string()
   .trim()

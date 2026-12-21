@@ -16,7 +16,7 @@ let server: ServerType | undefined;
 /** Starts the MCP service's listener, in its own process or in the API process under `singleVM`. */
 export async function startMcpService(): Promise<void> {
   const { port } = appConfig.services.mcp;
-  // A separate app: inside the API process, the API's app takes no routes once it has answered a request.
+  // Use a separate app because the API app cannot mount new routes after handling a request.
   const app = createBaseApp();
   app.route(mcpMountPath, mcpHandlers);
 

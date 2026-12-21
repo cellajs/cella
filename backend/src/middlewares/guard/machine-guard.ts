@@ -24,7 +24,7 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import type { UserModel } from '#/modules/user/user-db';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 
-/** The 401 that refuses a machine proof, naming why in `meta.reason`. */
+/** Returns a 401 rejecting a machine proof with `meta.reason`. */
 export const unauthorized = (reason: string) => new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
 
 /** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
@@ -158,7 +158,7 @@ export const machineGuard = xMiddleware(
       throw unauthorized('missing_api_key');
     }
 
-    // API keys are for servers: a request from a browser page carries an Origin and is refused outright.
+    // API keys are server-only: reject browser requests carrying an Origin header.
     if (ctx.req.header('origin')) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'browser_origin' } });
 
     await challengeRefusal(ctx, ref, () => setActorFromApiKey(ctx, raw));

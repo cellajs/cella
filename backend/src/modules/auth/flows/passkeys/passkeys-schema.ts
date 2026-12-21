@@ -74,7 +74,7 @@ export const passkeyCreateBodySchema = z.object({
 
 export const passkeyChallengeBodySchema = z.object({ purpose: challengePurposeSchema });
 
-/** The transports WebAuthn names (§5.8.4): a browser ignores any other. */
+/** WebAuthn transport values (§5.8.4): browsers ignore any other. */
 export const passkeyTransportSchema = z.enum(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
 export type PasskeyTransport = z.infer<typeof passkeyTransportSchema>;
 

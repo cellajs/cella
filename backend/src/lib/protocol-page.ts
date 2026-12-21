@@ -28,8 +28,8 @@ interface ProtocolPageOpts {
 }
 
 /**
- * A page a protocol step answers a browser with, outside the frontend.
- * It is never stored. It sends no referrer: its address may hold a hint or a launch record.
+ * HTML response page for standalone protocol steps outside the frontend.
+ * Sent with `no-store` and `no-referrer` because the URL may contain hints or launch records.
  */
 export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors, formAction = "'none'", status = 200 }: ProtocolPageOpts) => {
   const scriptSrc = script ? `'sha256-${createHash('sha256').update(script).digest('base64')}'` : "'none'";
@@ -56,14 +56,14 @@ export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors
   );
 };
 
-/** Title, text and status a page shows for a refused protocol step, naming the entity type as the frontend does. */
+/** Title, text, and HTTP status for a rejected protocol step, formatting entity types like the frontend. */
 export const refusalOf = (ctx: RequestContext, err: unknown) => {
   const refusal = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
   const resourceTexts = resourceErrorTexts(refusal.type, refusal.entityType);
   return { title: resourceTexts?.title ?? refusal.title, text: resourceTexts?.text ?? refusal.detail, status: refusal.status };
 };
 
-/** A page with no script and no form that shows a refused protocol step's title and text. */
+/** Scriptless, formless HTML page displaying a rejected protocol step's title and text. */
 export const refusalPage = (ctx: RequestContext, err: unknown, frameAncestors: string) => {
   const { title, text, status } = refusalOf(ctx, err);
   return protocolPage(ctx, { body: html`<h1>${title}</h1><p>${text}</p>`, frameAncestors, status });

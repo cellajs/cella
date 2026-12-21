@@ -8,17 +8,17 @@ import { tableRegistry } from '../table-registry';
 import { cdcDb, type Executor } from './db';
 import { log } from './pino';
 
-/** The row filter the CDC migration gives a captured table, as `pg_publication_tables` shows it; null for none. */
+/** Expected `pg_publication_tables.rowfilter` for a captured table, or null. */
 function expectedRowFilter(table: string): string | null {
   const meta = tableRegistry.get(table);
   const filter = meta?.kind === 'entity' ? publicationRowFilter(meta.type, meta.table) : undefined;
-  // Postgres shows a filter in parentheses.
+  // Postgres wraps stored publication filters in parentheses.
   return filter ? `(${filter})` : null;
 }
 
 /**
- * From Postgres 19 a `wal_level` of 'replica' also serves: the first logical slot, made after this check, raises it.
- * @returns What is wrong in a sentence, or null when the server can decode its WAL.
+ * Checks whether `wal_level` supports logical replication (Postgres 19+ also accepts `replica`).
+ * @returns Problem description, or null when valid.
  */
 export async function walLevelProblem(db: Executor = cdcDb): Promise<string | null> {
   const [settings] = (
@@ -32,9 +32,8 @@ export async function walLevelProblem(db: Executor = cdcDb): Promise<string | nu
 }
 
 /**
- * Checks what the stream depends on before CDC reads: a failed CDC migration only logs a warning.
- * Row filters keep every product draft from CDC; replica identity FULL sends the old row a diff and a delete need.
- * @returns What is wrong, in sentences for the log and health; empty when the setup holds.
+ * Validates publication tables, row filters, REPLICA IDENTITY FULL, and database login privileges before subscribing.
+ * @returns List of problem descriptions; empty when setup is valid.
  */
 export async function checkReplicationSetup(db: Executor = cdcDb): Promise<string[]> {
   const problems: string[] = [];
@@ -75,8 +74,7 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     problems.push(`captured tables without REPLICA IDENTITY FULL: ${identities.rows.map((row) => row.relname).join(', ')}. Run the CDC migration`);
   }
 
-  // Managed providers refuse BYPASSRLS; Postgres exempts a table's owner from row-level security that is not forced.
-  // Without either bypass a write of `seq` changes zero rows and reports no error.
+  // Managed Postgres rejects BYPASSRLS; table ownership bypasses non-forced RLS, without which `seq` updates match zero rows.
   const role = (
     await db.execute<{ role: string; superuser: boolean; bypass_rls: boolean; replication: boolean; rls_blocked_tables: string[] }>(
       sql`SELECT r.rolname AS role, r.rolsuper AS superuser, r.rolbypassrls AS bypass_rls, r.rolreplication AS replication,
@@ -96,7 +94,7 @@ export async function checkReplicationSetup(db: Executor = cdcDb): Promise<strin
     }
   }
 
-  // A slot without a cap keeps WAL for as long as nothing reads it: a stopped CDC process would fill the disk.
+  // Warn when WAL retention is uncapped; a stopped CDC process could fill disk.
   const keepSize = (await db.execute<{ max_slot_wal_keep_size: string }>(sql`SHOW max_slot_wal_keep_size`)).rows[0]?.max_slot_wal_keep_size;
   if (keepSize === '-1') log.warn('max_slot_wal_keep_size is unlimited: a CDC process that is down keeps WAL until the disk is full. Set a limit');
 

@@ -14,19 +14,18 @@ import {
   type YDocUpdateEntry,
 } from '~/query/local-user-db';
 
-/** The longest a load may hold up the provider's connect. */
+/** Max wait for loading stored state before connecting the provider. */
 export const storeLoadTimeoutMs = 5_000;
-/** A trim waits this long for more rows: a burst of edits trims once. */
 const trimDebounceMs = 2_000;
-/** Eviction removes the least recently opened documents past this many, or past `maxStoredBytes` in all. */
+/** LRU eviction caps on stored documents and total bytes. */
 export const maxStoredDocs = 200;
 const maxStoredBytes = 50 * 1024 * 1024;
-/** Eviction leaves a document opened within this window alone: another tab may hold it open. */
+// Skip recently opened documents to avoid evicting one open in another browser tab.
 const evictMinAgeMs = 60 * 60_000;
-/** Eviction runs at most this often after a first store or a trim. */
+// Minimum interval between scheduled eviction passes.
 const evictIntervalMs = 60_000;
 
-/** A stored document: its metadata, its base and update rows in order, and the newest row id. */
+/** Stored document metadata, ordered updates (base + deltas), and highest applied row id. */
 export interface LoadedYDoc {
   entry: YDocEntry;
   updates: Uint8Array[];
@@ -39,9 +38,9 @@ export const rowsOf = (db: LocalUserDatabase, key: YDocKey) => db.yDocUpdates.wh
 
 let yjsModule: Promise<typeof Y> | undefined;
 let yjsLoaded: typeof Y | undefined;
-/** Yjs once loaded, for what must read a document before its caller destroys it. */
+/** Synchronously returns the cached `yjs` module if already loaded. */
 export const loadedYjs = () => yjsLoaded;
-/** Loads Yjs on first use: boot-time code reads this module, and a writer exists only once an editor loaded Yjs. */
+/** Lazy-loads `yjs` so boot-time storage helpers avoid bundling it eagerly. */
 export const loadYjs = () => {
   yjsModule ??= import('yjs').then((module) => {
     yjsLoaded = module;
@@ -52,16 +51,15 @@ export const loadYjs = () => {
 
 export const noop = () => {};
 
-/** What eviction and a flush read of a writer. */
 interface StoredWriter {
   readonly key: YDocKey;
   readonly released: boolean;
   flush: () => Promise<void>;
 }
 
-/** This tab's writers, open or still flushing. */
+/** Active or flushing writers in this browser tab. */
 export const writers = new Set<StoredWriter>();
-/** Parks, drops and proofs under way. */
+// In-flight park, drop, and proof tasks awaited by `flushYjsStore`.
 const tasks = new Set<Promise<void>>();
 
 export function track<T>(task: Promise<T>): Promise<T> {
@@ -71,22 +69,22 @@ export function track<T>(task: Promise<T>): Promise<T> {
   return task;
 }
 
-/** Needs a `rw` transaction over the three tables it deletes from. */
+/** Deletes metadata, base state, and updates; caller must hold a rw transaction over all three tables. */
 export async function deleteStored(db: LocalUserDatabase, key: YDocKey) {
   await db.yDocs.delete(keyPath(key));
   await db.yDocStates.delete(keyPath(key));
   await rowsOf(db, key).delete();
 }
 
-/** A stored document's base and rows in order; inside a transaction over `yDocStates` and `yDocUpdates`. */
+// Reads base state and ordered update rows inside a transaction over `yDocStates` and `yDocUpdates`.
 async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ updates: Uint8Array[]; rows: YDocUpdateEntry[] }> {
   const base = await db.yDocStates.get(keyPath(key));
-  // Rows of one key come in id order: the compound index orders equal keys by primary key.
+  // Compound index orders matching keys by primary key (insertion order).
   const rows = await rowsOf(db, key).toArray();
   return { updates: [...(base ? [base.state] : []), ...rows.map((row) => row.update)], rows };
 }
 
-/** Moves a stored document to `unsaveableYDocs`; inside a `rw` transaction over all four tables. */
+/** Moves a stored document to `unsaveableYDocs`; caller must hold a rw transaction over all four tables. */
 export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
   const { updates } = await readStored(db, entry);
   const { entityType, entityId, tenantId, organizationId } = entry;
@@ -97,7 +95,7 @@ export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YD
   return { ...parked, id };
 }
 
-/** The stored document, or null; null too when no database is bound. */
+/** Loads a stored document from the bound user database; returns null if absent or unbound. */
 export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
   const db = getLocalUserDb();
   if (!db) return null;
@@ -109,10 +107,7 @@ export async function loadYDoc(key: YDocKey): Promise<LoadedYDoc | null> {
   });
 }
 
-/**
- * Parks the stored document of `seedId` from stored state alone: the connection's document may be another history.
- * @returns The parked row; null when nothing was parked.
- */
+/** Parks or deletes a stored document matching `seedId` directly from storage; returns null if nothing was parked. */
 export function parkStoredYDoc(key: YDocKey, seedId: string, reason: ParkReason): Promise<ParkedYDocEntry | null> {
   const db = getLocalUserDb();
   if (!db) return Promise.resolve(null);
@@ -129,14 +124,14 @@ export function parkStoredYDoc(key: YDocKey, seedId: string, reason: ParkReason)
   );
 }
 
-/** Resolves once every queued update is committed. */
+/** Resolves once all active writers and storage tasks complete. */
 export async function flushYjsStore(): Promise<void> {
   await Promise.all([...[...writers].map((writer) => writer.flush()), ...tasks]);
 }
 
 const trimTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/** Trims a document `trimDebounceMs` after its last call. */
+/** Debounces compaction of `key` by `trimDebounceMs`. */
 export function scheduleTrim(key: YDocKey) {
   const id = yDocKeyString(key);
   clearTimeout(trimTimers.get(id));
@@ -149,7 +144,7 @@ export function scheduleTrim(key: YDocKey) {
   );
 }
 
-/** Folds the base and rows not `local` into a garbage-collected base; `local` rows stay: they are the outbox. */
+/** Compacts synced update rows into the GC'd base snapshot while preserving unsynced `local` rows. */
 export async function trimYDoc(key: YDocKey): Promise<void> {
   const db = getLocalUserDb();
   if (!db) return;
@@ -167,7 +162,7 @@ export async function trimYDoc(key: YDocKey): Promise<void> {
       if (base) Yjs.applyUpdate(doc, base.state);
       for (const row of folded) Yjs.applyUpdate(doc, row.update);
     });
-    // Structs waiting on a local row's structs are kept too: encoding includes pending structs.
+    // `encodeStateAsUpdate` retains pending structs dependent on unapplied local rows.
     const state = Yjs.encodeStateAsUpdate(doc);
     doc.destroy();
 
@@ -187,7 +182,7 @@ export async function relieveQuota(key: YDocKey) {
 let lastEvictionAt = 0;
 let evictionTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Evicts now, or once `evictIntervalMs` passed since the last run. */
+/** Runs eviction immediately or after the remaining `evictIntervalMs` cooldown. */
 export function scheduleEviction() {
   if (evictionTimer) return;
   const wait = Math.max(0, lastEvictionAt + evictIntervalMs - Date.now());
@@ -199,7 +194,7 @@ export function scheduleEviction() {
 
 const openKeys = () => new Set([...writers].filter((writer) => !writer.released).map((writer) => yDocKeyString(writer.key)));
 
-/** Deletes the least recently opened documents past the limits; unsaved and parked edits are never deleted. */
+/** Evicts least-recently-opened synced documents above configured count or byte caps. */
 export async function evictYDocs(): Promise<void> {
   const db = getLocalUserDb();
   if (!db) return;
@@ -223,7 +218,7 @@ export async function evictYDocs(): Promise<void> {
   if (victims.length > 0) {
     await db.transaction('rw', db.yDocs, db.yDocStates, db.yDocUpdates, async () => {
       for (const victim of victims) {
-        // Another tab may have edited or opened it since the scan.
+        // Re-check inside the transaction in case another browser tab opened or edited it.
         const entry = await db.yDocs.get(keyPath(victim));
         if (entry && evictable(entry) && entry.lastOpenedAt === victim.lastOpenedAt) await deleteStored(db, victim);
       }

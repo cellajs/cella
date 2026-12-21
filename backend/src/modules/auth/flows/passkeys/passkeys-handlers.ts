@@ -31,7 +31,7 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
 
   const credential = await verifyPasskeyRegistration(ctx, attestation, user.id);
 
-  // A credential id names one account: registering a known credential id again is refused.
+  // A credential id belongs to one account: registering an existing credential id is rejected.
   const newPasskey = await insertPasskey(ctx, {
     values: { userId: user.id, ...credential, userHandle, nameOnDevice, ...deviceColumns(requestDevice(ctx)) },
   });
@@ -57,7 +57,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   // The delete rolls back when MFA is on and this was the last passkey: it stays until MFA is turned off.
   const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
 
-  // A passkey id the user does not hold answers 204 too, without an email.
+  // Returns 204 even for a passkey id the user does not hold, without sending an email.
   if (deleted) {
     sendAccountSecurityEmail(user, 'passkey-deleted', { passkeyName: deleted.nameOnDevice });
     await recordSecurityEvent('auth.factor_removed', {
@@ -73,7 +73,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
 app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { purpose } = ctx.req.valid('json');
 
-  // A sign-in passkey challenge names no account: the account comes from the passkey the browser picks.
+  // A sign-in passkey challenge has no account: the account comes from the passkey the browser picks.
   const user = purpose === 'mfa' ? (await readMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
 
   return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user?.id }), 200);

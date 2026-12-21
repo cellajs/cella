@@ -48,10 +48,10 @@ const pgErrorMap: Record<string, { status: AppErrorStatus; type: ErrorKey; messa
   '40P01': { status: 409, type: 'write_conflict', message: 'Operation conflict, please retry' },
 };
 
-/** Named database constraints whose refusal is a rule the user can act on, mapped ahead of the generic code map. */
+/** Named database constraints whose rejection is user-actionable, mapped before the generic code map. */
 const pgConstraintMap: Record<string, { status: AppErrorStatus; type: ErrorKey; message: string }> = {
   [keepOrganizationAdminConstraint]: { status: 409, type: 'last_admin', message: 'An organization keeps at least one admin' },
-  // A connection of another tenant may hold the pair: the refusal names no connection.
+  // Another tenant's connection may hold the pair: the rejection omits any connection identifier.
   [ltiClientIdIndex]: { status: 409, type: 'lti_client_id_taken', message: 'The platform gave a client id another connection holds' },
 };
 
@@ -78,7 +78,7 @@ export function extractPgError(err: unknown): PgErrorInfo | null {
   return null;
 }
 
-/** Seconds a client waits before it retries a request an unavailable database, or its tenant's part of a pool, refused. */
+/** Retry delay (seconds) when the database is unavailable or a tenant exhausts its pool share. */
 const unavailableRetryAfter = 1;
 
 /** A Hono `HTTPException` carries no error key: its status picks one. */
@@ -94,7 +94,7 @@ interface ClientError {
   entityType?: AppError['entityType'];
   /** Extension members, each a top-level member of the body. */
   meta?: AppError['meta'];
-  /** Set by an `AppError` thrown with `willRedirect`: answer with a redirect to its error page in every mode. */
+  /** Set by `AppError` with `willRedirect`: respond with a redirect to the error page in every mode. */
   willRedirect: boolean;
 }
 
@@ -143,7 +143,7 @@ export function toClientError(
     };
   }
 
-  // The answer a full pool gives, to the one tenant that filled its part of it.
+  // Same 503 response as a full pool, scoped to the tenant that exhausted its pool share.
   if (err instanceof TenantConnectionsBusyError) {
     log.warn('Tenant at its part of the database connections', { err, ...fields });
     return {
@@ -197,7 +197,7 @@ export function toClientError(
 
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
-  // Redact secret path segments before logging or answering: Pino's key-based redaction cannot reach inside `path`.
+  // Redact secret path segments before logging or responding: Pino key redaction cannot inspect `path`.
   const safePath = redactUrl(clientPath(ctx.req.path));
   const answered = toClientError(err, {
     path: safePath,
@@ -206,14 +206,14 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
     organizationId: ctx.get('organization')?.id,
   });
 
-  // An undocumented error status is an authoring mistake: a test answers a 500 that names the fix, development warns.
+  // Undocumented error statuses fail in tests (500 with fix hint) and warn in development.
   const undocumented = checksAuthoringRules ? undocumentedErrorStatus(ctx.var.operationId, answered.status, answered.type) : undefined;
   const undocumentedInTest = undocumented && appConfig.mode === 'test';
   if (undocumentedInTest) console.error(undocumented);
   else if (undocumented) log.warn(undocumented);
   const clientError = undocumentedInTest ? { ...answered, ...jsonClientError('server_error', 500, undocumented, 'error') } : answered;
 
-  // Rate limiters read the outcome from this status: the redirect below answers 302 for any error.
+  // Rate limiters read this status because redirects below return 302 for any error.
   ctx.set('errorStatus', clientError.status);
   // Only a 403 is recorded here: rate limiters record a 401, and a 404 hides whether its subject exists.
   if (clientError.status === 403) recordDenial(ctx, clientError.type);
@@ -226,7 +226,7 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   const retryAfter = clientError.status === 429 || clientError.status === 503 ? clientError.meta?.retryAfter : undefined;
   if (typeof retryAfter === 'number') ctx.header('Retry-After', String(retryAfter));
 
-  // A navigation's refusal redirects to its error page; tests read the JSON body unless the error set `willRedirect`.
+  // Navigation rejections redirect to the error page; tests read JSON unless `willRedirect` is set.
   if (clientError.willRedirect || (ctx.var.errorPagePath !== undefined && appConfig.mode !== 'test')) {
     const redirectUrl = new URL(ctx.var.errorPagePath || '/error', appConfig.frontendUrl);
     redirectUrl.searchParams.set('error', clientError.type);

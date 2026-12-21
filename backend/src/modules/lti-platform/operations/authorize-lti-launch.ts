@@ -24,7 +24,7 @@ const dbCtx = { var: { db: baseDb } };
 
 const requestParam = z.string().max(maxLength.url).optional();
 
-/** A launch's OIDC authentication request (1EdTech Security Framework 5.1.1.2); `resubmission` adds `resubmitted`. */
+/** LTI OIDC authentication request params (1EdTech Security Framework 5.1.1.2). */
 const authenticationRequestSchema = z.object({
   scope: requestParam,
   response_type: requestParam,
@@ -41,11 +41,11 @@ const authenticationRequestSchema = z.object({
 
 type AuthenticationRequest = z.infer<typeof authenticationRequestSchema>;
 
-/** An error the launch posts back to the registered `redirect_uri` (OpenID Connect Core, section 3.1.2.6). */
+/** OIDC authentication error posted back to the registered `redirect_uri` (OIDC Core 3.1.2.6). */
 class LaunchError extends Error {
   readonly error: string;
   readonly description: string;
-  /** Logged, never sent: it may say more than the LTI tool may hear. */
+  /** Internal detail logged server-side and omitted from the LTI tool response. */
   readonly reason: string;
 
   constructor(error: string, description: string, reason = description) {
@@ -56,10 +56,10 @@ class LaunchError extends Error {
   }
 }
 
-/** Sent alike for no matching record and no session: a client never learns whether a visitor is signed in. */
+/** Shared error description for missing launch records and missing sessions to prevent session probing. */
 const noLaunchMatches = 'no launch matches the hints';
 
-/** The section 5.1.1.2 checks in the spec's order; they run before the launch record is read. */
+/** Validates OIDC launch params in section 5.1.1.2 order before reading the launch record. */
 const requireValidAuthenticationRequest = (request: AuthenticationRequest) => {
   if (!request.scope?.split(' ').includes('openid')) throw new LaunchError('invalid_scope', 'scope must be openid');
   if (request.response_type !== 'id_token') throw new LaunchError('unsupported_response_type', 'response_type must be id_token');
@@ -78,7 +78,7 @@ interface LaunchRecordRef {
   sessionId: string;
 }
 
-/** Spends the launch record only for the session that started it; for another session the record stays unspent. */
+/** Consumes the launch handoff token only for the originating session. */
 const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }: LaunchRecordRef) => {
   const record = await spendHandoffToken(dbCtx, { kind: 'lti-launch', rawToken: messageHint, id: loginHint, sessionId }).catch((err) => {
     if (err instanceof AppError && err.status === 401) return null;
@@ -91,7 +91,7 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
   return { personId: record.createdBy, target };
 };
 
-/** Checks again at launch time that the tab opens and that the person may open it. */
+/** Re-verifies tab availability and caller authorization at launch time. */
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
   const { resourceLink } = target;
   const { tenantId, organizationId } = resourceLink;
@@ -111,7 +111,7 @@ const requireLaunchAllowed = async ({ personId, target }: { personId: string; ta
   return { person, ...launcher };
 };
 
-/** The claims of a resource link launch (LTI Core 1.3, sections 5.3 and 5.4); the signer adds the times. */
+/** Builds LTI 1.3 resource link launch claims (sections 5.3 and 5.4); timestamps are added during signing. */
 const launchClaims = async ({ nonce, target, personId }: { nonce: string; target: LaunchTarget; personId: string }) => {
   const { account, installation, client, resourceLink } = target;
   const { person, memberships, channel } = await requireLaunchAllowed({ personId, target });
@@ -144,7 +144,7 @@ const launchClaims = async ({ nonce, target, personId }: { nonce: string; target
   };
 };
 
-/** Posts the request again from the app's origin: a navigation another site starts carries no session cookie. */
+/** Returns a same-origin self-submitting form to attach the session cookie after a cross-site navigation. */
 const resubmission = (request: AuthenticationRequest) => {
   const action = ltiIssuerUrl('authorization');
   const fields = Object.fromEntries(Object.entries(request).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]])));
@@ -152,13 +152,9 @@ const resubmission = (request: AuthenticationRequest) => {
 };
 
 /**
- * The launch endpoint (1EdTech Security Framework 5.1.1): answers a page that posts the ID token to the LTI tool.
- * It signs only for the browser session that started the launch (section 5.1.1.3).
- * A request without a session cookie gets the `resubmission` page once, then fails with `login_required`.
- * A refusal goes back to `redirect_uri` as an error with its `state`, save the 400 no URL of the LTI tool may hear.
- * @param sessionId - The app session the request presents, null without one.
- * @throws AppError 400 `lti_launch_refused` for a request without a known LTI `client_id` or with a `redirect_uri`
- *   that client did not register, refused in place.
+ * Handles the LTI OIDC authorization endpoint (1EdTech Security Framework 5.1.1), returning form-post fields for the signed ID token or OIDC error.
+ * Re-posts once from the app origin when the session cookie is absent; signs only for the initiating session.
+ * @throws AppError 400 `lti_launch_refused` when `client_id` is unknown or `redirect_uri` is unregistered.
  */
 export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sessionId: string | null) {
   const parsed = authenticationRequestSchema.safeParse(params);
@@ -166,11 +162,11 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   const registration = request?.client_id ? await findLtiRegistration(dbCtx, { clientId: request.client_id }) : undefined;
   const redirectUri = request?.redirect_uri;
   if (!request || !registration || !redirectUri || !registration.redirectUris.includes(redirectUri)) {
-    // An LTI tool's admin reads which URL was offered: commonly a target with a query its library sent as is.
+    // Include offered clientId and redirectUri in error metadata for tool troubleshooting.
     throw new AppError(400, 'lti_launch_refused', 'warn', { meta: { clientId: request?.client_id ?? null, redirectUri: redirectUri ?? null } });
   }
 
-  // The LTI tool's endpoint may redirect to any URL of its own that it registered.
+  // Allow form-action CSP targets across all origins registered by the LTI tool.
   const answer = (fields: Record<string, string>) => ({
     action: redirectUri,
     fields: { ...fields, ...(request.state && { state: request.state }) },

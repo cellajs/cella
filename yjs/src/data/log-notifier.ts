@@ -10,10 +10,7 @@ import { db } from './db';
 
 type SendNotices = (notices: LogNotice[]) => Promise<void>;
 
-/**
- * Batches committed appends into one notice per document, sent `delayMs` after the batch's first row.
- * One send runs at a time: a send waiting on the cluster-wide notify lock holds a pool connection the appends need.
- */
+/** Creates a debounced, single-flight notifier that batches committed log ids per document. */
 export function createLogNotifier(send: SendNotices, delayMs: number) {
   const pending = new Map<string, { doc: YjsDocKey; ids: number[] }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +19,7 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
   const arm = (): void => {
     if (timer || sending || pending.size === 0) return;
     timer = setTimeout(() => void flush(), delayMs);
-    // A batch never keeps the process alive: shutdown flushes it before the pool closes.
+    // Do not keep the process alive; shutdown flushes pending notices explicitly.
     timer.unref();
   };
 
@@ -53,7 +50,6 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
     await sending;
   };
 
-  /** Queues a committed row of `doc`. */
   const queue = (doc: YjsDocKey, id: number): void => {
     const key = docKey(doc);
     const entry = pending.get(key);
@@ -65,5 +61,5 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
   return { queue, flush };
 }
 
-/** Each batch is one `pg_notify` statement on the pool, in a transaction of its own. */
+/** Shared notifier sending batched `pg_notify` calls on the relay pool. */
 export const logNotifier = createLogNotifier((notices) => notifyYjsLog({ var: { db } }, { notices }), resourceLimits.logNotices.delayMs);

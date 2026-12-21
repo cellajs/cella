@@ -38,11 +38,10 @@ const { awareness, compaction } = resourceLimits;
 
 const awarenessWindowMs = 1000 / awareness.framesPerSecond;
 
-/** Entries a socket sends inside its rate window wait here and are relayed as one frame when the window ends. */
+/** Coalesced awareness entries buffered within a socket's rate-limit interval. */
 interface AwarenessWindow {
-  /** When the socket last relayed a frame, epoch ms; 0 before its first. */
+  /** Epoch ms of last relayed awareness frame, or 0 before the first. */
   relayedAt: number;
-  /** The latest held entry per client id. */
   held: Map<number, AwarenessEntry>;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -57,7 +56,7 @@ function readMessageType(decoder: decoding.Decoder): number | null {
   }
 }
 
-/** Message type of a raw frame, without decoding the rest; null when its leading varint does not decode. */
+/** Reads the leading message type varint of a frame, or null if malformed. */
 export function peekMessageType(data: Uint8Array): number | null {
   return readMessageType(decoding.createDecoder(data));
 }
@@ -70,7 +69,7 @@ function encodeSync(subtype: (typeof yjsSyncSubtypes)[keyof typeof yjsSyncSubtyp
   return encoding.toUint8Array(encoder);
 }
 
-/** Sent before every Step1 answer: a client on another seed id drops its document before merging or replying. */
+/** Sent before every Step1 response; clients with a mismatched seed id reset before merging. */
 function encodeSeedId(seedId: string): Uint8Array {
   const encoder = encoding.createEncoder();
   encoding.writeVarUint(encoder, yjsMessageTypes.SeedId);
@@ -78,18 +77,17 @@ function encodeSeedId(seedId: string): Uint8Array {
   return encoding.toUint8Array(encoder);
 }
 
-/** Tells a socket that one more of its Step2 or Update frames was handled. */
 function sendSaved(collab: CollabSession, ws: CollabSocket): void {
   sendFrame(collab.doc.tenantId, ws, savedFrame);
 }
 
-/** Closes a socket whose frame is refused; the refused frame reaches neither the log nor a peer. */
+/** Closes a socket with BadRequest (4400) when a frame is rejected. */
 export function refuseFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
   log.warn(`${reason} refused for ${docKey(doc)}`, { userId });
   ws.close(yjsCloseCodes.BadRequest, reason);
 }
 
-/** One entry of a y-protocols awareness update; `state` is its JSON text. */
+/** Decoded y-protocols awareness entry; `state` is raw JSON. */
 interface AwarenessEntry {
   clientId: number;
   clock: number;
@@ -111,7 +109,7 @@ function decodeAwarenessEntries(update: Uint8Array): AwarenessEntry[] | null {
   return entries;
 }
 
-/** Peers render `color` in a `style` attribute: any value but `#rrggbb` could paint over a page or load an image. */
+/** Strict hex color validation prevents CSS injection when peers render `color` in a `style` attribute. */
 const presenceStateSchema = z.union([
   z.null(),
   z.object({ user: z.object({ name: z.string().max(maxLength.field), color: z.string().regex(/^#[0-9a-f]{6}$/i) }).optional() }),
@@ -136,10 +134,7 @@ function encodeAwarenessMessage(entries: AwarenessEntry[]): Uint8Array {
   return encoding.toUint8Array(encoder);
 }
 
-/**
- * Relays the entries a socket may announce: an entry for another user's client would move or remove their cursor.
- * A frame with no entry to relay starts no rate window: y-websocket re-sends every change it applies.
- */
+/** Relays authorized awareness entries; frames with no relayable entries do not start a rate-limit interval. */
 function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, rate: AwarenessWindow, entries: AwarenessEntry[]): void {
   const relayed: AwarenessEntry[] = [];
   for (const entry of entries) {
@@ -147,11 +142,11 @@ function relayAwareness(ctx: SocketContext, collab: CollabSession, ws: CollabSoc
   }
   if (relayed.length === 0) return;
   rate.relayedAt = Date.now();
-  // Echoed to the sender: an editor alone gets nothing else, and y-websocket closes a socket idle for 30 s.
+  // Echo to sender to prevent solo editors from hitting y-websocket's 30 s idle timeout.
   broadcastToCollab(collab, encodeAwarenessMessage(relayed));
 }
 
-/** Holds each client's latest entry until the window ends: dropped, it would leave peers a stale cursor up to 15 s. */
+/** Buffers the latest entry per client until the rate interval expires to avoid stale peer cursors. */
 function holdAwareness(
   ctx: SocketContext,
   collab: CollabSession,
@@ -176,20 +171,20 @@ function holdAwareness(
   }, waitMs);
 }
 
-/** Sends a joining socket its session's presence in one frame: peers' cursors show before their next change. */
+/** Sends current session presence to a newly joined socket in one awareness frame. */
 export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
   const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
   if (entries.length > 0) sendFrame(collab.doc.tenantId, ws, encodeAwarenessMessage(entries));
 }
 
-/** Applies one frame of a socket joined to `doc`, the document its authorization read. */
+/** Processes one incoming WebSocket frame for an authorized socket. */
 export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabSocket, data: Uint8Array): Promise<void> {
   if (data.length < 2) return;
 
   const decoder = decoding.createDecoder(data);
   const messageType = readMessageType(decoder);
   const collab = getCollab(doc);
-  // The session ended while this frame waited: the frame is of a dropped seed id and reaches no log or peer.
+  // Ignore frames queued before the session ended.
   if (!collab?.sockets.has(ws)) return;
 
   if (messageType === yjsMessageTypes.Sync) {
@@ -204,7 +199,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
     }
 
     if (syncType === yjsSyncSubtypes.Step1) {
-      // Each answer loads, merges and sends the whole document.
+      // Reject duplicate handshakes to avoid repeated full-document loads.
       if (ctx.handshaken) {
         refuseFrame(doc, ctx.userId, ws, 'Second handshake');
         return;
@@ -216,7 +211,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
       ctx.awaitingReply = false;
       if (await receiveUpdate(collab, ctx.userId, ws, payload)) sendSaved(collab, ws);
     } else if (syncType === yjsSyncSubtypes.Update) {
-      // Dropped while the Step2 reply is due: the reply carries it, and a client on another seed id logs nothing.
+      // Drop updates while awaiting Step2; the Step2 reply carries them and avoids logging stale seed edits.
       if (ctx.awaitingReply || (await receiveUpdate(collab, ctx.userId, ws, payload))) sendSaved(collab, ws);
     }
   } else if (messageType === yjsMessageTypes.Awareness) {
@@ -227,7 +222,6 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
       refuseFrame(doc, ctx.userId, ws, 'Malformed awareness');
       return;
     }
-    // A frame with more entries than a client announces reaches no peer and holds no client.
     if (!entries) return;
 
     const rate = awarenessWindows.getOrInsertComputed(ws, () => ({ relayedAt: 0, held: new Map() }));
@@ -237,10 +231,7 @@ export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabS
   }
 }
 
-/**
- * Takes a socket out of its session and removes its presence from peers, except a client another socket took over.
- * Each released client gets a null state one clock past the last relayed: peers apply it as the client's own removal.
- */
+/** Removes a socket from its session and broadcasts null presence (clock + 1) for its released awareness clients. */
 export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
   const rate = awarenessWindows.get(ws);
   if (rate) {
@@ -254,7 +245,7 @@ export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
   broadcastToCollab(collab, encodeAwarenessMessage(released.map(({ clientId, clock }) => ({ clientId, clock: clock + 1, state: 'null' }))));
 }
 
-/** Seeds nothing for a description that does not convert: an empty document would replace it at the next write. */
+/** Seeds a document from its entity description; returns `unconvertible` on conversion failure to avoid overwriting with empty state. */
 async function seedFromDescription(doc: YjsDocRef): Promise<YjsDocumentRead | null | 'unconvertible'> {
   let unconvertible = false;
   try {
@@ -273,7 +264,7 @@ async function seedFromDescription(doc: YjsDocRef): Promise<YjsDocumentRead | nu
   }
 }
 
-/** Broadcasts the rows the session's sockets lack and marks them seen; returns how many it sent. */
+/** Broadcasts unseen log rows to the session and marks them seen; returns the count sent. */
 function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: CollabSocket): number {
   let relayed = 0;
   for (const row of rows) {
@@ -287,10 +278,7 @@ function relayRows(collab: CollabSession, rows: readonly LogRow[], exclude?: Col
   return relayed;
 }
 
-/**
- * Reads the document and relays the rows the session's sockets lack, except to `ws`, which gets the whole state.
- * @returns Null when the document was retired or reseeded, its entity is gone, or its description does not convert.
- */
+/** Loads document state and relays unseen rows to peers (excluding `ws`); returns null if deleted, reseeded, or unconvertible. */
 async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Promise<{ state: Uint8Array | null; seedId: string } | null> {
   const { doc } = collab;
   let document = await findDocument(doc);
@@ -298,17 +286,15 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
     endCollab(collab, document ? 'reseeded' : 'retired');
     return null;
   }
-  // A client that seeded offline from the same description holds the same seed and seed id.
   if (!document) {
     const seed = await seedFromDescription(doc);
     if (seed === 'unconvertible') {
-      // Refused like a malformed frame: a reconnect would find the same description.
+      // Close with BadRequest to prevent infinite reconnect loops on an unconvertible description.
       for (const socket of collab.sockets) socket.close(yjsCloseCodes.BadRequest, 'Description does not convert');
       return null;
     }
     document = seed;
   }
-  // The entity was deleted after the socket was authorized: its reconnect is told so.
   if (!document) {
     endCollab(collab);
     return null;
@@ -316,23 +302,19 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
   const { state, merged } = mergeLog(document.base, document.rows);
   const heldBytes = document.rows.reduce((bytes, row) => bytes + row.payload.length, document.base.length);
   if (collab.seedId === null) {
-    // First load: no socket holds any of the document yet, and each handshake answers with all of it.
     for (const row of merged) collab.seen.add(row.id);
-    // A log an earlier session or the HTTP routes left unmaterialized is posted now: its refusal, if any, reaches the sockets.
+    // Compact pre-existing log rows to deliver any materialization rejection to connected sockets.
     if (merged.length > 0) scheduleCompaction(collab);
   } else if (relayRows(collab, merged, ws) > 0) {
     scheduleCompaction(collab);
   }
   collab.seedId = document.seedId;
-  // Never lowered: an update appended since the read is in the count, not in the read.
+  // Monotonic: concurrent appends may already be counted.
   collab.maxHeldBytes = Math.max(collab.maxHeldBytes, heldBytes);
   return { state, seedId: document.seedId };
 }
 
-/**
- * Answers the client's state vector, then sends the relay's: y-websocket's Step2 reply uploads what the relay lacks.
- * Peer frames broadcast during the handshake follow the answer; after an early return the next handshake carries them.
- */
+/** Responds to Sync Step1 with seed id, rejection state, Step2 diff, relay Step1, and buffered peer frames. */
 async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
   if (ws.readyState !== ws.OPEN) return;
   try {
@@ -370,46 +352,36 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
   }
 }
 
-/**
- * Logs the update durably under its sender before broadcasting it to peers, re-encoded: bytes behind it in the frame reach no peer.
- * The row counts as seen before its append commits: the notice of the relay's own append relays nothing.
- * @returns True once the update is logged or carried nothing: its sender may be told it is saved.
- */
+/** Appends a valid update to the log before broadcasting it; returns true if saved or empty. */
 async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSocket, update: Uint8Array): Promise<boolean> {
   const kind = classifyUpdate(update);
-  // A client's Step2 reply carries nothing when it holds nothing the relay lacks.
   if (kind === 'empty') return true;
-  // Logged, it would break every later merge of the document.
   if (kind === 'malformed') {
     refuseFrame(collab.doc, userId, ws);
     return false;
   }
 
-  // Before any handshake, the update takes the seed id a load finds; none means the session ended.
   const seedId = collab.seedId ?? (await withDocumentLock(collab, () => loadDocumentState(collab)))?.seedId;
   if (!seedId) return false;
   const { maxHeldBytes } = collab;
-  // Counted before the append, for the next one in flight; an update the log refuses stays counted.
+  // Reserve bytes before append for concurrent in-flight updates.
   collab.maxHeldBytes += update.length;
   const appendResult = await appendUpdate(collab.doc, userId, update, seedId, maxHeldBytes, (id) => collab.seen.add(id));
-  // A document at its byte cap takes nothing more from the sender; its peers stay.
   if (appendResult.status === 'too-large') {
     refuseFrame(collab.doc, userId, ws, 'Document too large');
     return false;
   }
-  // The update was classified above: a status other than `appended` here means the document was retired or reseeded.
   if (appendResult.status !== 'appended') {
     endCollab(collab, appendResult.status === 'reseeded' ? 'reseeded' : 'retired');
     return false;
   }
-  // The session ended while the append ran: its peers are gone and no timer may run on it.
   if (getCollab(collab.doc) !== collab) return false;
   broadcastToCollab(collab, encodeSync(yjsSyncSubtypes.Update, update), ws);
   scheduleCompaction(collab);
   return true;
 }
 
-/** Relays the log rows the sockets lack, on the document lock; a call joins a catch-up still waiting for the lock. */
+/** Relays unseen log rows under the document lock, coalescing concurrent callers. */
 export function catchUp(collab: CollabSession): Promise<void> {
   if (collab.queuedCatchUp) return collab.queuedCatchUp;
   const run = withDocumentLock(collab, async () => {
@@ -425,15 +397,14 @@ export function catchUp(collab: CollabSession): Promise<void> {
   return run;
 }
 
-/** Starts a catch-up nothing awaits; after a failure, the next notice, active stamp or handshake retries. */
+/** Fires a catch-up without awaiting; failures retry on the next notice, stamp, or handshake. */
 function startCatchUp(collab: CollabSession): void {
   catchUp(collab).catch((err) => log.warn(`Relaying the log of ${docKey(collab.doc)} failed`, { err }));
 }
 
-// An active stamp that finds a row the session never relayed means a notice was missed.
 setCatchUpHandler(startCatchUp);
 
-/** Catches up on any unseen row id in a notice, not only the newest: rows of one batch can commit out of id order. */
+/** Handles a log notice; checks all ids because batched commits can arrive out of order. */
 export function onLogNotice(notice: LogNotice): void {
   const collab = getCollab(notice);
   if (!collab) return;
@@ -441,12 +412,12 @@ export function onLogNotice(notice: LogNotice): void {
   else if (notice.logIds.some((id) => !collab.seen.has(id))) startCatchUp(collab);
 }
 
-/** Catches every session up after the log listener (re)connects: notices sent while it was down never arrive. */
+/** Catches up all active sessions after the log listener connects or reconnects. */
 export function catchUpEverySession(): void {
   for (const collab of getCollabs()) startCatchUp(collab);
 }
 
-/** Debounces compaction up to a deadline: someone typing without pause still reaches viewers and the row. */
+/** Debounces compaction while capping delay at `compaction.maxWaitMs` during continuous editing. */
 function scheduleCompaction(collab: CollabSession): void {
   if (collab.compactTimer) clearTimeout(collab.compactTimer);
   const now = Date.now();
@@ -460,13 +431,13 @@ function scheduleCompaction(collab: CollabSession): void {
   );
 }
 
-/** Compacts under the document lock, clearing the deadline first: a later update gets a deadline of its own. */
+/** Runs compaction under the document lock and schedules exponential backoff on retryable errors. */
 export async function runCompaction(collab: CollabSession): Promise<CompactionResult> {
   collab.compactDueAt = undefined;
   const outcome = await withDocumentLock(collab, async () => {
     try {
       const result = await compactDocument(collab.doc, collab.seedId, {
-        // Rows a missed notice left unrelayed reach the sockets before they fold into the base.
+        // Relay any rows missed by notices before folding them into the base.
         read: (rows) => relayRows(collab, rows),
         removed: (ids) => {
           for (const id of ids) collab.seen.delete(id);
@@ -485,7 +456,7 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
   return outcome;
 }
 
-// A `retry` schedules its own run: only an edit schedules a window. Without a socket, the finish posts the log.
+/** Schedules exponential backoff after a retryable compaction while sockets remain connected. */
 function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
   const stillOpen = () => getCollab(collab.doc) === collab && collab.sockets.size > 0;
   if (result !== 'retry' || !stillOpen()) {
@@ -493,7 +464,7 @@ function scheduleRetry(collab: CollabSession, result: CompactionResult): void {
     return;
   }
   collab.retryDelayMs = Math.min(collab.retryDelayMs === undefined ? compaction.retryMs : collab.retryDelayMs * 2, compaction.retryMaxMs);
-  // An update logged during the run armed its own window, which posts first
+  // A newer update already armed a compaction timer.
   if (collab.compactTimer) return;
   collab.compactTimer = setTimeout(() => {
     collab.compactTimer = undefined;

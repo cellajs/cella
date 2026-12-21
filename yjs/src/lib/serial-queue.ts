@@ -1,16 +1,15 @@
 // review:unreviewed
 
-/** Runs tasks one at a time in enqueue order; a failing task reports and does not block the next. */
+/** FIFO async task queue; task errors are reported to `onError` without blocking subsequent tasks. */
 export interface SerialQueue {
   /** Resolves once the task has run (or was skipped because the queue closed). Never rejects. */
   enqueue: (task: () => Promise<void> | void) => Promise<void>;
   /** Drops every task not yet started; running tasks finish. */
   close: () => void;
-  /** True once `close` ran: no task starts after it. */
   readonly closed: boolean;
 }
 
-/** An open, empty queue; `onError` receives what a task throws. */
+/** Creates a serial async queue that forwards task errors to `onError`. */
 export function createSerialQueue(onError: (err: unknown) => void): SerialQueue {
   let tail: Promise<void> = Promise.resolve();
   let closed = false;

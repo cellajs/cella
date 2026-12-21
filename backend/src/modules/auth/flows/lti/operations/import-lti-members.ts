@@ -56,7 +56,7 @@ interface ImportTarget {
 
 /**
  * Writes one listed person under the lock a launch of them takes; any outcome but `imported` writes nothing.
- * @returns `member_limit` when the person needs a seat and the tenant's member limit leaves none.
+ * @returns `member_limit` when the person needs a seat and the tenant has reached its member limit.
  */
 const importPerson = async (ctx: DbContext, { connection, context, channel, organization, memberQuota, by }: ImportTarget, person: LtiMember) => {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
@@ -157,7 +157,7 @@ export const ltiMemberImportQueue = {
   },
 } satisfies BackendQueue;
 
-/** Queues a member import of the context; a job store that refuses the job is logged, never thrown. */
+/** Queues a member import of the context; a job store rejection is logged, never thrown. */
 export const requestLtiMemberImport = async (context: LtiContextModel) => {
   const { connectionId } = context;
   if (!context.membershipsUrl || !connectionId || importedLately(context)) return;

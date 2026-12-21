@@ -6,13 +6,13 @@ description: Run the WCAG audit, fix what it finds, check each fix in the runnin
 
 # The accessibility audit loop
 
-`pnpm cella a11y` decides what tools can prove and writes the ledger, `cella/a11y-ledger.json`. The rest it leaves open, with a packet per page for a reviewer. This skill is the procedure around it: run, fix, check the fix, rerun, review, record. The [CLI README](https://github.com/cellajs/cella-cli#a11y) owns the accessibility audit: its jobs and flags, partial runs, failed visits, how a row is decided and what publishing refuses. Agents also report failures that are not there. The rules below lean toward leaving a row open.
+`pnpm cella a11y` decides what tools can prove and writes the ledger, `cella/a11y-ledger.json`. The rest it leaves open, with a packet per page for a reviewer. This skill is the procedure around it: run, fix, check the fix, rerun, review, record. The [CLI README](https://github.com/cellajs/cella-cli#a11y) owns the accessibility audit: its jobs and flags, partial runs, failed visits, how a row is decided and what publishing rejects. Agents also report failures that are not there. The rules below lean toward leaving a row open.
 
 Passing automated checks shows that no failure was found, not that a criterion is met. Treat Supports from the audit as strong evidence, and spot-check it during the manual pass.
 
 ## Run
 
-Hold a testbed for the fix loop (`pnpm testbed`, attached to your session), so partial runs (`pnpm cella a11y --states <ids>`) skip its start. Every run prints its results folder: `.git/cella-a11y/` in the main checkout, the worktree's own git directory in a linked one. The files below are named from there.
+Hold a testbed for the fix loop (`pnpm testbed`, attached to your session). Partial runs (`pnpm cella a11y --states <ids>`) then skip its start. Every run prints its results folder: `.git/cella-a11y/` in the main checkout, the worktree's own git directory in a linked one. The files below are relative to that folder.
 
 - A run with skipped visits writes no ledger. Fix the cause (a state's opener that no longer finds its button, a redirect) and run again. Read the visit's `failure-<mode>.png` and `.json` first: a step often fails on what an earlier one left behind, such as a page that fell into its error boundary.
 - A probe that fails once and passes on a rerun was a timing miss; rerun before recording it.
@@ -55,10 +55,10 @@ Use this part after a full audit, when `pnpm cella a11y report` lists open crite
 
 ## Rules
 
-1. **Evidence first.** Every finding names the state and the element: "org-members: the grid's sort buttons are named only 'button'". A decision without it is refused.
+1. **Evidence first.** Every finding identifies the state and the element: "org-members: the grid's sort buttons are named only 'button'". A decision without it is rejected.
 2. **Cover the scope.** Supports means every state the criterion applies to was looked at. Say how many in the evidence.
 3. **Verify a failure in the live page** before recording it: open the state, find the element, confirm in the DOM or the tree. A screenshot alone misleads (text in an image, an element below the fold).
-4. **When unsure, record `open`** with what was seen. A wrong Supports reaches a published report; an open row costs a person a minute.
+4. **When unsure, record `open`** with what was seen. A wrong Supports reaches a published report; an open row costs a reviewer a minute.
 5. **Stay inside the criterion.** Read its text in WCAG 2.2 Understanding first; note other problems for the row they belong to.
 6. **Do not decide what needs assistive technology.** 4.1.2 and 4.1.3 get findings from the tree, never Supports: only a screen reader shows what is announced.
 7. **Ignore development-only UI**: the debug menu, devtools and the "Sign in as the seeded admin" banner.
@@ -70,13 +70,13 @@ From the packets alone:
 
 | Criterion | Look at | Passes when | Common false alarm |
 | --- | --- | --- | --- |
-| 1.1.1 Non-text Content | `facts.images`, icon buttons in `tree.yml`, the screenshot | Each informative image and icon control has a name that serves the same purpose; decoration is hidden | An avatar next to the person's name is decoration |
+| 1.1.1 Non-text Content | `facts.images`, icon buttons in `tree.yml`, the screenshot | Each informative image and icon control has a name that serves the same purpose; decoration is hidden | An avatar next to the user's name is decoration |
 | 1.3.1 Info and Relationships | Screenshot against `tree.yml` | What looks like a heading, list, table, group or label is one in the tree | A visual card grid needs no list role |
 | 1.3.2 Meaningful Sequence | Order in `tree.yml` against reading order in the screenshot | The tree reads in an order that makes sense | Sidebars before main content |
 | 1.3.3 Sensory Characteristics | Instructions in the text | None relies on shape, color, size, position or sound alone | "Above" and "below" with a named target |
 | 1.4.1 Use of Color | Links in text, states, errors, badges, charts | Each also differs by text, icon, underline or shape | Decorative color |
 | 1.4.5 Images of Text | Screenshot, `facts.images` | Text is text; logos are exempt | Screenshots shown as content |
-| 2.4.1 Bypass Blocks | `facts.landmarks` | A main landmark or skip link on each page; an open overlay holds focus, so it needs none | |
+| 2.4.1 Bypass Blocks | `facts.landmarks` | A main landmark or skip link on each page; an open overlay holds focus and needs none | |
 | 2.4.3 Focus Order | `tab-order.json` positions against the screenshot | Focus follows the visual and logical order | A grid moves by arrow keys; sticky headers come first |
 | 2.4.4 Link Purpose | Links in `tree.yml` | Each name, with its sentence or cell, tells where it goes | Repeated "Edit" inside a named row |
 | 2.4.5 Multiple Ways | Navigation, search and links across states | Each page is reachable in two ways; steps in a process are exempt | |
@@ -84,7 +84,7 @@ From the packets alone:
 | 2.5.3 Label in Name | `facts.labelNotInName` | Every entry's name contains its visible text | A count badge beside the label |
 | 3.1.2 Language of Parts | `facts.otherLanguages`, text in another language | Such passages carry `lang`; names and technical terms are exempt | |
 | 3.2.3, 3.2.4, 3.2.6 | Navigation, repeated controls and help across states | Same order, same names, help in the same place | |
-| 3.3.2 Labels or Instructions | `facts.fields` | Each field has a visible label; required and format are stated | A search field with a labelled button |
+| 3.3.2 Labels or Instructions | `facts.fields` | Each field has a visible label; required and format are stated | A search field with a labeled button |
 
 From the source, with the tools' notes as the starting point: 1.2.1 to 1.2.5 and 1.4.2 (does the app publish media, or only play what users upload?), 2.2.1 (time limits: the session lifetime, sign-in challenges, toasts that close by themselves), 2.2.2 (motion that starts by itself), 2.5.1 and 2.5.7 (is there a button for every gesture and drag?), 2.5.2 (do actions fire on release?).
 
@@ -92,7 +92,7 @@ By driving the browser (the `verify` skill explains how to launch, sign in and d
 
 ## Record
 
-Write the decisions to a JSON file and record them in one go. A decision that the evidence cannot carry is refused, and then nothing is written.
+Write the decisions to a JSON file and record them in one go. A decision without sufficient evidence is rejected, and nothing is written.
 
 ```json
 [
@@ -107,7 +107,7 @@ pnpm cella a11y decide --file decisions.json
 pnpm cella a11y report
 ```
 
-`remarks` go into the published report: plain words for someone who uses the product, what does not work and how to get around it. `evidence` is for whoever checks the decision. An agent's decision is stored as `decidedBy: "agent"` and marked in the draft report: a missed failure would publish a wrong Supports, so it stays provisional until a person confirms it with `--by human`. `manual-pass.md` lists what a person confirms and what needs assistive technology.
+`remarks` go into the published report: plain words for someone who uses the product, what does not work and how to get around it. `evidence` is for whoever checks the decision. An agent's decision is stored as `decidedBy: "agent"` and marked in the draft report. Because a missed failure would publish a wrong Supports, it stays provisional until a human confirms it with `--by human`. `manual-pass.md` lists what a human confirms and what needs assistive technology.
 
 ## In an app
 

@@ -4,7 +4,7 @@ import { batchUpdateMax } from 'shared/sync/sync-pace';
 import { batchUpdateTerms } from '#/core/schema-evolution/update-schema';
 import { createXRoutes, errors, json, jsonBody, replayedCreateLabel, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
-import { keptRangeAnswers } from '#/middlewares/range-answers';
+import { rangeResponseCache } from '#/middlewares/range-response-cache';
 import { bulkPointsLimiter, presignedUrlLimiter, sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   mockAttachmentsPageResponse,
@@ -42,11 +42,12 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     method: 'get',
     path: '/',
     xEnabledBy: { product: 'attachment' },
-    xCache: [keptRangeAnswers('attachment')],
+    xCache: [rangeResponseCache('attachment')],
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
-    summary: 'Get attachments',
-    description: 'Lists the attachments of the organization, with optional search, sorting and paging. Returns metadata and the description as text.',
+    summary: 'List attachments',
+    description:
+      'Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.',
     request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),
@@ -59,7 +60,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Create attachments',
     description:
-      "Registers one or more new attachments after client side upload. Includes metadata like name, content type, size and storage keys. Every storage key must lie under the caller's own upload prefix and name a stored object; the size comes from storage.",
+      "Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.",
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
       200: json(replayedCreateLabel, attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
@@ -73,8 +74,8 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
-    summary: 'Update attachments',
-    description: `Renames up to ${batchUpdateMax} attachments or replaces their descriptions, each with its own ops, in one transaction. ${batchUpdateTerms}`,
+    summary: 'Batch rename attachments',
+    description: `Renames up to ${batchUpdateMax} attachments in one transaction. Use updateAttachment to replace a description. ${batchUpdateTerms}`,
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
@@ -85,7 +86,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Get attachment',
-    description: 'Returns one attachment: its metadata and the description as text.',
+    description: 'Returns one attachment by ID, including its metadata and plain-text description.',
     request: { params: attachmentParamSchema },
     responses: { 200: json('Attachment', attachmentSchema) },
   }),
@@ -97,9 +98,9 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [singlePointsLimiter],
     xMcpTool: { entity: 'attachment' },
     summary: 'Update attachment',
-    description: 'Renames an attachment or replaces its description.',
+    description: 'Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.',
     request: { params: attachmentParamSchema, body: jsonBody(attachmentUpdateStxBodySchema, mockUpdateAttachmentBody()) },
-    responses: { 200: json('Attachment was updated', attachmentSchema) },
+    responses: { 200: json('Attachment updated', attachmentSchema) },
   }),
   linkAttachmentKeys: xRoute({
     method: 'post',
@@ -110,7 +111,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Link attachment keys',
     description:
-      'Stores the storage keys of a file its uploader uploaded after creating the attachment, for a file added offline. Only the uploader may link them, under their own upload prefix, and only while the attachment has no stored file. Repeating the same keys returns the attachment unchanged.',
+      'Attaches storage keys for a file uploaded after the attachment was created (for offline uploads). Only the original uploader can link keys under their upload prefix while the attachment has no stored file; repeating the same keys returns the attachment unchanged.',
     request: { params: attachmentParamSchema, body: jsonBody(attachmentLinkKeysBodySchema, mockLinkAttachmentKeysBody()) },
     responses: { 200: json('Attachment with stored file', attachmentSchema), ...errors(409) },
   }),
@@ -123,9 +124,9 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Replace attachment file',
     description:
-      "Stores another file under an attachment whoever may update it uploaded under their own upload prefix, as a crop of a picture does. The attachment keeps its id, name, description and link, takes the new file's keys, size and content type, and names who replaced the file and when. The file it gives up is deleted. An attachment that is a link, whose file is not stored yet or whose file is in the public bucket is refused, and so is a replace of a file that changed since the client read it. Repeating the same keys returns the attachment unchanged.",
+      "Replaces an attachment's stored file with a new file uploaded under the caller's upload prefix (requires update permission). Keeps the attachment ID, name, description, and link, updates keys, size, content type, and replacement metadata, and deletes the previous file. Rejects link attachments, unstored or public-bucket files, and stale replacements where the file changed since read; repeating the same keys returns the attachment unchanged.",
     request: { params: attachmentParamSchema, body: jsonBody(attachmentReplaceFileBodySchema, mockReplaceAttachmentFileBody()) },
-    responses: { 200: json('Attachment with its new file', attachmentSchema), ...errors(409) },
+    responses: { 200: json('Attachment with replaced file', attachmentSchema), ...errors(409) },
   }),
   batchDeleteAttachments: xRoute({
     method: 'post',
@@ -135,8 +136,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
     summary: 'Delete attachments',
-    description:
-      'Deletes one or more attachments by ID. Their stored files are kept for the deleted-items period, then deleted when the nightly retention job removes the rows.',
+    description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.',
     request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
@@ -150,7 +150,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Get presigned URLs',
     description:
-      'Signs download URLs for up to 50 private attachment files in one call, referenced by id + variant. Missing and denied ids come back in a uniform refusedIds list (no 403/404 split), and the call succeeds even when every item is refused. Public files should use the public CDN URL directly. Requires organization context.',
+      'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
     request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),
@@ -164,8 +164,8 @@ export const attachmentShareRoutes = createXRoutes(attachmentTags, {
     xEnabledBy: { product: 'attachment' },
     xGuard: [publicGuard],
     xRateLimiter: [sharedReadLimiter, presignedUrlLimiter],
-    summary: 'Get presigned URLs of a share',
-    description: `Signs download URLs for up to 50 files of the shared row that holds the link code, of every type with a visitor view: the row itself when it is an attachment, and the attachments that are part of it. Every other id comes back in refusedIds. ${visitorRefusals} So does a type other than the row's.`,
+    summary: 'Get presigned URLs for a share',
+    description: `Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in \`refusedIds\`. ${visitorRefusals} A mismatched entity type returns the same 404.`,
     request: { params: visitorParamSchema, body: jsonBody(presignShareUrlsBodySchema) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),

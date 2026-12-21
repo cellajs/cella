@@ -23,7 +23,7 @@ export const secretColumnsByTable = {
   signing_keys: ['privateJwk'],
   tokens: ['secretHash', 'singleUseToken'],
   totps: ['secret'],
-  // Last: TypeScript then refuses (TS2783) an app entry that would overwrite a template table's list.
+  // Last to make TypeScript reject (TS2783) any app entry shadowing a template table.
   ...appSecretColumns,
 } as const satisfies Record<string, readonly string[]>;
 

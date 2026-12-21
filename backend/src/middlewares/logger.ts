@@ -27,7 +27,7 @@ export const loggerMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
   if (isBenchTraffic(userId, tenantId) && status < 500) return;
 
   const logData = { requestId, method, url: path, status, responseTime, userId, sessionId };
-  // The message names the route, never the path, which can hold a token.
+  // Message uses the route pattern, never the raw path (which may hold a token).
   const message = `${method} ${routePath(ctx, -1)} ${status} ${responseTime} ms`;
 
   if (status >= 500) requestLogger.error(logData, message);

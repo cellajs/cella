@@ -13,21 +13,18 @@ import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction
 import { dropMessage, parseSecurityEvent, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { recordAndHandOver } from './record-flush';
-import { rebuildBooks } from './verify';
+import { rebuildSyncCounters } from './verify';
 
 function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
 }
 
-/** Published beside the captured tables. Only `admin_role` writes it: no other login can declare a transaction bulk. */
+/** Published alongside captured tables; only `admin_role` can write it to declare a bulk transaction. */
 const syncBulkWritesTableName = getTableName(syncBulkWritesTable);
 
-/**
- * Acknowledges a position to the slot and keeps it for the status timer to repeat.
- * @returns Whether the position was sent.
- */
+/** Acknowledges `lsn` to the replication slot and saves it for the status timer; returns whether sent. */
 async function acknowledgePosition(lsn: string): Promise<boolean> {
-  // Nothing more is acknowledged on this subscription after a failure: a later position would pass the failed change.
+  // Stop acknowledging after a failure to avoid advancing past the failed change.
   if (flushBuffer.failed) return false;
   if (!(await replicationState.client?.acknowledge(lsn))) return false;
   replicationState.lastAckedLsn = lsn;
@@ -37,13 +34,13 @@ async function acknowledgePosition(lsn: string): Promise<boolean> {
 const flushBuffer = new FlushBuffer(
   recordAndHandOver,
   async (position) => {
-    // Once the flush's position is acknowledged, a failure recorded before the flush is behind CDC.
+    // Acknowledging a flush clears any prior failure.
     if (await acknowledgePosition(position)) replicationState.clearFailure();
   },
   resourceLimits.buffers.flushWindowMs,
 );
 
-/** Every failure ends the subscription unacknowledged: the next subscription reads the same changes again. */
+// Failed flushes stop the subscription unacknowledged for replay on the next subscription.
 flushBuffer.onFailed = (error, position) => {
   replicationState.recordFailure(position, error);
   void replicationState.client?.stop();
@@ -51,47 +48,43 @@ flushBuffer.onFailed = (error, position) => {
 
 const txBuffer = new TransactionBuffer((changes) => flushBuffer.enqueue(changes));
 
-/**
- * Stands in for a discarded transaction's flush: records what came before, rebuilds the books when it changed captured
- * rows, and only then acknowledges its commit. A failed rebuild fails the subscription and runs again when the stream is read again.
- */
+/** Replaces a discarded transaction's flush: flushes prior changes, rebuilds sync counters if any captured rows changed, then acknowledges COMMIT. */
 async function replaceDiscardedTransaction({ label, xid, changes, committedAt }: DiscardedTransaction, commitEndLsn: string): Promise<void> {
   await flushBuffer.flush();
   if (flushBuffer.failed) return;
   const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
   if (changeCount > 0) {
     const error = label === 'oversized' ? `oversized:${changeCount}` : label;
-    await rebuildBooks('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
+    await rebuildSyncCounters('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
   }
   if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
 }
 
-/** Data messages whose handler has not returned yet. */
+/** Count of in-flight data message handlers. */
 let inFlightMessages = 0;
 
-/** How many changes of the open transaction were received, kept or not: a change's index in its transaction. */
+/** Per-transaction change counter (kept and suppressed) used as deterministic change index. */
 let changesInTransaction = 0;
 
-/** Counts subscriptions: a handler that outlives its subscription can tell. */
+/** Monotonic subscription counter to detect stale handlers after reconnect. */
 let subscriptionCount = 0;
 
-/** Parses a pg_lsn such as '16/B374D848' into its byte position. */
+/** Parses a Postgres LSN (e.g. `16/B374D848`) into a 64-bit byte offset. */
 const lsnToBigInt = (lsn: string): bigint => {
   const [high = '0', low = '0'] = lsn.split('/');
   return (BigInt(`0x${high}`) << 32n) | BigInt(`0x${low}`);
 };
 
 /**
- * Acknowledges the latest keepalive position while nothing is in flight: every earlier commit was streamed before it.
- * A stream's first keepalive precedes the changes it delivers again and clears a failure only if nothing was acknowledged yet.
- * @returns true when the keepalive position was acknowledged.
+ * Acknowledges the latest keepalive LSN when idle and ahead of `lastAckedLsn`.
+ * @returns True if the keepalive LSN was acknowledged.
  */
 async function acknowledgeIdlePosition(): Promise<boolean> {
   const { lastKeepaliveLsn, lastAckedLsn } = replicationState;
   const busy = inFlightMessages > 0 || txBuffer.isBuffering || !flushBuffer.isIdle;
   if (!lastKeepaliveLsn || busy) return false;
 
-  // Acknowledged unchanged: the keepalive position is the end of what Postgres sent, never a byte of the next commit.
+  // Keepalive LSN marks the end of streamed WAL, never inside an unstreamed commit.
   if (lsnToBigInt(lastKeepaliveLsn) <= (lastAckedLsn ? lsnToBigInt(lastAckedLsn) : 0n)) return false;
 
   if (!(await acknowledgePosition(lastKeepaliveLsn))) return false;
@@ -99,27 +92,27 @@ async function acknowledgeIdlePosition(): Promise<boolean> {
   return true;
 }
 
-/** Runs the idle check in the check phase, after every message queued from one socket read has reached its handler. */
+/** Schedules an idle check after all messages from the current socket read reach handlers. */
 export function scheduleIdleCheck(): void {
   setImmediate(() => void acknowledgeIdlePosition());
 }
 
 flushBuffer.onDrained = scheduleIdleCheck;
 
-/** Whether the subscription ended on a failure. */
+/** Returns true if the current subscription ended due to a flush or handler failure. */
 export function flushHasFailed(): boolean {
   return flushBuffer.failed;
 }
 
-/** Buffers the changes of a source transaction between its BEGIN and COMMIT, and hands the kept changes to a flush. */
+/** Collects pgoutput messages for the active subscription and hands committed transactions to the flush buffer. */
 export async function collectMessage(lsn: string, msg: Pgoutput.Message): Promise<void> {
-  // After a failure this subscription is over: what the replication client still delivers is read again by the next one.
+  // Ignore remaining queued messages after failure; the next subscription replays them.
   if (flushBuffer.failed) return;
   inFlightMessages += 1;
   try {
     await bufferMessage(lsn, msg);
   } catch (error) {
-    // A message that throws fails the subscription like a failed flush: nothing past it is acknowledged.
+    // Any unhandled message error fails the subscription without acknowledging past it.
     flushBuffer.fail(error, lsn);
   } finally {
     inFlightMessages -= 1;
@@ -142,7 +135,7 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
       return;
     }
     case 'message': {
-      // Neither message throws: a body anyone who runs SQL as the API's role can forge is dropped, counted and logged.
+      // Never throw on forged or invalid logical messages; drop and log them.
       if (msg.prefix === provenancePrefix) {
         if (!msg.transactional || !txBuffer.isBuffering) return dropMessage(msg.prefix, 'outside a transaction');
         const provenance = parseWriteProvenance(msg.content);
@@ -150,15 +143,14 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
         return;
       }
       if (msg.prefix === securityEventPrefix) {
-        // The API emits every event after its outcome, outside a transaction.
+        // Security events are emitted outside transactions after their outcome.
         if (msg.transactional || !msg.messageLsn) return dropMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
         const activity = await parseSecurityEvent(msg.content);
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
         return;
       }
       if (msg.prefix !== fenceMessagePrefix) return;
-      // The message follows a recount's snapshot: with all before it recorded, the stream is past the snapshot.
-      // A subscription that ended during the flush dropped its pending changes: the message is read again.
+      // Flush prior changes before signaling fence arrival; skip if the subscription ended mid-flush.
       const subscription = subscriptionCount;
       await flushBuffer.flush();
       if (!flushBuffer.failed && subscription === subscriptionCount) fence.messageArrived(new TextDecoder().decode(msg.content));
@@ -168,11 +160,11 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
 
   if (!isDmlMessage(msg)) return;
 
-  // Counted for every change, kept or not: a change has the same index on every delivery.
+  // Increment for every DML change to keep indices stable across replays.
   const index = changesInTransaction;
   changesInTransaction += 1;
 
-  // An insert here declares its transaction a bulk write only as the first change; other changes of the table are dropped.
+  // Only an insert as the first change marks a bulk transaction; ignore other writes to this table.
   if (msg.relation.name === syncBulkWritesTableName) {
     if (index > 0 || msg.tag !== 'insert') return;
     const label = String(msg.new.label);
@@ -180,12 +172,12 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
     return txBuffer.discard(label);
   }
 
-  // Every other change of a discarded transaction is of a captured table: it counts, unparsed.
+  // Count remaining changes in a discarded transaction without parsing.
   if (txBuffer.isDiscarding) return txBuffer.onDiscardedChange(msg.relation.name);
 
   log.trace('CDC message received', { lsn, tag: msg.tag, table: msg.relation.name });
 
-  // The idle acknowledgement moves the slot past a change the parser drops.
+  // Idle keepalive acknowledgements advance past dropped changes.
   const parseResult = parseMessage(msg);
   if (!parseResult) return;
 
@@ -194,20 +186,17 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
   await txBuffer.onChange(lsn, parseResult, index);
 }
 
-/** Runs `fn` between two flushes: it sees every earlier flush, and the next flush waits until it resolves. */
+/** Runs `fn` exclusively between flushes. */
 export function runBetweenFlushes<T>(fn: () => Promise<T>): Promise<T> {
   return flushBuffer.exclusive(fn);
 }
 
-/** At shutdown: records what is pending while the subscription can still acknowledge it. */
+/** Flushes pending changes at shutdown while the subscription can still acknowledge them. */
 export async function drainBuffers(): Promise<void> {
   await flushBuffer.flush();
 }
 
-/**
- * Before every subscription: drops buffered changes, which the slot delivers again, and waits for the flush in flight.
- * The keepalive position goes too: it can lie past changes the ended stream never recorded.
- */
+/** Clears buffered changes, awaits in-flight flushes, and resets keepalive state before a new subscription. */
 export async function resetBuffers(): Promise<void> {
   subscriptionCount += 1;
   txBuffer.reset();

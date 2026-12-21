@@ -25,10 +25,8 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Builds a demo in one tenant transaction: a throw anywhere, an `organization.created` handler's included, rolls the
- * demo back. An app fills its demos from that handler, which runs as the demo account in a tenant of kind `demo`.
- * Builds wait for each other: a burst at the day's cap counts one demo at a time.
- * @throws AppError 503 `demo_unavailable` once the day's demos are taken.
+ * Builds a demo in one serialized tenant transaction, rolling back on any error including `organization.created` handlers.
+ * @throws AppError 503 `demo_unavailable` when the daily demo cap is reached.
  */
 async function buildDemo() {
   const tenantId = nanoidTenant();
@@ -65,11 +63,8 @@ async function buildDemo() {
 }
 
 /**
- * Signs this browser in to a demo: the active demo its session holds, else a newly built demo.
- * Its anonymous session signs in nothing else, never counts as stepped up and ends with the tenant.
- * @returns The demo's tenant, with its organization, and whether this request built it.
- * @throws AppError 409 `demo_signed_in` while an account that is no demo is signed in here; 503 `demo_unavailable` once
- * the day's demos are taken.
+ * Signs the browser into its active demo or creates a new one with an anonymous session that expires with the tenant.
+ * @throws AppError 409 `demo_signed_in` if a non-demo account is signed in; 503 `demo_unavailable` at the daily cap.
  */
 export async function createDemoOp(ctx: RequestContext) {
   const presented = await findSession(ctx);

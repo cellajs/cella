@@ -8,8 +8,8 @@ defineBackendModule({
   name: 'submissions',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Endpoints for handling submissions from the public forms: contact form messages, info requests
-    and waitlist entries.`,
+  description: `Endpoints for handling public form submissions, including contact messages, info requests, and
+    waitlist entries.`,
   routes: [{ path: '/submissions', app: submissionHandlers }],
   emails: [accountExistsEmail, submissionResponseEmail, submissionReceivedEmail],
 });

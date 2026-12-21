@@ -11,7 +11,7 @@ import { dropRows } from '~/query/sync/sync-cursor';
 import { emitRowsRemoved } from '~/query/sync/sync-events';
 import { sourceId } from '~/query/writes/stx';
 
-/** A change carries no entity data: it ends in an invalidation or a seq-range fetch, and a failure in a new read of its lane. */
+/** Routes a stream change frame to a seq-range fetch or invalidation; falls back to lane invalidation on error. */
 export function handleStreamChange(change: StreamChange): void {
   try {
     if (change.overflow) handleOverflow(change, change.overflow);
@@ -22,7 +22,7 @@ export function handleStreamChange(change: StreamChange): void {
   }
 }
 
-/** A removal without subject ids drops the type's details below the channel: readable ones refetch when opened. */
+// Removes details under the channel when an overflow removal omits subject ids.
 function handleOverflow(change: StreamChange, { afterSeq, untilSeq, subjectIds }: NonNullable<StreamChange['overflow']>): void {
   const { productType, organizationId } = change;
   invalidateEmbeddingHosts(productType, organizationId);
@@ -35,7 +35,7 @@ function handleOverflow(change: StreamChange, { afterSeq, untilSeq, subjectIds }
   }
 }
 
-/** Rows this reader can no longer fetch: a delete leaves no tombstone, and a moved-out row leaves the cache. */
+// Drops moved-out rows from caches or invalidates hard-deleted rows (no tombstone to range-fetch).
 function removeRows(change: StreamChange, subjectIds: string[]): void {
   const { productType, action, organizationId, channelId } = change;
   if (action === 'moveOut') dropRows({ productType, organizationId }, subjectIds);
@@ -47,9 +47,8 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
   if (action === 'delete') invalidateUndelivered(productType, organizationId, change.path, false);
 }
 
-/** Hands an announced range to the fetch prioritizer, which fetches it on the tier of its rows. */
 function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
-  const { productType, organizationId, tenantId, path, spreadWindow, propagation } = change;
+  const { productType, organizationId, tenantId, path, jitterWindow, propagation } = change;
   enqueueRange({
     productType,
     organizationId,
@@ -57,18 +56,15 @@ function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
     path,
     ...range,
     hasCreates: change.action === 'create',
-    spreadWindow,
+    jitterWindow,
     propagation,
   });
 }
 
-/** A soft delete keeps its row in the table, with the seq it was sequenced at. */
+// Soft deletes retain a sequenced tombstone row in the table.
 const isSoftDelete = (action: StreamChange['action'], { seq }: StreamChange['rows'][number]) => action === 'delete' && seq !== null;
 
-/**
- * The browser tab's own create, update or soft delete matches its source id and its user: readers see the source id.
- * A hard delete is no echo: its row names the last writer.
- */
+// Matches this browser tab's own create, update, or soft delete (hard deletes carry the last writer, not the deleter).
 function isOwnEcho(action: StreamChange['action'], row: StreamChange['rows'][number]): boolean {
   const { stx, actorId } = row;
   if ((action === 'delete' && !isSoftDelete(action, row)) || stx?.sourceId !== sourceId) return false;
@@ -79,7 +75,7 @@ function isOwnEcho(action: StreamChange['action'], row: StreamChange['rows'][num
 function handleProductChange(change: StreamChange): void {
   const { productType, action, propagation } = change;
 
-  // An own echo fetches nothing: the write's answer brings the stored row.
+  // Skip own echoes because the mutation response already carries the updated row.
   const rows = change.rows.filter((row) => {
     if (!isOwnEcho(action, row)) return true;
     console.debug('[handleProductChange] Echo: skipped data fetch:', row.stx?.mutationId);
@@ -87,7 +83,7 @@ function handleProductChange(change: StreamChange): void {
   });
   if (rows.length === 0) return;
 
-  // A soft delete's tombstone is fetched too: a hard delete, an unpublish or a move-out leaves no row to fetch.
+  // Soft-deleted tombstones can be range-fetched; hard deletes, unpublishes, and move-outs have no row left.
   const fetched = action === 'create' || action === 'update' ? rows : rows.filter((row) => isSoftDelete(action, row));
   const seqs = fetched.flatMap(({ seq }) => (seq === null ? [] : [seq]));
   if (seqs.length > 0) enqueueAnnouncedRange(change, { afterSeq: Math.min(...seqs) - 1, untilSeq: Math.max(...seqs) });

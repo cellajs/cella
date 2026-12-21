@@ -51,30 +51,30 @@ const assetUrlSchema = z
 
 /** What a link attachment keeps of its page, as `resolveLinkCard` answered it; the page's title is the row's `name`. */
 const attachmentLinkCardSchema = z.object({
-  url: z.string().max(maxLength.url).refine(isLinkCardUrl, translatedError('error:invalid_link_url')).describe('The page the link opens'),
-  description: z.string().max(linkCardTextMax.description).describe('Plain text; empty when the page names none'),
-  publisher: z.string().max(linkCardTextMax.publisher).describe("The page's own name for its site, or else its hostname"),
-  type: z.enum(linkCardTypes).describe("From the page's `og:type`"),
-  image: z.union([assetUrlSchema, z.null()]).describe("Asset URL of the copy of the page's preview image"),
-  icon: z.union([assetUrlSchema, z.null()]).describe("Asset URL of the copy of the page's icon"),
-  width: z.number().int().min(0).describe('Pixel width of `image`, 0 when unknown'),
-  height: z.number().int().min(0).describe('Pixel height of `image`, 0 when unknown'),
-  fetchedAt: z.iso.datetime().describe('When the API read the page'),
+  url: z.string().max(maxLength.url).refine(isLinkCardUrl, translatedError('error:invalid_link_url')).describe('Target URL of the link.'),
+  description: z.string().max(linkCardTextMax.description).describe('Plain-text page description; empty when none is provided.'),
+  publisher: z.string().max(linkCardTextMax.publisher).describe('Site name reported by the page, or its hostname.'),
+  type: z.enum(linkCardTypes).describe('Link card type derived from the page `og:type`.'),
+  image: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the preview image, or null.'),
+  icon: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the site icon, or null.'),
+  width: z.number().int().min(0).describe('Width of `image` in pixels, or 0 when unknown.'),
+  height: z.number().int().min(0).describe('Height of `image` in pixels, or 0 when unknown.'),
+  fetchedAt: z.iso.datetime().describe('Timestamp when the API fetched the page metadata.'),
 });
 export type AttachmentLinkCard = z.infer<typeof attachmentLinkCardSchema>;
 
 const attachmentFieldDescriptions = {
   contentType: 'MIME type of the uploaded file (e.g. image/png).',
-  convertedContentType: 'MIME type of the server-converted variant; null when none.',
+  convertedContentType: 'MIME type of the server-converted variant, or null if none.',
   publicBucket: 'When true, the file is stored in the public bucket and served from the CDN without a presigned URL.',
-  keys: 'Storage keys by variant name; only generated variants are present, and a link holds none.',
+  keys: 'Storage keys by variant name; only generated variants are present, and links have none.',
   linkCard:
-    'The card of the page a link attachment opens; null for a file. A link stores no file: its `contentType` is the link content type and its `size` is 0.',
+    'Link card metadata for a link attachment, or null for a file. Link attachments store no file (`size` is 0 and `contentType` is the link content type).',
   fileReplacedAt:
-    'When the file was last replaced; null for the file as uploaded. A client that keeps a copy of the file fetches it again when this changes.',
-  publishedAt: 'When the file became readable beyond its uploader; null while only a draft row holds it.',
-  shared: "Whether the file's short link opens it to whoever holds the link.",
-  shareEndsAt: 'When the share ends; null for a share without an end.',
+    'Timestamp when the file was last replaced, or null for the original upload. Clients caching the file should refetch when this changes.',
+  publishedAt: 'Timestamp when the file became readable beyond its uploader, or null while held only by a draft.',
+  shared: 'Whether the attachment is publicly accessible via its short link.',
+  shareEndsAt: 'Timestamp when the share expires, or null for no expiration.',
 } as const;
 
 const jsonRefinement = { keys: attachmentKeysSchema, linkCard: z.union([attachmentLinkCardSchema, z.null()]) };
@@ -86,13 +86,13 @@ export const attachmentSchema = z
     ...attachmentSelectSchema.shape,
     ...auditShape,
     ...tombstoneShape,
-    fileReplacedBy: nullableActorRefSchema.describe('Who last replaced the file; null for the file as uploaded.'),
+    fileReplacedBy: nullableActorRefSchema.describe('Actor who last replaced the file, or null for the original upload.'),
     stx: stxBaseSchema,
     viewCount: productViewCountSchema,
   })
   .openapi('Attachment', {
     description:
-      'A file in an organization: a product entity that syncs to clients and works offline. It holds the file metadata and storage keys, not the file itself; a client fetches the file through a signed URL.',
+      'A file or link attachment in an organization that syncs to clients for offline use. Stores metadata and storage keys rather than file bytes; clients fetch private files through presigned URLs.',
     example: mockAttachmentResponse(),
     'x-tags': schemaTags('data', 'attachments', 'cella'),
   });
@@ -116,11 +116,10 @@ const attachmentCreateBodySchema = attachmentInsertSchema
     id: validUuidSchema,
     size: z.number().int().min(0),
     linkCard: attachmentLinkCardSchema.optional().openapi({
-      description: 'Creates a link: the item then holds no `keys`, and its `contentType` is the link content type.',
+      description: 'Creates a link attachment with no `keys` and the link content type.',
     }),
     draft: z.boolean().optional().openapi({
-      description:
-        "Create unpublished, for an upload into a document that is not published: the file stays its uploader's until the document publishes it.",
+      description: 'Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.',
     }),
     // The home id of a row that lives in a channel; none while attachments live in the organization.
     ...homeFieldsSchema('attachment'),
@@ -129,9 +128,9 @@ const attachmentCreateBodySchema = attachmentInsertSchema
 export const attachmentContract = evolutionContract.product('attachment', {
   createItem: attachmentCreateBodySchema,
   fieldOps: {
-    name: z.string().max(maxLength.field),
+    name: z.string().max(maxLength.field).describe('Display name of the attachment.'),
     /** BlockNote blocks JSON; the collaborative editor persists it through the Yjs materializer. */
-    description: z.string().max(maxLength.html),
+    description: z.string().max(maxLength.html).describe('Attachment description as BlockNote blocks JSON.'),
   },
   blockFields: ['description'],
 });
@@ -168,7 +167,7 @@ export const attachmentLinkKeysBodySchema = z.object({
 export const attachmentReplaceFileBodySchema = z.object({
   keys: attachmentKeysSchema.required({ original: true }),
   replacesKey: z.string().max(maxLength.url).openapi({
-    description: "The attachment's `keys.original` as the client last read it: a replace of a file someone else replaced since is refused.",
+    description: 'Expected current `keys.original` value; the replacement is rejected if another write has already replaced the file.',
   }),
   filename: z.string().max(maxLength.field),
   contentType: z
@@ -179,7 +178,7 @@ export const attachmentReplaceFileBodySchema = z.object({
     .number()
     .int()
     .min(0)
-    .openapi({ description: "Bytes of the original; the stored object's size replaces it where the API reads the bucket." }),
+    .openapi({ description: 'File size of the original in bytes; overwritten with the stored object size when verified against the bucket.' }),
   convertedContentType: z.string().max(maxLength.field).nullable(),
 });
 
@@ -188,15 +187,15 @@ export const attachmentBatchResponseSchema = batchResponseSchema(attachmentSchem
 const attachmentSortKeys = attachmentSelectSchema.keyof().extract(['name', 'createdAt', 'contentType']);
 
 /** The path of one attachment in its organization. */
-export const attachmentParamSchema = tenantOrgParamSchema.extend({ attachmentId: validIdSchema });
+export const attachmentParamSchema = tenantOrgParamSchema.extend({ attachmentId: validIdSchema.describe('Attachment ID.') });
 
 export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
-  channelId: validUuidSchema.optional(),
+  channelId: validUuidSchema.optional().describe('Filter to attachments homed at or below this channel ID; omit for the whole organization.'),
   shared: sharedQuerySchema,
   kinds: csvQuerySchema(z.enum(attachmentKinds), attachmentKinds.length).describe(
-    'Kinds to list, comma-separated: `link`, or a kind of file such as `image`, `video`, `audio`, `pdf` or `text`. Several kinds widen each other, and absent lists every kind.',
+    'Comma-separated kinds to include: `link` or file kinds such as `image`, `video`, `audio`, `pdf`, or `text`. Multiple values are unioned; omit to include all kinds.',
   ),
 });
 
@@ -221,7 +220,7 @@ export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSc
 
 /** The files of a shared row a visitor asks to sign, with the link code they present and the type of the row it names. */
 export const presignShareUrlsBodySchema = linkCodeBodySchema.extend({
-  entityType: productEntityTypeSchema.openapi({ description: 'The type of the shared row, from the path of the page its short link opens.' }),
+  entityType: productEntityTypeSchema.openapi({ description: 'Entity type of the shared item, from the short-link page path.' }),
   ...attachmentPresignedUrlsBodySchema.shape,
 });
 
@@ -233,8 +232,8 @@ export const attachmentVisitorViewSchema = z.object({
   contentType: z.string(),
   convertedContentType: z.union([z.string(), z.null()]),
   size: z.number().int(),
-  linkCard: z.union([attachmentLinkCardSchema, z.null()]).describe('The card of the page a link attachment opens; null for a file.'),
+  linkCard: z.union([attachmentLinkCardSchema, z.null()]).describe('Link card metadata for a link attachment, or null for a file.'),
   variants: z
     .array(attachmentVariantSchema)
-    .openapi({ description: 'The stored files of the attachment a visitor may sign, `original` first; none for a link.' }),
+    .openapi({ description: 'Stored file variants a visitor can presign, with `original` first; empty for a link.' }),
 });

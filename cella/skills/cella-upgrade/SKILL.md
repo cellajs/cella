@@ -16,7 +16,7 @@ advances one stage (steps 6 and 7).
 
 - **fork-owned**: exists only in the app; the upgrade never touches it. Preferred home for app code.
 - **ignored / pinned**: the two path lists in `cella.config.ts`. Ignored: never merged. Pinned: the app copy
-  always wins; the CLI restores every changed pinned file to HEAD right after the merge, so no upstream
+  always wins; the CLI restores every changed pinned file to HEAD right after the merge. No upstream
   hunk merges in and a pinned file never conflicts. Adopt upstream hunks by hand from the analyze list
   ("protected but behind upstream").
 - **protected by name**: three kinds of path need no entry. A file with `.app.` in its name
@@ -26,7 +26,7 @@ advances one stage (steps 6 and 7).
   leaves `ignored` for content, config and deploy files, and `pinned` for a template file the app
   overrides whole, each entry with its reason.
 - **fork marker**: `// fork: <why>` (css `/* fork: ... */`, md `<!-- fork: ... -->`, a ` * fork: ...` line in JSDoc, YAML `# fork: ...`) on every
-  intentional app edit in a cella-owned file, one marker per contiguous edit, naming the
+  intentional app edit in a cella-owned file, one marker per contiguous edit, identifying the
   customization axis, not the diff; unmarked drift counts as accidental. JSON cannot carry
   markers: pin or ignore changed JSON files.
 
@@ -34,7 +34,7 @@ advances one stage (steps 6 and 7).
 
 1. Clean working tree, fresh branch (the upgrade creates `cella/upgrade/<date>` itself). A run that stops with
    `upstream needs @cellajs/cli ...` has changed nothing: run the `pnpm add` it prints, commit, rerun.
-   The upgrade bumps the CLI itself, so the merge runs on the version installed before it. Compare
+   The upgrade bumps the CLI itself; the merge runs on the version installed before it. Compare
    `pnpm cella --version` with the `@cellajs/cli` range in upstream's root `package.json`
    (`git fetch cella-upstream && git show cella-upstream/main:package.json | grep @cellajs/cli`) and
    install the newer one first: a CLI before 0.3 has no such stop and merges with the old rules.
@@ -64,7 +64,7 @@ Resolve in this order. Pinned files never conflict (see Vocabulary).
 
 Auto-merge can drop fork lines in UNCONFLICTED files with no signal. Sweep after the merge, before
 shipping. With conflicts open the merge is still staged; a clean first run has already committed it
-(step 6), so both sides of the comparison move:
+(step 6), and both sides of the comparison move:
 
 ```sh
 # conflicts open: the merge is staged, upstream is MERGE_HEAD
@@ -81,7 +81,7 @@ For each auto-merged file in an area with `fork:` markers (grep them repo-wide a
 the marked lines survived; CI stays green until typecheck when one is dropped. A run that stops on
 conflicts lists the auto-merged files that hold a marker apart from the others: start with those.
 
-Ignored and pinned paths never merge, so upstream changes there arrive only by hand. Read what
+Ignored and pinned paths never merge; upstream changes there arrive only by hand. Read what
 upstream changed since the last upgrade, as a range: `git diff <last upgrade commit>..<upstream> -- shared/config`
 (`MERGE_HEAD` or `$upstream`, as above; the run prints this command for some paths). The form
 `git diff HEAD <upstream>` shows the app's whole copy against the template's, which hides the change.
@@ -92,14 +92,14 @@ An app with `cella/infra/description.app.yml` whose upgrade changed `cella/infra
 `pnpm cella infra description --mode production` and read each value its stderr lists as replaced against
 `git diff <last upgrade commit>..<upstream> -- cella/infra/description.yml`. Upstream's change to a value the app
 replaces merges with no conflict, and the app's value still wins: keep it, move upstream's value into the app's file,
-or drop the replacement. A key upstream renamed or removed under the app's patch fails the load, which names the app's
+or drop the replacement. A key upstream renamed or removed under the app's patch fails the load, which identifies the app's
 file.
 
 ## 4. Regenerate and gate
 
 1. If any `*-db.ts` changed, run the generate command `pnpm cella align` prints: it joins the
    alignments' `hints.json` files, which answer every rename. Never script an answer to drizzle's
-   question. Without a terminal it refuses an unanswered rename and names it: that answer goes
+   question. Without a terminal it rejects an unanswered rename and reports it: that answer goes
    into `--hints`, as the [align skill](../align/SKILL.md) describes. `pnpm generate -- --explain`
    prints each planned statement first.
 2. `pnpm sdk`, then `pnpm --filter frontend build`. The build imports the SDK, and it writes the
@@ -120,8 +120,8 @@ marks feed `pnpm -s cella align report`, the outcome table of the PR description
 ## 6. Commit, then drift triage
 
 The CLI runs `pnpm install` and `pnpm check` before it commits the merge. A run whose check fails
-stops with the merge staged, so breaking alignments that break the check are worked before the
-first commit; after fixing (and after conflict resolution), rerun `pnpm cella upgrade` to commit.
+stops with the merge staged; breaking alignments that break the check are worked before the
+first commit. After fixing (and after conflict resolution), rerun `pnpm cella upgrade` to commit.
 Never `git commit` the staged merge: a two-parent merge commit makes the squash-merged PR list the
 entire upstream history. The CLI squash-commits the staged delta as a single-parent commit and
 stops without pushing.

@@ -12,21 +12,21 @@ export const bundleFileListPath = 'data/files.jsonl';
 
 export const bundleReadmePath = 'README.md';
 
-/** The paths `finishBundle` writes into volume 1: an entry at one of them, in any letter case, is refused. */
+/** Paths `finishBundle` writes into volume 1; colliding entries (case-insensitive) are rejected. */
 export const bundleReservedPaths = [bundleManifestPath, bundleFileListPath, bundleReadmePath] as const;
 
-/** The content of `manifest.json`: what the export holds and what it left out. */
+/** Contents of `manifest.json`: exported data and omitted items. */
 export interface BundleManifest {
   format: typeof bundleManifestFormat;
   version: typeof bundleManifestVersion;
   app: { slug: string; name: string };
   /** ISO 8601 with an offset. */
   createdAt: string;
-  /** The exported channel; `subset` marks a partial export, `subset.entityType` the one product type it narrows. */
+  /** Exported channel; `subset` marks a partial export and `subset.entityType` the narrowed product type. */
   scope: { entityType: string; id: string; name: string; subset?: { kind: 'selection' | 'filtered'; entityType?: string } };
-  /** The scope, the channels below it the exporter can list and each channel a row names; an unread `name` is null. */
+  /** Scope, listable descendant channels, and every channel referenced by a row (`name` is null when unreadable). */
   channels: { entityType: string; id: string; name: string | null; parentId: string | null }[];
-  /** Everyone the exported rows name. */
+  /** All users referenced by exported rows. */
   people: { id: string; name: string }[];
   /** One per channel type with rows, then per product type read; `data` lists its parts in order, none without rows. */
   sections: {
@@ -39,9 +39,9 @@ export interface BundleManifest {
     /** Rows the section failed on: the data line may hold the stored row; documents or table row may be missing. */
     failedRows?: number;
   }[];
-  /** Product types left out: the server refused the read, or the type registers no way to read all its rows. */
+  /** Omitted product types: either rejected by the server or lacking a full-list reader. */
   typesLeftOut: { entityType: string; reason: 'forbidden' | 'unreadable' }[];
-  /** Files the rows name that no export can pack, such as one not uploaded yet: the documents show them by name. */
+  /** Files referenced by rows that could not be packed (e.g. not yet uploaded). */
   filesLeftOut?: number;
   /** True when the export holds the records and tables alone, without documents and files. */
   dataOnly?: boolean;

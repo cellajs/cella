@@ -8,13 +8,10 @@ import { docKey } from '../constants';
 import { env } from '../env';
 import { log } from '../lib/pino';
 
-/**
- * Only `ok` lets compaction fold the log into the base.
- * `gone` (410): the entity no longer exists in the document's tenant; a finish or the sweep deletes the document.
- */
+/** Outcome of posting blocks to the backend; only `ok` allows folding, and `gone` (410) marks the document for deletion. */
 export type MaterializeResult = 'ok' | 'gone' | 'retry' | YjsRefusal;
 
-/** How long a materialize request may take before it counts as a retry: the caller holds the document lock. */
+/** Request timeout in ms while holding the document lock. */
 const materializeTimeoutMs = 10_000;
 
 const problemType = (res: Response): Promise<unknown> =>
@@ -24,10 +21,10 @@ const problemType = (res: Response): Promise<unknown> =>
   );
 
 /**
- * Posts blocks JSON to the backend's materialize route; a 400 is `too-deep` only when its body names the depth.
- * @param editors The window's senders, newest first.
- * @param outsideWriteIds Outside writes the merge holds; a 409 (a retry) means an outside write committed during the POST.
- * @param editedAt When the log took the newest update of the editors.
+ * Posts blocks JSON to the backend materialize endpoint; returns `too-deep` on 400 `nested_too_deep` and `too-large` on 413.
+ * @param editors Unique editor user ids in the batch, newest first.
+ * @param outsideWriteIds Outside-write log ids included in the merge; 409 triggers a retry.
+ * @param editedAt ISO timestamp of the newest user update in the batch.
  */
 export async function postMaterialize(
   doc: YjsDocRef,
@@ -68,7 +65,7 @@ export async function postMaterialize(
   }
 }
 
-/** Converts a Y.Doc state to blocks JSON; null, logged, when the state does not parse. */
+/** Converts a Y.Doc binary state to blocks JSON, logging and returning null on parse failure. */
 export function stateToBlocksJsonOrNull(state: Uint8Array, doc: YjsDocKey): string | null {
   try {
     return stateToBlocksJson(state);

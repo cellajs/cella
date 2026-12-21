@@ -48,10 +48,7 @@ export interface ProductModuleConfig {
   bundleSection?: BundleSection;
   /** Where a deep link opens when the page that lists these rows is not their channel's page. */
   pageRoute?: (location: ProductLocation) => ProductPageRoute;
-  /**
-   * What a shared row's page renders for a visitor; it reads only through `open<Type>Share` and `presignAttachmentShareUrls`.
-   * A type without one opens nothing there.
-   */
+  /** Visitor view for shared rows (reads only via `open<Type>Share` and `presignAttachmentShareUrls`). */
   visitorView?: ComponentType<VisitorViewProps>;
 }
 
@@ -72,14 +69,14 @@ export interface ChannelRoute {
   search: Record<string, string>;
 }
 
-/** `hash` names the section a link scrolls to. */
+/** `hash` specifies the anchor section to scroll to. */
 export interface ProductPageRoute extends ChannelRoute {
   hash?: string;
 }
 
 const channels = new Map<ChannelEntityType, ChannelModuleConfig>();
 const products = new Map<ProductEntityType, ProductModuleConfig>();
-/** Resolved once at registration: the menu sheet holds the section as a prop, so its identity stays put. */
+// Cached once at registration to keep stable prop identity for the menu sheet.
 const menuSections = new Map<ChannelEntityType, MenuSectionOptions>();
 const typesHidingMemberCount = new Set<string>();
 

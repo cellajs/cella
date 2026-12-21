@@ -14,9 +14,8 @@ interface SeedYjsDocumentOpts {
 }
 
 /**
- * Seeds the document in the caller's transaction, under the transaction's tenant; concurrent seeds converge on the first.
- * The description is read FOR SHARE: an outside write commits before the seed or appends to the seeded document.
- * @returns null, inserting nothing, when the entity has no existing row: a deleted entity's document must not come back.
+ * Seeds the document in the caller's tenant transaction under FOR SHARE so concurrent seeds converge and outside writes serialize.
+ * @returns null without inserting when the entity row is missing or deleted.
  */
 export async function seedYjsDocument(ctx: DbContext, { doc, toSeed }: SeedYjsDocumentOpts): Promise<YjsDocumentRead | null> {
   const entity = await findEntityDescription(ctx, { doc });

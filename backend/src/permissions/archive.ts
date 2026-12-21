@@ -6,12 +6,12 @@ import { AppError } from '#/core/error';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { channelIdColumnsOf, type MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 
-/** What the archive check reads: the ids `orgGuard` sets. */
+/** Context carrying archived channel ids populated by `orgGuard`. */
 export interface ArchiveContext {
   var: Partial<Pick<Env['Variables'], 'archivedChannelIds'>>;
 }
 
-/** For a context without `orgGuard`: a write with an ancestor below the organization means a route lacks its guard. */
+/** Sentinel set that throws 500 if a nested write runs without `orgGuard`. */
 const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
   override has(): boolean {
     throw new AppError(500, 'server_error', 'error', { meta: { reason: 'Archive check without the organization guard' } });
@@ -19,22 +19,21 @@ const unguardedArchive: ReadonlySet<string> = new (class extends Set<string> {
 })();
 
 /**
- * Whether an archived channel at or above `row` refuses `action`; the bulk split's form of `requireUnarchived`.
- * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
+ * Returns whether an archived channel at or above `row` blocks `action`.
+ * @throws AppError 500 when a nested write runs without `orgGuard`.
  */
 export const archiveClosesFor = (ctx: ArchiveContext, action: EntityActionType, row: RowToCheck): boolean =>
   archiveCloses(action, row, ctx.var.archivedChannelIds ?? unguardedArchive);
 
 /**
- * Refuses a write in or below an archived channel, ahead of the engine.
- * @throws AppError 403 `channel_archived` when a channel `row` lies in or below is archived (`archiveCloses`).
- * @throws AppError 500 for a write with an ancestor below the organization on a context without `orgGuard`.
+ * Rejects writes in or below an archived channel before permission evaluation.
+ * @throws AppError 403 `channel_archived`, or 500 when a nested write runs without `orgGuard`.
  */
 export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType, row: RowToCheck): void => {
   if (archiveClosesFor(ctx, action, row)) throw new AppError(403, 'channel_archived', 'warn', { entityType: row.entityType });
 };
 
-/** For a join without `orgGuard`: whether the channel or a channel above it is archived, which refuses the join. */
+/** Checks whether a channel or its ancestors are archived for join flows running without `orgGuard`. */
 export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipChannel): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
   const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });

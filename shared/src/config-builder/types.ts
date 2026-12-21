@@ -27,7 +27,7 @@ export interface FederationConfig {
   sandbox?: { issuer: string; idpMetadataUrl?: string };
   scopes: readonly string[];
   clientAuthMethod: 'client_secret_basic' | 'client_secret_post';
-  /** Claim naming the institution; a connection accepts a list of its values. */
+  /** Claim identifying the institution; an SSO connection accepts a list of its values. */
   tenantClaim: string;
   /** Claims copied to the identity row, never read for authorization. */
   snapshotClaims: readonly string[];
@@ -70,9 +70,9 @@ export interface FeaturesConfig {
   ltiPlatform: boolean;
   /** Anyone may read the user and channel counts (`getPublicCounts`). */
   publicCounts: boolean;
-  /** User profile sheets; off, people show by name and avatar and `getUser` answers 404. */
+  /** User profile sheets; when off, people show by name and avatar and `getUser` returns 404. */
   userProfiles: boolean;
-  /** A web page added through an upload dialog becomes a link attachment; off, `resolveLinkCard` and `importLinkImage` answer 404. */
+  /** Web pages added through upload dialogs become link attachments; when off, `resolveLinkCard` and `importLinkImage` return 404. */
   linkCards: boolean;
 }
 
@@ -85,7 +85,7 @@ export type RestrictionCap = number | 'unlimited';
 
 /** What a tenant kind takes part in; `Q` is the quota keys. */
 export interface TenantKindConfig<Q extends string = string> {
-  /** Shown in admin tenant and organization lists that name no kind. */
+  /** Shown in admin tenant and organization lists when no kind filter is specified. */
   listed: boolean;
   /** Its channels, members and active days count; a member counts by one membership in a counted kind. */
   counted: boolean;
@@ -93,7 +93,7 @@ export interface TenantKindConfig<Q extends string = string> {
   invitations: boolean;
   /** May share publicly: a shared product row opens to whoever holds its link, with its link preview. */
   shareLinks: boolean;
-  /** The operator hears of its tenants' creation and removal. */
+  /** Operator receives emails on tenant creation and removal. */
   operatorEmails: boolean;
   /** Laid over `defaultRestrictions` at a tenant's creation. */
   restrictions?: {
@@ -104,7 +104,7 @@ export interface TenantKindConfig<Q extends string = string> {
 
 /** A visitor's demo (`has.demos`). */
 export interface DemoConfig {
-  /** Demos a day across all visitors; past it `createDemo` answers 503. */
+  /** Demos per day across all visitors; past it `createDemo` returns 503. */
   perDay: number;
 }
 
@@ -124,11 +124,11 @@ export interface AppServiceConfig {
   path?: `/${string}`;
 }
 
-/** An app's own service, a backend module's `service` run when `SERVICE` names it; a mode file sets `enabled` alone. */
+/** An app-owned service, run when `SERVICE` matches its key; mode files set `enabled` only. */
 export interface AppBackendServiceConfig extends AppServiceConfig {
   /** Service-bound secrets it reads; `Uppercase` keeps each name literal for env-service-secrets.ts. */
   reads?: readonly Uppercase<string>[];
-  /** A `createBaseApp` listener, whose middleware opens each request's server span; a boolean, as a config literal widens `true`. */
+  /** Enables request-level server tracing spans for `createBaseApp` listeners. */
   traceRequests?: boolean;
 }
 
@@ -172,52 +172,39 @@ export interface LocalBlobStorageConfig {
   uploadRetryDelays: readonly number[];
 }
 
-/** Periods in days, the same for every tenant; the rule that applies a period names what it counts from. */
+/** Retention periods in days across all tenants; each rule defines its starting timestamp. */
 export interface RetentionConfig {
   /** Activity history, notifications and seen marks. */
   activityDays: number;
-  /**
-   * A deleted product row with its files and document, and a deleted tenant, which a system admin can restore until then.
-   * More than 30: a device away longer, less 30 days, starts over.
-   */
+  /** Restorable window for deleted product rows and tenants; must exceed 30 days (longer offline gaps trigger a full reset). */
   deletedDays: number;
-  /**
-   * What was made ahead of its use and nothing used, from its creation: an owned embedded row no existing host names, which
-   * counts toward the quota meanwhile, an uploaded file no row names, and an account an LTI member import made, until its
-   * holder signs in. At least 1.
-   */
+  /** Grace window (at least 1 day) for unreferenced owned embeddings, orphaned uploads, and unused LTI accounts. */
   unusedDays: number;
-  /** A demo tenant, with its contents and account, from its creation. */
+  /** Demo tenant lifetime from creation. */
   demoTenantDays: number;
-  /**
-   * A channel below the organization is archived once nothing was created or edited in or below it this long, and no
-   * one joined or was invited. An unarchive starts the period again, and so does its tenant's return from a closure.
-   */
+  /** Inactivity period before a child channel is archived; unarchiving or tenant restoration resets the clock. */
   quietChannelDays: number;
-  /** An archived channel below the organization, with all it holds, from its archive; an unarchive keeps it. */
+  /** Archived child channel lifetime before permanent deletion; unarchiving cancels deletion. */
   archivedChannelDays: number;
-  /**
-   * An organization is deleted once no person was active in it this long and nothing was created or edited in it.
-   * `deletedDays` then holds it, restorable.
-   */
+  /** Inactivity period before an organization is soft-deleted (then held for `deletedDays`). */
   quietOrganizationDays: number;
-  /** An account with no membership, no invitation and no system role, from when its holder was last seen. */
+  /** Inactivity period before an account with no memberships, invitations, or system roles is deleted. */
   inactiveAccountDays: number;
-  /** Sessions, single-use tokens, API keys and OAuth server records, from their end or use; an API key that never ends stays. */
+  /** Retention after end or use for sessions, tokens, API keys, and OAuth records; unexpired API keys stay. */
   signInRecordDays: number;
-  /** Known devices with their push subscription, from their last sign-in. */
+  /** Known devices and push subscriptions, counted from last sign-in. */
   deviceDays: number;
   /** Contact messages, waitlist entries and info requests. */
   submissionDays: number;
-  /** A pending invitation, from the last of creation, release and resend; a held one goes with its draft channel. */
+  /** Pending invitation lifetime from creation, release, or resend; held draft invitations are deleted with their channel. */
   invitationDays: number;
-  /** A declined invitation; until then no invite emails its address. */
+  /** Cooldown before a declined address may be invited again. */
   declinedInvitationHoldDays: number;
-  /** An export and its zips, from when it is ready. */
+  /** Export bundle and zip lifetime after becoming ready. */
   bundleDaysAfterReady: number;
-  /** Work that never finished: an LTI connection its registration left pending, an export still building or failed. */
+  /** Lifetime for incomplete work: pending LTI registrations and stalled or failed exports. */
   unfinishedDays: number;
-  /** Backups, from when each is made, enforced by infra; they serve disasters only. */
+  /** Disaster-recovery backup retention enforced by infra. */
   backupDays: number;
 }
 
@@ -322,7 +309,7 @@ export interface ProductEmbedding<P extends string = string> {
 export interface MenuStructureItem<C extends string = string, S extends string = C> {
   entityType: C;
   nestedType: S | null;
-  /** The membership field naming the parent row; the `entityType` id column by default. */
+  /** Membership field referencing the parent row; defaults to the `entityType` id column. */
   parentIdField?: string;
 }
 
@@ -336,11 +323,11 @@ export type ChannelSlotOf<C extends string> = `${C}.settings` | `${C}.tabs`;
 /** Every slot of an app whose channel types are `C`. */
 export type SlotOf<C extends string> = ChannelSlotOf<C> | SingletonSlot;
 
-/** By placement id; an unknown id is skipped, leaving its placement in view. */
+/** Per-slot arrangement by placement id; unknown ids are ignored. */
 export interface SlotArrangement {
-  /** Shown first, in this order; the rest follow their declared `order`. */
+  /** Shown first, in this order; remaining placements follow their declared `order`. */
   readonly order?: readonly string[];
-  /** Left off the slot, `locked` ones included. */
+  /** Hidden from the slot, including `locked` placements. */
   readonly hidden?: readonly string[];
 }
 
@@ -352,10 +339,7 @@ export interface NavigationConfig<C extends string = string> {
   menu: 'all' | 'perOrganization';
   /** Channel types whose page tabs move from the page header into the menu. */
   pageTabs: Partial<Record<C, 'menu'>>;
-  /**
-   * Nav bar buttons in order; unset, the `base` items of `nav-items.tsx` but home, then its `footer` items.
-   * An item left out without a hotkey in `app-nav.tsx` is unreachable.
-   */
+  /** Nav bar items in order; defaults to `base` (excluding home) then `footer`. Omitted items without hotkeys in `app-nav.tsx` are unreachable. */
   items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }
 
@@ -388,7 +372,7 @@ export interface RequiredConfig {
   arrangements: Partial<Record<SlotOf<string>, SlotArrangement>>;
   attachmentUploadTargets: readonly string[];
   memberCountProductTypes: readonly string[];
-  /** Product types the app leaves out: routes naming one in `xEnabledBy` answer 404. */
+  /** Disabled product types: routes specifying one in `xEnabledBy` return 404. */
   switchedOffProductTypes: readonly string[];
   /** Product types numbered per home channel, with their short link letter: `/{code}/a7`. */
   numberedProducts: { readonly [productType: string]: string | undefined };
@@ -472,20 +456,14 @@ export interface RequiredConfig {
   mapStyleUrls: { light: string; dark: string };
   /** MapLibre zoom of the contact map: 3 shows Europe, 14 a few streets. */
   mapZoom: number;
-  /** Report addresses, empty for none. */
+  /** Telemetry endpoints, empty for none. */
   monitoring: {
-    /**
-     * The browser's Sentry DSN. A local page reports to it only with `VITE_MONITORING=true`,
-     * and a portless `localhost` DSN takes the app's origin there.
-     */
+    /** Browser Sentry DSN; local pages report only with `VITE_MONITORING=true` and portless `localhost` adopts the app origin. */
     dsn: string;
-    /**
-     * OTLP/HTTP base URL of every service's telemetry, authenticated by `OTEL_EXPORTER_OTLP_HEADERS`.
-     * A machine's `OTEL_EXPORTER_OTLP_ENDPOINT` overrides it.
-     */
+    /** OTLP/HTTP base URL authenticated by `OTEL_EXPORTER_OTLP_HEADERS`; overridden by `OTEL_EXPORTER_OTLP_ENDPOINT`. */
     otlpEndpoint: string;
   };
-  /** Hosts a Web Push subscription endpoint may name; `*.` matches any subdomain. */
+  /** Allowed hosts for Web Push subscription endpoints (`*.` matches any subdomain). */
   pushServiceHosts: readonly string[];
 
   theme: ThemeConfig;

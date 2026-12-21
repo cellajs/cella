@@ -15,7 +15,7 @@ const dbCtx = { var: { db: baseDb } };
 
 /**
  * A platform's launch post (1EdTech Security Framework 1.1, section 5.1.1.3), acted on only by the finish route.
- * @throws AppError 401 `lti_platform_unknown` for a state naming no serving LTI connection, 401 `lti_launch_invalid`
+ * @throws AppError 401 `lti_platform_unknown` for a state matching no serving LTI connection, 401 `lti_launch_invalid`
  *   when the platform posted an error or no ID token.
  */
 export async function receiveLtiLaunchOp(form: z.infer<typeof ltiLaunchFormSchema>): Promise<StorageExchange> {

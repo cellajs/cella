@@ -151,7 +151,7 @@ describe('what the leader tells the other tabs', () => {
       path: 'org-1',
       rows: [],
       overflow: null,
-      spreadWindow: null,
+      jitterWindow: null,
       propagation: null,
     };
     const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };

@@ -67,9 +67,8 @@ const refuseParticipantRow =
 const cellReach = (cell: PolicyCell): number => (cell === 1 ? 2 : isRowCondition(cell) ? 1 : 0);
 
 /**
- * Refuses a role rank the cells contradict: grants and least-role fallbacks read a channel's declaration order as its role rank.
- * Elevated roles come first, and no role holds a channel or `user` cell an earlier one lacks.
- * The last role, which every inviter may hand out, holds no cell of any type another role lacks.
+ * Rejects role rankings contradicted by policy cells: elevated roles come first, earlier roles hold at least
+ * every channel/`user` cell of later roles, and the least-privileged role holds no cell another role lacks.
  */
 const validateRoleRank = (entityTypes: readonly EntityType[], policies: PolicyMatrix, { hierarchy, channelEntityTypes }: ResolvedHierarchy) => {
   for (const channelType of channelEntityTypes) {
@@ -138,15 +137,9 @@ export interface PermissionsConfigResult {
 }
 
 /**
- * Builds the permissions config from the app's callback, which runs once per channel type, product type and `user`.
- * @param hierarchy - The app's when left out; a test passes a fixture's.
- * @throws Error for a channel role set twice on one type, or a `user` cell other than `read: 1`.
- * @throws Error for a row of `participant`, whose one cell, `read` on the organization, the template sets.
- * @throws Error for a row condition on `create`.
- * @throws Error for a visitor view on a channel type or `user`, and when the callback throws for `user`.
- * @throws Error for `visitorView()` called twice on one type.
- * @throws Error for a role rank the cells contradict, or an elevated role declared after one that is not.
- * @throws Error for an `update` or `delete` cell a role that is not elevated holds on a channel below its own.
+ * Builds the permissions config by invoking `callback` once per entity type and validating role rank and elevation rules.
+ * @param hierarchy - Defaults to the app hierarchy when omitted.
+ * @throws Error on duplicate/invalid cells, invalid `visitorView()` calls, `participant` overrides, or role rank/elevation violations.
  */
 export const configurePermissions = (
   entityTypes: readonly EntityType[],

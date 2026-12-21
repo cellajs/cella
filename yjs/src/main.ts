@@ -6,7 +6,6 @@ import { startYjsRelay, stopYjsRelay } from './index';
 import { log } from './lib/pino';
 import { otel } from './lib/tracing';
 
-/** The relay in a process of its own. */
 async function run() {
   if (!appConfig.services.yjs.enabled) return log.info('Yjs relay disabled by appConfig');
   await runAsService({ name: 'yjs', log: (msg) => log.info(msg), otel, start: startYjsRelay, stop: stopYjsRelay });

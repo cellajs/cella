@@ -2,7 +2,7 @@
 
 import * as oauth from 'oauth4webapi';
 
-/** How long a federation may take to answer one request: the browser waits on the redirect meanwhile. */
+/** Timeout for a federation request while the browser waits on the redirect. */
 const federationTimeoutMs = 10_000;
 
 /** A signal that aborts one federation request past the deadline, with a `TimeoutError`. */
@@ -52,7 +52,7 @@ export const authorizationResponseParams = ({ code, state, iss }: AuthorizationR
   return params;
 };
 
-/** True when oauth4webapi refused what the federation answered; any other error is a fault on this side. */
+/** True when oauth4webapi rejected the federation's response; any other error is an internal fault. */
 export const isFederationRefusal = (error: unknown): error is Error =>
   error instanceof oauth.ResponseBodyError ||
   error instanceof oauth.AuthorizationResponseError ||

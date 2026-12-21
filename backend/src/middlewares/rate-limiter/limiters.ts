@@ -9,12 +9,12 @@ import { isRecognizedBrowser } from '#/modules/auth/core';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 
 /**
- * Statuses of a verified proof, 302 included: a refusal that redirects counts by its `errorStatus`.
- * A route that answers 204 for any outcome never takes these codes: its answers never end a failure series.
+ * Status codes for verified proofs (302 included; redirected rejections count by `errorStatus`).
+ * Routes returning 204 for any outcome never use these codes, as they must not reset a failure series.
  */
 const proofSuccessStatusCodes = [200, 201, 204, 302];
 
-/** Keyed per actor when authenticated, so invite flows behind a shared NAT IP get their own budget. */
+/** Keyed per actor when authenticated to give invite flows behind shared NAT IPs their own budget. */
 export const spamLimiter = rateLimiter('success', 'spam', [['actorId', 'ip']], {
   limits: { successStatusCodes: [200, 201, 204] },
   name: 'Requests that send email',
@@ -60,8 +60,8 @@ export const tokenLimiter = (tokenType: string, { signsIn = true } = {}) =>
   });
 
 /**
- * A pace for one-click unsubscribe (RFC 8058): one recipient's dead link never refuses another's valid one.
- * The link's HMAC is what guessing runs into.
+ * Rate limit for one-click unsubscribe (RFC 8058): one recipient's dead link cannot block another's valid link.
+ * Guessing is prevented by the link's HMAC.
  */
 export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscribe', ['ip'], {
   limits: { points: 1000, duration: 60 * 5 },
@@ -70,10 +70,7 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   description: "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
 });
 
-/**
- * Asks for the app's counts per IP: a monitor asks a few times an hour. An ask within the 10 minutes after a count
- * answers 429 without reading the database.
- */
+/** Rate limit for app counts requests per IP; requests within 10 minutes of a count return 429 without querying Postgres. */
 export const appCountsAskLimiter = rateLimiter('limit', 'appCountsAsk', ['ip'], {
   limits: { points: 30, duration: 60 * 60 },
   countsInProcess: true,
@@ -102,10 +99,7 @@ export const bundleRefreshLimiter = rateLimiter('limit', 'bundleRefresh', ['acto
   description: 'Refreshes of an export for each user or service account.',
 });
 
-/**
- * Every answer counts: Transloadit posts all apps' notifications from a few addresses and retries a refused one.
- * The signature is what forging runs into.
- */
+/** Counts all requests: Transloadit sends notifications from a few IPs and retries rejected ones; signatures prevent forgery. */
 export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], {
   limits: { points: 600, duration: 60 },
   countsInProcess: true,
@@ -127,7 +121,7 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
   description: 'Registrations for each user.',
 });
 
-/** A pace: each card or image import fetches from a host the member names; a card read from the cache counts too. */
+/** Rate limit for link cards and image imports (each fetches a user-supplied host; cache hits also count). */
 export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
   limits: { points: 30, duration: 60 },
   name: 'Link previews',
@@ -142,7 +136,7 @@ export const totpVerificationLimiter = rateLimiter('failseries', 'totpVerificati
   description: 'Wrong codes for each IP address. A correct code resets the count.',
 });
 
-/** Blocks guessing second factors per account from any IP; a wrong factor answers 401, an unheld one 404. */
+/** Blocks second-factor guessing per account across IPs (wrong factor returns 401, unheld factor returns 404). */
 export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
   limits: { points: 5, duration: 60 * 60, blockDuration: 60 * 30, successStatusCodes: [200, 201, 204], failStatusCodes: [401, 404] },
   failureEvent: 'auth.step_up',
@@ -150,7 +144,7 @@ export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
   description: 'Failed checks for each account. A passed check resets the count.',
 });
 
-/** Links per inbox from unrecognized browsers: no answer tells an address with an account from one without. */
+/** Magic links per inbox from unrecognized browsers (responses do not distinguish existing from unknown addresses). */
 export const magicLinkLimiter = rateLimiter('limit', 'magicLink', ['email'], {
   limits: { points: 3, duration: 60 * 30 },
   refusalType: 'magic_link_recently_sent',
@@ -250,8 +244,8 @@ export const mcpRequestLimiter = rateLimiter('limit', 'mcpRequest', ['actorId'],
 });
 
 /**
- * Pace of every GET route that declares no limiter; a refused range fetch keeps its range and waits for `Retry-After`.
- * Counted in process: a transaction per read would cost as much as the read.
+ * Default rate limit for GET routes without a custom limiter; rejected range fetches retain their range and wait for `Retry-After`.
+ * Counted in process to avoid a database transaction per read.
  */
 export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {
   limits: readRateLimit,

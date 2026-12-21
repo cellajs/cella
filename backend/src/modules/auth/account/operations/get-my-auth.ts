@@ -15,7 +15,7 @@ import { isoDateAgo } from '#/utils/iso-date';
 
 const newDeviceWindow = sessionLifetime;
 
-/** The user's sessions without their secret, revoked and expired ones included until the sweep removes them. */
+/** Returns the user's sessions (secret omitted), including revoked and expired rows until swept. */
 const readSessions = async (ctx: UserContext) => {
   const userId = ctx.var.user.id;
   const createdAfter = isoDateAgo(newDeviceWindow);
@@ -30,7 +30,7 @@ const readSessions = async (ctx: UserContext) => {
   }));
 };
 
-/** TOTP keeps the time step of its newest accepted code: the start of that step stands for its last use. */
+/** TOTP stores the time step of its newest accepted code; the start of that step is its `lastUsedAt`. */
 const readSignInMethods = async (ctx: UserContext, userId: string) => {
   const [passkeys, totpRow, ssoIdentities] = await Promise.all([
     findPasskeysByUser(ctx, { userId }),
@@ -50,7 +50,7 @@ export async function getMyAuthOp(ctx: UserContext) {
   const secondaryEmails = await findSecondaryEmails(ctx, { userId: ctx.var.user.id, primary: ctx.var.user.email });
   const { ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
 
-  // Tenants whose sign-in methods refuse the session are not in `memberships`; an SSO identity lists their institution.
+  // Tenants whose sign-in methods reject the session are absent from `memberships`; SSO identities still include their institution.
   const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
   const identitiesAt = (connectionId: string) =>

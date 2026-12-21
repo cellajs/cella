@@ -32,8 +32,12 @@ export interface GenExtensionDefinition {
 
 /** The MCP tool a route is exposed as (`x-mcp-tool`); the tool's name is the operation id. */
 export interface GenOperationTool {
-  /** The entity the tool acts on: the entity and the HTTP method name the access scope a token needs */
+  /** Entity the tool acts on; combined with the HTTP method to derive the required access scope. */
   entity: AccessScopedEntityType;
+  /** Optional MCP-specific tool description overriding the route's OpenAPI description when models need different guidance. */
+  description?: string;
+  /** Whether a write tool is destructive; defaults to `true` on writes so clients prompt first (`false` on reads). */
+  destructive?: boolean;
 }
 
 /** Minimal operation data for table and sidebar rendering. */

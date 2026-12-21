@@ -2,22 +2,22 @@
 
 import type { AccessScope } from 'shared';
 
-/** The member of a platform's OpenID configuration that describes it as an LTI platform. */
+/** OpenID configuration member describing an LTI platform. */
 export const ltiPlatformConfigurationMember = 'https://purl.imsglobal.org/spec/lti-platform-configuration';
 
-/** The member of a registration request and its answer that describes the app as an LTI tool. */
+/** Registration request/response member describing the app as an LTI tool. */
 export const ltiToolConfigurationMember = 'https://purl.imsglobal.org/spec/lti-tool-configuration';
 
-/** Canvas's own members beside the spec's (canvas-lms `Lti::IMS::Registration`, `SecurityController`). */
+/** Canvas-specific LTI registration members (`canvas-lms`). */
 export const canvasMembers = {
   courseTabDefaultEnabled: 'https://canvas.instructure.com/lti/course_navigation/default_enabled',
   visibility: 'https://canvas.instructure.com/lti/visibility',
   privacyLevel: 'https://canvas.instructure.com/lti/privacy_level',
-  /** In its platform configuration: the root account's domain for the host the admin registers from. */
+  /** Root account domain for the host from which the organization admin registers. */
   accountDomain: 'https://canvas.instructure.com/lti/account_domain',
 } as const;
 
-/** The claims of an LTI message (LTI Core 1.3, section 5). */
+/** LTI 1.3 message claim URIs (LTI Core 1.3, section 5). */
 export const ltiClaims = {
   messageType: 'https://purl.imsglobal.org/spec/lti/claim/message_type',
   version: 'https://purl.imsglobal.org/spec/lti/claim/version',
@@ -29,23 +29,23 @@ export const ltiClaims = {
   toolPlatform: 'https://purl.imsglobal.org/spec/lti/claim/tool_platform',
   launchPresentation: 'https://purl.imsglobal.org/spec/lti/claim/launch_presentation',
   custom: 'https://purl.imsglobal.org/spec/lti/claim/custom',
-  /** Where the launch's context lists its members (Names and Role Provisioning Services 2.0, section 3.6.1.1). */
+  /** NRPS 2.0 context membership endpoint claim (section 3.6.1.1). */
   namesRoleService: 'https://purl.imsglobal.org/spec/lti-nrps/claim/namesroleservice',
 } as const;
 
-/** Names and Role Provisioning Services 2.0 (NRPS): the service an LTI tool reads a context's members through. */
+/** Names and Role Provisioning Services 2.0 (NRPS) constants. */
 export const ltiNrps = {
-  /** The scope a token request asks for to read a context's members (section 3.6.1.2). */
+  /** OAuth scope requested for reading context memberships (section 3.6.1.2). */
   scope: 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly',
-  /** The access scope `scope` stands for: an LTI tool asks for `scope`; its token and the guards hold `accessScope`. */
+  /** Internal access scope mapped from the NRPS OAuth scope. */
   accessScope: 'user:read' satisfies AccessScope,
-  /** The media type of a page of a context's members (section 2.1). */
+  /** NRPS membership container media type (section 2.1). */
   mediaType: 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json',
-  /** The service version the claim names and the members' address answers. */
+  /** Service version specified in the claim and returned by the members endpoint. */
   version: '2.0',
 } as const;
 
-/** The LIS context types an LTI context may carry (LTI Core 1.3, appendix A.1). */
+/** LIS context type URIs (LTI Core 1.3, appendix A.1). */
 export const lisContextTypes = {
   courseTemplate: 'http://purl.imsglobal.org/vocab/lis/v2/course#CourseTemplate',
   courseOffering: 'http://purl.imsglobal.org/vocab/lis/v2/course#CourseOffering',
@@ -55,13 +55,13 @@ export const lisContextTypes = {
 
 const lisContextTypeUris: readonly string[] = Object.values(lisContextTypes);
 
-/** Expands a LIS context type's short name (`CourseOffering`) to its full URI; any other type stays as it comes. */
+/** Expands a short LIS context type (`CourseOffering`) to its full URI; returns unknown values unchanged. */
 export const lisContextTypeUri = (type: string) => lisContextTypeUris.find((uri) => uri.endsWith(`#${type}`)) ?? type;
 
-/** Whether a context type, as a full URI, is a LIS course or group type: Canvas's `Account` and `User` are not. */
+/** Returns whether a full URI is a LIS course or group context type (excludes Canvas `Account` and `User`). */
 export const isLisContextType = (type: string) => lisContextTypeUris.includes(type);
 
-/** The LIS context roles (LTI Core 1.3, appendix A.2.3); Manager, Member and Officer are not core roles. */
+/** LIS context role URIs (LTI Core 1.3, appendix A.2.3); Manager, Member, and Officer are non-core. */
 export const lisContextRoles = {
   administrator: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Administrator',
   contentDeveloper: 'http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper',
@@ -73,7 +73,7 @@ export const lisContextRoles = {
   officer: 'http://purl.imsglobal.org/vocab/lis/v2/membership#Officer',
 } as const;
 
-/** The LIS institution roles (LTI Core 1.3, appendix A.2.2); Administrator to Student are core roles. */
+/** LIS institution role URIs (LTI Core 1.3, appendix A.2.2); Administrator through Student are core. */
 export const lisInstitutionRoles = {
   administrator: 'http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator',
   faculty: 'http://purl.imsglobal.org/vocab/lis/v2/institution/person#Faculty',
@@ -91,7 +91,7 @@ export const lisInstitutionRoles = {
   prospectiveStudent: 'http://purl.imsglobal.org/vocab/lis/v2/institution/person#ProspectiveStudent',
 } as const;
 
-/** The LIS system roles (LTI Core 1.3, appendix A.2.1); Administrator and None are core roles. */
+/** LIS system role URIs (LTI Core 1.3, appendix A.2.1); Administrator and None are core. */
 export const lisSystemRoles = {
   administrator: 'http://purl.imsglobal.org/vocab/lis/v2/system/person#Administrator',
   none: 'http://purl.imsglobal.org/vocab/lis/v2/system/person#None',
@@ -104,10 +104,10 @@ export const lisSystemRoles = {
 
 const lisMembership = 'http://purl.imsglobal.org/vocab/lis/v2/membership';
 
-/** The context role names of appendix A.2.3, the only roles a platform may still write by a short name. */
+/** Short names for appendix A.2.3 context roles permitted without full URIs. */
 const lisContextRoleNames: readonly string[] = Object.values(lisContextRoles).map((uri) => uri.slice(lisMembership.length + 1));
 
-/** Whether a role, as a full URI, is an appendix A.2.3 context role or such a role's sub-role (A.2.3.1). */
+/** Returns whether a full URI is an appendix A.2.3 context role or sub-role (A.2.3.1). */
 export const isLisContextRole = (role: string) => {
   const [path, name, ...rest] = role.split('#');
   if (rest.length || !name) return false;
@@ -117,15 +117,15 @@ export const isLisContextRole = (role: string) => {
 
 const lisPersonRoles: readonly string[] = [...Object.values(lisInstitutionRoles), ...Object.values(lisSystemRoles)];
 
-/** Whether a role, as a full URI, is a system, institution or context role of appendix A.2, or a context sub-role. */
+/** Returns whether a full URI is a valid LIS system, institution, or context role (including sub-roles). */
 export const isLisRole = (role: string) => isLisContextRole(role) || lisPersonRoles.includes(role);
 
-/** Expands the short name of a LIS context role or sub-role to its full URI; any other role stays as it comes. */
+/** Expands a short LIS context role or sub-role name to its full URI; returns other values unchanged. */
 export const lisRoleUri = (role: string) => {
   const [base, subRole, ...rest] = role.split('#');
   if (rest.length || subRole === '' || !lisContextRoleNames.includes(base)) return role;
   return subRole === undefined ? `${lisMembership}#${base}` : `${lisMembership}/${base}#${subRole}`;
 };
 
-/** The LTI system role a platform adds for a user it made for testing, such as a student view (LTI Core 1.3, A.2.4). */
+/** LTI system role URI for platform test users such as student view (LTI Core 1.3, A.2.4). */
 export const ltiTestUserRole = 'http://purl.imsglobal.org/vocab/lti/system/person#TestUser';

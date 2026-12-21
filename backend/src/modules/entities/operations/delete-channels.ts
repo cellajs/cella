@@ -12,28 +12,27 @@ import type { CapturedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 /**
- * Deletes the channels of one type below the organization that the caller may delete, with everything in them; the
- * rest are in `refusedIds`. The delete and its `<type>.deleted` handlers commit together.
- * An organization is deleted through its tenant (`deleteOrganizationsOp`), never here.
- * @throws The 403 of `splitByPermission` when the caller may delete none.
+ * Deletes deletable channels of `channelType` below organization and dispatches `<type>.deleted`; non-deletable ids are returned in `refusedIds`.
+ * Organizations are deleted via `deleteOrganizationsOp`.
+ * @throws AppError 403 from `splitByPermission` when no channel can be deleted.
  */
 export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEntityType, ids: string[]) {
   const { tenantId, organizationId, actor } = ctx.var;
   const { allowedIds, refusedIds } = await splitByPermission(ctx, 'delete', channelType, ids);
 
   const table = channelTables[channelType]();
-  // Redundant with the split and with RLS on purpose, as `requestOrganizationWhere` is on a product table.
+  // Defense-in-depth org scope check alongside permission split and RLS.
   const inOrganization = sql`${table}.${sql.identifier(entityIdColumnName('organization'))} = ${organizationId}`;
   await tenantWrite(ctx, async (txCtx) => {
     const deleted = await txCtx.var.db
       .delete(table)
       .where(and(inArray(table.id, allowedIds), eq(table.tenantId, tenantId), inOrganization))
       .returning();
-    // `table` is the table of `channelType`, a link the signature cannot state.
+    // Narrow return type because Drizzle cannot correlate generic `table` with `channelType`.
     await dispatchMutation(txCtx, `${channelType}.deleted`, { before: deleted as CapturedModel<ChannelEntityType>[] });
   });
 
-  // The caller's next request reads their memberships without the deleted channels'.
+  // Invalidate user cache so subsequent requests drop deleted channel memberships.
   if (actor.kind === 'user') invalidateCache.user(actor.id);
   log.info('Channels deleted', { channelType, ids: allowedIds, refusedIds });
   return { results: [], refusedIds };

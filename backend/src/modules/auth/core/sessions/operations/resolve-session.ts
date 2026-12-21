@@ -13,24 +13,24 @@ import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
 import { safeEqual } from '#/utils/safe-equal';
 
-/** The base pool: every request reads a session, and so do processes without the API's context. */
+// Session lookups run on the base pool for both API requests and standalone services.
 const dbCtx = { var: { db: baseDb } };
 
-/** An active session as a request presents it, with its user. */
+/** Resolved active session and user facts for an authenticated request. */
 export interface ResolvedSession {
   session: SessionFacts;
-  /** The hash of the browser key an embedded session counts with; null for an ordinary session. */
+  /** Browser key hash bound to an embedded session; null for standard sessions. */
   browserKeyHash: string | null;
   user: UserWithActorTimes;
-  /** Holds the admin system role. The rights also need an allowlisted request address, checked per request. */
+  /** Whether the user holds the system admin role (still requires an allowlisted IP per request). */
   hasSystemRole: boolean;
-  /** `actors.bindings_version` at this read: the version the user's cached memberships must match. */
+  /** `actors.bindings_version` snapshot for validating cached memberships. */
   bindingsVersion: string;
-  /** Tenant of the connection the session came through; null without a connection or after its deletion. */
+  /** Tenant of the SSO connection that created the session, or null. */
   connectionTenantId: string | null;
 }
 
-/** Why a session row no longer backs a request or a stream; null while it is active. */
+/** Returns the rejection reason for an inactive session row, or null while active. */
 export const sessionRefusal = (
   row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
 ): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
@@ -41,9 +41,8 @@ export const sessionRefusal = (
 };
 
 /**
- * The active session a secret names, read through the session cache by the secret's hash; a refusal is never cached.
- * @throws AppError 401 `no_session` for an unknown secret, `session_revoked` or `session_expired`, and `unauthorized`
- *   (`meta.reason: 'connection_inactive'`) while the session's connection is not active.
+ * Resolves an active session by secret through the session cache; rejected lookups are not cached.
+ * @throws AppError 401 (`no_session`, `session_revoked`, `session_expired`, or `unauthorized` when connection is inactive).
  * @public
  */
 export const readSession = async (sessionSecret: string): Promise<ResolvedSession> => {
@@ -69,20 +68,16 @@ const refusalAsNull = (err: unknown): null => {
   throw err;
 };
 
-/** An EventSource sets no header: the event stream alone reads the embedded session secret from its query. */
+// EventSource cannot set headers, allowing the event stream to pass the embedded session secret via query.
 const isEventStream = (ctx: Context) => ctx.req.method === 'GET' && ctx.req.path.endsWith('/me/stream');
 
 const embeddedSessionSecret = (ctx: Context) =>
   ctx.req.header(embeddedSessionHeader) ?? (isEventStream(ctx) ? ctx.req.query(embeddedSessionParam) : undefined);
 
-/** Whether a request asks for the embedded session: it carries the secret, even an empty one. */
+/** Returns whether the request supplies an embedded session header or stream query param. */
 export const asksForEmbeddedSession = (ctx: Context) => embeddedSessionSecret(ctx) !== undefined;
 
-/**
- * Needs both the secret and the browser key cookie: every frame of the app on the platform's page sends the cookie.
- * @throws AppError 401 `embedded_session_missing` without the secret or the cookie and for a key the session did not
- *   record, and as `readSession`.
- */
+/** Resolves an embedded session, requiring both the secret and a matching `embedded-browser-key` cookie. */
 const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
   const secret = embeddedSessionSecret(ctx);
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
@@ -94,8 +89,8 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
 };
 
 /**
- * The embedded session when the request asks for it, else the session cookie's; a refusal keeps the cookie.
- * @throws AppError 401 without a session, or for an unknown, revoked or expired secret.
+ * Resolves either the embedded session or the session cookie without clearing cookies on 401.
+ * @throws AppError 401 when missing, unknown, revoked, or expired.
  */
 export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedSession(ctx) }: { embedded?: boolean } = {}) => {
   if (embedded) return readEmbeddedSession(ctx);
@@ -104,6 +99,6 @@ export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedS
   return readSession(sessionSecret);
 };
 
-/** Null on a refusal; a failed read throws: the database being away never reads as signed out. */
+/** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */
 export const findSession = (ctx: Context, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
   resolveSession(ctx, opts).catch(refusalAsNull);

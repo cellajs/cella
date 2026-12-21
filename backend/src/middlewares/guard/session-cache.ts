@@ -11,7 +11,7 @@ const sessionCache = new TTLCache<ResolvedSession>({ maxEntries: 5000, defaultTt
 
 /**
  * The cached session for a token hash, or else the session `read` resolves.
- * @returns The session; a refusal from `read` rejects and is never cached.
+ * @returns The session; rejected `read` promises are never cached.
  */
 export const loadCachedSession = (secretHash: string, read: () => Promise<ResolvedSession>): Promise<ResolvedSession> =>
   sessionCache.load(secretHash, read);

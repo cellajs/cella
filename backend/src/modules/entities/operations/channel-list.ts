@@ -19,19 +19,15 @@ interface ChannelListInput {
   memberUserId?: string;
   role?: EntityRole;
   excludeHidden?: boolean;
-  /** `organization` lists every row the caller reads in `organizationId`; a list of organizations takes none. */
+  /** `'organization'` lists all readable rows in `organizationId`; omitted when listing organizations. */
   scope?: 'memberships' | 'organization';
   organizationId?: string;
 }
 
 /**
- * Which rows a channel list narrows to, out of those the caller reads: the caller's memberships, another user's
- * (`memberUserId`) in the organizations where the caller sees that user, or every row of one organization with
- * `scope: 'organization'`. The list itself narrows to `organizationId`, through `channelListQuery`.
- * @throws 400 `invalid_request` (`organization_scope`) when `scope: 'organization'` comes without `organizationId`, or
- * with `memberUserId` or `role`.
- * @throws 403 `forbidden` when `role` or `excludeHidden` filters another user's list.
- * @throws 403 `forbidden` (`entityType: 'user'`) for a user the caller sees nowhere, missing and unseen alike.
+ * Resolves the channel list narrowing scope from query inputs: caller's memberships, another user's visible memberships, or all readable rows in one organization.
+ * @throws AppError 400 (`organization_scope`) when `scope: 'organization'` lacks `organizationId` or combines with `memberUserId`/`role`.
+ * @throws AppError 403 when `role`/`excludeHidden` filters another user's list, or when `memberUserId` is unseen/missing.
  */
 export const resolveChannelListFilters = async (
   ctx: UserContext,
@@ -39,7 +35,7 @@ export const resolveChannelListFilters = async (
   { memberUserId, role, excludeHidden, scope, organizationId }: ChannelListInput,
 ): Promise<ChannelListNarrowing> => {
   if (scope === 'organization') {
-    // It lists one organization, and `memberUserId` and `role` describe a membership list: refused, never ignored.
+    // Reject incompatible membership filters under organization scope.
     if (!organizationId || memberUserId || role) {
       throw new AppError(400, 'invalid_request', 'warn', { entityType: channelType, meta: { reason: 'organization_scope' } });
     }
@@ -47,15 +43,14 @@ export const resolveChannelListFilters = async (
   }
 
   if (memberUserId && memberUserId !== ctx.var.user.id) {
-    // Another user's roles and hidden memberships are theirs alone: filtering by them is refused, never ignored.
+    // Reject role/hidden filters on another user's memberships.
     if (role || excludeHidden) {
       throw new AppError(403, 'forbidden', 'warn', { entityType: channelType, meta: { reason: 'other_user_membership' } });
     }
-    // Listed only where the caller sees that user, unless the caller is a system admin.
     const whereCallerSeesUser = ctx.var.isSystemAdmin
       ? undefined
       : await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) });
-    // The same 403 for a missing user and an unseen one: the answer never tells whether a user exists.
+    // Return identical 403 for missing and unseen users to avoid leaking existence.
     if (whereCallerSeesUser?.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
     return { readsAs: 'member', memberUserId, organizationIds: whereCallerSeesUser };
   }
@@ -69,11 +64,7 @@ interface ListedIncluded {
   members?: UserMinimalBase[];
 }
 
-/**
- * Each listed channel's `included`, aligned with `rows`: the caller's own membership, the counts they may read and
- * up to three admins of each channel whose people they read, as `include` asks. Below the organization every row
- * also holds its inherited tools layer.
- */
+/** Loads requested `included` data (`membership`, `counts`, up to 3 admin `members`, plus `inheritedToolsConfig` below organization), aligned with `rows`. */
 export function readChannelListIncluded(
   ctx: UserContext,
   channelType: 'organization',

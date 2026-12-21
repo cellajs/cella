@@ -35,7 +35,7 @@ const maxPages = 1000;
 /** Transient failures of one request before the read fails. */
 const maxFailures = 5;
 
-/** The wait after a failure that names no `Retry-After`, in ms. */
+// Retry delay (ms) when a transient error omits `Retry-After`.
 const fallbackRetryMs = 5000;
 
 const retryAfterMs = (error: unknown) => {
@@ -63,7 +63,7 @@ interface ReadPage<T> extends ListPage<T> {
 
 type FetchPage<T> = (page: PageRequest, signal?: AbortSignal) => Promise<ReadPage<T>>;
 
-/** One pass over a list: pages by the token each page names, or by `skip` for a list that names none. */
+// Iterates one full pass using each page's `nextPageToken`, or `skip` when tokens are absent.
 async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): AsyncGenerator<ReadPage<T>> {
   let request: PageRequest = { maxPageSize: pageSize };
   let fullPage = 0;
@@ -89,10 +89,10 @@ const passTotal = (first: number, last: number) => Math.min(first, last);
 const idOf = (row: unknown) => (typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string' ? row.id : null);
 
 interface ReadWholeListOptions {
-  /** Names the list in the error a failed read throws. */
+  /** Label identifying the list in error messages. */
   list: string;
   signal?: AbortSignal;
-  /** Called after each page with the number of rows read so far, which never decreases. */
+  /** Called after each page with the monotonic unique row count read so far. */
   onProgress?: (rows: number) => void;
 }
 

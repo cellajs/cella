@@ -45,8 +45,8 @@ export function exceptionAttributes(line: Record<string, unknown>): Attributes {
 }
 
 /**
- * The span attribute names a line's camelCase ids export under: a monitor joins logs and spans by them.
- * `sessionId` is never exported: `session.id` names the page load on spans and in the browser.
+ * Maps camelCase log IDs to OTel span attribute names for log-span correlation.
+ * `sessionId` is omitted because `session.id` identifies the browser page load on spans.
  */
 const exportedIdNames: Record<string, string | null> = {
   tenantId: 'tenant.id',

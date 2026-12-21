@@ -1,69 +1,71 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-13, fdf1ceee) -->
 # Emails
 
-Transactional email templates, authored as React components and rendered to static HTML on the server. There is **no runtime dependency on [jsx-email](https://jsx.email/)**: a small subset of jsx-email v3.2.1 (MIT) is vendored under [renderer/](renderer/) and [components/primitives/](components/primitives/).
+Transactional email templates authored as React components and rendered to static HTML on the server. There is **no runtime dependency on [jsx-email](https://jsx.email/)**: a small subset of jsx-email v3.2.1 (MIT) is vendored under [renderer/](renderer/) and [components/primitives/](components/primitives/).
 
 ## Authoring a template
 
-A template is a `defineEmailTemplate()` definition with two parts:
+A template is created with `defineEmailTemplate()` using two functions:
 
-- `translate(lng, statics)`: pure function returning every translated string (plus any pass-through statics the component needs). Must include `subject`.
-- `component(props)`: a dumb React shell built from `components/` and `components/primitives/`. No i18n calls.
+- `translate(lng, statics)`: pure function returning all translated strings (must include `subject`) plus any pass-through statics.
+- `component(props)`: stateless React shell built from `components/` and `components/primitives/`, with no i18n calls.
 
-`defineEmailTemplate` types `component()` to exactly what `translate()` returns (plus per-recipient placeholder strings), so the two cannot drift. Each definition carries a `preview: { statics, recipient }` field with sample data, type-checked against its own props, and a template whose email reads differently per case (a sign-up, a waitlist) adds each case under a name in `previewVariants`. Its `name` is the preview's slug. The module that sends the template lists it in `emails` of `defineBackendModule`, which makes it previewable; a template in `backend/emails/templates/` is also exported from [index.ts](index.ts).
+`defineEmailTemplate` types `component()` directly from what `translate()` returns (plus per-recipient placeholder strings) to prevent drift. Each definition includes type-checked `preview: { statics, recipient }` sample data; templates with distinct cases (such as sign-up vs waitlist) add keyed entries in `previewVariants`.
 
-Every template renders `EmailLayout`, the frame around the message: sender avatar, header, body panel, unsubscribe link, logo and footer. The body is its children, written top to bottom as the email reads:
+The template's `name` is its preview slug. Sending modules list templates in `emails` of `defineBackendModule` to enable previews. Templates in `backend/emails/templates/` are also exported from [index.ts](index.ts).
+
+Every template renders `EmailLayout`, which frames the sender avatar, header, body panel, unsubscribe link, logo, and footer. Body children render top to bottom:
 
 - `EmailGreeting`: the "Hi <name>," line.
 - `EmailParagraph`: a paragraph of translated HTML.
-- `EmailButton`: the email's one action.
-- `EmailNote`: fine print under the action, such as when its link expires.
-- `EmailText`: any other paragraph, in plain text.
+- `EmailButton`: the email's primary action.
+- `EmailNote`: fine print under the action (such as link expiration).
+- `EmailText`: plain-text paragraph.
 
-The layout's props fill the places children cannot reach: the inbox preview, the avatar, the header and the ending under the request details. Headers and endings are translated HTML, like paragraphs. The layout draws the request details, so no template can leave them out.
+Layout props supply slots children cannot reach: inbox preview text, avatar, header, and the ending below request details. Headers and endings accept translated HTML like paragraphs. The layout always renders request details; templates cannot omit them.
 
 ## Escaping
 
-`i18n` in [i18n.ts](i18n.ts) is the templates' own i18next instance, and it HTML-escapes every interpolated value: bodies and headers render as HTML through `SafeHtml`, and user and organization names reach them unvalidated. Markup belongs in the translation string (`<strong>{{entityName}}</strong>`), never in a value. A plain-text output that interpolates values (the subject, the preview, JSX text) spreads `plainText` into its options, because the email header or the renderer escapes it once already.
+`i18n` in [i18n.ts](i18n.ts) is the templates' dedicated i18next instance and HTML-escapes every interpolated value. Bodies and headers render as HTML via `SafeHtml` with unvalidated user and organization names. Place markup in the translation string (`<strong>{{entityName}}</strong>`), never in an interpolated value. Plain-text outputs (subject, preview, JSX text) spread `plainText` into options because the email header or renderer already escapes them.
 
-Escaping leaves `evil.com` as text, and mail apps turn such text into a link. An invitation puts a name its sender chose in a stranger's inbox. The sender, channel and organization names in the invitation and member-added emails go through `nameInEmail`, which keeps them reading the same, stops that link and cuts a long name.
+HTML escaping preserves `evil.com` as plain text, which mail clients still auto-link. Because invitations place sender-chosen names in strangers' inboxes, sender, channel, and organization names in invitation and member-added emails pass through `nameInEmail`, preserving appearance while blocking auto-linking and truncating long values.
 
-Per-recipient props leave the render as Brevo placeholders, and Brevo fills them per recipient: `{{params.x}}` comes out HTML-escaped, so pass these values as plain text. A value that is HTML the app built itself, with every user-derived fragment escaped, is declared in the template's `htmlParams` with its `SafeHtml` policy. The mailer sanitizes it by that policy and Brevo prints it through `{{params.x|safe}}`.
+Per-recipient props render as Brevo placeholders substituted per recipient. Because Brevo HTML-escapes `{{params.x}}`, pass plain text. App-built HTML (with all user-derived fragments escaped) must be declared in `htmlParams` with a `SafeHtml` policy; the mailer sanitizes it and Brevo outputs it via `{{params.x|safe}}`.
 
-Brevo reads the subject line and body as templates. The mailer's `neutralizeBrevoTags` keeps only its own placeholders and writes every other tag opener (`{{`, `{%`, `{#`) as plain text.
+Brevo parses subjects and bodies as templates. The mailer's `neutralizeBrevoTags` preserves its own placeholders and neutralizes all other tag openers (`{{`, `{%`, `{#`) as plain text.
 
 ## Rendering
 
-`render()` in [renderer/render.ts](renderer/render.ts) writes a React element as the HTML that is sent: the XHTML doctype, then the element as [renderer/jsx-to-string.ts](renderer/jsx-to-string.ts) serializes it. Node-only and async. Nothing re-parses the result, so a template writes final markup:
+`render()` in [renderer/render.ts](renderer/render.ts) is Node-only and async. It emits the XHTML doctype followed by the serialized element from [renderer/jsx-to-string.ts](renderer/jsx-to-string.ts). Nothing post-processes the output. Templates must emit final markup:
 
-- a `<style>` goes in the head, through `EmailLayout`'s `headChildren`: Gmail reads styles only there;
-- a table's rows sit in a `<tbody>`;
-- `Conditional` and `Raw` write Outlook's conditional comments and verbatim HTML where they stand.
+- Put `<style>` tags in `<head>` via `EmailLayout`'s `headChildren` (Gmail reads styles only there).
+- Wrap table rows in `<tbody>`.
+- Use `Conditional` and `Raw` for Outlook conditional comments and verbatim HTML.
 
 ## Colors
 
-Email is light-only: it declares no dark styles. Its colors are the roles of `appConfig.theme.email`, which the app's `brand/` sets in hex, because email clients read no CSS variables. A component reads a role where one fits. The avatars and the heading's black keep colors of their own.
+Emails are light-only and declare no dark styles. Components read hex roles from `appConfig.theme.email` (set in the app's `brand/`), since email clients ignore CSS variables. Avatars and heading black keep fixed colors.
 
-Gmail's apps and Outlook for Windows recolor an email for dark mode on their own and leave a dark fill alone. The button's edge keeps it visible there. `tests/emails/email-colors.test.ts` checks the text and the button on white and on the dark panels those clients use.
+Gmail apps and Outlook for Windows auto-invert colors for dark mode while preserving dark fills. Button borders keep buttons visible there. `tests/emails/email-colors.test.ts` checks text and button contrast on white and on those dark surfaces.
 
 ## Chat text
 
-A system message, such as a new submission or the record of a removed tenant, goes to the operator's [system room](../../cella/docs/deployment/RUNBOOKS.md#the-system-room) in Matrix, and to email where the room does not take it. Its template opts in with `chat(lng, statics, details)` beside `translate` and `component`. It returns a `ChatText` from [chat-text.ts](chat-text.ts):
+System notifications (such as new submissions or deleted-tenant records) go to the operator's [system room](../../cella/docs/deployment/RUNBOOKS.md#the-system-room) in Matrix, falling back to email if the room does not handle them. Templates opt in via `chat(lng, statics, details)` returning a `ChatText` from [chat-text.ts](chat-text.ts):
 
-- `headlineHtml`: translated inline HTML from a key under `chat.*` in the `backend` namespace. The first line, which a phone shows.
-- `quote`: plain text a person typed, or a record's lines.
-- `links`: a label and an href each.
-- `note`: plain text after the links, such as the country and browser the request `details` hold.
+- `headlineHtml`: translated inline HTML from a `chat.*` translation key in `backend` (shown first on mobile).
+- `quote`: plain user text or record lines.
+- `links`: label and `href` pairs.
+- `note`: trailing plain text (such as country and browser from request `details`).
 
-The i18n instance escapes the headline's values, as it does in an email body. The renderer in chat-text.ts escapes the quote, the link labels and the note, and keeps only emphasis and links in the headline. It marks the message as mentioning no one: a typed `@room` pings nobody.
+The i18n instance escapes headline values just like email bodies. [chat-text.ts](chat-text.ts) escapes the quote, link labels, and note, strips headline HTML to emphasis and links, and suppresses mentions (`@room` pings nobody).
 
-The email that replaces a room message says why. A template the room can take accepts the optional `deliveryNote` static (`DeliveryNoteStatic`) and passes it to the layout as `endingHtml`.
+Fallback emails explain why they bypassed the room. Room-capable templates accept an optional `deliveryNote` static (`DeliveryNoteStatic`) and pass it to `EmailLayout` as `endingHtml`.
 
 ## Previewing
 
-The previews are the templates modules list in `emails`, by `name`; the sample props live on the template's `preview` field and are shared by previews and tests.
+Previews come from templates listed in modules' `emails` arrays (keyed by `name`). Sample `preview` props are shared by previews and tests.
 
-- **Storybook**: the _Emails / Email templates_ story picks a preview from the dev route's list and fetches its HTML into an iframe, with language and placeholder controls.
-- **Dev route**: with the backend running (`pnpm dev`), `http://localhost:4000/dev/emails` lists templates and their variants, and `/dev/emails/:name?lng=&variant=&placeholders=1` renders one. Mounted only outside production. For each template with a chat text, the list links `/dev/emails/:name/chat?lng=`, which shows the formatted message and its plain text.
+- **Storybook:** the _Emails / Email templates_ story fetches HTML from the dev route into an iframe with language and placeholder controls.
+- **Dev route:** under `pnpm dev`, `http://localhost:4000/dev/emails` lists templates and variants, `/dev/emails/:name?lng=&variant=&placeholders=1` renders one, and `/dev/emails/:name/chat?lng=` shows formatted and plain chat text. Mounted only outside production.
 
-`tests/emails/email-templates.test.ts` renders every preview and variant in every language, and fails for a template in an `emails/` folder that no module lists.
+`tests/emails/email-templates.test.ts` renders every preview and variant in every language and fails if a file in `emails/` is unregistered by any module.

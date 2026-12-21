@@ -11,7 +11,7 @@ import { safeEqual } from '#/utils/safe-equal';
 /** The Yjs relay's routes, mounted on the internal listener only: the public API has no path to them. */
 const app = new Hono<Env>();
 
-/** Materializes the merged document into its entity; a 413 or 400 `nested_too_deep` refuses it until its content changes. */
+/** Materializes the merged document into its entity; 413 or 400 `nested_too_deep` rejects it until content changes. */
 app.post('/materialize', async (ctx) => {
   const secret = ctx.req.header('x-yjs-relay-secret');
   if (!secret || !safeEqual(secret, serviceSecret('YJS_RELAY_SECRET'))) {

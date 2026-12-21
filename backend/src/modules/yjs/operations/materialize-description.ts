@@ -26,13 +26,9 @@ interface MaterializeDescriptionResult {
 }
 
 /**
- * Materializes the relay's description through the entity's update operation, credited to the newest editor that operation permits.
- * An archived home channel refuses nothing here: edits in flight when the channel was archived are still materialized.
- * @throws AppError 410 when the row is gone from the named tenant: the relay then deletes the document's rows.
- * @throws AppError 403 for another organization.
- * @throws AppError 403 for a suspended or archived tenant, or when no editor may update: the relay keeps the edits.
- * @throws AppError 409 when the log holds an outside write missing from `outsideWriteIds`, which the write would overwrite.
- * @throws AppError 400 `nested_too_deep` for a description nested past the depth bound.
+ * Materializes the relay's description via the entity's update operation, crediting the newest permitted editor (even in archived channels).
+ * @throws AppError 410 if deleted in the tenant (relay deletes document rows); 403 for wrong org, inactive tenant, or no permitted editor.
+ * @throws AppError 409 if the log contains an outside write missing from `outsideWriteIds`; 400 `nested_too_deep` past the depth bound.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
   const { entityType } = input;
@@ -60,7 +56,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   ]);
   // The entity row's foreign keys reference both: a miss means the tenant was removed after the row was read.
   if (!tenant || !organization) throw gone();
-  // Refuses a tenant that serves no one, like `tenantGuard` does for every request.
+  // Reject inactive tenants, matching `tenantGuard`.
   const tenantStatus = tenantRefusal(tenant);
   if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 

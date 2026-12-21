@@ -54,7 +54,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
       'Secret API key of a service account (`<app>_sk_live_…`), as `Authorization: Bearer` or `x-api-key`. Only routes that also accept it list it here, with the scope a narrowed key needs (a `write` scope covers `read`).',
   });
 
-  // An installed LTI tool asks for an LTI service scope, described by the access scope it stands for.
+  // Installed LTI tools request an LTI service scope, described by its equivalent access scope.
   const describe = (scopes: readonly AccessScope[]) => Object.fromEntries(scopes.map((scope) => [scope, scopeDescription(scope)]));
   const ltiServices = { [ltiNrps.scope]: scopeDescription(ltiNrps.accessScope) };
   registry.registerComponent('securitySchemes', 'oauth2', {
@@ -85,10 +85,7 @@ export const registerOpenApiDocs = (app: OpenAPIHono<Env>) => {
   return openApiDoc;
 };
 
-/**
- * Writes the spec to `openapi.cache.json`, the input of the SDK and the docs, when its content changed.
- * A deployed API never writes it: its image is read-only to the process.
- */
+/** Writes the spec to `openapi.cache.json` (SDK and docs input) when changed; skipped in read-only deployed images. */
 export const writeOpenApiCache = async (openApiDoc: ReturnType<typeof registerOpenApiDocs>) => {
   const cachePath = './openapi.cache.json';
   // A checkout on shifted dev ports writes the configured URLs: the SDK and docs built from this file are committed.

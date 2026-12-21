@@ -18,7 +18,7 @@ import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-que
 import { getLocalUserDb, type ParkedYDocEntry, type ParkReason, type YDocEntry } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 
-// The keys keep their stored name, `unsaveable`.
+// Translation keys keep the stored `unsaveable` prefix.
 const reasonTexts: Record<ParkReason, TKey> = {
   deleted: 'c:unsaveable_deleted.text',
   denied: 'c:unsaveable_denied.text',
@@ -32,10 +32,7 @@ interface ParkSource {
   unsaved: boolean;
 }
 
-/**
- * The document is read before this returns: the caller may destroy the document right after.
- * Without a writer, or when parking fails, the notice holds the edits in memory.
- */
+/** Encodes the document synchronously before returning so callers can destroy `yDoc` immediately; falls back to memory if parking fails. */
 export function parkEdits(
   source: ParkSource,
   docRef: YjsDocRef,
@@ -67,7 +64,7 @@ export function parkEdits(
   return parked;
 }
 
-/** Parks or drops a stored document with no writer started; a notice offers what it parked. */
+/** Parks or deletes a stored document that has no active writer and shows its notice. */
 export function parkStoredEdits(entry: YDocEntry, reason: ParkReason) {
   void parkStoredYDoc(entry, entry.seedId, reason)
     .then((parked) => parked && showParkedNotice(parked))
@@ -79,21 +76,21 @@ export async function forgetParked(entry: ParkedYDocEntry | null): Promise<void>
   await getLocalUserDb()?.unsaveableYDocs.delete(entry.id);
 }
 
-/** Shows the notice with no timeout; BlockNote loads with the first notice, keeping the boot check light. */
+/** Shows a persistent parked-edits toast; lazy-loads BlockNote on first notice. */
 export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
   const [{ yDocToBlocks }, { blocksForExport, getHeadlessEditor, writeBlocksToClipboard }] = await Promise.all([
     import('@blocknote/core/yjs'),
     import('~/modules/common/blocknote/helpers/blocknote-helpers'),
   ]);
 
-  // The blocks are ready before the click: Safari requires the clipboard write inside the click handler.
+  // Prepare export blocks ahead of time because Safari requires clipboard writes inside the click handler.
   const doc = new Y.Doc();
   let onCopy: (() => Promise<boolean>) | null = null;
   let firstLine: string | null = null;
   try {
     Y.applyUpdate(doc, entry.state);
     firstLine = firstLineOf(doc.getXmlFragment(yjsFragmentName));
-    // Files go by name alone: no storage key or signed address reaches the other app.
+    // Export filenames only so no storage keys or signed URLs leak to the clipboard.
     const blocks = blocksForExport(yDocToBlocks(getHeadlessEditor(), doc, yjsFragmentName));
     onCopy = () => writeBlocksToClipboard(blocks);
   } catch (error) {
@@ -111,7 +108,7 @@ export async function showParkedNotice(entry: ParkedYDocEntry): Promise<void> {
   });
 }
 
-/** Refetches the entity: the HLC timestamp guard keeps the unsaved text in its cached rows against stream updates. */
+// Refetches the entity so server data replaces cached unsaved text guarded by HLC timestamps.
 async function discardParked(entry: ParkedYDocEntry, toastId: string) {
   toaster.close(toastId);
   await forgetParked(entry).catch((error) => console.error('[yjs] Discarding parked edits failed:', error));
@@ -124,7 +121,7 @@ async function discardParked(entry: ParkedYDocEntry, toastId: string) {
 }
 
 interface NoticeActionsProps {
-  /** Resolves whether the clipboard took the text; null when the parked edits could not be read. */
+  /** Returns whether the clipboard write succeeded; null if parked edits could not be decoded. */
   onCopy: (() => Promise<boolean>) | null;
   onDiscard: () => void;
 }

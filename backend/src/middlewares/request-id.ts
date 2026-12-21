@@ -5,7 +5,7 @@ import type { Env } from '#/core/context';
 
 export const requestIdHeader = 'X-Request-Id';
 
-/** Sets the request's id and answers with it; generated here, never taken from the caller: no two requests share an id. */
+/** Generates a unique request id and sets it on the context and response header. */
 export const setRequestId: MiddlewareHandler<Env> = (ctx, next) => {
   const requestId = crypto.randomUUID();
   ctx.set('requestId', requestId);

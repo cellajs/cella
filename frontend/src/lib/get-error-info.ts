@@ -7,7 +7,7 @@ import { isTKey, type TKey } from '~/lib/i18n-locales';
 
 type ErrorNoticeError = ApiError | Error | null;
 
-/** Titles by status for an error with no type or title of its own, e.g. a proxy's answer. */
+// Fallback error titles by HTTP status when a response lacks a typed error body (e.g., proxy errors).
 const statusKeys: Partial<Record<number, TKey>> = {
   400: 'error:bad_request_action',
   401: 'error:unauthorized_action',

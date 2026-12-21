@@ -21,13 +21,13 @@ import { deleteProviderSession, findConsentOrganizationName, stampGrantSignIn } 
 import { parseResource } from '#/modules/oauth-server/resources';
 import { runWithLogContext } from '#/utils/logger';
 
-/** The consent page's decision; a missing `accept` refuses. */
+/** Consent form payload; omitting `accept` rejects consent. */
 const decisionBodySchema = z.object({ accept: z.boolean().optional() });
 
-/** A registered app's logo, null unless it is on the app's own origin or CDN: the frontend's CSP loads images from no other host. */
+/** Returns `logoUri` only if it matches the app origin or CDN (enforced by frontend CSP). */
 const shownLogo = (logoUri?: string) => (logoUri && (isCDNUrl(logoUri) || isOriginIn(logoUri, [appConfig.frontendUrl])) ? logoUri : null);
 
-/** A web redirect's host, or the URI without its query for a private-use scheme (RFC 8252 7.1), often hostless. */
+/** Returns the host for HTTP(S) redirect URIs, or the stripped URI for custom schemes (RFC 8252 §7.1). */
 const redirectTarget = (redirectUri: string) => {
   const url = new URL(redirectUri);
   if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
@@ -36,23 +36,22 @@ const redirectTarget = (redirectUri: string) => {
   return url.href;
 };
 
-/** The details route's 401 body: no session is present, and the page sends the person to sign in. */
+/** Response body returned with 401 when no user session is active. */
 interface SignedOutConsentDetails extends Omit<ConsentDetails, 'user'> {
   user: null;
 }
 
-/** The consent routes, under `/oauth/interaction/<uid>`: the path the provider scopes its interaction cookie to. */
+/** Creates the Hono app serving consent interaction routes under `/oauth/interaction/:uid`. */
 export function createInteractionsApp(provider: Provider): Hono<Env> {
   const app = new Hono<Env>();
-  // An interaction this browser no longer holds (expired, or ended by a sign-out) is a refusal, not a fault.
+  // Map expired or missing provider interactions to a 400 client error.
   app.onError((err, c) => appErrorHandler(err instanceof errors.SessionNotFound ? new AppError(400, 'oauth_consent_expired', 'info') : err, c));
   app.use(setRequestId);
-  // Consent may fetch the client's metadata document: the fetch budget in `server.ts` charges the request bound here.
+  // Bind log context for per-IP client metadata fetch rate limiting.
   app.use((ctx, next) => runWithLogContext(ctx, next));
-  // The provider caps only its own routes' bodies, and the decision below is parsed for any Content-Type.
+  // Enforce body size limits on interaction routes (outside oidc-provider's own routes).
   app.use(dynamicBodyLimit);
 
-  /** The provider sends the browser here; the React consent page takes over and calls the JSON routes below. */
   app.get('/oauth/interaction/:uid', (c) => c.redirect(`${appConfig.frontendUrl}/auth/consent?uid=${c.req.param('uid')}`));
 
   app.get('/oauth/interaction/:uid/details', async (c) => {
@@ -78,10 +77,10 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
       return c.json({ redirectUrl });
     }
 
-    // A grant hands a client lasting access: it needs a second factor proven on this session.
+    // Grants issue lasting access; require a recent step-up factor.
     const { proof, provenAt } = await requireStepUp({ var: { session, stepUpCookie: getAuthCookie(c, 'session-step-up') } }, 'factor');
 
-    // A provider session of another user in this browser ends; the resume signs this user in to a fresh one.
+    // Clear any existing provider session belonging to a different user.
     const previous = interaction.session;
     if (previous && previous.accountId !== user.id) {
       await deleteProviderSession({ var: { db: baseDb } }, { id: previous.cookie });
@@ -89,10 +88,9 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
       await interaction.save(interaction.exp - Math.floor(Date.now() / 1000));
     }
 
-    // The browser's earlier grant for this client carries on only when it is this user's own.
     const existing = interaction.grantId ? await provider.Grant.find(interaction.grantId) : undefined;
     const grant = existing?.accountId === user.id && existing.clientId === clientId ? existing : new provider.Grant({ accountId: user.id, clientId });
-    // Entity scopes are both the provider's scopes and the resource's: the grant records them in both forms.
+    // Record scopes as both OIDC scopes and resource scopes on the grant.
     const scope = details.scopes.join(' ');
     grant.addOIDCScope(scope);
     grant.addResourceScope(String(interaction.params.resource), scope);
@@ -128,15 +126,15 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
   const signedIn = await findSession(c);
   const user = signedIn?.user ?? null;
   const refusal = user ? await grantRefusal({ userId: user.id, clientId, tenantId: resource.tenantId }) : null;
-  // The session's user is gone since the session was read: consent starts over from sign-in.
+  // User was deleted after session lookup; restart from sign-in.
   if (refusal === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
-  // The name comes from the server and is never shown to someone outside the tenant.
+  // Omit organization name for users outside the tenant.
   const organization =
     user && refusal !== 'not_a_member' ? await findConsentOrganizationName({ var: { db: baseDb } }, { userId: user.id, resource }) : null;
 
   const shown: Omit<ConsentDetails, 'user'> = {
-    // A metadata document's author could claim any name, and a logo would show them each viewer's IP address.
+    // For CIMD clients, show only the URL host and omit logos to prevent spoofing and viewer IP leaks.
     client:
       clientKindOf(client) === 'cimd'
         ? { id: clientId, name: new URL(clientId).host, logoUri: null, kind: 'cimd' }

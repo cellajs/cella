@@ -59,7 +59,7 @@ function eventOf(message: CdcMessage): ActivityEvent {
 /** CDC reports its health several times within this span: a connection silent this long is dead. */
 const idleTimeoutMs = 90_000;
 
-/** Why an upgrade's `x-cdc-secret` is refused, or undefined when it matches `CDC_SECRET`. */
+/** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */
 export function cdcSecretRefusal(presented: string | string[] | undefined): string | undefined {
   let expected: string;
   try {
@@ -77,7 +77,7 @@ const cdcHealthReportSchema = z.object({
   reasons: z.array(z.string()),
   /** Diagnosis for a person; `failure` is the failure CDC reads again from. */
   details: z.looseObject({ replication: z.string().optional(), failure: z.record(z.string(), z.unknown()).nullable().optional() }).optional(),
-  /** Generation of the sync books: it moves when CDC rebuilt them. */
+  /** Generation of the sync counters: incremented when CDC rebuilds them. */
   generation: z.number().optional(),
 });
 
@@ -171,7 +171,7 @@ class CdcSocket {
     }
   }
 
-  /** A changed generation means the books were corrected or rebuilt: the cursors clients hold no longer apply. */
+  /** A changed generation means sync counters were corrected or rebuilt: client cursors no longer apply. */
   private noteGeneration(generation: unknown): void {
     if (typeof generation !== 'number' || generation === this.generation) return;
     const moved = this.generation !== null;
@@ -201,7 +201,7 @@ class CdcSocket {
     else this.notReadingSince ??= Date.now();
   }
 
-  /** True when CDC is enabled and has not read for `cdcAwayAfterMs`: clients are told live changes arrive late. */
+  /** True when CDC is enabled and unreachable for `cdcAwayAfterMs`: clients are notified that live changes arrive late. */
   isCdcAway(): boolean {
     if (!appConfig.services.cdc.enabled) return false;
     return this.notReadingSince !== null && Date.now() - this.notReadingSince >= cdcAwayAfterMs;

@@ -15,7 +15,7 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get list of users',
-    description: 'Returns a list of users. Only system admins receive the system `role`, and only they may filter or sort by it.',
+    description: 'Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.',
     request: { query: userListQuerySchema },
     responses: {
       200: json(
@@ -39,7 +39,7 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
     xEnabledBy: { feature: 'userProfiles' },
     summary: 'Get user',
     description:
-      "Retrieves a user by ID. The requesting user's roles must let it see the user, through one of the user's memberships. Pass ?slug=true to resolve by slug instead. Pass ?include=mfa for `mfaRequired`, which only the user themselves, system admins and admins of an organization the user is a member of receive.",
+      'Retrieves a user by ID (or by slug with `?slug=true`) if the caller has permission to view them through a shared membership. Pass `?include=mfa` to include `mfaRequired`, visible only to the user, system admins, and admins of an organization the user belongs to.',
     request: { params: z.object({ userId: validIdOrSlugSchema }), query: slugIncludeQuerySchema },
     responses: {
       200: json('User', memberUserSchema.extend({ mfaRequired: z.boolean().optional() }), mockMemberUserResponse()),

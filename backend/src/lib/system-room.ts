@@ -13,9 +13,9 @@ import { i18n } from '../../emails/i18n';
 import type { EmailTemplateDef } from '../../emails/types';
 
 const maxTries = 3;
-// Waits before the second and the third try, unless a 429 names its own wait.
+// Retry delays before the 2nd and 3rd attempts unless a 429 specifies its own wait.
 const retryWaitsMs = [1000, 3000];
-// A 429 that asks for longer goes to email at once: the operator hears sooner that way.
+// Longer 429 delays fall back to email immediately for faster operator notification.
 const maxRetryAfterMs = 10_000;
 
 interface SystemRoom {

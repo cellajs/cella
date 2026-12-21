@@ -31,7 +31,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import { log } from '#/utils/logger';
 
-/** A resource link as the routes answer it, with its writers still ids. */
+/** Projects a resource link row for API responses before actor-ref hydration. */
 const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
   id: link.id,
   channelType: link.channelType,
@@ -46,10 +46,7 @@ const toLtiResourceLink = (link: LtiResourceLinkModel, title: string) => ({
   updatedBy: link.updatedBy,
 });
 
-/**
- * A resource link of the organization, for a caller who may update its channel.
- * @throws AppError 404 `not_found` for no such link, and what `getValidChannel` throws.
- */
+/** Loads an organization resource link and checks `update` permission on its channel. */
 async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: string) {
   const link = await findLtiResourceLink(ctx, { id, organizationId: ctx.var.organizationId });
   if (!link) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
@@ -57,7 +54,7 @@ async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: st
   return link;
 }
 
-/** A channel's tabs that open for the caller, by the same checks a launch runs. */
+/** Lists a channel's active LTI tabs accessible to the caller using launch eligibility rules. */
 export async function getLtiResourceLinksOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
@@ -74,7 +71,7 @@ export async function getLtiResourceLinksOp(
   return withActorRefs(ctx, opened);
 }
 
-/** A channel's LTI tabs, placed or not, for a caller who may update the channel; an archived channel is refused. */
+/** Lists all available and placed LTI tabs for a channel; requires channel `update` permission and rejects archived channels. */
 export async function getLtiTabsOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
@@ -107,10 +104,7 @@ export async function getLtiTabsOp(
   });
 }
 
-/**
- * Every tab of an installation in the organization, on or off, for a caller who may update the organization.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant.
- */
+/** Lists all tabs for an LTI installation across the organization; requires organization `update` permission. */
 export async function getLtiInstallationTabsOp(
   ctx: UserContext & OrgContext,
   installationId: string,
@@ -127,11 +121,11 @@ export async function getLtiInstallationTabsOp(
   const deletable = new Set<string>();
   for (const channelType of new Set(links.map((link) => link.channelType))) {
     const ids = links.filter((link) => link.channelType === channelType).map((link) => link.channelId);
-    // Named without a read check: whoever may update the organization sees every place an LTI tool reads people.
+    // Resolved without channel read checks: organization editors can audit all channels exposing members to an LTI tool.
     for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, tenantId })) names.set(channel.id, channel.name);
     for (const id of (await partitionByPermission(ctx, 'update', channelType, ids)).allowedIds) deletable.add(id);
   }
-  // A link whose channel went between the two reads is left out: a channel takes its links along.
+  // Skip links whose channel was deleted between reads.
   return links.flatMap((link) => {
     const { id, channelType, channelId, enabled, audience } = link;
     const channelName = names.get(channelId);
@@ -144,10 +138,8 @@ export async function getLtiInstallationTabsOp(
 }
 
 /**
- * Places an installation in a channel as a tab that is on; in an LTI context its token then reads the channel's people.
- * @throws AppError 404 `not_found` for no LTI installation of the tenant, the refusal the tab would have
- *   (`requireLtiTabOpens`), 409 `resource_already_exists` for one placed in the channel before, and what
- *   `getValidChannel` throws.
+ * Creates an enabled LTI resource link (page tab) in a channel.
+ * @throws AppError 404 (missing installation), 403/409 from `requireLtiTabOpens` or duplicate placement, and `getValidChannel` errors.
  */
 export async function createLtiResourceLinkOp(
   ctx: UserContext & OrgContext,
@@ -176,9 +168,8 @@ export async function createLtiResourceLinkOp(
 }
 
 /**
- * Changes whom a resource link's tab opens for, or switches the tab on or off.
- * @throws AppError 404 `not_found` once the link or its installation is gone, the refusal for switching on, and what
- *   `getUpdatableLtiResourceLink` throws.
+ * Updates an LTI resource link's audience or enabled state.
+ * @throws AppError 404 (missing link or installation), 403/409 when re-enabling a blocked tab, and `getUpdatableLtiResourceLink` errors.
  */
 export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string, changes: z.infer<typeof updateLtiResourceLinkBodySchema>) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
@@ -189,14 +180,13 @@ export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id:
     requireLtiTabOpens({ ...found, link: { ...link, enabled: true }, archivedChannelIds }, { installationId: link.installationId });
   }
   const updated = await updateLtiResourceLink(ctx, { id: link.id, values: changes, by: ctx.var.actor.id });
-  // The link was removed while this request ran.
   if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   if (changes.enabled !== undefined && changes.enabled !== link.enabled)
     log.info(`LTI resource link switched ${changes.enabled ? 'on' : 'off'}`, { resourceLinkId: link.id, installationId: link.installationId });
   return withActorRef(ctx, toLtiResourceLink(updated, found.client.name));
 }
 
-/** Removes a tab for good: its resource link and its active launch records. */
+/** Deletes an LTI resource link and its active launch records. */
 export async function deleteLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
   await deleteLtiResourceLink(ctx, { id: link.id });

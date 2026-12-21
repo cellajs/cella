@@ -47,8 +47,7 @@ export const inviteeInvitationSchema = z
     createdBy: actorRefSchema,
   })
   .openapi({
-    description:
-      "An invitation to join a channel that is not accepted yet: the invited email, the role and who invited. It becomes a membership once accepted; the signed-in user's invitations list it with the channel it is for.",
+    description: 'Pending invitation to join a channel, including the invited email, role, and inviter. Converts to a membership once accepted.',
     example: mockInviteeInvitationResponse(),
   });
 
@@ -56,7 +55,7 @@ export const membershipBaseSchema = membershipSchema
   .omit({ createdAt: true, createdBy: true, updatedAt: true, updatedBy: true })
   .openapi('MembershipBase', {
     description:
-      "A user's membership in a channel without its writer fields: the role it grants, plus the member's own hide, mute and menu order. Returned for the signed-in user's own memberships, and as `included.membership` on a channel they belong to.",
+      'User channel membership without audit fields, containing the granted role and personal UI settings (`hidden`, `muted`, `displayOrder`). Returned for the signed-in user and as `included.membership` on channels.',
     example: mockMembershipBase(),
     'x-tags': schemaTags('embedded', 'memberships', 'cella'),
   });
@@ -76,7 +75,7 @@ export const updatedMembershipSchema = membershipSchema
   .extend(optionalMemberSettings)
   .openapi('Membership', {
     description:
-      "A user's membership in a channel with who made and last changed it: the role it grants, and the member's own hide, mute and menu order on the caller's own row only. `channelType` and `channelId` name the channel.",
+      'User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.',
     example: mockMembershipResponse(),
     'x-tags': schemaTags('data', 'memberships', 'cella'),
   });
@@ -92,7 +91,7 @@ export const inviteOutcomeSchema = z
     email: validEmailSchema,
     outcome: z.enum(inviteOutcomes).openapi({
       description:
-        '`invite`: a new invitation. `resend`: the channel invited it before, and the invitation goes out again unless the tenant emailed the address within the day. `add`: a member of the organization, added to the channel at once. `member`: already a member, left out. `declined`: the invitee declined, and the address cannot be invited again before the sweep removes the invitation, `retention.declinedInvitationHoldDays` after the decline.',
+        '`invite`: new invitation. `resend`: existing invitation resent unless rate-limited within the day. `add`: existing organization member added immediately. `member`: already a member, skipped. `declined`: previously declined and blocked until cleanup after `retention.declinedInvitationHoldDays`.',
     }),
     /** resend, declined: when the channel first invited the address. */
     invitedAt: z.string().optional(),
@@ -103,7 +102,7 @@ export const inviteOutcomeSchema = z
   })
   .openapi('InviteOutcome', {
     description:
-      "What an invite does, or would do, with one address, told only from what the inviter already sees: the channel's invitations by address and its members by their listed address. An address an account holds looks the same as one no account holds.",
+      'Actual or predicted invite result for an email address, derived solely from channel invitations and visible members without revealing whether an account exists.',
     example: mockInviteOutcome(),
     'x-tags': schemaTags('data', 'memberships', 'cella'),
   });

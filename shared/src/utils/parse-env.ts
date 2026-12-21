@@ -11,8 +11,8 @@ export function envFlag(fallback: 'true' | 'false') {
 }
 
 /**
- * Validates a process's environment, an empty value counting as unset.
- * @throws An error naming every bad variable and why; a value never appears in it.
+ * Validates environment variables, treating empty strings as unset.
+ * @throws Error listing every invalid variable and reason without exposing values.
  */
 export function parseEnv<T extends z.ZodType>(schema: T, source: Record<string, unknown>): z.output<T> {
   const result = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== '')));

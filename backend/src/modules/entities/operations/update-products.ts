@@ -16,21 +16,20 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** A row writer's answer; null when the writer accepted no field and wrote nothing. */
+/** Result of a row writer; null when no fields were accepted or written. */
 export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
 
-/** Updates one locked, checked row in the enclosing transaction, and refuses the row by throwing a 403 `AppError`. */
+/** Updates one locked, authorized row inside the enclosing transaction; throws a 403 `AppError` to reject the row. */
 export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
 
-/** What became of one item of a batch update; `id` is the item's id as the request spells it. */
+/** Per-item batch update result using the request's original `id` spelling. */
 type RowOutcome<M> =
   | { outcome: 'written'; id: string; before: M; row: M; changedFields: string[] }
   | { outcome: 'unchanged'; id: string; row: M }
   | { outcome: 'refused'; id: string };
 
 /**
- * Reads the rows of `ids` the caller may update, locked in id order until the enclosing transaction ends.
- * @returns The rows by stored id; an id the caller may not update, or that names no existing row, is absent.
+ * Locks updatable rows for `ids` in id order until the transaction ends; missing or unauthorized ids are omitted.
  * @public
  */
 export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: ActorContext, entityType: K, ids: string[]) => {
@@ -39,8 +38,7 @@ export const lockUpdatableRows = async <K extends ProductEntityType>(txCtx: Acto
 };
 
 /**
- * Runs `writeRow` on each item's row in its own savepoint: a 403 refuses that row and rolls back only its writes.
- * @returns One outcome per item, in request order; an item without a locked row is refused.
+ * Runs `writeRow` per item in a savepoint; a 403 rejects and rolls back only that row.
  * @public
  */
 export const writeEachRow = async <K extends ProductEntityType, I extends { id: string }>(
@@ -89,8 +87,8 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
 };
 
 /**
- * Answers a batch update with the stored rows and the refused ids, both in request order.
- * @throws AppError 403 when every row was refused.
+ * Returns batch update results and rejected ids in request order.
+ * @throws AppError 403 when every row is rejected.
  * @public
  */
 export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; refusedIds: string[] } => {
@@ -106,15 +104,13 @@ export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: Ro
 
 interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
   entityType: K;
-  /** One update per row; the request schema keeps the ids distinct. */
   items: I[];
   writeRow: RowWriter<K, I>;
 }
 
 /**
- * Updates a batch of products in one transaction; a row that accepts no field dispatches nothing.
- * @returns The stored rows and the ids the permission check or the writer refused, both in request order.
- * @throws AppError 403 when every row was refused.
+ * Updates a batch of products in one transaction, returning saved rows and rejected ids in request order.
+ * @throws AppError 403 when every row is rejected.
  */
 export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(
   ctx: ActorContext,
@@ -135,7 +131,7 @@ export async function updateProductsOp<K extends ProductEntityType, I extends { 
   return answer;
 }
 
-/** A product table with the columns a server update reads and stamps. */
+/** Product table columns required for server-driven updates. */
 export type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
 
 interface ProductWrite<K extends ProductEntityType> {
@@ -145,9 +141,8 @@ interface ProductWrite<K extends ProductEntityType> {
 }
 
 /**
- * Writes `ops` to a product row the enclosing transaction holds locked; `columns` go beside `ops`, outside the field clock.
- * @returns The row as written, or as stored when nothing changed, and whether it wrote.
- * @throws AppError 404 when the row left the request's tenant and organization.
+ * Writes `ops` (and extra non-clocked `columns`) to a locked product row, returning whether any fields changed.
+ * @throws AppError 404 when the row is no longer in the request's tenant and organization.
  */
 export async function writeServerUpdate<K extends ProductEntityType>(
   txCtx: ActorContext,
@@ -162,7 +157,7 @@ export async function writeServerUpdate<K extends ProductEntityType>(
     return { row: entity, written: false };
   }
 
-  // Drizzle types an update of a generic table loosely: the constraint names every key set.
+  // Cast: Drizzle cannot verify update keys against a generic table parameter.
   const values = { ...resolved.values, ...columns, stx: resolved.stx, ...updateStamps(txCtx.var.actor.id) } as PgUpdateSetSource<UpdatableTable>;
   const [updated] = await txCtx.var.db
     .update(table)
@@ -170,7 +165,7 @@ export async function writeServerUpdate<K extends ProductEntityType>(
     .where(and(eq(table.id, entity.id), requestOrganizationWhere(txCtx, table)))
     .returning();
   if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType });
-  // `table` is the table of `entityType`, a link the generic signature cannot state.
+  // Cast: `table` matches `entityType` at runtime.
   const after = updated as EntityModel<K>;
   const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
   await dispatchMutation(txCtx, event, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });

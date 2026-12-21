@@ -5,10 +5,7 @@ import type { LogNotice } from '#/modules/yjs/helpers/yjs-log';
 import { notifyYjsLog } from '#/modules/yjs/operations/notify-yjs-log';
 import { log } from '#/utils/logger';
 
-/**
- * Notifies the relays once an append commits: Postgres runs notifying commits one at a time.
- * Never throws: the row is committed, and an open collab session gets the row at its next active stamp, compaction or handshake.
- */
+/** Notifies relays after commit without throwing; active sessions still receive committed rows on next stamp, compaction, or handshake. */
 export async function notifyYjsLogAfterCommit(notice: LogNotice): Promise<void> {
   try {
     await notifyYjsLog({ var: { db: baseDb } }, { notices: [notice] });

@@ -26,12 +26,12 @@ import { type ChannelRow, channelIdsAt } from '#/permissions/read-grants';
 import { readsPeople } from '#/permissions/readable-people';
 
 /**
- * A channel's counts in the shape of `channelIncludedSchema`, before {@link countsReadableBy}.
- * @param counts - The `counts` of the channel's counter row; a key it lacks counts zero, and an activity time is null.
+ * Shapes a channel's counter map into `channelIncludedSchema` before {@link countsReadableBy}.
+ * @param counts - Counter keys from `channel_counters`; missing counts default to 0 and missing activity timestamps to null.
  */
 export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<Record<string, number>>) => {
   const descendants = hierarchy.getOrderedDescendants(channelType);
-  // A count below zero is a counting bug that CDC's verify finds: a response never shows one.
+  // Clamp negative drift to 0 in responses; CDC's daily counter check catches and repairs negatives.
   const countOf = (key: string) => Math.max(0, counts[key] ?? 0);
   return {
     membership: {
@@ -51,12 +51,11 @@ export const toChannelCounts = (channelType: ChannelEntityType, counts: Partial<
   };
 };
 
-/** A channel's counts as {@link toChannelCounts} shapes them. */
+/** Full channel counts shaped by {@link toChannelCounts}. */
 export type ChannelCounts = ReturnType<typeof toChannelCounts>;
 
 /**
- * A channel's counts as the caller may read them: a type's counts need a read of every row of it under the channel.
- * Members per role need a read of the channel's people; `pending` also needs an update, like the invitation list.
+ * Filters channel counts to what `access` may read: descendant counts require full-channel read, member counts require people read, and `pending` also requires channel update.
  */
 export const countsReadableBy = (access: Access<ActorBinding>, channelType: ChannelEntityType, channel: ChannelRow, counts: ChannelCounts) => {
   const idAt = channelIdsAt(channelType, channel);
@@ -76,5 +75,5 @@ export const countsReadableBy = (access: Access<ActorBinding>, channelType: Chan
   };
 };
 
-/** A channel's counts as {@link countsReadableBy} leaves them for the caller. */
+/** Permission-filtered channel counts returned by {@link countsReadableBy}. */
 export type ReadableChannelCounts = ReturnType<typeof countsReadableBy>;

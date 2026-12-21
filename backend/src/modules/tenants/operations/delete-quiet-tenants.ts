@@ -7,10 +7,7 @@ import { applyTenantStatusChange } from '#/modules/tenants/operations/apply-tena
 import { softDeleteTenant } from '#/modules/tenants/operations/soft-delete-tenant';
 import { log } from '#/utils/logger';
 
-/**
- * Sets each tenant whose organization was quiet for `quietOrganizationDays` to `deleted`, as an organization's delete
- * does: a system admin can restore it until `removeDueTenants` removes it, and a restore starts the period again.
- */
+/** Soft-deletes tenants inactive for `quietOrganizationDays`; system admins can restore them before `removeDueTenants` runs. */
 export async function deleteQuietTenants(ctx: DbContext): Promise<void> {
   const { rows } = await ctx.var.db.execute<{ id: string }>(sql.raw(quietTenantsSql()));
   for (const { id: tenantId } of rows) {

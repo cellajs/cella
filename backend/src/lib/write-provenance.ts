@@ -50,7 +50,7 @@ const requestSourceDetails = async (ctx: RequestContext, actorId: string | null)
 
 /**
  * The provenance of the ambient request or job, null outside both.
- * @param actorOverride - The actor to name where the request proves none yet, such as a sign-in's user.
+ * @param actorOverride - Actor id to record when the request has not authenticated one yet (e.g. sign-in).
  */
 export const currentWriteProvenance = async (actorOverride?: string): Promise<WriteProvenance | null> => {
   const ctx = ambientRequest();

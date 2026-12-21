@@ -17,12 +17,12 @@ and the command cannot do it: run it, then **look at every image**.
 
 - `pnpm cella shoot` shoots on a testbed seeded with the app's showcase: this checkout's running one, else one it
   starts and stops after. It signs in as the showcase's admin, writes both modes of every shot over the files the app
-  ships, and prints each one's pixel and file size. Hold one (`pnpm testbed --showcase`) through a review loop, so
-  a re-shoot skips its start.
+  ships, and prints each one's pixel and file size. Hold one (`pnpm testbed --showcase`) through a review loop;
+  a re-shoot then skips its start.
 - A trial run that leaves the working tree alone: `pnpm cella shoot --out <dir>`.
 - One shot at a time, which is what the review loop uses: `pnpm cella shoot settings`.
 - `format` is the file type of every shot. `'webp'` needs the `cwebp` encoder on the PATH, and the command stops before
-  the testbed starts without it. It is written lossless, so the pixels are the screenshot's own; Chromium's own lossless
+  the testbed starts without it. It is written lossless; the pixels are the screenshot's own. Chromium's own lossless
   WebP weighs about what the PNG does.
 
 ## The database
@@ -30,15 +30,15 @@ and the command cannot do it: run it, then **look at every image**.
 The shots show the showcase: `backend/scripts/seeds/showcase.app.json`, the curated dataset the app owns for its marketing images, seeded by
 `pnpm seed showcase`. A dozen organizations with their members and attachments, the admin's menu with a few unseen
 items, a short inbox, and MFA on for the admin (a passkey and an authenticator app nobody can sign in with) and a share
-of the members. Its names, ids and counts come out the same on every run; only the times move with the clock, so a
-re-shoot changes the pixels the UI changed and the dates. To change what the shots show, edit that file.
+of the members. Its names, ids and counts come out the same on every run; only the times move with the clock. A
+re-shoot changes only the updated UI pixels and the dates. To change what the shots show, edit that file.
 
 The app's own seed, faker data and bench rows serve development and the other testbed tools, and never reach the shots:
 a testbed that switches between the seed and the showcase seeds a new database, and one that holds the showcase serves
-no other tool. The showcase seed refuses the database `.env` names, since its admin's factors would lock that
+no other tool. The showcase seed rejects the database `.env` specifies, since its admin's factors would lock that
 account out.
 
-An app's seed can be heavy, so shoot one app at a time, and shoot its tables with a wait for what they fill in last
+An app's seed can be heavy. Shoot one app at a time, and shoot its tables with a wait for what they fill in last
 (`membersFilled`, `tidyTable`).
 
 ## Look at every image before you keep it
@@ -47,8 +47,8 @@ Read each image. The command reports sizes, not whether a shot is worth shipping
 
 1. **Fill**: the shot matches its frame's ratio (`pc` and `pcWide` 16:9, `tablet` 3:4, `mobile` 9:16, `phone` 9:19.5,
    `card` 1.91:1). A
-   slide renders `object-contain`, so a mismatch is letterboxed inside the mockup.
-2. **Data**: tables full, no empty state, no one-row table, counts plausible. No real person's name or address: a
+   slide renders `object-contain`; a mismatch is letterboxed inside the mockup.
+2. **Data**: tables full, no empty state, no one-row table, counts plausible. No real user's name or address: a
    database seeded from someone's own account puts their email in the first row of every member table.
 3. **Empty-state affordances**: an admin sees "Upload cover" over an organization without one, and placeholder avatars
    where a real tenant has a logo. Give the entity a cover, or frame it out.
@@ -76,7 +76,7 @@ element `from` matches. Sizes are CSS pixels, and the frame must fit the window.
 
 ## The link preview
 
-`thumbnail` is the image `index.html` names for link previews: the `c:tagline.text` translation over the `readme` shot,
+`thumbnail` is the image `index.html` references for link previews: the `c:tagline.text` translation over the `readme` shot,
 one dark JPEG at 1200x630, rendered by the development-only `/thumbnail` page. A full run shoots `readme` first and the
 thumbnail shows that copy; `pnpm cella shoot thumbnail` alone shows the one the app ships. Judge it as the vendors show it:
 
@@ -93,16 +93,15 @@ the product by: a half-loaded table or a stray tooltip is worth another run.
   old one behind: delete them.
 - Replacing a file in place is enough for production: the deploy re-uploads a `static/` file whose content changed
   (`cella-cli:src/infra/tasks/frontend-assets.ts`). A link preview fetches a re-shot thumbnail once the vendor reads the page
-  again: `index.html` names it with a hash of its content.
+  again: `index.html` references it with a hash of its content.
 
 ## In an app built on cella
 
 `cella/screenshots.ts` and this file come with an upgrade. The app's own shots, devices and format go in
 `cella/screenshots.app.ts` (`defineScreenshotsApp` from `@cellajs/cli/screenshots`), which no upgrade touches: a shot
 with a base id replaces it, `remove` drops base shots the app does not ship. Reuse the base's helpers (`openMenu`,
-`tidyHeader`, `hideDevUi`, `membersFilled`) rather than copies of them, so a template UI change reaches the app's shots
-too. Without the file the app shoots the template's list. The command reads the app's own URL, ports and slug at
-runtime, so an app with its own slug and a linked worktree both work with no configuration.
+`tidyHeader`, `hideDevUi`, `membersFilled`) rather than copies of them to keep template UI changes in sync with the app's shots. Without the file the app shoots the template's list. The command reads the app's own URL, ports and slug at
+runtime; an app with its own slug and a linked worktree both work with no configuration.
 
 cella's About page also shows **raak** on a phone (`showcases/raak-*.webp`). Those are another product's pixels: run
 this skill inside the raak checkout, whose shot list writes the four files to its gitignored `.temp/showcases/`
@@ -119,7 +118,7 @@ this skill inside the raak checkout, whose shot list writes the four files to it
 - The sheet sits beside the content only from `2xl` (`appConfig.theme.screenSizes`, 1400px in cella) with "Keep menu
   open" on (`isDesktop` in `app-nav.tsx`); below it the sheet covers a table's first column. A shot with the menu open
   takes the `pcWide` device, kept at the first 16:9 size above `2xl`: every pixel wider draws the UI smaller in the
-  mockup. "Keep menu open" lives in the per-user IndexedDB store, so it is set through its own switch.
+  mockup. "Keep menu open" lives in the per-user IndexedDB store and is set through its own switch.
 - The menu lists hidden entities open by default (`activeSections` in the navigation store, same IndexedDB store).
   `openMenu` folds them through the section's own "Hidden" row.
 - While the sheet is open the page behind it is out of the accessibility tree: `getByRole` finds nothing there and

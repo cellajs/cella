@@ -5,22 +5,10 @@ import { createEntityHierarchy, createRoleRegistry } from '../src/config-builder
 /** Single source of truth for all entity roles used in memberships and permissions. */
 export const roles = createRoleRegistry(['admin', 'member'] as const);
 
-/**
- * Entity relationships, single-parent inheritance. The organization is the spine (`organization()`,
- * the only parentless entity); parents before children, and order sets the ancestor chain. Public
- * readability is a permission concern, not declared here. Channels may add `elevated` (roles whose product grants
- * cover the whole subtree, compiled into `hierarchy.elevatedRoles`) and `drafts` (the channel can
- * start unpublished; `prepareRoles` are invited at once, the rest when it is published).
- * A product may add `drafts: true` (its rows start as drafts, their author's alone until
- * published). Declared apart from config.default.ts so its types are inferred before the config
- * object is built.
- *
- * @see cella/docs/PERMISSIONS.md
- */
+/** Single-parent entity hierarchy declared before config.default.ts for type inference (@see cella/docs/PERMISSIONS.md). */
 export const hierarchy = createEntityHierarchy(roles)
   .user()
-  // Only org admins are elevated: their product grants reach rows homed anywhere in the org, a member's
-  // only rows homed at the organization. Once a channel sits below, the roles end in `participant`.
+  // Elevated roles reach product rows across the whole org; add `participant` last once a child channel exists.
   .organization({ roles: ['admin', 'member'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
   .product('attachment', { parent: 'organization', drafts: true })
   .product('bundle', { parent: 'organization' })

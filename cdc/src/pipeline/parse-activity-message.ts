@@ -11,7 +11,7 @@ import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import type { SecurityActivity } from '../types';
 
-/** Drops and logs a message CDC cannot record: a throw would end the subscription and read the message again. */
+/** Drops and logs an invalid logical message without failing the subscription. */
 export function dropMessage(prefix: string, reason: string): void {
   log.warn('A logical message was dropped', { prefix, reason });
 }
@@ -28,11 +28,11 @@ function parseBody<T>(prefix: string, content: Uint8Array, schema: z.ZodType<T>)
   return null;
 }
 
-// An API one release older names the source details `context`: drop this once every running API sends `sourceDetails`.
+// Compatibility for APIs one release older sending `context` for `sourceDetails`; remove after rollout.
 const withSourceDetails = (body: unknown) =>
   body && typeof body === 'object' && 'context' in body && !('sourceDetails' in body) ? { ...body, sourceDetails: body.context } : body;
 
-// An API one release older names the kind `category`: drop this once every running API sends `kind`.
+// Compatibility for APIs one release older sending `category` for `kind`; remove after rollout.
 const securityEventBodySchema = z.preprocess((message) => {
   const body = withSourceDetails(message);
   return body && typeof body === 'object' && 'category' in body && !('kind' in body) ? { ...body, kind: body.category } : body;
@@ -40,10 +40,10 @@ const securityEventBodySchema = z.preprocess((message) => {
 
 const writeProvenanceBodySchema = z.preprocess(withSourceDetails, writeProvenanceSchema);
 
-/** The provenance of a write from its `provenancePrefix` message; null for a body that does not parse. */
+/** Parses a `provenancePrefix` logical message; returns null if invalid. */
 export const parseWriteProvenance = (content: Uint8Array): WriteProvenance | null => parseBody(provenancePrefix, content, writeProvenanceBodySchema);
 
-/** One tenant's history never holds another tenant's organization. */
+/** Verifies `organizationId` belongs to `tenantId`. */
 async function isOrganizationOfTenant(organizationId: string, tenantId: string): Promise<boolean> {
   const { organization } = entityTables;
   const [row] = await cdcDb
@@ -55,9 +55,9 @@ async function isOrganizationOfTenant(organizationId: string, tenantId: string):
 }
 
 /**
- * A security event's activity, dated by its body: a redelivery has the same id and inserts nothing.
- * @returns null for a body that does not parse, or one that names an organization outside its tenant or a removed one.
- * @throws When the organization cannot be read: the subscription reads the message again.
+ * Parses a security event logical message into an activity record.
+ * @returns Null if invalid or if the specified organization does not belong to its tenant.
+ * @throws If the organization lookup query fails, triggering replay.
  */
 export async function parseSecurityEvent(content: Uint8Array): Promise<SecurityActivity | null> {
   const event = parseBody(securityEventPrefix, content, securityEventBodySchema);

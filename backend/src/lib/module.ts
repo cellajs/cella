@@ -32,8 +32,8 @@ export interface BackendJob {
 export type BackendQueueHandler = (jobs: Job<Record<string, unknown>>[]) => Promise<unknown>;
 
 /**
- * A module's queue, worked by the jobs service when it has a `handler`, else by another service.
- * A dead-letter queue named here must be declared as a queue too.
+ * Module queue worked by the jobs service when `handler` is set, or by another service otherwise.
+ * Any referenced dead-letter queue must also be declared as a queue.
  */
 export type BackendQueue = Omit<Queue, 'name' | 'notify'> & { name: string } & (
     | {
@@ -59,7 +59,7 @@ export interface BackendDaemon {
 /** A handler app a module mounts. */
 type BackendRouteApp = Hono<Env>;
 
-/** A handler app and its mount path; of two routes that match one request, the first registered answers. */
+/** Handler app and mount path; when routes overlap, the first registered handles the request. */
 export interface BackendRoute {
   /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
   path: string;
@@ -78,8 +78,8 @@ export interface CrossSiteRequest {
 }
 
 /**
- * An app's service (`appBackendServices`), run in its own process when `SERVICE` names it, in the API process under `singleVM`.
- * `start` imports the service's code lazily: every process loads the module file.
+ * App service (`appBackendServices`), run standalone when selected by `SERVICE` or in-process under `singleVM`.
+ * `start` imports code lazily because every process loads the module file.
  */
 export interface BackendService {
   name: AppBackendServiceName;
@@ -127,8 +127,8 @@ const products = new Map<ProductEntityType, ProductModuleConfig>();
 const emailTemplates = new Map<string, AnyEmailTemplateDef>();
 
 /**
- * Refuses at boot a route of a product module that declares no `xEnabledBy`, which would stay open while the product is switched off.
- * A route that belongs to another switch passes: a route carries one switch.
+ * Rejects at boot any product module route lacking `xEnabledBy`, which would stay open while the product is disabled.
+ * Routes guarded by another switch pass (each route carries one switch).
  */
 function validateProductSwitches(moduleName: string, entityType: ProductEntityType, routes: BackendRoute[]): void {
   for (const mount of routes) {

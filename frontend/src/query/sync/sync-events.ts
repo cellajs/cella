@@ -2,25 +2,25 @@
 
 import type { ProductEntityType } from 'shared';
 
-/** Rows gone for this reader: deleted, moved out of reach, or below a deleted channel. */
+/** Rows removed from this reader's view: deleted, moved out of reach, or under a deleted channel. */
 export interface RemovedRows {
   productType: ProductEntityType;
   organizationId: string;
-  /** The rows' home channel; null when the frame names none. */
+  /** Home channel id, or null if omitted by the frame. */
   channelId: string | null;
   ids: string[];
-  /** A soft delete: each row stays in its table, and a range fetch delivers it as a synced row with `deletedAt`. */
+  /** True for soft deletes whose tombstone row is also delivered via range fetch. */
   softDeleted: boolean;
 }
 
-/** Rows a sequence-range fetch just delivered. */
+/** Rows delivered by a sequence-range fetch. */
 export interface SyncedRows {
   productType: ProductEntityType;
   organizationId: string;
   rows: { id: string; [key: string]: unknown }[];
 }
 
-/** Product types whose rows changed with no synced range and no removal to name them. */
+/** Product types whose rows changed outside individual range fetches or removal events. */
 export interface MissedRows {
   productTypes: ProductEntityType[];
 }
@@ -30,7 +30,7 @@ type Handler<T> = (event: T) => void;
 function createEmitter<T>(name: string) {
   const handlers = new Set<Handler<T>>();
 
-  /** A throwing handler is logged and skipped: one bad subscriber cannot break the sync flow. */
+  // Isolates throwing subscribers so one failing listener cannot halt sync processing.
   const emit = (event: T): void => {
     for (const handler of handlers) {
       try {
@@ -55,14 +55,14 @@ const rowsRemoved = createEmitter<RemovedRows>('RemovedRows');
 const syncedRows = createEmitter<SyncedRows>('SyncedRows');
 const rowsMissed = createEmitter<MissedRows>('MissedRows');
 
-/** Subscribe to removals as the stream announces them, to drop what a module keeps beside the cache. */
+/** Subscribes to stream row removals for updating derived client state. */
 export const onRowsRemoved = rowsRemoved.subscribe;
 export const emitRowsRemoved = rowsRemoved.emit;
 
-/** Subscribe to recount what a module derives from synced rows, once rows changed that no event named. */
+/** Subscribes to recount triggers when rows changed without specific range or removal events. */
 export const onRowsMissed = rowsMissed.subscribe;
 export const emitRowsMissed = rowsMissed.emit;
 
-/** Subscribe to the rows of each fetched range to derive state from them. */
+/** Subscribes to newly synced rows from sequence-range fetches. */
 export const onSyncedRows = syncedRows.subscribe;
 export const emitSyncedRows = syncedRows.emit;

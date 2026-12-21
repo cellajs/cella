@@ -9,8 +9,8 @@ import { withOrganizationDefaults } from '#/modules/organization/helpers/select'
 import { loadOrganization } from '#/modules/organization/organization-queries';
 
 /**
- * Resolves the URL's organization for anyone bound at or below the organization.
- * A refused caller gets the 404 of a missing organization: the id is never confirmed.
+ * Resolves the URL's organization for actors bound at or below it.
+ * Returns 404 on rejection to avoid confirming whether the organization id exists.
  */
 export const orgGuard = xMiddleware(
   {

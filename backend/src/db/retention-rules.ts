@@ -17,7 +17,7 @@ interface PeriodOf {
 /** A period of `appConfig.retention` as a SQL interval literal; 0 days for none. */
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;
 
-/** The condition under which `column` of the swept table names no row of any of `tables`; true without a table. */
+/** SQL condition matching when `column` references no row in `tables` (true if `tables` is empty). */
 const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
   tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
 
@@ -70,7 +70,7 @@ export const sweepRules: SweepRule[] = [
     anchor: 'expiry',
     aged: ({ after }) => `expires_at < now() - ${after}`,
   },
-  // A hand-over record holds no address: no late click needs an answer from it.
+  // Hand-over records have no email address and need no post-expiry response.
   {
     table: 'tokens',
     what: 'Hand-over records for another system, such as an LTI launch',
@@ -217,7 +217,7 @@ export const expiryRules: ExpiryRule[] = [
 /** The table an expiry rule soft-deletes in. */
 export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(productTables[entityType]());
 
-/** A sweep rule's condition, rendered from the period and the cap it names. */
+/** Renders a sweep rule's SQL condition from its configured period and cap. */
 export const agedSql = ({ period, cap, aged }: SweepRule): string => aged({ after: intervalOf(period), cap: cap ? appConfig[cap] : 0 });
 
 /** A host column through which an existing host row keeps an embedded row: an id array, or a hydrated reference's id. */
@@ -227,7 +227,7 @@ export interface HostReference {
   isArray: boolean;
 }
 
-/** An owned embedding's table and every host column naming its rows: an embedding of any lifecycle keeps a row. */
+/** Owned embedding table and every host column referencing its rows. */
 export interface UnreferencedRule {
   table: string;
   hosts: HostReference[];
@@ -244,7 +244,7 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
       .filter(({ embeddedProductType }) => embeddedProductType === embeddedType)
       .map(({ hostProductType, hostColumn }) => {
         const hostTable = productTables[hostProductType]();
-        // Widened for the column the config names.
+        // Widened to index by the configured column name.
         const columns: Record<string, AnyPgColumn> = getColumns(hostTable);
         const column = columns[hostColumn] ?? columns[`${hostColumn}Id`];
         if (!column) throw new Error(`productEmbeddings: column "${hostColumn}" not found on "${hostProductType}" table`);

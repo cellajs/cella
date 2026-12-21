@@ -22,7 +22,7 @@ import type { ExpiryRule, SweepRule } from '#/tables';
 /** Rows one statement touches at most: each statement commits on its own, which keeps the transactions CDC reads small. */
 const batchSize = 1000;
 
-/** The condition under which no existing row of one host names the embedded row `e`, in its organization. */
+/** SQL condition matching when no existing row of `table` references embedded row `e` in its organization. */
 const notNamedBy = ({ table, column, isArray }: HostReference): string =>
   isArray
     ? `AND NOT EXISTS (SELECT 1 FROM ${table} h, unnest(h.${column}) AS named(id)
@@ -31,8 +31,8 @@ const notNamedBy = ({ table, column, isArray }: HostReference): string =>
           WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND h.${column} = e.id)`;
 
 /**
- * Soft-deletes one batch of an owned embedding's rows that no existing host names, past the unreferenced-items period.
- * The tombstone takes new `stx` ids: with the last writer's ids, that writer's tab would take the delete for an echo.
+ * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period.
+ * Assigns new `stx` ids to prevent the last writer's tab from treating the delete as an echo.
  */
 export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string => `UPDATE ${table} t
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
@@ -156,9 +156,8 @@ export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy 
 export const channelTypesBelowOrganization = hierarchy.getOrderedDescendants('organization').filter(hierarchy.isChannel);
 
 /**
- * The nightly run's statements in order, each repeated until it touches no row: owned embeddings no host names, expired
- * rows, tombstones, the sweeps, then quiet channels, a parent before its children. A cap rule ranks the rows anew in
- * each batch and still keeps the newest.
+ * Nightly retention statements in execution order (each repeated until 0 rows affected):
+ * unreferenced owned embeddings, expired rows, tombstones, sweeps, then quiet channels parent-first.
  */
 export const retentionBatches: string[] = [
   ...unreferencedRules.map(unreferencedBatchSql),

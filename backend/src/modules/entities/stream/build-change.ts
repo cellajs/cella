@@ -4,7 +4,7 @@ import { appConfig, hierarchy, pathHomeId } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { maxStreamChangeIds, maxStreamChangeRows } from '#/modules/entities/stream/frames';
-import { computeSpreadWindow } from '#/modules/entities/stream/subscriber-manager';
+import { computeJitterWindow } from '#/modules/entities/stream/subscriber-manager';
 import type { StreamProductEvent } from '#/modules/entities/stream/types';
 import type { StreamChange } from '#/schemas';
 
@@ -58,7 +58,7 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
     path,
     rows: overflowed ? [] : entries,
     overflow: overflowed ? overflowOf(event.action, entries) : null,
-    spreadWindow: computeSpreadWindow(event.organizationId),
+    jitterWindow: computeJitterWindow(event.organizationId),
     propagation,
   };
 }

@@ -18,12 +18,9 @@ interface PushYjsUpdateOpts {
 }
 
 /**
- * Logs one update under the caller's id for a client that cannot reach the relay, and notifies the relays after commit.
- * @returns `appended`, or `empty` for an update that carries nothing; both mean the server holds the update.
- * @throws AppError 403 or 404 from `authorizeYjsEditor`.
- * @throws AppError 400 for an update Yjs cannot decode, or 413 for an update past the log's cap.
- * @throws AppError 409 `document_reseeded` when the document has another seed id, named in `meta.seedId`.
- * @throws AppError 409 `document_reseeded` with `meta.seedId` null for no document: a pull seeds it.
+ * Logs one update over HTTP for clients unable to reach the relay and notifies relays after commit.
+ * @returns `appended` or `empty` (both indicate the server holds the update).
+ * @throws AppError 400/413 on invalid or oversized update; 409 `document_reseeded` with `meta.seedId` (or null when unseeded).
  */
 export async function pushYjsUpdateOp(
   ctx: UserContext & OrgContext,

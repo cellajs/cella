@@ -14,7 +14,7 @@ export type AppErrorStatus = ErrorCode | 410 | 500 | 503;
 /** Extension members of the error body, each written at its top level. */
 type ErrorMeta = Record<string, z.infer<typeof errorMemberValueSchema>> &
   Partial<Record<ProblemMember, never>> & {
-    /** The token a refusal is about, passed to the error page on a redirect: never a secret. */
+    /** Non-secret token id passed to the error page on redirect. */
     tokenId?: string;
   };
 /** A key of `error.json`: an error type the template throws. */
@@ -23,16 +23,16 @@ export type TemplateErrorKey = Exclude<keyof typeof enError, `${string}.text`>;
 export type ErrorKey = TemplateErrorKey | Exclude<keyof typeof enErrorApp, `${string}.text`>;
 
 /**
- * The `title` of an error body: the type's own text, the same for every occurrence, so it is safe to log.
- * @returns The HTTP reason phrase of `status` for a type without a text.
+ * Constant per-type `title` for an error body (safe to log).
+ * @returns HTTP reason phrase of `status` when the error type has no text.
  */
 export const errorTitle = (type: ErrorKey, status: number): string => i18n.t(type, { ns: 'error', defaultValue: STATUS_CODES[status] ?? 'Error' });
 
 const resourceLabel = (entityType: string) => i18n.t(entityType, { ns: 'c', defaultValue: entityType });
 
 /**
- * The title and text of an error about an entity type, in the error type's `resource_` form, matching the frontend.
- * @returns Null without an entity type or without that form; a null `text` where the form has no text of its own.
+ * Entity-scoped error title and text from the `resource_` key, matching the frontend.
+ * @returns Null without an entity type or matching key; `text` is null when the key has no `.text`.
  */
 export const resourceErrorTexts = (type: ErrorKey, entityType?: string) => {
   const key = `resource_${type}`;

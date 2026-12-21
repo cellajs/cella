@@ -1,24 +1,15 @@
 // review:unreviewed
 
-/** Relay message types: `Sync` and `Awareness` are y-websocket's; `SeedId` precedes each handshake answer. */
+/** Relay message types: `Sync` and `Awareness` are y-websocket's; `SeedId` precedes each handshake response. */
 export const yjsMessageTypes = {
   Sync: 0,
   Awareness: 1,
   SeedId: 4,
-  /**
-   * Empty body to the sender alone, after each of its Step2 or Update messages the relay logs, finds empty or drops
-   * as covered by a pending reply.
-   */
+  /** Empty ack sent to the sender after each Step2 or Update the relay logs, finds empty, or drops as redundant. */
   Saved: 5,
-  /**
-   * One varUint of `yjsRefusals`, to every socket of the session when the entity's refusal of the document changes.
-   * Also sent right after the `SeedId` of each handshake answer.
-   */
+  /** One varUint of `yjsRefusals` broadcast when document rejection state changes, and sent after `SeedId` in handshake responses. */
   Refusal: 6,
-  /**
-   * From the client, one varString: a fresh token, whose expiry becomes the socket's deadline.
-   * The relay closes the socket with `TokenInvalid` for a token that fails to verify or names another user or document.
-   */
+  /** Client varString carrying a fresh token to extend the socket deadline; closes with `TokenInvalid` on mismatch or failure. */
   Renewal: 7,
 } as const;
 
@@ -28,10 +19,10 @@ export const yjsTokenTtlMs = 90 * 1000;
 /** Age at which a client renews its token: a hidden browser tab, whose timers wake once a minute, still renews in time. */
 export const yjsTokenRenewMs = 40 * 1000;
 
-/** Why the entity refuses the document as it stands; `None` once a later window was saved. */
+/** Why the entity rejects the document; resets to `None` once a subsequent update is saved. */
 export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
 
-/** A refusal by name: past the size the entity takes, or nested past its depth bound. */
+/** Document rejection reason: exceeds size limit or nesting depth bound. */
 export type YjsRefusal = 'too-large' | 'too-deep';
 
 /** y-protocols' sync subtypes: the handshake's two steps and a live update. */

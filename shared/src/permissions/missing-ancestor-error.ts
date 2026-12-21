@@ -4,7 +4,7 @@ import type { ChannelEntityType, EntityType } from '../../types.ts';
 
 /**
  * Thrown when a required ancestor id is `undefined`.
- * The API answers 400 with the error type `missing_ancestor`, the Yjs relay closes with 4400.
+ * The API returns 400 (`missing_ancestor`); the Yjs relay closes with 4400.
  */
 export class MissingAncestorError extends Error {
   readonly entityType: EntityType;

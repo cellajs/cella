@@ -3,14 +3,14 @@
 import { create } from 'zustand';
 
 interface ServerDownStoreState {
-  /** Whether the last answer said the server is down; the offline badge follows the connection in `useOfflineShown`. */
+  /** True when the last API response reported `service_unavailable`. */
   down: boolean;
   setDown: (down: boolean) => void;
 }
 
 const useServerDownStore = create<ServerDownStoreState>((set, get) => ({
   down: false,
-  // Every API answer calls this.
+  // Called on every API response; avoid redundant store notifications.
   setDown: (down) => {
     if (down !== get().down) set({ down });
   },

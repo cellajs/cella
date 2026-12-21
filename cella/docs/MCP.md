@@ -1,85 +1,78 @@
 <!-- review:unreviewed -->
 # MCP
 
-This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization, exposing opted-in routes as MCP tools to clients with an [OAuth 2.1](https://oauth.net/2.1/) access token.
+This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization exposing opted-in routes as AI tools.
 
 ### TL;DR
 
-An AI client connects to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an access token from the OAuth service and nothing else. You turn an ordinary route into an MCP tool with `xMcpTool`, and it runs as the person or service account behind the access token. A call outside the access token's scopes gets an answer naming the scope to step up to.
+AI clients connect to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an [OAuth 2.1](./OAUTH.md) access token. Any organization route opted in with `xMcpTool` becomes an MCP tool that executes in-process under the caller's permissions and scopes.
 
 ## How it fits
 
 ```text
-AI client (Claude Desktop, VS Code, a CI job)
+AI client (Claude Desktop, VS Code, CI job)
         │  JSON-RPC over HTTP, Bearer access token
         ▼
 MCP endpoint  /tenants/<tenant>/organizations/<org>/mcp
   ├─ tokenGuard → tenantGuard → orgGuard
-  ├─ tools/list: every route that carries xMcpTool
-  └─ tools/call: scope check, input validation, the route in-process
+  ├─ tools/list: all routes carrying xMcpTool
+  └─ tools/call: scope check, input validation, in-process route execution
         │
         ▼
-the route: its guards, limiters and handler, as for a REST request
+module route (guards, rate limiters, and handler, identical to REST)
 ```
 
-The reverse proxy routes `/mcp/*` to the MCP service. It mounts the module routes for tool calls, but serves only the MCP routes. `pnpm dev` starts it beside the API.
+The reverse proxy routes `/mcp/*` to this service (`pnpm dev` starts it beside the API). It mounts module routes for in-process tool execution but exposes only the MCP endpoint externally.
 
 ## Discovery and tokens
 
-The MCP endpoint takes only access tokens. Sessions and API keys are refused on purpose: every call traces to a consent or to a service account's `client_credentials` grant.
+The endpoint accepts **only OAuth access tokens**. Sessions and API keys are rejected so every call traces to user consent or a service account's `client_credentials` grant.
 
 | Request | Response |
 | --- | --- |
-| The protected-resource metadata (`…/mcp/.well-known/oauth-protected-resource`, or the RFC 9728 location under the origin root) | The resource identifier, the authorization server and the read scopes a client starts with (RFC 9728) |
-| A call without an access token | 401 with a `WWW-Authenticate` challenge that says where the metadata lives |
-| An invalid access token, or an API key | 401 with the same challenge, naming `invalid_token` and why |
-| An access token for another tenant or another organization's endpoint | 401: the audience must be this endpoint or the tenant's REST API |
-| `tools/call` outside the access token's scopes | 403 with a `WWW-Authenticate` challenge and a JSON-RPC error, both naming the scope to step up to |
+| Protected-resource metadata (`…/mcp/.well-known/oauth-protected-resource` or RFC 9728 root path) | Resource ID, authorization server URL, and default read scopes |
+| Missing, invalid, or wrong-tenant/org token (or API key) | `401` with `WWW-Authenticate` pointing to metadata (`invalid_token` on bad proof) |
+| `tools/call` outside token scopes | `403` with `WWW-Authenticate` challenge and JSON-RPC error specifying the missing scope |
 
-A client follows the challenge to the OAuth service and retries with an access token bound to this organization's API resource. A 403 challenge names only the scope the call lacks, never the scopes the access token holds. A client asks for both when it consents again.
+A `403` step-up challenge lists **only** the missing scope, never the token's existing scopes. Clients must request both existing and new scopes when re-authorizing.
 
 ## MCP tools are routes
 
-You opt a route in with `xMcpTool` in its `xRoute` config:
+Opt any organization JSON route into MCP via `xMcpTool` in its `xRoute` config (published in OpenAPI as `x-mcp-tool`):
 
 ```ts
 xMcpTool: { entity: 'attachment' },
+// Optional overrides when a model needs different guidance or a non-destructive write:
+// xMcpTool: { entity: 'task', description: '...', destructive: false },
 ```
 
-Its guards must accept an access token, since a tool call carries nothing else. A tool route behind a cookie-only guard is refused when its module loads.
+Guards must accept access tokens (cookie-only routes fail at module load). Tool definitions are derived automatically from the route:
 
-The OpenAPI spec shows it under `x-mcp-tool`. The rest of a tool is derived from the route:
-
-| Tool field | Source |
+| Tool field | Derived from |
 | --- | --- |
-| `name` | The route's `operationId`: its key in `createXRoutes` unless set |
-| `title`, `description` | The route's `summary` and `description`: a model reads both |
-| `inputSchema` | The route's request: path params minus the tenant and organization the endpoint already resolved, the query, and the body |
-| Scope, also in `_meta.scope` | `entity` with the method: `GET` needs `<entity>:read`, anything else `<entity>:write` |
-| `annotations` | Hints from the method. A `GET` is read-only, any other is destructive: a client asks its user first |
+| `name` | Route `operationId` (its key in `createXRoutes` unless overridden) |
+| `title`, `description` | Route `summary` and `xMcpTool.description ?? route.description` (English only, read by models) |
+| `inputSchema` | Path params (minus `tenantId`/`organizationId`), query (minus sync cursors `afterSeq`/`untilSeq`), and JSON body (minus `stx`), preserving both `.describe()` and `.openapi({ description, example })` |
+| `outputSchema` | Derived from the 200 or 201 JSON response when it is an object schema |
+| Scope (`_meta.scope`) | `GET` → `<entity>:read`; any other method → `<entity>:write` |
+| `annotations` | `GET` marked read-only; writes default to `destructiveHint: true` (override with `xMcpTool.destructive: false` for non-destructive creates) |
 
-- **Every tool listed.** `tools/list` includes tools the access token may not call. A client sees what to step up to.
-- **JSON result.** The route's JSON answer is the tool result.
-- **Errors as results.** A refused argument, a permission error or a domain error from the route is a tool result a model can act on.
-- **Unknown tool.** A name no tool has answers a JSON-RPC invalid-params error.
+- **`tools/list` shows all tools** even when the current token lacks their scope; clients use the list to discover which scopes to step up to.
+- **Results and errors:** Route JSON responses return as both `text` and `structuredContent`. Validation, permission, and domain errors return as structured tool results the model can act on; unknown tool names return JSON-RPC `invalid-params`; 5xx internals are redacted.
 
-The template registers the attachment routes as MCP tools. Your app can add `xMcpTool` to any organization route that answers JSON. Not every operation is a tool, on purpose.
+## Tool descriptions
 
-## Transport
+Because `summary`, `description`, and Zod field descriptions serve both OpenAPI docs and MCP tool calling, write them for humans and models together:
 
-JSON-RPC 2.0 over Streamable HTTP, with JSON responses:
+- **Distinct verb + entity titles:** Use `"List attachments"` vs `"Get attachment"` (≤60 chars) instead of near-identical titles across sibling routes.
+- **Disambiguate sibling tools:** When both single and batch routes carry `xMcpTool`, state when to pick each (for example, `"Use batchUpdateAttachments to rename multiple attachments in one transaction."`).
+- **Describe every input field:** Add `.describe()` (or `.openapi({ description })`) on every path param, query param, and body field, including expected text formats (plain text vs BlockNote JSON) and pagination (`nextPageToken`).
+- **State outputs and partial failures, skip backend internals:** Mention returned keys like `items`, `nextPageToken`, or `refusedIds`. Use `xMcpTool.description` only when REST docs need HTTP details that would distract a model.
 
-- **Revisions.** Only those that open with `initialize`, never the stateless one.
-- **Version header.** A request that names a revision the server does not implement is refused.
-- **POST only.** A GET or DELETE is not allowed.
-- **Same origin.** A request from a browser page on another origin is refused.
-- **Batches.** Accepted.
-- **Results.** Both a `text` content block and `structuredContent`.
-- **Not yet.** No server-initiated stream, no sessions, no resources or prompts.
+`backend/src/modules/mcp/mcp-tools.test.ts` enforces this contract on every mounted MCP tool (non-empty concise `title`/`description`, zero leaked sync/tenant params, and a `description` on every top-level input property).
 
-## Operational constraints
+## Transport and constraints
 
-- **Needs the OAuth service.** Turn on `services.oauth`: without it every call is a 401, since no access token can exist.
-- **Limits.** A tool call spends the route's limits, plus the endpoint's own limit per account.
-- **No internals.** A server error reaches the model without its message.
-- **Tool descriptions are model-facing English.** They are not translated.
+- **Streamable HTTP (JSON-RPC 2.0):** `POST` only (`GET`/`DELETE` rejected), batches accepted, same-origin enforced for browser requests, requires protocol revisions starting with `initialize` (unknown version headers rejected). No server-initiated streams, MCP sessions, resources, or prompts yet.
+- **Requires OAuth (`services.oauth`):** Without it, no access tokens can be issued and all calls return `401`.
+- **Rate limits:** Tool calls spend both the underlying route's limiters and the MCP endpoint's per-account limiter.

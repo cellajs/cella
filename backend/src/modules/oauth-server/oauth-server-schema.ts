@@ -16,7 +16,7 @@ export const protectedResourceSchema = z
   })
   .openapi('ProtectedResourceMetadata', {
     description:
-      'How an OAuth client gets an access token for this API or an MCP endpoint (RFC 9728): the authorization servers that issue tokens and the scopes accepted. A client finds it through the `WWW-Authenticate` header of a 401 response.',
+      'OAuth protected resource metadata (RFC 9728) for this API or an MCP endpoint, listing token-issuing authorization servers and supported scopes. Discovered via the `WWW-Authenticate` header on 401 responses.',
     example: mockProtectedResourceResponse(),
     'x-tags': schemaTags('data', 'oauth-server', 'cella'),
   });

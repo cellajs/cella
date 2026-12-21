@@ -8,14 +8,14 @@ export const checkSlugBodySchema = z.object({ slug: validSlugSchema, entityType:
 
 const channelTypesBelowOrganization = appConfig.channelEntityTypes.filter((channelType) => channelType !== 'organization');
 
-/** The channel an archive or unarchive acts on: never the organization, whose tenant archives. */
+/** Target channel for archive/unarchive (organizations are archived via their tenant). */
 export const channelArchiveBodySchema = z.object({
   channelType: z.enum(channelTypesBelowOrganization),
   channelId: validIdSchema,
   includeDescendants: z
     .boolean()
     .optional()
-    .openapi({ description: 'Also sets the flag of the channels inside it that the caller may update, which lists go by. Off by default.' }),
+    .openapi({ description: 'Also archive or unarchive descendant channels the caller can update. Disabled by default.' }),
 });
 
 /** View count from product counters, present on product reads that join or fetch them. */

@@ -107,7 +107,7 @@ interface FindTenantOpts {
 /** The first tenant matching `where`, in its response shape; undefined when none matches. */
 export const findTenant = async (ctx: DbContext, { where, forUpdate = false }: FindTenantOpts) => {
   const query = selectTenants(ctx).where(where).limit(1);
-  // The organization joins from the nullable side, so the lock names the tenant row alone.
+  // Lock only the tenant row because the organization join is nullable.
   const [row] = forUpdate ? await query.for('no key update', { of: tenantsTable }) : await query;
   return row ? toTenant(row) : undefined;
 };
@@ -140,10 +140,7 @@ export const lockDemoCreation = async (ctx: DbContext) => {
   await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('demo_creation', 0))`);
 };
 
-/**
- * Serializes one user's creations until the transaction ends: a burst reads the orphan and the count one at a time.
- * Runs as its own statement: the reads after it take their snapshot once the lock is granted.
- */
+/** Serializes tenant creations per user in its own statement so subsequent reads snapshot after lock acquisition. */
 export const lockTenantCreation = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
   await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant_creation:${createdBy}`}, 0))`);
 };
@@ -169,7 +166,7 @@ export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: 
   return total;
 };
 
-/** Inserts a tenant and answers it with its stored restrictions laid over the config. */
+/** Inserts a tenant and returns it with normalized restrictions overlaid on config defaults. */
 export const insertTenant = async (ctx: DbContext, { values }: { values: InsertTenantModel }): Promise<TenantModel> => {
   const [tenant] = await writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(tenantsTable).values(values).returning());
   return { ...tenant, restrictions: normalizeRestrictions(tenant.restrictions) };
@@ -224,10 +221,8 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .where(dueForRemoval(opts));
 
 /**
- * Removes a due tenant with its organization, service accounts, API keys and connections, and queues its stored files.
- * The tenant row is locked and dueness read again: a tenant restored or given more time since the listing stays,
- * and a restore that comes later waits for the removal, then finds no row.
- * @returns Whether the tenant was still due and is removed.
+ * Removes a due tenant, its owned records, and queues its stored files after re-checking dueness under row lock.
+ * @returns Whether the tenant was still due and removed.
  */
 export const removeDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {

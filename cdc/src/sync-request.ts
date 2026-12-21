@@ -1,18 +1,18 @@
 // review:unreviewed
 
 import process from 'node:process';
-import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';
+import { awaitSyncCounterResult, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { cdcDb } from './lib/db';
 
-/** `pnpm sync verify` and `pnpm sync rebuild`: asks the running CDC to verify its books or rebuild them, and waits. */
+/** CLI for `pnpm sync verify` and `pnpm sync rebuild`: requests a sync counter verify or rebuild and awaits the result. */
 async function main(): Promise<void> {
   const request = process.argv[2];
   if (request !== 'verify' && request !== 'rebuild') throw new Error('Usage: sync-request <verify|rebuild>');
   const waitSeconds = Number(process.argv[3] ?? 120);
   if (!Number.isFinite(waitSeconds) || waitSeconds <= 0) throw new Error('Usage: sync-request <verify|rebuild> [wait seconds, a positive number]');
 
-  const since = await requestBooks(cdcDb, request);
-  const { answered, differences, generation } = await awaitBooksAnswer(cdcDb, request, since, waitSeconds);
+  const since = await requestSyncCounters(cdcDb, request);
+  const { answered, differences, generation } = await awaitSyncCounterResult(cdcDb, request, since, waitSeconds);
 
   if (!answered) {
     console.error(`No answer from CDC in ${waitSeconds} s. It answers while it reads the stream: is it running, and is the API reachable?`);

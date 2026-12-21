@@ -25,7 +25,7 @@ async function runProbe(baseUrl: string): Promise<HealthComponent> {
     });
     if (!res.ok && res.status !== 503) return { status: 'unhealthy', reason: `http_${res.status}` };
     const health = healthResponseSchema.safeParse(parseJson(await res.text())).data;
-    // A service of another release can answer a shape this one cannot read during a deploy: slow, not down.
+    // Another release may return an unreadable health shape during a deploy: mark degraded, not down.
     if (!health) return { status: 'degraded', reason: 'health_unreadable' };
     const reasons = Object.values(health.components).flatMap(({ reason }) => (reason ? [reason] : []));
     return { status: health.status, reason: reasons.length ? reasons.join(',') : undefined };

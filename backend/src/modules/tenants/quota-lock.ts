@@ -25,7 +25,7 @@ export async function insertWithinTenantQuota<T>(txCtx: ActorContext, entityType
 
   await lockTenantQuota(txCtx, { tenantId: txCtx.var.tenantId, key: entityType });
   const rows = await insert();
-  // A replay adds no row and skips the count: a replay at a full quota still answers with the earlier row.
+  // Replays add no row and skip the quota check, returning the earlier row even at full quota.
   if (rows.length > 0) {
     const held = await countTenantEntityRows(txCtx, { entityType });
     requireTenantQuota(txCtx, entityType, held - rows.length, rows.length);

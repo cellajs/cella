@@ -17,7 +17,8 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     path: '/sign-in-offer',
     xGuard: [publicGuard],
     summary: 'Get sign-in offer',
-    description: 'Returns what the sign-in page may offer now, including whether the client IP is rate-limited for email enumeration protection.',
+    description:
+      'Returns the options the sign-in page may display, including whether the client IP is rate-limited for email enumeration protection.',
     responses: { 200: json('Sign-in offer', signInOfferSchema) },
   }),
   checkEmail: xRoute({
@@ -28,11 +29,11 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Check email',
     description:
-      'Tells whether this browser has signed in to the account with this email address before, by its device cookie. Any other browser gets `recognized: false`, whether or not the address has an account.',
+      'Reports whether this browser has previously signed in to the account with the given email address using its device cookie. Any other browser receives `recognized: false`, regardless of whether the address has an account.',
     request: { body: jsonBody(emailBodySchema) },
     responses: {
       200: json(
-        'Browser recognition\n\nWhether this browser signed in to the account with this address before, by its device cookie.',
+        'Browser recognition\n\nWhether this browser previously signed in to the account with this email address.',
         z.object({ recognized: z.boolean() }),
       ),
     },
@@ -42,10 +43,9 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     path: '/mfa-challenge',
     xGuard: [publicGuard],
     summary: 'Get MFA challenge',
-    description:
-      'For the MFA challenge a sign-in left in this browser: the address of the account it completes, so the MFA page can name it in any browser.',
+    description: 'Returns the email address of the account for the pending MFA challenge stored in this browser.',
     responses: {
-      200: json('Pending sign-in address\n\nThe address of the account the pending MFA challenge signs in to.', z.object({ email: z.string() })),
+      200: json('Pending sign-in email\n\nThe email address of the account for the pending MFA challenge.', z.object({ email: z.string() })),
       ...errors(401),
     },
   }),
@@ -55,9 +55,9 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     xRateLimiter: [tokenLimiter('token')],
     middleware: requireNoBot,
-    summary: 'Open a link token',
+    summary: 'Open link token',
     description:
-      'Opens an emailed link of a link-carried token kind and redirects to the app. A magic link signs in once, in the browser that asked for it. An invitation is held in this browser for its confirm page, which redeems it (`redeemLinkToken`), so an email scanner that fetches the link uses up nothing; one this browser redeemed before goes on at once.',
+      'Opens an emailed token link and redirects to the app. A magic link signs in once in the browser that requested it. An invitation link is held in the browser for the confirmation page to redeem via `redeemLinkToken`, preventing email scanners from consuming it; a link already redeemed in this browser continues immediately.',
     request: { params: z.object({ kind: z.enum(linkTokenKinds), token: z.string().max(maxLength.field) }) },
     responses: { 302: { description: 'Redirect to the app', headers: locationSchema }, ...errors(401, 403, 404, 409) },
   }),
@@ -69,10 +69,10 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Redeem held link',
     description:
-      'Redeems the invitation link this browser holds, confirmed on the page opening it led to, and hands the browser a single-use cookie. Answers where the browser goes next, which the page navigates to.',
+      'Redeems the invitation link held by this browser after confirmation, sets a single-use cookie, and returns the redirect URL for the app.',
     request: { params: z.object({ kind: z.enum(heldLinkKinds) }) },
     responses: {
-      200: json('Link redeemed\n\nWhere the browser goes next: the app with the single-use cookie.', z.object({ redirectUrl: z.string() })),
+      200: json('Link redeemed\n\nRedirect URL for the app with the single-use cookie set.', z.object({ redirectUrl: z.string() })),
       ...errors(401, 409),
     },
   }),
@@ -84,7 +84,7 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Get redeemed link',
     description:
-      'Gets basic data of the token held in the single-use cookie: its address, the sender of an invitation and, for a membership invitation, what it assigns. It answers only while the cookie is valid.',
+      'Returns metadata for the token stored in the single-use cookie, including the email address, invitation sender, and assigned membership target. Responds only while the cookie is valid.',
     request: { params: z.object({ kind: z.enum(linkTokenKinds), id: validIdSchema }) },
     responses: { 200: json('Token is valid', redeemedLinkSchema, mockRedeemedLinkResponse()), ...errors(401) },
   }),
@@ -96,8 +96,8 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Accept invitation token as current user',
     description:
-      'Accepts the membership invitation held in the single-use cookie as the signed-in user, who must hold the invited address. An account on another address first confirms it (`confirmInvitationAddress`); until then the answer is 403 `invitation_address_unproven`. An account without a proven address accepts none (403 `anonymous_account`). Only an invitation not yet collected by another user can be accepted this way.',
-    responses: { 200: json('Invitation was accepted', channelBaseSchema), ...errors(404, 409) },
+      'Accepts the membership invitation in the single-use cookie for the signed-in user, who must hold the invited email address. Accounts on another email must confirm it first via `confirmInvitationAddress` or receive 403 `invitation_address_unproven`; accounts without a verified email receive 403 `anonymous_account`. Rejects invitations already accepted by another user.',
+    responses: { 200: json('Invitation accepted', channelBaseSchema), ...errors(404, 409) },
   }),
   confirmInvitationAddress: xRoute({
     method: 'post',
@@ -105,12 +105,12 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [userGuard],
     xRateLimiter: [spamLimiter],
     middleware: requireNoBot,
-    summary: 'Confirm the invited address',
+    summary: 'Confirm invited email address',
     description:
-      'Emails the address the invitation in the single-use cookie went to a new link for the signed-in account. The new link replaces the older ones; opened from that inbox, it lets the account accept, and the address stays off the account. An account without a proven address collects none (403 `anonymous_account`).',
+      'Emails a new confirmation link for the signed-in account to the invited address in the single-use cookie, invalidating older links. Opening the link lets the account accept the invitation without adding the email to the account. Returns 403 `anonymous_account` for accounts without a verified email.',
     responses: {
       204: {
-        description: 'Confirmation link sent\n\nA new link for the signed-in account went to the invited address. Every older link stops working.',
+        description: 'Confirmation link sent\n\nA new link for the signed-in account was emailed to the invited address, invalidating older links.',
       },
       ...errors(404, 409),
     },
@@ -122,12 +122,12 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [spamLimiter],
     summary: 'Resend invitation',
     description:
-      'Re-sends a pending invitation, named by the id of one of its tokens, to the address it went to. The fresh link replaces the older ones. Answers 204 whether or not an email went out.',
+      'Resends a pending invitation identified by one of its token IDs to the original email address, invalidating older links. Always returns 204 regardless of whether an email was sent.',
     request: { body: jsonBody(z.object({ tokenId: validUuidSchema })) },
     responses: {
       204: {
         description:
-          'Accepted\n\nAn email goes out only when the id names a pending invitation. The answer is the same either way, so it tells nobody which invitations exist.',
+          'Accepted\n\nAn email is sent only if the ID matches a pending invitation. The response is identical either way to avoid disclosing which invitations exist.',
       },
     },
   }),
@@ -137,7 +137,7 @@ export const authGeneralRoutes = createXRoutes(['auth', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Sign out',
     description:
-      'Signs out the current user: the session is revoked (its row stays for the sessions list) and the cookie is cleared. A request that names the embedded session ends it and leaves the normal one, and the other way round. An anonymous session takes its account along, and the demo organization it is the admin of.',
+      'Revokes the current session and clears the session cookie, leaving the revoked row in the sessions list for audit retention. Targeting an embedded session leaves the regular session active, and vice versa. Signing out an anonymous session also deletes its account and the demo organization it administers.',
     responses: { 204: { description: 'User signed out' }, ...errors(401, 409) },
   }),
 });

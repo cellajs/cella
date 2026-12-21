@@ -181,7 +181,7 @@ interface RecordLtiImportOpts {
   by: ActorId;
 }
 
-/** These refusals forget the member list URL until a launch names it again. */
+/** These rejections clear the member list URL until a launch provides it again. */
 const addressDroppingIssues = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
 
 /** Records a context's member import: when it ran, how many people it read and why it stopped short. */

@@ -31,9 +31,8 @@ type MutationContext<E extends MutationEventType> = E extends 'organization.crea
 type HandedRow<T extends CapturedType> = T extends CapturedType ? Omit<CapturedModel<T>, SecretColumnsIn<CapturedTable<T>>> : never;
 
 /**
- * An event's batched rows: `before` and `after` index-aligned for updates, `before` alone for deletes.
- * `changedFields` names the fields each product update accepted, aligned with `after`; a channel update sends none,
- * and so does a write of fields only the server writes.
+ * Batched rows for a mutation event: `before` and `after` index-aligned for updates, `before` only for deletes.
+ * `changedFields` lists accepted fields per product update aligned with `after`; omitted for channel and server-only writes.
  */
 export interface MutationRows<E extends MutationEventType = MutationEventType> {
   before?: HandedRow<SubjectOf<E>>[];

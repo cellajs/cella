@@ -4,7 +4,7 @@ import process from 'node:process';
 import { localDatabaseUrl } from '../local-database.ts';
 import { isRecord } from '../utils/as-record.ts';
 
-/** The database a backend test worker owns, by its `VITEST_POOL_ID`, so files in parallel workers never share rows. */
+/** Per-worker database name keyed by `VITEST_POOL_ID` to isolate parallel test workers. */
 export const testWorkerDatabase = (poolId: number | string) => `backend_worker_${poolId}`;
 
 /** `url` with its database swapped for `database`. */
@@ -19,7 +19,7 @@ export const withDatabase = (url: string, database: string) => {
 const poolId = process.env.TEST_DB_PER_WORKER ? process.env.VITEST_POOL_ID : undefined;
 export const testDatabaseName = poolId ? testWorkerDatabase(poolId) : 'postgres';
 
-/** The CDC integration tests' own database: they drop the slot, change the publication and empty the books. */
+/** Dedicated database for CDC integration tests, which drop the slot, alter the publication, and reset sync counters. */
 export const cdcTestDatabase = 'cdc_integration';
 
 export const testCdcDatabaseUrl = localDatabaseUrl('test', 'postgres', cdcTestDatabase);
@@ -28,7 +28,7 @@ export const testRuntimeDatabaseUrl = localDatabaseUrl('test', 'runtime_role', t
 export const testYjsDatabaseUrl = localDatabaseUrl('test', 'yjs_role', testDatabaseName);
 export const testAdminRoleDatabaseUrl = localDatabaseUrl('test', 'admin_role', testDatabaseName);
 
-/** The rows of a raw query result: node-postgres answers a `QueryResult` with `rows`, another driver an array. */
+/** Extracts rows from a raw query result (node-postgres returns `{ rows }`; other drivers return an array). */
 export function getRows<T = Record<string, unknown>>(result: unknown): T[] {
   if (Array.isArray(result)) return result;
   if (isRecord(result) && Array.isArray(result.rows)) return result.rows;

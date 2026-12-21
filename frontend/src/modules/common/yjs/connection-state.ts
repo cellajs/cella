@@ -20,91 +20,84 @@ const gracePeriodMs = 30_000;
 
 export type EndReason = FinalAnswer | 'expired' | 'signed-out';
 
-/** The transport syncing a ready document: the relay's socket, the API's HTTP routes, or none. */
+/** Active transport for a ready document. */
 type Transport = 'none' | 'ws' | 'http';
 
-/** Moves only forward, except that a rebuild goes back to `syncing`. */
+/** Moves forward only, except a reseed rebuild returns to `syncing`. */
 type ConnectionPhase =
-  | { phase: 'loading' } // the stored copy is read: nothing connects
-  | { phase: 'syncing' } // no editable document yet
-  | { phase: 'ready'; transport: Transport } // editable; `none` offline or between transports
-  | { phase: 'ended'; reason: EndReason; wasReady: boolean }; // for good: a ready document shows read-only
+  | { phase: 'loading' } // Reading stored state before connecting.
+  | { phase: 'syncing' } // Waiting for initial sync.
+  | { phase: 'ready'; transport: Transport } // Editable; `none` while offline or switching transports.
+  | { phase: 'ended'; reason: EndReason; wasReady: boolean }; // Terminal; ready documents become read-only.
 
 interface ConnectionFlags {
-  /** True while the document holds local edits no server has saved. */
+  /** True while local edits are not yet saved on the server. */
   unsaved: boolean;
-  /** How often a reseed rebuilt the document; the editor remounts on each new fragment. */
+  /** Incremented on each reseed rebuild so the editor remounts on the new fragment. */
   rebuilds: number;
-  /** True once storing the document failed for good: its edits live only in this tab until saved. */
+  /** True after persistent storage fails permanently; edits remain in memory until synced. */
   storageFailed: boolean;
-  /**
-   * Set while the relay reports the entity refuses the document as it stands, its edits kept in the relay's log.
-   * It stays across a switch to HTTP, which cannot tell.
-   */
+  /** Relay rejection reason (kept across HTTP fallback, which does not report it). */
   refusal: YjsRefusal | 'other' | null;
-  /** True while the relay's socket is synced: presence reaches this tab only then. */
+  /** True while the relay WebSocket is synced and delivering presence. */
   presenceLive: boolean;
 }
 
 export type ConnectionState = ConnectionPhase & ConnectionFlags;
 
-/** What a connection holds per document: a rebuild replaces all of it. */
+/** Per-document runtime state replaced on each reseed rebuild. */
 export interface DocParts {
   yDoc: Y.Doc;
-  /** Cursors and presence; it lives as long as the document, over either transport. */
   awareness: Awareness;
   fragment: Y.XmlFragment;
   provider: WebsocketProvider;
-  /** Carries the document while the relay is out of reach. */
+  /** HTTP fallback transport when the relay is unreachable. */
   link: HttpLink;
-  /** True once the relay holds every edit of the document. */
+  /** True once the relay confirms every sent edit. */
   socketClean: () => boolean;
-  /** Ends the document's watches and timers. */
+  /** Tears down listeners and timers for this document instance. */
   release: () => void;
-  /** Writes the document's updates to the per-user database; null while it is not stored, or without a database. */
+  /** IndexedDB writer; null when not stored or no user database is open. */
   writer: YDocWriter | null;
-  /** The stored update rows the document holds, which a saved handshake proves the server holds too. */
+  /** Stored update rows already applied, used as handshake proof. */
   applied: AppliedRows;
 }
 
-/** The edits of a seeded document a rebuild replaced, parked with no notice until the rebase answers. */
+/** Unsaved edits from a reseeded document held without a notice until rebase completes. */
 export interface PendingRebase {
   base: string | null;
   state: Uint8Array;
   parked: Promise<ParkedYDocEntry | null>;
 }
 
-/** One entity's collaborative document and everything that syncs and stores it; its state is in `useConnectionStore`. */
+/** Collaborative document connection and sync/storage state for one entity. */
 export interface YjsConnection {
   docRef: YjsDocRef;
   parts: DocParts;
-  /** True once the document is kept in the per-user database: opened for editing. */
+  /** True once persisted in the per-user database (opened for editing). */
   stored: boolean;
-  /** Set from the stored entry, the offline seed or the first announcement; a different one later is a reseed. */
+  /** Active history seed id; receiving a different id triggers a rebuild. */
   seedId: string | null;
-  /**
-   * The cached description the document is seeded from while offline with no stored copy; undefined never seeds.
-   * `online` seeds while the browser is online too: the editor's component stopped waiting for a token the API never answered.
-   */
+  /** Cached description for offline seeding; `online` also seeds when token fetch times out. */
   offlineSeed?: { description: string | null; online?: boolean };
-  /** The description the offline seed was built from; a rebase carries the document's edits since that seed. */
+  /** Base description for building the offline seed, kept for rebase after reseed. */
   seedBase?: YDocEntry['seed'];
-  /** Unsaved edits of a rebuilt seeded document, which go into the new document as blocks once it synced. */
+  /** Unsaved edits queued to rebase onto the rebuilt document after sync. */
   pendingRebase?: PendingRebase;
-  /** True after a rebuild parked edits the caches show: the new document's description replaces them once synced. */
+  /** True after a rebuild parked edits so query caches restore the synced description. */
   restorePending?: boolean;
-  /** On expiry with the socket not synced, HTTP takes over if the API answers. */
+  /** Timer that switches to HTTP fallback if the WebSocket fails to sync in time. */
   wsDeadline?: ReturnType<typeof setTimeout>;
   refCount: number;
-  /** Blocks this tab's uploads write their files into on completion; presence claims them, also after a rebuild. */
+  /** Block ids with active uploads claimed in presence (preserved across rebuilds). */
   uploading: Set<string>;
   claimTimer?: ReturnType<typeof setInterval>;
   graceTimer?: ReturnType<typeof setTimeout>;
-  /** Ends the signed-in user's watch, which an end keeps: a sign-out destroys an ended connection that kept edits. */
+  /** Unsubscribes the sign-out listener (kept after end to destroy ended connections on sign-out). */
   unsubscribeUser: () => void;
 }
 
-/** Each entity's connection, by its id; changed outside React render only. */
+/** Active connections keyed by entity id; mutated outside React render. */
 export const connections = new Map<string, YjsConnection>();
 
 export const initialState: ConnectionState = {
@@ -116,14 +109,14 @@ export const initialState: ConnectionState = {
   presenceLive: false,
 };
 
-/** Each connection's state, by its entity id: the one copy, read by the hook and by every imperative reader. */
+/** Connection states keyed by entity id. */
 export const useConnectionStore = create<Record<string, ConnectionState>>(() => ({}));
 
-/** The initial state for a connection the registry no longer holds. */
+/** Returns the connection's current state, or `initialState` if unregistered. */
 export const stateOf = (conn: YjsConnection): ConnectionState =>
   (connections.get(conn.docRef.entityId) === conn && useConnectionStore.getState()[conn.docRef.entityId]) || initialState;
 
-/** A destroyed connection's writer still reports its last flush, which must not reach the document's next connection. */
+/** Ignores updates from a destroyed connection whose writer is still flushing. */
 export function writeState(conn: YjsConnection, next: (state: ConnectionState) => ConnectionState) {
   const { entityId } = conn.docRef;
   if (connections.get(entityId) !== conn) return;
@@ -142,7 +135,7 @@ export const setPhase = (conn: YjsConnection, phase: ConnectionPhase) =>
     ...phase,
   }));
 
-/** True while `parts` is the registered connection's document: a callback bound to an older one does nothing. */
+/** True while `parts` belongs to the currently registered connection. */
 export const isCurrent = (conn: YjsConnection, parts: DocParts) => connections.get(conn.docRef.entityId) === conn && conn.parts === parts;
 
 export const isOpen = (conn: YjsConnection) => connections.get(conn.docRef.entityId) === conn && stateOf(conn).phase !== 'ended';
@@ -157,7 +150,7 @@ export function setTransport(conn: YjsConnection, transport: Transport) {
   if (state.phase === 'ready' && state.transport !== transport) setPhase(conn, { phase: 'ready', transport });
 }
 
-/** Moves a loading or syncing connection to ready; false when it was ready or ended already. */
+/** Transitions `loading` or `syncing` to `ready`; returns false if already ready or ended. */
 export function setReady(conn: YjsConnection, transport: Transport): boolean {
   const { phase } = stateOf(conn);
   if (phase !== 'loading' && phase !== 'syncing') return false;
@@ -165,7 +158,7 @@ export function setReady(conn: YjsConnection, transport: Transport): boolean {
   return true;
 }
 
-/** The first announcement sets the seed id; false: another seed id, a reseed. */
+/** Records the first seed id and returns true if `seedId` matches, false on a reseed. */
 export function adoptSeedId(conn: YjsConnection, seedId: string): boolean {
   conn.seedId ??= seedId;
   return conn.seedId === seedId;
@@ -178,19 +171,15 @@ export function connectIfReady(conn: YjsConnection) {
   return true;
 }
 
-/** The stored copy was applied, or its load timed out: the provider connects from now on. */
+/** Advances past `loading` and initiates the WebSocket connection if ready. */
 export function startConnection(conn: YjsConnection) {
   if (stateOf(conn).phase === 'loading') setPhase(conn, { phase: 'syncing' });
   connectIfReady(conn);
 }
 
-/** Set while a connection holds unstored edits. */
 let releaseUnload: (() => void) | undefined;
 
-/**
- * True while unsaved edits live only in this tab: stored edits survive the tab and resume at the next load.
- * A pending commit counts for the unload guard; sign-out flushes the store before it reads.
- */
+// True when unsaved edits exist only in memory or in a pending IndexedDB commit.
 const holdsUnstoredEdits = (conn: YjsConnection) => {
   const { writer } = conn.parts;
   return stateOf(conn).unsaved && (!writer || writer.failed || writer.pending);
@@ -210,16 +199,16 @@ export function setUnsaved(conn: YjsConnection, unsaved: boolean) {
   guardUnload();
 }
 
-/** True once the current transport proves the server holds every edit. */
+// True once the active transport confirms the server holds every edit.
 const isClean = (conn: YjsConnection) => (transportOf(conn) === 'http' ? conn.parts.link.clean : conn.parts.socketClean());
 
-/** What a handshake proves once the server holds it: every stored row the document holds now. */
+/** Snapshots the stored row ids covered by a handshake proof. */
 export const handshakeProof = ({ applied }: DocParts): StoreProof => ({
   type: 'handshake',
   applied: { upTo: applied.upTo, ids: new Set(applied.ids) },
 });
 
-/** Once the transport proves the server holds every edit, the rows are proven and an unheld connection goes. */
+/** Marks a clean connection saved, proves its stored rows, and reaps it if unreferenced. */
 export function settleConnection(conn: YjsConnection, parts: DocParts) {
   if (!isCurrent(conn, parts) || !stateOf(conn).unsaved || !isClean(conn)) return;
   setUnsaved(conn, false);
@@ -227,7 +216,7 @@ export function settleConnection(conn: YjsConnection, parts: DocParts) {
   reapConnection(conn);
 }
 
-/** A clean connection proves the rows this commit wrote: a `Saved` ahead of the commit left them local. */
+/** Syncs writer failure state and proves rows committed after the transport was already clean. */
 export function handleWriterChange(conn: YjsConnection, writer: YDocWriter | null) {
   if (!writer || conn.parts.writer !== writer) return;
   const state = stateOf(conn);
@@ -236,7 +225,7 @@ export function handleWriterChange(conn: YjsConnection, writer: YDocWriter | nul
   if (!state.unsaved && !writer.pending && isClean(conn)) void writer.prove({ type: 'clean' });
 }
 
-/** Where an update with the provider as origin came from: the relay, unless `applyRemoteUpdate` says otherwise. */
+// Distinguishes non-relay updates applied with `provider` as their Yjs origin.
 type RemoteSource = { type: 'relay' } | { type: 'http' } | { type: 'tab'; rowId: number | null };
 
 const relaySource: RemoteSource = { type: 'relay' };
@@ -244,7 +233,7 @@ let remoteSource: RemoteSource = relaySource;
 
 export const remoteSourceNow = () => remoteSource;
 
-/** The provider as origin stops y-websocket sending the update on; Yjs runs the `update` listener inside the apply. */
+/** Applies a non-relay update using `provider` as origin so y-websocket does not rebroadcast it. */
 export function applyRemoteUpdate(conn: YjsConnection, update: Uint8Array, source: Exclude<RemoteSource, { type: 'relay' }>) {
   remoteSource = source;
   try {
@@ -263,7 +252,7 @@ export const createOf = (entityId: string) => ({
   predicate: ({ state }: Mutation) => createRowsOf(state.variables).some((row) => row.id === entityId),
 });
 
-/** True while the entity's create is queued: the token route answers 404 for it, which reads as a deletion. */
+/** True while the entity's create mutation is queued (avoids treating a 404 token response as deletion). */
 export const createPending = (entityId: string) => queryClient.isMutating(createOf(entityId)) > 0;
 
 export function retainConnection(conn: YjsConnection) {
@@ -279,7 +268,7 @@ export function startGrace(conn: YjsConnection) {
   }, gracePeriodMs);
 }
 
-/** Ends a document's watches and destroys it with its provider and presence. */
+/** Releases listeners and destroys the document, provider, and awareness instances. */
 export function closeParts(conn: YjsConnection) {
   const { parts } = conn;
   parts.release();
@@ -301,7 +290,7 @@ export function destroyConnection(conn: YjsConnection) {
   useConnectionStore.setState(({ [entityId]: _destroyed, ...rest }) => rest, true);
 }
 
-/** A connection with unsaved edits stays until they are saved; an ended one keeps them for a reopened editor. */
+/** Destroys an unreferenced connection once its grace timer expires and no unsaved edits remain. */
 export function reapConnection(conn: YjsConnection) {
   if (conn.refCount > 0 || conn.graceTimer || stateOf(conn).unsaved) return;
   destroyConnection(conn);
@@ -313,12 +302,12 @@ export function releaseConnection(entityId: string) {
 
   conn.refCount--;
   if (conn.refCount > 0) return;
-  // An ended connection skips the grace period; only unsaved edits keep it, for the reopened editor.
+  // Ended connections skip the grace period and stay only if holding unsaved edits.
   if (stateOf(conn).phase === 'ended') return reapConnection(conn);
   startGrace(conn);
 }
 
-/** Reports the entity ids of connections whose edits are in memory only: no database stores them, or storing them failed. */
+/** Subscribes to entity ids whose unsaved edits exist only in memory or failed storage. */
 export function watchUnstoredYDocs(onChange: (entityIds: string[]) => void): () => void {
   let emitted: string | undefined;
   const emit = () => {

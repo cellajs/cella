@@ -7,7 +7,7 @@ defineBackendModule({
   name: 'metrics',
   maintainer: 'cella',
   packages: ['backend'],
-  description: `Endpoints for retrieving high-level counts for entities such as users and organizations. A monitor
-    asks for the app's counts, and the API sends them as one log record over its OpenTelemetry export.`,
+  description: `Endpoints for retrieving aggregate entity counts such as users and organizations. Monitoring requests
+    trigger a single OpenTelemetry log record export containing the current counts.`,
   routes: [{ path: '/public/metrics', app: metricHandlers }],
 });

@@ -21,13 +21,13 @@ interface PreparedChange {
   activity: ProductRow['activity'];
 }
 
-/** Rows per activity insert: a row binds about thirty parameters, and one statement takes 65,535 at most. */
+/** Rows per activity batch insert (~30 parameters each, within Postgres's 65,535 limit). */
 const activityChunkSize = 1000;
 
-/** Row ids per read of the `seq` a redelivered change's row already holds: one parameter each. */
+/** Row ids per `seq` read-back query on redelivery (one parameter each). */
 const readBackChunkSize = 5000;
 
-/** The attributes of a CDC span sending a change of `table`, tagged with its action. */
+/** Span attributes for a CDC message handoff. */
 const cdcAttributes = ({ lsn, tag, table }: { lsn: string; tag: string; table: string }): CleanSpanAttributes => ({
   'cdc.lsn': lsn,
   'cdc.tag': tag,
@@ -36,13 +36,13 @@ const cdcAttributes = ({ lsn, tag, table }: { lsn: string; tag: string; table: s
 
 interface ActivityInput {
   type: string;
-  /** Null for a security event, which changes no row. */
+  /** Null for security events, which modify no table row. */
   action: string | null;
   subjectId?: string | null;
   entityType?: EntityType | null;
 }
 
-/** The attributes of an activity span; an absent subject reads `'unknown'`, an absent entity type `null`. */
+/** Span attributes for an activity recording span; defaults missing subject to `'unknown'`. */
 const activityAttributes = (input: ActivityInput): CleanSpanAttributes => ({
   'activity.type': input.type,
   'activity.action': input.action,
@@ -55,8 +55,8 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
 }
 
 /**
- * Records a flush in commit order in one transaction: a redelivered change keeps its activity id and changes nothing.
- * @returns The counters each newly recorded change gave its counted signals; a redelivered change has none.
+ * Records a flush in commit order within one transaction; redeliveries keep existing activity ids and are no-ops.
+ * @returns Durable signal counters per newly recorded change; redelivered changes are omitted.
  */
 async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityModel[]): Promise<Map<PendingChange, Record<string, number>>> {
   let counted: CounterDeltas = new Map();
@@ -72,11 +72,11 @@ async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityM
     const fresh = prepared.filter((item) => insertedIds.has(item.activity.id)).map((item) => item.change);
     if (fresh.length > 0) {
       const plan = planFlushDeltas(fresh);
-      // A recount that the stream has not passed yet already saw some of these source transactions.
+      // Exclude transactions already visible to an active recount snapshot.
       const seen = fresh.filter((change) => fence.sawTransaction(change.xid));
       if (seen.length > 0) {
         counted = plainCounts(planFlushDeltas(seen).countDeltasByChannelKey);
-        // A rebuild wrote the count itself: what it saw is not counted a second time. A verify only compares.
+        // Rebuilds already counted these rows; verify fences only track them for comparison.
         if (fence.mode === 'rebuild') addCounts(plan.countDeltasByChannelKey, counted, -1);
       }
       signalCounters = signalCountersOf(fresh, await applyFlushDeltas(plan, tx));
@@ -100,19 +100,19 @@ async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityM
       for (const change of changes) change.seq = seqById.get(change.result.rowData.id);
     }
   });
-  // Only what the transaction committed counts towards the comparison.
+  // Report only committed counts to the active fence.
   fence.addCounted(counted);
   return signalCounters;
 }
 
 /**
- * Records each change once however often it is delivered; the handover to the API that follows is safe to repeat.
- * Any failure fails the flush: nothing is acknowledged, and the slot delivers the changes again.
+ * Persists each change idempotently and sends wire messages to the API.
+ * Failures abort the flush without acknowledging the LSN, triggering replay.
  */
 export async function recordAndHandOver(transactions: PendingEntry[][]): Promise<void> {
   await wsClient.whenConnected();
 
-  // Only a change goes on past the activity rows: a security event reaches no listener of the API.
+  // Security events are persisted to activities only and not forwarded to the API.
   const prepared: PreparedChange[] = [];
   const securityEvents: ActivityModel[] = [];
   for (const entry of transactions.flat()) {
@@ -123,7 +123,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
   const first = prepared[0]?.activity ?? securityEvents[0];
   const signalCounters = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () => recordFlush(prepared, securityEvents));
 
-  // A row that is no product goes to the API alone and in commit order: its listeners act on that one row.
+  // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {
     if (productTypeOf(change)) continue;
     const { rowData, movedFrom } = change.result;
@@ -134,7 +134,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
     );
   }
 
-  // Product rows go per type and action, one message per audience.
+  // Batch product rows by type and action, one message per audience.
   const products = prepared.flatMap((item) => {
     const productType = productTypeOf(item.change);
     return productType ? [{ ...item, productType }] : [];
@@ -145,7 +145,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
     const { action } = activity;
 
     await withSpan(cdcSpanNames.sendMessage, cdcAttributes({ lsn: changes[0].lsn, tag: action, table: activity.tableName }), async (traceContext) => {
-      // Read after recording: a row's seq is the one this flush gave it, or the one it already held when the change is delivered again.
+      // Read `seq` after persistence (assigned now or read back on redelivery).
       const rows = group.map((item) => ({
         activity: item.activity,
         rowData: item.change.result.rowData,
@@ -153,7 +153,7 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
         movedFrom: item.change.result.movedFrom,
       }));
       sendProductMessagesToApi(productType, rows, traceContext);
-      // Written outside the flush's transaction, and a failed statement fails the flush.
+      // Runs outside the flush transaction; failures abort the flush.
       if (action === 'delete') await stripEmbeddingReferences(productType, changes);
     });
 

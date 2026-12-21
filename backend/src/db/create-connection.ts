@@ -52,11 +52,11 @@ interface CreatePgConnectionOpts {
   debug?: boolean;
   /** Absent = the server defaults (no limit), and no deadline in the client. */
   sessionTimeouts?: SessionTimeouts;
-  /** Names the pool in the warning logged when an idle connection fails. */
+  /** Identifies the pool in idle-connection failure warnings. */
   name?: string;
 }
 
-/** A connection quiet this long gets TCP keepalive probes, so a dead peer or a middlebox idle timeout ends it. */
+/** Idle duration (ms) before TCP keepalive probes detect dead peers or middlebox timeouts. */
 const keepAliveIdleMs = 30_000;
 
 /** How long past the server's statement timeout the client waits for its error: a frozen server never sends one. */
@@ -82,7 +82,7 @@ export const createPgConnection = (url: string, { max, sslCa, debug = false, ses
     connection: {
       ...verifiedPostgresConnection(url, sslCa),
       Client: DriverClient,
-      // Spread: drizzle's option type names no key of `DriverClient`'s own.
+      // Spread because drizzle's option type omits DriverClient's custom keys.
       ...({ clientDeadlineMs: sessionTimeouts && sessionTimeouts.statementMs + clientDeadlineMarginMs } satisfies DriverClientConfig),
       connectionTimeoutMillis: connectTimeoutMs,
       max,
@@ -90,9 +90,9 @@ export const createPgConnection = (url: string, { max, sslCa, debug = false, ses
       keepAlive: true,
       keepAliveInitialDelayMillis: keepAliveIdleMs,
       // A zone-less value, such as one a migration casts to `timestamptz`, reads as UTC wherever the server runs.
-      // Names resolve in `public`, then in the session's temporary tables, and never in a schema named after the login.
+      // Search path resolves `public` then temp tables, never a login-named schema.
       options: '-c TimeZone=UTC -c search_path=public,pg_temp',
-      // Sent as startup parameters, so the server enforces them even after the client is gone.
+      // Sent as startup parameters to remain enforced if the client disconnects.
       ...(sessionTimeouts ? { lock_timeout: sessionTimeouts.lockMs, statement_timeout: sessionTimeouts.statementMs } : {}),
       ...(sessionTimeouts?.idleInTransactionMs ? { idle_in_transaction_session_timeout: sessionTimeouts.idleInTransactionMs } : {}),
     },
@@ -176,8 +176,8 @@ async function runTransaction<T>(db: DB, pool: Pool, span: Span | undefined, ope
 }
 
 /**
- * Checks which login a pool signs in as: the release verified what that login may do, and RLS binds no other.
- * @throws When the database does not answer, or the pool signs in as another login than `login`.
+ * Verifies the pool's database login matches `login` (which RLS policies bind to).
+ * @throws When the database does not respond or signs in as a different login.
  */
 export async function validateLogin(db: DB, login: LocalDatabaseRole): Promise<void> {
   const { rows } = await db.execute<{ login: string }>(sql`SELECT current_user AS login`);

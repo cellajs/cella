@@ -9,9 +9,8 @@ import { startMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-chall
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 
 /**
- * Ends every browser-navigated sign-in of a first-factor method: in an MFA challenge, or in a session when MFA is off
- * or `extras` holds a second factor already proven.
- * @throws AppError 403 `system_access_forbidden` before any challenge, for a system admin outside the IP allow-list.
+ * Completes a browser-navigated first-factor sign-in by starting an MFA challenge or creating a session.
+ * @throws AppError 403 `system_access_forbidden` before any MFA challenge for a system admin outside the IP allow-list.
  */
 export const finishSignIn = async (
   ctx: RequestContext,

@@ -13,10 +13,10 @@ type QuotaEntityType = Exclude<EntityType, 'organization'>;
 
 type QuotaKey = QuotaEntityType | (typeof otherQuotaKeys)[number];
 
-/** Every key a tenant quota can name. An organization takes none: its tenant holds one. */
+/** All valid tenant quota keys; organizations have no quota because each tenant holds one. */
 export const quotaKeys: QuotaKey[] = [...appConfig.entityTypes.filter((type) => type !== 'organization'), ...otherQuotaKeys];
 
-/** The restrictions a tenant reads for any field its stored patch leaves out. */
+/** Default restrictions applied to any field omitted from a tenant's stored patch. */
 export const defaultRestrictions = (): Restrictions => {
   // A missing quota fails the typecheck here: the config's own type cannot see the app's entity types.
   const quotas: Record<QuotaKey, RestrictionCap> = appConfig.defaultRestrictions.quotas;
@@ -28,21 +28,20 @@ const withinCap = (cap: RestrictionCap, used: number): boolean => cap === 'unlim
 
 /** What a new tenant of `kind` stores: the kind's patch, which every read lays over the defaults. */
 export const kindRestrictionsPatch = (kind: TenantKind): MergePatch<Restrictions> => {
-  // The config literal types each kind by its own keys; the shared type names the optional patch.
+  // Widen the literal config entry to the shared optional patch type.
   const kindConfig: TenantKindConfig = appConfig.tenantKinds[kind];
   return kindConfig.restrictions ?? {};
 };
 
-/** The kinds whose tenants an admin list shows when the request names none. */
+/** Tenant kinds included in admin listings when no kind filter is specified. */
 export const listedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].listed);
 
 /** The kinds whose tenants the public counts include. */
 export const countedTenantKinds = (): TenantKind[] => tenantKindValues.filter((kind) => appConfig.tenantKinds[kind].counted);
 
 /**
- * Refuses a write past the tenant's quota on `key`.
- * @throws AppError 403 `restrict_by_app` with the key in `meta.resource` and the cap in `meta.quota`; an entity key
- * also sets `entityType`.
+ * Rejects a write exceeding the tenant's quota for `key`.
+ * @throws AppError 403 `restrict_by_app` with `meta.resource`, `meta.quota`, and `entityType` for entity keys.
  */
 export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: number, adding = 1): void => {
   const quota = ctx.var.tenant.restrictions.quotas[key];
@@ -52,8 +51,8 @@ export const requireTenantQuota = (ctx: ActorContext, key: QuotaKey, existing: n
 };
 
 /**
- * Refuses an invitation in a tenant whose kind invites no one: a demo emails no third party.
- * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
+ * Rejects invitations in tenant kinds that disallow inviting external users (e.g., demo).
+ * @throws AppError 403 `restrict_by_tenant_kind` with `meta.kind`.
  */
 export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
   if (appConfig.tenantKinds[kind].invitations) return;
@@ -61,9 +60,8 @@ export const requireTenantInvites = ({ kind }: { kind: TenantKind }): void => {
 };
 
 /**
- * Refuses a share in a tenant whose kind shares nothing: a demo hosts no public page.
- * A visitor read gets the same rule from `visitorTenantRead`.
- * @throws AppError 403 `restrict_by_tenant_kind` with the kind in `meta.kind`.
+ * Rejects share links in tenant kinds that disallow public pages; visitor reads enforce the same rule in `visitorTenantRead`.
+ * @throws AppError 403 `restrict_by_tenant_kind` with `meta.kind`.
  */
 export const requireTenantShareLinks = ({ kind }: { kind: TenantKind }): void => {
   if (appConfig.tenantKinds[kind].shareLinks) return;

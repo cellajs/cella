@@ -17,7 +17,7 @@ import { holdConnection } from '~/modules/common/yjs/document-hold';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import { watchLocalUserDb, type YDocKey } from '~/query/local-user-db';
 
-/** The connection stays for a grace period after the last unmount, and while it holds unsaved edits. */
+/** Acquires a Yjs connection; stays alive through the unmount grace period and while unsaved edits remain. */
 export function useYjsConnection({
   enabled,
   offlineSeed,
@@ -27,7 +27,7 @@ export function useYjsConnection({
   organizationId,
 }: YjsDocRef & { enabled: boolean; offlineSeed?: YjsConnection['offlineSeed'] }) {
   const [conn, setConn] = useState<YjsConnection | null>(() => (enabled ? (connections.get(entityId) ?? null) : null));
-  // Read as the connection opens: a later description is one the document wrote itself.
+  // Snapshot on open so later local updates to the cached description do not re-seed.
   const readOfflineSeed = useEffectEvent(() => offlineSeed);
 
   useEffect(() => {
@@ -49,16 +49,16 @@ export function useYjsConnection({
     awareness: conn.parts.awareness,
     fragment: conn.parts.fragment,
     ...state,
-    /** Called on focus: a warm editor that was never focused stores nothing. */
+    /** Marks the document for IndexedDB storage on focus so unopened editors store nothing. */
     setStored: () => setStored(conn),
     holdDocument: (blockIds: string[]) => holdConnection(conn, blockIds),
   };
 }
 
-/** True while the entity's create is queued: the token route answers 404 for it, which reads as a deletion. */
+/** True while the entity's create mutation is queued (token 404 is not a deletion). */
 export const useCreatePending = (entityId: string) => useIsMutating(createOf(entityId)) > 0;
 
-/** Whether the device stores the document; false while unknown. */
+/** True when the document is stored locally; false while loading. */
 export function useIsStoredYDoc({ entityType, entityId }: YDocKey): boolean {
   const id = yDocKeyString({ entityType, entityId });
   const [storedId, setStoredId] = useState<string | null>(null);

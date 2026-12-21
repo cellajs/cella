@@ -10,7 +10,7 @@ import type { SecurityEventType } from '#/modules/activities/security-event-type
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
 /** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
 export type RateLimitIdentifier = 'ip' | 'email' | 'actorId' | 'tenantId';
-/** One limiter key part: an identifier, or a chain where the first available one wins; an unresolved chain answers 400. */
+/** Limiter key part: single identifier or fallback chain (first available wins; unresolved chain returns 400). */
 export type RateLimitKeyPart = RateLimitIdentifier | RateLimitIdentifier[];
 export type Identifiers = Record<RateLimitIdentifier, string | null>;
 
@@ -29,7 +29,7 @@ interface Bucket {
   limits: BucketLimits;
 }
 
-/** How a handler's answer settles a reserved attempt. */
+/** How a handler's response settles a reserved attempt. */
 export type Outcome = 'fail' | 'success' | 'other';
 
 /** A bucket attempts are reserved in before the work runs; `counts` is the outcome it keeps an attempt for. */
@@ -59,15 +59,15 @@ interface LimiterBaseOpts {
   functionName?: string;
   /** Short human-readable label for OpenAPI documentation */
   name?: string;
-  /** The error type a refusal answers with, so a client can say what to do meanwhile. Default: `too_many_requests`. */
+  /** Error key returned on rejection for actionable client messages. Default: `too_many_requests`. */
   refusalType?: ErrorKey;
-  /** True for a request the budget does not guard against: it passes, neither counted nor refused. */
+  /** Returns true for requests exempt from this budget (neither counted nor rejected). */
   exempt?: (ctx: RequestContext, identifiers: Identifiers) => boolean | Promise<boolean>;
   /** Description for OpenAPI documentation */
   description?: string;
 }
 
-/** Options of `limit`, which counts every request and refuses until its window ends, with no block. */
+/** Options for `limit` mode, counting every request and rejecting until window end with no block. */
 export interface BudgetOpts extends LimiterBaseOpts {
   limits?: Partial<Pick<BucketLimits, 'points' | 'duration'>>;
   getConsumePoints?: (ctx: RequestContext) => number | Promise<number>;
@@ -75,14 +75,14 @@ export interface BudgetOpts extends LimiterBaseOpts {
   getPointsBudget?: (ctx: RequestContext) => number | null;
   /** For a `limit` of at most an hour: a limiter key counts in process until 80% of its budget, in the database past that. */
   countsInProcess?: boolean;
-  /** Answers with the budget left in `RateLimit` headers; must stay off for a budget others also spend. */
+  /** Includes remaining budget in `RateLimit` response headers; keep off for shared budgets. */
   reportsRateLimit?: boolean;
 }
 
-/** The options of a mode that counts by the handler's answer: `success`, `fail` and `failseries`. */
+/** Options for response-based modes (`success`, `fail`, `failseries`). */
 interface OutcomeOpts extends LimiterBaseOpts {
   limits?: OutcomeLimits;
-  /** Recorded for each counted failure; a refused attempt records none, keeping a limiter key's rows within the budget. */
+  /** Recorded for each counted failure; rejected attempts record nothing to bound row volume. */
   failureEvent?: SecurityEventType;
 }
 

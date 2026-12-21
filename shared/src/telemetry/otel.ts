@@ -43,7 +43,7 @@ import { createRedactingSpanProcessor } from './tracing/redacting-span-processor
 
 const exportOffMsg = '[otel] telemetry export is off: set OTEL_EXPORTER_OTLP_ENDPOINT, or monitoring.otlpEndpoint and OTEL_EXPORTER_OTLP_HEADERS';
 
-// A connection refused on both of a host's addresses is an `AggregateError` with an empty message.
+// Multi-address connection failures produce an `AggregateError` with an empty message.
 const errorText = (err: unknown): string =>
   err instanceof AggregateError ? err.errors.map(errorText).join(', ') : err instanceof Error ? err.message : String(err);
 
@@ -148,7 +148,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   // Gzip keeps a full batch of 512 spans under a receiver's 1 MiB body limit; set before the exporters are made.
   // biome-ignore lint/style/noProcessEnv: the OTel exporters read this env var themselves; writing it is the only way to pass the setting through
   process.env.OTEL_EXPORTER_OTLP_COMPRESSION ??= 'gzip';
-  // `PeriodicExportingMetricReader` leaves `OTEL_METRIC_EXPORT_INTERVAL` to the Node SDK: read it here.
+  // `PeriodicExportingMetricReader` does not read `OTEL_METRIC_EXPORT_INTERVAL` directly.
   const intervalFromEnv = getNumberFromEnv('OTEL_METRIC_EXPORT_INTERVAL');
   // Else a minute, the finest step a monitor keeps a series in.
   const defaultIntervalMs = appConfig.mode === 'development' ? 5000 : 60_000;
@@ -185,7 +185,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
     resource,
     processors: logRecordExporter ? [new BatchLogRecordProcessor({ exporter: logRecordExporter, scheduledDelayMillis: 5000 })] : [],
   });
-  // Each export holds one counts record: a monitor that refuses it loses no other record.
+  // Each export holds one counts record: a collector rejecting it does not drop other records.
   const countsExporter =
     options.logRecordExporter ?? (exporterOptions && new OTLPLogExporter({ ...exporterOptions('logs'), timeoutMillis: countsExportTimeoutMs }));
   const countsProvider = countsExporter && new LoggerProvider({ resource, processors: [new SimpleLogRecordProcessor({ exporter: countsExporter })] });
@@ -215,7 +215,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
   const tracerProvider = new TracerProvider({
     resource,
     sampler: samplerFromEnv(),
-    // Redaction runs first, so every later processor and the exporter read the redacted span.
+    // Redaction runs first; downstream processors and the exporter see only redacted spans.
     spanProcessors: [
       createRedactingSpanProcessor(),
       ...spanProcessors,
@@ -304,7 +304,7 @@ export function createOtelSDK(options: OtelSDKOptions): OtelSDK {
       // 0 is ExportResultCode.SUCCESS, inlined like the severity.
       if (result.code !== 0) throw result.error ?? new Error('export rejected');
     } catch (err) {
-      // On a developer's machine a refused connection is a monitor that is not running.
+      // Locally, ECONNREFUSED means no OTLP collector is running.
       const notRunning = appConfig.isLocal && err instanceof Error && 'code' in err && err.code === 'ECONNREFUSED';
       if (notRunning) console.info(`[otel] ${serviceName}: nothing listens at the OTLP endpoint, telemetry is dropped`);
       else console.error(`[otel] ${serviceName}: Failed to export to ingest:`, errorText(err));

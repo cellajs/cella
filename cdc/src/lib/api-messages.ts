@@ -14,7 +14,7 @@ import { pickPermissionRowData } from './row-image';
 
 type ProductMessageInput = Extract<CdcMessageInput, { rows: unknown }>;
 
-/** An activity with the id its flush gave it. */
+/** Activity with the deterministic id assigned during flush. */
 interface RecordedActivity extends CdcActivity {
   id: string;
 }
@@ -26,18 +26,18 @@ function toSentActivity(activity: RecordedActivity): SentActivity {
   return wire;
 }
 
-/** Activity columns each product row carries, typed as CDC records them. */
+/** Activity columns carried per product row. */
 type RowActivityColumns = 'actorId' | 'changedFields' | 'stx';
 
-/** A product row of a message; `movedFrom` lets the stream tell who lost access after a move. */
+/** Product row payload; `movedFrom` lets the API drop subscribers who lost access after a move. */
 type CdcMessageRow = Omit<ProductMessageInput['rows'][number], RowActivityColumns> & Pick<CdcActivity, RowActivityColumns>;
 
-/** The message of a non-product row, sent whole. */
+/** Wire message for a single non-product row. */
 interface CdcRowMessage extends Omit<Exclude<CdcMessageInput, { rows: unknown }>, 'activity'> {
   activity: SentActivity;
 }
 
-/** The message of one audience's product rows; the API derives the change frames from the rows. */
+/** Wire message for one audience's product rows; the API derives stream frames from them. */
 interface CdcProductMessage extends Omit<ProductMessageInput, 'activity' | 'rows'> {
   activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId' | 'tenantId'> & {
     entityType: ProductEntityType;
@@ -47,7 +47,7 @@ interface CdcProductMessage extends Omit<ProductMessageInput, 'activity' | 'rows
   rows: CdcMessageRow[];
 }
 
-/** What CDC sends the API for a change: the envelope `cdcMessageSchema` takes, the activity as CDC records it. */
+/** Outbound CDC-to-API change message matching `cdcMessageSchema`. */
 export type CdcOutboundMessage = CdcRowMessage | CdcProductMessage;
 
 function padLsn(lsn: string): string {
@@ -56,19 +56,19 @@ function padLsn(lsn: string): string {
 }
 
 /**
- * Activity id of a change, equal on every delivery: a change delivered again records nothing new.
- * @returns Zero-padded commit LSN and index: unique, and in commit order under string comparison.
+ * Deterministic activity id for idempotent redelivery.
+ * @returns Zero-padded commit LSN and index, sortable in commit order.
  */
 export function generateActivityId({ commitLsn, index }: Pick<PendingChange, 'commitLsn' | 'index'>): string {
   return `${padLsn(commitLsn)}-${String(index).padStart(8, '0')}`;
 }
 
-/** Activity id of a security event; `-m` tells it apart from a change whose commit starts where the message ends. */
+/** Deterministic activity id for a security event; `-m` prevents collision with row changes. */
 export function securityEventId(messageLsn: string): string {
   return `${padLsn(messageLsn)}-m`;
 }
 
-/** Sends a non-product row whole; a failed send throws to fail the flush, and the change is delivered again. */
+/** Sends a non-product row message; throws on failure to abort the flush and retry. */
 export function sendMessageToApi(
   activity: RecordedActivity,
   rowData: CdcRowData,
@@ -82,7 +82,7 @@ export function sendMessageToApi(
   wsClient.send(message);
 }
 
-/** One product row of a flush; `seq` is the sequence value the row holds. */
+/** Product row queued for API delivery; `seq` is the row's assigned sequence number. */
 export interface ProductRow {
   activity: RecordedActivity;
   rowData: CdcRowData;
@@ -92,7 +92,7 @@ export interface ProductRow {
 
 function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
   const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, tenantId, ...shared } = toSentActivity(rows[0].activity);
-  // Product tables hold both NOT NULL, and a row without its organization already failed the flush's count deltas.
+  // Product tables enforce NOT NULL on both; missing organizationId already fails delta planning.
   if (!organizationId || !tenantId) throw new Error(`A ${productType} activity without its tenant or organization`);
   return {
     activity: { ...shared, entityType: productType, organizationId, tenantId },
@@ -109,10 +109,7 @@ function buildProductMessage(productType: ProductEntityType, rows: ProductRow[],
   };
 }
 
-/**
- * Sends the product rows of one type in one message per audience, the rows under one path; a failed send throws.
- * Each row carries its sequence value: one order per organization leaves gaps within one audience.
- */
+/** Sends product rows grouped by audience path; throws on failure (each row carries its `seq` because org-wide ordering has per-audience gaps). */
 export function sendProductMessagesToApi(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): void {
   const audiences = Map.groupBy(
     rows,

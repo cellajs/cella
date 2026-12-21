@@ -6,10 +6,7 @@ import { interactionPolicy } from 'oidc-provider';
 import { appConfig } from 'shared';
 import { findSession } from '#/modules/auth/core';
 
-/**
- * The user of the active app session the request presents, or null without one.
- * @param res - The request's response, which this function never writes.
- */
+/** Returns the user id for the active app session on `req`, or null without one (`res` is never written). */
 async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Promise<string | null> {
   const headers = new Headers();
   for (const name of ['cookie', 'x-forwarded-for']) {
@@ -20,10 +17,7 @@ async function appSessionUserId(req: IncomingMessage, res: ServerResponse): Prom
   return (await findSession(ctx))?.user.id ?? null;
 }
 
-/**
- * Adds a login check: the provider's session counts only while the browser's app session belongs to the same user.
- * Without it, the next person on a shared computer gets a code for the previous person who consented.
- */
+/** Builds the interaction policy with a login check requiring the browser's app session to match the OIDC session user. */
 export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
   const policy = interactionPolicy.base();
   const login = policy.get('login');
@@ -32,7 +26,7 @@ export function appInteractionPolicy(): interactionPolicy.DefaultPolicy {
     new interactionPolicy.Check(
       'app_session',
       'the app session in this browser does not belong to the signed-in account',
-      // The error a `prompt=none` request gets.
+      // Error returned when `prompt=none` fails this check.
       'login_required',
       async (ctx) => {
         const accountId = ctx.oidc.session?.accountId;

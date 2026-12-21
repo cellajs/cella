@@ -7,8 +7,8 @@ import { findUserSessions } from '#/modules/auth/core/sessions/sessions-queries'
 import { requireStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
 
 /**
- * Revokes the user's own sessions; a step-up for other sessions keeps a copied cookie from ending each new sign-in.
- * @throws AppError 403 `step_up_required` when other ids are named and this session is not stepped up.
+ * Revokes the current user's sessions; revoking sessions other than the current one requires step-up.
+ * @throws AppError 403 `step_up_required` when other session ids are included without a valid step-up.
  */
 export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
   const { user, session } = ctx.var;
@@ -35,7 +35,7 @@ export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
   return { results, refusedIds: ids.filter((id) => !revokedIds.includes(id)), signedOut: own.length > 0 };
 }
 
-/** Ends every session of the user besides this one, which the route's guard stepped up. */
+/** Revokes all sessions of the current user except the current one; requires a stepped-up session. */
 export const endMyOtherSessions = async (ctx: UserContext) => {
   const sessions = await findUserSessions(ctx, { userId: ctx.var.user.id });
   const otherIds = sessions.flatMap(({ id }) => (id === ctx.var.session.id ? [] : [id]));

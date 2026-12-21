@@ -16,32 +16,25 @@ import { docWhere, findYjsDocument, findYjsDocumentSeedId, findYjsLog, logWhere 
 import { db, withRlsTx } from './db';
 import { logNotifier } from './log-notifier';
 
-/**
- * Runs `fn` as the system in the document's tenant, and every query also filters on its tenant id: with RLS bypassed,
- * the results stay the same. Both tables fail closed: a query in a transaction without a tenant returns zero rows and no error.
- */
+/** Runs `fn` in a tenant-scoped RLS transaction; queries also filter by tenant id as defense in depth. */
 function asSystem<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return withRlsTx(tenantId, fn);
 }
 
-/** The row and its log, oldest first, in one read a compaction cannot split; null when never seeded or retired. */
+/** Atomically reads the document base and log rows (oldest first), or null if absent. */
 export async function findDocument(doc: YjsDocKey): Promise<YjsDocumentRead | null> {
   return asSystem(doc.tenantId, (tx) => findYjsDocument({ var: { db: tx } }, { doc }));
 }
 
-/**
- * Seeds the document from its entity row; concurrent seeds on any relay or the API converge on the first.
- * Null, with nothing inserted, when the entity has no existing row: a deleted entity's document must not come back.
- */
+/** Idempotently seeds the document from its entity row; returns null without inserting if the entity is deleted. */
 export async function seedDocument(doc: YjsDocRef, toSeed: (description: string | null) => YjsSeed): Promise<YjsDocumentRead | null> {
   return asSystem(doc.tenantId, (tx) => seedYjsDocument({ var: { db: tx } }, { doc, toSeed }));
 }
 
 /**
- * Logs an update under `seedId` only while that document row exists, and notifies the relays after the commit.
- * The insert commits before this resolves, ahead of any broadcast; concurrent appends never overwrite each other.
- * `onLogged` gets the row id before the commit: the session counts the row as relayed before its notice arrives.
- * @param maxHeldBytes - The session's count: the append reads the document's size only once this reaches the cap.
+ * Appends an update under `seedId` and queues a log notice after commit.
+ * @param maxHeldBytes Session byte estimate; exact DB size is checked only once this reaches the cap.
+ * @param onLogged Invoked with the inserted row id before commit to suppress self-echo on notice arrival.
  */
 export async function appendUpdate(
   doc: YjsDocRef,
@@ -60,7 +53,7 @@ export async function appendUpdate(
   return result;
 }
 
-/** The log of `seedId`, oldest first, under a key-share lock against retirement; null once retired or reseeded. */
+/** Reads log rows for `seedId` (oldest first) under a key-share lock, or null if deleted or reseeded. */
 export async function findLog(doc: YjsDocKey, seedId: string): Promise<LogRow[] | null> {
   return asSystem(doc.tenantId, async (tx) => {
     const document = await findYjsDocumentSeedId({ var: { db: tx } }, { doc });
@@ -68,17 +61,13 @@ export async function findLog(doc: YjsDocKey, seedId: string): Promise<LogRow[] 
   });
 }
 
-/** The log rows of `logIds`, bound as one array: a statement takes at most 65,535 parameters, and a long log has more rows. */
+/** Matches `logIds` via a single array parameter to avoid Postgres's 65,535-parameter limit. */
 const logIdsWhere = (logIds: number[]) => sql`${yjsUpdatesTable.id} = any(${sql.param(logIds)}::bigint[])`;
 
-/** How a fold ended: written, the document retired or reseeded since the read, or another compaction took its rows. */
+/** Outcome of folding log rows into the base state; `overlap` means another compaction deleted some rows first. */
 export type FoldResult = 'ok' | 'retired' | 'reseeded' | 'overlap';
 
-/**
- * Writes the merge as the base of `seedId`, then deletes the merged log rows; a second fold waits on the row lock.
- * The document row is locked before the log rows, in the order a retirement locks them.
- * `overlap` rolls back: another fold took some of those rows, and its base may hold rows this merge lacks.
- */
+/** Updates the base state for `seedId` and deletes `logIds` atomically; rolls back with `overlap` if any row was already folded. */
 export async function foldLog(doc: YjsDocKey, merged: Uint8Array, logIds: number[], seedId: string): Promise<FoldResult> {
   const state = collectGarbage(merged);
   try {
@@ -104,7 +93,7 @@ export async function foldLog(doc: YjsDocKey, merged: Uint8Array, logIds: number
   }
 }
 
-/** Deletes log rows no merge accepts, so they never block the document again. */
+/** Permanently deletes unmergeable log rows. */
 export async function discardLogRows(doc: YjsDocKey, logIds: number[]): Promise<void> {
   if (logIds.length === 0) return;
   await asSystem(doc.tenantId, async (tx) => {
@@ -112,18 +101,18 @@ export async function discardLogRows(doc: YjsDocKey, logIds: number[]): Promise<
   });
 }
 
-/** Retires the document of an entity found gone: base and log go, and every relay hears of the retirement. */
+/** Deletes a document's base and log rows and notifies all relays. */
 export async function retireDocument(doc: YjsDocKey): Promise<void> {
   await asSystem(doc.tenantId, (tx) => retireYjsDocuments({ var: { db: tx } }, { entityType: doc.entityType, entityIds: [doc.entityId] }));
 }
 
-/** Whether the document row exists (retirement deletes it), and the newest log row id. */
+/** Result of stamping a document active: whether the row exists and its latest log id. */
 export interface ActiveStamp {
   exists: boolean;
   lastLogId: number | null;
 }
 
-/** Stamps the document row active for the orphan sweep, and reads its newest log row. Creates no row. */
+/** Updates `updatedAt` for orphan-sweep detection and returns the newest log row id without creating a row. */
 export async function stampDocumentActive(doc: YjsDocKey): Promise<ActiveStamp> {
   return asSystem(doc.tenantId, async (tx) => {
     const stamped = await tx
@@ -140,7 +129,7 @@ export async function stampDocumentActive(doc: YjsDocKey): Promise<ActiveStamp> 
   });
 }
 
-/** Tenants swept concurrently; bounds the sweep's query fan-out on large installs. */
+/** Max tenants queried in parallel during an orphan sweep. */
 const sweepTenantConcurrency = 4;
 
 async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): Promise<YjsDocRef[]> {
@@ -161,7 +150,7 @@ async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): 
         and(
           eq(yjsDocumentsTable.tenantId, tenantId),
           lt(yjsDocumentsTable.updatedAt, cutoff),
-          // A log row younger than the cutoff means the session is open on another relay.
+          // Skip documents with recent log rows written by an active session on another relay.
           sql`EXISTS (
             SELECT 1 FROM ${yjsUpdatesTable}
             WHERE ${sameDocument}
@@ -175,9 +164,9 @@ async function findOrphanedLogsOfTenant(tenantId: string, olderThanMs: number): 
   );
 }
 
-/** Documents of every tenant with an uncompacted log, and no row stamp or log row younger than `olderThanMs`. */
+/** Returns documents across all tenants with uncompacted logs and no stamp or log row newer than `olderThanMs`. */
 export async function findOrphanedLogs(olderThanMs: number): Promise<YjsDocRef[]> {
-  // `tenants` sits outside RLS, so `yjs_role` lists it without the transaction's tenant.
+  // `tenants` has no RLS policy, allowing cross-tenant listing without a tenant transaction.
   const tenantIds = (await db.select({ id: tenantsTable.id }).from(tenantsTable)).map((row) => row.id);
   const orphaned: YjsDocRef[] = [];
   for (const batch of chunks(tenantIds, sweepTenantConcurrency)) {

@@ -8,16 +8,10 @@ import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { env } from '#/env';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';
 
-/**
- * Whether each answer is checked against route authoring rules; load-time checks run in every mode.
- * A test always checks. Development checks unless `SKIP_AUTHORING_CHECKS` is set, as a bench does for its stack.
- */
+/** Enables runtime response authoring checks (always on in test, on in dev unless `SKIP_AUTHORING_CHECKS` is set); load-time checks always run. */
 export const checksAuthoringRules = appConfig.mode === 'test' || (appConfig.mode === 'development' && !env.SKIP_AUTHORING_CHECKS);
 
-/**
- * Refuses at boot a body that names the id column of a channel above its type: only a `~move` custom method writes
- * it, after the create check in the destination.
- */
+/** Rejects at boot any body specifying an ancestor channel id column; only `~move` writes those after destination checks. */
 export const requireNoAncestorColumns = (entityType: string, body: string, fields: string[]) => {
   const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
   const named = fields.filter((field) => ancestorColumns.includes(field));
@@ -107,8 +101,8 @@ export const recordDocumentedErrors = (operationId: string, statuses: number[]) 
 };
 
 /**
- * A message naming the fix for an error status a `createXRoute` route answers without documenting it.
- * @returns Undefined for a documented status, and for the 5xx and `write_conflict` no route declares.
+ * Returns a fix hint for an undocumented error status returned by a `createXRoute` route.
+ * @returns Undefined when documented, or for undeclared 5xx and `write_conflict` statuses.
  */
 export const undocumentedErrorStatus = (operationId: string | undefined, status: number, type: ErrorKey): string | undefined => {
   if (!operationId || status >= 500 || type === 'write_conflict') return undefined;
@@ -117,7 +111,7 @@ export const undocumentedErrorStatus = (operationId: string | undefined, status:
   return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that refuses with it declare it in errors.`;
 };
 
-/** Per `operationId`, the schema of each 2xx JSON answer its route declares. */
+/** Per `operationId`, declared schemas for 2xx JSON responses. */
 const responseSchemas = new Map<string, Map<number, z.core.$ZodType>>();
 
 type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
@@ -132,7 +126,7 @@ export const recordResponseSchemas = (operationId: string, responses: ResponseDo
   responseSchemas.set(operationId, schemas);
 };
 
-/** The members of `value` that `schema` does not name, as paths from `at`. */
+/** Paths from `at` for members of `value` not declared in `schema`. */
 const undeclaredMembers = (schema: z.core.$ZodType, value: unknown, at: string): string[] => {
   if (schema instanceof z.ZodObject) {
     if (!isRecord(value)) return [];
@@ -161,8 +155,8 @@ const undeclaredMembers = (schema: z.core.$ZodType, value: unknown, at: string):
 };
 
 /**
- * A message naming the members a 2xx JSON answer sends beyond its schema, e.g. a secret column from a whole-row select.
- * @returns Undefined when every member is declared or the status has no JSON schema.
+ * Returns an error message listing members in a 2xx JSON response missing from its schema (e.g. leaked secret columns).
+ * @returns Undefined when all members are declared or the status has no JSON schema.
  */
 export const undeclaredResponseMembers = (operationId: string, status: number, body: unknown): string | undefined => {
   const schema = responseSchemas.get(operationId)?.get(status);
@@ -194,7 +188,7 @@ const declaredFields = (node: SchemaNode | undefined, schemas: Record<string, Sc
   return fields;
 };
 
-/** A mock field the schema leaves out is likely a column the answer sends too: mocks are built from the row. */
+/** Flags mock fields omitted from the schema, as mocks derive from table rows. */
 const undeclaredExampleFields = (schema: SchemaNode, schemas: Record<string, SchemaNode>): string[] => {
   const { example } = schema;
   if (example === null || typeof example !== 'object' || Array.isArray(example)) return [];

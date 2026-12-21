@@ -15,10 +15,7 @@ import type { RoleBinding } from '#/modules/service-accounts/service-accounts-sc
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';
 
-/**
- * A user acting through a session (`scopes: null`, unmasked) or a delegated token (the token's scopes).
- * `authMethod` and `connectionId` name the sign-in behind the session or token; null when a token predates the claim.
- */
+/** User acting through a session (`scopes: null`, unmasked) or a delegated token; `authMethod` and `connectionId` are null when a token predates the claim. */
 export interface UserActor {
   kind: 'user';
   id: UserId;
@@ -84,7 +81,7 @@ export interface GuardVariables {
     membership: MembershipBase | null;
   };
   organizationId: string;
-  /** The organization's archived channel ids (`orgGuard`), which refuse a write in them (`requireUnarchived`). */
+  /** Archived channel ids in the organization (`orgGuard`), rejected on writes by `requireUnarchived`. */
   archivedChannelIds: ReadonlySet<string>;
   /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
   memberships: (MembershipBase & { createdAt: string; createdBy: string | null })[];
@@ -108,10 +105,7 @@ export type GuardContext = keyof GuardContextVariables;
 /** The env behind a guard that provides or requires `C`: those variables are present. */
 export type GuardEnv<C extends GuardContext> = Env & { Variables: Pick<GuardVariables, GuardContextVariables[C]> };
 
-/**
- * Any route's Hono context, for a helper that reads the request or answers, whatever guards ran.
- * Joined with an operation context (`RequestContext & UserContext`) it reads that context's variables.
- */
+/** Hono context for helpers that read the request or respond regardless of guards; join with an operation context to read its variables. */
 // biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other, which untyped variables admit
 export type RequestContext = Context<{ Bindings: HttpBindings; Variables: any }> & { var: Env['Variables'] };
 
@@ -120,7 +114,7 @@ export interface Env {
   Variables: Partial<GuardVariables> & {
     /** Step-up methods that would unlock the session's system role; unset when the role counts or is absent. */
     systemRoleStepUpMethods?: StepUpMethod[];
-    /** What proved the actor; an access token's `id` is the OAuth grant, API key or LTI registration it names. */
+    /** Actor proof; an access token's `id` identifies its OAuth grant, API key, or LTI registration. */
     proof?: { type: ProofType; id: string };
     /** This browser's step-up cookie (`userGuard` only); the session's step-up stamp counts only with it. */
     stepUpCookie?: string;
@@ -131,9 +125,9 @@ export interface Env {
     requestId: string;
     /** Set by every route's first guard, which `createXRoute` requires; unset in a listener or the error handler before a guard. */
     db: DbOrTx;
-    /** Status of the error `appErrorHandler` answered, also when it answered with a redirect. */
+    /** HTTP status returned by `appErrorHandler`, including redirects. */
     errorStatus?: number;
-    /** Where a refusal of this request redirects to. */
+    /** Redirect target when this request is rejected. */
     errorPagePath?: string;
     /** The `operationId` of the matched route, set before its first guard. */
     operationId?: string;

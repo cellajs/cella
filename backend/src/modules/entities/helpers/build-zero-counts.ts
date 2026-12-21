@@ -5,8 +5,8 @@ import { memberCountPrefix, memberTotalKey } from '#/modules/entities/counter-ke
 import { toChannelCounts } from '#/modules/entities/helpers/channel-counts';
 
 /**
- * The counts of a channel its creator just made, in the shape of `channelIncludedSchema`.
- * @param creatorRole - The role the creator's membership was inserted with: the one member the counts hold.
+ * Returns initial channel counts for a newly created channel with its creator counted.
+ * @param creatorRole - Role assigned to the creator's membership.
  */
 export const buildZeroCounts = (entityType: ChannelEntityType, creatorRole: EntityRole) =>
   toChannelCounts(entityType, { [`${memberCountPrefix}${creatorRole}`]: 1, [memberTotalKey]: 1 });

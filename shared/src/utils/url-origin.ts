@@ -3,9 +3,8 @@
 const isWebUrl = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
 
 /**
- * Whether `url` has the scheme, host and port of one of `origins` and no userinfo; unparseable `origins` are skipped.
- * Only `https:` and `http:` pass, `http:` only for an allowed origin that is itself `http:` (a local dev server).
- * Compares parsed origins, never string prefixes: `<origin>@evil.example` and `<origin>.evil.example` never pass.
+ * Whether `url` matches the parsed `http:`/`https:` origin of any valid entry in `origins` without userinfo.
+ * Compares parsed origins (never prefixes) to reject `<origin>@evil.example` and `<origin>.evil.example`.
  */
 export const isOriginIn = (url: string, origins: readonly string[]): boolean => {
   const parsed = URL.parse(url);

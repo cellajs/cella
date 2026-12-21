@@ -48,7 +48,7 @@ export const ltiContextsTable = snakeCase.table(
     title: varchar({ length: maxLength.field }),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
-    /** The context's NRPS member list URL, from the last launch that named a trusted URL; null before. */
+    /** The context's NRPS member list URL from the last launch with a trusted URL; null before. */
     membershipsUrl: varchar({ length: maxLength.url }),
     /** When the last member import ran; null before the first. */
     importRanAt: isoTimestamp(),

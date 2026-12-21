@@ -6,10 +6,7 @@ import { dbSpanNames } from 'shared/telemetry/tracing';
 import { tenantPartOf } from 'shared/tenant-part';
 import { connectTimeoutMs, type DB } from '#/db/create-connection';
 
-/**
- * Thrown when a tenant transaction waited past the connect deadline while its tenant held its part of the pool.
- * The API answers the 503 a full pool gives, to this tenant alone.
- */
+/** Thrown when a tenant transaction exceeds the connect deadline waiting for its pool share; returns 503 to that tenant only. */
 export class TenantConnectionsBusyError extends Error {
   constructor(tenantId: string) {
     super(`Tenant ${tenantId} held its part of the pool's database connections through a waiter's connect deadline`);

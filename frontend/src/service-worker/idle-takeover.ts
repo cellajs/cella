@@ -3,22 +3,22 @@
 import { appConfig } from 'shared';
 import { mayTakeOver, takeOverAndReload } from '~/service-worker/app-update';
 
-/** How long a browser tab counts as in use after its last input, and after it learned that a release waits. */
+// Idle threshold after the last user input or waiting-release detection.
 const idleBeforeTakeoverMs = 10 * 60 * 1000;
 const checkIntervalMs = 60 * 1000;
-/** Held in shared mode by every browser tab in use while a release waits, and exclusively by the tab that takes over. */
+// Shared lock held by active browser tabs while a release waits; acquired exclusively for takeover.
 const inUseLockName = `${appConfig.slug}-tab-in-use`;
 const inputEvents = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 
-/** How many `blockIdleTakeover` calls are still blocking. */
+// Active `blockIdleTakeover` holds.
 let unsavedWork = 0;
-/** Epoch ms of this browser tab's last input, or of the moment it started watching. */
+// Epoch ms of this browser tab's last input or watch start.
 let lastInputAt = 0;
-/** This browser tab's shared hold of the lock; `freed` settles once the hold has ended. */
+// Shared lock handle; `freed` settles once released.
 let inUseLock: { release: () => void; freed: Promise<void> } | null = null;
 let watching = false;
 
-/** Blocks the idle takeover in every browser tab until the returned function runs, for work a reload would lose. */
+/** Blocks idle takeover across browser tabs until the returned release callback runs. */
 export function blockIdleTakeover(): () => void {
   unsavedWork += 1;
   return () => {
@@ -45,22 +45,22 @@ async function freeInUseLock(): Promise<void> {
   await held?.freed;
 }
 
-/** Set by a takeover in any browser tab: no worker waits any more, and a plain reload moves this page to the release. */
+// True after another browser tab triggered takeover; a plain reload moves this tab to the new release.
 let takenOver = false;
 
-/** The exclusive lock is granted only while no browser tab holds it shared, i.e. while no tab is in use. */
+// Exclusive lock succeeds only when no browser tab holds the shared in-use lock.
 async function moveAlone(): Promise<void> {
   await freeInUseLock();
   await navigator.locks.request(inUseLockName, { ifAvailable: true }, async (lock) => {
-    // Input may have come while the lock was asked for.
+    // Re-check after lock acquisition in case input arrived while waiting.
     if (!lock || isInUse()) return;
     if (await takeOverAndReload()) return;
-    // Under the lock too: a reloaded page takes over a still newer release as it boots.
+    // Reload inside the lock so a booted tab can take over any newer waiting release.
     if (takenOver && (await mayTakeOver()) && !isInUse()) window.location.reload();
   });
 }
 
-/** Call once a release waits. */
+/** Starts watching user activity for idle service worker takeover once a release is waiting. */
 export function watchForIdleTakeover(): void {
   if (watching) return;
   watching = true;

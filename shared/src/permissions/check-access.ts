@@ -20,9 +20,7 @@ import type { Access, Binding, PermissionRules, RowToCheck } from './engine/type
 /** The app's rules: every check below passes them to the engine, and a test passes rules of its own. */
 export const appRules: PermissionRules = { hierarchy, policyMatrix, visitorViews, accessScopes };
 
-/**
- * `scopes` of an API key or access token narrow what its actor's grants allow, never widen it; null (a session) passes.
- */
+/** Narrowing check for API key or access token `scopes`; null (a session) passes. */
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   scopesAllow(appRules, access, entityType, action);
 
@@ -40,14 +38,11 @@ export const checkAccess = <T extends Binding>(access: Access<T>, action: Entity
   return { allowed: can[action], membership };
 };
 
-/**
- * What the access reads of a product type or `user` in one organization, as grants a list turns into SQL.
- * None when its access scopes leave out `<type>:read`.
- */
+/** Grants for a product type or `user` in one organization; empty when access scopes omit `<type>:read`. */
 export const readGrants = (access: Access<OrganizationBinding>, entityType: EntityType, organizationId: string): Grant[] =>
   readGrantsOf(appRules, access, entityType, organizationId);
 
-/** What the access reads of `channelType` channels; none when its access scopes leave out `<type>:read`. */
+/** Grants for `channelType` channels; empty when access scopes omit `<type>:read`. */
 export const channelReadGrants = (access: Access, channelType: ChannelEntityType): ChannelReadGrants =>
   channelReadGrantsOf(appRules, access, channelType);
 

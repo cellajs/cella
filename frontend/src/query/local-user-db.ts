@@ -15,52 +15,50 @@ interface KvEntry {
   value: string;
 }
 
-/** A persisted React Query query, one entry each for incremental diffing. */
+/** Persisted React Query entry stored individually for incremental diffing. */
 export interface PersistedQueryEntry extends DehydratedQuery {
   /** `rq:<queryHash>`. */
   id: string;
-  /** Names the rows it holds; absent for a query of no product. */
+  /** Content hash of stored product rows; absent for non-product queries. */
   contentHash?: string;
 }
 
-/** A React Query meta entry: the cache's version stamps, or one browser tab's paused mutations. */
+/** React Query metadata entry: cache version/sync checkpoint (`rq`) or a browser tab's paused mutations (`rq:mut:<tabId>`). */
 export interface PersistedMetaEntry {
-  /** `rq` for the cache's entry, which holds no mutations, or `rq:mut:<browserTabId>` for a browser tab's entry. */
   key: string;
   timestamp: number;
-  /** The `appConfig.clientCacheVersion` of the release that wrote the cache; a string predates numbered versions. */
+  /** `appConfig.clientCacheVersion` of the writer; legacy string values predate numeric versioning. */
   clientCacheVersion?: number | string;
   mutations?: DehydratedState['mutations'];
-  /** What the cached queries are complete to, as the last browser tab that wrote the cache held it. */
+  /** Sync checkpoint matching the last written cache snapshot. */
   sync?: SyncCheckpoint;
-  /** By query hash, the rows of each query `sync` speaks for: another browser tab may have stored other rows since. */
+  /** Content hashes by query hash that `sync` tracks, detecting out-of-band updates from other browser tabs. */
   contentHashes?: Record<string, string>;
 }
 
 export type YDocKey = Pick<YjsDocKey, 'entityType' | 'entityId'>;
 
-/** Document metadata, kept apart from its state: eviction, the byte budget and the sign-out list touch no state. */
+/** Document metadata stored separately from binary state for fast eviction and sign-out scans. */
 export interface YDocEntry extends YjsDocRef {
-  /** The seed id the relay announced; a different seed id means the server reseeded the document. */
+  /** Seed id announced by the relay; a mismatch indicates a server reseed. */
   seedId: string;
-  /** The offline seed's base: a server document of another seed id takes the seeded edits as blocks. */
+  /** Offline seed base description for rebasing edits after a reseed. */
   seed?: { description: string | null };
-  /** 1 while a `local` entry is left: the document is unsaved, as the code calls it; the stored name stays. */
+  /** 1 while any `local` update row remains (kept as `unsynced` in storage). */
   unsynced: 0 | 1;
-  /** Base plus update entries, for the byte budget. */
+  /** Total stored bytes (base + updates) for eviction budgeting. */
   bytes: number;
-  /** The update entries' share of `bytes`; past a threshold, a trim folds them into the base. */
+  /** Update log bytes; triggers compaction into `yDocStates` above threshold. */
   updateBytes: number;
   updatedAt: number;
   lastOpenedAt: number;
 }
 
-/** A stored document's base: every update the last trim folded. */
 interface YDocStateEntry extends YDocKey {
   state: Uint8Array;
 }
 
-/** An update appended after the base; a `local` entry holds an edit no server answer has proven saved yet. */
+/** Update row appended after the base snapshot; `local: 1` means not yet confirmed saved by the server. */
 export interface YDocUpdateEntry extends YDocKey {
   id: number;
   update: Uint8Array;
@@ -131,14 +129,14 @@ export class LocalUserDatabase extends Dexie {
   /** Collaborative documents opened for editing. */
   yDocs!: Dexie.Table<YDocEntry, [ProductEntityType, string]>;
   yDocStates!: Dexie.Table<YDocStateEntry, [ProductEntityType, string]>;
-  /** Append-only update log per stored document, one `add` per entry so browser tabs never overwrite each other's entries. */
+  /** Append-only update log per stored document so browser tabs never overwrite each other's rows. */
   yDocUpdates!: EntityTable<YDocUpdateEntry, 'id'>;
-  /** Parked edits, never evicted; the stored table name stays. */
+  /** Parked edits, never evicted (table name kept for storage compatibility). */
   unsaveableYDocs!: Dexie.Table<ParkedYDocEntry, number>;
 
   constructor(userId: string) {
     super(dbName(userId));
-    // An older database upgrades in place: Dexie drops undeclared tables and indexes and keeps every other entry.
+    // Upgrades drop undeclared tables/indexes while preserving remaining data.
     this.version(3)
       .stores({
         kv: 'key',
@@ -151,14 +149,14 @@ export class LocalUserDatabase extends Dexie {
         yDocUpdates: '++id, [entityType+entityId]',
         unsaveableYDocs: '++id, [entityType+entityId]',
       })
-      // No release selects an entry stored as skipped: deleted, it is queued again by the list write that brings its file.
+      // Remove legacy `skipped` rows so list writes can re-queue them.
       .upgrade((tx) =>
         tx
           .table('downloadQueue')
           .filter((entry) => entry.status === 'skipped')
           .delete(),
       );
-    // An entry of version 3 holds its seed id as `generation`.
+    // Rename v3 `generation` field to `seedId`.
     this.version(4).upgrade((tx) =>
       tx
         .table('yDocs')
@@ -169,8 +167,7 @@ export class LocalUserDatabase extends Dexie {
         }),
     );
 
-    // Another browser tab's hard sign-out deletes the database: unbinding it here keeps a late write from recreating it.
-    // An upgrade keeps Dexie's default, which closes for another browser tab's upgrade and reopens on the next query.
+    // Unbind on cross-tab database deletion (hard sign-out) to prevent late writes recreating it; keep Dexie default on version upgrades.
     this.on('versionchange', (event) => {
       if (event.newVersion !== null) return;
       this.close();

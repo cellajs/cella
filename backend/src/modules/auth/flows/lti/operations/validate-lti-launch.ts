@@ -63,7 +63,7 @@ type LaunchInput = Pick<LaunchFacts, 'connection' | 'state' | 'storageValue'> & 
 interface LaunchRule {
   rule: string;
   holds: (facts: LaunchFacts) => boolean | Promise<boolean>;
-  /** The refusal when the rule fails; 401 `lti_launch_invalid` naming the rule by default. */
+  /** Error returned when the rule fails; defaults to 401 `lti_launch_invalid` with `meta.rule`. */
   refusal?: { status: 403; type: ErrorKey };
 }
 
@@ -78,7 +78,7 @@ const rolesOf = (claims: JWTPayload) => {
 
 /** A signed launch's rules in the order of Security Framework 1.1 (section 5.1.3) and LTI Core 1.3 (section 5.3), after `kid`. */
 const launchRules: LaunchRule[] = [
-  // The certification guide refuses a header without `kid`, which jose verifies with a one-key set's only key.
+  // The certification guide rejects a header without `kid`, which jose otherwise verifies with a single-key set.
   { rule: 'kid', holds: ({ header }) => typeof header.kid === 'string' && header.kid.length > 0 },
   { rule: 'alg', holds: ({ header }) => header.alg === 'RS256' },
   { rule: 'issuer', holds: ({ claims, connection }) => claims.iss === connection.issuer },
@@ -96,9 +96,9 @@ const launchRules: LaunchRule[] = [
     rule: 'issued_at',
     holds: ({ claims, nowSeconds }) => typeof claims.iat === 'number' && Math.abs(nowSeconds - claims.iat) <= issuedAtWindowSeconds,
   },
-  // The launch page framed itself for the connection the state names: only that connection's launch finishes.
+  // The launch page framed itself for the connection in state: only that connection's launch finishes.
   { rule: 'state', holds: ({ state, connection }) => state.connection === connection.id },
-  // The nonce is the login's one-use token: spent here with the value the frame kept, so a replay finds nothing.
+  // The nonce is the login's one-use token, spent here with the stored value to prevent replay.
   {
     rule: 'nonce',
     holds: async ({ claims, connection, state, storageValue }) => {
@@ -129,7 +129,7 @@ const launchRules: LaunchRule[] = [
   { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), refusal: { status: 403, type: 'lti_launch_test_user' } },
 ];
 
-/** The claims a launch names its connection by, ahead of any check; undefined when its header or claims do not parse. */
+/** Unverified claims for looking up the launch's connection; undefined if the header or payload fails to parse. */
 const unverifiedClaims = (token: string) => {
   try {
     decodeProtectedHeader(token);
@@ -140,7 +140,7 @@ const unverifiedClaims = (token: string) => {
 };
 
 /**
- * The active LTI connection a launch names, read before any check: nothing of the token is trusted yet.
+ * Finds the active LTI connection identified by an unverified launch token before signature checks.
  * @throws AppError 401 `lti_launch_invalid` for a token that does not parse, 401 `lti_platform_unknown` when no
  *   connection matches.
  */
@@ -157,7 +157,7 @@ export const findLaunchConnection = async (token: string) => {
 /**
  * Checks a launch's signature, then its signed header and claims against every rule, and spends its nonce.
  * @returns The launch, beside the claims as the platform signed them.
- * @throws AppError 401 `lti_launch_invalid` naming the failed rule in `meta.rule`, 403 `lti_launch_anonymous` or
+ * @throws AppError 401 `lti_launch_invalid` with the failed rule in `meta.rule`, 403 `lti_launch_anonymous` or
  *   `lti_launch_test_user`, 401 `lti-nonce_not_found` or `lti-nonce_expired`, and what reading the platform's key set
  *   throws.
  */

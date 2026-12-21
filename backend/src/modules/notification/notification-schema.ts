@@ -10,7 +10,7 @@ import { channelMinimalBaseSchema, minimalBaseSchema, userMinimalBaseSchema } fr
 const actorExample = mockUserMinimalBase('notification-actor');
 const nullableActorSchema = z.union([
   userMinimalBaseSchema.extend({ givenName: z.string().nullable() }).openapi({
-    description: 'The user who caused a notification, with the given name its sentence prefers; null when the user never set one.',
+    description: 'User who triggered the notification, with an optional `givenName` for display formatting (null if unset).',
     example: { ...actorExample, givenName: actorExample.name.split(' ')[0] ?? null },
   }),
   z.null(),
@@ -34,7 +34,7 @@ export const notificationSchema = notificationRowSchema.extend({
 /** A page of the inbox holds at most 100 rows: each one names its actor, channel and subject. */
 export const notificationListQuerySchema = pageQuerySchema.extend({
   maxPageSize: maxPageSizeSchema(100),
-  unread: booleanTransformSchema.describe('Return only unread notifications'),
+  unread: booleanTransformSchema.describe('Return only unread notifications.'),
 });
 
 export const notificationListResponseSchema = listPageSchema(notificationSchema).extend({ unreadCount: z.int().min(0) });
@@ -43,7 +43,7 @@ export const notificationListResponseSchema = listPageSchema(notificationSchema)
 export const markReadBodySchema = z
   .object({
     ids: validIdSchema.array().max(200).optional(),
-    threadId: validIdSchema.optional().describe('Mark everything in one thread read'),
+    threadId: validIdSchema.optional().describe('Mark all notifications in this thread as read.'),
   })
   .refine((body) => body.ids === undefined || body.threadId === undefined, 'Send ids or threadId, not both');
 

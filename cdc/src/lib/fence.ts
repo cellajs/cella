@@ -3,7 +3,7 @@
 import { isPlainCountKey } from '#/modules/entities/counter-keys';
 import type { CounterDeltas } from '../types';
 
-/** A `pg_current_snapshot()`: transactions below `xmin` ended, from `xmax` on not started, in `xip` still running. */
+/** Parsed `pg_current_snapshot()`: xids below `xmin` committed, >= `xmax` not started, `xip` in progress. */
 export interface Snapshot {
   xmin: bigint;
   xmax: bigint;
@@ -12,7 +12,7 @@ export interface Snapshot {
 
 const xidRange = 1n << 32n;
 
-/** Parses the text form of `pg_current_snapshot()`: `xmin:xmax:xip,xip,...`. */
+/** Parses `pg_current_snapshot()` text (`xmin:xmax:xip,xip,...`). */
 export function parseSnapshot(text: string): Snapshot {
   const [xmin, xmax, xip = ''] = text.split(':');
   if (!xmin || !xmax) throw new Error(`Not a snapshot: '${text}'`);
@@ -20,8 +20,8 @@ export function parseSnapshot(text: string): Snapshot {
 }
 
 /**
- * Whether a committed transaction was visible in a 64-bit snapshot: its 32-bit `xid` takes the epoch nearest to `xmax`.
- * @param xid - The transaction id from its BEGIN message.
+ * Returns whether a committed transaction was visible in a 64-bit snapshot (resolving 32-bit `xid` wraparound).
+ * @param xid - Transaction id from the BEGIN message.
  */
 export function isVisibleIn(xid: number, snapshot: Snapshot): boolean {
   let full = (snapshot.xmax & ~(xidRange - 1n)) | BigInt(xid >>> 0);
@@ -33,7 +33,7 @@ export function isVisibleIn(xid: number, snapshot: Snapshot): boolean {
   return !snapshot.xip.has(full);
 }
 
-/** The plain counts of a set of deltas. */
+/** Filters deltas to non-zero plain entity count keys. */
 export function plainCounts(deltas: CounterDeltas): CounterDeltas {
   const counts: CounterDeltas = new Map();
   for (const [channelKey, values] of deltas) {
@@ -43,7 +43,7 @@ export function plainCounts(deltas: CounterDeltas): CounterDeltas {
   return counts;
 }
 
-/** Adds `source` into `target`, key by key. */
+/** Adds `source` deltas into `target` in place, scaled by `sign`. */
 export function addCounts(target: CounterDeltas, source: CounterDeltas, sign: 1 | -1 = 1): void {
   for (const [channelKey, values] of source) {
     const into = target.getOrInsertComputed(channelKey, () => ({}));
@@ -51,26 +51,26 @@ export function addCounts(target: CounterDeltas, source: CounterDeltas, sign: 1 
   }
 }
 
-/** Prefix of the fence message, which a recount writes right after its snapshot; its content is the fence's id. */
+/** Logical message prefix emitted right after a recount snapshot; payload is the fence id. */
 export const fenceMessagePrefix = 'sync-fence';
 
 interface OpenFence {
   mode: 'verify' | 'rebuild';
   snapshot: Snapshot;
-  /** Content of the logical message written right after the snapshot. */
+  /** Payload of the logical message written right after the snapshot. */
   id: string;
-  /** Plain counts of the transactions the count already saw, recorded since the snapshot. */
+  /** Plain counts of already-counted transactions committed since the snapshot. */
   counted: CounterDeltas;
-  /** True once the stream has passed the snapshot; false when the fence ended before that. */
+  /** Resolves true once the stream passes the snapshot, or false if closed early. */
   passed: Promise<boolean>;
   settle: (passed: boolean) => void;
 }
 
 let current: OpenFence | null = null;
 
-/** Fence around a table count: until its message arrives, the stream may deliver transactions the count already saw. */
+/** Tracks an in-flight table recount to prevent double-counting transactions already seen by its snapshot. */
 export const fence = {
-  /** Opens a fence at a snapshot; a fence still open settles as not passed. */
+  /** Opens a fence at `snapshotText`; settles any active fence as false. */
   open(mode: OpenFence['mode'], snapshotText: string, id: string): void {
     current?.settle(false);
     let settle: OpenFence['settle'] = () => {};
@@ -84,32 +84,32 @@ export const fence = {
     return current?.mode ?? null;
   },
 
-  /** The open fence's id, which tells it from a later fence; null when none is open. */
+  /** Active fence id, or null when closed. */
   get id(): string | null {
     return current?.id ?? null;
   },
 
-  /** Whether the open fence's count already saw this transaction. */
+  /** Returns true if the active fence's snapshot already saw `xid`. */
   sawTransaction(xid: number): boolean {
     return current !== null && isVisibleIn(xid, current.snapshot);
   },
 
-  /** Records plain counts of already counted transactions that a flush has just committed. */
+  /** Accumulates plain counts for already-counted transactions just committed by a flush. */
   addCounted(deltas: CounterDeltas): void {
     if (current) addCounts(current.counted, deltas);
   },
 
-  /** Called when a fence message arrives and everything before it is recorded. */
+  /** Signals that a fence logical message arrived and all prior changes are recorded. */
   messageArrived(id: string): void {
     if (current?.id === id) current.settle(true);
   },
 
-  /** Resolves when the open fence ends: true if the stream passed its snapshot, false if it closed or was replaced. */
+  /** Resolves true when the stream passes the snapshot, or false if closed or replaced. */
   whenPassed(): Promise<boolean> {
     return current?.passed ?? Promise.resolve(false);
   },
 
-  /** Closes the fence. @returns The plain counts of the already counted transactions recorded while it was open. */
+  /** Closes the active fence and returns plain counts accumulated while open. */
   close(): CounterDeltas {
     const counted = current?.counted ?? new Map();
     current?.settle(false);

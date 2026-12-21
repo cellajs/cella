@@ -6,13 +6,13 @@ import { AppError } from '#/core/error';
 import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries';
 import type { RefusalState } from '#/utils/batch-refusals';
 
-/** Whether `slug` is free: a channel slug is unique inside its tenant, a user slug across tenants. */
+/** Returns true if `slug` is unused within the lookup scope (per-tenant for channels, global for users). */
 export async function slugIsFree(ctx: DbContext, slug: string, lookup: SlugLookup) {
   return !(await slugTaken(ctx, { ...lookup, slug }));
 }
 
 /**
- * Keeps a create's items whose slug is free in the request's tenant and refuses the rest as `slug_exists`.
+ * Splits create items into those with a free slug in the tenant and rejects taken slugs as `slug_exists`.
  * @public
  */
 export async function keepItemsWithFreeSlug<T extends { id: string; slug: string }>(ctx: TenantDbContext, entityType: ChannelEntityType, items: T[]) {
@@ -24,14 +24,14 @@ export async function keepItemsWithFreeSlug<T extends { id: string; slug: string
     }),
   );
   const refusedIds = items.filter((item) => taken.has(item.slug)).map(({ id }) => id);
-  // A reason never appears without ids: clients read the reason keys to pick their error.
+  // Omit empty reason keys because clients inspect them to select error messages.
   const refusalState: RefusalState = { refusedIds, refusalReasons: refusedIds.length ? { slug_exists: refusedIds } : {} };
   return { items: items.filter((item) => !taken.has(item.slug)), refusalState };
 }
 
 /**
- * Refuses an update that gives a channel a slug another row of its tenant holds; no query for an unchanged slug.
- * @throws AppError 409 `slug_exists`.
+ * Rejects a channel slug update if another row in the tenant uses `slug`; skips querying when unchanged.
+ * @throws AppError 409 (`slug_exists`).
  * @public
  */
 export async function requireSlugFree(
@@ -44,7 +44,7 @@ export async function requireSlugFree(
   if (await slugTaken(ctx, { entityType, tenantId, slug })) throw new AppError(409, 'slug_exists', 'warn', { entityType, meta: { slug } });
 }
 
-/** Whether a channel slug is free in the request's tenant. */
+/** Checks whether a channel slug is available in the request's tenant. */
 export async function checkSlugOp(ctx: TenantDbContext, slug: string, entityType: ChannelEntityType): Promise<{ free: boolean }> {
   return { free: await slugIsFree(ctx, slug, { entityType, tenantId: ctx.var.tenantId }) };
 }

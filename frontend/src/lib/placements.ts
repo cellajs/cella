@@ -103,7 +103,7 @@ export interface DataTab {
   title: string;
 }
 
-/** Puts a `DataTab` that the channel's stored order does not name after every declared tab. */
+/** Places a `DataTab` omitted from stored order after all declared tabs. */
 export const dataTabOrder = Number.MAX_SAFE_INTEGER;
 
 export function registerTools(tools: Tool[]): void {
@@ -135,7 +135,7 @@ export function keepUnshownIds(stored: readonly string[], arranged: readonly str
   return result;
 }
 
-/** Items named in `order` first, in its sequence; the rest after them, by `item.order`. */
+// Places items listed in `order` first in that sequence, followed by remaining items sorted by `item.order`.
 function orderByIds<T extends Arrangeable>(items: T[], order: readonly string[]): T[] {
   const rank = new Map<string, number>();
   for (const id of order) if (!rank.has(id)) rank.set(id, rank.size);

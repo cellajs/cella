@@ -41,7 +41,7 @@ const createNoDbStub = (): DB =>
 /** The runtime pool (RLS-subject `runtime_role`): every request handler and service query goes through this. */
 export const baseDb: DB = env.NODB ? createNoDbStub() : connect(env.DATABASE_URL, env.DATABASE_POOL_MAX, runtimeTimeouts);
 
-/** @throws When the database does not answer, or the runtime pool signs in as another login than the one RLS binds. */
+/** @throws When the database does not respond, or the runtime pool signs in as a login other than `runtime_role`. */
 export const validateRuntimeLogin = () => validateLogin(baseDb, 'runtime_role');
 
 /** Queries waiting for a connection and transactions waiting for their tenant's turn, relative to pool size (0 = idle, 1 or more = queueing). */
@@ -67,12 +67,11 @@ export const openDedicatedConnection = async (onError: (error: Error) => void): 
 let maintenanceConnection: DB | undefined;
 
 /**
- * The table owner's pool, which bypasses RLS; a visitor read in a request goes through `visitorTenantRead`.
- * Call it at the point of use, never at module scope: an API without in-process jobs may lack `DATABASE_ADMIN_URL`.
- * Biome refuses its import in `backend/src` outside the files of the owner override in `biome.jsonc`.
- * @param purpose - Names the calling code in the error thrown.
- * @param sessionTimeouts - Those of the first call hold for the process. The migrate companion bounds every statement:
- * a blocked lock fails the release with a named error.
+ * Table-owner pool that bypasses RLS; visitor reads in requests must use `visitorTenantRead`.
+ * Call at the point of use (not module scope) because processes without jobs may lack `DATABASE_ADMIN_URL`.
+ * Biome rejects imports outside the owner override list in `biome.jsonc`.
+ * @param purpose - Identifies the caller in thrown errors.
+ * @param sessionTimeouts - First call's timeouts hold for the process; migrate bounds statements to fail fast on blocked locks.
  * @throws Inside a request (`ambientRequest`), with NODB set, or without `DATABASE_ADMIN_URL`.
  */
 export const getMaintenanceDb = (purpose: string, sessionTimeouts = env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined): DB => {

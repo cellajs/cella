@@ -74,8 +74,8 @@ interface CodeExchangeInput extends AuthorizationResponse {
 }
 
 /**
- * Exchanges the code for the sign-in's claims; `iss` must name the federation (RFC 9207): the callback is shared.
- * @throws AppError 401 `invalid_proof` when the federation refuses the code or the tokens fail verification.
+ * Exchanges the code for the sign-in's claims; `iss` must identify the federation (RFC 9207) because the callback is shared.
+ * @throws AppError 401 `invalid_proof` when the federation rejects the code or token verification fails.
  */
 export const exchangeFederationCode = async (
   federation: Federation,

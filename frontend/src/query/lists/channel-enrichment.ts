@@ -101,7 +101,7 @@ function enrichAfterWrite(entityType: ChannelEntityType) {
 export function initChannelEnrichment(): () => void {
   return queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || isEnriching) return;
-    // Only these two write data: a fetch start, an invalidation or a failure leaves the rows as enriched.
+    // Only these two write data; fetch starts, invalidations, and failures keep existing enrichment.
     if (event.action.type !== 'success' && event.action.type !== 'setState') return;
 
     const entityType = event.query.queryKey[0];

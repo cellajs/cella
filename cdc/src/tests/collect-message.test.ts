@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mocks must precede the import of the module under test.
 vi.mock('../pipeline/record-flush', () => ({ recordAndHandOver: vi.fn() }));
-vi.mock('../pipeline/verify', () => ({ rebuildBooks: vi.fn(async () => {}) }));
+vi.mock('../pipeline/verify', () => ({ rebuildSyncCounters: vi.fn(async () => {}) }));
 
 vi.mock('../pipeline/parse-message', () => ({
   parseMessage: vi.fn(() => ({
@@ -39,7 +39,7 @@ import { dmlMessage } from './factories';
 const { parseMessage } = await import('../pipeline/parse-message');
 const mocked = vi.mocked(parseMessage);
 const { recordAndHandOver } = await import('../pipeline/record-flush');
-const { rebuildBooks } = await import('../pipeline/verify');
+const { rebuildSyncCounters } = await import('../pipeline/verify');
 
 const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id });
 
@@ -362,14 +362,14 @@ describe('collectMessage: a bulk transaction', () => {
     expect(mocked).not.toHaveBeenCalled();
     expect(recordAndHandOver).toHaveBeenCalledTimes(2);
     const committedAt = new Date(0).toISOString();
-    expect(rebuildBooks).toHaveBeenCalledExactlyOnceWith('bulk_write', {
+    expect(rebuildSyncCounters).toHaveBeenCalledExactlyOnceWith('bulk_write', {
       error: 'migrate:20261109_backfill',
       xid: 7,
       discardedChanges: { tasks: 3 },
       unrecordedFrom: committedAt,
       unrecordedUntil: committedAt,
     });
-    expect(vi.mocked(recordAndHandOver).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildBooks).mock.invocationCallOrder[0]);
+    expect(vi.mocked(recordAndHandOver).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildSyncCounters).mock.invocationCallOrder[0]);
     expect(acknowledge.mock.calls).toEqual([['0/98'], ['0/B8'], ['0/D8']]);
     expect(replicationState.lastAckedLsn).toBe('0/D8');
   });
@@ -381,7 +381,7 @@ describe('collectMessage: a bulk transaction', () => {
     await bulkWriteRow('migrate:20261109_schema_only');
     await commit('0/D8');
 
-    expect(rebuildBooks).not.toHaveBeenCalled();
+    expect(rebuildSyncCounters).not.toHaveBeenCalled();
     expect(acknowledge.mock.calls).toEqual([['0/D8']]);
   });
 
@@ -394,7 +394,7 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/D8');
     await vi.runAllTimersAsync();
 
-    expect(rebuildBooks).not.toHaveBeenCalled();
+    expect(rebuildSyncCounters).not.toHaveBeenCalled();
     expect(recordAndHandOver).toHaveBeenCalledOnce();
   });
 
@@ -413,7 +413,7 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/D8');
     await vi.runAllTimersAsync();
 
-    expect(rebuildBooks).not.toHaveBeenCalled();
+    expect(rebuildSyncCounters).not.toHaveBeenCalled();
     expect(recordAndHandOver).toHaveBeenCalledOnce();
     const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.subjectId : 'event'))).toEqual(['gen-abc123']);

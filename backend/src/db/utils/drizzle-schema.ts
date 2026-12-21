@@ -32,7 +32,7 @@ export function createSelectSchema(table: Table, refine?: unknown): z.ZodObject<
   return schema.omit(mask);
 }
 
-/** `schema` with a description on each named field, for the spec; its type stays `schema`'s. */
+/** Returns `schema` with descriptions applied to the specified fields without changing its type. */
 export const describeFields = <T extends z.ZodObject<z.ZodRawShape>>(
   schema: T,
   descriptions: Partial<Record<keyof T['shape'] & string, string>>,
@@ -41,6 +41,6 @@ export const describeFields = <T extends z.ZodObject<z.ZodRawShape>>(
   const shape = schema.shape as Record<string, z.ZodType>;
   const patches: Record<string, z.ZodType> = {};
   for (const [key, text] of Object.entries(descriptions)) if (text) patches[key] = shape[key].describe(text);
-  // `.extend()` widens to an index-signature shape, so restoring T needs a double cast; `.describe()` changes no types.
+  // `.extend()` widens to an index-signature shape (double cast restores T); `.describe()` preserves types.
   return schema.extend(patches) as unknown as T;
 };

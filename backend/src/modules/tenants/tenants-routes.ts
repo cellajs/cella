@@ -14,7 +14,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     path: '/',
     xGuard: [userGuard, sysAdminGuard],
     summary: 'Get list of tenants',
-    description: 'Returns a paginated list of tenants of the listed kinds, or of the kinds named. System admin access required.',
+    description: 'Returns a paginated list of tenants filtered by default or specified kinds. Requires system admin access.',
     request: { query: tenantListQuerySchema },
     responses: { 200: json('Tenants list', listPageSchema(tenantSchema), mockTenantsPageResponse()) },
   }),
@@ -24,10 +24,9 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     path: '/',
     xGuard: [userGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Create a tenant for yourself',
+    summary: 'Create tenant',
     description:
-      'Creates a new tenant (workspace) for the authenticated user. A user may create several, up to the number the app allows; ' +
-      'an org-less tenant from a prior failed attempt is reused. A tenant is named by the organization it holds. An anonymous session creates none.',
+      'Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.',
     responses: { 201: json('Created tenant', tenantSchema) },
   }),
 
@@ -36,8 +35,8 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     path: '/{tenantId}',
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Update a tenant',
-    description: 'Updates a tenant by ID. System admin access required. A tenant keeps the kind it was created with.',
+    summary: 'Update tenant',
+    description: "Updates a tenant by ID. Requires system admin access; a tenant's kind cannot be changed after creation.",
     request: { params: tenantOnlyParamSchema, body: jsonBody(updateTenantBodySchema) },
     responses: { 200: json('Updated tenant', tenantSchema), ...errors(404) },
   }),
@@ -51,14 +50,12 @@ const demoRoutes = createXRoutes(['tenants', 'cella'], {
     xRateLimiter: [demoLimiter],
     xEnabledBy: { feature: 'demos' },
     middleware: requireNoBot,
-    summary: 'Take a demo',
+    summary: 'Create demo',
     description:
-      'Gives this browser a demo: a throwaway account signed in by a demo session, with a tenant of kind `demo` and the organization it administers, ' +
-      'filled by the app. The tenant goes after the demo period with everything in it and the account. A demo session invites no one, creates no ' +
-      'tenant, adds no sign-in method and hands out no lasting access. A browser that holds a demo gets it back; one whose demo ended gets a new one.',
+      'Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.',
     responses: {
-      201: json('Created demo', tenantSchema, mockTenantResponse('tenant:demo')),
-      200: json('Your demo', tenantSchema, mockTenantResponse('tenant:demo')),
+      201: json('Demo created', tenantSchema, mockTenantResponse('tenant:demo')),
+      200: json('Existing demo', tenantSchema, mockTenantResponse('tenant:demo')),
       ...errors(409),
     },
   }),

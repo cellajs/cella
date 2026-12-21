@@ -6,7 +6,7 @@ import type { EntityHierarchy } from '../../config-builder/entity-hierarchy.ts';
 
 /** A hierarchy as the permission engine reads it. */
 export interface ResolvedHierarchy {
-  /** Typed as the app's, so its outputs carry the app's channel types and roles. */
+  /** Typed as the app hierarchy to preserve the app's channel types and roles. */
   hierarchy: typeof appHierarchy;
   channelEntityTypes: readonly ChannelEntityType[];
   /** Empty for a type that is no channel. */

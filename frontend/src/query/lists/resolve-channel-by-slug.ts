@@ -45,18 +45,18 @@ export async function resolveChannelBySlug<
     const primed = !queryClient.getQueryData(options.queryKey);
     if (primed) writeKeepingInvalidated<T>(options.queryKey, () => cached, { updatedAt: 0 });
 
-    // Offline too, a static read answers the primed detail without running its query
+    // Static read returns the primed detail immediately without firing a network request.
     const read = await queryClient.query({ ...options, staleTime: 'static' });
-    // The list row and the cached detail can name two slugs after a rename: the server's row decides.
+    // Refetch if the list row and cached detail disagree on slug after a rename.
     const slugsDisagree = isOnline && read.slug !== cached.slug;
     entity = slugsDisagree ? await queryClient.query({ ...options, staleTime: 0 }) : read;
-    // The plain `query(options)` refetch runs online only: offline, it would leave the detail query in an error state.
+    // Background refetch runs online only so offline boots do not transition the detail to error.
     if (!slugsDisagree && (cause === 'enter' || primed) && isOnline) void queryClient.query(options).catch(() => {});
   } else if (isOnline && isUuid(idOrSlug)) {
-    // A link by id may name a channel no list holds yet
+    // ID links can reference a channel not present in any cached list.
     entity = await queryClient.query(detailQueryOptions(idOrSlug));
   } else if (isOnline) {
-    // Runs through the query cache for its error handling, and leaves no slug-keyed entry behind.
+    // Route through the query cache for error handling without leaving a slug-keyed entry cached.
     const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn: fetchBySlug, gcTime: 0 });
     writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;

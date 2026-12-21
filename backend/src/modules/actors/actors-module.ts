@@ -6,5 +6,5 @@ defineBackendModule({
   name: 'actors',
   maintainer: 'cella',
   packages: ['backend'],
-  description: 'Who writes rows: users and service accounts.',
+  description: 'Actors that perform writes, including users and service accounts.',
 });

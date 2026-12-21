@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { LogicalReplicationService, type Pgoutput, type PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
-import { findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
+import { findSyncCounterRequest, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { getIsoDate } from '#/utils/iso-date';
 import { resourceLimits } from '../constants';
 import { env } from '../env';
@@ -16,9 +16,9 @@ import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
-import { readLostCaseFacts, readSyncStateIfMissing, rebuildBooks, rebuildWasInterrupted } from './verify';
+import { readResetState, readSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './verify';
 
-/** Verified TLS that matches the query connection's, on a URL that asks for a replication connection. */
+/** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
 function replicationConnection() {
   const { connectionString, ssl } = verifiedPostgresConnection(env.DATABASE_CDC_URL, sslCa);
   const replicationUrl = new URL(connectionString);
@@ -28,25 +28,24 @@ function replicationConnection() {
   return { connectionString: replicationUrl.toString(), ssl };
 }
 
-/** The replication client of one subscription: the reconnect loop creates a new client for every subscription. */
+/** Creates a fresh replication client for one subscription attempt. */
 export function createReplicationClient(): LogicalReplicationService {
   const client = new LogicalReplicationService(
     {
       // Certificate identity is pinned to the dialed host in production.
       ...replicationConnection(),
       application_name: `${appConfig.slug}-cdc`,
-      // Probes detect a peer that disappeared without closing the connection, and the read then fails normally.
+      // TCP keepalives detect dropped peers and fail stalled reads.
       keepAlive: true,
       keepAliveInitialDelayMillis: 30_000,
     },
     { acknowledge: { auto: false, timeoutSeconds: 0 }, flowControl: { enabled: true } },
   );
 
-  // Flow control waits for the returned promise before the next message: a CDC that is behind holds the stream.
-  // Queued messages of a replaced client are skipped: the next subscription reads their stream again.
+  // Flow control pauses delivery on the returned promise; ignore queued messages from replaced clients.
   client.on('data', (lsn: string, message: Pgoutput.Message) => (replicationState.client === client ? collectMessage(lsn, message) : undefined));
 
-  // The API learns at once that CDC reads the stream: the next scheduled health report is up to 15 seconds away.
+  // Report active status immediately without waiting for the 15s health timer.
   client.on('start', () => {
     void metrics
       .pollLag()
@@ -54,19 +53,18 @@ export function createReplicationClient(): LogicalReplicationService {
       .catch(() => {});
   });
 
-  // The loop logs what ends a subscription, once. An emitter without a listener for `error` would throw it.
+  // Suppress unhandled EventEmitter throws; the reconnect loop logs subscription errors.
   client.on('error', (error: Error) => {
     log.debug('Replication connection error', { err: error });
   });
 
-  // The idle check runs after this turn: data messages from the same socket read reach their handlers first.
+  // Schedule idle check after messages from the current socket read run.
   client.on('heartbeat', (lsn: string) => {
     replicationState.lastKeepaliveLsn = lsn;
     scheduleIdleCheck();
   });
 
-  // Postgres drops a connection silent for `wal_sender_timeout`, and nothing is sent while a flush holds the stream.
-  // The timer never acknowledges a new position; before the first acknowledgement, 0/0 leaves the slot in place.
+  // Keep `wal_sender_timeout` alive during long flushes without advancing LSN (0/0 before first ack).
   const statusTimer = setInterval(() => {
     if (replicationState.client !== client) return clearInterval(statusTimer);
     void client.acknowledge(replicationState.lastAckedLsn ?? '0/00000000').catch(() => {});
@@ -77,9 +75,9 @@ export function createReplicationClient(): LogicalReplicationService {
 }
 
 /**
- * Looks the slot up, and drops one that Postgres invalidated or that keeps WAL up to the bound, whatever held CDC up.
- * @returns `held` while another CDC process reads the slot, `missing` when one has to be made.
- * @throws When the slot could not be looked up or dropped: the attempt fails.
+ * Checks the replication slot and drops it if invalidated or over `walLagUnhealthyBytes`.
+ * @returns `held` if another process reads the slot, `missing` if creation is needed, or `present`.
+ * @throws If querying or dropping the slot fails.
  */
 export async function findReplicationSlot(): Promise<'present' | 'held' | 'missing'> {
   const { rows } = await cdcDb.execute<{ wal_status: string | null; active: boolean; lag_bytes: string | null }>(
@@ -105,10 +103,10 @@ export async function findReplicationSlot(): Promise<'present' | 'held' | 'missi
 }
 
 export async function createReplicationSlot(): Promise<void> {
-  // The rebuild request precedes the slot: if CDC stops before the rebuild commits, its next start finds the request.
-  await requestBooks(cdcDb, 'rebuild');
+  // Record rebuild request before creating the slot; a crash before rebuild completes retries on next start.
+  await requestSyncCounters(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
-  // The status timer would repeat the old slot's position, and health would report its lag.
+  // Clear previous slot's LSN and lag before polling the new slot.
   replicationState.lastAckedLsn = null;
   metrics.lagBytes = null;
   await metrics.pollLag();
@@ -121,54 +119,53 @@ interface SubscriptionSteps {
   settle: (slotCreated: boolean) => Promise<void>;
 }
 
-/** Between two subscriptions, rebuilds the books from the tables in each case the WAL cannot repair. */
-export async function settleLostCases(slotCreated: boolean): Promise<void> {
+/** Rebuilds sync counters between subscriptions for unrecoverable states the WAL cannot repair. */
+export async function runFullResets(slotCreated: boolean): Promise<void> {
   await readSyncStateIfMissing();
-  const { lastActivityAt, countersAreLost } = await readLostCaseFacts();
+  const { lastActivityAt, countersAreLost } = await readResetState();
   if (slotCreated) {
     const { failure } = replicationState;
-    return rebuildBooks('lost_slot', {
+    return rebuildSyncCounters('lost_slot', {
       ...(failure && { positionFrom: failure.position, error: failure.error }),
       ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
     });
   }
-  if (countersAreLost) return rebuildBooks('lost_counters');
-  if (rebuildWasInterrupted()) return rebuildBooks('interrupted');
+  if (countersAreLost) return rebuildSyncCounters('lost_counters');
+  if (rebuildWasInterrupted()) return rebuildSyncCounters('interrupted');
 
-  // Checked last: a rebuild above answers the request, and a new slot's uncommitted rebuild left its request.
-  if ((await findBooksRequest(cdcDb)) === 'rebuild') return rebuildBooks('requested');
+  // Checked last: earlier rebuilds satisfy pending requests, and an uncommitted slot rebuild has a pending request.
+  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested');
 }
 
 /**
- * Subscribes until shutdown; each subscription starts at the slot's acknowledged position with empty buffers.
- * Changes received but not acknowledged arrive again, and a flush records each change once however often it arrives.
+ * Reconnect loop until shutdown; each subscription starts at the slot's acknowledged LSN with empty buffers.
+ * Unacknowledged changes replay idempotently.
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
-  { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = settleLostCases }: Partial<SubscriptionSteps> = {},
+  { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = runFullResets }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
   while (!replicationState.stopping) {
     let client: LogicalReplicationService | null = null;
     try {
-      // A subscription takes the slot: it waits for an API to hand the changes to.
+      // Wait for API WebSocket connectivity before taking the replication slot.
       await wsClient.whenConnected();
 
-      // Before the setup check, which may refuse for days: the WAL the slot keeps meanwhile would fill the disk.
+      // Drop stale/bloated slots before setup checks to prevent unbounded WAL growth.
       const slot = await findReplicationSlot();
 
-      // Before a slot is made: one made before its publication exists can never be read.
+      // Validate setup before creating a slot; a slot created without its publication cannot be read.
       replicationState.setupProblems = await checkSetup();
       if (replicationState.setupProblems.length)
         throw new Error(`Replication setup does not match CDC: ${replicationState.setupProblems.join('; ')}`);
 
       if (slot === 'missing') await createReplicationSlot();
 
-      // Buffers reset first: a flush still in flight belongs to the ended subscription, and its changes are read again.
-      // Only the process that can take the slot settles lost cases: while another holds it, the subscribe below fails.
+      // Reset buffers before full resets; skip resets while another process holds the slot.
       await resetBuffers();
       if (slot !== 'held') await settle(slot === 'missing');
 
-      // No client is created after a shutdown: a shutdown during this attempt stopped the previous client.
+      // Stop before creating a new client if shutdown began during setup.
       if (replicationState.stopping) break;
       client = createClient();
       replicationState.client = client;
@@ -181,7 +178,7 @@ export async function subscribeWithReconnect(
         replicationState.subscribed = false;
       }
 
-      // A failed flush ends the subscription without an error: wait before the same changes are read again.
+      // Failed flushes end subscription without throwing; back off before replay.
       if (flushHasFailed() && !replicationState.stopping) {
         const { failure, readAgainDelayMs, stuck } = replicationState;
         log[stuck ? 'error' : 'warn']('Reading again after a failed flush', { ...failure, readAgainDelayMs });
@@ -189,9 +186,9 @@ export async function subscribeWithReconnect(
       }
     } catch (error) {
       if (replicationState.stopping) break;
-      // The stream of this attempt is over, but its client can still hold a connection and queued messages.
+      // Stop the failed client to release its database connection and queued messages.
       await client?.stop().catch(() => {});
-      // Recorded like a failed flush, with the same waits; a failure the stream had shown keeps its position.
+      // Share failure backoff with flush failures, preserving any active failing LSN.
       replicationState.recordFailure(replicationState.failure?.position ?? null, error);
       const { readAgainDelayMs, stuck } = replicationState;
       log[stuck ? 'error' : 'warn'](`Subscription to replication slot '${env.CDC_SLOT_NAME}' failed, next attempt in ${readAgainDelayMs / 1000}s`, {

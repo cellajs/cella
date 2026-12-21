@@ -29,8 +29,8 @@ const everyHours = (job: string, cron: string): number => {
 };
 
 /**
- * The app's retention schedule for the spec's `x-retention`; call it after every module is registered.
- * @throws When no module declares a job a rule names, or its cron is neither hourly nor daily.
+ * Builds the app's retention schedule for OpenAPI `x-retention`; call after all modules register.
+ * @throws When a referenced job is undeclared or its cron is neither hourly nor daily.
  */
 export function describeRetention(): RetentionSchedule {
   const crons = new Map(getBackendJobs().map(({ name, cron }) => [name, cron]));

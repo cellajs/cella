@@ -1,8 +1,8 @@
 // review:unreviewed
 
 /**
- * The camelCase columns whose old and new values an activity records in `changes`, by table name.
- * CDC refuses at boot a missing column, a secret column and any product table, whose content an activity never copies.
+ * CamelCase columns whose old/new values are recorded in activity `changes`, by table name.
+ * CDC rejects at boot any missing column, secret column, or product table.
  */
 export const recordedColumnsByTable = {
   memberships: ['role'],

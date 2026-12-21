@@ -19,7 +19,7 @@ export const tenantRefusal = (tenant: Pick<TenantModel, 'status' | 'expiresAt'>)
 /** `tenantRefusal` for a tenant read by id: a missing row serves no one. */
 export const statusRefusal = (tenant: TenantModel | undefined): TenantStatusRefusal | null => (tenant ? tenantRefusal(tenant) : 'deleted');
 
-/** True for a `tenants` row that serves now (`tenantRefusal` answers null). */
+/** SQL condition matching tenants that are currently serving (`tenantRefusal` returns null). */
 export const tenantServesWhere = (): SQL =>
   sql`${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()})`;
 

@@ -35,7 +35,7 @@ interface MagicLinkRequest extends Pick<SendMagicLinkOpts, 'assertedThrough'> {
   redirectPath?: string;
   /** True for a browser that signed in to the account, or the recovery route: either may learn the account exists. */
   knowsAccount: boolean;
-  /** The link's token id, drawn before the token is stored: this browser's `magic-requested` cookie names it. */
+  /** Token id generated before storage and stored in this browser's `magic-requested` cookie. */
   tokenId: string;
   /** The invitation to this address whose link this browser opened: the click accepts it on any device. */
   followedInvitationId: string | null;
@@ -59,7 +59,7 @@ export const sendMagicLinkOp = async (ctx: RequestContext, { email, redirectPath
     followedInvitationId: followed?.email.toLowerCase() === normalizedEmail ? followed.invitationId : null,
   };
 
-  // Only a caller that may hear `sso_required` waits for `emailMagicLink`.
+  // Only a caller that may receive `sso_required` waits for `emailMagicLink`.
   if (request.knowsAccount) await emailMagicLink(request);
   else emailMagicLink(request).catch((err) => log.error('Failed to send magic link', { err }));
 
@@ -75,8 +75,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
   const existingUser = await findUserByEmail(dbCtx, { email });
   const invited = !existingUser && (await hasPendingInvitation(dbCtx, { email }));
 
-  // While its connection serves, an institution's policy without magic links refuses the link.
-  // An address that institution just asserted is exempt: an account whose institution identifier changed gets back in.
+  // Reject when the institution's policy disables magic links, unless that institution just asserted this address for recovery.
   if (existingUser) {
     const governance = await findAddressGovernance(dbCtx, { email });
     const excludesMagic = !!governance && governance.authMethods.length > 0 && !governance.authMethods.includes('magic');
@@ -98,7 +97,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
     return;
   }
 
-  // A sign-up link names no user: asking proves nothing about the address, and the click creates the account.
+  // A sign-up link has no user yet; the click proves inbox access and creates the account.
   const userId = existingUser?.id ?? null;
   const magicToken = {
     id: tokenId,

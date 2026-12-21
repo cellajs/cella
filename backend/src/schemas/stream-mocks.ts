@@ -19,7 +19,7 @@ export const mockStreamChange = (key = 'stream-change:default') =>
       path: `${organizationId}/${channelId}`,
       rows: [{ subjectId: mockUuid(), seq: faker.number.int({ min: 1, max: 500 }), stx: { mutationId, sourceId }, actorId: mockUuid() }],
       overflow: null,
-      spreadWindow: null,
+      jitterWindow: null,
       propagation: null,
     };
   });

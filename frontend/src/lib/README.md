@@ -1,34 +1,34 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-16, 6a9ff5ef) -->
-# Frontend Library Notes
+# Frontend library
 
-`lib/` holds what works for the whole page underneath `query/` and the modules, and imports from neither. Two exceptions: the module registry, which names modules by design, and `monitoring`, which reads the user's id. Its files by group:
+`lib/` holds page-wide infrastructure underneath `query/` and feature modules, importing from neither. Two exceptions exist: the module registry, which references modules by design, and `monitoring`, which reads the signed-in user ID.
 
-- Boot side effects: `zod-config`, `history-bind`, `embedded-context`, `monitoring` and `i18n`, in the order `main.tsx` imports them. A file is imported for its side effect when its work must run before other modules evaluate. Work that needs only the document is an `init*()` call in the `main.tsx` body: `input-modality` here, which modules read, and the rest in `modules/shell/`.
-- How the page was loaded: `embedded-context`, in an LTI platform's frame, and `memory-boot`, which keeps nothing on the device.
-- The API transport: `api-client`, `api` (its errors), `get-error-info` (their texts), `connectivity`, `server-down-store`, `rate-limits`, `own-writes` and `server-clock`.
-- Telemetry: `monitoring`.
-- i18n: `i18n`, `i18n-locales` and `form-error-message`.
-- The module registry: `module`, `entity-modules` and `placements`.
-- Routes: `boundary`, the layout around a failed route.
+Files by group:
+
+- **Boot side effects:** `zod-config`, `history-bind`, `embedded-context`, `monitoring`, and `i18n`, in the exact import order used by `main.tsx`. Files imported for side effects must run before other modules evaluate. Document-only setup uses `init*()` calls in `main.tsx` (`input-modality` here; the rest in `modules/shell/`).
+- **Boot context:** `embedded-context` (running inside an LTI platform iframe) and `memory-boot` (in-memory mode with no browser storage).
+- **API transport:** `api-client`, `api` (error types), `get-error-info` (error messages), `connectivity`, `server-down-store`, `rate-limits`, `own-writes`, and `server-clock`.
+- **Telemetry:** `monitoring`.
+- **i18n:** `i18n`, `i18n-locales`, and `form-error-message`.
+- **Module registry:** `module`, `entity-modules`, and `placements`.
+- **Routes:** `boundary` (error layout for failed routes).
 
 ## Observability
 
-With a DSN, `monitoring.ts` sends errors and one session per page load to it through Sentry's browser SDK, in the Sentry envelope protocol any compatible receiver accepts. It names the signed-in user by id alone, and an error at any React boundary is unhandled. No span and no web vital leaves the browser.
+When a DSN is configured, `monitoring.ts` sends errors and one session per page load through Sentry's browser SDK using the Sentry envelope protocol. It identifies the signed-in user by ID alone, reports errors caught at React boundaries as unhandled, and sends no spans or web vitals.
 
-The mode's config names the DSN (`monitoring.dsn`), and on this machine a portless `localhost` one takes the app's origin. A local page sends nothing until `VITE_MONITORING=true` in `frontend/.env`.
+Mode configuration sets the DSN (`monitoring.dsn`). A portless `localhost` DSN resolves against the current app origin. Local development sends nothing unless `VITE_MONITORING=true` in `frontend/.env`, and memory-only boots (`memory-boot`) never send telemetry.
 
-A boot that keeps nothing on the device sends nothing either.
-
-The SDK sends the trace headers of every request to the API and to the authorization server, and `apiFetch` adds the page-load session's id to each one's `baggage`. Without a DSN no request carries a trace.
+With a DSN configured, the SDK attaches trace headers to API and authorization-server requests, and `apiFetch` adds the page-load session ID to `baggage`. Without a DSN, no request carries trace headers.
 
 ## History wrappers
 
-`history-bind.ts` must load before monitoring and the router. TanStack History and the monitoring SDK both wrap `history.pushState` and `history.replaceState`, and TanStack can invoke the active replacement detached from `history`. Binding the native methods first keeps every wrapper order receiver-safe and stops navigation from leaving the address bar stale.
+`history-bind.ts` must load before monitoring and the router. Both TanStack History and the monitoring SDK wrap `history.pushState` and `history.replaceState`, and TanStack can invoke the active wrapper detached from `history`. Binding the native methods first keeps every wrapper receiver-safe and prevents navigation from stalling the address bar.
 
 ## Zod under the CSP
 
-`zod-config.ts` sets zod's `jitless` option. zod decides per object schema, as the schema is built, whether to compile a parser with `new Function`, and probes for that once. The frontend's CSP forbids eval. The probe is then a reported violation on every page load even though zod catches the throw, and `jitless` skips it (parsing stays in plain code, which the CSP forced anyway).
+`zod-config.ts` enables Zod's `jitless` option. When building object schemas, Zod probes once whether `new Function` is allowed to compile parsers. Because the frontend CSP forbids `eval`, that probe triggers a reported CSP violation on every page load even though Zod catches the error. `jitless` skips the probe and stays in plain JavaScript parsing.
 
-The call must run before `shared` and `sdk` build their schemas: `main.tsx` imports the module first, and the production build puts it in the zod chunk (`vite.config.ts`). Any chunk that imports zod then runs it first.
+This setup must run before `shared` and `sdk` construct schemas. `main.tsx` imports `zod-config.ts` first, and `vite.config.ts` places it in the Zod chunk so any chunk importing Zod runs it first.
 
-The other `z.config` call, in `i18n.ts`, sets the message of a field that fails its schema through `form-error-message.ts`.
+A second `z.config` call in `i18n.ts` formats schema validation errors through `form-error-message.ts`.

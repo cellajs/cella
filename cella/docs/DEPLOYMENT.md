@@ -1,252 +1,180 @@
 <!-- review:unreviewed -->
 # Deployment
 
-This page explains how a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../infra/README.md): its resources, a deploy run, secret delivery and the description file.
+How a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) via `pnpm cella infra` ([@cellajs/cli](https://github.com/cellajs/cella-cli/tree/main/src/infra)).
 
 ### TL;DR
 
-Publishing a release starts an automatic deployment: new machines for that exact version replace the old ones once the load balancer sees them healthy. GitHub holds no key: a schedule inside the Scaleway organization starts each deploy. The install and the deploys each use their own [API keys](./deployment/KEYS.md#api-keys), which no machine holds.
+Publishing a release triggers a scheduled Scaleway deploy that boots fresh machines for that commit and replaces old ones once healthy. GitHub holds no API keys, installs and deploys use separate [API keys](./deployment/MANAGING_DEPLOYMENT.md#api-keys), and no runtime machine holds the deploy key.
 
 ## Overview
 
-An environment runs in a private network behind one load balancer.
+Each environment runs in a private VPC behind one load balancer.
 
 ```
-                             Users / browsers
-                                     │  https://<domain>
-                                     ▼
-            ┌─────────────────────────────────────────────────┐
-            │             Scaleway Load Balancer              │  TLS termination,
-            │  default    →  frontend machine                 │  one public IP
-            │  /api       →  backend machine                  │
-            │  /yjs, /mcp, /oauth → service machines          │
- ┌──────────┤                                                 ├────────────┐
- │          └───────┬────────────────┬──────────────────┬─────┘            │
- │ Private network  │                │                  │  plain HTTP to   │
- │ (VPC)            │                │                  │  reserved IPs    │
- │                  ▼                ▼                  ▼                  │
- │           ┌─────────────┐  ┌─────────────┐ ┌──────────────────────────┐ │
- │           │  frontend   │  │   backend   │ │ services: cdc, yjs, mcp, │ │
- │           │   (Caddy)   │  │             │ │ oauth, jobs (on the      │ │
- │           │             │  │             │ │ backend when singleVM)   │ │
- │           └──────┬──────┘  └──────┬──────┘ └─────────┬────────────────┘ │
- │                  │                │                  │                  │
- │                  │                ▼                  ▼                  │
- │                  │             ┌─────────────────────────┐              │
- │                  │             │       PostgreSQL        │              │
- │                  │             │   (managed, private)    │              │
- │                  │             └─────────────────────────┘              │
- └──────────────────┼──────────────────────────────────────────────────────┘
-                    │   Caddy reverse-proxies the SPA bucket
-                    ▼   over its public S3 endpoint
-     ┌─────────────────────────────┐
-     │ SPA bucket · upload buckets │◀────── browsers
-     │     (public + private)      │  (direct reads +
-     └─────────────────────────────┘  presigned URLs)
+                   Users / browsers
+                           │ https://<domain>
+                           ▼
+      ┌─────────────────────────────────────────┐
+      │         Scaleway Load Balancer          │ TLS termination,
+      │ default → frontend   /api → backend     │ one public IP
+      │ /yjs, /mcp, /oauth → service machines   │
+┌─────┤                                         ├──────────┐
+│     └─────┬──────────────┬───────────────┬────┘          │
+│ Private   │              │               │ plain HTTP to │
+│ VPC       ▼              ▼               ▼ reserved IPs  │
+│      ┌──────────┐  ┌──────────┐ ┌──────────────────────┐ │
+│      │ frontend │  │ backend  │ │ cdc, yjs, mcp, oauth,│ │
+│      │ (Caddy)  │  │          │ │ jobs (on backend if  │ │
+│      │          │  │          │ │ singleVM)            │ │
+│      └────┬─────┘  └────┬─────┘ └──────────┬───────────┘ │
+│           │             ▼                  ▼             │
+│           │          ┌────────────────────────┐          │
+│           │          │  PostgreSQL (private)  │          │
+│           │          └────────────────────────┘          │
+└───────────┼──────────────────────────────────────────────┘
+            │ Caddy proxies SPA bucket (public S3)
+            ▼
+ ┌─────────────────────────────┐
+ │ SPA bucket · upload buckets │◀─── browsers (direct +
+ │     (public + private)      │     presigned URLs)
+ └─────────────────────────────┘
 ```
 
-- **Load balancer:** the only public way to the machines, one path prefix per service on the app origin.
-- **Firewall:** a machine admits only the load balancer, on the service and agent ports, and no SSH.
-- **Machines:** made for one release and deleted with it.
-- **Placement:** a machine per service, its **role**. `singleVM` runs everything on the backend's machine.
-- **Agent:** `infra-agent` boots the release and passes the check only while serving it.
-- **Load balancer pools:** each lists its role's two reserved addresses, the **slots**, for good. Traffic follows the agent's health.
-- **Internal listener:** a second backend port for the CDC socket and Yjs materialization, private only.
-- **Images:** loaded from the release archive, never a registry. An image whose digest the boot plan does not name is refused.
-- **Frontend:** Caddy adds security headers/CSP and the SPA deep-link fallback.
-- **Database:** private, with logical replication on, exposed only by a break-glass command ([Runbooks](./deployment/RUNBOOKS.md)).
-- **Replication slot:** while CDC is stopped, its slot keeps WAL. CDC warns while that WAL has no bound.
-- **WAL bound:** set `max_slot_wal_keep_size` where the provider offers it.
-- **WAL on Scaleway:** unbounded. It can fill the volume until a slot inactive for 24 hours is removed.
-- **Buckets:** outside the VPC, read directly when public and by presigned URL when private.
+- **No SSH and firewall:** machines accept traffic only from the load balancer on service and agent ports. An internal backend listener serves CDC and Yjs, while Caddy adds CSP, security headers, and SPA fallbacks.
+- **Immutable machines:** each release boots fresh machines per **role** (or one shared backend under `singleVM`) and deletes old ones after replacement. Each LB pool holds two permanent reserved private IPs (**slots** `a` and `b`), routed strictly by `infra-agent` health.
+- **Digest-checked archives:** machines load Object Storage archives rather than registry images, rejecting any archive missing a matching boot-plan digest.
+- **Database and WAL:** managed private Postgres with logical replication (break-glass access via [Open the database](./deployment/RUNBOOKS.md#open-the-database)). On Scaleway, WAL retention is unbounded while CDC is stopped and can fill the volume until a slot inactive for 24 hours is dropped ([CDC](../../cdc/README.md#operational-constraints)).
 
 ## Deploys
 
-A deploy brings an environment to its **target**, the commit it should run. Every deploy is a run of the environment's [main job](#the-main-job). A [scheduled run](#the-schedule) deploys the target once it moves. A rotation, a command that clears a block and `pnpm cella infra deploy-now` start one too.
+Deploys move an environment to its **target** commit via its [main job](#the-main-job) on schedule when the target changes, after rotations, when clearing a blocked deploy, or via `pnpm cella infra deploy-now`.
 
 ### What a deploy deploys
 
-You set what each environment deploys in `cella/infra/environments`, one line per environment. Production deploys the newest release, the highest `x.y.z` tag, unless its line names one. Staging is optional and deploys only while it has a line:
+Set targets in `cella/infra/environments` (one line per environment). Production defaults to the newest `x.y.z` tag unless pinned; staging deploys only while listed:
 
 ```
 # <environment> <target> [retry <n>]
-production 0.18.0 retry 1    # held at 0.18.0, deployed once more
-staging    branch:main       # staging follows main's newest commit
+production 0.18.0 retry 1    # pinned to 0.18.0, redeployed once
+staging    branch:main       # follows main's newest commit
 ```
 
-A target is one of:
+Valid targets: `branch:<name>`, `releases`, a release tag (`0.18.0`), or a full commit SHA.
 
-- `branch:<name>`: the newest commit of that branch.
-- `releases`: the newest release.
-- A release tag, such as `0.18.0`.
-- A full commit id.
+- **Production:** accepts only `releases` or a release tag.
+- **Pinning and retry:** pinned targets hold until removed; incrementing `retry <n>` forces a redeploy.
+- **Default branch:** scheduled runs read this file from the default branch; unreadable files abort.
 
-Five rules decide what the file deploys:
+Removing staging's line pauses deploys while machines keep billing (`pnpm cella infra teardown --mode staging` stops charges). Rollbacks deploy earlier releases forward with no warm standbys ([Roll back](./deployment/RUNBOOKS.md#roll-back)).
 
-- **Releases only:** production takes only `releases` or a release tag.
-- **Pinned:** a line holds its environment until it is removed, also past a newer release.
-- **Retry:** raising the retry counter asks for the same target once more.
-- **Default branch:** a change counts from its merge, since a scheduled run reads the file there.
-- **Unreadable file:** starts nothing.
-
-**Pausing staging.** Removing staging's line stops its deploys, not its cost. Its machines keep running. To stop the cost, tear staging down with `pnpm cella infra teardown --mode staging`.
-
-**Rollback.** A rollback deploys an earlier release on the same forward path ([Roll back](./deployment/RUNBOOKS.md#roll-back)). No old machine is kept to switch back to.
-
-**The live record.** A file in the boot-diag bucket says which slot serves each role, with its machine, commit, retry counter and rotation. A deploy replaces only the roles the record does not show serving its target:
-
-- **Idempotent:** running the same deploy twice changes nothing.
-- **Resumable:** a run that failed halfway resumes with the roles it did not switch.
-- **Full replace:** a raised retry counter or a rotation after the machines booted replaces every machine.
+**Live record.** A boot-diag record tracks each role's active slot, machine, commit, retry counter, and rotation state. Deploys replace only roles not serving the target: repeated runs are idempotent, partial failures resume remaining roles, and bumping `retry` or rotating keys/secrets replaces every machine.
 
 ### The main job
 
-The main job runs the deploy engine. Each environment has one, the Serverless Jobs definition `<slug>-main`, and every run of it deploys at most one target. Only an apply makes the definition, since it names three privileged things:
+Each environment runs the deploy engine in a Serverless Job (`<slug>-main`), deploying at most one target per run. Scaleway triggers it every `general.schedule.everyMinutes` ([description.yml](../infra/description.yml)) without GitHub API keys. Only `pnpm cella infra apply` updates the job, binding the deploy key, digest-pinned **engine image** (engine + **applied description**), and schedule ([What needs an apply](./deployment/MANAGING_DEPLOYMENT.md#what-needs-an-apply)).
 
-- the secret its runs read, the deploy key's copy
-- the **engine image** its runs start from, by digest
-- the [schedule](#the-schedule) that starts them
+Runs install nothing, read no Pulumi state, and receive only target, retry counter, deploy key, project, and org. No-op runs write no record; `pnpm cella infra status` flags schedule issues. `pnpm cella infra deploy-now` triggers and streams a run on your operator key using your local `cella/infra/environments`.
 
-The image carries the engine and the **applied description**: the app as the apply's checkout describes it ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). A run installs nothing. The image starts its deploy from the target, the retry counter, the deploy key, the project and the organization. A deploy reads no Pulumi state.
+Five outcomes:
 
-`pnpm cella infra deploy-now` starts a run on your operator key and follows it step by step to its end. It reads the target from this checkout's `cella/infra/environments`, not the default branch's.
+- **Deployed:** all roles serve the target.
+- **Unchanged:** all roles already serve the target; nothing built or created.
+- **Blocked:** missing or empty required runtime value before boot ([A blocked deploy](./deployment/RUNBOOKS.md#a-blocked-deploy)).
+- **Apply needed:** target description differs from applied description, or run bypassed the engine image ([Apply needed](./deployment/RUNBOOKS.md#apply-needed)).
+- **Failed:** unswitched roles keep serving; waits for a git change or retry.
 
-A run ends in one of five outcomes:
-
-- **Deployed:** the target serves.
-- **Unchanged:** nothing was built or made, since every role served the target already.
-- **Blocked:** a required runtime value is missing or empty, before any machine booted ([A blocked deploy](./deployment/RUNBOOKS.md#a-blocked-deploy)).
-- **Apply needed:** the target describes the app otherwise, or the run ran outside the engine image ([Apply needed](./deployment/RUNBOOKS.md#apply-needed)).
-- **Failed:** roles it did not switch keep their machines, and the target waits for a change in git or a start by hand.
-
-**Releases only.** This check catches a start by hand that names the wrong commit. In production, the engine refuses a target that no release tag names, and a release that the default branch does not contain. It reads that rule from the environment its image was built for. No value a start sets turns the check off or moves the run elsewhere.
-
-A key that may start runs can still start one with a command of its own, past that check. **logs** flags such a run.
-
-A tag alone deploys nothing. A `99.0.0` pushed on a commit outside the default branch is refused, and its run ends failed with that reason. Delete the tag, or merge the commit and raise the retry counter.
-
-The rule is as strong as the default branch's ruleset and the tag ruleset together. Whoever may push a tag chooses among the commits the default branch holds, an old release included. The tag ruleset restricts creating, moving and deleting every tag, with the app's release GitHub App as the only bypass ([Releases](./RELEASES.md#setup)).
-
-### The schedule
-
-The schedule makes deploys automatic. Scaleway starts a run of the main job at the cadence you set per environment as `general.schedule.everyMinutes` in [description.yml](../infra/description.yml). A release waits at most that long for its deploy. In return, GitHub holds no key.
-
-An apply writes the schedule, and nothing else needs setting up: it is part of the definition. A scheduled run that starts nothing leaves no record. **status** names a schedule that stopped, went missing or whose runs fail. **logs** says when the last scheduled run started. Each target deploys once: the records are the schedule's memory.
+**Production tag enforcement.** Baked into the production engine image, production rejects untagged commits or tags unreachable from the default branch. Delete an unmerged tag, or merge and bump `retry`. Pair branch protection with a release-app tag ruleset ([Releases](./RELEASES.md#setup)).
 
 ### Run records
 
-A run record shows how a deploy went. Every deploy writes one to the environment's boot-diag bucket and updates it after every step. Beside the deploy's log, the record holds:
+Each deploy writes a versioned run record to boot-diag, and each new machine uploads secret-scrubbed **boot diagnostics** after first boot. Inspect with `pnpm cella infra logs` (observer key), `--machines` (latest per service), or `--sha <sha>` (release diagnostics and builder report).
 
-- the target and its retry counter
-- each step with its duration
-- the failed step with its error
-- the outcome
+Records, diagnostics, and archives expire after 60 days; versioning prevents erasure. `logs` flags three anomalies:
 
-Every new machine also uploads its **boot diagnostics** at the end of its first boot: its boot log and a crashed container's output. Both are scrubbed of secrets before upload.
-
-`pnpm cella infra logs`, on the observer key, lists the last ten deploys and shows one in full. `--machines` shows each service's newest boot diagnostics. `--sha <sha>` shows the boot diagnostics of every machine of one release with the builder's report.
-
-Records, boot diagnostics and archives are kept for 60 days. The deploy key cannot erase a record, since the bucket keeps versions. **logs** flags three anomalies:
-
-- **Rewrite:** a version that does not grow the one before, written by the deploy key or a stolen copy.
-- **Interrupted:** a record that still says running while no deploy holds the lease, which admits one deploy or operator command at a time.
-- **Foreign start:** a job run started with values or a command the engine never sets.
-
-**logs** shows a rewritten run as it stood before the rewrite, and `status` reports a rewrite of the newest record.
+- **Rewrite:** version not appending to the prior one (`status` flags newest-record rewrites).
+- **Interrupted:** record still `running` with no active deploy lease.
+- **Foreign start:** job launched with non-engine parameters or commands.
 
 ### The builder
 
-When the boot-diag bucket lacks a release's manifest or one of its archives, the deploy makes a builder machine. The builder fetches the commit, builds every image and the frontend, and is deleted when the build ends. The target's code never runs beside the deploy key.
+If a release lacks manifest or archives in boot-diag (including expired rollback archives), the deploy boots an ephemeral builder to fetch, build images and frontend, upload artifacts, and delete itself.
 
-- **No Scaleway key:** the builder writes its archives and their manifest through links the deploy signed.
-- **Checked archives:** the deploy checks every archive against the manifest.
-- **Plain files:** the deploy uploads the frontend and refuses any entry but a plain file in the output.
-- **Contained code:** the app's code runs only in containers that reach no machine metadata.
-- **Pinned images:** a moved tag changes no build, since base images and BuildKit are pinned by digest.
-
-A rollback to a release whose archives expired builds it again.
+Target code never runs beside the deploy key: the builder holds no Scaleway key and uploads via scoped presigned URLs ([Deploy key](./deployment/MANAGING_DEPLOYMENT.md#deploy-key)). The deploy verifies archive digests, rejects non-regular frontend files, blocks metadata access in build containers, and pins base images and BuildKit by digest.
 
 ## Deploy flow
 
-A deploy checks the target and its values before any machine boots:
-
 ```
-A scheduled run finds a target without a run, and deploys it
-        ↓
-The lease, then the live record: every role that serves the
-target already is left as it is (all of them: unchanged)
-        ↓
-A run outside the engine image ends apply needed, and a
-required value the runtime folder lacks ends it blocked
-        ↓
-Release not built yet: a builder machine writes the archives,
-the frontend files and the release's description through
-links, then is deleted
-        ↓
-The release's description against the applied engine's:
-one that differs ends the run apply needed
-        ↓
-Each role's env file, from the runtime folder: a value that
-is empty or not one line ends the run blocked
-        ↓
-The primary role (backend) switches alone, then every other
-role at once: boot on the idle slot, wait until its pools
-serve it, record it, drain and delete the old machine
-        ↓
-The new machines' links and env files go once they booted
-        ↓
-Publish the frontend entry files + smoke checks
-(degraded components warn, unhealthy ones fail the run)
+Scheduled run finds undeployed target
+  ↓ Acquire lease + read live record (all matching → unchanged)
+  ↓ Verify engine image (→ apply needed) & runtime values (→ blocked)
+  ↓ If unbuilt: boot builder → upload artifacts & description → delete builder
+  ↓ Compare release vs applied description (→ apply needed)
+  ↓ Compose per-role env files from /runtime/ (empty/multi-line → blocked)
+  ↓ Switch backend first, then other roles in parallel:
+    boot idle slot → wait healthy pools → update live record → drain & delete old
+  ↓ Delete temp presigned URLs & env files from boot-diag
+  ↓ Publish frontend entries + smoke checks (unhealthy fails deploy)
 ```
 
-A **switch** moves one role to its new machine:
+During a **switch**, the new machine boots on the idle slot's reserved IP until LB pools report `infra-agent` healthy, updates the live record, then drains and deletes the old machine. Roles that finish switching stay on the new release even if a later role fails.
 
-1. The deploy makes the machine on the slot that does not serve, at that slot's reserved address.
-2. Its agent boots the release and answers the health check.
-3. Once every pool of the role shows the new address running, the deploy records it.
-4. The deploy orders the old machine to drain, and its agent fails the check.
-5. The load balancer stops routing to it. Its agent stops the containers after the drain time.
-6. The deploy deletes the old machine.
-
-A role whose new machine served keeps it, whatever fails after. The primary role runs migrations. The migrate companion runs at the boot of its new machine, before the app starts, and must succeed. A migration stuck on a lock fails the deploy. The boot diagnostics name the blocker. Run a migration that needs longer outside the deploy, and write the bulk write row first in its transaction, as the companion does for every migration ([CDC](../../cdc/README.md#operational-constraints)).
+`backend` runs the `migrate` companion at boot before starting the app; a migration blocked on a lock fails the deploy (boot diagnostics identify the blocker). Run long migrations outside deploys and write the bulk-write marker first in the transaction ([CDC](../../cdc/README.md#operational-constraints)).
 
 ## Replacement strategies
 
-You set each service's `replacementStrategy` in [description.yml](../infra/description.yml): whether its old and new machines overlap in a switch.
+Set `replacementStrategy` per service in [description.yml](../infra/description.yml):
 
 | Strategy | Services | Behavior | Downtime |
 | --- | --- | --- | --- |
-| **start-first** | backend, frontend, yjs, mcp, oauth (load balancer routes) | The new machine boots on the idle slot beside the old one. Once the pools see it healthy, the old one drains and goes. A new machine that never serves is deleted, and the old one keeps the traffic. | None for a release that only adds to the database: the pools hold both until the old one's check turns red. |
-| **stop-first** | cdc (the one replication slot), jobs (the one cron scheduler) | The old machine drains and goes first, then the new one boots. The new CDC process resumes the slot where the old one stopped reading. No change is lost. | Service gap during replacement. |
-| **single machine** (`singleVM`) | the backend machine when it runs a stop-first service in-process | start-first. The new process's CDC waits until the old machine drained: one session holds the replication slot. Both processes run the jobs service until then, and one of them claims each cron period. | None for HTTP. Live changes pause from the switch until the slot moves, up to a minute past the drain. No activity is lost. |
+| **start-first** | `backend`, `frontend`, `yjs`, `mcp`, `oauth` | New machine boots on idle slot; once healthy, old drains and is deleted. Failed replacements are deleted while old keeps traffic. | None for additive migrations |
+| **stop-first** | `cdc` (single slot), `jobs` (single cron) | Old machine drains and is deleted before new boots; CDC resumes without data loss. | Brief gap |
+| **singleVM** | Backend running stop-first services in-process | Uses `start-first`. New CDC waits for drain before claiming slot; overlapping `jobs` claim each cron period once. | None for HTTP; ≤1 min CDC pause |
 
-A release whose migration renames or drops a table or a column breaks the release that still serves, until the switch ends. An app with users deploys that one release as a planned stop: it sets the backend to `stop-first` in its `description.app.yml` and sets it back after. Such a release is easy to tell: its alignment ships a `hints.json` or a `data.sql`.
+Breaking migrations (renaming or dropping tables/columns) break the serving release until replacement finishes. Set `backend` to `stop-first` in `description.app.yml` during a planned stop, then restore `start-first` afterward (such releases include `hints.json` or `data.sql`).
 
 ## Runtime secret delivery
 
-A machine receives its runtime values once, in an env file. Each value has one container in the runtime folder, the secret folder the deploy key reads. Once the release is built and its description checked, the deploy composes each machine's file from the values its services consume. It writes the file to the boot-diag bucket.
+After validation, the deploy composes each machine's env file from `/runtime/`, writes it to boot-diag, and passes a one-time presigned URL in cloud-init user data. The machine saves it at `0600`; the deploy deletes the bucket copy once boot diagnostics arrive (or when the run ends).
 
-The new machine fetches the file once through a link in its user data and keeps it at `0600`. The deploy deletes the bucket's copy once the machine's boot diagnostics arrived, or at the end of the run.
-
-- **No secret in Pulumi state:** after each apply, operator tasks write generated secrets into Secret Manager.
-- **Kept until rotation:** a value that exists stays until a [rotation](./deployment/KEYS.md#rotation).
-- **No secret from a deploy:** an apply makes the generated values, and an operator stores the others in **env**.
-- **Uploads key:** written by an IAM update.
-- **Values fixed at boot:** a changed value reaches only the next deploy's machines, since a reboot fetches nothing.
-- **One line per value:** base64-encode a multi-line value and decode it in the service, as `DATABASE_SSL_CA` does.
+- **No secrets in Pulumi state:** `apply` writes generated secrets to Secret Manager; `iam` writes uploads and bucket keys ([Keys and rotation](./deployment/MANAGING_DEPLOYMENT.md#keys-and-rotation)).
+- **Operator values:** set via `pnpm cella infra env`; existing values remain until [rotation](./deployment/MANAGING_DEPLOYMENT.md#rotation).
+- **Fixed at boot:** updates reach only new machines; reboots do not re-fetch secrets.
+- **Single-line values:** base64-encode multi-line secrets and decode in the service (like `DATABASE_SSL_CA`).
 
 ## Load balancer and DNS
 
-Deploys never change the load balancer: the deploy key only reads it. The install's first apply makes it, before any machine. Its pools, their reserved addresses, its DNS records and its certificates come with it. They change only in an apply. Every apply also replaces a certificate that failed for good.
+Deploys never alter the load balancer (the deploy key is read-only there). `apply` manages the load balancer, pools, reserved IPs, DNS records, and TLS certificates, replacing permanently failed certificates. Any proxy or load balancer in front of the API must keep idle connections open longer than the SSE ping interval.
+
+## CLI commands
+
+`pnpm cella infra` runs the install wizard on an uninitialized stack ([Fresh installation](./deployment/FRESH_INSTALLATION.md)), or opens the interactive menu on an existing stack (`status`, `apply`, `env`, `releases`, `logs`, `db-open`/`db-close`, plus **more**).
+
+Commands under **more**:
+
+| Group | Commands |
+| --- | --- |
+| Deploy | `deploy-now`, `preview` |
+| Keys and IAM | `rotate-keys`, `rotate-secrets`, `operators`, `iam`, `repository-key` |
+| Repairs | `unlock`, `resume`, `state-remove` |
+| Database | `db-seed`, `db-reset` |
+| Environment | `env-import`, `teardown` |
+
+`db-reset` and `teardown` list deleted and retained resources before prompting for keys or confirmation.
+
+Every command runs standalone as `pnpm cella infra <command> [--mode <production|staging>]` (`pnpm cella infra help` lists all). Mutating commands always prompt interactively (no unattended mode). Only Pulumi commands need the Pulumi CLI; `status` and `logs` run without it.
+
+- `pnpm cella infra compose`: prints the rendered Compose file.
+- `pnpm cella infra description --mode <production|staging>`: prints the resolved description and overridden template values.
 
 ## Configuration
 
-You describe what only a deployment knows in [description.yml](../infra/description.yml). Your app's own lines go in `description.app.yml` beside it, and the engine merges the two ([The description](../infra/README.md#the-description)). The engine checks the merged description at load. The applied description holds it and the engine's fields of `appConfig` ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)). A release that changes one ends **apply needed** until an apply from a checkout with the change.
+Deployment settings live in [description.yml](../infra/description.yml) merged with `description.app.yml` ([The description](./deployment/MANAGING_DEPLOYMENT.md#the-description)). The engine validates and stores them with engine-relevant `appConfig` fields as the applied description ([What needs an apply](./deployment/MANAGING_DEPLOYMENT.md#what-needs-an-apply)); releases changing these end **apply needed**.
 
-| Key | What it holds | Applied by |
+| Config key | Defines | Applied by |
 | --- | --- | --- |
-| `services` | Per service: ports, which must match `appConfig.services`, machine size, replacement strategy, drain, load balancer route, env. `appConfig.services.<name>.enabled` decides which exist | **apply**, then the deploys make machines as it says |
-| `general` | Database node and volume, asset retention, the schedule's cadence | **apply** (privileged) |
-| `runtimeSecrets` | Who makes each runtime secret, its stored name and which services receive it | **apply** (privileged) |
-| `database` | The database, the services that read its connection strings, and the app's own `logins` on it: a provider level each, and the variable its connection string fills | **apply** (privileged) |
-| `buckets` | The app's private buckets, named `<slug>-<id>`, and a key per access with its rights and the services that read it | **iam** makes the keys, then **apply** (privileged) |
+| `services` | Ports (matching `appConfig.services`), size, strategy, drain, LB route, env (`appConfig.services.<name>.enabled` controls existence) | `apply`, then deploys provision machines |
+| `general` | DB node/volume, asset retention, schedule cadence | `apply` (privileged) |
+| `runtimeSecrets` | Source (generated, derived, operator), stored name, consumers | `apply` (privileged) |
+| `database` | Managed DB, connection-string consumers, custom `logins` | `apply` (privileged) |
+| `buckets` | Private buckets (`<slug>-<id>`) and per-access keys with rights/consumers | `iam` creates keys, then `apply` (privileged) |

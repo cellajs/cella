@@ -63,13 +63,12 @@ export const mediaBlockConfigs = {
 /** Block types the schemas add to or replace in BlockNote's defaults; a schema missing any of them fails to compile. */
 export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
 
-/** From the page's `og:type`, as the API answers it. */
+/** From the page's `og:type`, as returned by the API. */
 export const linkCardTypes = ['link', 'article', 'video'] as const;
 
 /**
- * A link that is an attachment, shown as a tile, with what the API read of the page when the link was added.
- * Every write and render checks its props with `safeLinkCardProps`:
- * `image` and `icon` only as asset URLs, a link only as http(s).
+ * Link attachment rendered as a tile with metadata fetched by the API.
+ * Writes and renders sanitize props via `safeLinkCardProps` (`image`/`icon` as asset URLs, `url` as http/https).
  */
 export const linkCardConfig = {
   type: 'linkCard' as const,

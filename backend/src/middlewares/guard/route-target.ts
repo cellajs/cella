@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 
-/** The 400 a guard answers for a route URL without the id it binds the request to. */
+/** 400 error returned when a guard's required route parameter is missing. */
 export const missingRouteParam = (name: 'tenantId' | 'organizationId') =>
   new AppError(400, 'invalid_request', 'error', { meta: { reason: `Missing ${name} parameter` } });
 

@@ -44,7 +44,7 @@ export const serviceAccountSchema = z
   })
   .openapi('ServiceAccount', {
     description:
-      'An actor that is not a person, in one tenant: API keys run as it, and it holds role bindings like a member holds memberships. An organization admin creates one, for example with Create API key in organization settings.',
+      'Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.',
     example: mockServiceAccountResponse(),
     'x-tags': schemaTags('data', 'service-accounts', 'cella'),
   });
@@ -54,15 +54,15 @@ export const apiKeySchema = createSelectSchema(apiKeysTable)
   .extend({ scopes: z.array(z.enum(accessScopes.all)), createdBy: nullableActorRefSchema })
   .openapi('ApiKey', {
     description:
-      'A secret key a service account authenticates with, sent as `Authorization: Bearer` or `x-api-key`. Only its prefix and last four characters are returned after creation; it can expire and be revoked.',
+      'Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.',
     example: mockApiKeyResponse(),
     'x-tags': schemaTags('data', 'service-accounts', 'cella'),
   });
 
 /** Returned once, at creation or roll: the only time the plaintext API key exists outside the caller. */
 export const createdApiKeySchema = apiKeySchema
-  .extend({ secret: z.string().describe('The plaintext API key; store it now, it is not shown again.') })
-  .openapi({ description: 'A newly created API key with its full secret, returned this once only.', example: mockCreatedApiKeyResponse() });
+  .extend({ secret: z.string().describe('Plaintext API key secret, returned once at creation and never shown again.') })
+  .openapi({ description: 'Newly created API key including its full plaintext secret, returned once only.', example: mockCreatedApiKeyResponse() });
 
 const apiKeyInputSchema = z.object({
   name: validNameSchema,

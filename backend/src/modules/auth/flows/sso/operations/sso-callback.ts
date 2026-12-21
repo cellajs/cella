@@ -9,9 +9,9 @@ import { completeSsoSignIn } from '#/modules/auth/flows/sso/operations/complete-
 import type { SsoCallbackContext } from '#/modules/auth/flows/sso/sso-schema';
 
 /**
- * Resumes the SSO round trip that `state` names, from the state cookie that holds its federation, verifier and nonce.
- * @throws AppError 400 `sso_failed` when the federation answered an error, 401 `invalid_state` without a matching
- *   state cookie, and what the exchange and the completion throw.
+ * Resumes the SSO round trip identified by `state` from the state cookie holding its federation, verifier, and nonce.
+ * @throws AppError 400 `sso_failed` when the federation returned an error, 401 `invalid_state` without a matching
+ *   state cookie, and errors thrown by the code exchange or sign-in completion.
  */
 export const finishSso = async (ctx: SsoCallbackContext) => {
   const { code, state, iss, error } = ctx.req.valid('query');

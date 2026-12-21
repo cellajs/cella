@@ -13,12 +13,12 @@ import type { StoreProof } from '~/modules/common/yjs/store-writer';
 import { queryClient } from '~/query/query-client';
 
 const maxBackoffMs = 30_000;
-/** Distinct tokens the relay refused, with no synced connection between them, before the connection stops for good. */
+// Consecutive distinct rejected tokens without a sync before stopping permanently.
 const maxTokenFailures = 5;
-/** Twice per renewal interval: the cached token's age depends on who fetched it last. */
+// Check twice per renewal window since cached token age varies.
 const tokenCheckMs = yjsTokenRenewMs / 2;
 
-/** Closes no reconnect can fix; 1009 is a frame too big for the relay, which a reconnect would send again. */
+// Terminal WebSocket close codes (1009 = frame too large).
 const finalCloses: ReadonlyMap<number, FinalAnswer> = new Map<number, FinalAnswer>([
   [yjsCloseCodes.EntityDeleted, 'deleted'],
   [yjsCloseCodes.AccessDenied, 'denied'],
@@ -31,20 +31,17 @@ const refusalOfCode: ReadonlyMap<number, YjsRefusal> = new Map<number, YjsRefusa
   [yjsRefusals.TooDeep, 'too-deep'],
 ]);
 
-/**
- * Once the handshake Step2 is saved and the counts match, the relay holds every edit of the document.
- * A new socket starts afresh: the next handshake's Step2 carries what the last socket left unconfirmed.
- */
+// Per-socket confirmation counters; reset on every reconnect.
 interface SocketLedger {
-  /** Step2 and Update frames sent on the socket. */
+  /** Step2 and Update frames sent on this socket. */
   sent: number;
-  /** `Saved` frames received on the socket. */
+  /** `Saved` frames received on this socket. */
   saved: number;
-  /** The `sent` count that includes the handshake's Step2; 0 until it went out. */
+  /** `sent` count at which the handshake Step2 went out; 0 until sent. */
   handshakeAt: number;
-  /** The socket's `SeedId` frame arrived and matched; sync frames before it are dropped. */
+  /** True after a matching `SeedId` frame arrives; earlier sync frames are dropped. */
   seedIdSeen: boolean;
-  /** The relay saved the handshake's Step2: it holds every edit the document held when the Step2 went out. */
+  /** True once the handshake Step2 is confirmed saved. */
   handshakeProven: boolean;
 }
 
@@ -63,7 +60,7 @@ function syncSubtype(data: unknown): number | null {
   return decoding.readVarUint(decoder);
 }
 
-/** y-websocket creates one socket per connection attempt: each restarts the ledger. */
+// WebSocket subclass that resets `ledger` per connection attempt and counts sent Step2/Update frames.
 const ledgerSocket = (ledger: SocketLedger, onHandshakeSent: () => void): typeof WebSocket =>
   class LedgerSocket extends WebSocket {
     constructor(url: string | URL, protocols?: string | string[]) {
@@ -74,51 +71,44 @@ const ledgerSocket = (ledger: SocketLedger, onHandshakeSent: () => void): typeof
     override send(data: Parameters<WebSocket['send']>[0]) {
       super.send(data);
       const subtype = syncSubtype(data);
-      // The relay answers each Step2 and Update with `Saved`.
+      // Relay replies to each Step2 and Update with a `Saved` frame.
       if (subtype !== yjsSyncSubtypes.Step2 && subtype !== yjsSyncSubtypes.Update) return;
       ledger.sent++;
       if (subtype === yjsSyncSubtypes.Step2 && ledger.handshakeAt === 0) {
         ledger.handshakeAt = ledger.sent;
-        // Runs as the handshake's Step2 goes out, before the relay can answer it.
         onHandshakeSent();
       }
     }
   };
 
-/** Null before a token arrived, and once the token route refused. */
 const tokenOf = (state: QueryState<string> | undefined) => usableToken(state?.data, state?.error);
 
 export const heldToken = ({ entityType, entityId }: Pick<YjsDocRef, 'entityType' | 'entityId'>) =>
   tokenOf(queryClient.getQueryState<string>(yjsTokenKeys.entity(entityType, entityId)));
 
-/** What the socket binding reads of a connection and reports to it, beside what its HTTP link does. */
+/** Connection callbacks extending `HttpLinkPort` for the relay WebSocket transport. */
 export interface SocketPort extends HttpLinkPort {
   awareness: Awareness;
-  /** The connection ended: closes change nothing. */
   ended: () => boolean;
-  /** A token arrived for a provider that waits for one. */
   connect: () => void;
-  /** The socket started opening: the connection arms its switch to HTTP. */
+  /** Called when opening a socket to arm the HTTP fallback deadline. */
   onConnecting: () => void;
   onSync: (synced: boolean) => void;
   onRefusal: (refusal: YjsRefusal | 'other' | null) => void;
-  /** The relay refused `maxTokenFailures` tokens in a row. */
+  /** Called after `maxTokenFailures` consecutive token rejections. */
   onExpired: () => void;
 }
 
 export interface SocketBinding {
   provider: WebsocketProvider;
   link: HttpLink;
-  /** True once the relay holds every edit of the document. */
+  /** True once the relay confirms every sent edit on the open socket. */
   clean: () => boolean;
-  /** Ends the token watch and the renewal timer. */
+  /** Unsubscribes token updates and clears the renewal timer. */
   release: () => void;
 }
 
-/**
- * Binds one document to the relay: the provider, its ledger socket, the HTTP link, one listener per provider event.
- * Nothing connects yet: without a token the provider waits for one, and a stored document is editable meanwhile.
- */
+/** Binds a document to the relay WebSocket provider and HTTP fallback without connecting immediately. */
 export function bindSocket(port: SocketPort): SocketBinding {
   const { docRef, yDoc, awareness } = port;
   const tokenQueryKey = yjsTokenKeys.entity(docRef.entityType, docRef.entityId);
@@ -129,7 +119,7 @@ export function bindSocket(port: SocketPort): SocketBinding {
   const provider = new WebsocketProvider(appConfig.yjsUrl, docRef.entityId, yDoc, {
     params: { token: heldToken(docRef) ?? '' },
     awareness,
-    // y-websocket's tab channel lacks the seed id: tabs on two seed ids would merge two histories.
+    // Disabled because y-websocket BroadcastChannel omits `seedId` and would merge mismatched histories.
     disableBc: true,
     connect: false,
     maxBackoffTime: maxBackoffMs,
@@ -137,18 +127,17 @@ export function bindSocket(port: SocketPort): SocketBinding {
       handshake = port.handshakeProof();
     }),
   });
-  // y-websocket keeps reconnecting under HTTP, and its first sync hands the document back.
+  // y-websocket keeps reconnecting during HTTP fallback and resumes on sync.
   const link = new HttpLink(port);
 
-  // `provider.params.token` is the one held token; this is the newest one the open socket carried.
+  // Latest token sent on the currently open WebSocket.
   let socketToken = provider.params.token;
-  // The open socket takes a fresher token, or the relay closes it at the expiry of the one it holds.
   const renew = (next: string) => {
     if (next === socketToken || provider.ws?.readyState !== WebSocket.OPEN) return;
     provider.ws.send(renewalFrame(next));
     socketToken = next;
   };
-  // y-websocket reads the params as it opens a socket, before 'connecting'; a newer token goes out on open.
+  // y-websocket captures params before 'connecting'; send any newer token on 'connected'.
   provider.on('status', ({ status }) => {
     if (status === 'connecting') {
       socketToken = provider.params.token;
@@ -156,7 +145,7 @@ export function bindSocket(port: SocketPort): SocketBinding {
     } else if (status === 'connected') renew(provider.params.token);
   });
 
-  // A removal is the cache's clear at sign-out, which the connection's user watch handles.
+  // Cache removals happen on sign-out and are handled by the user subscription.
   const unsubscribeToken = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' || event.query.queryHash !== tokenQueryHash) return;
     const state: QueryState<string> = event.query.state;
@@ -166,21 +155,20 @@ export function bindSocket(port: SocketPort): SocketBinding {
       provider.params.token = next;
       if (next === held) return;
       renew(next);
-      // A provider waiting for a token connects: opened without one, or after the relay refused the last token.
+      // Reconnect a provider waiting on a token after offline start or rejection.
       if (!provider.shouldConnect) port.connect();
       return;
     }
-    // A refused token cannot come back: the connection ends, also one opened offline that never held a token.
     const refusal = yjsTokenRefusal(state.error);
     if (refusal) port.onEnd(refusal);
   });
 
-  // Renewed while a token is held, even unobserved; an editor's refetch gets the same cached answer.
+  // Keep renewing unobserved connections; editor refetches share the cached token.
   const renewTimer = setInterval(() => {
     if (provider.params.token && onlineManager.isOnline()) queryClient.query(yjsTokenQueryOptions(docRef)).catch(() => {});
   }, tokenCheckMs);
 
-  // Cleared on sync, not on open: the relay closes on an unusable token only after the handshake.
+  // Clear on sync (not open) because invalid-token closes happen after the handshake.
   const refusedTokens = new Set<string>();
   provider.on('sync', (synced: boolean) => {
     if (synced) refusedTokens.clear();
@@ -188,10 +176,10 @@ export function bindSocket(port: SocketPort): SocketBinding {
   });
 
   provider.on('connection-close', (event: CloseEvent | null) => {
-    // A local close carries no event; it and every transient close reconnect with backoff.
+    // Local closes carry no event; transient closes reconnect with backoff.
     if (!event || port.ended()) return;
 
-    // y-websocket reconnects with a newer held token; without one, the provider waits for the token watch.
+    // Pause reconnect until a fresh token arrives if the current token was rejected.
     if (event.code === yjsCloseCodes.TokenInvalid) {
       refusedTokens.add(socketToken);
       if (refusedTokens.size >= maxTokenFailures) {
@@ -200,7 +188,6 @@ export function bindSocket(port: SocketPort): SocketBinding {
       }
       if (provider.params.token !== socketToken) return;
       provider.shouldConnect = false;
-      // Fetched by the connection, observed or not; the token watch takes its answer, a refusal included.
       void queryClient.invalidateQueries({ queryKey: tokenQueryKey, refetchType: 'none' });
       queryClient.query(yjsTokenQueryOptions(docRef)).catch(() => {});
       return;
@@ -210,19 +197,19 @@ export function bindSocket(port: SocketPort): SocketBinding {
     if (reason) port.onEnd(reason);
   });
 
-  // Another seed id is a reseed: this document is replaced before y-websocket merges or uploads any of it.
+  // Reseed replaces the document before y-websocket merges or uploads stale state.
   provider.messageHandlers[yjsMessageTypes.SeedId] = (_encoder, decoder) => {
     if (!port.adoptSeedId(decoding.readVarString(decoder))) return port.onEnd('replaced');
     ledger.seedIdSeen = true;
   };
 
-  // Peers' updates can arrive before `SeedId` and are dropped: the handshake Step2 that follows carries them.
+  // Drop sync frames arriving before `SeedId`; the subsequent Step2 includes them.
   const readSync = provider.messageHandlers[yjsMessageTypes.Sync];
   provider.messageHandlers[yjsMessageTypes.Sync] = (...args) => {
     if (ledger.seedIdSeen) readSync(...args);
   };
 
-  // One per Step2 or Update this socket sent, in order.
+  // Matches sent Step2 and Update frames in order.
   provider.messageHandlers[yjsMessageTypes.Saved] = () => {
     ledger.saved++;
     if (ledger.handshakeAt > 0 && ledger.saved >= ledger.handshakeAt && !ledger.handshakeProven) {
@@ -233,7 +220,7 @@ export function bindSocket(port: SocketPort): SocketBinding {
     port.onChange();
   };
 
-  // Dropped before the socket's `SeedId`, like sync frames: a broadcast can arrive ahead of it.
+  // Drop broadcasts arriving before `SeedId`.
   provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
     if (!ledger.seedIdSeen) return;
     const code = decoding.readVarUint(decoder);

@@ -6,7 +6,7 @@ vi.mock('../lib/db', () => ({ cdcDb: {} }));
 vi.mock('../pipeline/collect-message', () => ({ runBetweenFlushes: vi.fn() }));
 
 import { addCounts, fence, isVisibleIn, parseSnapshot, plainCounts } from '../lib/fence';
-import { compareBooks } from '../pipeline/verify';
+import { compareSyncCounters } from '../pipeline/verify';
 import type { CounterDeltas } from '../types';
 
 const counters = (entries: Record<string, Record<string, number>>): CounterDeltas => new Map(Object.entries(entries));
@@ -135,20 +135,20 @@ describe('plainCounts and addCounts', () => {
   });
 });
 
-describe('compareBooks', () => {
+describe('compareSyncCounters', () => {
   const stored = counters({ org: { 'e:c:attachment': 5, 'm:c:total': 3, sequence: 40, 'e:f:attachment': 40, membership: 7 } });
 
   it('finds nothing when the stored counts plus what the count already saw equal the count', () => {
     // Two creates committed before the snapshot and were recorded after it.
     const counted = counters({ org: { 'e:c:attachment': 7, 'm:c:total': 3, sequence: 40, 'e:f:attachment': 40 } });
 
-    expect(compareBooks(stored, counted, counters({ org: { 'e:c:attachment': 2 } }))).toEqual([]);
+    expect(compareSyncCounters(stored, counted, counters({ org: { 'e:c:attachment': 2 } }))).toEqual([]);
   });
 
   it('must not accept a count that differs, and says by how much', () => {
     const counted = counters({ org: { 'e:c:attachment': 7, 'm:c:total': 2, sequence: 40, 'e:f:attachment': 40 } });
 
-    expect(compareBooks(stored, counted, new Map())).toEqual([
+    expect(compareSyncCounters(stored, counted, new Map())).toEqual([
       { channelKey: 'org', key: 'e:c:attachment', stored: 5, counted: 7 },
       { channelKey: 'org', key: 'm:c:total', stored: 3, counted: 2 },
     ]);
@@ -157,7 +157,7 @@ describe('compareBooks', () => {
   it('must not accept a sequence counter or a frontier below a value the tables hold', () => {
     const counted = counters({ org: { 'e:c:attachment': 5, 'm:c:total': 3, sequence: 44, 'e:f:attachment': 44 } });
 
-    expect(compareBooks(stored, counted, new Map())).toEqual([
+    expect(compareSyncCounters(stored, counted, new Map())).toEqual([
       { channelKey: 'org', key: 'sequence', stored: 40, counted: 44 },
       { channelKey: 'org', key: 'e:f:attachment', stored: 40, counted: 44 },
     ]);
@@ -166,25 +166,25 @@ describe('compareBooks', () => {
   it('accepts a sequence counter ahead of the tables: its values went to rows that are gone', () => {
     const counted = counters({ org: { 'e:c:attachment': 5, 'm:c:total': 3, sequence: 31, 'e:f:attachment': 31 } });
 
-    expect(compareBooks(stored, counted, new Map())).toEqual([]);
+    expect(compareSyncCounters(stored, counted, new Map())).toEqual([]);
   });
 
   it('counts a key the tables give no row for as zero', () => {
     const counted = counters({ org: { 'm:c:total': 3, sequence: 40 } });
 
-    expect(compareBooks(stored, counted, new Map())).toEqual([{ channelKey: 'org', key: 'e:c:attachment', stored: 5, counted: 0 }]);
+    expect(compareSyncCounters(stored, counted, new Map())).toEqual([{ channelKey: 'org', key: 'e:c:attachment', stored: 5, counted: 0 }]);
   });
 
   it('counts a channel without a stored row from zero', () => {
     const counted = counters({ fresh: { 'e:c:attachment': 1, sequence: 9 } });
 
-    expect(compareBooks(new Map(), counted, new Map())).toEqual([
+    expect(compareSyncCounters(new Map(), counted, new Map())).toEqual([
       { channelKey: 'fresh', key: 'e:c:attachment', stored: 0, counted: 1 },
       { channelKey: 'fresh', key: 'sequence', stored: 0, counted: 9 },
     ]);
   });
 
   it('leaves the counter row of a channel that is gone alone', () => {
-    expect(compareBooks(counters({ gone: { 'e:c:attachment': 4 } }), new Map(), new Map())).toEqual([]);
+    expect(compareSyncCounters(counters({ gone: { 'e:c:attachment': 4 } }), new Map(), new Map())).toEqual([]);
   });
 });

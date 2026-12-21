@@ -1,6 +1,6 @@
 ---
 name: align
-description: Apply pending cella upstream alignments to an app after an upgrade. Lists the open alignments with pnpm cella align, runs each one's codemod or manual steps in order, reads the app code typecheck cannot judge, gates on pnpm check, records what was handled, reads the upgrade's commits to the reference modules for patterns no alignment names, and reports each outcome in the upgrade PR.
+description: Apply pending cella upstream alignments to an app after an upgrade. Lists the open alignments with pnpm cella align, runs each one's codemod or manual steps in order, reads the app code typecheck cannot judge, gates on pnpm check, records what was handled, reads the upgrade's commits to the reference modules for patterns no alignment covers, and reports each outcome in the upgrade PR.
 ---
 <!-- review:reviewed by:flipvanhaaren (2026-12-12, 13f7db8e) -->
 
@@ -41,7 +41,7 @@ pnpm cella align show <id>
 ```
 
 - **`kind: codemod`**: report, read what it will touch, then apply. Files identical to upstream
-  stay as they are, so the rewrite only reaches code the app owns or changed:
+  stay as they are; the rewrite only reaches code the app owns or changed:
   ```sh
   pnpm cella align run <id>                      # report over the README's roots
   pnpm cella align run <id> -- rewrite <roots>   # apply
@@ -109,7 +109,7 @@ git grep -n <identifier> "$new" -- cella/alignments                          # t
 ```
 
 `upgrade.removedStillNamed` lists the operation ids and locale keys the upgrade removed that app
-files still name, each with its hits: every hit is a finding. Two empty lists end the step.
+files still reference, each with its hits: every hit is a finding. Two empty lists end the step.
 
 An app-owned module (`maintainer: 'app'`) whose entity
 `shared/config/hierarchy-config.ts` declares with `.product` is the twin of `attachment`, one
@@ -117,7 +117,7 @@ declared with `.channel` the twin of `organization`; files pair by role with the
 (`attachment-queries.ts` and `<name>-queries.ts`, `organization-page.tsx` and `<name>-page.tsx`).
 
 - **Order**: the list puts commits without `!` in the subject first, since no alignment covers
-  them. Then each `!` commit, for what no alignment names: grep the alignments for each identifier
+  them. Then each `!` commit, for what no alignment specifies: grep the alignments for each identifier
   its diff changes. A change a later commit in the range rewrites is checked once, against the
   template file at `$new`.
 - **Skip**: a commit or hunk that changes only tests, stories or comments, and a change with no
@@ -162,7 +162,7 @@ gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@/tmp/body.md
 
 ## Notes
 
-- **Idempotency.** Codemods are no-ops on aligned code, so a rerun after a partial failure is
+- **Idempotency.** Codemods are no-ops on aligned code; a rerun after a partial failure is
   safe. Manual and SQL steps may not be; read before re-running.
 - **`breaking: false`**: nothing breaks, and an app that copied the pattern follows where it
   serves the app. Mark it either way (`nothing` or `code`): an unmarked one stays listed as open.

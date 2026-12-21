@@ -5,7 +5,7 @@ import { requireStepUp, type StepUpKind, stepUpWindow } from '#/modules/auth/cor
 
 const stepUpMinutes = stepUpWindow.seconds() / 60;
 
-/** Runs after `userGuard`; refuses with 403 `step_up_required`, naming what the user can offer for `kind`. */
+/** Runs after `userGuard`; rejects with 403 `step_up_required` specifying accepted step-up methods for `kind`. */
 const stepUpKindGuard = (kind: StepUpKind, functionName: string, name: string, description: string) =>
   xMiddleware({ functionName, type: 'x-guard', errors: [403], requires: ['session'], name, description }, async (ctx, next) => {
     await requireStepUp(ctx, kind);

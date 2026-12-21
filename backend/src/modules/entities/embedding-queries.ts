@@ -6,21 +6,20 @@ import { requestOrganization } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 
 /**
- * The `ids` of rows in the request's organization that the writer reads, in the given order, once each, in lowercase.
- * A host gains no id its writer cannot read; an id in `held`, which the stored host row holds, is kept unchecked.
- * @param held the ids the stored host row holds: an update passes the stored array, a create passes `[]`.
- * @throws AppError 500 on a context without `tenantGuard` and `orgGuard`.
+ * Filters `ids` to lowercase rows in the request's organization that the writer can read, preserving order and deduplicating.
+ * @param held - Ids already stored on the host row (kept without re-checking); pass `[]` on create.
+ * @throws AppError 500 if `tenantGuard` or `orgGuard` did not run.
  */
 export const filterExistingProductIds = async (
   ctx: ActorContext,
   { entityType, ids, held }: { entityType: ProductEntityType; ids: string[]; held: readonly string[] },
 ) => {
-  // A uuid column matches an id in any letter case and answers it in lowercase.
+  // Postgres uuid columns match case-insensitively and return lowercase.
   const stored = [...new Set(ids.map((id) => id.toLowerCase()))];
   const kept = new Set(held.map((id) => id.toLowerCase()));
   const unheld = stored.filter((id) => !kept.has(id));
   if (unheld.length) {
-    // The request's organization limits the read: a host names only rows its organization holds.
+    // Assert org context; hosts may only reference rows in their own organization.
     requestOrganization(ctx, entityType);
     for (const id of (await partitionByPermission(ctx, 'read', entityType, unheld)).allowedIds) kept.add(id);
   }

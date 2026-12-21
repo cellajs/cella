@@ -51,7 +51,7 @@ function storedMutationState(state: DehydratedMutation['state']): DehydratedMuta
   return { ...state, isPaused: true, failureCount: Math.max(state.failureCount, 1) };
 }
 
-/** Drops a function `suppressGlobalErrorToast`, which the store refuses; a replay that fails toasts globally. */
+// Drops a function `suppressGlobalErrorToast` (not cloneable in IndexedDB); replayed failures toast globally.
 function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
   if (typeof meta?.suppressGlobalErrorToast !== 'function') return meta;
   const { suppressGlobalErrorToast: _rule, ...stored } = meta;
@@ -61,14 +61,11 @@ function storedMeta(meta: DehydratedQuery['meta']): DehydratedQuery['meta'] {
 const storedMutations = (queued: DehydratedMutation[]): DehydratedMutation[] =>
   queued.map((mutation) => withVariablesVersion({ ...mutation, meta: storedMeta(mutation.meta), state: storedMutationState(mutation.state) }));
 
-/** Diff key of a stored query; `dataUpdateCount` tells apart two updates in the same millisecond. */
+// Diff key for incremental writes; `dataUpdateCount` distinguishes updates within the same millisecond.
 const stateKeyOf = ({ dataUpdatedAt, dataUpdateCount, isInvalidated }: DehydratedQuery['state']) =>
   `${dataUpdatedAt}:${dataUpdateCount}:${isInvalidated}`;
 
-/**
- * Names the rows a stored query holds: two browser tabs with the same rows give them the same name. `seq` is left out, because
- * the tab that made an edit still holds the row's earlier one.
- */
+// Hashes stored product rows while ignoring `seq`, which may lag on the tab that initiated an edit.
 async function contentHashOf(data: unknown): Promise<string> {
   const text = JSON.stringify(data, (key, value) => (key === 'seq' ? undefined : value));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -87,7 +84,7 @@ function getBrowserTabId(): string {
 const browserTabId = getBrowserTabId();
 const hasWebLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
 
-/** Browser tabs of every release version lock and query this name, so it never changes. */
+// Shared across all release versions to detect open browser tabs; keep prefix stable.
 const tabLockPrefix = `${sharedNamePrefix}-tab-open:`;
 
 /** Holds this browser tab's lock until the tab closes: other tabs' restore reads it as this tab being open. */
@@ -125,7 +122,7 @@ let lastMutationsSnapshot = '';
 let lastSyncCheckpoint: SyncCheckpoint | null = null;
 /** The client the store is written from, set from a completed restore until `resetPersister`. */
 let source: { queryClient: QueryClient; unsubscribe: () => void } | null = null;
-/** Whether a change waits for a write; a failed write leaves it set for the next one. */
+// Pending write flag; kept true after a failed write for retry.
 let writeOwed = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 /** True when `timer` is set for a queue change; later edits never postpone that timer. */
@@ -366,8 +363,7 @@ export async function restorePersistedCache(queryClient: QueryClient): Promise<v
   // A reset while this read ran cleared the memory it would fill: the restore that follows the reset reads again.
   if (!stored || epoch !== startedIn) return;
 
-  // The checkpoint speaks for the product queries its browser tab knew, as that tab knew them: any other comes back invalidated.
-  // A query of no product goes stale by age.
+  // Invalidate product queries not matching the checkpoint's content hashes; non-product queries expire by age.
   const known = restoreSyncCheckpoint(stored.sync) ? stored.contentHashes : undefined;
   const queries = stored.queries.map(({ id: _id, contentHash, ...query }): DehydratedQuery => {
     lastPersisted.set(query.queryHash, { stateKey: stateKeyOf(query.state), contentHash });

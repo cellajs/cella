@@ -20,22 +20,22 @@ export const yjsTokenResponseSchema = z.object({ token: z.string() });
 
 export const yjsPullBodySchema = yjsDocumentSchema.extend({
   /** About 8 bytes per client that ever edited the document; 256K characters hold some 24,000 of them. */
-  stateVector: yjsBytesBodySchema(262_144).describe("The caller's state vector: the answer carries what it lacks"),
+  stateVector: yjsBytesBodySchema(262_144).describe('Caller Yjs state vector; the response returns updates missing from it.'),
 });
 
 export const yjsPullResponseSchema = z.object({
-  seedId: z.uuid().describe("The document's seed id: another one than the caller holds means the server reseeded it"),
-  update: yjsBytesSchema.describe("What the caller's state vector lacks, as one Yjs update"),
-  stateVector: yjsBytesSchema.describe("The server's state vector, so the caller can post what the server lacks"),
+  seedId: z.uuid().describe('Document seed ID; a mismatch with the caller value indicates the server reseeded the document.'),
+  update: yjsBytesSchema.describe('Single Yjs update containing changes missing from the caller state vector.'),
+  stateVector: yjsBytesSchema.describe('Server Yjs state vector used by the caller to compute updates to push.'),
 });
 
 export const yjsPushBodySchema = yjsDocumentSchema.extend({
-  seedId: z.uuid().describe('The seed id the update was made under'),
-  update: yjsBytesBodySchema(base64urlLength(yjsHttpChunkBytes)).describe('One Yjs update of at most 512 KB'),
+  seedId: z.uuid().describe('Document seed ID under which this update was created.'),
+  update: yjsBytesBodySchema(base64urlLength(yjsHttpChunkBytes)).describe('Single Yjs update up to 512 KB.'),
 });
 
 export const yjsPushResponseSchema = z.object({
-  status: z.enum(['appended', 'empty']).describe('`appended` once the update is logged; `empty` when it carried nothing the document lacked'),
+  status: z.enum(['appended', 'empty']).describe('`appended` if the update was logged, or `empty` if it contained no new changes for the document.'),
 });
 
 /** The body the relay posts to the internal materialize route, which is out of the spec. */
@@ -49,10 +49,7 @@ export const yjsMaterializeBodySchema = z.object({
   editors: z.array(validUuidSchema).min(1).max(50),
   /** When the log took the newest of the editors' updates: `description` counts as edited then. */
   editedAt: z.iso.datetime(),
-  /**
-   * Outside writes merged into `description`, by id; another outside write of the document refuses the write (409).
-   * Absent means none: a window that holds an outside write then gets 409.
-   */
+  /** Outside write ids merged into `description` (default empty); any unmerged outside write rejects the request with 409. */
   outsideWriteIds: z.array(z.number().int()).max(yjsMaxOutsideWriteIds).default([]),
 });
 

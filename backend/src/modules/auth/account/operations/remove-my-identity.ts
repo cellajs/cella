@@ -10,10 +10,7 @@ import { findConnectionById } from '#/modules/connections/connections-queries';
 import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
-/**
- * Removes an institution identity from the signed-in user. Whoever signed in through it is out:
- * the user's other sessions end. An id the user does not hold changes nothing.
- */
+/** Removes an institution identity from the current user and revokes other sessions; ignores unknown ids. */
 export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
   const { user } = ctx.var;
 
@@ -21,16 +18,13 @@ export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
   if (!removed) return;
 
   await endMyOtherSessions(ctx);
-  // The institution's name; the federation's once the connection is deleted, from the method slug the identity stores.
+  // Fall back to the federation label if the SSO connection was deleted.
   const connection = removed.connectionId ? await findConnectionById(ctx, { id: removed.connectionId }) : undefined;
   const provider = connection?.name ?? authMethodLabels[removed.provider as AuthMethod] ?? removed.provider;
   sendAccountSecurityEmail(user, 'identity-removed', { provider });
 }
 
-/**
- * Removes a proven address besides the primary from the signed-in user: a sign-in link to it no longer reaches the
- * account, and the user's other sessions end. An id the user does not hold, or the primary's, changes nothing.
- */
+/** Removes a secondary email from the current user, deletes its magic-link tokens, and revokes other sessions; ignores primary or unknown ids. */
 export async function removeMyEmailOp(ctx: UserContext, emailId: string) {
   const { user } = ctx.var;
 

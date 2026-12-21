@@ -50,7 +50,7 @@ export interface PermissionRules {
 }
 
 export interface PermissionDecision<T extends Binding = Binding> {
-  /** What the access scopes of an API key or access token leave of the actor's grants. */
+  /** Actor grants narrowed by API key or access token scopes. */
   can: Record<EntityActionType, boolean>;
   /** The actor's first binding on the row's primary channel, a user's membership row; null without one. */
   membership: T | null;

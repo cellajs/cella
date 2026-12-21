@@ -28,7 +28,7 @@ export function startWsServer(): void {
   const options: ServerOptions & { closeTimeout: number } = {
     noServer: true,
     maxPayload: yjsMaxUpdateBytes,
-    // The relay speaks no subprotocol: its handshake agrees to none a client offers (RFC 6455 §4.2.2).
+    // Reject all WebSocket subprotocols (RFC 6455 §4.2.2).
     handleProtocols: () => false,
     closeTimeout: resourceLimits.socket.closeTimeoutMs,
   };
@@ -39,7 +39,7 @@ export function startWsServer(): void {
   setupConnectionHandler(wsServer);
 }
 
-/** Closes every socket with 1001, then ends the log listener, flushes the notifier and ends the pool, in that order. */
+/** Closes all sockets (1001), stops the log listener, flushes pending notices, and closes the DB pool. */
 export async function closeWsServer(): Promise<void> {
   log.info('Yjs relay stopping...');
 
@@ -57,14 +57,14 @@ export async function closeWsServer(): Promise<void> {
   }
 
   await stopLogListener();
-  // Rows appended before the sockets closed still reach the other relays.
+  // Flush notices for updates appended just before shutdown.
   await logNotifier.flush();
   await closeDb();
 
   log.info('Yjs relay stopped');
 }
 
-/** Open editor sockets on this relay. */
+/** Returns the number of open WebSocket connections on this relay. */
 export function getSocketCount(): number {
   return wss?.clients.size ?? 0;
 }

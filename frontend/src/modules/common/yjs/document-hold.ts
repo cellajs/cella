@@ -14,24 +14,24 @@ import {
 import { firstLineOf, yDocLabel } from '~/modules/common/yjs/ydoc-label';
 import { userStore } from '~/modules/user/user-store';
 
-// How long an ending upload waits for a rebuilt document to sync before its file counts as lost
+// Timeout waiting for a rebuilt document to become editable before dropping the upload.
 const editableWaitMs = 30_000;
-// A peer that joined or reconnected ignores a presence state at a clock it already holds: the claim repeats this often
+// Presence renewal interval so reconnecting peers see updated clocks for active upload claims.
 const claimRenewMs = 2_000;
 
-/** Keeps the connection open for an upload: its end writes the file into the document, also with no editor left. */
+/** Keeps a document connection alive while an upload finishes writing its file block. */
 export interface DocumentHold {
-  /** Resolves once the document can be edited; null once the connection ended or went, or after `editableWaitMs`. */
+  /** Resolves once editable; null if ended, destroyed, or `editableWaitMs` elapses. */
   fragment: () => Promise<Y.XmlFragment | null>;
-  /** The document as the connection holds it now, ready or not; null once the connection went. */
+  /** Current fragment regardless of readiness; null if the connection was destroyed. */
   fragmentNow: () => Y.XmlFragment | null;
-  /** False once the connection ended: nothing written into the document reaches a server. */
+  /** False once the connection ended and writes can no longer reach the server. */
   saves: () => boolean;
-  /** True once the entity went with its document: nothing is left to open. */
+  /** True when the entity was deleted. */
   deleted: () => boolean;
-  /** How a toast names the document. */
+  /** Display label for upload notices. */
   label: () => string;
-  /** Ends the hold once the server saved what the upload wrote: until then the presence keeps claiming its blocks. */
+  /** Releases the hold and upload claim once the server confirms the written update. */
   release: () => void;
 }
 
@@ -52,7 +52,7 @@ export function announceUploads(conn: YjsConnection) {
   }
 }
 
-// The relay forwards presence at once but an update only once stored: a claim released with the write arrives first
+// Wait for persistence before clearing the presence claim because the relay forwards presence immediately.
 function whenSaved(conn: YjsConnection, run: () => void) {
   const saved = () => !stateOf(conn).unsaved || !isOpen(conn);
   if (saved()) return run();
@@ -82,7 +82,7 @@ function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
   });
 }
 
-// An ended connection takes no hold: nothing written into it could be saved
+// Ended connections cannot accept holds because writes will never save.
 export function holdConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
   const { entityId, entityType } = conn.docRef;
   if (!isOpen(conn)) return null;

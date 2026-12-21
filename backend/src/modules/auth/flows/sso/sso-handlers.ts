@@ -16,8 +16,7 @@ app.openapi(authSsoRoutes.getSsoEntry, async (ctx) => ctx.json(await getSsoEntry
 app.openapi(authSsoRoutes.startSsoAddIdentity, async (ctx) => {
   const { user, session } = ctx.var;
 
-  // The federation's callback is a cross-site navigation: this Lax cookie's token names the account.
-  // The token serves only while the asking session lives: a sign-out ends an identity add left half-way.
+  // The federation callback is a cross-site navigation: this Lax cookie identifies the account while the requesting session is active.
   await issueCookieToken(ctx, { kind: 'sso-add-identity', userId: user.id, email: user.email, createdBy: user.id, sessionId: session.id });
 
   return ctx.body(null, 204);

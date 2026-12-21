@@ -8,7 +8,7 @@ import { findConnectionById } from '#/modules/connections/connections-queries';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * The public halves of an LTI connection's own keys, also while the connection awaits its platform's answer.
+ * Returns the public halves of an LTI connection's keys, including while awaiting the platform's registration response.
  * @throws AppError 404 `not_found` for an unknown or deleted LTI connection id, or a connection without a key.
  */
 export async function getLtiKeySetOp(connectionId: string) {

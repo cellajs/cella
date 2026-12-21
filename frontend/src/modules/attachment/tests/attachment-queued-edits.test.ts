@@ -267,7 +267,7 @@ describe('the echo of the tab’s own write', () => {
       path: ctx.organizationId,
       rows: [{ subjectId: att1, seq: 3, stx: stored.stx, actorId: 'user-a' }],
       overflow: null,
-      spreadWindow: null,
+      jitterWindow: null,
       propagation: null,
     });
     answer(stored);

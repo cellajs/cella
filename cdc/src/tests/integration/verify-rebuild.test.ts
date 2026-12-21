@@ -8,7 +8,7 @@ import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { mockAttachment } from '#/modules/attachment/attachment-mocks';
 import { recountChannelCounters } from '#/modules/entities/counters-queries';
-import { awaitBooksAnswer, clearBooksRequest, findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
+import { awaitSyncCounterResult, clearSyncCounterRequest, findSyncCounterRequest, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { type SyncCorrection, syncIncidentsTable, syncStateTable } from '#/modules/entities/sync-state-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
@@ -20,8 +20,15 @@ import { fence } from '../../lib/fence';
 import { replicationState } from '../../lib/replication-state';
 import { walLevelProblem } from '../../lib/setup-check';
 import { gradeHealth } from '../../network/health';
-import { createReplicationSlot, findReplicationSlot, settleLostCases } from '../../pipeline/replication';
-import { answerBooksRequests, readSyncState, rebuildBooks, startBooksSchedule, stopBooksSchedule, verifyBooks } from '../../pipeline/verify';
+import { createReplicationSlot, findReplicationSlot, runFullResets } from '../../pipeline/replication';
+import {
+  processSyncCounterRequests,
+  readSyncState,
+  rebuildSyncCounters,
+  startCounterVerifySchedule,
+  stopCounterVerifySchedule,
+  verifySyncCounters,
+} from '../../pipeline/verify';
 import { type AttachmentHome, type CdcPipelineHarness, seedAttachmentHome, startCdcPipeline, waitFor } from './pipeline-harness';
 
 const wsPort = Number(new URL(process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4788').port || 4788);
@@ -216,7 +223,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Rows keep arriving while the count runs: some commit before its snapshot and are recorded after it.
       const written: string[] = [];
-      const differences = await whileWriting(written, 1, () => verifyBooks());
+      const differences = await whileWriting(written, 1, () => verifySyncCounters());
       await recorded(written);
 
       expect(written.length).toBeGreaterThan(0);
@@ -235,7 +242,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // A lost increment, and a sequence counter behind a value a row already holds.
       await setCounts({ 'e:c:attachment': existing + 3, sequence: 1 });
 
-      const differences = await verifyBooks();
+      const differences = await verifySyncCounters();
 
       expect(differences).toEqual(
         expect.arrayContaining([
@@ -255,7 +262,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Positive control: right books again.
       await fencePassed();
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
       expect(await generation()).toBe(rebuilt);
     }, 60_000);
 
@@ -268,7 +275,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       let verifying: Promise<SyncCorrection[] | null> = Promise.resolve(null);
       await whileRecountsWait(async () => {
-        verifying = verifyBooks();
+        verifying = verifySyncCounters();
         await waitFor(() => fence.mode === 'verify', 5000, 'the verify took its snapshot');
         // Recorded inside the fence, the delete leaves the count at zero: adding the difference of two ends at two.
         await cdcDb.delete(attachmentsTable).where(eq(attachmentsTable.id, deleted));
@@ -279,7 +286,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await existingAttachments(smallOrganizationId)).toBe(1);
       expect((await counts(smallOrganizationId))['e:c:attachment']).toBe(1);
       await fencePassed();
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 60_000);
 
     it('must not hand out a generation again after a backup took the counter back', async () => {
@@ -290,7 +297,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.update(syncStateTable).set({ generation: 3 }).where(eq(syncStateTable.id, 'sync'));
       await setCounts({ 'e:c:attachment': existing + 1 });
 
-      await verifyBooks();
+      await verifySyncCounters();
 
       // A client may already hold 4, the backup's 3 plus one: the clock keeps the generation above what clients hold.
       expect(await generation()).toBeGreaterThan(held);
@@ -304,7 +311,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // Rows arrive faster than a flush records them: a flush is in flight whenever the rebuild starts.
       const written: string[] = [];
 
-      await whileWriting(written, 20, () => rebuildBooks('requested'));
+      await whileWriting(written, 20, () => rebuildSyncCounters('requested'));
 
       await recorded(written);
       await fencePassed();
@@ -314,7 +321,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts()).sequence).toBe(await highestSeq());
       // The rebuild ran beside the same subscription, which still reads.
       expect(replicationState.client).toBe(replicationClient);
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 120_000);
 
     it('rebuilds lost counters from the tables, and must not count a change twice that the count already saw', async () => {
@@ -326,7 +333,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.execute(sql`TRUNCATE channel_counters`);
       const before = await generation();
 
-      await rebuildBooks('lost_counters');
+      await rebuildSyncCounters('lost_counters');
 
       const existing = await existingAttachments();
       expect((await counts())['e:c:attachment']).toBe(existing);
@@ -345,7 +352,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       // Their activities and sequence values are recorded as always.
       expect(await recordedFor(unread)).toBe(2);
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 90_000);
 
     it('must not replace the books without their incident and their generation: a rebuild is one transaction', async () => {
@@ -356,7 +363,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // No table gives this count: a rebuild that committed would change it.
       await setCounts({ 'e:c:attachment': 9999 });
 
-      await withoutIncidents(() => expect(rebuildBooks('requested')).rejects.toThrow());
+      await withoutIncidents(() => expect(rebuildSyncCounters('requested')).rejects.toThrow());
 
       expect((await counts())['e:c:attachment']).toBe(9999);
       expect(await generation()).toBe(before);
@@ -364,7 +371,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(fence.mode).toBeNull();
 
       // Positive control: the same rebuild with its incident.
-      await rebuildBooks('requested');
+      await rebuildSyncCounters('requested');
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
       expect(await generation()).toBeGreaterThan(before);
       expect(await rebuildsSince(since)).toEqual(['requested']);
@@ -375,16 +382,16 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       // Committed and still ahead in the stream: the rebuild's recount sees them, and its fence leaves them out.
       const unread = await insertAttachments(2);
-      await rebuildBooks('requested');
+      await rebuildSyncCounters('requested');
       const since = await dbNow();
       // The process ends here: what it held in memory is gone, and the fence in `sync_state` stays.
       fence.close();
       expect((await syncState()).fence).not.toBeNull();
 
       await readSyncState();
-      await settleLostCases(false);
+      await runFullResets(false);
       // The second call stands for the subscription after the first.
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual(['interrupted']);
       await readAgain();
@@ -392,18 +399,18 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await fencePassed();
       // Without the second rebuild no fence would know the two rows: they would count once more.
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 90_000);
 
     it('must not rebuild at its start when the stream had passed the rebuild', async () => {
       await readingWithNoFence();
-      await rebuildBooks('requested');
+      await rebuildSyncCounters('requested');
       await fencePassed();
       await stopReading();
       const since = await dbNow();
 
       await readSyncState();
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual([]);
     }, 60_000);
@@ -411,25 +418,25 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     it('must not start a verify while a rebuild runs: one books operation at a time', async () => {
       await readingWithNoFence();
 
-      const rebuilding = rebuildBooks('requested');
-      const verified = await verifyBooks();
+      const rebuilding = rebuildSyncCounters('requested');
+      const verified = await verifySyncCounters();
       await rebuilding;
 
       expect(verified).toBeNull();
       // Positive control: once the stream has passed the rebuild, a verify runs.
       await fencePassed();
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 60_000);
 
     it('leaves a verify that is asked for waiting when the books are rebuilt meanwhile', async () => {
       await readingWithNoFence();
-      await requestBooks(cdcDb, 'verify');
+      await requestSyncCounters(cdcDb, 'verify');
 
-      await rebuildBooks('lost_counters');
+      await rebuildSyncCounters('lost_counters');
 
       // The rebuild leaves the verify request open: the requester still gets a verify's answer.
-      expect(await findBooksRequest(cdcDb)).toBe('verify');
-      await clearBooksRequest(cdcDb, 'verify');
+      expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
+      await clearSyncCounterRequest(cdcDb, 'verify');
     }, 60_000);
   });
 
@@ -459,7 +466,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const since = await dbNow();
 
-      await settleLostCases(true);
+      await runFullResets(true);
 
       expect(await rebuildsSince(since)).toEqual(['lost_slot']);
     }, 60_000);
@@ -469,7 +476,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.execute(sql`TRUNCATE channel_counters`);
       const since = await dbNow();
 
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual(['lost_counters']);
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
@@ -479,7 +486,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const since = await dbNow();
 
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual([]);
     }, 60_000);
@@ -493,7 +500,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await whileStalled(async () => {
         expect(await findReplicationSlot()).toBe('present');
-        await settleLostCases(false);
+        await runFullResets(false);
         expect(gradeHealth().status).toBe('unhealthy');
         expect(gradeHealth().reasons).toContain('reading_again');
       });
@@ -520,7 +527,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         expect(await findReplicationSlot()).toBe('missing');
         Object.assign(resourceLimits.health, { walLagUnhealthyBytes });
         await createReplicationSlot();
-        await settleLostCases(true);
+        await runFullResets(true);
       });
 
       // The incident keeps the failure: where CDC stood, and why.
@@ -538,7 +545,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // The backlog was in the old slot: no activity for it. The tables still hold its rows, so the count does too.
       expect(await recordedFor(backlog)).toBe(0);
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 90_000);
 
     it('rebuilds at its next start when the rebuild for a slot it had to make did not commit', async () => {
@@ -549,30 +556,30 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // Asked for before the slot exists: a CDC process that dies right after making it finds the request.
       expect(await findReplicationSlot()).toBe('missing');
       await createReplicationSlot();
-      expect(await findBooksRequest(cdcDb)).toBe('rebuild');
+      expect(await findSyncCounterRequest(cdcDb)).toBe('rebuild');
 
       // The rebuild for the new slot does not commit, and the next attempt finds the slot present.
-      await withoutIncidents(() => expect(settleLostCases(true)).rejects.toThrow());
+      await withoutIncidents(() => expect(runFullResets(true)).rejects.toThrow());
       const since = await dbNow();
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual(['requested']);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
     it('answers a request with the rebuild a lost case starts: one rebuild, not two', async () => {
       await stopReading();
-      await requestBooks(cdcDb, 'rebuild');
+      await requestSyncCounters(cdcDb, 'rebuild');
       await cdcDb.execute(sql`TRUNCATE channel_counters`);
       const since = await dbNow();
 
-      await settleLostCases(false);
+      await runFullResets(false);
       // The second call stands for the subscription after the first.
-      await settleLostCases(false);
+      await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual(['lost_counters']);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
   });
 
@@ -580,14 +587,14 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     it('verifies when asked through the sync state, as `pnpm sync verify` does', async () => {
       await readingWithNoFence();
       const before = await dbNow();
-      const since = await requestBooks(cdcDb, 'verify');
+      const since = await requestSyncCounters(cdcDb, 'verify');
 
-      startBooksSchedule();
+      startCounterVerifySchedule();
       try {
-        expect(await awaitBooksAnswer(cdcDb, 'verify', since, 30)).toEqual({ answered: true, differences: [], generation: await generation() });
-        await waitFor(async () => (await findBooksRequest(cdcDb)) === null, 5000, 'the request taken out');
+        expect(await awaitSyncCounterResult(cdcDb, 'verify', since, 30)).toEqual({ answered: true, differences: [], generation: await generation() });
+        await waitFor(async () => (await findSyncCounterRequest(cdcDb)) === null, 5000, 'the request taken out');
       } finally {
-        stopBooksSchedule();
+        stopCounterVerifySchedule();
       }
 
       expect(await rebuildsSince(before)).toEqual([]);
@@ -597,35 +604,35 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await readingWithNoFence();
       const existing = await existingAttachments();
       await setCounts({ 'e:c:attachment': existing + 3 });
-      const since = await requestBooks(cdcDb, 'verify');
+      const since = await requestSyncCounters(cdcDb, 'verify');
 
-      await answerBooksRequests();
+      await processSyncCounterRequests();
 
-      const answer = await awaitBooksAnswer(cdcDb, 'verify', since, 5);
+      const answer = await awaitSyncCounterResult(cdcDb, 'verify', since, 5);
       expect(answer).toEqual({
         answered: true,
         differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
         generation: await generation(),
       });
       expect(await rebuildsSince(since)).toEqual(['wrong_books']);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       expect((await counts())['e:c:attachment']).toBe(existing);
     }, 60_000);
 
     it('rebuilds when asked through the sync state, as `pnpm sync rebuild` does, and must not end the subscription for it', async () => {
       await readingWithNoFence();
       const replicationClient = replicationState.client;
-      const since = await requestBooks(cdcDb, 'rebuild');
+      const since = await requestSyncCounters(cdcDb, 'rebuild');
 
-      await answerBooksRequests();
+      await processSyncCounterRequests();
 
-      expect(await awaitBooksAnswer(cdcDb, 'rebuild', since, 5)).toEqual({ answered: true, differences: [], generation: await generation() });
+      expect(await awaitSyncCounterResult(cdcDb, 'rebuild', since, 5)).toEqual({ answered: true, differences: [], generation: await generation() });
       expect(await rebuildsSince(since)).toEqual(['requested']);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       expect(replicationState.client).toBe(replicationClient);
       expect(replicationState.subscribed).toBe(true);
       await fencePassed();
-      expect(await verifyBooks()).toEqual([]);
+      expect(await verifySyncCounters()).toEqual([]);
     }, 60_000);
 
     it('must not start a rebuild that is asked for while a verify is open: one books operation at a time', async () => {
@@ -634,11 +641,11 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       let verifying: Promise<SyncCorrection[] | null> = Promise.resolve(null);
       await whileRecountsWait(async () => {
-        verifying = verifyBooks();
+        verifying = verifySyncCounters();
         await waitFor(() => fence.mode === 'verify', 5000, 'the verify took its snapshot');
-        await requestBooks(cdcDb, 'rebuild');
+        await requestSyncCounters(cdcDb, 'rebuild');
 
-        await answerBooksRequests();
+        await processSyncCounterRequests();
 
         expect(await rebuildsSince(since)).toEqual([]);
         expect(fence.mode).toBe('verify');
@@ -646,10 +653,10 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await verifying).toEqual([]);
 
       // The request waited: the next poll answers it.
-      expect(await findBooksRequest(cdcDb)).toBe('rebuild');
-      await answerBooksRequests();
+      expect(await findSyncCounterRequest(cdcDb)).toBe('rebuild');
+      await processSyncCounterRequests();
       expect(await rebuildsSince(since)).toEqual(['requested']);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 
     it('must not skip the daily verify on a day CDC could not read at its hour', async () => {
@@ -661,23 +668,23 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + 24 * 60 * 60e3);
       try {
-        await answerBooksRequests();
+        await processSyncCounterRequests();
       } finally {
         vi.useRealTimers();
       }
 
       // Without a subscription no verify runs: the request stays.
-      expect(await findBooksRequest(cdcDb)).toBe('verify');
+      expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
       expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
 
       await readAgain();
-      await answerBooksRequests();
+      await processSyncCounterRequests();
 
       expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       // Asked for once that day: the next poll writes no second request.
-      await answerBooksRequests();
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      await processSyncCounterRequests();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 
     it('must not verify again at once after a verify that gave no answer: a recount that cannot finish does not run back to back', async () => {
@@ -685,53 +692,53 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // The verify recounts, and then cannot write its answer.
       await cdcDb.execute(sql`ALTER TABLE sync_state RENAME TO sync_state_away`);
       try {
-        expect(await verifyBooks()).toBeNull();
+        expect(await verifySyncCounters()).toBeNull();
       } finally {
         await cdcDb.execute(sql`ALTER TABLE sync_state_away RENAME TO sync_state`);
       }
       const since = await dbNow();
-      await requestBooks(cdcDb, 'verify');
+      await requestSyncCounters(cdcDb, 'verify');
 
-      await answerBooksRequests();
+      await processSyncCounterRequests();
 
       // Still asked for, and not tried: the next poll is five seconds away, the next verify ten minutes.
-      expect(await findBooksRequest(cdcDb)).toBe('verify');
+      expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
       expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
 
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + resourceLimits.books.verifyRetryMs + 1000);
       try {
-        await answerBooksRequests();
+        await processSyncCounterRequests();
       } finally {
         vi.useRealTimers();
       }
 
       expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 
     it('must not replace a request that waits when the daily verify is asked for', async () => {
       await stopReading();
-      await requestBooks(cdcDb, 'rebuild');
+      await requestSyncCounters(cdcDb, 'rebuild');
 
-      await requestBooks(cdcDb, 'verify', { unlessRequested: true });
+      await requestSyncCounters(cdcDb, 'verify', { unlessRequested: true });
 
-      expect(await findBooksRequest(cdcDb)).toBe('rebuild');
+      expect(await findSyncCounterRequest(cdcDb)).toBe('rebuild');
       // Positive control: with nothing asked for, the verify is.
-      await clearBooksRequest(cdcDb, 'rebuild');
-      await requestBooks(cdcDb, 'verify', { unlessRequested: true });
-      expect(await findBooksRequest(cdcDb)).toBe('verify');
-      await clearBooksRequest(cdcDb, 'verify');
+      await clearSyncCounterRequest(cdcDb, 'rebuild');
+      await requestSyncCounters(cdcDb, 'verify', { unlessRequested: true });
+      expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
+      await clearSyncCounterRequest(cdcDb, 'verify');
     }, 60_000);
 
     it('takes a request back that no CDC process answered in time', async () => {
       await stopReading();
-      const since = await requestBooks(cdcDb, 'verify');
+      const since = await requestSyncCounters(cdcDb, 'verify');
 
-      const answer = await awaitBooksAnswer(cdcDb, 'verify', since, 1);
+      const answer = await awaitSyncCounterResult(cdcDb, 'verify', since, 1);
 
       expect(answer).toMatchObject({ answered: false, differences: [] });
-      expect(await findBooksRequest(cdcDb)).toBeNull();
+      expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
   });
 });

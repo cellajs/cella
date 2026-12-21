@@ -27,25 +27,20 @@ import { isLeader, tabCoordinatorStore } from '~/query/sync/tab-coordinator-stor
 import { settleWithin } from '~/utils/waits';
 
 const streamName = 'Stream';
-/**
- * EventSource sets no header: an embedded page sends its session token in the query.
- * The URL stays out of history and logs, and the token counts only beside the browser key cookie.
- */
+// EventSource cannot set custom headers; embedded frames pass the session token in query params alongside the browser key cookie.
 const streamUrl = () =>
   `${appConfig.apiUrl}/me/stream${isEmbedded ? `?${new URLSearchParams({ [embeddedSessionParam]: embeddedSessionSecret() })}` : ''}`;
 const initialBackoffMs = 5_000;
 const maxBackoffMs = 60_000;
 const backoffFactor = 2;
-/** Least jitter range added to each reconnect delay: streams that dropped together drift apart. */
 const reconnectJitterMs = 2_000;
-/** Uptime after which a failure resets the backoff: a flapping connection keeps backing off. */
+// Minimum uptime before resetting reconnect backoff.
 const minUptimeMs = 10_000;
 const changeBufferCap = 500;
-/** A catchup, request and processing together, that takes longer fails. */
 const catchupTimeoutMs = 60_000;
-/** No event for this long, pings included: the open stream is dead. */
+// Treat an open stream with no events or pings for this duration as dead.
 const streamSilenceMs = 2.5 * streamPingMs;
-/** Server error codes that refuse the session: the stream ends, and no timer or back-online reconnect follows. */
+// Server error codes that reject the session and halt automatic reconnects.
 const finalStreamErrorCodes: ReadonlySet<StreamError['code']> = new Set(['unauthorized']);
 
 type StreamStatus = 'disconnected' | 'connecting' | 'catching-up' | 'live' | 'error';
@@ -55,18 +50,17 @@ interface StreamStoreState {
   setStatus: (status: StreamStatus) => void;
 }
 
-/** @param signal - Aborted past the round's bound: a late answer reaches neither followers nor this browser tab's cache. */
 async function fetchAndProcessCatchup(signal: AbortSignal): Promise<void> {
   declareLanesFromMemberships();
   const lanes = catchupLanes(getRegisteredProductEntityTypes());
   const response = await catchUpMyStream({ body: { lanes: lanes.length > 0 ? lanes : undefined }, signal });
   signal.throwIfAborted();
-  // Posted before processing: followers fetch their gaps in parallel and get the answer even if processing fails.
+  // Broadcast before local processing so followers fetch gaps in parallel.
   if (isLeader()) postToFollowers({ type: 'catchup', response });
   await handleStreamCatchup(response);
 }
 
-/** A frame this release cannot read, such as one a newer server or leader tab sends with a product type this release lacks, is dropped. */
+// Drops frames this release cannot parse (e.g., unknown product types from a newer server or leader tab).
 function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'signal' | 'catchup' | 'sync-health'): T | null {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -74,14 +68,13 @@ function readFrame<T>(schema: z.ZodType<T>, value: unknown, kind: 'change' | 'si
   return null;
 }
 
-/** Owns the app's one SSE connection, held by the leader tab: catchup, reconnect and backoff. */
+/** Manages the leader tab's SSE stream, catchup lifecycle, and reconnect backoff. */
 class StreamManager {
   private eventSource: EventSource | null = null;
   private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private abortController: AbortController | null = null;
-  /** Set once a catchup failure is reported, until the stream is live: a run of failures reports only its first. */
   private catchupFailureReported = false;
-  /** Set by a refused session: no reconnect follows, not even back online, until the browser tab shows or `reconnect` runs. */
+  // Halts automatic reconnects after a session rejection until visibility change or explicit `reconnect()`.
   private sessionRefused = false;
   private backoffMs = initialBackoffMs;
   private connectedAt: number | null = null;
@@ -89,15 +82,11 @@ class StreamManager {
   private leaderUnsubscribe: (() => void) | null = null;
   private onlineUnsubscribe: (() => void) | null = null;
   private silenceTimeout: ReturnType<typeof setTimeout> | null = null;
-  /** Time of the last frame of any kind on the open EventSource. */
   private lastFrameAt = 0;
-  /** What this browser tab's own stream last said of CDC, kept while the stream is down until the next stream's first ping. */
+  // Latest CDC reachability flag from stream pings, preserved across reconnects until the next ping.
   private cdcAway = false;
 
-  /**
-   * Holds changes during catchup and drains them in order, losing none; null while changes apply on arrival.
-   * `overflowed` once more arrived than it holds.
-   */
+  // Buffers changes during catchup (`null` when applying live, `'overflowed'` past `changeBufferCap`).
   private buffer: StreamChange[] | 'overflowed' | null = null;
 
   readonly store = createStore<StreamStoreState>()(
@@ -152,15 +141,14 @@ class StreamManager {
     this.connectSSE(signal);
   }
 
-  /** The coordinator delivers the leader's messages only while this browser tab follows. */
+  // Processes leader broadcasts while this browser tab is a follower.
   private followLeader(message: LeaderMessage): void {
-    // A follower has no stream of its own to judge by: it takes the leader's word, also before it connects.
+    // Followers adopt leader sync health even before connecting.
     if (message.type === 'sync-health') {
       const health = readFrame(syncHealthSchema, message.health, 'sync-health');
       if (health) setSyncHealth(health);
       return;
     }
-    // A browser tab that left the app, or has not connected yet, takes no frames and no answers.
     if (this.store.getState().status === 'disconnected') return;
     if (message.type === 'catchup') {
       const response = readFrame(zCatchUpMyStreamResponse, message.response, 'catchup');
@@ -175,7 +163,6 @@ class StreamManager {
     }
   }
 
-  /** A round of its own or the leader's answer: after a failure this browser tab connects again, as a leader does. */
   private settleFollowerCatchup(catchup: Promise<void>): void {
     const signal = this.abortController?.signal;
     catchup.then(
@@ -220,7 +207,7 @@ class StreamManager {
     }
   }
 
-  /** The catchup of one round, failed and aborted once it takes longer than `catchupTimeoutMs`. */
+  // Aborts and rejects catchup if it exceeds `catchupTimeoutMs`.
   private async boundedCatchup(): Promise<void> {
     const round = new AbortController();
     const catchup = fetchAndProcessCatchup(round.signal);
@@ -229,19 +216,19 @@ class StreamManager {
     throw new Error(`Catchup took longer than ${catchupTimeoutMs / 1000}s`);
   }
 
-  /** The one failure path of a catchup or a tab election; only a refused session ends the stream. */
+  // Handles catchup or tab election failures; halts reconnects only on session rejection.
   private handleCatchupFailure(error: unknown) {
     console.error(`[${streamName}] Catchup failed:`, error);
     if (!this.catchupFailureReported) captureHandledError('realtime.catchup_failed', error, { stream: streamName });
     this.catchupFailureReported = true;
     this.store.getState().setStatus('error');
 
-    if (this.isPermanentError(error)) return this.endForRefusedSession('catchup refused');
+    if (this.isPermanentError(error)) return this.endForRejectedSession('catchup refused');
     this.scheduleReconnect();
   }
 
   private applyChange(change: StreamChange) {
-    // Posted on apply: a buffered change reaches followers after the catchup answer, in the leader's order.
+    // Broadcast on apply so buffered changes reach followers after catchup in leader order.
     postToFollowers({ type: 'stream-change', change });
     handleStreamChange(change);
   }
@@ -306,7 +293,7 @@ class StreamManager {
       void this.runCatchupCycle(signal, eventSource);
     });
 
-    // The keepalive proves the stream alive and carries the server's one standing fact: whether CDC is away.
+    // Keepalive ping also reports whether CDC is unreachable.
     eventSource.addEventListener('ping', (event) => {
       noteActivity();
       this.cdcAway = event.data === cdcAwayPing;
@@ -327,7 +314,7 @@ class StreamManager {
       }
       this.closeEventSource();
       this.store.getState().setStatus('error');
-      this.endForRefusedSession(`server error: ${payload.code}`);
+      this.endForRejectedSession(`server error: ${payload.code}`);
     });
 
     // A server `error` frame also reaches `onerror` after its listener ran, and a closed stream fails no more.
@@ -379,7 +366,7 @@ class StreamManager {
     this.eventSource = null;
   }
 
-  private endForRefusedSession(reason: string) {
+  private endForRejectedSession(reason: string) {
     this.sessionRefused = true;
     console.warn(`[${streamName}] Session refused, stream ended:`, reason);
   }
@@ -478,7 +465,7 @@ class StreamManager {
     this.store.getState().setStatus('disconnected');
   }
 
-  /** Clears a refused session and the backoff; call when the auth state changes. */
+  /** Clears session rejection state and reconnect backoff (call on auth change). */
   forgetFailures() {
     this.catchupFailureReported = false;
     this.sessionRefused = false;
@@ -486,14 +473,14 @@ class StreamManager {
     this.backoffMs = initialBackoffMs;
   }
 
-  /** Connects again at once, past the backoff and a refused session. */
+  /** Resets failures and reconnects immediately. */
   reconnect() {
     this.forgetFailures();
     this.stop();
     void this.connect();
   }
 
-  /** Only the `error` status counts against the stream's health: each reconnect runs a catchup. */
+  // Only `error` marks the stream unhealthy because reconnects run catchup.
   private publishSyncHealth(): void {
     if (!isLeader()) return;
     const health = { streamHealthy: this.store.getState().status !== 'error', cdcAway: this.cdcAway };
@@ -504,7 +491,7 @@ class StreamManager {
 
 export const streamManager = new StreamManager();
 
-// A sign-in clears the refusal the lost session's 401 left.
+// Clear any 401 session rejection after signing back in.
 subscribeLocalUserChange((userId) => {
   if (userId) streamManager.forgetFailures();
 });

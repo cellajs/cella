@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
-import { clearRangeAnswers } from '#/middlewares/range-answers';
+import { clearRangeResponseCache } from '#/middlewares/range-response-cache';
 import { buildInsertableProduct } from '#/mocks';
 import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
@@ -26,17 +26,17 @@ interface SchemaNode {
   enum?: unknown[];
 }
 
-/** Two readers of one reader class get byte-equal answers to a range fetch from each `keptRangeAnswers` route. */
-describe('Kept range answers', async () => {
+/** Verifies two readers with the same permission cache key receive byte-equal range responses on every `rangeResponseCache` route. */
+describe('Range response cache', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'kept answers', version: '0' } });
+  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range cache', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
 
-  const keptRoutes = Object.entries(paths).flatMap(([path, item]) => {
+  const cachedRoutes = Object.entries(paths).flatMap(([path, item]) => {
     const operation = item.get;
     const cache: unknown = operation && (operation as Record<string, unknown>)['x-cache'];
-    if (!Array.isArray(cache) || !cache.includes('keptRangeAnswers')) return [];
+    if (!Array.isArray(cache) || !cache.includes('rangeResponseCache')) return [];
     const response = operation?.responses?.['200'];
     const page: SchemaNode | undefined = response && 'content' in response ? response.content?.['application/json']?.schema : undefined;
     const variants = page?.properties?.results?.items?.anyOf ?? [page?.properties?.results?.items ?? {}];
@@ -51,10 +51,9 @@ describe('Kept range answers', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it.each(keptRoutes)('$operationId answers two readers of one reader class alike', async (route) => {
+  it.each(cachedRoutes)('$operationId returns identical range responses for matching permission cache keys', async (route) => {
     const { entityType } = route;
-    if (!entityType) throw new Error(`${route.operationId}: its items name no product entity type`);
-    // A product whose organization admin reads only own rows has no reader class to share.
+    if (!entityType) throw new Error(`${route.operationId}: items schema missing product entityType`);
     if (buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own') return;
     const maintenanceDb = getMaintenanceDb('test setup');
     const label = `shared-${entityType}-range`;
@@ -66,7 +65,6 @@ describe('Kept range answers', async () => {
 
     const table = getEntityTable(entityType);
     const now = new Date().toISOString();
-    // `seq` stands in for the stamp CDC writes; this test runs without CDC.
     const row = (seq: number) =>
       buildInsertableProduct(
         entityType,
@@ -82,10 +80,9 @@ describe('Kept range answers', async () => {
         },
         `${label}-${seq}`,
       );
-    // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
+    // buildInsertableProduct returns a config-derived Record; cast to Drizzle insert shape.
     await maintenanceDb.insert(table).values([row(1), row(2)] as (typeof table.$inferInsert)[]);
 
-    // The same roles in the organization as the writer; a member role elsewhere is outside the class.
     const reader = await createOrgUser(call, organization.tenantId, organization.id, `${label}-reader`, adminRole);
     await insertOrgMembership(reader.id, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
     for (const userId of [writer.user.id, reader.id]) {
@@ -96,17 +93,16 @@ describe('Kept range answers', async () => {
     const fetchRange = (cookie: string) =>
       baseApp.request(`${listPath}?afterSeq=0&untilSeq=2&maxPageSize=100`, { headers: { ...defaultHeaders, Cookie: cookie } });
 
-    clearRangeAnswers();
+    clearRangeResponseCache();
     const written = await fetchRange(writer.sessionCookie);
     expect(written.status).toBe(200);
     const writerBody = await written.text();
     expect((JSON.parse(writerBody) as { results: unknown[] }).results).toHaveLength(2);
-    // The reader shares the writer's class: the reader's fetch right after takes the kept answer.
-    expect((await fetchRange(reader.sessionCookie)).headers.get('x-range-answer')).toBe('kept');
+    expect((await fetchRange(reader.sessionCookie)).headers.get('x-range-cache')).toBe('hit');
 
-    clearRangeAnswers();
+    clearRangeResponseCache();
     const read = await fetchRange(reader.sessionCookie);
-    expect(read.headers.get('x-range-answer')).toBeNull();
-    expect(await read.text(), `${route.operationId} answers a field that differs per user`).toBe(writerBody);
+    expect(read.headers.get('x-range-cache')).toBeNull();
+    expect(await read.text(), `${route.operationId} returned a field that varies per user`).toBe(writerBody);
   });
 });

@@ -36,21 +36,20 @@ app.openapi(entityRoutes.unarchiveChannel, async (ctx) => {
   return ctx.json(await archiveChannelOp(ctx, { ...ctx.req.valid('json'), archived: false }), 200);
 });
 
-// Bounds memory and dispatch CPU of the single-process stream; a 429 sends the client into its usual reconnect backoff.
+// Single-process stream caps; 429 triggers standard client reconnect backoff.
 const maxStreamsPerUser = 10;
 const maxStreamSubscribers = 5000;
-/** Cap on outsider streams (anonymous or memberless): accounts anyone can make never crowd out a member's stream. */
+// Cap anonymous/memberless streams so they cannot exhaust capacity for members.
 const maxOutsiderStreamSubscribers = maxStreamSubscribers / 10;
-/** Cap on the streams of one tenant's members: they never take every place of the process. */
+// Per-tenant cap so one tenant cannot exhaust all process stream slots.
 const maxStreamsPerTenant = tenantPartOf(maxStreamSubscribers);
-/** Retry-After in seconds: the client's first reconnect delay, since a cap frees no place at a known time. */
+// Retry-After seconds for cap rejections.
 const streamCapRetryAfter = 5;
 
-/** Admitted but unregistered streams per user id: the per-user cap counts them, or parallel connects all pass it. */
+// In-flight streams per user id counted against the per-user cap before registration.
 const admittedStreams = new Map<string, number>();
-/** Outsider streams, admitted or registered. */
 let outsiderStreams = 0;
-/** Member streams per tenant id, admitted or registered; a stream counts once for each tenant of its memberships. */
+// Active and in-flight member streams per tenant id (counted once per distinct membership tenant).
 const streamsByTenant = new Map<string, number>();
 
 function releaseAdmission(userId: string): void {
@@ -69,9 +68,8 @@ function releaseTenantStreams(tenantIds: string[]): void {
 
 app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const { user, memberships, session } = ctx.var;
-  // A memberless stream carries its user topic alone.
   const isOutsider = session.authMethod === 'anonymous' || memberships.length === 0;
-  // Taken at admission: the memberships of an open stream change, and its release gives back what it took.
+  // Snapshot tenant ids at admission so release decrements the exact same buckets.
   const tenantIds = isOutsider ? [] : [...new Set(memberships.map((membership) => membership.tenantId))];
 
   const admitted = admittedStreams.get(user.id) ?? 0;
@@ -90,7 +88,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   const organizationIds = new Set(memberships.map((membership) => membership.organizationId));
 
   return streamSSE(ctx, async (stream) => {
-    // Release in the tick that registers to stay counted; onAbort never fires for a stream aborted during the write.
+    // Release admission right before registering; onAbort does not fire if aborted during writeOffset.
     await writeOffset(stream);
     releaseAdmission(user.id);
     if (stream.aborted) {
@@ -109,7 +107,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
       memberships,
     };
 
-    // The user topic carries the user's own membership signals for any organization: a new membership makes the client reconnect.
+    // User topic carries personal membership signals across all organizations.
     streamSubscriberManager.register(subscriber, [...organizationIds].map(organizationTopic));
     startStreamSessionRecheck();
     log.debug('Stream subscriber registered', { subscriberId: subscriber.id, orgCount: organizationIds.size });
@@ -125,7 +123,7 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
 
     if (await membershipsChangedSince(subscriber, memberships)) return closeStreams([{ subscriber, reason: 'memberships_changed' }]);
 
-    // A ping flags an absent CDC: live changes are late and the client falls back to a stale time.
+    // Flag unreachable CDC in pings so clients fall back to stale-time polling.
     await keepAlive(stream, () => (cdcSocket.isCdcAway() ? cdcAwayPing : ''));
   });
 });

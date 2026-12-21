@@ -27,7 +27,7 @@ const keyOf = (token: UserToken, bindingsVersion: string) => `${token.actorId}:$
 
 /**
  * The verdict cached for the token at this bindings version, or else the verdict `read` resolves.
- * @param read - A refusal from `read` is a verdict and is cached like any other.
+ * @param read - Rejections returned by `read` are cached verdicts like any other.
  */
 export const loadCachedTokenGrant = async (
   token: UserToken,
@@ -47,7 +47,7 @@ export const dropCachedTokenGrantsOfUser = (userId: string): void => {
   tokenGrantCache.invalidateByPrefix(`${userId}:`);
 };
 
-/** After a grant is deleted: the verdicts on its tokens, in every tenant they name. */
+/** Drops cached verdicts for a deleted grant across all tenants. */
 export const dropCachedTokenGrant = (userId: string, grantId: string): void => {
   tokenGrantCache.invalidateByPrefix(`${userId}:${grantId}:`);
 };

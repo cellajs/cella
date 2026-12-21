@@ -12,7 +12,7 @@ import { resourceUri } from '#/modules/oauth-server/resources';
 interface VerifiedToken {
   actorId: string;
   tenantId: string;
-  /** The token's scope set, always a mask: a delegated token never carries an actor's full bindings implicitly. */
+  /** Explicit scope mask carried by the token; never implicitly expands to full actor bindings. */
   scopes: AccessScope[];
   clientId: string;
 }
@@ -23,10 +23,10 @@ export type VerifiedAccessToken =
   | (VerifiedToken & { kind: 'service_account'; keyId: string })
   | (VerifiedToken & { kind: 'installation' });
 
-/** A method the enum does not know (an app renamed one) reads as null, which a tenant's sign-in methods refuse. */
+/** Coerces unknown auth method claims to null; tenant auth-method policies reject null methods. */
 const authMethodClaimSchema = z.enum(knownAuthMethods).nullable().catch(null);
 
-/** The claims a token of this issuer may carry, one release older included; which ones it needs depends on `actor_kind`. */
+/** Expected JWT claim shape for issued access tokens, including legacy claim names for one release. */
 const accessTokenClaimsSchema = z.object({
   sub: z.string().optional(),
   tenant_id: z.string().optional(),
@@ -37,12 +37,12 @@ const accessTokenClaimsSchema = z.object({
   key_id: z.string().optional(),
   installation_id: z.string().optional(),
   auth_method: z.string().nullable().optional(),
-  /** `auth_method` in a token minted one release older: drop it once those tokens expired. */
+  /** Legacy alias for `auth_method`; remove after prior-release tokens expire. */
   auth_strategy: z.string().nullable().optional(),
   connection_id: z.string().nullable().optional(),
 });
 
-/** A bearer value that is a JWT (three segments); this app's opaque keys carry no dots. */
+/** Extracts a three-segment Bearer JWT from the Authorization header, or null for opaque keys or missing headers. */
 export function bearerJwtFrom(ctx: RequestContext): string | null {
   const bearer = ctx.req.header('authorization');
   if (!bearer?.toLowerCase().startsWith('bearer ')) return null;
@@ -59,7 +59,7 @@ export async function verifyAccessToken(jwt: string, route: { tenantId: string; 
   if (route.organizationId) audiences.push(resourceUri({ type: 'mcp', tenantId: route.tenantId, organizationId: route.organizationId }));
 
   try {
-    // `typ` tells an access token from any other JWT this issuer could sign for the same audience (RFC 9068 §4).
+    // Enforce `at+jwt` to distinguish access tokens from other issuer JWTs (RFC 9068 §4).
     const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), { issuer: appConfig.oauthUrl, audience: audiences, typ: 'at+jwt' });
     const claims = accessTokenClaimsSchema.parse(payload);
     if (claims.sub && claims.tenant_id && claims.client_id) {
@@ -74,7 +74,7 @@ export async function verifyAccessToken(jwt: string, route: { tenantId: string; 
           connectionId: claims.connection_id ?? null,
         };
       }
-      // A key's or an installation's token minted one release older says `service`: drop it with `auth_strategy`.
+      // Legacy `actor_kind: 'service'` from prior release; remove alongside `auth_strategy`.
       const legacy = claims.actor_kind === 'service';
       if ((legacy || claims.actor_kind === 'service_account') && claims.key_id) return { ...token, kind: 'service_account', keyId: claims.key_id };
       if ((legacy || claims.actor_kind === 'installation') && claims.installation_id) {

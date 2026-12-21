@@ -16,22 +16,21 @@ export const meSchema = z
     user: userSchema,
     isSystemAdmin: z.boolean().openapi({
       description:
-        'Whether the user holds the system admin role and the request comes from an allowed IP address. A system route also asks for a second factor proven on the session, so it may answer `step_up_required`.',
+        'Whether the user holds the system admin role and the request originates from an allowed IP. System routes also require session step-up verification and may return `step_up_required`.',
     }),
     session: sessionBaseSchema
       .pick({ id: true, expiresAt: true })
-      .openapi({ description: 'The session this request presents: its id, and when it ends unless revoked first.' }),
+      .openapi({ description: 'Active session for this request, with its ID and expiration timestamp.' }),
   })
   .openapi('Me', {
-    description:
-      'The signed-in user, with whether they are a system admin and the session the request presents. A client reads it to learn who is signed in.',
+    description: 'Signed-in user profile, system admin status, and active session metadata.',
     example: mockMeResponse(),
     'x-tags': schemaTags('data', 'me', 'cella'),
   });
 
 export const uploadTokenSchema = z
   .object({
-    publicBucket: z.boolean().openapi({ description: 'Whether the upload is stored public-read in the public bucket; the template decides.' }),
+    publicBucket: z.boolean().openapi({ description: 'Whether uploads using this template are stored public-read in the public bucket.' }),
     sub: z.string(),
     s3: z.boolean(),
     signature: z.string().nullable(),
@@ -50,7 +49,7 @@ export const uploadTokenSchema = z
   })
   .openapi('UploadToken', {
     description:
-      'Permission to upload files with one upload template, signed for the upload service, with the storage prefix the files land under. A client requests one before uploading; the template decides whether files are stored public or private.',
+      'Signed upload authorization and storage prefix for a single upload template. Clients request a token before uploading; the template determines public or private bucket storage.',
     example: mockUploadTokenResponse(),
     'x-tags': schemaTags('data', 'me', 'cella'),
   });
@@ -68,7 +67,7 @@ export const mePendingInvitationSchema = z.object({
   organizationName: z
     .string()
     .nullable()
-    .openapi({ description: 'The name of the organization the channel is in; null for an invitation to an organization.' }),
+    .openapi({ description: 'Parent organization name for a channel invitation, or null for an organization invitation.' }),
 });
 
 /** The path of one authorized app. */
@@ -86,7 +85,7 @@ export const authorizedAppSchema = z
   })
   .openapi({
     description:
-      'An app the signed-in user consented to: its OAuth client, the scopes it may use and when the consent expires. Listed under Authorized apps in account settings, where the user can revoke it.',
+      'OAuth client granted consent by the signed-in user, including approved scopes, resources, and expiration. Manageable under Authorized apps in account settings.',
     example: mockAuthorizedApp(),
   });
 

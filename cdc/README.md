@@ -1,169 +1,88 @@
 <!-- review:unreviewed -->
 # CDC
 
-This page covers the pipeline, failures and rebuilds of CDC, the service that reads committed Postgres changes through [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and turns them into what the sync engine serves.
+This page covers the pipeline, failure handling, and counter rebuilds of CDC, the service that reads committed Postgres changes via [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and feeds the sync engine.
 
 ### TL;DR
 
-**Change Data Capture** (CDC) turns committed database changes into activity history, counts
-and the changes the live stream announces. It keeps changes in commit order, gives each product change its order
-number and sends nearby changes together per product type and channel. When CDC stops, the REST API and the
-database work on.
+**Change Data Capture (CDC)** reads committed WAL changes from Postgres, persists activity history and **sync counters** (`channel_counters`), assigns commit-order sequence numbers to product changes, and forwards batched messages to the API for SSE fan-out. If CDC stops, the REST API and database continue working normally.
 
-## Vocabulary
+## Pipeline
 
-| Term | Meaning |
-| --- | --- |
-| **Change** | One insert, update or delete of a row, read from the write-ahead log (WAL). |
-| **Source transaction** | The transaction that made the changes, delivered whole at its commit. |
-| **Position** | A place in the WAL, its log sequence number (LSN). |
-| **Slot** | The replication slot CDC reads through. Postgres keeps the WAL that CDC has not acknowledged yet. |
-| **Flush** | CDC's unit of work: the changes of one or more whole source transactions, recorded together, handed to the API, then acknowledged. |
-| **Record** | Write what a change leaves in the database: its activity row, its sequence value, which sequences its row, and the counters. |
-| **Acknowledge** | Tell the slot that everything up to a position is recorded. |
-| **Read again** | Stop reading without acknowledging and start again from the last acknowledged position. What is recorded already is not recorded twice. |
-| **Books** | The counts, the sequence counter and the frontiers CDC keeps in `channel_counters`. |
-| **WAL bound** | The slot lag past which CDC reports unhealthy, and drops the slot before it reads again. |
-| **Lost case** | A failure the WAL cannot repair, such as a lost slot or wrong counts. It ends in a rebuild. |
-| **Sync generation** | A number that tells clients the books were rebuilt. It moves on with every rebuild, and a client that holds another one refetches. Each rebuild leaves an **incident**, a row in `sync_incidents`. |
-
-## How it fits
-
-A committed change of a captured table takes this path from the WAL to the API:
+CDC reads all tables in the backend's entity and resource table maps through one publication (`cdc_pub`) and **replication slot** (`cdc_slot`), grouping whole transactions into a commit-order **flush**:
 
 ```text
 Postgres WAL (`cdc_pub` / `cdc_slot`)
         │
         ▼
-parse and normalize rows
+parse and normalize rows → buffer whole transaction → suppress cascade deletes
+        │
         ▼
-buffer a source transaction → suppress cascade noise
+group complete transactions into a commit-order flush
+        │
         ▼
-collect whole source transactions into a flush, in commit order
+wait for API socket → persist activities, seq, and counters in one transaction
+        │
         ▼
-wait for the API: without it nothing is recorded
-        ▼
-record the flush in one transaction: activities, sequence values, counters, sequenced rows
-        ▼
-hand to the API → acknowledge the commit of the last source transaction of the flush
+forward batched messages to API → acknowledge last transaction's LSN
 ```
 
-The API receives the messages on its internal listener and fans them out to clients ([Sync engine](../cella/docs/SYNC_ENGINE.md)).
+Oversized transactions are discarded without recording, logged in `sync_incidents`, and followed by a counter rebuild. When forwarding deletes of embedded products, CDC also strips their IDs from host rows.
 
-- `cdc/src/`: the service
-- `cdc/src/pipeline/`: the steps above
-- `cdc/src/constants.ts`: its limits
-- `backend/src/lib/cdc-socket.ts`: the API's receiving side
-
-## Normal flow
-
-### Read
-
-CDC captures the tables in the backend's entity and resource table maps and ignores every other table. It reads their changes through one publication and one replication slot.
-
-### Collect
-
-Collecting lets CDC record many small commits in one database transaction. CDC holds a source transaction until its commit. That lets it suppress the noise a cascade makes: the child deletes that follow a deleted channel. What remains joins a flush. A transaction over the change limit leaves no activities, whoever wrote it: CDC discards it, names it in an incident and rebuilds the books.
-
-### Record
-
-Recording gives each change its activity row and each product change its place in its organization's sequence. A flush is recorded in one transaction, once per change, however often the change arrives.
-
-### Hand over
-
-After the commit CDC hands the changes to the API. Product rows go as one message per type, change kind and channel. Say one request creates 30 attachments in an organization: CDC sends the API one message for all 30. The API turns the messages into change frames. When your app declares product embeddings, CDC also takes a deleted row's id out of the hosts that referenced it. Then CDC acknowledges the flush.
+Code layout: `cdc/src/` (service), `cdc/src/pipeline/` (stages), `cdc/src/constants.ts` (limits), `backend/src/lib/cdc-socket.ts` (API receiver). See [Sync engine](../cella/docs/SYNC_ENGINE.md) for SSE fan-out.
 
 ## Who wrote a change
 
-The API opens each write transaction with a provenance message: the actor, the proof it acted with, the request and its trace, and its source details, the IP only hashed. CDC records that provenance with each change of the transaction. A change without one records `source: none`, as a write from a console, a migration or the retention job does.
-
-A security event, such as a sign-in or a refused request, is a message of its own outside any transaction. CDC records it once, however often it is delivered, and it outlives the rollback of the request it refused.
-
-A provenance message or a security event is as trustworthy as SQL `runtime_role` runs: any login can emit one. An activity names the actor its transaction claimed.
+The API starts each write transaction with a logical provenance message (actor, auth proof, request/trace ID, hashed IP) that CDC attaches to every activity; writes without provenance (migrations, scripts, retention jobs) record `source: none`. Security events (sign-ins, rejected requests) emit outside transactions so they survive rollbacks. Both are trusted only within the `runtime_role` database boundary.
 
 ## Internal API socket
 
-One WebSocket from CDC to the API carries every change, with entity row data. Never make it reachable from a browser or an external network. The API guards it three ways:
-
-- it serves the socket only on its internal listener
-- it checks a shared secret
-- it keeps only the newest connection
-
-When the API dies before it sent a message, a client learns of that change at its next catchup.
+One WebSocket carries all changes (with full row payloads) from CDC to the API. Never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Any message lost during an API crash is recovered on client catchup.
 
 ## Failure and recovery
 
-Failure handling gets the books and every client's data right again when a step fails. Nothing here stops a write: the REST API and the database work whatever CDC does.
+No CDC failure blocks database writes or REST requests. Failures are handled at three tiers matching [Failure modes](../cella/docs/sync-engine/FAILURE_MODES.md): **normal path** (at-least-once delivery, idempotent persistence), **recovery** (replay from last acknowledged LSN after backoff), and **full reset** (rebuild sync counters from live tables). Transient issues report `degraded`; invalid setup or stuck failures report `unhealthy` and eventually drop the slot at the **WAL lag limit**.
 
-It answers each failure at three levels, as the sync engine does on the whole way from a commit to a client's cache ([Failure modes](../cella/docs/sync-engine/FAILURE_MODES.md)):
+### Replication and setup
 
-- **Core:** the normal path absorbs it. Delivery is **at least once**, recording is **once**.
-- **Mid:** whatever fails is read again from the slot after a growing delay, never retried in place.
-- **Lost case:** the books are rebuilt from the tables when the WAL cannot help or they turn out wrong.
-
-A failure reports degraded at first, as it can pass by itself: the API comes back, a deploy hands the slot over. A wrong setup reports unhealthy at once. A degraded CDC only warns in a deploy's smoke step: a deploy that brings a change CDC can never process stays deployed.
-
-When CDC is stuck on a failure for a while, it reports unhealthy. Its log names the position and the error. Live changes pause meanwhile, and the REST API goes on.
-
-You end a failure with a fix or by dropping the slot. CDC drops the slot itself at the WAL bound. Only the WAL lag turns a CDC process that crash-loops unhealthy.
-
-Each row names its answers per level.
-
-| What fails | Core | Mid | Lost case |
+| Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| A flush fails, whatever the cause: a connection, a lock or statement timeout, a constraint, a send lost when the API left | | The replication client stops (`onFailed`) and the subscription loop reads again after a growing delay (`subscribeWithReconnect`) | Still failing at the WAL bound: the slot is dropped (`findReplicationSlot`) and the books rebuilt |
-| A change can never be processed: refused or unparseable | | The same read again, held there, and unhealthy after a while (`stuck`) | The same drop at the WAL bound |
-| A source transaction over the limit, or one whose first change is the bulk write row a migration writes | | | Discarded as it arrives, nothing of it recorded; at its commit the books are rebuilt, every client refetches, and the incident names the transaction and its changes per table (`TransactionBuffer`, `rebuildBooks`) |
-| A subscription attempt fails: another CDC process holds the slot during a deploy, the connection is refused, the slot cannot be made, or it was made by hand before its publication | | The loop records the failure and tries again after the same delay (`recordFailure`) | For a slot made by hand, the same drop |
-| The slot lookup or the drop at the WAL bound fails | | The attempt fails, and the loop tries again after the same delay (`recordFailure`) | |
-| The setup does not match: the publication, its row filters, replica identity, `wal_level` or the role | The check before every subscription refuses to read (`checkReplicationSetup`) | Read again until a person fixes the setup | The same drop at the WAL bound |
-| A draft would reach CDC | The publication's row filter, which the setup check compares (`checkReplicationSetup`) | | |
-| The slot is missing or Postgres invalidated it | | | A new slot (`createReplicationSlot`), then a rebuild (`settleLostCases`) |
-| The API is away | Nothing is recorded and the stream is held until the socket is back (`whenConnected`) | A send lost as the API left fails its flush, which is read again | |
-| A change is delivered again | An activity's id comes from its commit position, so recording inserts and counts nothing twice (`recordFlush`) | | |
-| A recount races the stream | The fence counts a change that both saw once (`fence`) | | |
-| The books are wrong, as after a `TRUNCATE` of a captured table, which CDC reads and ignores | | | The daily verify finds it (`verifyBooks`) and a rebuild replaces them (`rebuildBooks`) |
-| CDC starts on empty counters | | | Rebuilt before the stream is read (`settleLostCases`) |
-| Rows were written before a slot existed, as by a seed while CDC starts | | | The seed asks for a rebuild (`requestBooks`) |
-| CDC stops inside a rebuild | | | The fence it stored makes the next start rebuild (`rebuildWasInterrupted`) |
-| Clients hold cursors from before a rebuild | | | A new generation: the API ends every stream and clients refetch once (`noteGeneration`) |
-| A stream state protocol 1 never sends: a change outside a transaction, a BEGIN or COMMIT without its position | | Refused (`TransactionBuffer`), then read again | |
-| A logical message CDC cannot read: a provenance message outside a transaction, a security event inside one or naming an organization outside its tenant, a body that is no JSON or does not parse | Dropped with a warning; the next change is recorded (`dropMessage`) | | |
-| A product row names no organization | | Its flush fails (`organizationOf`, `buildProductMessage`) | |
-| A channel delete cascades to its rows | The cascaded deletes are suppressed and counted on the channel's delete (`isCascadedDelete`); clients hear `channel.deleted` | | |
-| CDC's own write comes back through the WAL, or an update changes no field | Changed fields come from the WAL without `stx`, `seq` and `path`, and an update of only `updatedAt` records nothing (`parseUpdate`). The embedding strip is recognized (`isReferenceStripWrite`) | | |
-| An embedded row is deleted while hosts reference it | Its id is stripped from the hosts (`stripEmbeddingReferences`) | | None for a row deleted by its channel's cascade: it is suppressed before the strip (`isCascadedDelete`), and a host outside that channel keeps its id |
-| A column a migration just added reaches a CDC process of the previous release | Its key is converted without the schema (`convertRowKeys`) | | |
-| The WAL moves on while CDC has nothing to record | CDC acknowledges the keepalive position (`acknowledgeIdlePosition`) | | |
-| A flush outlasts the server's `wal_sender_timeout` | The status timer repeats the last acknowledgement (`createReplicationClient`) | | |
-| The API cannot parse a CDC message, as during a deploy | | | The API drops and counts it (`cdcMessageSchema`): clients fetch its rows at their lane's next frame or catchup |
-| The sync state cannot be loaded when CDC starts | | Loaded again before the lost cases, and health names no generation until then (`readSyncStateIfMissing`) | |
-| CDC stops reading for a minute | | The API's pings tell clients `cdc_away` (`isCdcAway`) | |
+| Subscription fails (slot held during deploy, connection refused, or manual slot predating publication) | | Log error and retry with backoff (`recordFailure`) | Manual slot: drop at WAL lag limit |
+| Replication setup mismatch (publication, row filters, replica identity, `wal_level`, or role) | Pre-subscription check blocks startup (`checkReplicationSetup`) | Retry until fixed | Drop slot at WAL lag limit |
+| Slot missing or invalidated by Postgres | | | Create new slot (`createReplicationSlot`) and rebuild counters (`runFullResets`) |
+| CDC stops reading for a minute | | API pings flag `cdc_away` so clients fall back to stale-time refetches (`isCdcAway`) | |
+
+### Flushes and messages
+
+| Failure | Normal path | Recovery | Full reset |
+| --- | --- | --- | --- |
+| Flush fails (connection drop, lock/statement timeout, constraint error, lost API send) | | Stop client (`onFailed`) and replay from last ack after backoff (`subscribeWithReconnect`) | Still failing at WAL lag limit: drop slot (`findReplicationSlot`) and rebuild counters |
+| Change cannot be processed (rejected or unparseable) | | Replay from last ack, stall, report `unhealthy` (`stuck`) | Drop slot at WAL lag limit |
+| Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildSyncCounters`) |
+| API socket unreachable | Hold stream until reconnected (`whenConnected`) | In-flight send failure aborts flush and replays | |
+| Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
+| Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
+| API cannot parse a CDC message (e.g. during deploy) | | | Drop and count message (`cdcMessageSchema`); clients recover on next change or catchup |
+
+### Sync counters and rebuilds
+
+| Failure | Normal path | Recovery | Full reset |
+| --- | --- | --- | --- |
+| Sync counters drift (e.g. after `TRUNCATE` on a captured table) | | | Daily verify detects drift (`verifySyncCounters`) and rebuilds (`rebuildSyncCounters`) |
+| Clients hold cursors from before a rebuild | | | Incremented **sync generation** closes streams and triggers one-time client refetch (`noteGeneration`) |
 
 ## Verify and rebuild
 
-Verify and rebuild keep the books equal to the tables. There is one repair, the rebuild. A verify only detects. Both run while writes go on.
+- **Verify (`pnpm sync verify`):** Runs daily against live tables and triggers a rebuild on mismatch.
+- **Rebuild (`pnpm sync rebuild`):** Replaces counters between flushes and increments the sync generation so all clients refetch once (even after a backup restore).
 
-- **Verify** compares the books with a recount from the tables and ends in a rebuild when they differ. It runs daily, and you start one with `pnpm sync verify`.
-- **Rebuild** replaces the books between two flushes: on a lost case, or when you start one with `pnpm sync rebuild`.
-
-CDC checks for a lost slot or lost counters before it reads the stream. It makes a new slot for one that is missing, invalidated or dropped at the WAL bound.
-
-Every rebuild starts a new sync generation. No client holds it already, even after a restore from a backup.
-
-With a lost slot, rows changed between the old slot's last acknowledged position and the new slot get no activity and no change frame. They keep the `seq` they had. Counts, sequence values and every client's data are right again afterwards.
-
-Say a colleague renames an attachment while CDC is stuck on a failure, and CDC then drops the slot at the WAL bound. The rename gets no activity. Every client shows the new name after the refetch the rebuild starts.
+After a lost or dropped slot, gap changes get no activity rows or live events, but counts, sequence numbers, and client caches converge cleanly after the rebuild refetch.
 
 ## Operational constraints
 
-These rules apply when you change a captured table, migrate or run the database:
-
-- **New captured table:** add it to the backend's entity or resource table map, then run `pnpm generate`.
-- **Drafts on a product table:** add its `publishedAt` column, then run `pnpm generate`.
-- **`REPLICA IDENTITY FULL` is mandatory:** changed fields and a deleted row come from the old row.
-- **Large columns:** CDC strips a `varchar` of 10,000 or more. API code that reads a CDC message must tolerate their absence.
-- **Transaction size:** a migration's writes count as bulk whatever their number: every migration first writes a bulk write row. A backfill you run by hand writes the same row first in its transaction, as the table owner (`INSERT INTO sync_bulk_writes (label) VALUES ('<label>')`), or stays under CDC's size limit.
-- **WAL retention is the recovery margin:** the slot keeps WAL while CDC is down or waits for the API. Unbounded, that WAL grows until the disk is full ([Deployment](../cella/docs/DEPLOYMENT.md#overview)).
-- **Database login:** needs `REPLICATION` and a row-level security (RLS) bypass ([Database logins](../cella/docs/MULTI_TENANCY.md#database-logins)).
-- **A hung CDC process cannot hold API writes for long:** server-side timeouts take back its flush's row locks.
+- **New captured table / drafts:** Register in entity/resource table maps (and add `publishedAt` for drafts), then run `pnpm generate`.
+- **`REPLICA IDENTITY FULL` is required:** Diffed fields and delete payloads rely on the old row image.
+- **Large columns:** CDC strips `varchar` values ≥ 10,000 chars; API consumers must tolerate missing values.
+- **Bulk writes and migrations:** Migrations write a marker to `sync_bulk_writes` first. Manual backfills must either do the same as table owner (`INSERT INTO sync_bulk_writes (label) VALUES ('<label>')`) or stay under CDC's transaction limit.
+- **WAL disk usage:** Postgres retains unacknowledged WAL while CDC is down or waiting on the API ([Deployment](../cella/docs/DEPLOYMENT.md#overview)).
+- **Database role & locks:** Requires `REPLICATION` + RLS bypass ([Database logins](../cella/docs/MULTI_TENANCY.md#database-logins)); server-side timeouts prevent stalled flushes from holding API write locks.

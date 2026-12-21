@@ -43,7 +43,7 @@ function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
   return { ...row, ...Object.fromEntries(written) };
 }
 
-/** Writes queued edits back into an answered row: a settling create's later edits still wait behind the create. */
+/** Reapplies pending queued updates onto a server-returned row (e.g., updates queued behind a settling create). */
 export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknown[], row: TRow): TRow {
   const queued = queryClient.getMutationCache().findAll({ mutationKey: updateKey, status: 'pending' });
   return queued.reduce((edited, mutation) => {
@@ -52,7 +52,7 @@ export function withQueuedEdits<TRow extends RowBase>(updateKey: readonly unknow
   }, row);
 }
 
-/** Writes an edit into the cached row and its embedded copies; a refusal has both fetched again. */
+/** Applies optimistic edits to the cached row and its embedded copies; a rejection refetches both. */
 export function patchRow(entityType: ProductEntityType, id: string, ops: object): void {
   const cached = findInCache<ProductRow>(entityType, id);
   if (!cached) return;
@@ -62,7 +62,7 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
   patchEmbeddingHostsOf(entityType, [id], 'update');
 }
 
-/** Merges the answered row over the cached one and its embedded copies; an uncached row stays out of the cache. */
+/** Merges a server-returned row over the cached copy and its embedded hosts (no-op if uncached). */
 export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): void {
   const cached = findInCache<ProductRow>(answered.entityType, answered.id);
   if (!cached) return;
@@ -70,7 +70,7 @@ export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): vo
   patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
 }
 
-/** A product's update mutation for its hook and its offline-replay defaults, composed of the two steps above. */
+/** Shared product update mutation options for hooks and offline-replay defaults. */
 export function productUpdateOptions<TRow extends ProductRow, TOps extends object>({
   keys,
   derivedKeys,
@@ -87,20 +87,20 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
     mutationFn: (variables, context) => sendQueuedUpdates(variables, context, { single, many, batchable }),
     meta: { suppressGlobalErrorToast: true },
     onMutate: async ({ id, ops }) => {
-      // A list fetch under way keeps the rows of pending mutations as cached; a detail fetch would replace the edit.
+      // Cancel in-flight detail fetches so they cannot overwrite the optimistic edit.
       await cancelKeepingInvalidated(keys.detail.byId(id));
       patchRow(entityType, id, ops);
     },
     onError: (error, { id }) => {
-      // Deleted while the update was under way: nothing to report.
+      // Suppress 404 toast if the row was already removed from cache while updating.
       if (error instanceof ApiError && error.status === 404 && !findInCache(entityType, id)) return;
       handleError('update', error);
     },
     onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
-    // Reads the org key from the variables: onMutate does not run again on a replay
+    // Read `organizationId` from variables because `onMutate` does not run on replay.
     onSettled: (_data, error, { id, organizationId }) => {
       if (!error) return;
-      // The refused value shows until the row is fetched: a row kept from before the edit may be older than the server's.
+      // Refetch to replace the rejected optimistic value with current server state.
       invalidateEmbeddingHosts(entityType, organizationId);
       for (const queryKey of [keys.list.org(organizationId), keys.detail.byId(id)]) invalidateIfLastMutation(keys.all, queryKey);
     },

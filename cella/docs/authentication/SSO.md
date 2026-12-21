@@ -1,86 +1,59 @@
 <!-- review:unreviewed -->
 # Institutional sign-in
 
-This page explains how a tenant connects an institution and what a sign-in through its [OpenID Connect](https://openid.net/developers/how-connect-works/) federation does.
+How tenants connect identity federations via [OpenID Connect](https://openid.net/developers/how-connect-works/), provision accounts, and enforce institutional sign-in.
 
 ### TL;DR
 
-Institutions sign their members in through an identity federation (`sso`), SURFconext first. A tenant trusts an
-institution through a connection. A first sign-in can create the account and its membership. A tenant can require
-the people it knows through that connection to sign in this way.
+Institutions sign members in through an OIDC identity federation (`sso`), starting with SURFconext. Each tenant trusts an institution via an SSO connection, which can auto-provision accounts and memberships on first sign-in and optionally require linked users to sign in only through that institution.
 
 ## Vocabulary
 
-| Concept | Meaning |
+| Term | Meaning |
 | --- | --- |
-| **Federation** | What institutions sign in through. You declare it in `appConfig.federations` as public metadata, and set this deployment's client there in `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET`. |
-| **Connection** | A tenant's trust in one institution: its federation, domains, identity providers (IdPs), status and `jitProvisioning`, off until an admin turns it on. It stays `pending` until the institution activates the app at the federation. A session or an OAuth grant made through it works only while it is active. A domain belongs to one connection. |
-| **Entry** | The link an institution shares, `/auth/sso/:connectionId`, sent straight to its IdPs. A start from the federation names none. The federation's own picker then lists the connected institutions. |
-| **Callback** | One redirect URI, which you register at every federation. |
+| **Federation** | An OIDC identity federation in `appConfig.federations` (public metadata), with deployment credentials in `SSO_<KEY>_CLIENT_ID` and `SSO_<KEY>_CLIENT_SECRET`. |
+| **SSO connection** | A tenant's trust in one institution: federation, domains (unique per connection), IdPs, status (`pending` until activated), and `jitProvisioning` (off by default). Sessions and OAuth grants work only while active. |
+| **Entry URL** | Institution link `/auth/sso/:connectionId` routing directly to its IdPs; the federation root shows the federation's IdP picker. |
+| **Callback URL** | One shared redirect URI registered at every federation. |
 
 ## Signing in
 
-At the callback, the institution's assertion becomes a session of the app's own:
+At the callback, the verified OIDC assertion starts an independent app session (signing out at the institution does not end it):
 
-- **Connection.** An active connection must accept the institution the claims assert.
-- **Identity.** The identity is the federation and its OIDC subject.
-- **New account.** A first sign-in creates the account only with the connection's `jitProvisioning` or an invitation.
+- **Active connection:** An active SSO connection must accept the asserted institution.
+- **Identity key:** Bound to the federation and OIDC `sub` claim.
+- **New accounts:** First sign-in creates an account only when `jitProvisioning` is enabled or a pending invitation exists.
 
-The institution proves an address only on its own domain or a subdomain of it, and only where the connection lists that exact domain. It does so only where the federation vouches for its institutions' mailboxes, since the federation passes any address an identity provider releases. An eduID account, whose address can have any domain, proves none this way.
+An asserted email address is marked verified only when the federation vouches for institutional mailboxes and the address matches a domain (or subdomain) on the SSO connection. Arbitrary-domain accounts (such as eduID) do not verify addresses this way.
 
-With `jitProvisioning` the account becomes a member of the tenant's organization, while the tenant's member limit leaves a seat. A signed-in user can add the institution account as an identity. With `jitProvisioning` that creates the membership too. A changed address the institution proves joins the account's addresses, when the identity is added or at a later sign-in.
+When `jitProvisioning` is enabled and member seats remain, first sign-in (or linking from an existing account) adds the user to the tenant's organization at its lowest role ([Permissions](../PERMISSIONS.md#the-policy-consulted)). That role is assigned once and never overwritten by later sign-ins. New verified addresses asserted by the institution are added to the account.
 
-## The membership role
+## Existing accounts
 
-The membership an institution sign-in creates takes the organization's least privileged role ([Federations](../PERMISSIONS.md#the-policy-consulted)). It is created once: later sign-ins never change a role.
+To prevent silent account takeover, institutional sign-in is rejected for:
 
-## An existing account
+- users who signed up before their institution was connected
+- users whose OIDC `sub` changed at the institution
+- users whose SSO connection was deleted and recreated
+- first-time sign-ins carrying an unverified email address
 
-The institution's sign-in is refused for:
+The error page offers a recovery link: a magic link emailed to the asserted address, gated behind the completed institutional sign-in (the address never travels in a URL). Opening it loads the account page to link the institutional identity.
 
-- a person who signed up before their institution was connected
-- a person whose identifier at the institution changed
-- a person whose connection was deleted and created again
-- a first sign-in with an address the institution does not prove
+## Tenant sign-in rules
 
-The error page then offers a recovery link: a magic link emailed to the asserted address. The link lands on the account page, which offers to add the institution account as an identity. The address never travels in a URL. No one can ask for the link without first signing in at the institution.
+System admins manage SSO connections and `tenants.authMethods` (empty allows all enabled methods) in the tenant sheet. `tenantGuard` enforces `tenants.authMethods` for any user linked to that tenant's SSO connection (external users are unaffected):
 
-## Where SSO shows
+- **Allowed method and matching connection:** Requests must use a listed method, and federated sign-in satisfies a tenant only through that tenant's own SSO connection.
+- **OAuth access tokens:** Inherit the auth method and SSO connection of the consenting session.
+- **Non-compliant requests:** Return `403 sso_required` with the SSO connection. On user-level routes, memberships from rejecting tenants are hidden from menus, member lists, and notifications. Updating `tenants.authMethods` closes open org SSE streams so clients reconnect under the new rules.
 
-SSO shows on the entry page, the authenticate page and the account page. System admins manage connections and the tenant's allowed sign-in methods in the tenant sheet.
+When an active tenant excludes `magic`, addresses verified through its SSO connection cannot request magic links. Instead, the user receives an email pointing to institutional sign-in (the endpoint returns `204` to unrecognized browsers and `sso_required` only to recognized browsers). Other auth methods, other email addresses, and the recovery link remain usable.
 
-## Tenant sign-in methods
+## SURFconext setup
 
-`tenantGuard` enforces a tenant's sign-in methods, `tenants.authMethods`, where an empty list allows every enabled method. For a person with an identity through the tenant's connection:
+Each app registers two SURFconext entities: a test entity (all non-production modes, with an IdP whitelist such as SURF's Test IdP) and a production entity (requires SURF's Connection Agreement or member sponsorship, GDPR questionnaire, privacy policy URL, and `SSO_SURFCONEXT_CLIENT_ID`/`SSO_SURFCONEXT_CLIENT_SECRET` in production). Once an institution enables the app at SURFconext, a system admin activates its SSO connection.
 
-- **Allowed method.** The person must act with an allowed method.
-- **Own connection.** The session records the federation and the connection. A federation counts only through the tenant's own connection.
-- **Access tokens.** An access token carries the method and connection of the session that consented.
+**Critical requirements:**
 
-Any other request is refused with `sso_required`. Externals without such an identity are untouched. A change to the sign-in methods ends the open streams on the tenant's organization, and each opens again under the new ones.
-
-Say a tenant allows only its federation and such a person signs in with a passkey. Every request into the tenant answers `sso_required` with the connection, and the error page offers the institution's sign-in.
-
-On a user-level route the tenant's memberships lend a refused session nothing. The menu shows nothing of the tenant, and the person sees none of its people or notifications. The account page still lists the institution their identity came through.
-
-An address proven through a federation inherits the sign-in methods for magic links. While the tenant serves and excludes `magic`:
-
-- No magic link is sent for that address. The account gets an email pointing to its institution's sign-in.
-- The request answers 204 as for any address. Only a browser that signed in to that account before gets `sso_required`.
-- The user keeps every other method and address.
-- The recovery link above is the one exception.
-
-## Production runbook
-
-Each app is a SURFconext service of its own, with two entities at SURF: a test entity, which every mode but production signs in through, and a production entity. To move to production:
-
-- **Agreement.** Sign SURF's Connection Agreement, free and open to non-members, or get a member institution's permission.
-- **GDPR.** Answer SURF's GDPR questions and give the URL of your privacy policy.
-- **Privacy policy.** Check that the privacy page lists SURFconext and the data an institution passes on. Both show while `sso` is on with the `surfconext` federation.
-- **Production entity.** Request it with a persistent subject type, and register production's callback there.
-- **Client.** Set its id and secret as production's runtime secrets `SSO_SURFCONEXT_CLIENT_ID` and `SSO_SURFCONEXT_CLIENT_SECRET`.
-- **Institutions.** Once an institution has activated the app at SURFconext, a system admin sets its connection active.
-
-Both entities take a persistent subject type. The form defaults to transient, which gives a person a new OIDC subject at every sign-in: no sign-in then finds the identity of the one before. On the test entity, the IdP whitelist holds every identity provider you sign in with, such as SURF's Test IdP.
-
-Never recreate the production client. A new client id gives every person a new `sub`, and every identity of the federation, at each connected institution, then matches no one. Each person's next sign-in is refused as [an existing account](#an-existing-account), and only the recovery link adds their identity again.
+- **Persistent subject type:** Both entities must request a **persistent** subject type. SURFconext's form defaults to transient, which issues a new OIDC `sub` on every sign-in and prevents matching accounts.
+- **Never recreate the production client:** A new client ID changes every user's `sub`, breaking all linked identities across every connected institution (affected users must re-link via the recovery link under [Existing accounts](#existing-accounts)).

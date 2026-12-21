@@ -58,7 +58,7 @@ export type SecurityRequirement = Record<string, string[]>;
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Hono `Context` of one env fits no other
 export interface XMiddlewareHandler<E extends Env = any, P extends readonly GuardContext[] = readonly GuardContext[]> extends MiddlewareHandler<E> {
-  /** Unset on a middleware `createXRoute` derives from a route's declaration: no list names it. */
+  /** Unset on middleware derived by `createXRoute` from a route declaration. */
   __extensionType?: ExtensionType;
   __description?: string;
   __errors?: readonly ErrorCode[];
@@ -89,23 +89,23 @@ interface ExtensionEntry {
 /** A route opts in as an MCP tool by carrying this; the rest of the tool derives from the route. */
 export type XMcpTool = GenOperationTool;
 
-/** The action of an MCP tool, which with the tool's entity names the scope a token needs. */
+/** MCP tool action, combined with the tool's entity to form the required access scope. */
 export const toolAction = (method: string): EntityActionType => (method.toUpperCase() === 'GET' ? 'read' : 'update');
 
 /** Route props, one per `extensionMap` entry plus `xScope`; `createXRoute` takes each out of the route config. */
 export interface XRouteProps {
   /**
-   * The scope an API key or access token needs, or any one of a list; `scopeGuard` refuses an API key or access token without one.
-   * A route an API key or access token reaches fails at boot without `xScope`, except an MCP tool route, scoped by `xMcpTool`.
+   * Required access scope (or list of accepted scopes) for API keys and access tokens; `scopeGuard` rejects mismatches.
+   * Required at boot on key- or token-reachable routes unless scoped by `xMcpTool`.
    */
   xScope?: AccessScope | readonly AccessScope[];
-  /** The config switch the route belongs to; `createXRoute` refuses the route while it is off, before its guards. */
+  /** Config switch governing the route; `createXRoute` rejects requests while off, before guards run. */
   xEnabledBy?: ConfigSwitch;
   /** `createXRoute` types the handler's `ctx.var` from what these provide. */
   xGuard: MiddlewareArray;
-  /** Admits an anonymous session, which a route that binds the session to no tenant refuses by default. */
+  /** Admits anonymous sessions, which routes without a tenant binding reject by default. */
   xAnonymous?: true;
-  /** Runs after the guards and may answer ahead of the limiter. */
+  /** Runs after guards and may return a cached response before the rate limiter. */
   xCache?: MiddlewareArray;
   /** Default for a `get`: `readLimiter`. */
   xRateLimiter?: MiddlewareArray;
@@ -129,7 +129,7 @@ export const createMetadataExtensions = (config: XRouteProps): Record<string, un
       .map(([key, { id }]) => [key, config[id]]),
   );
 
-/** The names of a route's middleware by spec key; a list that is not `required` is left out while it is empty. */
+/** Route middleware names grouped by spec key; optional empty lists are omitted. */
 export function createSpecificationExtensions(xMiddlewares: XMiddlewareHandler[]): Partial<SpecificationExtensions> {
   const keys = objectKeys(extensionMap).filter((key): key is MiddlewareExtensionType => extensionMap[key].kind === 'middleware');
   const lists = keys

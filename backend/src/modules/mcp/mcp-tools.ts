@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { getOpenApiMetadata } from '@asteasolutions/zod-to-openapi';
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
 import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
@@ -13,12 +14,13 @@ export interface McpToolDescriptor {
   title?: string;
   description?: string;
   inputSchema: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: false };
-  /** Beyond the MCP schema: the scope a token needs, so a client can ask for it up front. */
+  /** Extension field specifying the required token scope for upfront client authorization. */
   _meta: { scope: string };
 }
 
-/** The route's JSON body, or the type and detail of the error the route answered with. */
+/** Route JSON body on success, or the error type and detail returned by the route. */
 type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
@@ -38,6 +40,9 @@ export interface McpTool {
 /** Route parameters the MCP endpoint already resolved; never model input. */
 const routeParams = ['tenantId', 'organizationId'];
 
+/** Sync-engine range-fetch cursors on product lists; never model input. */
+const syncQueryParams = ['afterSeq', 'untilSeq'];
+
 const forwardedHeaders = ['authorization', 'x-forwarded-for'];
 
 const isZodObject = (schema: unknown): schema is z.ZodObject<z.ZodRawShape> => schema instanceof z.ZodObject;
@@ -48,7 +53,7 @@ const unroutableSegments = new Set(['', '.', '..']);
 /** `stx` is never model input: the server builds one before the route's schema validates the body. */
 function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx: (value: unknown) => unknown } {
   if (isZodObject(schema) && 'stx' in schema.shape) {
-    // Rebuilt from the shape (`.omit()` refuses refined objects); the route's own schema still validates the call.
+    // Rebuild from shape because `.omit()` rejects refined objects; the route schema still validates the call.
     const { stx: _stx, ...shape } = schema.shape;
     return {
       mcpInputSchema: z.object(shape),
@@ -58,8 +63,10 @@ function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx
   if (schema instanceof z.ZodArray) {
     const inner = splitStx(schema.element as z.ZodType);
     if (inner.mcpInputSchema !== schema.element) {
+      const arrayDesc = schema.description ?? getOpenApiMetadata(schema as Parameters<typeof getOpenApiMetadata>[0])?.description;
+      const rebuilt = z.array(inner.mcpInputSchema);
       return {
-        mcpInputSchema: z.array(inner.mcpInputSchema),
+        mcpInputSchema: arrayDesc ? rebuilt.describe(arrayDesc) : rebuilt,
         withServerStx: (value) => (Array.isArray(value) ? value.map(inner.withServerStx) : value),
       };
     }
@@ -67,17 +74,32 @@ function splitStx(schema: z.ZodType): { mcpInputSchema: z.ZodType; withServerStx
   return { mcpInputSchema: schema, withServerStx: (value) => value };
 }
 
-/** JSON Schema for `tools/list` from the route's input schemas; an object sets `additionalProperties: false`. */
-function toInputSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' });
-  if (json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
+/** JSON Schema for `tools/list`, preserving `.openapi({ description, example })` metadata alongside `.describe()`. */
+function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, {
+    io,
+    unrepresentable: 'any',
+    override: ({ zodSchema, jsonSchema }) => {
+      const meta = zodSchema instanceof z.ZodType ? getOpenApiMetadata(zodSchema) : undefined;
+      if (meta?.description && !jsonSchema.description) jsonSchema.description = meta.description;
+      if (meta?.example !== undefined && jsonSchema.examples === undefined) jsonSchema.examples = [meta.example];
+    },
+  });
+  if (io === 'input' && json.type === 'object' && json.additionalProperties === undefined) json.additionalProperties = false;
   return json;
 }
 
-/**
- * The route's answer as a tool outcome: a refused argument is named by its path, its `field` in the error body.
- * The model never sees a server error's internals, in any mode.
- */
+/** Derives an MCP `outputSchema` from the route's 200 or 201 JSON response when it is an object schema. */
+function extractOutputSchema(route: RouteConfig): Record<string, unknown> | undefined {
+  const responses = route.responses as Record<string | number, { content?: Record<string, { schema?: unknown }> }> | undefined;
+  const ok = responses?.[200] ?? responses?.[201] ?? responses?.['200'] ?? responses?.['201'];
+  const schema = ok?.content?.['application/json']?.schema;
+  if (!(schema instanceof z.ZodType)) return undefined;
+  const json = toJsonSchema(schema, 'output');
+  return json.type === 'object' ? json : undefined;
+}
+
+/** Converts a route response into a tool outcome, mapping rejected arguments by `field` path without exposing server internals. */
 async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
@@ -97,7 +119,10 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
     ? paramsSchema.omit(Object.fromEntries(routeParams.filter((key) => key in paramsSchema.shape).map((key) => [key, true])))
     : z.object({});
   const querySchema = route.request?.query;
-  const query = isZodObject(querySchema) ? querySchema : z.object({});
+  // Strip sync-only cursors by rebuilding the shape (`.omit()` rejects refined query schemas like `productListQuerySchema`).
+  const query = isZodObject(querySchema)
+    ? z.object(Object.fromEntries(Object.entries(querySchema.shape).filter(([key]) => !syncQueryParams.includes(key))))
+    : z.object({});
   const media = route.request?.body?.content?.['application/json'];
   const jsonBody = media && 'schema' in media ? media.schema : undefined;
   const body = jsonBody instanceof z.ZodType ? jsonBody : undefined;
@@ -119,6 +144,8 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   const isRead = action === 'read';
   const scope = accessScopes.required(spec.entity, action);
 
+  const outputSchema = extractOutputSchema(route);
+
   return {
     name,
     entity: spec.entity,
@@ -128,10 +155,16 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
     descriptor: {
       name,
       title: route.summary,
-      description: route.description,
-      inputSchema: toInputSchema(inputSchema),
-      // A client asks its user before a destructive call: every write counts as one.
-      annotations: { readOnlyHint: isRead, destructiveHint: !isRead, idempotentHint: method !== 'POST', openWorldHint: false },
+      description: spec.description ?? route.description,
+      inputSchema: toJsonSchema(inputSchema, 'input'),
+      ...(outputSchema && { outputSchema }),
+      // Clients prompt users before destructive calls; writes default to destructive unless opted out via `xMcpTool.destructive`.
+      annotations: {
+        readOnlyHint: isRead,
+        destructiveHint: isRead ? false : (spec.destructive ?? true),
+        idempotentHint: method !== 'POST',
+        openWorldHint: false,
+      },
       _meta: { scope },
     },
     call: async (ctx, args) => {
@@ -166,7 +199,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
   };
 }
 
-/** One tool per route carrying `xMcpTool`; pass the app the routes are mounted on, since calls go through it. */
+/** Builds one MCP tool per route with `xMcpTool` on the given mounted app. */
 export function buildMcpTools(app: OpenAPIHono<Env>): McpTool[] {
   const tools: McpTool[] = [];
   for (const definition of app.openAPIRegistry.definitions) {

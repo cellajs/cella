@@ -9,7 +9,7 @@ const delimiter = '.';
 const signatureBytes = 64;
 /** DER prefix that wraps a raw 32-byte Ed25519 seed as a PKCS#8 private key (RFC 8410). */
 const pkcs8Ed25519Prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
-/** HKDF info label, so the key material yields this signing key and no other. */
+/** HKDF info label scoping derived key material to Yjs signing keys. */
 const keyDerivationInfo = 'yjs-token-ed25519';
 
 const yjsTokenPayloadSchema = z.object({

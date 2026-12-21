@@ -15,8 +15,7 @@ export const metricRoutes = createXRoutes(['metrics', 'cella'], {
     xEnabledBy: { feature: 'publicCounts' },
     middleware: requireNoBot,
     summary: 'Get public counts',
-    description:
-      'Returns the number of users and of each channel entity type, such as organizations. This endpoint is public and uses a 1 minute in memory cache for performance.',
+    description: 'Returns public counts of users and each channel entity type (such as organizations). Cached in memory for 1 minute.',
     responses: { 200: json('Public counts', publicCountsSchema, mockPublicCountsResponse()) },
   }),
   sendAppCounts: xRoute({
@@ -26,7 +25,7 @@ export const metricRoutes = createXRoutes(['metrics', 'cella'], {
     xRateLimiter: [appCountsAskLimiter],
     summary: 'Send app counts',
     description:
-      'Starts a count of the app and answers before it runs. The count leaves as one log record of the event `app.counts` over the app’s OpenTelemetry export, to the monitor that receives its telemetry. A process counts at most once in 10 minutes: an ask within them answers 429. Without a telemetry export it answers 409 `telemetry_export_off`.',
+      'Triggers an asynchronous app count and responds immediately with 202. Emits a single `app.counts` log record via OpenTelemetry export; rate-limited to once every 10 minutes per process (returns 429 within that window) and returns 409 `telemetry_export_off` if telemetry export is disabled.',
     responses: { 202: { description: 'Count started' }, ...errors(409) },
   }),
 });

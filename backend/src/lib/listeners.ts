@@ -24,7 +24,7 @@ interface ListenOpts {
   hostname?: string;
 }
 
-/** The public listener: it attaches no upgrade handler, and `/internal/*` answers 404 in any encoding. */
+/** Public HTTP listener: attaches no upgrade handler; `/internal/*` returns 404 in any encoding. */
 export function servePublic(
   { fetch, port, hostname = listenHost() }: ListenOpts & { fetch: FetchHandler },
   onListening?: (info: AddressInfo) => void,
@@ -33,8 +33,8 @@ export function servePublic(
 }
 
 /**
- * Refuses a public peer before any route reads its secret: a port exposed by mistake still serves only private peers.
- * Forwarding headers are not read: behind the internal load balancer, its ACL decides who reaches the listener.
+ * Rejects public peers before routes check secrets: an accidentally exposed port still serves private peers only.
+ * Ignores forwarding headers: the internal load balancer ACL decides reachability.
  */
 function internalSourceRefusal(remoteAddress: string | undefined): string | undefined {
   if (!remoteAddress) return 'no peer address';
@@ -43,7 +43,7 @@ function internalSourceRefusal(remoteAddress: string | undefined): string | unde
 
 /** The internal listener's routes; `serveInternal` admits the CDC socket's upgrade under the same source policy. */
 export const internalApp = new Hono<Env>();
-// Mounted ahead of the refusal: a refused request gets its server span too.
+// Mounted before source rejection to give rejected requests a server span.
 internalApp.use('*', instrumentRequest);
 internalApp.use('*', async (ctx, next) => {
   // A request that reaches the app without its node connection (`app.fetch` in-process) has no peer to admit.

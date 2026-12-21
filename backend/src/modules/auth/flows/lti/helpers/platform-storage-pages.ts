@@ -11,9 +11,9 @@ const ltiFinishUrl = () => `${appConfig.apiAuthUrl}/lti/finish`;
 
 /** A put or get of the launch value: `sessionStorage` first, then platform storage (LTI postMessage Storage 0.1). */
 export type StorageExchange = {
-  /** `_parent`, or the name of a frame of the parent; absent when the platform named none. */
+  /** `_parent`, or the name of a frame of the parent; absent when the platform specified none. */
   target?: string;
-  /** The authorization endpoint's origin: the only origin the message goes to and takes an answer from. */
+  /** The authorization endpoint's origin: the only origin allowed to receive and respond to storage messages. */
   origin: string;
   /** The platform's page origin, when the connection recorded it; Canvas frames the LTI tool from that origin. */
   pageOrigin?: string;
@@ -107,5 +107,5 @@ export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
   return protocolPage(ctx, { body, script: storageScript, frameAncestors, formAction: "'self'" });
 };
 
-/** A refused launch step's page, which any platform may frame: it holds no script, form or session. */
+/** Error page for a rejected launch step, frameable by any platform: contains no script, form, or session. */
 export const launchStepRefusalPage = (ctx: RequestContext, err: unknown) => refusalPage(ctx, err, anyFrameAncestor);

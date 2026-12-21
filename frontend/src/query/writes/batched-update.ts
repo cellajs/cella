@@ -18,28 +18,28 @@ export interface QueuedUpdateItem {
   stx: Row;
 }
 
-/** One row's part of a request: what is sent for it, and the variables of each queued update that is folded into it. */
+// Folded per-row payload and the queued mutation variable objects merged into it.
 interface RunEntry {
   item: QueuedUpdateItem;
   fieldTimestamps: Record<string, string>;
   members: object[];
 }
 
-/** The answer a request gave for an update that has not run yet, keyed on that update's variables. */
+// Pre-resolved responses for queued updates already sent as part of an earlier batch.
 const handed = new WeakMap<object, { row: unknown } | { error: unknown }>();
 
-/** Updates of a request that failed for a reason no row names: each is sent on its own. */
+// Updates from a failed batch whose error did not identify a specific row; retried individually.
 const sendAlone = new WeakSet<object>();
 
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
-  /** The batch route; without one, each row's updates go alone, its queued edits folded into one. */
+  /** Batch endpoint; when omitted, queued edits per row still fold into one single-row request. */
   many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; refusedIds: string[] }>;
-  /** Whether ops may go in a batch, which takes no block field; every ops may when omitted. */
+  /** Predicate deciding whether `ops` can join a batch request (defaults to true). */
   batchable?: (ops: Row) => boolean;
 }
 
-/** A run ends at the first pending mutation that does not fit: a run never passes a queued create or delete. */
+// Collects consecutive compatible pending updates without reordering across creates or deletes.
 function collectRun(
   variables: UpdateVariables<unknown>,
   { client, mutationKey }: MutationFunctionContext,
@@ -93,7 +93,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   if (answer) {
     handed.delete(variables);
     if ('error' in answer) throw answer.error;
-    // Cast: the request that answered it was sent under this update's key, whose module answers its own rows.
+    // Cast: stored by a request sent under this mutation key, which returns `TRow`.
     return answer.row as TRow;
   }
 
@@ -122,14 +122,14 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       rejected = new Set(answered.refusedIds);
     }
   } catch (error) {
-    // The update is sent again, and collects its run again.
+    // Retryable failure: rethrow so TanStack Query retries and rebuilds the run.
     if (isUndecided(error)) throw error;
-    // The server refused every row of a batch.
+    // Whole-batch 403 rejection applies to every row in the batch.
     if (run.length > 1 && error instanceof ApiError && error.status === 403) {
       for (const other of others) handed.set(other, { error });
       throw error;
     }
-    // One invalid edit must not roll back the others.
+    // Isolate per-row validation errors by sending remaining updates individually.
     for (const other of others) sendAlone.add(other);
     return sendSingle();
   }

@@ -177,10 +177,8 @@ export const syncPageItems = [
   { id: 'yjs_collaboration', category: 'realtime', layers: ['yjs', 'api', 'client'] },
   { id: 'embedded_propagation', category: 'realtime', layers: ['api', 'client'] },
   { id: 'multi_tab', category: 'realtime', layers: ['client'] },
-  { id: 'cdc_batching', category: 'realtime', layers: ['cdc'] },
   { id: 'activity_bus', category: 'realtime', layers: ['api'] },
   { id: 'seen_unseen', category: 'realtime', layers: ['api', 'client'] },
-  { id: 'unified_counts', category: 'realtime', layers: ['cdc', 'api'] },
 
   // Offline & local-first
   { id: 'offline_queue', category: 'offline', layers: ['client'] },
@@ -192,16 +190,13 @@ export const syncPageItems = [
   { id: 'gap_detection', category: 'consistency', layers: ['cdc', 'api', 'client'] },
   { id: 'soft_delete', category: 'consistency', layers: ['api', 'cdc'] },
   { id: 'per_field_merge', category: 'consistency', layers: ['api'] },
-  { id: 'text_merge', category: 'consistency', layers: ['yjs', 'client'] },
   { id: 'canonical_queries', category: 'consistency', layers: ['client'] },
 
-  // Resilience & graceful degradation
+  // Resilience & recovery
   { id: 'rest_fallback', category: 'resilience', layers: ['client'] },
-  { id: 'stream_reconnect', category: 'resilience', layers: ['client'] },
-  { id: 'at_least_once', category: 'resilience', layers: ['cdc'] },
-  { id: 'one_failure_path', category: 'resilience', layers: ['cdc'] },
   { id: 'api_never_waits', category: 'resilience', layers: ['api'] },
-  { id: 'verified_books', category: 'resilience', layers: ['cdc', 'api', 'client'] },
+  { id: 'at_least_once', category: 'resilience', layers: ['cdc'] },
+  { id: 'sync_counters', category: 'resilience', layers: ['cdc', 'api', 'client'] },
 ] as const satisfies readonly SyncPageItem[];
 
 // About - Cards

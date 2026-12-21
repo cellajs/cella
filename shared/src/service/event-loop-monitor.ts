@@ -2,7 +2,7 @@
 
 import { type ELDHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
 
-/** A burst leaves the reading within two windows. */
+/** Sampling window duration; a burst clears from the reading within two windows. */
 export const eventLoopWindowMs = 30_000;
 
 /** Delay from which a service's own health reads degraded or unhealthy. */

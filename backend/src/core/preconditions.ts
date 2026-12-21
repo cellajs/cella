@@ -16,7 +16,7 @@ type SingleEntityType = ChannelEntityType | ProductEntityType;
 
 type TagList = '*' | { opaque: string; weak: boolean }[];
 
-/** A write's `If-Match` and `If-None-Match`, set by the middleware for the read of the row its path names. */
+/** Write `If-Match`/`If-None-Match` headers captured for the row identified by the route path. */
 export interface WritePreconditions {
   entityType: SingleEntityType;
   /** The path's id param before validation, lowercased like stored ids. */
@@ -41,7 +41,7 @@ export interface PreconditionTarget {
   entityType: SingleEntityType;
   param: string;
   writes: boolean;
-  /** The route's 200 is the entity itself and carries the entity tag. */
+  /** True when the route's 200 response returns the entity itself with an ETag. */
   answersEntity: boolean;
 }
 
@@ -76,11 +76,10 @@ const weakMatch = (list: TagList, tag: string) => list === '*' || list.some(({ o
 const preconditionFailed = (entityType: SingleEntityType) => new AppError(412, 'precondition_failed', 'info', { entityType });
 
 /**
- * Evaluates a write's preconditions once, in its authorizing read after the 404 and 403 checks (RFC 9110).
- * Under the row lock no other write commits between the comparison and the write. A read that asks for `read`
- * alone compares at that moment.
- * @throws AppError 412 `precondition_failed` when the row's tag fails `If-Match` or matches `If-None-Match`.
- * @throws When a listed tag meets a read for a write action that holds no row lock.
+ * Evaluates write preconditions once during the authorizing read after 404/403 checks (RFC 9110).
+ * Row locks prevent concurrent commits before write; read-only actions compare immediately.
+ * @throws AppError 412 `precondition_failed` on `If-Match` failure or `If-None-Match` match.
+ * @throws When a tag list is evaluated for a write action without a row lock.
  */
 export const requirePreconditions = (
   ctx: PreconditionContext,
@@ -157,7 +156,7 @@ export const preconditionHeaders = ({ writes }: PreconditionTarget): ParameterDo
 
 type ResponseDoc = RouteConfig['responses'][string];
 
-/** The 200 of a route that answers the entity, with the `ETag` header, and on a read the 304 beside it. */
+/** Adds `ETag` to a 200 entity response, plus 304 on read routes. */
 export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDoc | undefined) => {
   if (!target.answersEntity || !ok || '$ref' in ok) return {};
   const headers =
@@ -172,7 +171,7 @@ export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDo
   };
 };
 
-/** In a test the request answers 500 naming the problem; any other mode logs the problem. */
+/** Throws (500) in test mode; logs an error in all other modes. */
 const authoringMistake = (problem: string) => {
   if (appConfig.mode === 'test') throw new Error(problem);
   log.error(problem);
@@ -195,7 +194,7 @@ const versionOf = (body: unknown, entityType: string) => {
   return { id, updatedAt };
 };
 
-/** Validators by date are not offered, and a route that sends entity tags refuses them (AEP-154). */
+/** Date-based validators are unsupported and rejected on ETag routes (AEP-154). */
 const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
 
 /**

@@ -10,7 +10,7 @@ import { userIdParamSchema, validIdSchema } from '#/schemas';
 
 const sessionSchema = sessionBaseSchema.extend({
   current: z.boolean(),
-  newDevice: z.boolean().openapi({ description: 'The browser was first seen recently and is not the first one known.' }),
+  newDevice: z.boolean().openapi({ description: 'Whether this browser was seen recently and is not the first known device.' }),
 });
 
 const methodDatesShape = { createdAt: z.string(), lastUsedAt: z.union([z.string(), z.null()]) };
@@ -23,7 +23,7 @@ const institutionAccountSchema = z.object({
   connectionId: z.string(),
   name: z.string(),
   federation: federationRefSchema,
-  identities: z.array(z.object(identityShape)).describe('Every identity the account holds through this connection; empty when none was added'),
+  identities: z.array(z.object(identityShape)).describe('External identities linked to the account through this connection; empty if none.'),
 });
 
 export const meAuthSchema = z
@@ -31,16 +31,18 @@ export const meAuthSchema = z
     institutions: z.array(institutionAccountSchema),
     secondaryEmails: z
       .array(z.object({ id: z.string(), email: z.string(), provenAt: z.string() }))
-      .describe('Proven addresses besides the primary; a sign-in link to any of them signs in to the account.'),
+      .describe('Verified email addresses besides the primary; any of them can receive sign-in links for the account.'),
     totp: z
       .union([z.object(methodDatesShape), z.null()])
-      .describe('Null without TOTP. Its last use is the start of the time step of the newest code it accepted.'),
+      .describe(
+        'TOTP configuration dates, or null if TOTP is not enabled. `lastUsedAt` is the start of the time step for the most recently accepted code.',
+      ),
     sessions: z.array(sessionSchema),
     passkeys: z.array(passkeySchema),
   })
   .openapi('MeAuth', {
     description:
-      'How the signed-in user signs in: the institutions of their organizations (with an identity added or not), proven addresses besides the primary, passkeys, TOTP, and their active sessions, with when each method was added and last used. The account page lists it, where sessions can be ended and sign-in methods changed.',
+      'Sign-in methods and active sessions for the signed-in user: organization SSO connections, verified secondary emails, passkeys, TOTP, and active sessions with creation and last-used timestamps.',
     example: mockMeAuthResponse(),
     'x-tags': schemaTags('data', 'auth', 'cella'),
   });
@@ -50,20 +52,20 @@ export const toggleMfaBodySchema = z.object({ mfaRequired: z.boolean() });
 export const identityIdParamSchema = z.object({ identityId: validIdSchema });
 export const emailIdParamSchema = z.object({ emailId: validIdSchema });
 
-/** What an administrator's sign-out of a user did. */
-export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Sessions ended') });
+/** Result of an admin revoking a user's sessions. */
+export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Number of sessions revoked.') });
 
-/** The factor an administrator removes from another account: every passkey, or the authenticator app. */
+/** Factor an admin removes from another account: all passkeys or TOTP. */
 export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(['passkey', 'totp']) });
 
-/** What an administrator's removal of a lost factor did. */
+/** Result of an admin removing a user's lost factor. */
 export const factorRemovedSchema = z.object({
-  removed: z.number().describe('Passkeys removed, or 1 for the authenticator app'),
-  mfaDisabled: z.boolean().describe('Whether MFA turned off because a required method is gone'),
+  removed: z.number().describe('Number of passkeys removed, or 1 when removing TOTP.'),
+  mfaDisabled: z.boolean().describe('Whether MFA was disabled because no required second factor remains.'),
 });
 
-/** What an administrator's removal of a user's identities did. */
+/** Result of an admin removing a user's SSO identities and secondary emails. */
 export const identitiesRemovedSchema = z.object({
-  identities: z.number().describe('Institution identities removed'),
-  emails: z.number().describe('Addresses besides the primary removed'),
+  identities: z.number().describe('Number of institution identities removed.'),
+  emails: z.number().describe('Number of secondary email addresses removed.'),
 });

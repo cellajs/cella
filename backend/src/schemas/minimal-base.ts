@@ -37,7 +37,7 @@ export const toMinimalBase = <T extends string>(entityType: T, row: z.infer<type
 /** Minimal user schema for references. */
 export const userMinimalBaseSchema = minimalBaseSchema('user').openapi('UserMinimalBase', {
   description:
-    'The smallest user shape: id, name, slug and avatar. Embedded wherever a response names a user: a member list, the actor of a notification. A row names its writers as `ActorRef`.',
+    'Compact user reference containing ID, name, slug, and thumbnail URL. Embedded in responses such as member lists and notification actors, whereas row audit fields use `ActorRef`.',
   example: mockUserMinimalBase(),
   'x-tags': schemaTags('embedded', 'users', 'cella'),
 });

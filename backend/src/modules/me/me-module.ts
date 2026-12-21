@@ -7,8 +7,8 @@ defineBackendModule({
   name: 'me',
   maintainer: 'cella',
   packages: ['frontend', 'backend'],
-  description: `Endpoints for the current user, meaning the user associated with the active session making
-    the request. The users endpoints read other users; me endpoints act exclusively on the current user and follow a
-    different authorization flow.`,
+  description: `Endpoints scoped to the currently authenticated user's session, profile, and preferences. Unlike the
+    users endpoints that read other accounts, these routes operate solely on the active user with dedicated
+    authorization.`,
   routes: [{ path: '/me', app: meHandlers }],
 });

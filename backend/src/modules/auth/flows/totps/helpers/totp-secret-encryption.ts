@@ -2,7 +2,7 @@
 
 import { decryptData, encryptData } from '#/utils/data-encryption';
 
-/** Derives the key of every stored TOTP secret: changing this value leaves them all unreadable. */
+/** Derives the key of every stored TOTP secret: changing this value makes them all unreadable. */
 const totpSecretPurpose = 'auth:totp-secret:v1';
 
 /** Encrypts a Base32 TOTP secret for storage, with a key derived from `DATA_ENCRYPTION_KEY` for this purpose alone. */

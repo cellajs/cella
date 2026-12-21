@@ -7,10 +7,9 @@ defineBackendModule({
   name: 'connections',
   maintainer: 'cella',
   packages: ['backend'],
-  description: `Connections: the institutions a tenant trusts to assert its members' identities through an SSO
-    federation (SURFconext first), and the LTI platforms the app is registered at. System admins create SSO connections
-    per tenant; a connection's id is the public entry key of the tenant's SSO sign-in, and its domains decide which
-    asserted institution the sign-in accepts. Organization admins register LTI connections with a one-use link.`,
+  description: `Endpoints for managing external identity connections, including federated SSO institutions (such as
+    SURFconext) and registered LTI platforms. System admins configure tenant SSO connections and allowed institution
+    domains, while organization admins register LTI connections via one-use links.`,
   routes: [
     { path: '/tenants/:tenantId/connections', app: connectionHandlers },
     { path: '/tenants/:tenantId/organizations/:organizationId/connections', app: organizationConnectionHandlers },

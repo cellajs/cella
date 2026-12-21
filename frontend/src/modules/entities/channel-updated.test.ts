@@ -67,12 +67,12 @@ const observeList = async (queryKey: QueryKey) => {
   return listFetch;
 };
 
-const updated = (subjectId: string, counter: number, spreadWindow?: number): StreamSignal => ({
+const updated = (subjectId: string, counter: number, jitterWindow?: number): StreamSignal => ({
   type: 'channel.updated',
   organizationId: 'org-1',
   subjectId,
   counter,
-  ...(spreadWindow !== undefined && { spreadWindow }),
+  ...(jitterWindow !== undefined && { jitterWindow }),
 });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

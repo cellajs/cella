@@ -6,7 +6,7 @@ import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { xMiddleware } from '#/core/x-middleware';
 
 /**
- * Refuses a request while its config switch is off.
+ * Rejects a request while its config switch is off.
  * @throws AppError 404 `route_not_found` for a service, feature flag or product, as if the route did not exist.
  * @throws AppError 400 `forbidden_auth_method` for a sign-in method.
  */

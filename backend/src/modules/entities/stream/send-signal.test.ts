@@ -67,7 +67,7 @@ describe('sendSignal: who hears it', () => {
 
     // The window grows with the organization's open streams; a signal to one user carries none (above).
     expect(member.map(({ data }) => JSON.parse(data))).toEqual([
-      { type: 'signal-test.changed', organizationId: org, subjectId: null, spreadWindow: expect.any(Number) },
+      { type: 'signal-test.changed', organizationId: org, subjectId: null, jitterWindow: expect.any(Number) },
     ]);
     expect(removed).toEqual([]);
     expect(otherOrg).toEqual([]);

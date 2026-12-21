@@ -23,8 +23,8 @@ const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, tenant: Tena
   actor.kind === 'user' && actor.authMethod !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
 
 /**
- * Sets the URL's tenant for an actor with an admitted binding or an unbound foothold there, else refuses with 403.
- * A missing tenant gets the same 403; the sign-in methods name their way in only to someone with a foothold or membership.
+ * Resolves the URL's tenant for an actor with an admitted binding or unbound foothold, or rejects with 403.
+ * Missing tenants return the same 403; sign-in method hints are returned only to actors with a foothold or membership.
  */
 export const tenantGuard = xMiddleware(
   {

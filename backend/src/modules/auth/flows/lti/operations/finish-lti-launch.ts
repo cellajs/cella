@@ -61,7 +61,7 @@ export const setsUpLtiContext = (organizationId: string, channelType: ChannelEnt
 /** The context's existing channel, or the context and type of the channel this launch creates. */
 type ContextPlan = { channel: MembershipChannel } | { create: LtiContext; channelType: ChannelEntityType };
 
-/** The channel a context's row names, also when another registration of the platform launched the context first. */
+/** Resolves the channel linked to a context row, even when another registration of the platform launched it first. */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
   const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
   return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, tenantId: connection.tenantId }));
@@ -92,7 +92,7 @@ interface ContextEntry {
 interface EnterLtiContextOpts extends LaunchFacts {
   /** The connection's tenant: its user quota bounds new members, and a created channel counts against its quotas. */
   tenant: TenantModel;
-  /** The membership address the launch names, when the app trusts it (`launchMembershipsUrl`). */
+  /** The trusted NRPS membership URL from the launch (`launchMembershipsUrl`). */
   membershipsUrl: string | undefined;
   entry: ContextEntry;
 }
@@ -211,7 +211,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   // A stored channel wins over `ltiContextChannelType`, and a null type counts as a launch without a context.
   const stored = context && (await storedLtiContextChannel(dbCtx, { connection, context }));
   const channelType = stored ? stored.entityType : context ? ltiContextChannelType(context) : null;
-  // The refusals below run before any account exists: a refused person leaves nothing behind.
+  // Run these rejections before creating any account: a rejected launch writes nothing.
   let entry: ContextEntry | undefined;
   let setsUp = false;
   if (context && channelType) {

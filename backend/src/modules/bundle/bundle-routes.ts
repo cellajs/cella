@@ -32,7 +32,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: 'bundle:read',
     summary: 'Get bundles',
-    description: "Returns a paginated list of the caller's own bundles in the organization: nobody else reads them.",
+    description: "Returns a paginated list of the caller's private bundles in the organization.",
     request: { params: tenantOrgParamSchema, query: bundleListQuerySchema },
     responses: { 200: json('Bundles', productListResponseSchema('bundle', bundleSchema), mockBundlesPageResponse()) },
   }),
@@ -45,10 +45,10 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleLimiter],
     summary: 'Create bundle',
     description:
-      "Creates a bundle of pending volumes, within the tenant quota and the caller's own cap of active bundles. Its channel is the organization or one of its channels the caller reads. The client then starts each volume with `startBundleVolume`. A create sent again with the same id answers with the row the first attempt created.",
+      "Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).",
     request: { params: tenantOrgParamSchema, body: jsonBody(bundleCreateBodyStxSchema, mockCreateBundleBody()) },
     responses: {
-      200: json('Created before\n\nAn earlier attempt of this create inserted the bundle; this one inserted nothing.', bundleSchema),
+      200: json('Bundle already exists\n\nA previous request with the same ID already created this bundle; no new row was inserted.', bundleSchema),
       201: json('Bundle created', bundleSchema),
       ...errors(409),
     },
@@ -73,7 +73,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleLimiter],
     summary: 'Start bundle volume',
     description:
-      "Starts packing one volume of the caller's own bundle, within 12 hours of its create: checks each file's path and that the caller may read each file, then has the packer fetch the files by signed URLs and wait for the volume's text entries, which the client uploads to `tusUrl` with tus, one upload each with its `path` and the `assemblyUrl` as metadata. Answers the bundle as the start left it. A start sent while another start of the volume runs is refused with 409, and one sent once it uploads answers the same target. A file the caller may not read refuses the whole request without naming it; one the caller reads but the server cannot sign, such as a file not uploaded yet, is left out and counted in the volume's `filesMissing`.",
+      'Starts packing a volume within 12 hours of bundle creation, validating file paths and read permissions before instructing the packer to fetch signed URLs and wait for tus uploads to `tusUrl` (each with `path` and `assemblyUrl` metadata). Concurrent start attempts return 409, while retries after upload starts return the same target. Unreadable files reject the entire request without identifying them; readable files that cannot be signed are skipped and counted in `filesMissing`.',
     request: { params: bundleParamSchema, body: jsonBody(bundleStartVolumeBodySchema, mockStartBundleVolumeBody()) },
     responses: { 200: json('Upload target', bundleUploadTargetSchema), ...errors(409) },
   }),
@@ -86,7 +86,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleRefreshLimiter],
     summary: 'Refresh bundle',
     description:
-      'Asks the packer how each volume still packing stands and records the outcome, for a callback that never arrived. A volume still packing an hour after it started fails, and so do the volumes that never started of a bundle nothing changed for an hour.',
+      'Queries the packer for the status of in-progress volumes and records their outcomes when a callback was missed. Volumes still packing 1 hour after start, and unstarted volumes in a bundle idle for 1 hour, are marked failed.',
     request: { params: bundleParamSchema },
     responses: { 200: json('Bundle', bundleSchema) },
   }),
@@ -98,7 +98,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xScope: 'bundle:read',
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Download bundle volume',
-    description: 'Signs a URL to one zip of a ready bundle. Each download is recorded as a security event.',
+    description: 'Returns a signed download URL for a zip volume of a ready bundle and records a security event.',
     request: { params: bundleParamSchema, body: jsonBody(bundleDownloadBodySchema, { volume: 1 }) },
     responses: { 200: json('Download URL', bundleDownloadSchema), ...errors(409) },
   }),
@@ -111,7 +111,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bundleNotifyLimiter],
     summary: 'Notify bundle volume',
     description:
-      "The packer's callback once a volume's Assembly ended, a form post without a session. It must carry the packer's signature over its `transloadit` field, and the token and Assembly of that volume. A callback sent again changes nothing.",
+      "Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.",
     request: {
       params: tenantOrgParamSchema,
       query: bundleNotifyQuerySchema,
@@ -127,7 +127,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xScope: 'bundle:write',
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete bundles',
-    description: "Deletes bundles by ID, their creator's alone. Their zips are deleted at once, and a volume still packing is cancelled.",
+    description: "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
     request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),

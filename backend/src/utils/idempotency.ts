@@ -20,10 +20,8 @@ interface ReplayTable extends PgTable {
 }
 
 /**
- * The rows an earlier attempt of this create wrote, read by client id: the answer does not wait for CDC.
- * Only the caller's own existing rows in the request's tenant and organization count: an id another actor learned finds nothing.
- * So does the id of a row deleted since, whose insert then writes nothing.
- * @returns The rows found, empty for a new create; a create inserts only the items not among them.
+ * Finds active rows already created by the caller matching `ids` in the current organization for idempotent create replay.
+ * @returns Existing rows from an earlier attempt; empty for a fresh create.
  */
 export async function findReplayedRows<T extends ReplayTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
   return tenantRead(ctx, (readCtx) =>
@@ -34,14 +32,13 @@ export async function findReplayedRows<T extends ReplayTable>(ctx: ActorContext,
   );
 }
 
-/** A create's items, split by `splitReplayedItems`. */
 interface ReplaySplit<T extends ReplayTable, I extends { id: string }> {
   replayed: InferSelectModel<T>[];
-  /** Empty when every item is a replay: the create then inserts nothing. */
+  /** Items not yet created; empty when all items are replays. */
   fresh: I[];
 }
 
-/** Splits a create's items into the rows an earlier attempt of this create wrote and the items still to insert. */
+/** Partitions create items into existing replay rows and fresh items to insert. */
 export async function splitReplayedItems<T extends ReplayTable, I extends { id: string }>(
   ctx: ActorContext,
   table: T,
@@ -57,9 +54,8 @@ export async function splitReplayedItems<T extends ReplayTable, I extends { id: 
 }
 
 /**
- * The rows a create answers after its insert, and the ids it refuses.
- * A fresh item the insert skipped that a concurrent attempt of this create committed is a replay; any other is refused.
- * @returns `created` is true when this request inserted a row.
+ * Builds a create response from replayed, newly inserted, and concurrently committed rows, marking remaining skipped ids as rejected.
+ * @returns Combined rows, rejected ids, and whether this request inserted at least one row.
  */
 export async function answerCreate<T extends ReplayTable>(
   ctx: ActorContext,
@@ -79,13 +75,8 @@ export async function answerCreate<T extends ReplayTable>(
 }
 
 /**
- * Splits a product delete's ids by permission: a delete sent twice answers the same both times.
- * A row that is already deleted is in neither list, whoever deleted it.
- * Only rows the caller deleted or can read count, and any other deleted row is refused like one that does not exist.
- * It locks the rows it decides on until the delete's transaction ends, and reads the deleted ones after those locks.
- * Both reads run with `includeDeleted`, the setting of that transaction.
- * @throws AppError 403 when the caller may delete none of the ids and none is already deleted.
- * @throws outside a transaction: its locks would end before the tombstone.
+ * Locks and partitions product delete ids by permission for idempotent deletes, excluding already-deleted rows visible to the caller from both lists.
+ * @throws AppError 403 when no id is deletable or already deleted by a visible actor; Error if called outside a transaction.
  */
 export async function splitDeleteByPermission(
   ctx: ActorContext,
@@ -97,7 +88,7 @@ export async function splitDeleteByPermission(
   const productTable = getEntityTable(entityType);
   const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true, includeDeleted: true });
 
-  // Read after the locks: a delete that committed while this one waited leaves its row deleted, as a delete sent again finds it.
+  // Read after acquiring locks to catch rows deleted by a concurrent transaction.
   const alreadyDeleted = split.refusedIds.length
     ? await tenantRead(
         ctx,

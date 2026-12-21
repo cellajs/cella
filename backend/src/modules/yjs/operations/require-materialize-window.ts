@@ -13,10 +13,7 @@ interface RequireMaterializeWindowOpts {
   rows: readonly Pick<EntityModel<ProductEntityType>, 'id' | 'tenantId'>[];
 }
 
-/**
- * Refuses (409) a materialization whose merge lacks an outside write; the relay retries with a window holding it.
- * Runs after the materializer's UPDATE takes the row lock: an earlier outside write is visible, and a later one waits.
- */
+/** Rejects (409) a materialization missing an outside write, running under the entity row lock so earlier writes are visible and later ones wait. */
 export async function requireMaterializeWindow(ctx: DbContext, { entityType, rows }: RequireMaterializeWindowOpts): Promise<void> {
   const window = yjsMaterializeWindow.getStore();
   if (!window) return;

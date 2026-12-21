@@ -105,12 +105,12 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
 
         // A new row takes the time left in the in-process window: both counts restart together.
         const duration = fastPath ? windowSecondsLeft(fastKey, windowMs) : config.duration;
-        // Unflushed fast-path points count with this request, refused or not; otherwise `adoptDbCount` undercounts.
+        // Unflushed fast-path points count with this request (accepted or rejected) to keep `adoptDbCount` accurate.
         const debt = fastPath ? takeDebt(fastKey) : 0;
         const taken = await reserveAttempt(store, rateLimitKey, { points: effectiveBudget, duration }, consumePoints, debt);
         if (fastPath) adoptDbCount(fastKey, taken.state.consumedPoints, taken.state.msBeforeNext, windowMs);
         if (!taken.allowed) {
-          // Every refusal names its limiter: a client books the wait to that budget alone.
+          // Every rejection identifies its limiter to scope client waits to that budget.
           reportRateLimit(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
           return refuseRateLimited(taken.state, refusalType);
         }
@@ -129,7 +129,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
       // A handler that throws past the error handler leaves the attempt counted.
       await next();
 
-      // An error answered with a redirect responds 302: the outcome is the error's own status.
+      // Redirected errors respond 302: read `errorStatus` for the underlying error status.
       const status = ctx.var.errorStatus ?? ctx.res.status;
       const outcome: Outcome = config.failStatusCodes.includes(status) ? 'fail' : config.successStatusCodes.includes(status) ? 'success' : 'other';
       const lockedOut = await settleTiers(reservation, outcome);

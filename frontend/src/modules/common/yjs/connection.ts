@@ -58,7 +58,7 @@ import { userStore } from '~/modules/user/user-store';
 import type { YDocEntry } from '~/query/local-user-db';
 import { queryClient } from '~/query/query-client';
 
-/** How long boot resume waits for a background connection to upload before it opens the next one. */
+// Max wait per background document during boot resume.
 const resumeWaitMs = 60_000;
 
 const endMessages: Partial<Record<EndReason, TKey>> = {
@@ -67,7 +67,6 @@ const endMessages: Partial<Record<EndReason, TKey>> = {
   expired: 'error:sync_token_expired.text',
 };
 
-/** Offline or ended, no transport carries an edit; back online, the provider's next attempt rearms the deadline. */
 function pauseTransports(conn: YjsConnection) {
   clearTimeout(conn.wsDeadline);
   conn.wsDeadline = undefined;
@@ -75,7 +74,7 @@ function pauseTransports(conn: YjsConnection) {
   setTransport(conn, 'none');
 }
 
-/** Ready over `transport`; the first time after a rebuild, parked edits rebase and the caches take the new description. */
+// Marks the connection ready and applies any pending post-rebuild rebase or cache restore.
 function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
   if (!setReady(conn, transport)) return setTransport(conn, transport);
   if (conn.pendingRebase) rebase(conn, conn.pendingRebase);
@@ -85,13 +84,13 @@ function becomeReady(conn: YjsConnection, transport: 'ws' | 'http') {
   reapConnection(conn);
 }
 
-/** In order: presence, transport, storing, settle, then ready; a step that ends or destroys the connection ends it. */
+// Order matters: presence, transport, storage, settle, then ready (earlier steps may reap the connection).
 function socketSynced(conn: YjsConnection, parts: DocParts, synced: boolean) {
   patchFlags(conn, { presenceLive: synced });
   if (!synced) return;
   clearTimeout(conn.wsDeadline);
   conn.wsDeadline = undefined;
-  // A post in flight settles; the socket's handshake proves the whole document by itself.
+  // In-flight HTTP posts still settle; the socket handshake proves the full document.
   parts.link.leave();
   setTransport(conn, 'ws');
   startStoring(conn, stateOf(conn).unsaved);
@@ -104,7 +103,7 @@ async function enterHttp(conn: YjsConnection, parts: DocParts) {
   becomeReady(conn, 'http');
   if (!isCurrent(conn, parts)) return;
   startStoring(conn, stateOf(conn).unsaved);
-  // The link may have reported its ledger before the transport was its own.
+  // Settle in case HTTP finished syncing before `becomeReady` switched transport.
   settleConnection(conn, parts);
 }
 
@@ -116,7 +115,7 @@ function armHttpDeadline(conn: YjsConnection, parts: DocParts) {
   }, wsSyncDeadlineMs);
 }
 
-/** A new document bound to the relay and the API; `connOf` answers once the connection holds it. */
+// Creates a document instance bound to both relay WebSocket and HTTP fallback transports.
 function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
   const yDoc = new Y.Doc();
   const awareness = new Awareness(yDoc);
@@ -143,7 +142,7 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
     onExpired: () => stopConnection(connOf(), 'expired'),
   });
 
-  // A local edit settles a microtask later, once y-websocket's own listener sent it.
+  // Settle in a microtask after y-websocket's own update listener sends the frame.
   yDoc.on('update', (update: Uint8Array, origin: unknown) => {
     if (origin === storageOrigin || origin === seedOrigin) return;
     if (origin === socket.provider) {
@@ -152,16 +151,15 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
       return;
     }
     const conn = connOf();
-    // A local edit opens the document for editing, also in an editor never focused (a checklist toggle).
+    // Mark stored on any local edit, including unfocused edits like checklist toggles.
     setStored(conn);
     parts.writer?.append(update, true);
-    // Off the socket, the HTTP link posts the edit or batches it into its next handshake.
     if (transportOf(conn) !== 'ws') parts.link.queue(update);
     setUnsaved(conn, true);
     queueMicrotask(() => settleConnection(conn, parts));
   });
 
-  // An ended connection never reconnects: `connectIfReady` reads the phase.
+  // `connectIfReady` skips ended connections.
   const unsubscribeOnline = onlineManager.subscribe((isOnline) => {
     const conn = connOf();
     if (!isOnline) {
@@ -169,7 +167,7 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
       pauseTransports(conn);
       seedOffline(conn);
     } else if (!connectIfReady(conn) && stateOf(conn).phase === 'ready' && !createPending(docRef.entityId)) {
-      // Opened offline, the connection never held a token and its editor may be gone: it fetches its own.
+      // Fetch a token for connections opened offline whose editor may already be unmounted.
       queryClient.query(yjsTokenQueryOptions(docRef)).catch(() => {});
     }
   });
@@ -191,7 +189,7 @@ function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
   return parts;
 }
 
-/** Ends a connection for good and turns the editor read-only; nothing typed after the end is lost. */
+// Permanently stops the connection and switches the editor to read-only.
 function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
   const state = stateOf(conn);
   if (state.phase === 'ended') return;
@@ -203,7 +201,7 @@ function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
   if (message && warns) toaster.warning(i18n.t(message));
 }
 
-/** Ends a connection whose edits nothing can save: they are parked, and a notice offering them replaces the toast. */
+// Parks unsaveable edits (suppressing the plain warning toast when a parked notice is shown).
 function endConnection(conn: YjsConnection, reason: FinalAnswer) {
   const { unsaved } = stateOf(conn);
   void parkEdits({ ...conn.parts, unsaved }, conn.docRef, reason);
@@ -212,20 +210,19 @@ function endConnection(conn: YjsConnection, reason: FinalAnswer) {
   reapConnection(conn);
 }
 
-/** Swaps in a new document for the reseeded server state; edits the relay never saved are parked. */
+// Rebuilds the document for a reseeded server history and parks unsaved edits.
 function rebuildConnection(conn: YjsConnection) {
   const { parts, seedBase } = conn;
   const { unsaved } = stateOf(conn);
-  // Parked either way: a tab closed before the new document synced offers them at its next boot.
+  // Park before rebuilding so a tab closed before sync still recovers edits on next boot.
   const parked = parkEdits({ ...parts, unsaved }, conn.docRef, 'replaced', { notice: !seedBase });
   const pendingRebase = unsaved && seedBase ? { base: seedBase.description, state: Y.encodeStateAsUpdate(parts.yDoc), parked } : undefined;
   setUnsaved(conn, false);
   if (conn.refCount === 0 && !conn.graceTimer && !unsaved) return destroyConnection(conn);
   closeParts(conn);
-  // A stored document stays stored: the new one is written whole once it synced, over the dropped seed id's.
   conn.parts = openParts(conn.docRef, () => conn);
   conn.seedId = null;
-  // The server holds another seed id: a seed of the same description would only be rebuilt again.
+  // Clear offline seed so the same description does not trigger another reseed loop.
   conn.offlineSeed = undefined;
   conn.seedBase = undefined;
   conn.pendingRebase = pendingRebase;
@@ -240,11 +237,11 @@ function rebuildConnection(conn: YjsConnection) {
   }));
   if (conn.uploading.size) announceUploads(conn);
   startConnection(conn);
-  // Held only to put the description back: it goes after a grace period, synced or not.
+  // Keep an unreferenced rebuild only through the grace period to restore cached description.
   if (conn.refCount === 0 && !conn.graceTimer) startGrace(conn);
 }
 
-/** Opens the entity's connection, or holds its open one once more. */
+/** Acquires or increments the reference count on the entity's collaborative connection. */
 export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
   const existing = connections.get(docRef.entityId);
   if (existing) {
@@ -260,7 +257,7 @@ export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection
     seedId: null,
     uploading: new Set(),
     offlineSeed,
-    // Signed out: storage stays, and a hard sign-out lists these edits before it deletes the database.
+    // Keep IndexedDB on soft sign-out; hard sign-out lists pending edits before wiping.
     unsubscribeUser: userStore.subscribe((state, prev) => {
       if (state.user || !prev.user) return;
       setUnsaved(conn, false);
@@ -273,7 +270,7 @@ export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection
   return conn;
 }
 
-/** Uploads a stored document's unsaved edits with no editor; resolves when done or after `resumeWaitMs`. */
+/** Uploads a stored document's unsaved edits in the background; resolves on completion or `resumeWaitMs`. */
 export async function resumeConnection(entry: YDocEntry): Promise<void> {
   const { entityType, entityId, tenantId, organizationId } = entry;
   if (connections.has(entityId)) return;
@@ -282,7 +279,7 @@ export async function resumeConnection(entry: YDocEntry): Promise<void> {
     try {
       await queryClient.query(yjsTokenQueryOptions(docRef));
     } catch (error) {
-      // A refusal parks the edits; a network failure retries once back online.
+      // Park edits on rejection; transient network errors retry once back online.
       const refusal = yjsTokenRefusal(error);
       if (!refusal) return console.warn(`[yjs] No token to resume ${entityType}:${entityId}`, error);
       return parkStoredEdits(entry, refusal);

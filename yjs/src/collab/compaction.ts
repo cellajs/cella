@@ -8,7 +8,7 @@ import { discardLogRows, findDocument, foldLog } from '../data/storage';
 import { log } from '../lib/pino';
 import { type MaterializeResult, postMaterialize, stateToBlocksJsonOrNull } from './materialize';
 
-/** Most editors one materialize request names, which bounds its size. */
+/** Maximum unique editor ids included in one materialize request. */
 const maxEditors = 20;
 
 function editorsNewestFirst(rows: readonly LogRow[]): string[] {
@@ -20,24 +20,20 @@ function editorsNewestFirst(rows: readonly LogRow[]): string[] {
   return editors;
 }
 
-/** `retired`: the document row is gone; `reseeded`: the row has a seed id other than the session's. */
+/** Outcome of compacting a document log; `retired` means deleted and `reseeded` means seed id changed. */
 export type CompactionResult = 'empty' | 'retired' | 'reseeded' | MaterializeResult;
 
-/** Callbacks through which an open session follows its compaction. */
+/** Optional session callbacks invoked during compaction. */
 export interface CompactionObserver {
-  /** Called with the rows the merge holds, oldest first, before any of them folds. */
+  /** Invoked with mergeable rows (oldest first) before folding. */
   read?: (rows: readonly LogRow[]) => void;
-  /** Rows deleted from the log: folded into the base, or discarded because no merge accepts them. */
+  /** Invoked with log row ids deleted via folding or discard. */
   removed?: (ids: number[]) => void;
-  /** Called once the entity holds the window, even when the fold that follows overlaps and the result is `retry`. */
+  /** Invoked after materialization succeeds, even if the subsequent fold overlaps. */
   materialized?: () => void;
 }
 
-/**
- * Posts the merged document to the entity, then folds the log into the base; the caller holds the document lock.
- * Runs as the system in the document's own tenant, whoever joined the session.
- * A window folds only once the entity holds it, and only its rows: the log keeps every mergeable edit the entity lacks.
- */
+/** Materializes merged log rows to the entity, then folds them into the base; caller must hold the document lock. */
 export async function compactDocument(doc: YjsDocRef, seedId: string | null, observer?: CompactionObserver): Promise<CompactionResult> {
   const document = await findDocument(doc);
   if (document === null) return seedId === null ? 'empty' : 'retired';
@@ -64,7 +60,7 @@ export async function compactDocument(doc: YjsDocRef, seedId: string | null, obs
   const newestTyped = rows.findLast((row) => row.userId !== null);
   if (newestTyped) {
     if (outsideWrites.length > yjsMaxOutsideWriteIds) {
-      // Merges commute: the oldest outside writes may fold unmaterialized before the rest of the window is posted.
+      // Fold excess outside writes in batches first; CRDT merges commute.
       log.error(`Compaction: ${outsideWrites.length} outside writes in one window of ${docKey(doc)}, folding them first`);
       const batch = outsideWrites.slice(0, yjsMaxOutsideWriteIds);
       const merged = mergeState(
@@ -79,7 +75,6 @@ export async function compactDocument(doc: YjsDocRef, seedId: string | null, obs
     }
     const json = stateToBlocksJsonOrNull(state, doc);
     if (json === null) return 'retry';
-    // The backend credits the newest of the window's editors who may still update the entity.
     const outsideWriteIds = outsideWrites.map((row) => row.id);
     const result = await postMaterialize(doc, editorsNewestFirst(rows), json, outsideWriteIds, newestTyped.createdAt);
     if (result !== 'ok') return result;

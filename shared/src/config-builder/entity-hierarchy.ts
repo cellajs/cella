@@ -14,7 +14,7 @@ export type RoleFromRegistry<R extends { all: readonly string[] }> = R['all'][nu
 /** The organization's last role in a hierarchy with a channel below it; the template sets its cells. */
 export const participantRole = 'participant';
 
-/** The roles a channel declared, or every registry role for a type the map does not name. */
+/** Roles declared by a channel, or all registry roles when omitted from the map. */
 export type DeclaredChannelRole<TRoleMap, TRoles extends { all: readonly string[] }, T extends string> = T extends keyof TRoleMap
   ? TRoleMap[T]
   : RoleFromRegistry<TRoles>;
@@ -75,7 +75,7 @@ class EntityHierarchyBuilder<
     this.entities = new Map(entities);
   }
 
-  /** Copy and extend, so chaining stays immutable and cast-free. */
+  /** Copies the map for immutable, cast-free chaining. */
   private withEntity(name: string, entry: EntityEntry): Map<string, EntityEntry> {
     const entities = new Map(this.entities);
     entities.set(name, entry);
@@ -342,7 +342,7 @@ class EntityHierarchyBuilder<
  * @typeParam TChannels - The channel types, the organization included.
  * @typeParam TProducts - The product types.
  * @typeParam TParentMap - Each channel and product type to its parent channel type, `null` for the organization.
- * @typeParam TNullableMap - Each product type to the union of the ancestors its rows may leave unset, `never` for none.
+ * @typeParam TNullableMap - Each product type to the union of ancestors its rows may omit, `never` for none.
  * @typeParam TRoleMap - Each channel type to the union of its roles.
  */
 export class EntityHierarchy<

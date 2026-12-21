@@ -10,7 +10,7 @@ import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entitie
 import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
-/** Update scope on any channel type passes here; the engine checks the type of the channel the body names. */
+// Allow update scope for any channel type; the handler validates the specific channel type from the body.
 const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScopes.required(type, 'update'));
 
 export const entityRoutes = createXRoutes(['entities', 'cella'], {
@@ -21,9 +21,9 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug',
     description:
-      'Checks whether a given slug is free for the specified entity type in this tenant. A channel slug is unique inside its tenant, and another tenant may hold the same one. Primarily used to prevent slug collisions before creating or updating an entity.',
+      'Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 204: { description: 'Slug is free' }, 409: { description: 'Slug is taken' } },
+    responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
   }),
 
   archiveChannel: xRoute({
@@ -34,11 +34,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Archive channel',
     description:
-      'Archives a channel below the organization, which closes it: nobody changes it, creates anything in it or changes a product homed in it, until it is unarchived. It stays readable and keeps streaming, a list shows it when asked to, and a member can still be removed or leave. The channels inside it close with it and keep their own flag, which lists go by, unless `includeDescendants` sets theirs too. Requires update permission on the channel. The organization is never archived; its tenant is.',
+      'Archives a channel under an organization, making it and its child channels read-only until unarchived (members can still leave or be removed, and reads/streams continue). Child channels keep their own archived flag unless `includeDescendants` is set. Requires update permission on the channel; organizations are archived at the tenant level instead.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel archived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
+        'Channel archived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
         batchResponseSchema(),
       ),
     },
@@ -52,11 +52,11 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Unarchive channel',
     description:
-      'Reopens an archived channel below the organization. The channels inside it keep their own flag unless `includeDescendants` clears theirs too, and one still archived stays closed. Requires update permission on the channel.',
+      'Reopens an archived channel under an organization. Descendant channels keep their own archived flag unless `includeDescendants` clears it, and any descendant still flagged remains read-only. Requires update permission on the channel.',
     request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel unarchived\n\n`refusedIds` lists the channels inside it that the caller reads but may not update, which stay as they were.',
+        'Channel unarchived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
         batchResponseSchema(),
       ),
     },
@@ -70,10 +70,10 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [streamConnectLimiter],
     summary: 'SSE stream',
     description:
-      'SSE stream of what changed for the current user, with ids only: a `change` event for product rows it may read, a `signal` event for anything else, such as its own memberships and inbox.',
+      'Opens an SSE stream of ID-only change notifications for the current user. Emits `change` events for readable product rows and `signal` events for other updates such as memberships and inbox items.',
     responses: {
       200: {
-        description: 'SSE stream started\n\nEach `change`, `signal` or `error` event carries one of these frames as its data.',
+        description: 'SSE stream started\n\nEach `change`, `signal`, or `error` event carries one of these frames as its data.',
         content: { 'text/event-stream': { schema: z.union([streamChangeSchema, streamSignalSchema, streamErrorSchema]) } },
       },
     },
@@ -87,8 +87,8 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Stream catchup',
     description:
-      'Fetch what a client missed since its last sync: a frontier per declared lane (an organization, a product type and its cursor in the body), and per organization the counters of its counted signals.',
+      "Returns changes missed since the client's last sync: a frontier per declared lane (organization, product type, and cursor) and per-organization signal counters.",
     request: { body: jsonBody(streamCatchupBodySchema) },
-    responses: { 200: json('Catchup answer', streamCatchupResponseSchema, mockCatchupResponse()) },
+    responses: { 200: json('Catchup response', streamCatchupResponseSchema, mockCatchupResponse()) },
   }),
 });

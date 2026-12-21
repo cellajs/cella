@@ -6,37 +6,34 @@ import { devtools } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
 
-/** One product type of one organization: what catchup asks about, and what one range fetch covers. */
+/** Sync lane identifying one product type within one organization. */
 export interface Lane {
   organizationId: string;
   productType: ProductEntityType;
 }
 
 interface OrgCheckpoint {
-  /** Per product type, the sequence value the cached queries are complete to; absent until a catchup gives a start. */
+  /** Highest synced sequence per product type; absent before initial catchup. */
   cursors: Partial<Record<ProductEntityType, number>>;
-  /** Counters of the organization's counted signals whose handlers ran on this cache, by type. */
+  /** Latest processed durable signal counter per signal type. */
   signals: Record<string, number>;
-  /** The user's roles the cached queries were read under, as sorted `channelId:role`; absent until a catchup notes them. */
+  /** Sorted `channelId:role` snapshot from the last catchup. */
   roles?: string[];
 }
 
-/**
- * What the cached rows are complete to. The persister stores it with them and hands both back together.
- * A change of its shape raises `clientCacheVersion`: nothing checks a stored one.
- */
+/** Persisted sync watermark restored alongside cached queries; shape changes require bumping `clientCacheVersion`. */
 export interface SyncCheckpoint {
-  /** Generation of the server's sync books the cursors belong to; null before the first catchup. */
+  /** Server sync counter generation for these cursors; null before first catchup. */
   generation: number | null;
-  /** When this device last processed a catchup, on its own clock in epoch ms; null before the first. */
+  /** Epoch ms (local clock) of the last completed catchup; null before first catchup. */
   caughtUpAt: number | null;
-  /** The organizations the next catchup asks about; each costs a lane per product type. */
+  /** Tracked organizations included in catchup requests. */
   orgs: Record<string, OrgCheckpoint>;
 }
 
 const emptyCheckpoint: SyncCheckpoint = { generation: null, caughtUpAt: null, orgs: {} };
 
-/** The checkpoint is changed through the functions below, and its cursors by `sync-cursor.ts` alone. */
+/** Sync checkpoint store; cursors are mutated exclusively through `sync-cursor.ts`. */
 export const syncStore = createStore<SyncCheckpoint>()(devtools(() => emptyCheckpoint, { name: 'SyncStore', enabled: isDebugMode }));
 
 export const cursorOf = ({ organizationId, productType }: Lane): number | undefined =>
@@ -52,7 +49,7 @@ function updateOrg(organizationId: string, change: (org: OrgCheckpoint) => Parti
 export const setCursor = ({ organizationId, productType }: Lane, cursor: number): void =>
   updateOrg(organizationId, ({ cursors }) => ({ cursors: { ...cursors, [productType]: cursor } }));
 
-/** Keeps the checkpoint of these organizations alone, with an empty one for each that is new. */
+/** Retains checkpoints only for `organizationIds`, initializing empty entries for new orgs. */
 export function keepOrgs(organizationIds: Set<string>): void {
   const { orgs } = syncStore.getState();
   if (Object.keys(orgs).length === organizationIds.size && [...organizationIds].every((id) => orgs[id])) return;
@@ -66,36 +63,29 @@ export const setSignalCounter = (organizationId: string, type: string, counter: 
 
 export const setRoles = (organizationId: string, roles: string[]): void => updateOrg(organizationId, () => ({ roles }));
 
-/**
- * Takes only the next counter whose live handlers ran, which the next catchup skips; a gap leaves the run to catchup.
- * An older catchup answer may set the counter back: the signal then runs at most twice more, and is never lost.
- */
-export function noteHeardSignal(organizationId: string, type: string, counter: number): void {
+/** Advances a durable signal counter only on consecutive live steps; gaps defer to catchup. */
+export function recordProcessedSignal(organizationId: string, type: string, counter: number): void {
   if (syncStore.getState().orgs[organizationId] && signalCounterOf(organizationId, type) + 1 === counter)
     setSignalCounter(organizationId, type, counter);
 }
 
 type CatchupLane = NonNullable<CatchUpMyStreamData['body']['lanes']>[number];
 
-/** Matches the cap in `streamCatchupBodySchema`: a longer body fails SDK validation, and with it the whole catchup. */
+// Matches `streamCatchupBodySchema` max lane cap.
 const maxCatchupLanes = 256;
 
 export function catchupLanes(productTypes: readonly ProductEntityType[]): CatchupLane[] {
   const lanes = Object.keys(syncStore.getState().orgs).flatMap((organizationId) =>
-    // 0 tells the server there is no start yet.
+    // Cursor 0 signals an uninitialized lane to the server.
     productTypes.map((productType) => ({ organizationId, productType, cursor: cursorOf({ organizationId, productType }) ?? 0 })),
   );
-  // A partial sync beats none: the dropped lanes do not advance, and org pruning keeps this unreachable.
   if (lanes.length > maxCatchupLanes) {
     console.warn(`[SyncStore] Catchup lanes truncated ${lanes.length} → ${maxCatchupLanes}; sync coverage is partial`);
   }
   return lanes.slice(0, maxCatchupLanes);
 }
 
-/**
- * Takes the checkpoint the restored rows were stored with.
- * @returns false when this page has a checkpoint of its own already, which says nothing of those rows.
- */
+/** Restores a persisted checkpoint if the store is still empty; returns false if already populated. */
 export function restoreSyncCheckpoint(stored: SyncCheckpoint | undefined): boolean {
   if (!stored || syncStore.getState() !== emptyCheckpoint) return false;
   syncStore.setState(stored, true);

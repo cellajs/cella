@@ -69,7 +69,7 @@ export function windowSecondsLeft(key: string, windowMs: number): number {
   return Math.ceil((entry ? entry.windowEnd - Date.now() : windowMs) / 1000);
 }
 
-/** Adopts the row's count and `msBeforeNext` after a database request, accepted or refused. */
+/** Adopts the row's count and `msBeforeNext` after a database request (accepted or rejected). */
 export function adoptDbCount(key: string, consumedPoints: number, msBeforeNext: number, windowMs: number): void {
   const now = Date.now();
   // A store that reports no time left leaves the entry its own window

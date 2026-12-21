@@ -52,7 +52,7 @@ const change = (overrides: Partial<StreamChange> = {}): StreamChange => ({
   path: 'org-1',
   rows: [row(7)],
   overflow: null,
-  spreadWindow: null,
+  jitterWindow: null,
   propagation: null,
   ...overrides,
 });

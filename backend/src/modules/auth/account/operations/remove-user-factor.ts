@@ -16,8 +16,8 @@ import { updateUserMfa } from '#/modules/user/user-queries';
 type RecoverableFactor = z.infer<typeof recoverableFactorParamSchema>['factor'];
 
 /**
- * Removes another user's lost factor, even the last one they hold; MFA turns off when a required method is gone.
- * @throws What `findRecoveryTarget` throws.
+ * Removes all passkeys or the TOTP factor for a target user, disabling MFA if a required factor is removed.
+ * @throws Same errors as `findRecoveryTarget`.
  */
 export async function removeUserFactorOp(ctx: UserContext, userId: string, factor: RecoverableFactor) {
   const user = await findRecoveryTarget(ctx, userId);

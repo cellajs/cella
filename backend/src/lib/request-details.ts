@@ -12,7 +12,7 @@ export interface RequestDetails {
   requestId: string;
   /** ISO moment of the send. */
   at: string;
-  /** ISO-3166 alpha-2 code; null when GeoIP has no answer. */
+  /** ISO-3166 alpha-2 code; null when GeoIP has no match. */
   regionCode: string | null;
   browser: string | null;
   os: string | null;

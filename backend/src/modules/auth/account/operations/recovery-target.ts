@@ -6,10 +6,10 @@ import { findSystemRole } from '#/modules/system/system-queries';
 import { findUserById } from '#/modules/user/user-queries';
 
 /**
- * The user a system administrator may recover: a compromised administrator cannot strip the other administrators.
- * @throws AppError 404 when no user has the id.
- * @throws AppError 400 `invalid_request` for the administrator's own account.
- * @throws AppError 403 `forbidden` for another system administrator.
+ * Loads the target user for admin account recovery; blocks recovering own account or another system admin.
+ * @throws AppError 404 when no user matches `userId`.
+ * @throws AppError 400 `invalid_request` for the caller's own account.
+ * @throws AppError 403 `forbidden` for another system admin.
  */
 export const findRecoveryTarget = async (ctx: UserContext, userId: string) => {
   const user = await findUserById(ctx, { id: userId });

@@ -1,82 +1,70 @@
 <!-- review:unreviewed -->
 # Enforcement
 
-This page explains where a decision of the [permission engine](../PERMISSIONS.md) is enforced: the guards ahead of a handler, a single row, a list, the stream and the Yjs relay.
+Where [permission engine](../PERMISSIONS.md) decisions are enforced: route guards, single-row helpers, SQL list filters, SSE dispatch, Yjs relay, and HTTP error responses.
 
 ### TL;DR
 
-Guards prove who acts and where, and never consult the policy matrix. A handler then asks the permission engine about
-one row, or takes its read grants and writes them as SQL for a list. The stream and the Yjs relay ask the same engine:
-a row is decided alike on every path.
+Guards authenticate the actor and verify tenant and organization access without consulting the policy matrix. Handlers call the permission engine for single rows, or compile read grants into SQL for lists. SSE dispatch and the Yjs relay run the same engine, and every rejected request returns a consistent error response that hides unreadable IDs.
 
 ## Enforcement points
 
 | Path | Guard or helper | What it checks | On failure |
 | --- | --- | --- | --- |
-| Guard chain | [Guards](#guards) | Who acts, and whether they are in the tenant and the organization. Never consults the policy matrix. | 4xx before the handler ([Refusals](./REFUSALS.md)) |
-| Single row | `getValidProduct`, `getValidChannel` | Loads the row, checks it is in the request's tenant and organization, runs the permission engine | 404 for a row the caller may not read, 403 for a denied action on one it reads |
-| Create and move | `resolveRowHome` | No row exists in the home yet. The read of the home channel is checked for the caller's actor, without an API key's access scopes, and the create check runs on the row as placed there | 404 for a home the caller may not read, 403 for a denied create in one it reads |
-| Bulk | `splitByPermission` | The single-row checks for every id | Refused ids listed, a row a batch update's write refuses with 403 among them. 403 only when nothing is allowed |
-| Product list | `listedProductsWhere`, `ownDraftsWhere` | The engine's read grants as SQL, inside the request's tenant and organization ([Read grants for a list](#read-grants-for-a-list)). Never loads rows to filter them | An empty list |
-| Channel list | `readableChannelsWhere` | The engine's read grants as SQL, inside the request's tenant where it has one, published or a draft the caller reads | An empty list |
-| SSE dispatch | `accessDecisions` | One `checkAccessPerActor` per change or signal over the organization's subscribers | No frame. A change sent too wide leaks data because announced rows are fetchable |
-| Catchup lanes | `laneStatus` | May the caller see an organization's frontier of a type | `opaque` or `forbidden` |
+| Guard chain | [Guards](#guards) | Actor identity and tenant/organization access; never consults the policy matrix | 4xx before handler ([Error responses](#error-responses)) |
+| Single row | `getValidProduct`, `getValidChannel` | Loads row, verifies tenant and organization, runs permission engine | 404 if unreadable; 403 if action denied on readable row |
+| Create and move | `resolveRowHome` | Checks `read` on the home channel (ignoring API key scopes), then `create` there | 404 if home unreadable; 403 if create denied |
+| Bulk | `splitByPermission` | Runs single-row checks for every ID | Returns rejected IDs; 403 only when nothing is allowed |
+| Product list | `listedProductsWhere`, `ownDraftsWhere` | Compiles read grants to SQL in the request's tenant and org (never filters in memory) | Empty list |
+| Channel list | `readableChannelsWhere` | Compiles read grants to SQL (tenant-scoped when present) for published and readable draft channels | Empty list |
+| SSE dispatch | `accessDecisions` | Runs `checkAccessPerActor` per change or signal over org subscribers | No frame sent (avoids leaking fetchable IDs) |
+| Catchup lanes | `laneStatus` | Checks whether caller can track an org frontier for a product type | `opaque` or `forbidden` |
 
-The Yjs relay decides an edit with the same engine, in its own process and without a call to the API. When a socket opens, it reads the row and the user's memberships in one tenant transaction and asks `checkAccess` for `update`. When an actor loses access during the session, the Yjs token route refuses the socket's next renewal, the socket closes within 90 seconds, and a reconnect is authorized again.
+The Yjs relay runs the same engine in-process on WebSocket upgrade, loading the row and memberships in one tenant transaction to check `update` (revoked access closes the socket within 90 s on token renewal; see [Revocation](../authentication/SESSIONS.md#revocation)).
 
-A channel's total and newest-post times of a type reach only a reader who reads every row of that type below the channel, whoever wrote it: an organization-wide read, or a grant at the channel or above it that reaches every row below it, with no row condition. Any other reader gets the counts without that type. Counters hold every existing, published row.
-
-A members list counts, per member, the rows the reader can list: its numbers are the reader's view of a member, never a total. How many channels of a type a member is in follows the channel rule, and takes a read of all the people below the channel too.
-
-An aggregate your app counts in its own query filters by `listedProductsWhere` or follows the channel rule, or it counts rows a reader cannot list.
+Channel totals and latest-activity timestamps for a product type are exposed only to callers who satisfy `readsWholeChannel` (an unconditional grant at or above the channel). Per-member counts reflect only rows the caller can list (counting a member's channels also requires reading all users under that channel). Any custom aggregate query must filter with `listedProductsWhere` or enforce the whole-channel rule.
 
 ## Guards
 
-You list a route's guards in `xGuard`, and they run in that order before the handler. The first proves who acts, or is `publicGuard` on a route anyone may call: a chain with neither is refused when its module loads. The next ones check that the actor is in the tenant and the organization the URL names.
+Routes declare middleware guards in `xGuard`, executed in order before the handler. Every route must start with an actor guard or `publicGuard` (missing both fails at load). Organization routes use `[userGuard, tenantGuard, orgGuard]` (or `actorGuard` when machine tokens are accepted); account routes use `[userGuard]`. TypeScript restricts handlers to context variables provided by their guards.
 
-Organization content runs behind `[userGuard, tenantGuard, orgGuard]`. Where an API key or access token may call, `actorGuard` takes the place of `userGuard`. The user's account runs behind `[userGuard]` alone. A handler reads only what its guards set: one that reads the organization behind `[userGuard]` alone fails the typecheck.
-
-| Guard | Admits | Refuses with |
+| Guard | Admits | Rejects with |
 | --- | --- | --- |
 | `publicGuard` | Anyone, with no actor | Nothing |
-| `userGuard` | A session cookie: the signed-in user. The actor's bindings leave out a tenant whose sign-in methods refuse the session | 401 |
-| `machineGuard` | An API key or an access token other than an installed LTI tool's, masked by its scopes, never a system admin | 401; 403 from a browser origin |
-| `tokenGuard` | An access token other than an installed LTI tool's, for the MCP face | 401 |
-| `ltiToolGuard` | An installed LTI tool's access token alone, with the binding its tab that opens implies in exactly the channel in the path ([LTI](../LTI.md#serving-members)) | 401 |
-| `actorGuard` | Any of the three proofs | 401, 403 |
-| `tenantGuard` | An actor with a foothold in the URL's tenant, a service account only in its tenant. Applies the tenant's sign-in methods | 403 `forbidden`, `sso_required` |
-| `orgGuard` | The URL's organization in the tenant `tenantGuard` admitted to, for an actor bound to it or to a channel below it | 404 |
-| `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | A session that recently proved its user again, as much as the route asks | 403 `step_up_required` |
-| `sysAdminGuard` | A system admin from an allowed IP address, on a session that proved a second factor, recently for a write | 403 `no_sysadmin`, `step_up_required` |
+| `userGuard` | Session cookie; omits bindings for tenants whose sign-in rules reject the session | 401 |
+| `machineGuard` | API key or non-LTI access token, masked by scopes; never a system admin | 401; 403 from a browser `Origin` |
+| `tokenGuard` | Non-LTI access token, for the MCP endpoint | 401 |
+| `ltiToolGuard` | Installed LTI tool access token with its dynamic tab channel binding ([LTI](../LTI.md#serving-members)) | 401 |
+| `actorGuard` | Any of session, API key, or access token | 401, 403 |
+| `tenantGuard` | Actor bound in the URL's tenant (service accounts only in their own); enforces tenant sign-in rules | 403 `forbidden`, `sso_required` |
+| `orgGuard` | URL's organization inside the admitted tenant, for actors bound to it or a nested channel | 404 |
+| `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | Session with recent proof of presence matching required strength | 403 `step_up_required` |
+| `sysAdminGuard` | System admin from allowlisted IP with verified second factor (recent for writes) | 403 `no_sysadmin`, `step_up_required` |
 
 ## Read grants for a list
 
-A list cannot load every row to ask the engine about each one. It asks a second question, **what does this access read?**, and the engine answers with read grants, as data. The backend writes them as SQL, which admits the rows the single-row check admits and decides nothing of its own.
+List endpoints request read grants as data from `readGrants(access, type, organizationId)` (or `channelReadGrants` for channels) and compile them into SQL matching single-row decisions:
 
-`readGrants(access, type, organizationId)` answers the read grants of an access on a product type or `user` inside one organization:
+- **Grants:** One per held channel role with a non-zero `read` cell (empty for visitors or scoped tokens missing `<type>:read`). Each grant carries channel type and IDs, optional row condition (`'own'`), and `notIn` (excluding nested channels for non-elevated roles).
+- **SQL helpers:** Handlers load rows through `listedProductsWhere(ctx, table)` (published rows), `ownDraftsWhere(ctx, table)` (caller's drafts), or `readableChannelsWhere(ctx, table)` (published channels and readable drafts).
 
-- **A member or service account:** a grant for each role it holds there whose read cell is not `0`.
-- **An API key or access token:** none on a type whose `<type>:read` its access scopes leave out.
-- **A visitor:** none, since it holds no bindings.
+Apps narrow a readable-rows filter with `and`, and may join two readable-rows filters with `or` (for example, listed rows plus own drafts). **Never join a custom condition with `or`**, because it bypasses permission grants. SQL translation (`grantsWhere`) stays private inside `permissions/` (enforced by lint), and in development and tests any entity list returning rows without calling a readable-rows helper fails with HTTP 500.
 
-A grant carries everything a list needs, and the single-row check reads the same fields:
+## Error responses
 
-- **Channel type and ids:** the channels of one type the role is held in.
-- **Row condition:** optional, such as `own`, matched against the row's columns.
-- **`notIn`:** the channel types below the grant's channel that the row must lie in none of, which keeps the grant to the rows homed at its channel. A role the hierarchy elevates leaves it empty.
+Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is reserved for application faults). Extra fields beside an error type (`resource`, `entityType`, `reason`, `scope`, `role`) appear as top-level properties in the RFC 9457 error body.
 
-The backend asks the grants two plain questions. Without a grant the access reads no row, and `readsWholeChannel(grants, idAt)` asks whether it reads every row at or below a channel, as a total or a newest activity time of the type needs.
+| Situation | Response | Why |
+| --- | --- | --- |
+| Tenant is missing, inactive, not bound to the actor, or not the API key's tenant | `403` `forbidden`, `resource: 'tenant'` | Tenant IDs are not secret; one uniform response states "not yours" |
+| Unreadable or missing resource inside a tenant (org, channel, product, home channel in list/create, invitation) | `404` `not_found`, `entityType` | Returning 403 would confirm the ID exists (tokens missing a secondary entity scope also get 404, except on create's home channel) |
+| Denied action on a readable row, denied create in a readable home, or bulk call where nothing is allowed | `403` `forbidden`, `entityType` | Caller can already read the target |
+| API key or access token lacks all scopes declared by the route | `403` `forbidden`, `reason: 'insufficient_scope'`, `scope` | Runs before loading any row; confirms no ID |
+| Channel members, invitation list, or invite request without `user` read at that channel | `403` `forbidden`, `entityType: 'user'` | Caller can read the channel; identifies the unreadable entity type |
+| Write inside or targeting an archived channel | `403` `channel_archived`, `entityType` | Identifies the blocking archive state |
+| Assigning a higher role, or acting on a higher-ranked member or service account | `403` `forbidden`, `reason: 'role_exceeds_actor'`, `role` | Identifies the disallowed role |
+| Disallowed list option (such as filtering by another user's role) | `403` `forbidden`, `reason` | Rejected rather than silently dropped |
+| Another user the caller cannot see (missing or unseen) | `403` `forbidden`, `entityType: 'user'` | Hides whether the account exists |
+| Channel slug already used by the same channel type in the tenant | `slug_exists` on create/rename; slug check returns `409` or `204` | Slugs are unique per tenant only, avoiding cross-tenant disclosure |
 
-For a channel list, `channelReadGrants(access, type)` answers the read grants across organizations. For a type with drafts it also answers the grants that show a draft channel: a role held on it, and whoever may update it.
-
-Rows are loaded through readable-rows filters, one named function each. Each product filter holds the request's tenant and organization and the caller's grants:
-
-| Function | Table | What it holds | Used by |
-| --- | --- | --- | --- |
-| `listedProductsWhere(ctx, table)` | Product | The published rows | A list, a count, a search and a range fetch |
-| `ownDraftsWhere(ctx, table)` | Product | The caller's own drafts among the same rows, which no list holds | A drafts tab |
-| `readableChannelsWhere(ctx, table)` | Channel | The request's tenant where it has one, the grants, and published channels or the drafts the caller reads: what `getValidChannel` admits | A channel list |
-
-Your app narrows a readable-rows filter with conditions of its own, joined with `and`: a search, a channel filter, an author. Two readable-rows filters joined with `or` return what both hold, as marking rows seen joins the listed rows and the caller's drafts. A condition of your own joined with `or` lets rows past the grants. Your app never writes grants as SQL: that translation (`grantsWhere`) stays inside `permissions/`, and a lint rule refuses it elsewhere.
-
-In development and tests, a list page of entity rows answers 500 when its request loaded them through none of these functions.
+For sign-in, token, quota, and step-up errors, see [Authentication](../AUTHENTICATION.md#error-responses).

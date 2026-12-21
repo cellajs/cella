@@ -8,7 +8,7 @@ export type CleanSpanAttributes = Record<string, string | number | boolean | nul
 export interface TraceContext {
   traceId: string;
   spanId: string;
-  /** W3C trace flags of the span, so a process that continues the trace keeps its sampling decision. */
+  /** W3C trace flags preserving the sampling decision across process boundaries. */
   traceFlags?: number;
   /** When the context was built, in epoch milliseconds. */
   cdcTimestamp: number;

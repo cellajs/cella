@@ -65,7 +65,7 @@ interface EndUnlistedOpts {
 
 /**
  * Ends the memberships an LTI context gave to people whom a complete read of its members no longer lists as active.
- * A list takes away only what a list held: a membership from another context or a launch alone stays.
+ * A list removes only what a list provisioned: a membership from another context or a launch alone stays.
  * @returns `connection_gone` once the connection was deleted, before the next person; `done` otherwise.
  * @throws An abort of `signal` before the next person.
  */

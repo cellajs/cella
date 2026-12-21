@@ -92,7 +92,7 @@ export async function scheduleJobs(boss: PgBoss): Promise<void> {
 
 const jobTracer = trace.getTracer('app-jobs');
 
-/** Runs a job's work in a root span that records a failure the way a request answered 500 does. */
+/** Runs a job in a root span, recording exceptions like a 500 request. */
 const inJobSpan = <T>(name: string, work: () => Promise<T>): Promise<T> =>
   jobTracer.startActiveSpan(`job ${name}`, { root: true }, async (span) => {
     try {

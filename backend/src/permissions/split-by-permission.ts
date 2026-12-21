@@ -9,10 +9,8 @@ import { accessFrom } from '#/permissions/access';
 import { archiveClosesFor } from '#/permissions/archive';
 
 /**
- * Splits `ids` into `allowedIds` and `refusedIds`: the batch twin of `getValidProduct` and `getValidChannel`.
- * Refuses an id whose row is missing, outside the request's tenant or organization, unreadable, denied `action`, or
- * closed to `action` by an archived channel. The answer never tells these apart: `refusedIds` keeps the request order.
- * @throws AppError 403 if no entities are allowed.
+ * Splits `ids` into `allowedIds` and `refusedIds` without distinguishing missing, out-of-scope, archived, or denied rows.
+ * @throws AppError 403 when no requested entities are allowed.
  */
 export const splitByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
@@ -26,9 +24,8 @@ export const splitByPermission = async <K extends ChannelEntityType | ProductEnt
 };
 
 /**
- * `splitByPermission` without the 403; `forUpdate` locks every row read until the calling transaction ends.
- * `includeDeleted` names the setting of the transaction the caller holds: a read with that setting joins it without a
- * savepoint. The lookups leave deleted rows out themselves, whatever the setting.
+ * Partitions `ids` by permission without throwing 403; `forUpdate` locks matched rows until the transaction ends.
+ * `includeDeleted` matches the caller's transaction setting to avoid a savepoint while lookups still exclude deleted rows.
  */
 export const partitionByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
@@ -37,11 +34,10 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   ids: string[],
   { forUpdate = false, includeDeleted = false }: { forUpdate?: boolean; includeDeleted?: boolean } = {},
 ) => {
-  // The rows carry `createdBy` for the owner relation.
   const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate }), {
     includeDeleted,
   });
-  // The organization row carries no organizationId; a route without `orgGuard` sets none.
+  // Organization rows lack organizationId, and routes without orgGuard omit it.
   const { organizationId } = ctx.var;
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
 
@@ -50,7 +46,7 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   const actions = action === 'read' ? [action] : (['read', action] as const);
   const decisions = actions.map((asked) => checkAccessPerRow(access, asked, rows));
 
-  // A uuid column matches an id in any letter case, so a requested id is compared in the case the row stores.
+  // UUID columns match case-insensitively; compare requested ids in lowercase to match stored rows.
   const allowed = new Set(
     entities
       .filter((entity, i) => !archiveClosesFor(ctx, action, rows[i]) && decisions.every((results) => results.get(entity.id)?.allowed))

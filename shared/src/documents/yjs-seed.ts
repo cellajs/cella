@@ -64,7 +64,7 @@ function uuidFromBytes(bytes: Uint8Array): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** A document's first state and the seed id that names it. */
+/** A document's initial state and the seed id that identifies it. */
 export interface YjsSeed {
   state: Uint8Array;
   seedId: string;

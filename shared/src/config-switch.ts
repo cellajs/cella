@@ -4,7 +4,7 @@ import type { ProductEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';
 import type { BaseAuthMethods, FeaturesConfig } from './config-builder/types.ts';
 
-/** A config switch a route names in `xEnabledBy`: the API refuses the route while the switch is off. */
+/** Config switch specified by a route's `xEnabledBy`; the API rejects the route while the switch is off. */
 export type ConfigSwitch =
   | { service: keyof typeof appConfig.services }
   | { feature: keyof FeaturesConfig }

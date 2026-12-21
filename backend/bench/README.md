@@ -1,17 +1,17 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-13, 13acb68b) -->
 # Bench
 
-This page explains how to load-test the API, CDC and the Yjs relay with `pnpm cella bench`: the scenarios, their checks and their results.
+Load-test the API, CDC, and Yjs relay with `pnpm cella bench`: scenarios, checks, and baseline comparisons.
 
 ### TL;DR
 
-Bench load-tests your running development app with repeatable scenarios and reusable seed data. A run passes on what the stack did with the load, not on a laptop's speed: responses accepted, every written row recorded by CDC, counters still right. Latencies are saved and compared with the previous run, as trends.
+Bench runs repeatable scenarios against your local stack using reusable seed data. Pass/fail depends on correctness under load, not laptop speed: accepted responses, CDC recording every written row, and accurate sync counters. Latencies are recorded and compared against the previous baseline as trends.
 
 ## Prerequisites
 
-A run measures the stack this checkout runs. Seed its database with `pnpm seed` and start the services with `pnpm dev`.
+By default, a run targets the local stack started with `pnpm seed` and `pnpm dev`.
 
-With `--isolated` you need none of them. The run then starts a testbed and stops it after: a copy of the app on a database and ports of its own. Its API leaves out the checks development runs on every answer, which production never runs. To hold a testbed for several runs, start it with `SKIP_AUTHORING_CHECKS=true pnpm testbed`: a run refuses one that still checks.
+With `--isolated`, none of those need to be running. Bench starts a separate testbed (isolated database and ports) and stops it afterwards. The testbed API skips development response-schema validation (disabled in production). To reuse one testbed across runs, start it with `SKIP_AUTHORING_CHECKS=true pnpm testbed`; runs reject a testbed with authoring checks enabled.
 
 ## Commands
 
@@ -19,78 +19,76 @@ With `--isolated` you need none of them. The run then starts a testbed and stops
 | --- | --- |
 | `pnpm cella bench` | Pick a scenario from a list |
 | `pnpm cella bench <name>` | Run one scenario |
-| `pnpm cella bench --all` | Run every scenario in turn, with a table at the end |
-| `pnpm cella bench --all --short` | Smoke run of every scenario: one virtual user (VU) per role, no thresholds, no baselines |
-| `pnpm cella bench <name> --isolated` | Run on a testbed, beside `pnpm dev` |
+| `pnpm cella bench --all` | Run every scenario in turn, ending with a summary table |
+| `pnpm cella bench --all --short` | Smoke run: one virtual user (VU) per role, no thresholds, no baselines |
+| `pnpm cella bench <name> --isolated` | Run on an isolated testbed alongside `pnpm dev` |
 | `pnpm cella bench <name> --rtt 50` | Add a 50 ms network round trip to every request and stream |
-| `pnpm cella bench --help` | The other flags |
-| `pnpm --filter backend bench:seed` | Seed the bench data, cleaning first and vacuuming after |
-| `pnpm --filter backend bench:teardown` | Remove all bench data but the baselines |
+| `pnpm cella bench --help` | List all flags |
+| `pnpm --filter backend bench:seed` | Clean, seed bench data, and vacuum |
+| `pnpm --filter backend bench:teardown` | Remove all bench data while keeping baselines |
 
-One run holds a stack at a time. A second run against the same stack stops and names the run that holds it.
+Only one run can target a stack at a time. A second run against the same stack exits and prints the active run.
 
 ## Scenarios
 
-Each file in [scenarios](./scenarios/) asks one question of the stack, such as what the guard chain alone costs or how long until a reader holds an edit. Its `description` states the question, and its `checks` what a run must meet. `pnpm cella bench` lists them all.
+Each file in [scenarios](./scenarios/) tests one workload, such as guard-chain overhead or reader propagation latency. Its `description` states the workload and `checks` defines pass criteria. Run `pnpm cella bench` to list all scenarios.
 
 ## Writing a scenario
 
-Copy [attachment-edit.ts](./scenarios/attachment-edit.ts) under a new name. Its `phases` say how many VUs start per second, and `vu` what each one does. New VUs arrive on schedule whether or not earlier ones are done, as visitors do. The types of `defineScenario` document every option. A scenario that needs rows of another table adds a seed ([bench seeds](./seeds/README.md)).
+Copy [attachment-edit.ts](./scenarios/attachment-edit.ts) under a new filename. `phases` sets how many VUs start per second (on schedule regardless of whether earlier VUs finished), and `vu` defines each VU's requests. `defineScenario` types document every option. Add a seed file ([bench seeds](./seeds/README.md)) if the scenario needs rows from another table.
 
 ## Varying a run
 
-To measure another amount of load, copy the scenario's file under a new name and override the value there:
+To measure a different load, copy the scenario file under a new name and override its settings there:
 
 ```ts
 run: (vu) => runReplay(vu, attachmentProduct, { ...scenarioSettings.replay, sizes: [1600] }),
 ```
 
-The copy's runs compare only with each other. A value changed in [constants.ts](./constants.ts) would be compared with the runs before it.
+The copy compares baselines only with itself. Editing [constants.ts](./constants.ts) directly mixes new runs with old baselines.
 
-The sync scenarios each drive the sync engine as its clients do, and `yjs-typing` an editor's connection to the relay, all on attachments. To run one on your app's own product, copy its file and pass the product's `BenchProduct` entry in place of `attachmentProduct`.
+Sync scenarios drive the sync engine like real clients, and `yjs-typing` drives an editor connection to the Yjs relay on attachments. To test an app-specific product, copy the scenario file and pass its `BenchProduct` entry instead of `attachmentProduct`.
 
 ## Checks
 
-Checks decide whether a run passes. A failed run is neither compared nor saved. Every run fails on too many rejected responses, and a scenario's `checks` add its own limits. Four checks compare the stack with what the scenario counted:
+Checks decide whether a run passes; failed runs are neither compared nor saved. Every run fails if error responses exceed the threshold, and scenario `checks` add stricter limits. Four checks verify stack state against scenario counters:
 
-- **Activities.** `bench.rows_written` must match the activities CDC recorded in the bench organization.
-- **Counts.** `bench.rows_created.<type>` minus `bench.rows_deleted.<type>` must equal the change in `channel_counters`.
-- **Books.** A full run ends with the books check that `pnpm sync verify` runs: every counter must match its table.
-- **Convergence.** A sync scenario forbids `bench.rows_diverged`: a row a client holds that differs from the database.
+- **Activities:** `bench.rows_written` must match the activities CDC recorded in the bench organization.
+- **Counts:** `bench.rows_created.<type>` minus `bench.rows_deleted.<type>` must equal the delta in `channel_counters`.
+- **Sync counters:** A full run finishes with the same counter check as `pnpm sync verify`: every counter must match its table.
+- **Convergence:** Sync scenarios fail on any `bench.rows_diverged` (a row on a client differing from Postgres).
 
-Your own scenario gets the first two once it counts the rows it writes, creates and deletes.
+Custom scenarios get the first two checks automatically once they count written, created, and deleted rows.
 
 ## Reading a run
 
-A run prints where it is and what the last interval did:
+Progress prints per interval:
 
 ```
 attachment-edit · hold 50 · 14s/40s
   vus +250 ▸61 ✓310 ✗0 · 940 req/s · p50 6.2ms p95 31ms p99 58ms · 2xx 4,700 · bench.rows_written +4,700 · gen lag 3.1ms
 ```
 
-- `+250` VUs started in the interval.
-- `▸61` are running.
-- `✓` completed and `✗` failed so far.
-- Latencies are time to first byte.
+- `+250` VUs started in the interval; `▸61` active; `✓` completed and `✗` failed so far.
+- Latencies measure time to first byte.
 - `gen lag` is the load generator's own event-loop delay.
 
-The summary at the end has a row per endpoint, the scenario's own numbers, every check, the change from the last baseline and the path of the log.
+The end summary lists each endpoint, scenario metrics, check outcomes, baseline deltas, and the log path.
 
 ## Baselines
 
-A baseline shows whether a change made a scenario slower:
+Baselines track latency regressions across runs:
 
-- A passing full run saves one. The next run compares its `primary` latency with it, by default the p95 response time.
-- A run with `--rtt` compares only with runs of the same round trip, and an `--isolated` run only with testbed runs.
-- After a CLI upgrade that changes what a run measures, the first full run writes a new baseline and compares with none.
+- Each passing full run saves a baseline; the next run compares its `primary` latency (default p95) against it.
+- Runs with `--rtt` compare only with the same RTT, and `--isolated` runs compare only with testbed runs.
+- After a CLI upgrade that changes measurement behavior, the first full run writes a fresh baseline without comparing.
 
 ## Interpreting results
 
-Before you call a result a regression, weigh what else shapes it:
+Weigh these factors before treating a delta as a regression:
 
-- **Auth and tenant transactions.** Writes are bound by the database pool and round trips, not handler CPU.
-- **Development checks.** The dev stack checks every answer against its route's response schema, and a large answer pays most for it. A testbed does not.
-- **Saturation.** `attachment-edit` and `page-load` saturate a laptop that also runs the stack. Their latencies then show queueing, not the endpoint.
-- **Reader classes.** Part of the bench users hold a lesser organization role than the others ([bench users](./seeds/README.md#bench-users)). A range fetch is then answered once per class, not once for all.
-- **Cost per row.** A run that counts the rows it writes reports the transactions and the WAL the database spent per row. Both hold everything the server did meanwhile, every reader's fetch and CDC's writes among them: compare them between runs of one scenario.
+- **Auth and tenant transactions:** Writes are bounded by database pool contention and round trips, not handler CPU.
+- **Development checks:** The dev stack validates every response against its route schema, adding overhead proportional to payload size. Testbeds skip this validation.
+- **Saturation:** `attachment-edit` and `page-load` saturate a laptop running the stack locally; latencies then reflect queueing rather than endpoint cost.
+- **Reader classes:** Some bench users hold a lower organization role ([bench users](./seeds/README.md#bench-users)). Range fetches hit the range response cache (`sync.range_cache_hits`) once per permission class rather than once globally.
+- **Cost per row:** Scenarios counting written rows report database transactions and WAL bytes per row. Both include concurrent server activity (reader fetches, CDC writes); compare them only across runs of the same scenario.

@@ -17,9 +17,8 @@ interface RecordYjsOutsideWriteOpts {
 }
 
 /**
- * Records a description written outside the relay as an update of its document with no sender; the seed id stays.
- * Runs in the write's transaction after the entity UPDATE, whose row lock orders outside writes to one entity.
- * @throws AppError 400 for a description the document cannot hold or a change past the log's cap: the write rolls back.
+ * Logs a non-relay description write with no sender inside the entity UPDATE transaction (ordered by the row lock).
+ * @throws AppError 400 if the description cannot convert or exceeds the log cap, rolling back the write.
  */
 export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }: RecordYjsOutsideWriteOpts): Promise<void> {
   const notices: LogNotice[] = [];

@@ -18,12 +18,11 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
     middleware: requireNoBot,
     summary: 'Send magic link',
     description:
-      "Sends a magic link sign-in email to the specified address. Returns 204 whether or not the address has an account. An account whose organization requires its institution's sign-in gets an email pointing there; only a browser that signed in to that account gets 403 `sso_required` instead.",
+      'Sends a magic link sign-in email to the specified address and returns 204 regardless of whether an account exists. Accounts whose organization requires SSO receive an email pointing to the institution sign-in instead; browsers that previously signed in to that account receive 403 `sso_required`.',
     request: { body: jsonBody(magicLinkBodySchema) },
     responses: {
       204: {
-        description:
-          "Accepted\n\nThe same answer whether a sign-in link, a pointer to the institution's sign-in or nothing was emailed, so it does not tell whether the address has an account.",
+        description: 'Accepted\n\nIdentical response whether a sign-in link, an SSO notice, or nothing was emailed, preventing account enumeration.',
       },
       ...errors(403),
     },
@@ -36,12 +35,9 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [tokenLimiter('magic')],
     summary: 'Get pending magic link',
     description:
-      'For a magic link opened in a browser that did not request it: the address it signs in, so the holder can recognize the account before confirming.',
+      'Returns the email address for a magic link opened in a browser that did not request it, allowing the user to verify the account before confirming.',
     responses: {
-      200: json(
-        'Pending sign-in address\n\nThe full address the pending link signs in to, as the confirm page shows it.',
-        z.object({ email: z.string() }),
-      ),
+      200: json('Pending sign-in email\n\nThe full email address the pending magic link signs in to.', z.object({ email: z.string() })),
       ...errors(401),
     },
   }),
@@ -53,7 +49,7 @@ export const authMagicLinkRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [tokenLimiter('magic')],
     summary: 'Confirm magic link',
     description:
-      'Signs in with the magic link this browser holds, confirmed from the app page. A form post from the app origin; redirects like opening the link.',
-    responses: { 303: { description: 'Signed in, redirect to the app', headers: locationSchema }, ...errors(401, 403, 404, 409) },
+      'Completes sign-in for the magic link held by this browser after confirmation on the app page. Expects a same-origin form POST and redirects to the app.',
+    responses: { 303: { description: 'Redirect to the app after sign-in', headers: locationSchema }, ...errors(401, 403, 404, 409) },
   }),
 });

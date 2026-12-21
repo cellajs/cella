@@ -8,18 +8,18 @@ import { env } from '../env';
 
 export const sslCa = resolvePostgresSslCa(env.DATABASE_SSL_CA, appConfig.isDeployed);
 
-/** The pool or one of its transactions, narrowed to `execute` for a test's stand-in. */
+/** Pool or transaction narrowed to `execute` for testability. */
 export type Executor = Pick<DB, 'execute'>;
 
 /**
- * `DATABASE_CDC_URL` is an `admin_role` URL: Scaleway gives REPLICATION to its admin users only.
- * The activities table stays append-only through its immutability triggers, not role privileges.
+ * Uses `admin_role` because managed Postgres (Scaleway) restricts REPLICATION to admin logins.
+ * `activities` stays append-only via immutability triggers, not login privileges.
  */
 export const cdcDb: DB = createPgConnection(env.DATABASE_CDC_URL, {
   name: 'cdc',
   max: 10,
   sslCa,
   debug: env.DEBUG,
-  // A flush locks the product rows it sequences: these timeouts keep a hung or cut-off session from holding them.
+  // Prevents hung or dropped database connections from holding product row locks.
   sessionTimeouts: resourceLimits.database,
 });

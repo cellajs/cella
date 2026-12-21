@@ -12,7 +12,7 @@ export interface BundleLimits {
   volumesPerBundle: number;
 }
 
-/** The caps a bundle is planned and packed within; an export past a cap is refused with a request to narrow it. */
+/** Caps for planning and packing a bundle; exports exceeding a cap are rejected. */
 export const bundleLimits: BundleLimits = {
   filesPerVolume: 500,
   textEntriesPerVolume: 2000,

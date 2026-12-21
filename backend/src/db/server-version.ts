@@ -6,8 +6,8 @@ const minimumServerVersionNum = 170_012;
 const releaseName = (versionNum: number) => `${Math.floor(versionNum / 10_000)}.${versionNum % 10_000}`;
 
 /**
- * Why a server of `versionNum` is refused.
- * @returns The refusal naming both releases, or null when the server meets the minimum.
+ * Checks whether `versionNum` meets the minimum PostgreSQL release.
+ * @returns Rejection message citing both releases, or null if supported.
  */
 export function serverVersionRefusal(versionNum: number): string | null {
   if (versionNum >= minimumServerVersionNum) return null;

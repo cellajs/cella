@@ -3,8 +3,8 @@
 import { getLocalUserDb, subscribeLocalUserChange, type YDocKey } from '~/query/local-user-db';
 
 /**
- * A message between one user's tabs, carrying `seedId`: a tab never merges another seed id's edits.
- * `rowId` is null when the sender failed to store `update`; peers answer a `hello` with what its `vector` lacks.
+ * Cross-tab Yjs sync message scoped by `seedId`.
+ * `rowId` is null when the sender failed to persist `update`; peers respond to `hello` with missing updates.
  */
 export type TabMessage =
   | { type: 'update'; key: string; seedId: string; update: Uint8Array; rowId: number | null }
@@ -12,13 +12,13 @@ export type TabMessage =
 
 export const yDocKeyString = (key: YDocKey) => `${key.entityType}:${key.entityId}`;
 
-/** Bump when `TabMessage` changes shape: a tab on an older build must never read a message it cannot parse. */
+// Increment on breaking `TabMessage` shape changes to isolate older browser tabs.
 const tabMessageVersion = 2;
 
 const handlers = new Set<(message: TabMessage) => void>();
 let channel: BroadcastChannel | null = null;
 
-/** The bound user's BroadcastChannel, opened on first use; null while signed out. */
+// Lazily opens the user-scoped BroadcastChannel; null while signed out.
 function currentChannel(): BroadcastChannel | null {
   const name = getLocalUserDb()?.name;
   if (!name || typeof BroadcastChannel === 'undefined') {
@@ -40,7 +40,7 @@ function closeChannel() {
   channel = null;
 }
 
-// Another user's edits must never reach this tab, nor this tab's reach theirs.
+// Re-scope the BroadcastChannel on user change to isolate edits across accounts.
 subscribeLocalUserChange(() => {
   closeChannel();
   if (handlers.size > 0) currentChannel();
@@ -48,7 +48,7 @@ subscribeLocalUserChange(() => {
 
 export const postTabMessage = (message: TabMessage): void => currentChannel()?.postMessage(message);
 
-/** Calls `handler` for each message another tab sends; returns the unsubscribe. */
+/** Subscribes to cross-tab Yjs messages; returns an unsubscribe callback. */
 export function onTabMessage(handler: (message: TabMessage) => void): () => void {
   handlers.add(handler);
   currentChannel();

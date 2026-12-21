@@ -1,91 +1,103 @@
 <!-- review:unreviewed -->
 # Sessions and cookies
 
-This page explains how sessions, devices and the auth cookies work, and how soon a revocation reaches each holder of access.
+How sessions, revocation windows, device tracking, signed auth cookies, and anonymous sessions work.
 
 ### TL;DR
 
-A session is a random secret in a cookie, and the database keeps only its hash. It expires after a week, an account
-holds a capped number, and every early end records who ended it and why. Every auth cookie is signed, and only the
-ones a click from an email or a federation's callback must carry are Lax.
+Sessions store a random secret in a signed `SameSite=Strict` cookie and only its HMAC hash in Postgres. Sessions expire after one week, are capped per account, and propagate revocations within bounded windows across REST, SSE, and Yjs. Server flows (such as demos and LTI launches) can mint bounded anonymous sessions without a verified email address.
 
 ## Sessions
 
-A session signs one browser in to one account. The stored hash of a session, an API key or a link is an HMAC under `DATA_HASH_SECRET`. A row written straight into the database with a hash of a chosen value matches nothing. If you change the secret, every session, API key and link ends at once.
+A session binds one browser to one account. Stored hashes for sessions, API keys, and single-use links use an HMAC keyed with `DATA_HASH_SECRET`; rotating it immediately invalidates every session, API key, and link. Failed session database lookups return an error rather than treating the user as signed out.
 
-A revocation, membership or system role change reaches every process within seconds. A failed session lookup fails the request and never counts as signed out.
+Multiple sign-ins in one browser do not accumulate:
 
-Sign-ins in one browser do not stack up:
+- **One per account:** Each browser holds at most one active session per account.
+- **Same-site sign-in:** Ends any active session it replaces, even for another account.
+- **Cross-site sign-in:** Does not send the prior strict cookie; another account's old session expires on its own.
 
-- **One per account.** A browser holds one active session per account.
-- **Same-site sign-in.** It ends the session it replaces, even another account's.
-- **Cross-site sign-in.** Another account's session runs out alone, since the sign-in arrives without the old cookie.
+Sign-out revokes the session and any in-progress sign-in flow before clearing cookies (leaving the browser signed in with a retry on failure). It clears held invitations without sending `Clear-Site-Data`, preserving the device cookie and other accounts' offline data. For client teardown, see [Ending a session](../CLIENT.md#ending-a-session).
 
-A sign-out ends the session and any sign-in in progress before it clears a cookie. A failed sign-out leaves the browser signed in, and the sign-out page offers to try again. A sign-out also clears an opened invitation: the next person at the browser cannot read it. Other accounts' offline work and the device cookie survive a sign-out: it sends no `Clear-Site-Data`.
-
-An ended session keeps its row for the sessions list, stamped with who ended it and why, such as a sign-out, an end from another session or the session cap. Its streams close within a minute. Its collaborative editor sockets and the Yjs tokens minted before the end lapse within 90 seconds.
-
-A copied cookie cannot end each new sign-in of the person it was copied from: ending another session asks this one for a [step-up](../AUTHENTICATION.md#step-up).
-
-A client learns of a lost session from a 401's `type`: `unauthorized`, `no_session`, `session_expired` or `session_revoked`. The frontend redirects to sign-in on these. Any other 401 refuses a proof while signed in.
-
-A session route's 401 to a request with a session cookie carries no `WWW-Authenticate`. The body's `type` says what ended or failed.
+Ended sessions remain in the sessions table stamped with who ended them and why (sign-out, remote revocation, or session cap). Ending another session requires [step-up](../AUTHENTICATION.md#step-up). Session routes omit `WWW-Authenticate` when a session cookie was sent and report the cause in the error body's `type`; only the four session `401` types trigger a frontend redirect to sign-in ([Error responses](../AUTHENTICATION.md#error-responses)).
 
 ## Revocation
 
-A revocation reaches each holder of access within a known bound. The process that writes it drops what it changed from its caches at the commit; another process keeps an entry until it expires. Managing members counts a change at once: an invite, a role change, a removal and withdrawing or resending an invitation take the actor's roles as stored when they write.
+Revocations apply immediately in the writing process (evicting affected cache entries on commit) and within bounded staleness windows in other processes. Member-management writes always read the actor's live roles from Postgres.
 
-| What a removed or revoked holder keeps | At most | Ended by |
-| --- | --- | --- |
-| REST after a membership, session or user change | At the commit in the writing process, at the CDC report in the API process, 10 s in another | `invalidateCache.user`, `revokeSessions` |
-| System power on REST after the role or the account's last factor goes | The role as the row above. The factor is read at each request, and a write needs it proven in the last 10 minutes | `invalidateCache.user`, `systemRoleStepUpMethods` |
-| REST after a change of a tenant's status or sign-in methods | At the write in its process, 10 s in another | `invalidateCache.tenant` |
-| REST in an archived channel | At the archive in its process, 10 s in another | `invalidateCache.org` |
-| An organization row | 60 s in another process. No decision reads a field of it beyond its existence | `invalidateCache.org` |
-| An API key | At the revoke in its process, 10 s in another, and 10 s after its creator's membership change | `invalidateCache.serviceAccount` |
-| A session after its connection leaves active, until a re-enable | 10 s | `readSession` |
-| An access token, a JWT of an hour | The consent it was issued under is read at each use, and a verdict on it kept 15 s in another process | `invalidateCache.grant` |
-| A stream after a membership delete | At the commit. Another membership write at the CDC report | `updateStreamMemberships` |
-| A stream after a session revoke or expiry | At the revoke in its process, else 60 s | `closeStreams`, `recheckStreamSessions` |
-| A stream after a write of a tenant's status or sign-in methods, or a demo's end | At the write in its process, else 60 s | `closeOrganizationStreams`, `recheckStreamSessions` |
-| A Yjs socket | 90 s after the Yjs token route last signed it a Yjs token. What was typed meanwhile is materialized under the newest editor who may still update the row | `authorizeYjsEditor`, the relay's `renewToken` |
-| A member's signed file URL | 2 h. It names bytes its holder could fetch when it was signed | `getSignedUrlFromKey` |
-| A file URL signed under a share | 15 min, never past the share's end | `presignSharedFilesOp` |
-| A share | Until `~unshare` or the share's end date | `unshareProductOp`, `shareIsActive` |
-| An export bundle's download URL | 5 min, and none is signed past the bundle's `expiresAt` | `downloadBundleOp` |
-| An upload signature | 15 min | `signedUploadParams` |
+| Revoked access | Maximum stale window |
+| --- | --- |
+| REST after membership, session, or user change | On commit in writing process, on CDC event in API, 10 s in others |
+| System admin REST after role or last factor removed | Role as above; factor checked per request; writes need 10 min step-up |
+| REST after tenant status or sign-in method change | On write in writing process, 10 s in others |
+| REST writes in an archived channel | On archive in writing process, 10 s in others |
+| Organization row cache (existence checks only) | 60 s in other processes |
+| API key | On revoke in writing process, 10 s in others, 10 s after creator membership change |
+| SSO session after connection deactivated | 10 s (until re-enabled) |
+| OAuth access token (1 h JWT) | Backing grant checked per request; verdict cached 15 s in other processes |
+| SSE stream after membership deletion | On commit (other membership writes on CDC event) |
+| SSE stream after session revocation, expiry, tenant change, or demo expiry | On write in writing process, else 60 s |
+| Yjs WebSocket | 90 s after last Yjs token signing (in-flight edits materialize under latest authorized editor) |
+| Member signed file URL | 2 h (covers bytes authorized at signing time) |
+| Shared file URL | 15 min, capped at share expiry |
+| Public row share | Immediate on `~unshare` or share expiry |
+| Export bundle download URL | 5 min, capped at bundle `expiresAt` |
+| Upload signature | 15 min |
 
 ## Devices
 
-A device id lets the server recognize a browser that signed in before: a sign-in from a new browser emails the person, unless it came through their inbox. A database leak cannot correlate browsers across accounts, since `DATA_HASH_SECRET` peppers the stored hash.
+A device ID cookie identifies browsers that previously signed in to an account. Unrecognized browsers trigger a security email unless sign-in completes via magic link. Stored device hashes are peppered with `DATA_HASH_SECRET` so a database leak cannot correlate browsers across accounts.
 
 ## Cookies
 
-Auth cookies carry the session and the steps of a sign-in.
+Auth cookies carry active sessions and in-progress sign-in state. `SameSite=Lax` is used only for cookies that cross-site top-level navigations must carry (email link clicks and SSO callbacks).
 
-| Cookie | What it holds | SameSite |
+| Cookie | Purpose | SameSite |
 | --- | --- | --- |
-| `session` | The session secret | Strict |
-| `session-step-up` | The proof of the session's last step-up, which counts only with it | Strict |
-| `device-id` | The browser's device id | Lax |
-| `magic-requested` | The magic link this browser asked for | Lax |
-| `magic-held`, `invitation-held` | A link opened here that waits for confirmation | Strict |
-| `sso-state` | The federation round trip, which a new start replaces | Lax |
-| `sso-recovery` | An institution's refused sign-in | Strict |
-| `passkey-challenge`, `totp-challenge` | The WebAuthn challenge, and the TOTP secret being set up | Strict |
-| `embedded-browser-key` | The browser's key for the embedded sessions on one platform's site | None, Partitioned |
-| A token kind's own cookie | The token, or a redeemed link's single-use value | Its policy |
+| `session` | Session secret | Strict |
+| `session-step-up` | Proof of the session's last step-up (valid only with its session) | Strict |
+| `device-id` | Browser device ID | Lax |
+| `magic-requested` | Magic link requested by this browser | Lax |
+| `magic-held`, `invitation-held` | Opened link awaiting confirmation | Strict |
+| `sso-state` | OIDC federation round trip (overwritten by a new start) | Lax |
+| `sso-recovery` | Rejected institutional sign-in pending account linking | Strict |
+| `passkey-challenge`, `totp-challenge` | Active WebAuthn passkey challenge or TOTP setup secret | Strict |
+| `embedded-browser-key` | Browser key pairing LTI embedded sessions for a host platform | None, Partitioned |
+| Per-token-kind cookie | Single-use token or redeemed link payload | Per token policy |
 
-Lax cookies are the ones a navigation from another site must carry: the click from an email, the federation's callback.
+- **Signed and bound:** Every auth cookie is signed over its name, expiry, and value, preventing value swaps or replay past `Max-Age`.
+- **Rotation and versioning:** Deploy a new cookie signing secret before retiring the previous one. Bumping `cookieVersion` renames all cookies and signs out every session.
+- **Host-only and HttpOnly:** All auth cookies are `HttpOnly` and use the `__Host-` prefix outside development.
+- **CSRF protection without tokens:** Cross-site writes are blocked by `SameSite=Strict` on `session`, `Origin`/`Sec-Fetch-Site` validation on form or text bodies, and CORS preflight rejection on JSON bodies (no cross-origin API requests allowed).
 
-- **Signed.** Every auth cookie is signed in every mode, over its name, expiry and content.
-- **Tied to its name.** A value moved to another cookie, or kept past its max age, counts as nothing.
-- **Rotatable secret.** You roll out a new cookie secret before retiring the old one.
-- **Versioned names.** When you bump `cookieVersion`, every cookie is renamed and everyone is signed out.
-- **Host-only.** Outside development the cookies carry the `__Host-` prefix. All are `HttpOnly`.
+## Anonymous sessions
 
-The API needs no anti-forgery token. A write from another site fails on each of:
+Server flows such as [demo tenants](../MULTI_TENANCY.md#tenant-kinds) and first-time [LTI](../LTI.md) launches create **anonymous accounts** (no verified email address, no sign-in method) and mint a bounded **anonymous session** with no email verification. Unlike a **visitor** (unauthenticated, no actor), an anonymous user is a real actor in `users` with memberships in its assigned tenants.
 
-- the Strict session cookie
-- the Origin or `Sec-Fetch-Site` check every form or text body gets
-- the CORS preflight every JSON body needs, since the API allows no other origin
+### Minting and lifecycle
+
+Server-only helpers in `backend/src/modules/auth/core/anonymous/anonymous-account.ts` create anonymous accounts and sessions:
+
+- `insertAnonymousUser(ctx, { id, name, slug })`: inserts a `users` row with an unroutable placeholder address (`<id>@anonymous.invalid`) and no `emails` row.
+- `startAnonymousSession(ctx, user, { expiresAt })`: signs the browser in with auth method `anonymous` until `expiresAt` (at most 7 days; demos match their tenant expiry).
+
+`createDemo` provides the reference flow: one transaction creates the anonymous account, `demo` tenant, organization, and membership, then runs `organization.created` handlers. First-time LTI launches also call `insertAnonymousUser` alongside an `lti` identity and receive the same route restrictions on `lti` embedded sessions.
+
+Signing out deletes an anonymous account immediately because nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `removeDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
+
+Each minting flow enforces its own limits (demos combine `appConfig.demo.perDay`, per-IP limits, and bot protection). Anonymous sessions and accounts without memberships share a 10% cap on total SSE stream capacity.
+
+### API and route rules
+
+The API never exposes placeholder addresses: `User.email` and `UserBase.email` return the verified address or `null`, paired with `User.isAnonymous`. Handlers must load users via `findServedUserById` or `memberSelect`, and frontend code checks `isAnonymous` rather than email strings.
+
+Anonymous accounts reach only their assigned tenants (`tenantGuard`). Every authenticated non-tenant route (`userGuard` without `tenantGuard`) rejects anonymous and `lti` sessions with `403 anonymous_session_restricted` unless the route opts in with `xAnonymous: true` (OpenAPI `x-anonymous`):
+
+- **Allow** read-only self-scoped endpoints (`getMe`, `listMyMemberships`, SSE stream, notifications).
+- **Reject** actions that collect data, send email, link identities, or register push endpoints (invitations, `createTenant`, push subscriptions, `deleteMe`).
+
+Accounts without a verified email address can never receive or accept invitations (`403 anonymous_account`).
+
+### Converting accounts
+
+The template ships throwaway demos without conversion, but the data model supports "sign up to keep your work" flows: verifying an email address on an anonymous account (inserting an `emails` row and issuing a fresh session) sets `isAnonymous` to `false` while preserving created data.

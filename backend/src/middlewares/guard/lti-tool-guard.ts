@@ -30,9 +30,8 @@ const resolveInstallationToken = async (token: VerifiedAccessToken) => {
 };
 
 /**
- * The least privileged role in the path's channel, if it is an LTI context and the installation's tab in exactly that
- * channel opens. Nothing is stored: a closed tab or a deleted channel takes the role away at the next request.
- * An empty result makes the tenant refuse the actor with a 403, before the route validates its path.
+ * Least-privileged role in the path's channel if it is an LTI context with an open tab for this installation.
+ * Computed per request (nothing stored); returning empty causes the tenant guard to reject with 403.
  */
 const contextBindings = async (installationId: string, tenantId: string, ctx: RequestContext): Promise<RoleBinding[]> => {
   const channelType = appConfig.channelEntityTypes.find((type) => type === ctx.req.param('channelType'));
@@ -76,7 +75,7 @@ export const ltiToolGuard = xMiddleware(
     const proof = { type: 'access_token', id: found.client.id } as const;
     await setServiceActor(ctx, { ...found.account, bindings: [] }, scopes, proof);
     ctx.set('ltiInstallation', found);
-    // The burst limit counts the request before a path it names costs a read
+    // Apply burst limit before inspecting path-referenced channel rows.
     return machineBurstLimiter(ctx, async () => {
       const bindings = await contextBindings(found.account.id, found.account.tenantId, ctx);
       await setServiceActor(ctx, { ...found.account, bindings }, scopes, proof);

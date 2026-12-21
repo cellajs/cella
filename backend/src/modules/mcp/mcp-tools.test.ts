@@ -8,7 +8,7 @@ import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { publicGuard } from '#/middlewares/guard';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
-import { buildMcpTools, type McpTool } from './mcp-tools';
+import { buildMcpTools, getMcpTools, type McpTool } from './mcp-tools';
 
 const itemSchema = z.object({ name: z.string(), stx: z.object({ mutationId: z.string(), sourceId: z.string() }) });
 
@@ -124,5 +124,85 @@ describe('buildMcpTools', () => {
     twice.route('/:tenantId/:organizationId/a', things);
     twice.route('/:tenantId/:organizationId/b', things);
     expect(() => buildMcpTools(twice)).toThrow(/registered twice/);
+  });
+
+  it('preserves OpenAPI metadata, strips sync cursors, applies overrides, and derives outputSchema', () => {
+    const richRoutes = createXRoutes(['things'], {
+      searchThings: xRoute({
+        method: 'get',
+        path: '/search',
+        xGuard: [publicGuard],
+        xMcpTool: { entity: 'attachment', description: 'Model-specific search description.' },
+        summary: 'Search things',
+        description: 'OpenAPI route description.',
+        request: {
+          params: z.object({ tenantId: z.string(), organizationId: z.string() }),
+          query: z
+            .object({
+              orderBy: z.enum(['name asc', 'name desc']).openapi({ description: 'Sort order.', example: 'name asc' }),
+              q: z.string().describe('Search text.').openapi({ example: 'invoice' }).optional(),
+              afterSeq: z.number().optional(),
+              untilSeq: z.number().optional(),
+            })
+            .superRefine(() => {}),
+        },
+        responses: { 200: json('Things', z.object({ items: z.array(z.string()), nextPageToken: z.string().nullable() })) },
+      }),
+      addThing: xRoute({
+        method: 'post',
+        path: '/add',
+        xGuard: [publicGuard],
+        xMcpTool: { entity: 'attachment', destructive: false },
+        summary: 'Add thing',
+        description: 'Adds one thing.',
+        request: {
+          params: z.object({ tenantId: z.string(), organizationId: z.string() }),
+          body: jsonBody(z.object({ name: z.string().describe('Thing name.') })),
+        },
+        responses: { 201: json('Added', z.object({ id: z.string() })) },
+      }),
+    });
+
+    const rich = new OpenAPIHono<Env>({ defaultHook });
+    rich.openapi(richRoutes.searchThings, (c) => c.json({ items: [], nextPageToken: null }, 200));
+    rich.openapi(richRoutes.addThing, (c) => c.json({ id: '1' }, 201));
+    const richApp = createBaseApp();
+    richApp.route('/:tenantId/:organizationId/things', rich);
+    const richTools = buildMcpTools(richApp);
+
+    const search = richTools.find((t) => t.name === 'searchThings');
+    if (!search) throw new Error('searchThings is not a tool');
+    expect(search.descriptor.description).toBe('Model-specific search description.');
+    const props = (search.descriptor.inputSchema as { properties: Record<string, { description?: string; examples?: unknown[] }> }).properties;
+    expect(Object.keys(props)).toEqual(['orderBy', 'q']);
+    expect(props.orderBy).toMatchObject({ description: 'Sort order.', examples: ['name asc'] });
+    expect(props.q).toMatchObject({ description: 'Search text.', examples: ['invoice'] });
+    expect(search.descriptor.outputSchema).toMatchObject({ type: 'object', properties: { items: { type: 'array' } } });
+
+    const add = richTools.find((t) => t.name === 'addThing');
+    expect(add?.descriptor.annotations.destructiveHint).toBe(false);
+    expect(add?.descriptor.outputSchema).toMatchObject({ type: 'object', properties: { id: { type: 'string' } } });
+  });
+});
+
+describe('mounted MCP tool contract', () => {
+  const disallowedInputKeys = new Set(['tenantId', 'organizationId', 'stx', 'afterSeq', 'untilSeq']);
+
+  it('gives every mounted MCP tool a concise title, description, clean inputs, and field descriptions', async () => {
+    const mounted = await getMcpTools();
+    expect(mounted.length).toBeGreaterThan(0);
+
+    for (const { name, descriptor } of mounted) {
+      expect(descriptor.title, `${name}: missing title`).toBeTruthy();
+      expect((descriptor.title ?? '').length, `${name}: title too long`).toBeLessThanOrEqual(60);
+      expect(descriptor.description, `${name}: missing description`).toBeTruthy();
+      expect((descriptor.description ?? '').length, `${name}: description too long`).toBeLessThanOrEqual(380);
+
+      const properties = (descriptor.inputSchema as { properties?: Record<string, { description?: string }> }).properties ?? {};
+      for (const [key, prop] of Object.entries(properties)) {
+        expect(disallowedInputKeys.has(key), `${name}: leaked plumbing key "${key}"`).toBe(false);
+        expect(prop.description, `${name}.${key}: missing field description`).toBeTruthy();
+      }
+    }
   });
 });

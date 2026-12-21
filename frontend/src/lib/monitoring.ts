@@ -26,7 +26,7 @@ import { memoryBoot } from '~/lib/memory-boot';
 import { userStore } from '~/modules/user/user-store';
 import { settleWithin } from '~/utils/waits';
 
-/** A local page reports only where `VITE_MONITORING` asks for it: not every machine runs the receiver its config names. */
+// Local builds report only when `VITE_MONITORING` is enabled.
 const monitoringEnabled = !!monitoringDsn && (appConfig.isDeployed || env.VITE_MONITORING) && !memoryBoot;
 
 /** A page-load session keeps the user it started with. */
@@ -76,7 +76,7 @@ const hostOf = (url: string) => {
 
 const plainHost = /^[A-Za-z0-9.-]{1,253}$/;
 
-/** Short and plain only, so an address or free text stays in the browser. */
+// Restrict to short safe characters to keep emails and free text out of telemetry.
 const plainCampaign = /^[A-Za-z0-9._~+-]{1,100}$/;
 
 /** Referring host and campaign of a page load. A referrer on the page's own host is a reload or an in-app link. */
@@ -117,7 +117,7 @@ const trackVisibleTime = () => {
 let arrival: Record<string, string> | undefined;
 
 if (monitoringEnabled) {
-  // Set before the session starts: a page loaded signed in names its user in the session's first update.
+  // Set user before `init` so the initial session update includes the signed-in user id.
   let userId = userStore.getState().user?.id ?? null;
   identify(userId);
   userStore.subscribe(({ user }) => {
@@ -131,24 +131,24 @@ if (monitoringEnabled) {
     release: __APP_VERSION__,
     environment: appConfig.mode,
     integrations: [
-      // The default since SDK version 11; named here so a later default cannot change the lifecycle.
+      // Explicit page lifecycle to lock in SDK v11 default behavior across upgrades.
       browserSessionIntegration({ lifecycle: 'page' }),
-      // A trace per page load and navigation, with its headers on API requests. No span is sent: no sample rate.
+      // Propagates trace headers to API requests without sampling client spans.
       browserTracingCoreIntegration(),
       fetchTracingIntegration(),
     ],
     tracePropagationTargets: traceTargets(),
     propagateTraceparent: true,
-    // No IP address is inferred (the SDK sends `infer_ip: never`); the user is only the id `identify` sets.
+    // Disable IP inference and cookies; only attach the id set by `identify`.
     dataCollection: { userInfo: false, cookies: false },
-    // The server reports its own failed responses; the trace ties this page to the server's report.
+    // Skip `ApiError` because the backend already reports failed responses on the shared trace.
     beforeSend: (event, hint) => (hint.originalException instanceof ApiError ? null : scrubStrings(event)),
-    // Of the app's console output, only warnings and errors leave the page: they precede a failure.
+    // Keep only warning and error console breadcrumbs.
     beforeBreadcrumb: (breadcrumb) =>
       breadcrumb.category === 'console' && breadcrumb.level !== 'warning' && breadcrumb.level !== 'error' ? null : withoutLabels(breadcrumb),
   });
 
-  // Names the page load's session on every log record.
+  // Attach the page session id to every log record.
   const sessionId = pageSessionId();
   if (sessionId) setAttribute('session.id', sessionId);
   arrival = arrivalOf(document.referrer, window.location);

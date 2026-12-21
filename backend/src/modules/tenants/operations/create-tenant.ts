@@ -14,7 +14,7 @@ export async function createTenant(ctx: DbContext, { createdBy, userEmail }: { c
 
   log.info('Tenant created', { tenantId: tenant.id, createdBy });
 
-  // Any signed-in user creates tenants, so the operator email is throttled per creator.
+  // Throttle operator emails per creator because any signed-in user can create tenants.
   if (appConfig.tenantKinds[tenant.kind].operatorEmails)
     await sendSecurityInboxEmail('tenant-created', { tenantId: tenant.id, userEmail }, createdBy);
 

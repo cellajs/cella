@@ -20,7 +20,7 @@ const findStoredSecret = async (userId: string) => {
   return decryptTotpSecret(totp.secret);
 };
 
-/** Checks a code under the account's attempt budget; `spend` answers whether the code's step was still unused. */
+/** Checks a code under the account's attempt budget; `spend` returns whether the code's step was still unused. */
 const checkTotpCode = async (user: TotpUser, secret: string, code: string, spend: (step: number) => Promise<boolean>) => {
   const attempt = await takeTotpAttempt(user.id);
   const step = matchTOTPStep(decodeBase32(secret), intervalInSeconds, digits, code, gracePeriodInSeconds);

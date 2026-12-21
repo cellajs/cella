@@ -32,15 +32,13 @@ interface PulledYjsDocument {
   seedId: string;
   /** What the caller lacks, as one update: every missing struct and the whole delete set. */
   update: Uint8Array;
-  /** The server's state vector, so the caller can post what the server lacks. */
+  /** Server state vector for computing the caller's missing updates. */
   stateVector: Uint8Array;
 }
 
 /**
- * Answers a client that cannot reach the relay with what its document lacks; a document never opened is seeded first.
- * Appends and stamps nothing: the relay's sweep still sees a document edited over HTTP alone as one no collab session holds.
- * @throws AppError 403 or 404 from `authorizeYjsEditor`, or 404 when the entity was deleted before the seed.
- * @throws AppError 400 for a state vector Yjs cannot decode, or a description that does not convert.
+ * Returns missing document updates for clients unable to reach the relay, seeding uninitialized documents without stamping activity.
+ * @throws AppError 403 or 404 from `authorizeYjsEditor`, 404 if deleted before seed, or 400 on undecodable state vector or description.
  */
 export async function pullYjsDocumentOp(ctx: OrgContext, { entityType, entityId, stateVector }: PullYjsDocumentOpts): Promise<PulledYjsDocument> {
   const doc = await authorizeYjsEditor(ctx, { entityType, entityId });

@@ -24,10 +24,10 @@ import { getEntityTable } from '#/tables';
 
 const tableNameOf = (entityType: EntityType) => getTableName(getEntityTable(entityType));
 
-/** CDC decrements e:c: counters on soft-delete, so the recount must exclude tombstones to agree. */
+// Exclude soft-deleted tombstones to match CDC's e:c: decrements.
 const andExisting = (entityType: EntityType, alias: string) => (hasDeletedAt(getEntityTable(entityType)) ? ` AND ${alias}.deleted_at IS NULL` : '');
 
-/** CDC never counts drafts, so the recount must exclude them from the table to agree. */
+// Exclude unpublished drafts to match CDC counters.
 const andPublished = (entityType: EntityType, alias: string) =>
   hasPublishedAt(getEntityTable(entityType)) ? ` AND ${alias}.published_at IS NOT NULL` : '';
 
@@ -52,7 +52,7 @@ const channelCountersSql = (): string => {
     `SELECT channel_id, '${memberTotalKey}', COUNT(*) FROM memberships GROUP BY channel_id`,
   );
 
-  // Tombstones stay part of the sequence frontier, as in CDC; a maximum is one read of the `(organization_id, seq)` index.
+  // Tombstones stay part of the sequence frontier, matching CDC; MAX reads the `(organization_id, seq)` index directly.
   const maxSeq = (entityType: EntityType, where = '') =>
     `(SELECT MAX(t.seq) FROM ${tableNameOf(entityType)} t WHERE t.organization_id = o.id${where})`;
   const maxSeqs = appConfig.productEntityTypes.map((entityType) => maxSeq(entityType));
@@ -67,7 +67,7 @@ const channelCountersSql = (): string => {
   for (const entityType of [...channelTypesBelow, ...appConfig.productEntityTypes]) {
     const columns = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnName(ancestor));
     const groupBy = columns.map((column) => `t.${column}`).join(', ');
-    // The COALESCE mirrors the source of CDC's e:li:h: activity time (publishedAt ?? createdAt).
+    // Mirrors CDC's e:li:h: activity timestamp source (publishedAt ?? createdAt).
     const createdAt = hasPublishedAt(getEntityTable(entityType)) ? 'COALESCE(t.published_at, t.created_at)' : 't.created_at';
     const times = hierarchy.isProduct(entityType) ? `, MAX(${createdAt}) AS created_at, MAX(t.updated_at) AS updated_at` : '';
     const grouped = `${tableNameOf(entityType)}_grouped`;
@@ -75,12 +75,12 @@ const channelCountersSql = (): string => {
       SELECT ${groupBy}, COUNT(*) AS n${times} FROM ${tableNameOf(entityType)} t
       WHERE TRUE${andExisting(entityType, 't')}${andPublished(entityType, 't')} GROUP BY ${groupBy})`);
 
-    // A row counts on every ancestor it has a non-null id for, as in getEntityDeltas.
+    // Count each row on every non-null ancestor ID, matching getEntityDeltas.
     for (const column of columns) {
       entries.push(`SELECT ${column}, '${entityCountPrefix}${entityType}', SUM(n)::bigint FROM ${grouped} GROUP BY ${column}`);
     }
 
-    // The home count and the activity times go to the home channel alone, the deepest ancestor.
+    // Home count and activity timestamps go only to the deepest ancestor (home channel).
     const home = hierarchy.homeIdSql(entityType, 'g');
     if (!home) throw new Error(`No home channel for ${entityType}: it has no ancestor`);
     entries.push(`SELECT ${home}, '${entityCountHomePrefix}${entityType}', SUM(n)::bigint FROM ${grouped} g GROUP BY 1`);
@@ -91,7 +91,7 @@ const channelCountersSql = (): string => {
     );
   }
 
-  // A row CDC has not sequenced holds a seq below 0, which no counter takes.
+  // Unsequenced rows carry a negative seq and are clamped to 0.
   return `${groups.length > 0 ? `WITH ${groups.join(',\n')}` : ''}
     SELECT entry.channel_key::text AS channel_key, jsonb_object_agg(entry.key, GREATEST(entry.value, 0)) AS counts
     FROM (${entries.join('\n      UNION ALL ')}) AS entry(channel_key, key, value)
@@ -100,8 +100,8 @@ const channelCountersSql = (): string => {
 };
 
 /**
- * Counts the channel counters from the tables without writing; run it in REPEATABLE READ beside reads of the same snapshot.
- * @returns Counter keys and values per channel key; a count of zero has no key, apart from the open invitations.
+ * Computes channel counters from source tables without writing; run in REPEATABLE READ for a consistent snapshot.
+ * @returns Counter keys and values keyed by channel ID; zero counts are omitted except open invitations.
  */
 export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string, Record<string, number>>> => {
   const result = await ctx.var.db.execute<{ channel_key: string; counts: Record<string, number> }>(sql.raw(channelCountersSql()));
@@ -109,13 +109,13 @@ export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string
 };
 
 /**
- * Replaces the channel counters by a recount from the tables; the sequence counter and the frontiers never go down.
- * Run it in one transaction: no reader outside it sees the counts at zero.
- * @returns How many channels have a counter row afterwards.
+ * Recomputes all channel counters from source tables without lowering `sequence` or frontiers.
+ * Run inside a single transaction so external readers never see zeroed counts.
+ * @returns Total channel counter rows present after the recount.
  */
 export const recountChannelCounters = async (ctx: DbContext) => {
   const { db } = ctx.var;
-  // Zero every plain count first: the recount writes only the counts the tables give a row for.
+  // Zero plain counts first; the recount query emits only channels with matching rows.
   await db.execute(
     sql.raw(`
     UPDATE channel_counters SET counts = counts || (
@@ -142,8 +142,8 @@ export const recountChannelCounters = async (ctx: DbContext) => {
 };
 
 /**
- * Recounts each product's view count from `seen_by`: its unique users within `appConfig.retention.activityDays`.
- * @returns How many products have a view count afterwards.
+ * Recomputes per-product view counts from `seen_by` within `appConfig.retention.activityDays`.
+ * @returns Total product counter rows present after the recount.
  */
 export const recountViewCounts = async (ctx: DbContext) => {
   const { db } = ctx.var;

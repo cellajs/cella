@@ -14,7 +14,7 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     xAnonymous: true,
     summary: 'Get step-up state',
     description:
-      'Whether this session stands stepped up for a kind of action, and what the user can offer to step up: a passkey or TOTP they hold, an emailed code, or setting up a second factor.',
+      'Returns whether the current session is stepped up for the requested action and which verification methods are available: an enrolled passkey or TOTP, an emailed code, or second-factor enrollment.',
     request: { query: stepUpQuerySchema },
     responses: { 200: json('Step-up state', stepUpStateSchema) },
   }),
@@ -24,9 +24,9 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     xEnabledBy: { authMethod: 'passkey' },
     xGuard: [userGuard],
     xRateLimiter: [passkeyChallengeLimiter],
-    summary: 'Get a step-up passkey challenge',
+    summary: 'Generate step-up passkey challenge',
     description:
-      "Issues a passkey challenge for a step-up of this session, tied to the current user, with the user's passkeys to offer. Only a step-up answers it.",
+      "Issues a WebAuthn passkey challenge scoped to stepping up the current user's session, listing the user's registered passkeys. Accepted only by the step-up endpoint.",
     responses: { 200: json('Challenge issued', passkeyChallengeSchema) },
   }),
   stepUp: xRoute({
@@ -34,9 +34,9 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     path: '/step-up',
     xGuard: [userGuard],
     xRateLimiter: [stepUpLimiter, tokenLimiter('step-up', { signsIn: false })],
-    summary: 'Step up',
+    summary: 'Step up session',
     description:
-      'Proves the user is present on this session with a passkey assertion (to a step-up passkey challenge), a TOTP code of a factor they hold, or the code a step-up email carried. The proof counts for ten minutes.',
+      'Verifies user presence on the current session using a step-up passkey assertion, an enrolled TOTP code, or an emailed step-up code. The step-up proof remains valid for 10 minutes.',
     request: { body: jsonBody(stepUpBodySchema) },
     responses: { 204: { description: 'Session stepped up' }, ...errors(404) },
   }),
@@ -45,9 +45,9 @@ export const authStepUpRoutes = createXRoutes(['auth', 'cella'], {
     path: '/send-step-up-code',
     xGuard: [userGuard],
     xRateLimiter: [spamLimiter],
-    summary: 'Email a step-up code',
+    summary: 'Email step-up code',
     description:
-      'For a user without a passkey or TOTP, or one replacing a lost factor while MFA is off: emails a code that steps up this session when entered within ten minutes. An account without a proven address is offered no code.',
+      'Emails a step-up verification code valid for 10 minutes to a user without a passkey or TOTP, or a user replacing a lost factor while MFA is disabled. Accounts without a verified email address cannot request a code.',
     responses: { 204: { description: 'Code sent' }, ...errors(409) },
   }),
 });

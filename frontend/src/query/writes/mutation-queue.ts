@@ -6,10 +6,7 @@ import { isUpdateRequired } from '~/lib/api';
 import { queryClient } from '~/query/query-client';
 import { queuedUpdateOf, rowIdsOf } from '~/query/writes/mutation-variables';
 
-/**
- * Every sync write of a browser tab goes in this one queue, in the order the writes were made: a row a write names is stored before it.
- * A `mutationFn` in it never waits for another sync write, which would wait behind it.
- */
+/** Serializes all sync writes in this browser tab in issue order; mutations in this scope must never await another scoped write. */
 export const syncWriteScope: MutationScope = { id: 'sync-writes' };
 
 /** Avoids depending on the generic `Mutation` type. */
@@ -60,16 +57,13 @@ export function removeQueuedUpdates(mutationKey: QueryKey, ids: string[]): void 
   }
 }
 
-/**
- * Invalidates queries under `queryKey` and refetches the active ones once no mutation under `mutationKey` is pending.
- * A list fetch keeps the cached rows of a pending mutation (`keepPendingRows`), and the settling one counts as pending in `onSettled`.
- */
+/** Invalidates `queryKey` and refetches active queries once no mutations under `mutationKey` remain pending. */
 export function invalidateIfLastMutation(mutationKey: QueryKey, queryKey: QueryKey): void {
   const mutationCache = queryClient.getMutationCache();
   void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
   const refetchOnceIdle = () => {
     if (mutationCache.find({ mutationKey, exact: false, status: 'pending' })) return false;
-    // Several mutations may have waited for this moment: a fetch one of them started answers the others.
+    // Avoid cancelling an already-started refetch triggered by another settling mutation.
     void queryClient.refetchQueries({ queryKey, type: 'active', predicate: ({ state }) => state.isInvalidated }, { cancelRefetch: false });
     return true;
   };

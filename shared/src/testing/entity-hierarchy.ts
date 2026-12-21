@@ -79,7 +79,7 @@ export const buildTestEntityHierarchyPlan = ({
     setChannelId(channelType, id);
 
     const parentIdKey = appConfig.entityIdColumnKeys[parentChannelType];
-    // Rows are seeded organization-first, so every ancestor id is known.
+    // Rows are seeded organization-first; every ancestor id is already populated.
     const ancestorColumns: TestChannelColumn[] = [];
     for (let cursor: ChannelEntityType | null = parentChannelType; cursor; ) {
       const ancestorId = channelIdsByType[cursor];

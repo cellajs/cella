@@ -15,7 +15,7 @@ const isLocalBlobUrl = (key: string): boolean => {
   }
 };
 
-/** An offline upload keeps its local blob URL, or nothing, until it syncs: neither names a stored object. */
+/** Offline uploads hold a local blob URL or empty string until synced; neither identifies a stored object. */
 export const isLocalStorageKey = (key: string) => key === '' || isLocalBlobUrl(key);
 
 /** What every reader of an attachment's file takes: a link holds no `original`. */

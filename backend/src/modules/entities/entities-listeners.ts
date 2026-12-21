@@ -18,7 +18,6 @@ for (const entityType of appConfig.productEntityTypes) {
   }
 }
 
-// The close reason tells the client whether to reconnect.
 authEvents.on('session.revoked', async ({ userId, sessionIds, reason }) => {
   const ended = streamSubscriberManager
     .getByTopic(userTopic(userId))
@@ -30,7 +29,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   activityBus.on(`membership.${action}`, async (event) => {
     if (!event.organizationId) return;
 
-    // Refresh subscriber memberships before any signal so every later read decision mirrors current API access.
+    // Refresh subscriber memberships before sending the signal so subsequent read checks match current access.
     const membership = getEventRow(event, 'membership');
     if (!membership?.userId) return;
     updateStreamMemberships(membership.userId, [membership.id], action === 'deleted' ? [] : [toMembershipBase(membership)]);
@@ -40,8 +39,8 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
   });
 }
 
-// Live half of counted signals; a type absent from `signalCounters` went out with another change of its flush.
-// Registered after the membership listeners: a reader's memberships are current when its signal is decided.
+// Live delivery for durable signals; types omitted from `signalCounters` were already emitted in this flush.
+// Registered after membership listeners so subscriber memberships are current before checking access.
 for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   for (const action of activityActions) {
     const signals = countedSignalsOf(table, action);
@@ -62,7 +61,7 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   }
 }
 
-/** The event's channel row and its readers, who alone may learn of it; null for any other or malformed row. */
+// Returns the channel id and its reader audience, or null for non-channel or malformed events.
 function namedChannel(event: ActivityEvent, table: EntityType | ResourceType): { id: string; readers: Audience } | null {
   if (event.rows !== null || !hierarchy.isChannel(table)) return null;
   const channel = getEventRow(event, table);

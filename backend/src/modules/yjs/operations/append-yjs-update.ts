@@ -25,10 +25,7 @@ export interface AppendYjsUpdateOpts {
   maxHeldBytes?: number;
 }
 
-/**
- * The one way into the log; an update over `yjsMaxUpdateBytes`, undecodable or empty is answered before any query.
- * Runs in a transaction of the document's tenant and sends no notice: each caller tells the relays of the row itself.
- */
+/** Appends one update in the document's tenant transaction; oversized, undecodable, or empty updates return before querying. Callers notify relays. */
 export async function appendYjsUpdate(ctx: DbContext, { doc, update, userId, seedId, maxHeldBytes }: AppendYjsUpdateOpts): Promise<AppendResult> {
   if (update.length > yjsMaxUpdateBytes) return { status: 'too-large' };
   const kind = classifyUpdate(update);
@@ -37,7 +34,7 @@ export async function appendYjsUpdate(ctx: DbContext, { doc, update, userId, see
 
   const fits = (heldBytes: number) => heldBytes + update.length <= yjsMaxDocumentBytes;
   if (maxHeldBytes === undefined || !fits(maxHeldBytes)) {
-    // Only the document the update extends is too large for it: any other answers its seed id below.
+    // Enforce the size cap only when the seed id matches; mismatched seeds return their current seed id below.
     const held = await findYjsDocumentBytes(ctx, { doc });
     if (held?.seedId === seedId && !fits(held.bytes)) return { status: 'too-large' };
   }

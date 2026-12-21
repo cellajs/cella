@@ -30,10 +30,7 @@ interface ProductDeleteConfig<TVars> {
   send: (variables: TVars) => Promise<Pick<BatchRefusals, 'refusedIds'> & Partial<BatchRefusals>>;
 }
 
-/**
- * Offline, cancels an unsent create whose every row is deleted; any other create is sent and the delete follows.
- * @returns The ids of the rows whose create was cancelled.
- */
+// Offline: cancels unsent creates whose rows are all being deleted and returns their ids.
 function cancelUnsentCreates(createMutationKey: readonly unknown[], ids: string[]): string[] {
   if (onlineManager.isOnline()) return [];
 
@@ -84,7 +81,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
         rows.filter(({ id }) => !rejected.has(id)),
       );
       if (!rejected.size) return;
-      // A reason with a text of its own is told; the other refused rows fall under the count.
+      // Show specific toast messages for known rejection reasons, then summarize remaining rejected rows.
       const told = new Set<string>();
       for (const [reason, ids] of Object.entries(answer.refusalReasons)) {
         const key = `error:${reason}.text`;
@@ -97,17 +94,14 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
     },
     onSettled: (answer, error, { organizationId }) => {
       if (!error && !answer?.refusedIds.length) return;
-      // A fetch brings the refused rows back, as the server holds them by now.
+      // Refetch to restore any rejected rows from the server.
       invalidateEmbeddingHosts(entityType, organizationId);
       invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
     },
   };
 }
 
-/**
- * A row whose create never left the device leaves the cache here with that create, and no request goes for it.
- * @returns Null when no row is left to delete on the server.
- */
+/** Builds delete variables after cancelling offline unsent creates locally; returns null if nothing remains to send. */
 export function productDeleteVariables<TRow extends ProductRow>(
   { tenantId, organizationId }: QueryOrgContext,
   rows: TRow[],

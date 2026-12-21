@@ -35,7 +35,7 @@ export interface ChannelListParams {
   memberUserId?: string;
   /** Channels below this organization. */
   organizationId?: string;
-  /** Archived channels too; a list leaves them out by default. */
+  /** Include archived channels; excluded by default. */
   includeArchived?: true;
 }
 

@@ -17,7 +17,7 @@ export const openMenu = async (page: Page) => {
   await page.locator('#nav-sheet').waitFor();
 
   // The preference lives in the per-user IndexedDB store: the run sets it through the sheet's own switch.
-  // By role: `#keepNavOpen` is Base UI's hidden 1x1 checkbox off-screen, which Playwright refuses to click.
+  // By role: `#keepNavOpen` is Base UI's hidden 1x1 off-screen checkbox, which Playwright cannot click.
   const preferences = page.getByRole('button', { name: 'Preferences', exact: true });
   await preferences.click();
   const keepOpen = page.getByRole('switch', { name: 'Keep menu open' });
@@ -27,7 +27,7 @@ export const openMenu = async (page: Page) => {
   await foldHidden(page);
 };
 
-/** Hides dev-only UI by stylesheet: the health dot renders only once the sheet's health check answers. */
+/** Hides dev-only UI via CSS: the health dot renders only after the sheet's health check responds. */
 export const hideDevUi = (page: Page) =>
   page.addStyleTag({ content: 'button[aria-label="toggle debug toolbar"], #nav-sheet .animate-status-pulse { visibility: hidden; }' });
 
@@ -53,7 +53,7 @@ const marketing = 'frontend/public/static/marketing/screenshots';
 
 /** Marketing screenshots for `pnpm cella shoot`; `cella/screenshots.app.ts` adds, removes or overrides them. */
 export default defineScreenshotsBase({
-  // `marketing-config.tsx` and the README name the files by extension: change them together.
+  // `marketing-config.tsx` and the README reference these files by extension; update them together.
   format: 'webp',
 
   // Ratios match the frames in `device-mockup-frame.tsx`; a shot at another ratio is letterboxed inside its mockup.

@@ -4,24 +4,23 @@ import { onlineManager } from '@tanstack/react-query';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 
-/** Shallow (204): whether the network reaches the API, not whether its database is up. */
+// Shallow 204 health endpoint verifying network reachability to the API.
 const healthUrl = `${appConfig.apiUrl}/health`;
 const probeTimeoutMs = 5000;
 
-/** A mobile PWA's radio sleeps in the background: the first fetches after resume fail at once until it reconnects. */
+// Short probe retries absorb waking mobile PWA radios after background resume.
 const probeRetries = 2;
 const probeRetryDelayMs = 750;
 
-/** Waits between re-checks, the last one repeating: an outage met on resume mostly ends within seconds. */
+// Escalating backoff between offline rechecks (repeats final interval).
 const recheckDelaysMs = [1000, 2000, 5000];
 
 let probing = false;
-/** When a response last showed that the network reaches the API. */
 let reachableAt = 0;
 let recheckTimer: ReturnType<typeof setTimeout> | null = null;
 let recheckCount = 0;
 
-/** Reports nothing to the `onlineManager`. */
+/** Probes `/health` without updating `onlineManager`. */
 export async function isReachable(timeoutMs = probeTimeoutMs): Promise<boolean> {
   try {
     const response = await fetch(healthUrl, {
@@ -54,7 +53,7 @@ export async function reportNetworkFailure(): Promise<void> {
   }
 }
 
-/** While the browser reports no network, an answer may predate its `offline` event and proves nothing. */
+/** Marks the app online; ignored when `navigator.onLine` is false so late responses do not override an offline event. */
 export function reportReachable(): void {
   if (!navigator.onLine) return;
   reachableAt = Date.now();
@@ -66,7 +65,7 @@ function clearRecheck() {
   recheckTimer = null;
 }
 
-/** No re-check while the browser reports no network: its `online` event ends that outage. */
+// Skip polling while the browser reports offline; its `online` event ends the outage.
 function scheduleRecheck() {
   clearRecheck();
   if (onlineManager.isOnline() || document.hidden || !navigator.onLine) return;

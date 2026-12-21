@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 
-/** The constraint that refuses a membership write leaving an organization without an admin. */
+/** Constraint rejecting membership writes that leave an organization without an admin. */
 export const keepOrganizationAdminConstraint = 'memberships_keep_org_admin';
 
 /** The trigger that versions a user's bindings for the membership cache. */
@@ -15,11 +15,10 @@ export const membershipRuleTriggers = [
 ];
 
 /**
- * Every organization keeps at least one admin until it or its tenant is deleted, checked at commit: a role swap inside
- * one transaction passes. A lock per organization makes the second of two concurrent last-admin removals see the
- * first's commit and fail.
- * @returns The idempotent SQL, and the admin role it keeps: the organization's most privileged role.
- * @throws When the organization declares no roles, so generating the migration fails.
+ * Ensures every active organization keeps at least one admin, checked at commit (allowing in-transaction role swaps).
+ * Per-organization advisory locks serialize concurrent last-admin removals.
+ * @returns Idempotent SQL and the organization's most privileged role.
+ * @throws When the organization declares no roles (failing migration generation).
  */
 export const keepOrganizationAdminSQL = (): { adminRole: string; sql: string } => {
   const adminRole = hierarchy.getMostPrivilegedRole('organization');
