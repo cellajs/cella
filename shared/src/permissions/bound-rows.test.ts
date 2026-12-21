@@ -14,7 +14,7 @@ const rules: PermissionRules = {
 const reads = (access: Access, row: RowToCheck, host: RowToCheck | null = null) => getDecision(rules, access, row, host).can.read;
 const channelIds = { organization: 'org1' };
 
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 type OrganizationRole = 'admin' | typeof memberRole;
 
 const member = (userId: string, role: OrganizationRole): Binding & { organizationId: string; userId: string } => ({

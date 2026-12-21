@@ -8,7 +8,7 @@ import { getDecision } from './check.ts';
 import type { PermissionRules, RowToCheck } from './types.ts';
 
 /** The default organization role: apps with other role names run this file unchanged. */
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 const adminRole = hierarchy.getMostPrivilegedRole('organization');
 const plainRoles = hierarchy.getRoles('organization').slice(1);
 

@@ -22,7 +22,7 @@ const previewStatics: ChannelEmailStatic = {
   senderName: 'John Doe',
   senderEmail: 'john.doe@acme.example',
   entityName: 'Acme',
-  role: hierarchy.getDefaultRole('organization'),
+  role: hierarchy.getLeastPrivilegedRole('organization'),
 };
 const previewRecipient = { inviteLink: 'https://example.com/invite' };
 

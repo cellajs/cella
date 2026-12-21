@@ -12,7 +12,7 @@ import { mockActorRef } from '#/schemas/entity-base-mocks';
 export const mockServiceAccountResponse = (
   key = 'serviceAccount:default',
 ): WithActorRefs<ServiceAccountWithLastSeen> & { role: OrganizationRole } => {
-  const role = hierarchy.getDefaultRole('organization');
+  const role = hierarchy.getLeastPrivilegedRole('organization');
   const account = withFakerSeed<Omit<ServiceAccountWithLastSeen, 'createdBy' | 'updatedBy'>>(key, () => {
     const organizationId = mockUuid();
     const createdAt = mockPastIsoDate();

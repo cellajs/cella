@@ -26,7 +26,7 @@ vi.mock('shared', async (importOriginal) => ({
 }));
 
 const adminRole = hierarchy.getMostPrivilegedRole('organization');
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 const roles: Record<string, string> = { admin1: adminRole, admin2: adminRole, member: memberRole, author: memberRole };
 const bindingsOf = (userId: string) => [{ channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: roles[userId] }];
 

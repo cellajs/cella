@@ -29,7 +29,7 @@ import { Button } from '~/modules/ui/button';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { formResolver } from '~/utils/form-resolver';
 
-const defaultKeyRole = hierarchy.getDefaultRole('organization');
+const defaultKeyRole = hierarchy.getLeastPrivilegedRole('organization');
 
 const formSchema = zCreateServiceAccountBody.pick({ name: true, role: true });
 

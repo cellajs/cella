@@ -7,7 +7,7 @@ import { expect, spyOn, userEvent, waitFor } from 'storybook/test';
 import { SelectRoleRadio } from '~/modules/common/form-fields/select-role-radio';
 
 /** The organization's default role, `member` in the template; an app may give it another name. */
-const memberRole = hierarchy.getDefaultRole('organization');
+const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 const options = hierarchy.getRoles('organization');
 
 const meta = { title: 'common/SelectRoleRadio', component: SelectRoleRadio, tags: ['autodocs'], parameters: { layout: 'centered' } } satisfies Meta<

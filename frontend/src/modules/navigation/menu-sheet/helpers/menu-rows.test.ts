@@ -24,7 +24,7 @@ const row = (id: string, displayOrder: number, hidden: boolean, archived: boolea
     channelId: id,
     organizationId: id,
     userId: 'user-1',
-    role: hierarchy.getDefaultRole('organization'),
+    role: hierarchy.getLeastPrivilegedRole('organization'),
     hidden,
     muted: false,
     displayOrder,

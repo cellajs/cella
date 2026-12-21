@@ -174,8 +174,6 @@ You declare a channel's roles from most to least privileged, the elevated ones f
 - **Federations:** an LTI provisioning and an institution sign-in give the organization's least role. The backend does not start with `lti` or `sso` on while that role administers anything: is elevated, or holds an `update` or `delete` cell on its channel or one below.
 - **Service accounts:** the same rules hold for creating one, issuing or rolling its keys and re-enabling it.
 
-You may name a `defaultRole` for a channel: the role the invite and API key forms preselect. Without it they preselect the least role. The server never reads it: a membership nobody picks a role for, such as an institution sign-in's, takes the least role, and the least role stays the one anyone may give.
-
 ## The permission returned
 
 The **`checkAccess*` family** is what every tier calls:

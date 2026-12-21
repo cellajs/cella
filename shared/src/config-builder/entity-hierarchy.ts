@@ -35,7 +35,6 @@ interface ChannelEntry<R extends string = string> {
   roles: readonly R[];
   elevated?: readonly string[];
   drafts?: ChannelDrafts;
-  defaultRole?: string;
 }
 interface ChannelDrafts<R extends string = string> {
   prepareRoles: readonly R[];
@@ -96,8 +95,6 @@ class EntityHierarchyBuilder<
     elevated?: readonly TChannelRoles[number][];
     /** Lets an organization start as a draft; see {@link channel}. */
     drafts?: ChannelDrafts<TChannelRoles[number]>;
-    /** The role the invite and API key forms preselect; see {@link channel}. */
-    defaultRole?: TChannelRoles[number];
   }): EntityHierarchyBuilder<
     TRoles,
     TChannels | 'organization',
@@ -110,7 +107,6 @@ class EntityHierarchyBuilder<
     this.validateRoles('organization', options.roles);
     this.validateElevated('organization', options.roles, options.elevated);
     this.validateDrafts('organization', options.roles, options.drafts);
-    this.validateDefaultRole('organization', options.roles, options.defaultRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | 'organization',
@@ -126,7 +122,6 @@ class EntityHierarchyBuilder<
         roles: options.roles,
         elevated: options.elevated,
         drafts: options.drafts,
-        defaultRole: options.defaultRole,
       }),
     );
   }
@@ -141,8 +136,6 @@ class EntityHierarchyBuilder<
       elevated?: readonly TChannelRoles[number][];
       /** Lets the channel start as a draft; invitations for `prepareRoles` go out at once, the rest when published. */
       drafts?: ChannelDrafts<TChannelRoles[number]>;
-      /** The role a form preselects, by default the least privileged one; the server never reads it. */
-      defaultRole?: TChannelRoles[number];
     },
   ): EntityHierarchyBuilder<
     TRoles,
@@ -160,7 +153,6 @@ class EntityHierarchyBuilder<
     this.validateRoles(name, options.roles);
     this.validateElevated(name, options.roles, options.elevated);
     this.validateDrafts(name, options.roles, options.drafts);
-    this.validateDefaultRole(name, options.roles, options.defaultRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | TName,
@@ -176,14 +168,8 @@ class EntityHierarchyBuilder<
         roles: options.roles,
         elevated: options.elevated,
         drafts: options.drafts,
-        defaultRole: options.defaultRole,
       }),
     );
-  }
-
-  private validateDefaultRole(name: string, roles: readonly string[], defaultRole?: string): void {
-    if (defaultRole === undefined || roles.includes(defaultRole)) return;
-    throw new Error(`EntityHierarchy: channel "${name}" names unknown default role "${defaultRole}". Own roles: ${roles.join(', ')}`);
   }
 
   /** At least one prepare role, each one of the channel's own: a draft nobody can be invited to prepare stays empty. */
@@ -394,7 +380,8 @@ export class EntityHierarchy<
   };
 
   /**
-   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign.
+   * Roles are declared most to least privileged: the last declared role is the one every inviter may assign, and the
+   * one a form preselects.
    * @throws Error for a type that is not a channel.
    */
   readonly getLeastPrivilegedRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
@@ -402,16 +389,6 @@ export class EntityHierarchy<
     const role = roles[roles.length - 1];
     if (!role) throw new Error(`Entity type '${channelType}' is not a channel or declares no roles`);
     return role;
-  };
-
-  /**
-   * The role a form preselects: the channel's `defaultRole`, else its least privileged role; only forms read it.
-   * @throws Error for a type that is not a channel.
-   */
-  readonly getDefaultRole = <T extends string>(channelType: T): DeclaredChannelRole<TRoleMap, TRoles, T> => {
-    const entry = this.entities.get(channelType);
-    const declared = entry?.kind === 'channel' ? entry.defaultRole : undefined;
-    return declared === undefined ? this.getLeastPrivilegedRole(channelType) : (declared as DeclaredChannelRole<TRoleMap, TRoles, T>);
   };
 
   /** The first declared role of a channel; see {@link getLeastPrivilegedRole} for the ordering rule. */

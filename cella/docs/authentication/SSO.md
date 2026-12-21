@@ -32,7 +32,7 @@ With `jitProvisioning` the account becomes a member of the tenant's organization
 
 ## The membership role
 
-The membership an institution sign-in creates takes the organization's least privileged role ([Federations](../PERMISSIONS.md#the-policy-consulted)); the organization's `defaultRole` only preselects a form. It is created once: later sign-ins never change a role.
+The membership an institution sign-in creates takes the organization's least privileged role ([Federations](../PERMISSIONS.md#the-policy-consulted)). It is created once: later sign-ins never change a role.
 
 ## An existing account
 
