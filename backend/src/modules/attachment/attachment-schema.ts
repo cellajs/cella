@@ -4,7 +4,7 @@ import { z } from '@hono/zod-openapi';
 import { linkCardTypes } from 'shared/documents/blocknote-schema-configs';
 import { parseMediaRef } from 'shared/documents/media-ref';
 import { isLinkCardUrl, linkCardTextMax } from 'shared/documents/validate-block-media-urls';
-import { linkContentType } from 'shared/file-kind';
+import { attachmentKinds, linkContentType } from 'shared/file-kind';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
 import { createInsertSchema, createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
@@ -17,6 +17,7 @@ import { linkCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-
 import { homeFieldsSchema, refineHomeIds } from '#/permissions/product-home';
 import {
   batchResponseSchema,
+  csvQuerySchema,
   maxLength,
   orderByQuerySchema,
   productEntityTypeSchema,
@@ -194,6 +195,9 @@ export const attachmentListQuerySchema = productListQuerySchema({
   /** Narrows the list to the rows homed at or below one channel; omitted or the organization itself reads org-wide. */
   channelId: validUuidSchema.optional(),
   shared: sharedQuerySchema,
+  kinds: csvQuerySchema(z.enum(attachmentKinds), attachmentKinds.length).describe(
+    'Kinds to list, comma-separated: `link`, or a kind of file such as `image`, `video`, `audio`, `pdf` or `text`. Several kinds widen each other, and absent lists every kind.',
+  ),
 });
 
 /** Selectable stored-file variants: the cloud variants of the frontend `BlobVariant`. */

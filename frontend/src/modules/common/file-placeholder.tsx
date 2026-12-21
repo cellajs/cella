@@ -16,7 +16,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { cn } from '~/utils/cn';
 
-interface FileKind {
+export interface FileKind {
   icon: IconComponent;
   label: TKey;
 }

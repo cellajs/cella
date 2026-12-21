@@ -4,9 +4,11 @@ import { EyeIcon, LinkIcon, ShareIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig, isSeenTracked, seenWindowMs } from 'shared';
+import { attachmentKindOf } from 'shared/file-kind';
 import { numberedProductTypes } from 'shared/numbered-products';
 import { formatBytes } from 'shared/utils/format-bytes';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
+import { attachmentKindView } from '~/modules/attachment/helpers/attachment-kind';
 import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
 import { DescriptionCell, DownloadCell, openDescriptionSheet, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
@@ -163,8 +165,17 @@ export const useColumns = () => {
       renderCell: ({ row, tabIndex }) => <DownloadCell row={row} tabIndex={tabIndex} />,
     },
     {
+      key: 'contentType',
+      name: t('c:type'),
+      minBreakpoint: 'md',
+      sortable: true,
+      width: 112,
+      renderCell: ({ row }) => t(attachmentKindView(attachmentKindOf(row.contentType, row.filename)).label),
+    },
+    {
       key: 'filename',
       name: t('c:filename'),
+      hidden: true,
       minBreakpoint: 'md',
       resizable: true,
       minWidth: 140,

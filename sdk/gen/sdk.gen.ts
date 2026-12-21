@@ -689,6 +689,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {string=} options.query.channelId - `string` (optional)
  * @param {enum=} options.query.shared - `enum` (optional)
+ * @param {string=} options.query.kinds - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
 export const listAttachments = <ThrowOnError extends boolean = true>(

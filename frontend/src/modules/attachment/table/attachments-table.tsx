@@ -42,18 +42,18 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const organizationId = channelOrganizationId(channel);
   const updateAttachment = useAttachmentUpdateMutation(channel.tenantId, organizationId);
 
-  const { q, orderBy } = search;
+  const { q, orderBy, kinds } = search;
 
   const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The unfiltered list uses the canonical query, which the background fill prefetches.
-  const unfiltered = !q && orderBy === attachmentsSearchDefaults.orderBy;
+  const unfiltered = !q && kinds.length === 0 && orderBy === attachmentsSearchDefaults.orderBy;
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
-  const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy });
+  const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy, kinds });
   // No placeholder: after the unfiltered list it would be an earlier search's answer. The table keeps the rows it showed.
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
 
@@ -61,7 +61,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { isLoading, isFetching, error } = canonical;
   const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = unfiltered ? canonical.data : filtered.rows;
-  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '' } });
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kinds: [] } });
   const selection = useRowSelection(rows);
 
   const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
@@ -73,7 +73,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   return (
     <>
       <AttachmentsTableBar
-        searchVars={{ q, orderBy }}
+        searchVars={{ q, orderBy, kinds }}
         queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
         {...{ channel, selection, filters, setSearch, columnState }}
       />
