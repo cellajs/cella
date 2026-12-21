@@ -33,8 +33,6 @@ interface ChannelEntry<R extends string = string> {
   kind: 'channel';
   parent: string | null;
   roles: readonly R[];
-  /** Only the organization's entry names one. */
-  broughtAlongRole?: string;
   elevated?: readonly string[];
   drafts?: ChannelDrafts;
   defaultRole?: string;
@@ -100,8 +98,6 @@ class EntityHierarchyBuilder<
     drafts?: ChannelDrafts<TChannelRoles[number]>;
     /** The role the invite and API key forms preselect; see {@link channel}. */
     defaultRole?: TChannelRoles[number];
-    /** The role of the organization membership that a membership in a channel below brings along: the last of `roles`. */
-    broughtAlongRole?: TChannelRoles[number];
   }): EntityHierarchyBuilder<
     TRoles,
     TChannels | 'organization',
@@ -115,7 +111,6 @@ class EntityHierarchyBuilder<
     this.validateElevated('organization', options.roles, options.elevated);
     this.validateDrafts('organization', options.roles, options.drafts);
     this.validateDefaultRole('organization', options.roles, options.defaultRole);
-    this.validateBroughtAlongRole(options.roles, options.broughtAlongRole);
     return new EntityHierarchyBuilder<
       TRoles,
       TChannels | 'organization',
@@ -132,7 +127,6 @@ class EntityHierarchyBuilder<
         elevated: options.elevated,
         drafts: options.drafts,
         defaultRole: options.defaultRole,
-        broughtAlongRole: options.broughtAlongRole,
       }),
     );
   }
@@ -163,7 +157,6 @@ class EntityHierarchyBuilder<
     }
     this.validateName(name);
     this.validateParent(name, options.parent, 'channel');
-    this.validateBringsAlong(name);
     this.validateRoles(name, options.roles);
     this.validateElevated(name, options.roles, options.elevated);
     this.validateDrafts(name, options.roles, options.drafts);
@@ -211,25 +204,6 @@ class EntityHierarchyBuilder<
         throw new Error(`EntityHierarchy: channel "${name}" elevates unknown role "${role}". Own roles: ${roles.join(', ')}`);
       }
     }
-  }
-
-  /** Every inviter may assign a channel's last role, whatever their own: an invitation below brings along no other. */
-  private validateBroughtAlongRole(roles: readonly string[], broughtAlongRole?: string): void {
-    const last = roles[roles.length - 1];
-    if (broughtAlongRole === undefined || broughtAlongRole === last) return;
-    throw new Error(
-      `EntityHierarchy: the organization brings along "${broughtAlongRole}", which is not its last role "${last}". ` +
-        'Declare the brought-along role last: every inviter of a channel below hands it out.',
-    );
-  }
-
-  private validateBringsAlong(name: string): void {
-    const organization = this.entities.get('organization');
-    if (organization?.kind === 'channel' && organization.broughtAlongRole !== undefined) return;
-    throw new Error(
-      `EntityHierarchy: channel "${name}" is below an organization that names no broughtAlongRole. ` +
-        `Add it to organization(): a membership in "${name}" brings along an organization membership at that role.`,
-    );
   }
 
   /**
@@ -370,8 +344,6 @@ export class EntityHierarchy<
   readonly idColumnKeys: { readonly [K in 'user' | TChannels | TProducts]: `${K}Id` };
   /** `${channelType}:${role}` of each elevated role; empty means every product grant is home-scoped. */
   readonly elevatedRoles: ReadonlySet<string>;
-  /** The organization role a membership in a channel below brings along; undefined only with no channel below. */
-  readonly broughtAlongRole: DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined;
 
   constructor(roles: TRoles, entities: Map<string, EntityEntry>) {
     this.roles = roles;
@@ -393,11 +365,6 @@ export class EntityHierarchy<
       }
     }
     this.elevatedRoles = Object.freeze(elevatedRoles);
-    const organization = entities.get('organization');
-    this.broughtAlongRole =
-      organization?.kind === 'channel'
-        ? (organization.broughtAlongRole as DeclaredChannelRole<TRoleMap, TRoles, 'organization'> | undefined)
-        : undefined;
 
     this.channelTypes = Object.freeze(channels);
     this.productTypes = Object.freeze(products);

@@ -5,7 +5,6 @@ import type { DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 import { channelTypesBelowOrganization } from '#/db/retention-batches';
 import { writeTransaction } from '#/db/write-transaction';
-import { endBroughtAlongMembershipsOfChannels } from '#/modules/memberships/memberships-queries';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -15,8 +14,7 @@ const batchSize = 10;
 
 /**
  * Removes the archived channels below the organization past their `expiresAt` in an active tenant, a parent before its
- * children, with all they hold, and ends the organization memberships they brought along, as the `<type>.deleted`
- * handler of the memberships module does after a request's delete. No `<type>.deleted` handler runs: a job has no actor.
+ * children, with all they hold. No `<type>.deleted` handler runs: a job has no actor.
  */
 export async function removeExpiredChannels(ctx: DbContext): Promise<void> {
   for (const channelType of channelTypesBelowOrganization) {
@@ -36,8 +34,7 @@ export async function removeExpiredChannels(ctx: DbContext): Promise<void> {
         const deleted = await db
           .delete(table)
           .where(and(inArray(table.id, due), expired))
-          .returning();
-        await endBroughtAlongMembershipsOfChannels(txCtx, { channels: deleted });
+          .returning({ id: table.id });
         return deleted.length;
       });
       removed += batch;

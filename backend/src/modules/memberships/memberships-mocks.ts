@@ -52,10 +52,10 @@ interface MockMembershipBaseOptions {
   role?: EntityRole;
 }
 
-/** For an organization, skips the role a channel below brings along, unless no other role is left. */
+/** For an organization with a channel below, skips its least role, which a membership below gives, unless no other role is left. */
 const randomRole = (channelType: ChannelEntityType) => {
   const roles = hierarchy.getRoles(channelType);
-  const drawn = channelType === 'organization' ? roles.filter((role) => role !== hierarchy.broughtAlongRole) : roles;
+  const drawn = channelType === 'organization' && hierarchy.channelTypes.length > 1 ? roles.slice(0, -1) : roles;
   return faker.helpers.arrayElement(drawn.length ? drawn : roles);
 };
 
@@ -73,7 +73,6 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
     displayOrder: faker.number.int({ min: 1, max: 100 }),
     muted: false,
     hidden: false,
-    broughtAlong: false,
   } as MembershipRowBase;
 };
 

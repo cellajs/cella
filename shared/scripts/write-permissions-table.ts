@@ -56,7 +56,6 @@ function renderPermissionsTable(): string {
           .map((role) => [channelType, role]),
       ),
     ),
-    ...table('Brought-along role', ['Organization role'], hierarchy.broughtAlongRole ? [[hierarchy.broughtAlongRole]] : []),
     ...table(
       'Shares',
       ['Entity'],

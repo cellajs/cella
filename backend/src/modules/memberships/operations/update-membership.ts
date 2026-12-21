@@ -41,9 +41,8 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
       ? getHideMoveOrder(ctx.var.memberships, updatedType, hidden)
       : displayOrder;
 
-  // A manager's role change makes the membership a direct one, which outlasts what brought it along.
   const values = {
-    ...(role !== undefined && { role, broughtAlong: false }),
+    ...(role !== undefined && { role }),
     ...(orderToUpdate !== undefined && { displayOrder: orderToUpdate }),
     ...(muted !== undefined && { muted }),
     ...(hidden !== undefined && { hidden }),

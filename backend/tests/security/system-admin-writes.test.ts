@@ -166,7 +166,7 @@ describe('System admin joins', async () => {
 
     const held = await createTestOrganization();
     await insertOrgMembership(admin.id, held, { role: memberRole, displayOrder: 1 });
-    expect((await join(held.id, cookie)).data).toMatchObject({ role: adminRole, broughtAlong: false });
+    expect((await join(held.id, cookie)).data).toMatchObject({ role: adminRole });
     expect(await orgMembershipOf(admin.id, held.id)).toMatchObject({ role: adminRole, updatedBy: admin.id });
 
     await expectRefusal(await join(generateId(), cookie), 404, 'not_found');

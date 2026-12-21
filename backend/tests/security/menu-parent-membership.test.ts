@@ -156,21 +156,4 @@ describe('a nested channel takes only members of its menu parent', () => {
     await deleteMyMembership({ var: { db } }, { userId: leaver.userId, channelType: 'fixtureLevel' as ChannelEntityType, channelId: fixtureLevelId });
     expect(await heldBelowOrganization(leaver.userId)).toEqual([]);
   });
-
-  it('ends an organization membership the fixture level brought along with it, in the same write', async () => {
-    const broughtAlong = async (name: string) => {
-      const { id: userId } = await orgMember(name);
-      const seat = and(eq(membershipsTable.userId, userId), eq(membershipsTable.channelType, 'organization'));
-      const [{ id: seatId }] = await db.update(membershipsTable).set({ broughtAlong: true }).where(seat).returning({ id: membershipsTable.id });
-      return { userId, seatId, fixtureLevel: await joinFixtureLevel(userId) };
-    };
-
-    const removed = await broughtAlong('brought-removed');
-    const ended = await deleteMembershipsByIds({ var: { db, organizationId: org.id } }, { rows: [{ id: removed.fixtureLevel }] });
-    expect(ended.map(({ id }) => id).sort()).toEqual([removed.fixtureLevel, removed.seatId].sort());
-
-    const leaver = await broughtAlong('brought-leaver');
-    await deleteMyMembership({ var: { db } }, { userId: leaver.userId, channelType: 'fixtureLevel' as ChannelEntityType, channelId: fixtureLevelId });
-    expect(await findMembershipsByUserIds({ var: { db } }, { userIds: [removed.userId, leaver.userId] })).toEqual([]);
-  });
 });

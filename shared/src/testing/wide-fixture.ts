@@ -24,7 +24,7 @@ export interface WideElevated {
 export const makeWideHierarchy = (elevated: WideElevated = {}) =>
   createEntityHierarchy(wideRoles)
     .user()
-    .organization({ roles: ['admin', 'member'], elevated: elevated.organization, broughtAlongRole: 'member' })
+    .organization({ roles: ['admin', 'member'], elevated: elevated.organization })
     .channel('workspace', { parent: 'organization', roles: wideRoles.all, elevated: elevated.workspace })
     .channel('project', { parent: 'organization', roles: wideRoles.all, elevated: elevated.project })
     .product('task', { parent: 'project' })

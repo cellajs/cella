@@ -12,7 +12,7 @@ vi.mock('shared', async (importOriginal) => {
   const hierarchy = actual
     .createEntityHierarchy(roles)
     .user()
-    .organization({ roles: roles.all, broughtAlongRole: 'member' })
+    .organization({ roles: roles.all })
     .channel('project', { parent: 'organization', roles: roles.all })
     .product('task', { parent: 'project' })
     .product('comment', { parent: 'organization' })

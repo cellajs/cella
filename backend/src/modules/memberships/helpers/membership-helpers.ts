@@ -12,16 +12,6 @@ import {
 } from 'shared';
 import type { EntityModel } from '#/tables';
 
-/**
- * The organization role a membership in a channel below the organization brings along.
- * @throws Error when the organization names none, which the hierarchy builder refuses for an app with such a channel.
- */
-export const broughtAlongOrganizationRole = (): OrganizationRole => {
-  const role = hierarchy.broughtAlongRole;
-  if (role === undefined) throw new Error('broughtAlongOrganizationRole: the organization names no broughtAlongRole in the hierarchy config');
-  return role;
-};
-
 /** The menu parent a channel row names, by `menuParentType` and its id column on the row; null for a row that names none. */
 export const menuParentOf = (channel: { entityType: string } & Record<string, unknown>) => {
   const channelType = menuParentType(channel.entityType);
@@ -29,13 +19,13 @@ export const menuParentOf = (channel: { entityType: string } & Record<string, un
   return channelType && typeof channelId === 'string' ? { channelType, channelId } : null;
 };
 
-/** The organization membership that a membership in the channel brings along; null for the organization's own. */
-export const organizationMembershipBroughtAlong = (channel: {
+/** The organization membership a first membership in the channel also gives, at the least role; null for the organization's own. */
+export const organizationMembershipFor = (channel: {
   entityType: string;
   organizationId?: unknown;
 }): { channelId: string; role: OrganizationRole } | null => {
   if (channel.entityType === 'organization' || typeof channel.organizationId !== 'string') return null;
-  return { channelId: channel.organizationId, role: broughtAlongOrganizationRole() };
+  return { channelId: channel.organizationId, role: hierarchy.getLeastPrivilegedRole('organization') };
 };
 
 /** The channel a membership is being inserted for. */

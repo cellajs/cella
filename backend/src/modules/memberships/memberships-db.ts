@@ -37,8 +37,6 @@ export const membershipsTable = snakeCase.table(
     role: varchar({ enum: roles.all }).notNull(),
     hidden: boolean().default(false).notNull(),
     muted: boolean().default(false).notNull(),
-    /** The row ends with the last membership that brings it along; a role change or accepted invite clears the flag. */
-    broughtAlong: boolean().default(false).notNull(),
     displayOrder: doublePrecision().notNull(),
     organizationId: uuid().notNull(),
     ...membershipChannelColumns(),

@@ -773,7 +773,6 @@ export type MembershipBase = {
   role: 'admin' | 'member';
   hidden: boolean;
   muted: boolean;
-  broughtAlong: boolean;
   displayOrder: number;
   organizationId: string;
 };
@@ -802,7 +801,6 @@ export type Membership = {
   channelId: string;
   userId: string;
   role: 'admin' | 'member';
-  broughtAlong: boolean;
   organizationId: string;
   createdAt: string;
   createdBy: ActorRef | null;
@@ -7547,7 +7545,6 @@ export type InviteMembersResponses = {
       channelId: string;
       userId: string;
       role: 'admin' | 'member';
-      broughtAlong: boolean;
       organizationId: string;
       hidden?: boolean;
       muted?: boolean;
@@ -7863,7 +7860,6 @@ export type ListMembersResponses = {
           channelId: string;
           userId: string;
           role: 'admin' | 'member';
-          broughtAlong: boolean;
           organizationId: string;
           hidden?: boolean;
           muted?: boolean;

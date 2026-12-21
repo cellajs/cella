@@ -38,7 +38,7 @@ const projectsRoles = createRoleRegistry(['admin', 'member', 'guest'] as const);
 export const projectsMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(projectsRoles)
     .user()
-    .organization({ roles: ['admin', 'member'], elevated: ['admin'], broughtAlongRole: 'member' })
+    .organization({ roles: ['admin', 'member'], elevated: ['admin'] })
     .channel('workspace', { parent: 'organization', roles: projectsRoles.all })
     .channel('project', { parent: 'organization', roles: projectsRoles.all })
     .product('task', { parent: 'project' })
@@ -104,7 +104,7 @@ const coursesRoles = createRoleRegistry(['admin', 'staff', 'student', 'guest', '
 export const coursesMatrixFixture: MatrixFixture = (() => {
   const hierarchy = createEntityHierarchy(coursesRoles)
     .user()
-    .organization({ roles: ['admin', 'staff', 'guest'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] }, broughtAlongRole: 'guest' })
+    .organization({ roles: ['admin', 'staff', 'guest'], elevated: ['admin'], drafts: { prepareRoles: ['admin'] } })
     .channel('course', { parent: 'organization', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })
     .channel('courseSection', { parent: 'course', roles: ['staff', 'student', 'guest'], elevated: ['staff'], drafts: { prepareRoles: ['staff'] } })
     .channel('project', { parent: 'courseSection', roles: ['owner', 'coach', 'follower'], drafts: { prepareRoles: ['owner'] } })

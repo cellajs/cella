@@ -9,7 +9,7 @@ import {
   channelIdColumnsOf,
   type MembershipChannel,
   menuParentOf,
-  organizationMembershipBroughtAlong,
+  organizationMembershipFor,
 } from '#/modules/memberships/helpers/membership-helpers';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
@@ -55,8 +55,8 @@ const requireMenuParentMembership = (
 
 /**
  * Inserts memberships in the enclosing transaction; `items` must be deduped, normalized and valid.
- * Locks the users' memberships first, like `endBroughtAlongMemberships`: none commits without the rows it brings along,
- * and a menu parent's membership it requires stays until the commit.
+ * Locks the users' memberships first: a delete of the same user's rows waits for the commit, and a menu parent's
+ * membership it requires stays until then.
  * A caller that locks other users' memberships first locks these in the same statement.
  * @throws AppError 403 `parent_membership_required` from `requireMenuParentMembership`.
  * @throws outside a transaction: its locks would end before the insert.
@@ -93,23 +93,13 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
     return { channelIdColumns, baseMembership, entity, extraFields, federated };
   });
 
-  // Inserted as brought along only when missing: a membership the user holds already keeps its own `broughtAlong` value.
-  const broughtAlongRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
-    const along = organizationMembershipBroughtAlong(entity);
-    if (!along) return [];
-    const role = federated ? capFederationRole('organization', along.role) : along.role;
+  // Inserted only when missing: a membership the user holds in the organization keeps its role.
+  const organizationRows = prepared.flatMap(({ baseMembership, channelIdColumns, entity, federated }): InsertMembershipModel[] => {
+    const given = organizationMembershipFor(entity);
+    if (!given) return [];
+    const role = federated ? capFederationRole('organization', given.role) : given.role;
     const { organizationId } = channelIdColumns;
-    return [
-      {
-        ...baseMembership,
-        organizationId,
-        tenantId: entity.tenantId,
-        role,
-        channelType: 'organization',
-        channelId: along.channelId,
-        broughtAlong: true,
-      },
-    ];
+    return [{ ...baseMembership, organizationId, tenantId: entity.tenantId, role, channelType: 'organization', channelId: given.channelId }];
   });
 
   const targetRows: InsertMembershipModel[] = prepared.map(({ baseMembership, channelIdColumns, entity, extraFields }) => ({
@@ -123,7 +113,7 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
 
   const [insertedTarget] = await Promise.all([
     insertMembershipRows(ctx, { values: targetRows }),
-    broughtAlongRows.length ? insertMissingMembershipRows(ctx, { values: broughtAlongRows }) : Promise.resolve(),
+    organizationRows.length ? insertMissingMembershipRows(ctx, { values: organizationRows }) : Promise.resolve(),
   ]);
 
   if (insertedTarget.length) log.info('Memberships created', { count: insertedTarget.length });

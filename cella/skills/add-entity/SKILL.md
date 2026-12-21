@@ -22,7 +22,7 @@ Ask the user what the request leaves open. These are costly to change once rows 
 | Is | Content in a channel: syncs live, works offline, inherits access from its channel | A place with members and roles: plain CRUD, no offline queue |
 | Name | Singular camelCase (`task`, `courseSection`): becomes the `<name>Id` column, the `<name>s` table and path, the locale keys | Same |
 | Parent | Its home channel. `nullableAncestors` lets a row live higher up the chain | The organization or a channel below it |
-| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated`, `drafts` and `defaultRole`. The first channel below the organization gives the organization a `broughtAlongRole` |
+| Roles | None of its own: the policy matrix grants per channel role | `roles` from the registry, most privileged first; optional `elevated`, `drafts` and `defaultRole` |
 | Reference | `attachment` | `organization` (step 5 lists what a channel below it adds) |
 
 Then ask which opt-ins it needs (step 6): a collaborative description, drafts, shares,
@@ -50,8 +50,8 @@ decides whether an upgrade touches it: a file with `.app.` in its name is the ap
 1. `shared/config/hierarchy-config.ts`: `.product('<name>', { parent: '<channel>' })` or
    `.channel('<name>', { parent, roles })`, after its parent. Roles come from the
    `roles` registry at the top of the file, listed most privileged first: that order decides who may grant
-   what, since nobody hands out a role above their own. The first channel below the organization also adds
-   `broughtAlongRole` to `.organization()`: its last role, which a membership in such a channel brings along.
+   what, since nobody hands out a role above their own. A first membership in a channel below the organization
+   also gives the organization's last role.
 2. `shared/config/permissions-config.ts`: a `case '<name>'` with one line per channel and role (`1`
    allow, `0` deny, `'own'` creator only). A type without a case fails the type check (`unhandled`).
    The model: [Permissions](../../docs/PERMISSIONS.md).

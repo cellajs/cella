@@ -1,10 +1,7 @@
 // review:unreviewed
 
-import { appConfig, hierarchy } from 'shared';
 import { defineBackendModule } from '#/lib/module';
-import { onMutation } from '#/lib/mutation-bus';
 import { membershipHandlers } from '#/modules/memberships/memberships-handlers';
-import { endBroughtAlongMembershipsOfChannels } from '#/modules/memberships/memberships-queries';
 import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../../emails';
 
 defineBackendModule({
@@ -21,7 +18,3 @@ defineBackendModule({
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
   emails: [memberInviteEmail, memberInviteWithTokenEmail, memberAddedEmail, systemInviteEmail],
 });
-
-for (const channelType of appConfig.channelEntityTypes.filter((type) => hierarchy.getParent(type) !== null)) {
-  onMutation(`${channelType}.deleted`, (ctx, { before = [] }) => endBroughtAlongMembershipsOfChannels(ctx, { channels: before }));
-}

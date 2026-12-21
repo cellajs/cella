@@ -16,7 +16,7 @@ import {
   findCollectableInvitation,
   findPendingInvitationForUser,
 } from '#/modules/memberships/invitations-queries';
-import { clearBroughtAlong, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
+import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { findLapsedInvitations, invitationSenderId } from '#/modules/memberships/operations/drop-lapsed-invitations';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { loadTenant } from '#/modules/tenants/load-tenant';
@@ -79,9 +79,8 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
         return { lapsed: true };
       }
 
-      // Already a member: the invitation is spent, and the membership keeps its role as a direct one.
+      // Already a member: the invitation is spent, and the membership keeps its role.
       const alreadyMember = ctx.var.memberships.some((m) => m.channelId === channelId);
-      if (alreadyMember) await clearBroughtAlong(txCtx, { userIds: [userId], channelId, by: userId });
 
       const activatedMemberships = alreadyMember
         ? []

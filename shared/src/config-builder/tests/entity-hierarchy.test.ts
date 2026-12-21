@@ -103,7 +103,7 @@ describe('EntityHierarchyBuilder', () => {
   describe('hierarchy queries (raak-like model)', () => {
     const hierarchy = createEntityHierarchy(roles)
       .user()
-      .organization({ roles: [roles.admin, roles.member], broughtAlongRole: roles.member })
+      .organization({ roles: [roles.admin, roles.member] })
       .channel('workspace', { parent: 'organization', roles: roles.all })
       .channel('project', { parent: 'organization', roles: roles.all })
       .product('task', { parent: 'project' })
@@ -188,7 +188,7 @@ describe('EntityHierarchyBuilder', () => {
     const deep = () =>
       createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, broughtAlongRole: 'guest' })
+        .organization({ roles: roles.all })
         .channel('course', { parent: 'organization', roles: roles.all })
         .channel('courseSection', { parent: 'course', roles: roles.all })
         .channel('project', { parent: 'courseSection', roles: roles.all });
@@ -211,7 +211,7 @@ describe('EntityHierarchyBuilder', () => {
       expect(() =>
         createEntityHierarchy(roles)
           .user()
-          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
+          .organization({ roles: roles.all })
           .channel('workspace', { parent: 'organization', roles: roles.all })
           .channel('project', { parent: 'organization', roles: roles.all })
           .product('task', { parent: 'project', nullableAncestors: ['workspace'] }),
@@ -227,25 +227,11 @@ describe('EntityHierarchyBuilder', () => {
     });
   });
 
-  // An invitation into a channel below hands out the brought-along role, whatever the role of its sender.
-  describe('broughtAlongRole', () => {
-    it('refuses a role above the last one: a project admin who is a member above would create organization admins', () => {
-      expect(() => createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'admin' })).toThrow(
-        'not its last role "guest"',
-      );
-    });
-
-    it('refuses a channel below an organization that names none', () => {
-      const unnamed = createEntityHierarchy(roles).user().organization({ roles: roles.all });
-      expect(() => unnamed.channel('workspace', { parent: 'organization', roles: ['member'] })).toThrow('names no broughtAlongRole');
-    });
-  });
-
   describe('elevatedRoles', () => {
     it('compiles channel-qualified keys from each channel elevated list', () => {
       const h = createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, elevated: ['admin'], broughtAlongRole: 'guest' })
+        .organization({ roles: roles.all, elevated: ['admin'] })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'], elevated: ['member'] })
         .build();
       expect(h.elevatedRoles).toEqual(new Set(['organization:admin', 'workspace:member']));
@@ -267,7 +253,7 @@ describe('EntityHierarchyBuilder', () => {
 
   describe('drafts', () => {
     it('throws when a prepare role is not one of the channel roles, or none is listed', () => {
-      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all, broughtAlongRole: 'guest' });
+      const builder = createEntityHierarchy(roles).user().organization({ roles: roles.all });
       expect(() => builder.channel('workspace', { parent: 'organization', roles: ['member'], drafts: { prepareRoles: ['admin'] as any } })).toThrow(
         'unknown prepare role',
       );
@@ -282,7 +268,7 @@ describe('EntityHierarchyBuilder', () => {
     it('is the declared role, the least privileged one when none is declared, and refuses a role of another channel', () => {
       const h = createEntityHierarchy(roles)
         .user()
-        .organization({ roles: roles.all, defaultRole: 'member', broughtAlongRole: 'guest' })
+        .organization({ roles: roles.all, defaultRole: 'member' })
         .channel('workspace', { parent: 'organization', roles: ['member', 'guest'] })
         .build();
       expect([h.getDefaultRole('organization'), h.getLeastPrivilegedRole('organization')]).toEqual(['member', 'guest']);
@@ -290,7 +276,7 @@ describe('EntityHierarchyBuilder', () => {
       expect(() =>
         createEntityHierarchy(roles)
           .user()
-          .organization({ roles: roles.all, broughtAlongRole: 'guest' })
+          .organization({ roles: roles.all })
           .channel('workspace', { parent: 'organization', roles: ['member'], defaultRole: 'admin' as any }),
       ).toThrow('unknown default role "admin"');
     });

@@ -160,13 +160,9 @@ A channel has no home: a grant above it counts in full for it.
 
 Say your app makes projects the parent of attachments. An organization member then opens a project's attachments only through a role in that project, and an elevated organization admin opens them all.
 
-A membership is written through a path its channel's managers allow, such as an invitation. The only derived membership is the organization's, which a membership in a channel below it brings along.
-
-Such a row is `broughtAlong`, and ends in the commit that ends its holder's last membership below it, a channel's delete included. A membership given directly never ends this way, whatever its role.
+A membership is written through a path its channel's managers allow, such as an invitation. A first membership in a channel below the organization also gives a membership of the organization, at its least role, which stays until someone removes it.
 
 A channel the menu nests under another takes only members of that parent, when its row names the parent. Invite a person to the parent first. Every way in refuses anyone else: an add, an accepted invitation, a channel's creation for its creator, a self-join and an LTI launch. An invite leaves such an address out and emails it nothing. Leaving the parent, or a removal from it, ends the memberships nested under it in the same commit.
-
-A role change, an invitation of its holder to its channel and a launch from its channel's own LTI context make a brought-along row direct. A brought-along organization row that is the organization's last admin stays when it would end, and becomes direct.
 
 You declare a channel's roles from most to least privileged, the elevated ones first, and that order is their rank. The configuration refuses to load when its cells contradict the rank: a later role may hold no channel or people cell an earlier one lacks, and the least role no cell of any type that another role lacks. The rank decides who may grant what:
 
@@ -397,7 +393,7 @@ A role's `read` on `user` decides whom its holders see. Someone sees a person wh
 - An elevated role sees the members of its channel and everything below it.
 - Everyone sees themselves, and a system admin sees every account in the users table and the user search.
 
-Someone who is in the organization only through a channel holds the organization role that channel's membership brings along (`broughtAlongRole`), and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
+Someone who is in the organization only through a channel holds the organization's least role, and that role decides what they see there. If you give that role no grant on people or on the channels below, such a person sees the people of their channels alone. A role for people invited to the organization itself can see more.
 
 The people a member sees show their `UserBase` fields, email address included: in member lists, on their profile and in the user search, which matches name and address. They also show `lastSeenAt`, when the user was last active in any of their tenants.
 

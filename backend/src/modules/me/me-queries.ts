@@ -5,7 +5,7 @@ import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
 import { writeTransaction } from '#/db/write-transaction';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { deleteNestedMemberships, endBroughtAlongMemberships, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
+import { deleteNestedMemberships, lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 
 interface DeleteMyMembershipOpts {
   userId: string;
@@ -14,8 +14,8 @@ interface DeleteMyMembershipOpts {
 }
 
 /**
- * Deletes the user's membership of a channel, plus those below it for an organization, those nested under it for a
- * menu parent, and the organization's once nothing brings it along; undefined when none exists.
+ * Deletes the user's membership of a channel, plus those below it for an organization and those nested under it for a
+ * menu parent; undefined when none exists.
  */
 export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, channelId }: DeleteMyMembershipOpts) => {
   const ofChannel = and(
@@ -42,7 +42,6 @@ export const deleteMyMembership = async (ctx: DbContext, { userId, channelType, 
         channelId: membershipsTable.channelId,
       });
     await deleteNestedMemberships(txCtx, { lost: left });
-    await endBroughtAlongMemberships(txCtx, { organizationId, userIds: [userId] });
     return left.find((row) => row.channelId === channelId);
   });
 };

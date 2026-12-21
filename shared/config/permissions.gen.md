@@ -52,10 +52,6 @@ A value is `1` (allowed), `0` (denied) or the name of the row condition that all
 | --- | --- |
 | organization | admin |
 
-## Brought-along role
-
-None.
-
 ## Shares
 
 | Entity |
