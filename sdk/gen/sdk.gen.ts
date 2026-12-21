@@ -2341,7 +2341,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.body.slug - `string`
  * @param {enum} options.body.entityType - `enum`
- * @returns Possible status codes: 204, 400, 401, 403, 409, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
  */
 export const checkSlug = <ThrowOnError extends boolean = true>(
   options: Options<CheckSlugData, ThrowOnError>,

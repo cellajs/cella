@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { checkSlug } = vi.hoisted(() => ({ checkSlug: vi.fn(async (_request: { body: { slug: string } }) => undefined) }));
+const { checkSlug } = vi.hoisted(() => ({ checkSlug: vi.fn(async (_request: { body: { slug: string } }) => ({ available: true })) }));
 vi.mock('sdk', () => ({ checkSlug }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
@@ -39,7 +39,7 @@ describe('SlugFormField', () => {
 
   beforeEach(() => {
     root = createRoot(container);
-    checkSlug.mockReset().mockResolvedValue(undefined);
+    checkSlug.mockReset().mockResolvedValue({ available: true });
   });
   afterEach(() => act(() => root.unmount()));
 

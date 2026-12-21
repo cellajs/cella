@@ -2,7 +2,6 @@
 
 import { queryOptions, skipToken } from '@tanstack/react-query';
 import { type CheckSlugData, checkSlug } from 'sdk';
-import { ApiError } from '~/lib/api';
 
 type SlugCheck = CheckSlugData['body'] & { tenantId: string };
 
@@ -12,15 +11,10 @@ export const slugAvailabilityQueryOptions = (check?: SlugCheck) =>
     queryFn: check
       ? async ({ signal }) => {
           const { tenantId, ...body } = check;
-          try {
-            await checkSlug({ path: { tenantId }, body, signal });
-            return 'available' as const;
-          } catch (error) {
-            if (error instanceof ApiError && error.status === 409) return 'taken' as const;
-            throw error;
-          }
+          const { available } = await checkSlug({ path: { tenantId }, body, signal });
+          return available;
         }
       : skipToken,
     retry: false,
-    meta: { persist: false, suppressGlobalErrorToast: true },
+    meta: { persist: false },
   });
