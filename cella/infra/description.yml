@@ -34,7 +34,7 @@ services:
     s3Access: true
     instanceType: { production: DEV1-S, staging: DEV1-S }
     # Under `singleVM` this pool also serves the folded jobs, mcp and oauth services.
-    env: { APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '12' }
+    env: { DATABASE_POOL_MAX: '12' }
   cdc:
     dockerfile: Dockerfile
     target: cdc
@@ -44,7 +44,7 @@ services:
     replacementStrategy: stop-first
     instanceType: DEV1-S
     # The backend's internal listener through the LB's private frontend: the address follows every backend switch.
-    env: { BACKEND_INTERNAL_URL: 'http://@{backend.internalHost}:@{backend.internalPort}', APP_ORIGIN: '@{frontend.url}' }
+    env: { BACKEND_INTERNAL_URL: 'http://@{backend.internalHost}:@{backend.internalPort}' }
   yjs:
     dockerfile: Dockerfile
     target: yjs
@@ -57,7 +57,6 @@ services:
     lbWebsockets: true
     instanceType: DEV1-S
     env:
-      APP_ORIGIN: '@{frontend.url}'
       BACKEND_INTERNAL_URL: 'http://@{backend.internalHost}:@{backend.internalPort}'
       YJS_DATABASE_POOL_MAX: '5'
   mcp:
@@ -69,7 +68,7 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    env: { SERVICE: mcp, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5' }
+    env: { SERVICE: mcp, DATABASE_POOL_MAX: '5' }
   oauth:
     port: 4004
     startPeriod: 15s
@@ -79,7 +78,7 @@ services:
     reusesImageOf: backend
     lbRoute: path
     instanceType: DEV1-S
-    env: { SERVICE: oauth, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '5' }
+    env: { SERVICE: oauth, DATABASE_POOL_MAX: '5' }
   jobs:
     port: 4006
     startPeriod: 15s
@@ -89,7 +88,7 @@ services:
     # The hourly cleanup deletes the stored files of deleted rows.
     s3Access: true
     instanceType: DEV1-S
-    env: { SERVICE: jobs, APP_ORIGIN: '@{frontend.url}', DATABASE_POOL_MAX: '8', DATABASE_STATEMENT_TIMEOUT_MS: '0' }
+    env: { SERVICE: jobs, DATABASE_POOL_MAX: '8', DATABASE_STATEMENT_TIMEOUT_MS: '0' }
   frontend:
     dockerfile: engine:proxy
     headers: shared/src/frontend-csp.ts#frontendHeaders
@@ -163,7 +162,7 @@ runtimeSecrets:
   OTEL_EXPORTER_OTLP_HEADERS:
     secretName: otlp-headers
     description: "Headers every OTLP export to the mode's monitoring.otlpEndpoint sends, as `name=value` pairs joined by commas: the destination's key; unset, nothing is exported"
-    services: [backend, cdc, yjs, jobs]
+    services: [backend, cdc, yjs, mcp, oauth, jobs]
     group: Telemetry export
   # One pair per key in appConfig.federations, matching backend/src/env.ts naming.
   SSO_SURFCONEXT_CLIENT_ID: { description: SURFconext federation client ID, services: [backend], group: SURFconext sign-in, secret: false }
