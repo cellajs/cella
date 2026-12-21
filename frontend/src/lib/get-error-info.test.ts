@@ -31,7 +31,7 @@ describe('getErrorInfo', () => {
       detail: 'Dit is gearchiveerd.',
     });
 
-    expect(getErrorInfo({ error })).toEqual({ title: 'Organization archived', message: 'Nothing in it changes, and nobody new joins it.' });
+    expect(getErrorInfo({ error })).toEqual({ title: 'Organization archived', message: i18n.t('error:resource_channel_archived.text') });
   });
 
   it("takes the server's title and detail for a type that has no text here, such as an app's own", () => {
