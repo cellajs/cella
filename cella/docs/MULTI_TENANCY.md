@@ -19,16 +19,16 @@ Channel, membership, and account tables rely solely on application checks. On pr
 
 ## What RLS covers
 
-Migrations enable RLS on every registered product table and on tenant-scoped resource tables (`attachments`, `yjs_documents`, and `yjs_updates` in the template). Channel, membership, and account tables have no RLS and rely on guards and permissions.
+Every table with `tenant_id` is under RLS (product tables, `yjs_documents` and `yjs_updates` in the template) unless an allowlist lists it. Channel, membership, and account tables have no RLS and rely on guards and permissions.
 
-Any other table with `tenant_id` must be allowlisted outside RLS with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/product-tables.app.ts`); release verification rejects unlisted tables. Every table with `organization_id` or a foreign key to a tenant-scoped table must carry its own `tenant_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
+A table outside RLS is allowlisted with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/product-tables.app.ts`); release verification requires the tenant policy on every other table with `tenant_id`. Every table with `organization_id` or a foreign key to a tenant-scoped table must carry its own `tenant_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
 
 ## Tenant helpers
 
 Product reads and writes run inside `backend/src/db/tenant-transaction.ts`, which opens a transaction setting the active tenant for RLS. Protected queries outside a tenant helper return zero rows on read and fail or affect zero rows on write:
 
 - `tenantRead` / `tenantWrite`: Request-scoped product reads and writes.
-- `tenantReadById` / `tenantWriteById`: Non-request jobs, webhooks, or stored tenant IDs (importable only from files allowlisted in `biome.jsonc`).
+- `tenantReadById` / `tenantWriteById`: Tenant IDs no request input names (importable only from files allowlisted in `biome.jsonc`).
 - `tenantRead` with `organizationId`: Routes without `tenantGuard`; opens the org's tenant only for an actor bound there (404 otherwise).
 
 Pass `includeDeleted` to reach soft-delete tombstones, and keep all queries inside the callback. Nested helpers for the same tenant join the transaction (writes use a savepoint); opening a different tenant or calling inside a non-tenant transaction (such as `writeTransaction`) is rejected.
@@ -45,7 +45,7 @@ Database constraints and triggers backstop guards and RLS:
 | Channel references stay in-tenant | Composite `(tenant_id, <channel>_id)` FKs plus a check binding `channel_id` to its `channel_type` column | Excludes host ID arrays, polymorphic IDs, and nulls |
 | Immutable product identity | Triggers lock `tenant_id`, `organization_id`, tombstones once set, and stored file buckets/keys | Nested ancestors may still move inside the tenant |
 | Immutable auth and machine records | Triggers lock tenant kind, session account, identity provider/subject, API key hash/scopes, and LTI context/tab channel; revocation is write-once and expiry only moves earlier | Does not block `runtime_role` delete-and-reinsert |
-| Membership identity and audit history | Triggers lock membership identity and restrict writes or truncates on `system_roles`, `activities`, `sync_state`, and `sync_incidents` to `admin_role` | `admin_role` can still delete activities |
+| Membership identity and audit history | Triggers lock membership identity and restrict writes or truncates on `system_roles`, `activities`, and sync tables to `admin_role` | `admin_role` can still delete activities |
 
 ## Database logins
 
@@ -54,7 +54,7 @@ Requests run under restricted logins bound by RLS; cross-tenant maintenance runs
 | Login | RLS | Used by |
 | --- | --- | --- |
 | `runtime_role` | Enforced on product and collaborative-document tables | API requests, visitor reads (`visitorTenantRead`), and enabled services |
-| `yjs_role` | Enforced on product and collaborative-document tables | Yjs relay (writes only documents, update logs, and rate limits; reads only auth rows) |
+| `yjs_role` | Enforced on product and collaborative-document tables | Yjs relay (writes only documents, update logs, and rate limits) |
 | `admin_role` | Bypassed as table owner | Migrations, seeds, retention, tenant removal, and CDC replication |
 
 `pnpm migrate` creates all three logins locally; deploys provision them and re-grant exact per-table privileges on every release (failing if any excess privilege remains). `getMaintenanceDb()` throws inside HTTP requests and is restricted by Biome allowlist; API deployments that do not run migrations or jobs can omit the maintenance connection.
@@ -71,7 +71,7 @@ A tenant's `kind` is immutable after creation and controls feature participation
 
 A tenant's status is `active`, `suspended`, or `deleted`. Any non-active or expired (`expiresAt`) tenant blocks all access (`tenantGuard`, hidden memberships on user routes, SSO/LTI launches, and member imports) immediately in the writing process and within seconds elsewhere.
 
-Deleting an organization (or ending a contract as a system admin) marks its tenant `deleted`, hides it from members, and closes open SSE streams. System admins can restore a tenant to `active` or set `expiresAt`. Once the deleted-tenant retention window or `expiresAt` passes, the tenant removal job deletes the tenant and all its data.
+Deleting an organization (or ending a contract as a system admin) marks its tenant `deleted`, hides it from members, and closes open SSE streams. System admins can restore a tenant to `active` or set `expiresAt`. Once the deleted-tenant retention window or `expiresAt` passes, the tenant removal job deletes the tenant and its organization.
 
 ## Verification
 

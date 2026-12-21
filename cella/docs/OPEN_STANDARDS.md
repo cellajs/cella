@@ -26,7 +26,7 @@ This page summarizes the open standards and RFCs Cella implements.
 | [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) | JSON Merge Patch on `PATCH` | Channels (products send field operations) |
 | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) | Problem Details error responses | Full |
 | [RateLimit header fields](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) (IETF draft) | Remaining rate-limit budget headers | Read endpoints |
-| [MCP](https://modelcontextprotocol.io) | One Model Context Protocol endpoint per organization ([MCP](./MCP.md)) | Full (Streamable HTTP JSON-RPC; no server-initiated streams yet) |
+| [MCP](https://modelcontextprotocol.io) | One Model Context Protocol endpoint per organization ([MCP](./MCP.md)) | Tools only (no streams, resources, or prompts) |
 | [LTI 1.3](https://www.1edtech.org/standards/lti) | Both platform and tool roles ([LTI](./LTI.md)) | Without grade and deep-linking services |
 | [LTI Dynamic Registration](https://www.imsglobal.org/spec/lti-dr/v1p0) | Connecting two apps via one pasted URL | Full |
 | [NRPS 2.0](https://www.imsglobal.org/spec/lti-nrps/v2p0) | Reading and serving context memberships | Without resource-link members (`rlid`) |
