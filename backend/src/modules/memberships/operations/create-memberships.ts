@@ -5,6 +5,7 @@ import { checkRoleAssignment, rowToCheck } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { channelIdColumnsOf, isDraftInvitation } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipShownTo } from '#/modules/memberships/helpers/select';
@@ -98,6 +99,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
         }),
       ),
     });
+    await dispatchMutation(txCtx, 'invitation.created', { after: inserted });
     const status = draft ? 'draft' : 'pending';
     await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
     return { createdMemberships, inserted };

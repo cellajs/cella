@@ -25,7 +25,7 @@ No script: manual.
 ## Manual steps
 
 1. `shared/config/config.default.ts`: an app whose nested type has no section of its own adds one (`{ entityType: '<nested>', nestedType: null }`), or accepts that a member outside the parent finds the channel by link and search alone.
-2. An app that needs the old rule checks it in its own invite or create operation: template code no longer does.
+2. An app that needs the old rule writes it as `onMutation` handlers of the membership events ([membership-events](../20261221T1151-membership-events/README.md)): template code no longer checks it.
 3. Own code or tests that name `parent_membership_required`, `outside_parent` or the removed helpers drop them. Own locale files drop `invite_state_outside_parent` and `parent_membership_required`.
 
 ## Verify

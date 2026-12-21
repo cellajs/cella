@@ -186,6 +186,8 @@ The sync engine keeps no usage counts. Derive one on the client from the synced 
 
 A side effect an embedding cannot express, such as seeding rows when a project is created, goes through the mutation bus: the module of those rows registers a handler with `onMutation`. Each API write of a channel or product dispatches its event, and the handler runs inside that write's transaction.
 
+A membership given or ended on its own and an invitation made dispatch `membership.created`, `membership.deleted` and `invitation.created` the same way. A handler that throws refuses the write: there an app states who may join a channel, such as only the members of the channel above it.
+
 ## Writes
 
 A product mutation patches the cache optimistically and reconciles with the stored row. Offline, an edit pauses in the persisted replay queue.
