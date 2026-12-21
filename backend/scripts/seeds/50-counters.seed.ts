@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { getSeedDb } from '#/db/db';
 import { env } from '#/env';
 import { recountChannelCounters, recountViewCounts } from '#/modules/entities/counters-queries';
-import { requestBooks } from '#/modules/entities/sync-requests';
+import { requestSyncCounters } from '#/modules/entities/sync-requests';
 import { startSpinner, succeedSpinner } from '#/utils/console';
 import type { SeedScript } from '../types';
 
@@ -21,7 +21,7 @@ export const countersSeed = async () => {
   const slot = await db.execute<Record<string, unknown>>(sql`SELECT 1 FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
 
   if (slot.rows.length > 0) {
-    await requestBooks(db, 'rebuild');
+    await requestSyncCounters(db, 'rebuild');
     succeedSpinner(`Asked the CDC worker to rebuild its counters; recounted the view counts of ${productRows} product entities`);
     return;
   }

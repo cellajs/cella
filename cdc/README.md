@@ -5,7 +5,7 @@ This page covers the pipeline, failure handling, and counter rebuilds of CDC, th
 
 ### TL;DR
 
-**Change Data Capture (CDC)** reads committed WAL changes from Postgres, persists activity history and **sync counters** (`channel_counters`, referred to as `books` in code), assigns commit-order sequence numbers to product changes, and forwards batched messages to the API for SSE fan-out. If CDC stops, the REST API and database continue working normally.
+**Change Data Capture (CDC)** reads committed WAL changes from Postgres, persists activity history and **sync counters** (`channel_counters`), assigns commit-order sequence numbers to product changes, and forwards batched messages to the API for SSE fan-out. If CDC stops, the REST API and database continue working normally.
 
 ## Pipeline
 
@@ -49,7 +49,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | --- | --- | --- | --- |
 | Subscription fails (slot held during deploy, connection refused, or manual slot predating publication) | | Log error and retry with backoff (`recordFailure`) | Manual slot: drop at WAL lag limit |
 | Replication setup mismatch (publication, row filters, replica identity, `wal_level`, or role) | Pre-subscription check blocks startup (`checkReplicationSetup`) | Retry until fixed | Drop slot at WAL lag limit |
-| Slot missing or invalidated by Postgres | | | Create new slot (`createReplicationSlot`) and rebuild counters (`settleLostCases`) |
+| Slot missing or invalidated by Postgres | | | Create new slot (`createReplicationSlot`) and rebuild counters (`runFullResets`) |
 | CDC stops reading for a minute | | API pings flag `cdc_away` so clients fall back to stale-time refetches (`isCdcAway`) | |
 
 ### Flushes and messages
@@ -58,7 +58,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | --- | --- | --- | --- |
 | Flush fails (connection drop, lock/statement timeout, constraint error, lost API send) | | Stop client (`onFailed`) and replay from last ack after backoff (`subscribeWithReconnect`) | Still failing at WAL lag limit: drop slot (`findReplicationSlot`) and rebuild counters |
 | Change cannot be processed (rejected or unparseable) | | Replay from last ack, stall, report `unhealthy` (`stuck`) | Drop slot at WAL lag limit |
-| Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildBooks`) |
+| Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildSyncCounters`) |
 | API socket unreachable | Hold stream until reconnected (`whenConnected`) | In-flight send failure aborts flush and replays | |
 | Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
 | Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
@@ -68,7 +68,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Sync counters drift (e.g. after `TRUNCATE` on a captured table) | | | Daily verify detects drift (`verifyBooks`) and rebuilds (`rebuildBooks`) |
+| Sync counters drift (e.g. after `TRUNCATE` on a captured table) | | | Daily verify detects drift (`verifySyncCounters`) and rebuilds (`rebuildSyncCounters`) |
 | Clients hold cursors from before a rebuild | | | Incremented **sync generation** closes streams and triggers one-time client refetch (`noteGeneration`) |
 
 ## Verify and rebuild

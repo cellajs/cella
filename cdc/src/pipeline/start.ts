@@ -10,7 +10,7 @@ import { startHealthReporter, stopHealthReporter } from '../network/health-repor
 import { wsClient } from '../network/websocket-client';
 import { drainBuffers } from './collect-message';
 import { subscribeWithReconnect } from './replication';
-import { readSyncState, startBooksSchedule, stopBooksSchedule } from './verify';
+import { readSyncState, startCounterVerifySchedule, stopCounterVerifySchedule } from './verify';
 
 /** Starts CDC; its pipeline stages are documented in `cdc/README.md`. */
 export async function startCdc(): Promise<void> {
@@ -24,7 +24,7 @@ export async function startCdc(): Promise<void> {
   startHealthReporter();
   wsClient.connect();
   metrics.startLagPolling();
-  startBooksSchedule();
+  startCounterVerifySchedule();
 
   await subscribeWithReconnect(plugin);
 }
@@ -34,7 +34,7 @@ export async function stopCdc(): Promise<void> {
   log.info('CDC stopping...');
   replicationState.stopping = true;
   stopHealthReporter();
-  stopBooksSchedule();
+  stopCounterVerifySchedule();
   metrics.stop();
   // Without the API what is buffered stays in the WAL for the next CDC process.
   if (wsClient.isConnected()) await drainBuffers();

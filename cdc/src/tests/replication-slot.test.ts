@@ -29,12 +29,12 @@ vi.mock('../lib/db', () => {
 
 vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => true, whenConnected: async () => {}, apiAwaySince: null } }));
 
-vi.mock('#/modules/entities/sync-requests', () => ({ requestBooks: vi.fn(), findBooksRequest: vi.fn() }));
+vi.mock('#/modules/entities/sync-requests', () => ({ requestSyncCounters: vi.fn(), findSyncCounterRequest: vi.fn() }));
 
 // The lost cases have their own tests: here each test passes the loop its own `settle`.
 vi.mock('../pipeline/verify', () => ({
-  readLostCaseFacts: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
-  rebuildBooks: vi.fn(),
+  readResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
+  rebuildSyncCounters: vi.fn(),
   rebuildWasInterrupted: vi.fn(),
   readSyncStateIfMissing: vi.fn(),
 }));

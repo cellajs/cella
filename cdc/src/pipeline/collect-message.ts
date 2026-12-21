@@ -13,7 +13,7 @@ import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction
 import { dropMessage, parseSecurityEvent, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { recordAndHandOver } from './record-flush';
-import { rebuildBooks } from './verify';
+import { rebuildSyncCounters } from './verify';
 
 function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
@@ -61,7 +61,7 @@ async function replaceDiscardedTransaction({ label, xid, changes, committedAt }:
   const changeCount = Object.values(changes).reduce((sum, count) => sum + count, 0);
   if (changeCount > 0) {
     const error = label === 'oversized' ? `oversized:${changeCount}` : label;
-    await rebuildBooks('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
+    await rebuildSyncCounters('bulk_write', { error, xid, discardedChanges: changes, unrecordedFrom: committedAt, unrecordedUntil: committedAt });
   }
   if (await acknowledgePosition(commitEndLsn)) replicationState.clearFailure();
 }

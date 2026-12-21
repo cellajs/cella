@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { LogicalReplicationService, type Pgoutput, type PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig } from 'shared';
 import { verifiedPostgresConnection } from 'shared/service/postgres-tls';
-import { findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
+import { findSyncCounterRequest, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { getIsoDate } from '#/utils/iso-date';
 import { resourceLimits } from '../constants';
 import { env } from '../env';
@@ -16,7 +16,7 @@ import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
-import { readLostCaseFacts, readSyncStateIfMissing, rebuildBooks, rebuildWasInterrupted } from './verify';
+import { readResetState, readSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './verify';
 
 /** Verified TLS that matches the query connection's, on a URL that asks for a replication connection. */
 function replicationConnection() {
@@ -106,7 +106,7 @@ export async function findReplicationSlot(): Promise<'present' | 'held' | 'missi
 
 export async function createReplicationSlot(): Promise<void> {
   // The rebuild request precedes the slot: if CDC stops before the rebuild commits, its next start finds the request.
-  await requestBooks(cdcDb, 'rebuild');
+  await requestSyncCounters(cdcDb, 'rebuild');
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
   // The status timer would repeat the old slot's position, and health would report its lag.
   replicationState.lastAckedLsn = null;
@@ -122,21 +122,21 @@ interface SubscriptionSteps {
 }
 
 /** Between two subscriptions, rebuilds the books from the tables in each case the WAL cannot repair. */
-export async function settleLostCases(slotCreated: boolean): Promise<void> {
+export async function runFullResets(slotCreated: boolean): Promise<void> {
   await readSyncStateIfMissing();
-  const { lastActivityAt, countersAreLost } = await readLostCaseFacts();
+  const { lastActivityAt, countersAreLost } = await readResetState();
   if (slotCreated) {
     const { failure } = replicationState;
-    return rebuildBooks('lost_slot', {
+    return rebuildSyncCounters('lost_slot', {
       ...(failure && { positionFrom: failure.position, error: failure.error }),
       ...(lastActivityAt && { unrecordedFrom: lastActivityAt, unrecordedUntil: getIsoDate() }),
     });
   }
-  if (countersAreLost) return rebuildBooks('lost_counters');
-  if (rebuildWasInterrupted()) return rebuildBooks('interrupted');
+  if (countersAreLost) return rebuildSyncCounters('lost_counters');
+  if (rebuildWasInterrupted()) return rebuildSyncCounters('interrupted');
 
   // Checked last: a rebuild above answers the request, and a new slot's uncommitted rebuild left its request.
-  if ((await findBooksRequest(cdcDb)) === 'rebuild') return rebuildBooks('requested');
+  if ((await findSyncCounterRequest(cdcDb)) === 'rebuild') return rebuildSyncCounters('requested');
 }
 
 /**
@@ -145,7 +145,7 @@ export async function settleLostCases(slotCreated: boolean): Promise<void> {
  */
 export async function subscribeWithReconnect(
   plugin: PgoutputPlugin,
-  { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = settleLostCases }: Partial<SubscriptionSteps> = {},
+  { createClient = createReplicationClient, checkSetup = checkReplicationSetup, settle = runFullResets }: Partial<SubscriptionSteps> = {},
 ): Promise<void> {
   while (!replicationState.stopping) {
     let client: LogicalReplicationService | null = null;

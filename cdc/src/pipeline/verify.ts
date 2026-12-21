@@ -8,7 +8,7 @@ import { activitiesTable } from '#/modules/activities/activities-db';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { isForwardOnlyCounterKey, isPlainCountKey } from '#/modules/entities/counter-keys';
 import { computeChannelCounters, recountChannelCounters } from '#/modules/entities/counters-queries';
-import { answerBooksRequest, findBooksRequest, requestBooks } from '#/modules/entities/sync-requests';
+import { completeSyncCounterRequest, findSyncCounterRequest, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { type SyncCorrection, type SyncFence, syncIncidentsTable, syncStateId, syncStateTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { cdcDb, type Executor } from '../lib/db';
@@ -35,7 +35,7 @@ type IncidentDetails = Pick<
  * Compares stored counters with a snapshot count from the tables; a forward-only counter may be ahead, never behind.
  * @returns One difference per key that is wrong; empty when the books are right.
  */
-export function compareBooks(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
+export function compareSyncCounters(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
   const differences: SyncCorrection[] = [];
   for (const [channelKey, countedCounts] of counted) {
     const storedCounts = stored.get(channelKey) ?? {};
@@ -139,7 +139,7 @@ function closeFenceWhenPassed(fenceId: string): void {
  * Replaces the books with a recount from the tables between two flushes, and every client refetches.
  * The counters, fence, incident and next generation commit together: a process that dies leaves all of them or none.
  */
-export async function rebuildBooks(reason: IncidentReason, details: IncidentDetails = {}): Promise<void> {
+export async function rebuildSyncCounters(reason: IncidentReason, details: IncidentDetails = {}): Promise<void> {
   operations += 1;
   try {
     const fenceId = randomUUID();
@@ -153,7 +153,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
           const kept: SyncFence = { id: fenceId };
           await tx.update(syncStateTable).set({ fence: kept }).where(eq(syncStateTable.id, syncStateId));
           // Any rebuild answers a rebuild request; a verify request stays unless a later rebuild request replaced it.
-          await answerBooksRequest(tx, 'rebuild');
+          await completeSyncCounterRequest(tx, 'rebuild');
           return next;
         },
         { isolationLevel: 'repeatable read' },
@@ -177,7 +177,7 @@ export async function rebuildBooks(reason: IncidentReason, details: IncidentDeta
  * Checks the books against the tables while CDC reads on; a verify that finds them right writes only its answer.
  * @returns The differences found (empty when the books were right), or null when it could not run or finish.
  */
-export async function verifyBooks(): Promise<SyncCorrection[] | null> {
+export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
   if (operations > 0 || fence.mode || replicationStatus() !== 'active') return null;
   operations += 1;
   const fenceId = randomUUID();
@@ -217,9 +217,9 @@ export async function verifyBooks(): Promise<SyncCorrection[] | null> {
       return null;
     }
 
-    const differences = compareBooks(stored, counted, fence.close());
-    if (differences.length > 0) await rebuildBooks('wrong_books', { corrections: differences });
-    await answerBooksRequest(cdcDb, 'verify');
+    const differences = compareSyncCounters(stored, counted, fence.close());
+    if (differences.length > 0) await rebuildSyncCounters('wrong_books', { corrections: differences });
+    await completeSyncCounterRequest(cdcDb, 'verify');
     log.info('Sync books verified', { channels: counted.size, differences: differences.length });
     return differences;
   } catch (error) {
@@ -252,7 +252,7 @@ export function rebuildWasInterrupted(): boolean {
 }
 
 /** Lost-case facts in one query; `lastActivityAt` is the newest activity, null on a database without a history. */
-export async function readLostCaseFacts(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
+export async function readResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
   const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
     sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
                (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
@@ -274,34 +274,34 @@ let dailyVerifyAt = nextVerifyAt();
 let scheduleTimer: NodeJS.Timeout | null = null;
 
 /** One schedule poll; the daily verify is written as a request, which stays until a later poll can run it. */
-export async function answerBooksRequests(): Promise<void> {
+export async function processSyncCounterRequests(): Promise<void> {
   if (Date.now() >= dailyVerifyAt) {
-    await requestBooks(cdcDb, 'verify', { unlessRequested: true });
+    await requestSyncCounters(cdcDb, 'verify', { unlessRequested: true });
     dailyVerifyAt = nextVerifyAt();
   }
 
-  const requested = await findBooksRequest(cdcDb);
+  const requested = await findSyncCounterRequest(cdcDb);
   // Between two subscriptions the loop settles the books itself.
   // Checked after the read, with nothing awaited before the start: one books operation runs at a time.
   if (!requested || operations > 0 || !replicationState.subscribed) return;
 
-  if (requested === 'rebuild') return rebuildBooks('requested');
+  if (requested === 'rebuild') return rebuildSyncCounters('requested');
   // A verify that gave no answer stays requested and waits: a recount that cannot finish must not run back to back.
   if (Date.now() - verifyGaveUpAt < verifyRetryMs) return;
-  await verifyBooks();
+  await verifySyncCounters();
 }
 
 /** Starts polling for books requests from `pnpm sync verify`, `pnpm sync rebuild`, a seed or the daily verify. */
-export function startBooksSchedule(): void {
+export function startCounterVerifySchedule(): void {
   if (scheduleTimer) return;
   scheduleTimer = setInterval(() => {
-    void answerBooksRequests().catch((error) => log.warn('Sync books schedule failed', { err: error }));
+    void processSyncCounterRequests().catch((error) => log.warn('Sync books schedule failed', { err: error }));
   }, requestPollMs);
   scheduleTimer.unref?.();
 }
 
 /** Stops polling; a running verify or rebuild is left to finish. */
-export function stopBooksSchedule(): void {
+export function stopCounterVerifySchedule(): void {
   if (scheduleTimer) clearInterval(scheduleTimer);
   scheduleTimer = null;
 }

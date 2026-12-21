@@ -4,7 +4,7 @@ import pg from 'pg';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { createPgConnection } from '#/db/create-connection';
-import { awaitBooksAnswer, requestBooks } from '#/modules/entities/sync-requests';
+import { awaitSyncCounterResult, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { dbUrl } from './config';
 import { benchOrgId } from './seeds/ids';
 
@@ -107,8 +107,8 @@ export async function booksFindings(waitSeconds = 60): Promise<string[]> {
 
   const db = createPgConnection(dbUrl, { max: 1 });
   try {
-    const since = await requestBooks(db, 'verify');
-    const { answered, differences } = await awaitBooksAnswer(db, 'verify', since, waitSeconds);
+    const since = await requestSyncCounters(db, 'verify');
+    const { answered, differences } = await awaitSyncCounterResult(db, 'verify', since, waitSeconds);
     if (!answered) return [`CDC did not verify its books within ${waitSeconds} s`];
     if (differences.length === 0) return [];
     return [
