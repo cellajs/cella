@@ -12,20 +12,20 @@ import { channelIdColumnKeys } from '../utils/channel-columns';
 import { log } from './pino';
 import { getStringValue } from './row-image';
 
-/** Every channel id column of an activity set to null; the ids a row or an event names override them. */
+/** Channel id columns initialized to null before row or event ids override them. */
 export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => null);
 
 /**
- * The writer the row's columns name, or null; the write's provenance, applied at its commit, overrides it.
- * @param row - The new row, or the old one for a hard delete.
+ * Derives the actor id from row columns; commit-time write provenance overrides it.
+ * @param row - New row image, or old row image for a hard delete.
  */
 function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
-  // A tombstone names who deleted the row: null when the retention run deleted it.
+  // Tombstone records who deleted the row; null when removed by retention.
   if (getStringValue(row, 'deletedAt')) return getStringValue(row, 'deletedBy');
   if (action === 'create') return getStringValue(row, 'createdBy');
-  // A null `updatedBy` is a server-driven write.
+  // Null `updatedBy` indicates a server-driven write.
   if (action === 'update') return getStringValue(row, 'updatedBy');
-  // A hard delete leaves the old row, which names its last writer and not who removed it.
+  // Hard delete carries the old row, whose writer column reflects the last edit, not the remover.
   return null;
 }
 
@@ -37,8 +37,8 @@ function activityKindOf(tableMeta: TableMeta, h: EntityHierarchy): ActivityKind 
 }
 
 /**
- * The activity of a change, from its row.
- * @param changedFields - The fields an update changed; null for a create or a delete.
+ * Builds an activity record from a captured row change.
+ * @param changedFields - Modified field keys for updates; null for creates and deletes.
  */
 export function createActivity(
   tableMeta: TableMeta,
@@ -51,7 +51,7 @@ export function createActivity(
   const resourceType = tableMeta.kind === 'resource' ? tableMeta.type : null;
   const subjectType = tableMeta.type;
 
-  // A resource row has no place in the hierarchy: its activity takes the channel ids its own columns hold.
+  // Resource rows sit outside the entity hierarchy and copy channel ids from their own columns.
   const channelIds: Record<string, string | null> = {};
   if (tableMeta.kind === 'resource') {
     for (const idKey of channelIdColumnKeys) {
@@ -74,9 +74,9 @@ export function createActivity(
   const rawSubjectId = getStringValue(row, 'id');
   if (!rawSubjectId) throw new Error(`createActivity: row missing "id" for ${subjectType} ${action}`);
 
-  // The tenant row has no tenantId column: its own id is the tenantId.
+  // Tenant row has no tenantId column; its own id is the tenantId.
   const tenantId = getStringValue(row, 'tenantId') ?? (resourceType === 'tenant' ? rawSubjectId : null);
-  // The organization row has no organizationId column: its own id is the organizationId.
+  // Organization row has no organizationId column; its own id is the organizationId.
   if (entityType === 'organization') channelIds.organizationId = rawSubjectId;
 
   return {
@@ -88,16 +88,15 @@ export function createActivity(
     tableName: getTableName(tableMeta.table),
     type: `${subjectType}.${actionToVerb(action)}`,
     subjectId: rawSubjectId,
-    // Spread before `channelIds`, which overrides these nulls.
     ...nullChannelIdColumns,
     createdAt: getIsoDate(),
     ...channelIds,
     changedFields,
-    // A channel row has no `stx` column, and a malformed value reads as none.
+    // Channel rows have no `stx` column; malformed values fall back to null.
     stx: stxSchema.safeParse(row.stx).data ?? null,
     kind: activityKindOf(tableMeta, h),
     outcome: 'success',
-    // The provenance message of the write, applied at its commit, replaces these.
+    // Overridden at commit when write provenance is present.
     source: 'none',
     proofType: null,
     proofId: null,

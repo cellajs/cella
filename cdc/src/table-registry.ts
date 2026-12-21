@@ -9,15 +9,12 @@ import { unservedColumnsOf } from '#/db/utils/served-columns';
 import { entityTables, resourceTables } from '#/tables';
 import type { TableMeta } from './types';
 
-/**
- * Varchar length from which the parser strips a column from row data, after change detection.
- * The publication carries every column: a column list is incompatible with REPLICA IDENTITY FULL.
- */
+/** Varchar length threshold stripped from row images after change detection (publication carries all columns for REPLICA IDENTITY FULL). */
 const stripColumnLength = 10_000;
 
 /**
- * The recorded columns of a captured table.
- * @throws For an entry on a product table, a column the table lacks, or a secret column: CDC does not start.
+ * Returns recorded columns for a captured table.
+ * @throws If a product table, missing column, or secret column is declared.
  */
 function recordedColumnsOf(type: string, tableName: string, columnKeys: string[]): readonly string[] {
   const columnsByAnyTable: Partial<Record<string, readonly string[]>> = recordedColumnsByTable;
@@ -49,7 +46,7 @@ function buildTableRegistry(): Map<string, TableMeta> {
     const recorded = recordedColumnsOf(meta.type, tableName, [...columnNameMap.values()]);
     registry.set(tableName, { ...meta, columnNameMap, strippedKeys, recordedColumns: recorded });
   }
-  // An entry naming no captured table would record nothing: CDC does not start either.
+  // Reject entries referencing uncaptured tables at startup.
   for (const tableName of Object.keys(recordedColumnsByTable)) {
     if (!registry.has(tableName)) throw new Error(`recordedColumnsByTable: ${tableName} is no captured table`);
   }
@@ -57,5 +54,5 @@ function buildTableRegistry(): Map<string, TableMeta> {
   return registry;
 }
 
-/** Captured tables by Drizzle table name. */
+/** Captured tables indexed by Drizzle table name. */
 export const tableRegistry = buildTableRegistry();

@@ -8,17 +8,17 @@ import { getStringValue } from '../lib/row-image';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, TableMeta } from '../types';
 
-/** What one change adds to the counters of one channel. */
+/** Counter deltas contributed by one change to a single channel. */
 export interface CountDelta {
-  /** The channel whose `channel_counters` row takes the deltas. */
+  /** Target channel key in `channel_counters`. */
   channelKey: string;
-  /** An activity time key (`e:li:h:<type>`, `e:lu:h:<type>`) carries epoch ms and merges as a maximum. */
+  /** Delta map; activity time keys (`e:li:h:<type>`, `e:lu:h:<type>`) carry epoch ms and merge via max. */
   deltas: Record<string, number>;
 }
 
 /**
- * Counter deltas of one change, plus a counter bump on its organization's row per counted signal the change moves.
- * @param signals - Defaults to the counted signals of the table's type for this action.
+ * Computes counter deltas for a change, plus organization bumps for its durable signals.
+ * @param signals - Defaults to durable signals matching the table type and action.
  */
 export function getCountDeltas(
   tableMeta: TableMeta,
@@ -43,7 +43,7 @@ function getTableDeltas(
 ): CountDelta[] {
   const { action, organizationId } = activity;
 
-  // Organizations count on no counter row, matching `recountChannelCounters`.
+  // Organizations are excluded from counter rows, matching `recountChannelCounters`.
   if (tableMeta.type === 'organization') return [];
 
   if (tableMeta.kind === 'resource' && (tableMeta.type === 'membership' || tableMeta.type === 'invitation')) {
@@ -51,17 +51,17 @@ function getTableDeltas(
     return delta ? [delta] : [];
   }
 
-  // Changes outside the countable set move nothing, matching the SQL repair.
+  // Non-countable rows produce no deltas, matching SQL recalculation.
   if (tableMeta.kind === 'entity' && organizationId) {
     const countAction = deriveCountAction(action, newRow, oldRow);
     const deltas = countAction ? getEntityDeltas(countAction, organizationId, tableMeta.type, newRow, oldRow, h) : [];
 
-    // A create or an update moves the home channel's activity time; a publish arrives as a create, and a restore moves none.
+    // Creates and updates advance home channel activity time (publishes arrive as creates; restores do not).
     if (h.isProduct(tableMeta.type) && countAction !== null && countAction !== 'delete') {
       const activityAtKey =
         action === 'create' && countAction === 'create' ? `e:li:h:${tableMeta.type}` : countAction === 'update' ? `e:lu:h:${tableMeta.type}` : null;
       if (activityAtKey) {
-        // `e:li:h:` prefers `publishedAt` for CDC and the recalculation to record the same instant.
+        // Prefer `publishedAt` for `e:li:h:` to match SQL recalculation.
         const activityAtSource = activityAtKey.startsWith('e:li:')
           ? (getStringValue(newRow, 'publishedAt') ?? getStringValue(newRow, 'createdAt'))
           : getStringValue(newRow, 'updatedAt');
@@ -79,16 +79,16 @@ function getTableDeltas(
   return [];
 }
 
-/** Existing, published rows count in entity counters and activity times. */
+/** True for active, published rows included in entity counts and activity times. */
 function isCountableRow(row: CdcRowData): boolean {
   return row.deletedAt == null && !isUnpublishedDraft(row);
 }
 
-/** Maps a WAL action by the countable set: entering it is a create, leaving it a delete, staying outside it null. */
+/** Maps a WAL action relative to the countable set: entering -> create, exiting -> delete, outside -> null. */
 function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): ActivityAction | null {
-  // A soft delete carries the row before the delete; a create or a hard delete carries one row image.
+  // Soft deletes include the prior row; creates and hard deletes carry one row image.
   if (action === 'delete' && oldRow) return isCountableRow(oldRow) ? action : null;
-  // The parser refuses an update without its old row.
+  // Parser rejects updates missing an old row.
   if (action !== 'update' || !oldRow) return isCountableRow(newRow) ? action : null;
   const wasCountable = isCountableRow(oldRow);
   const nowCountable = isCountableRow(newRow);
@@ -97,7 +97,7 @@ function deriveCountAction(action: ActivityAction, newRow: CdcRowData, oldRow: C
   return wasCountable && nowCountable ? 'update' : null;
 }
 
-/** `channelId` and `role` are NOT NULL: a row missing one is malformed and yields no delta. */
+/** Returns null if required `channelId` or `role` is missing. */
 function getMembershipDelta(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): CountDelta | null {
   const channelId = getStringValue(newRow, 'channelId');
   if (!channelId) return null;
@@ -123,7 +123,7 @@ function getMembershipDelta(action: ActivityAction, newRow: CdcRowData, oldRow: 
   return null;
 }
 
-/** `m:c:pending` counts draft and pending invitations, never a declined one. */
+/** Tracks draft and pending invitations in `m:c:pending`, excluding declined ones. */
 function getInvitationDelta(action: ActivityAction, newRow: CdcRowData, oldRow: CdcRowData | null): CountDelta | null {
   const channelId = getStringValue(newRow, 'channelId');
   if (!channelId) return null;
@@ -152,7 +152,7 @@ function getInvitationDelta(action: ActivityAction, newRow: CdcRowData, oldRow: 
   return null;
 }
 
-/** A row counts on every non-null ancestor: members screen catchup changes against their own channel's counters. */
+/** Counts rows on every non-null ancestor plus home channel (`e:c:h:`). */
 function getEntityDeltas(
   action: ActivityAction,
   organizationId: string,
@@ -172,7 +172,7 @@ function getEntityDeltas(
       if (ancestor.id === organizationId) continue;
       deltas.push({ channelKey: ancestor.id, deltas: { [counterKey]: value } });
     }
-    // The home count takes a row only at its deepest non-null ancestor.
+    // Home count records a row only at its deepest non-null ancestor.
     const home = h.resolveHomeId(entityType, row) ?? organizationId;
     deltas.push({ channelKey: home, deltas: { [selfCountKey]: value } });
     return deltas;

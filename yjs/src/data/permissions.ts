@@ -19,7 +19,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
-/** The user's memberships in the tenant, which no RLS policy covers: the query filters by tenant itself. */
+/** Queries the user's memberships with an explicit tenant filter (table has no RLS policy). */
 async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; tenantId: string }): Promise<Binding[]> {
   return tx
     .select({ channelType: membershipsTable.channelType, channelId: membershipsTable.channelId, role: membershipsTable.role })
@@ -35,13 +35,13 @@ type EntityRow = Partial<ChannelIdColumns> & {
   deletedAt?: Date | null;
 };
 
-/** The row's tenant, channel and ownership columns; null when the table has no `id` column or no such row exists. */
+/** Reads an entity's tenant, ancestor, and ownership columns, or null if absent. */
 async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityRow | null> {
   const table = toTableName(entityType);
   const existing = await getTableColumnNames({ var: { db: tx } }, { table });
   if (!existing.has('id')) return null;
 
-  // Product tables hold `tenantId` and `organizationId` NOT NULL; `publishedAt` exists only on a type with drafts.
+  // Only select optional columns that exist on this entity table.
   const candidateKeys = ['createdBy', 'publishedAt', 'deletedAt'];
   for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
     candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
@@ -53,7 +53,7 @@ async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: st
   return rows[0] ?? null;
 }
 
-/** Whether a channel the row is homed in or below is archived. The organization never is. */
+/** Returns true if any non-organization ancestor channel of the entity is archived. */
 async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: EntityRow): Promise<boolean> {
   for (const ancestor of hierarchy.resolveNonNullAncestors(entityType, entity)) {
     if (ancestor.id === entity.organizationId) continue;
@@ -65,14 +65,12 @@ async function isUnderArchive(tx: Tx, entityType: ProductEntityType, entity: Ent
   return false;
 }
 
-/** A socket's verdict: the document read from its entity row, `denied` (close 4003) or `deleted` (4410). */
+/** Authorization outcome: resolved document reference, `denied` (4003), or `deleted` (4410). */
 export type DocumentAuthorization = { doc: YjsDocRef } | 'denied' | 'deleted';
 
 /**
- * Authorizes an edit like `getValidProduct(update)` does; the document's tenant and organization come from the row, never the token.
- * A user who may not update the row gets `denied`, also for a soft-deleted row.
- * A row missing in the token's tenant gets `deleted`: the token proves the user could update it within its lifetime.
- * @throws MissingAncestorError if the resolved entity is missing a required ancestor id.
+ * Authorizes collaborative editing against the live entity row using the shared permission engine.
+ * @throws MissingAncestorError if the entity row is missing a required ancestor id.
  */
 export async function authorizeDocument(userId: string, requested: YjsDocRef): Promise<DocumentAuthorization> {
   const { entityType } = requested;
@@ -85,14 +83,12 @@ export async function authorizeDocument(userId: string, requested: YjsDocRef): P
       ]);
 
       if (!entity) return 'deleted';
-      // Defense in depth: RLS limits the read to the token's tenant, which a superuser connection would not.
+      // Verify tenant and organization even if RLS is bypassed.
       if (entity.tenantId !== requested.tenantId) return 'denied';
       if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      // An archived channel closes the products homed in it or below, like `archiveCloses` in the API.
       if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
-      // The row itself goes in as `fields`: without it, every row-derived grant ('own') fails closed.
       const row = rowToCheck(entityType, entity);
 
       const { allowed } = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'update', row);

@@ -7,10 +7,7 @@ import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
 import type { CleanSpanAttributes, TraceContext } from 'shared/telemetry/tracing';
 import { log, service } from './pino';
 
-/**
- * Logs each ended span at trace level.
- * Without an exporter, this processor is what makes `createOtelSDK` build a tracer provider, which gives `withSpan` real trace ids.
- */
+/** Logs ended spans at trace level and ensures `createOtelSDK` creates a tracer provider without an exporter. */
 const debugProcessor: SpanProcessor = {
   onStart: () => {},
   onEnd: (span) => {
@@ -22,11 +19,11 @@ const debugProcessor: SpanProcessor = {
   shutdown: () => Promise.resolve(),
 };
 
-/** Traces and metrics of the service `<slug>-cdc`. */
+/** OpenTelemetry SDK instance for `<slug>-cdc`. */
 export const otel: OtelSDK = createOtelSDK({
   service,
   spanProcessors: [debugProcessor],
-  // `cdcDb`'s connections only: the replication connection belongs to no pool.
+  // Monitors `cdcDb` pool connections only; the replication connection is unpooled.
   pool: { name: 'cdc', load: async () => (await import('./db')).cdcDb.$client },
 });
 
@@ -68,7 +65,7 @@ meter
 
 const tracer = trace.getTracer(service.name);
 
-/** Runs `fn` in a CDC span; `fn` gets the span's W3C context for `_trace`, which the API continues the trace from. */
+/** Runs `fn` inside a CDC span and passes its W3C `TraceContext` for cross-service propagation. */
 export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: (traceContext: TraceContext) => Promise<T>): Promise<T> {
   return tracer.startActiveSpan(name, async (span) => {
     for (const [key, value] of Object.entries(attrs)) {

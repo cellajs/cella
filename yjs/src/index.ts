@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 4d771bb6)
 
-import './lib/tracing'; // the relay's gauges, also where the API process hosts the relay under `singleVM`
+import './lib/tracing'; // Registers OTel gauges, including when hosted inside the API process under singleVM.
 import { appConfig } from 'shared';
 import { waitForApi } from 'shared/service/wait-for-api';
 import { validateLogin } from '#/db/create-connection';
@@ -13,21 +13,20 @@ import { closeWsServer, startWsServer } from './server/ws-server';
 
 let stopOrphanedLogsTimer: (() => void) | undefined;
 
+/** Starts the WebSocket server, log listener, and orphan log sweep. */
 export async function startYjsRelay(): Promise<void> {
-  // In development the API's migrations may still have to create the login.
+  // In dev, API migrations may not have created yjs_role yet.
   if (!appConfig.isDevStack) await validateLogin(db, 'yjs_role');
 
-  // Ahead of the rest: the container platform sees an open port before waitForApi runs.
+  // Bind the port first to satisfy container readiness checks before waitForApi runs.
   startWsServer();
 
-  // Outside writes and other relays' appends reach open sessions through the log listener.
   startLogListener(onLogNotice, catchUpEverySession);
 
-  // Logs no session holds (a relay crash, an HTTP post) are materialized at boot and every `session.finishDelayMs` after.
   stopOrphanedLogsTimer = startOrphanedLogsTimer();
 
   if (appConfig.isDevStack) {
-    // A timeout here must not crash the process: the server already listens and serves once the backend is up.
+    // Do not crash on timeout; the server is already listening.
     waitForApi()
       .then(() => materializeOrphanedLogs())
       .catch((err) => {
@@ -38,7 +37,7 @@ export async function startYjsRelay(): Promise<void> {
   }
 }
 
-/** Stops the orphaned logs timer first, then every socket and the relay's database connections. */
+/** Stops the orphan sweep timer, closes all WebSockets, and drains database connections. */
 export async function stopYjsRelay(): Promise<void> {
   stopOrphanedLogsTimer?.();
   await closeWsServer();

@@ -8,18 +8,15 @@ import { log } from '../lib/pino';
 import type { CounterDeltas } from '../types';
 import type { FlushDeltaPlan } from './plan-flush-deltas';
 
-/** Rows per sequencing statement, which binds their ids and positions as two arrays. */
+/** Rows per sequencing statement (two array parameters: ids and seq values). */
 const sequenceChunkSize = 5000;
 
-/**
- * Upserts the counter rows of `deltasByKey` in one statement and returns each as it left them, by channel key.
- * `apply_flush_deltas` adds a count, keeps the later activity time and reads a frontier as a position in the reserved range.
- */
+/** Upserts counter deltas via `apply_flush_deltas` and returns updated counter rows by channel key. */
 async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Promise<CounterDeltas> {
   const entries = [...deltasByKey].filter(([, deltas]) => Object.keys(deltas).length > 0);
   if (entries.length === 0) return new Map();
 
-  // `jsonb_each` gives the keys in one fixed order, and EXCLUDED holds a channel's deltas merged into an empty row.
+  // `jsonb_each` emits keys in deterministic order; EXCLUDED holds deltas merged onto an empty row.
   const result = await db.execute<{ channel_key: string; counts: Record<string, number> }>(sql`
     INSERT INTO channel_counters (channel_key, counts, updated_at)
     SELECT key, apply_flush_deltas('{}'::jsonb, value), NOW() FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
@@ -32,23 +29,22 @@ async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Pro
 }
 
 /**
- * Applies a delta plan in the flush's transaction and sequences eligible changes with their organization's sequence.
- * Locks each table's product rows in id order, as API writes do; the API never writes a channel counter row.
- * @returns The counter row of each channel the plan wrote, as the flush left it.
+ * Applies a flush delta plan and writes organization `seq` values, locking product rows in id order.
+ * @returns Updated counter rows by channel key.
  */
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
   const { organizationSequenceGroups, countDeltasByChannelKey } = plan;
 
-  // One UPSERT reserves each organization's sequence range, moves its frontiers and carries every channel's count deltas.
+  // Reserve org sequence ranges, advance frontiers, and apply channel count deltas in one UPSERT.
   const deltas: CounterDeltas = new Map(countDeltasByChannelKey);
   for (const { orgKey, changes } of organizationSequenceGroups) {
-    // A type's frontier is the position of its last change in the range: the database adds the sequence the range starts from.
+    // Frontier stores each type's offset in the reserved range; SQL adds the range base.
     const frontiers = Object.fromEntries(changes.map(({ result }, i) => [`${frontierPrefix}${result.tableMeta.type}`, i + 1]));
     deltas.set(orgKey, { ...countDeltasByChannelKey.get(orgKey), ...frontiers, sequence: changes.length });
   }
   const written = await applyCounterDeltas(db, deltas);
 
-  /** The last seq of each row by table: a row changed twice in one flush is sequenced once, with its newest position. */
+  // Latest seq per row and table; a row updated multiple times in one flush is written once.
   const lastSeqByTable = new Map<string, Map<string, number>>();
   for (const group of organizationSequenceGroups) {
     const count = group.changes.length;
@@ -73,7 +69,7 @@ export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Prom
     const ids = [...rows.keys()].sort();
     for (const chunk of chunks(ids, sequenceChunkSize)) {
       const table = sql.identifier(tableName);
-      // `locked` takes the rows in id order before the update writes them: an UPDATE joined to a list locks in no fixed order.
+      // Lock rows in id order before updating to avoid deadlocks with API writes.
       await db.execute(sql`
         WITH locked AS (
           SELECT r.id, v.seq FROM unnest(${sql.param(chunk)}::uuid[], ${sql.param(chunk.map((id) => rows.get(id)))}::bigint[]) AS v(id, seq)

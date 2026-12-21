@@ -1,67 +1,56 @@
 // review:unreviewed
 
-/** The publication CDC reads, built over the captured tables by the CDC migration. */
+/** Publication CDC reads, created over captured tables by the CDC migration. */
 export const cdcPublicationName = 'cdc_pub';
 
-/** The limits and timings of reading, recording, the books and health. */
+/** Limits and timings for replication, retries, sync counters, buffers, and health. */
 export const resourceLimits = {
-  /** The replication connection. */
   replication: {
-    /** How often the acknowledged position is sent again: well inside Postgres's `wal_sender_timeout` of a minute. */
+    /** Interval to re-send the acknowledged LSN, well inside Postgres's 60s `wal_sender_timeout`. */
     statusIntervalMs: 10_000,
   },
 
-  /** Reading again after a failed flush or subscription. */
+  /** Backoff delays after a failed flush or subscription. */
   readAgain: {
-    /**
-     * The wait before each read after a failure, by failures in a row; the last one repeats.
-     * The first is short: a deploy hands the slot over within a second.
-     */
+    /** Delay per consecutive failure (last entry repeats); starts short for fast deploy handoff. */
     delaysMs: [500, 2000, 5000, 15_000, 30_000],
   },
 
-  /** Checking the books against the tables, and rebuilding them when they are wrong or lost. */
+  /** Sync counter verification and rebuild timings. */
   books: {
-    /** Statement timeout of a rebuild's recount, which reads every counted table once while the flushes wait. */
+    /** Statement timeout for a rebuild recount across all counted tables. */
     countTimeoutMs: 10 * 60e3,
-    /** Bounds every statement of a verify's recount and its wait for the stream to pass its snapshot. */
+    /** Timeout for a verify recount and its wait for the stream to pass the snapshot. */
     verifyTimeoutMs: 5 * 60e3,
-    /** Wait before a verify without an answer runs again: a recount that cannot finish never runs back to back. */
+    /** Delay before retrying an unsuccessful verify. */
     verifyRetryMs: 10 * 60e3,
-    /** Hour of the daily verify. */
     verifyHourUtc: 3,
-    /** How often CDC polls for a requested verify or rebuild. */
+    /** Poll interval for requested verify or rebuild operations. */
     requestPollMs: 5000,
   },
 
-  /** Limits Postgres applies to every session of CDC's pool. */
+  /** Session timeouts applied to every CDC pool database connection. */
   database: { lockMs: 10_000, statementMs: 60_000, idleInTransactionMs: 30_000 },
 
   buffers: {
-    /** The shortest time between the starts of two flushes, unless `flushBatchSize` changes are pending. */
+    /** Minimum interval between flush starts unless `flushBatchSize` is reached. */
     flushWindowMs: 50,
-    /** A flush starts at once when this many changes are pending, and the stream is held until they are flushed. */
+    /** Pending change count that triggers an immediate flush and applies backpressure. */
     flushBatchSize: 100,
-    /**
-     * The most changes of a source transaction CDC holds, buffering it whole until its commit at about 2 KB a change.
-     * A larger one is discarded where it passes this, and the books are rebuilt at its commit.
-     */
+    /** Max buffered changes per source transaction (~2 KB each); larger transactions discard and trigger a rebuild. */
     maxTransactionChanges: 100_000,
   },
 
   health: {
-    /** CDC reports unhealthy once the API is away this long: an outage of sync, not a restart. */
+    /** Unhealthy threshold while the API is unreachable. */
     apiAwayUnhealthyMs: 5 * 60e3,
-    /** CDC reports unhealthy once it has read again this long without getting past a failure of any kind. */
+    /** Unhealthy threshold for consecutive failures without progress. */
     stuckUnhealthyMs: 10 * 60e3,
-    /** Slot lag from which CDC reports degraded: it is behind, and the WAL still holds everything. */
+    /** Replication slot lag threshold for degraded health. */
     walLagDegradedBytes: 50 * 1024 * 1024,
-    /** Slot lag from which CDC logs a warning, once per crossing: health is degraded well before it. */
+    /** Replication slot lag threshold to log a warning (once per crossing). */
     walLagWarnBytes: 1 * 1024 * 1024 * 1024,
-    /**
-     * Slot lag from which CDC reports unhealthy, and drops its slot at the next attempt to subscribe.
-     * Far below the database volume (`general.database` in `cella/infra/description.yml`).
-     */
+    /** Replication slot lag threshold for unhealthy status and dropping the slot on next subscribe. */
     walLagUnhealthyBytes: 2 * 1024 * 1024 * 1024,
   },
 } as const;

@@ -11,11 +11,11 @@ const lagPollMs = 10_000;
 const { walLagWarnBytes, walLagUnhealthyBytes } = resourceLimits.health;
 
 class Metrics {
-  /** WAL bytes behind the slot's acknowledged position (null until first poll). */
+  /** WAL bytes behind the slot's acknowledged LSN (null until first poll). */
   lagBytes: number | null = null;
-  /** Whether PostgreSQL reports the replication slot as active (null until first poll). */
+  /** Whether Postgres reports the replication slot as active (null until first poll). */
   slotActive: boolean | null = null;
-  /** pg_replication_slots.wal_status: 'reserved', 'extended', 'unreserved' or 'lost'; null until the first poll. */
+  /** `pg_replication_slots.wal_status`: 'reserved', 'extended', 'unreserved', or 'lost' (null until first poll). */
   slotStatus: string | null = null;
   private lagInterval: ReturnType<typeof setInterval> | null = null;
   private hasWarned = false;
@@ -33,7 +33,7 @@ class Metrics {
     this.lagInterval = null;
   }
 
-  /** Logs once per threshold crossing: health reports the lag itself in every report. */
+  /** Logs once per threshold crossing; health endpoints always report current lag. */
   private logLagThresholds(lagBytes: number): void {
     if (lagBytes < walLagWarnBytes) {
       this.hasWarned = false;
@@ -73,10 +73,10 @@ class Metrics {
         this.hasGoneUnhealthy = false;
       }
     } catch {
-      // Not critical: the next poll reads it.
+      // Non-critical: next poll retries.
     }
   }
 }
 
-/** The last poll of CDC's replication slot. */
+/** Latest polled metrics for CDC's replication slot. */
 export const metrics = new Metrics();

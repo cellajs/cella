@@ -14,54 +14,48 @@ import { getCountDeltas } from '../utils/count-deltas';
 import { mergeDelta } from '../utils/plan-flush-deltas';
 import { log } from './pino';
 
-/** What the COMMIT of a discarded transaction reports. */
+/** Summary emitted on COMMIT for a discarded bulk or oversized transaction. */
 export interface DiscardedTransaction {
-  /** The bulk write row's label, or `oversized` for a transaction past the limit. */
+  /** Bulk write label, or `oversized` when `maxChanges` was exceeded. */
   label: string;
   xid: number;
-  /** Its captured changes per table, those before the discard included. */
+  /** Captured change counts per table, including changes before discard. */
   changes: Record<string, number>;
-  /** When it committed: its changes got no activity. */
+  /** ISO commit timestamp of the discarded transaction. */
   committedAt: string;
 }
 
-/** What a BEGIN tells of its source transaction. */
+/** Metadata for the open source transaction from its BEGIN message. */
 interface OpenTransaction {
   xid: number;
-  /** Commit position: with a change's index it is the change's identity. */
+  /** Commit LSN; combined with change index to form deterministic activity ids. */
   commitLsn: string;
-  /** Activities take it as `createdAt`, part of their key: a change delivered twice is recorded once. */
+  /** ISO commit time used as activity `createdAt` for idempotent redelivery. */
   commitTime: string;
-  /** From the transaction's provenance message. */
   provenance: WriteProvenance | null;
 }
 
-/** The provenance's actor, when set, wins over the row's writer column. */
+/** Applies write provenance to an activity; provenance `actorId` overrides the row's writer column. */
 function applyProvenance(activity: CdcActivity, { actorId, ...recorded }: WriteProvenance): void {
   Object.assign(activity, { ...recorded, actorId: actorId ?? activity.actorId } satisfies Partial<CdcActivity>);
 }
 
-/**
- * Buffers the changes of one source transaction and suppresses deletes cascaded from a deleted channel.
- * A transaction leaves the buffer whole at its COMMIT: a part of one is never handed on.
- */
+/** Buffers changes per source transaction, suppresses cascaded channel deletes, and emits whole transactions at COMMIT. */
 export class TransactionBuffer {
-  /** The source transaction being buffered; null between two. */
   private transaction: OpenTransaction | null = null;
-  /** Kept changes; each takes `commitEndLsn` at the COMMIT. */
+  /** Kept changes awaiting `commitEndLsn` on COMMIT. */
   private keptChanges: Omit<PendingChange, 'commitEndLsn'>[] = [];
 
   private readonly deletedChannelIds = new Set<string>();
 
   private suppressedCount = 0;
 
-  /** Changes of the current transaction per table, kept or suppressed. */
+  /** Total captured changes per table in the current transaction (kept and suppressed). */
   private readonly tableCounts = new Map<string, number>();
 
-  /** What the suppressed deletes take off the row counts, per channel key. */
+  /** Entity count deltas for suppressed cascaded deletes, per channel key. */
   private cascadeCounts: CounterDeltas = new Map();
 
-  /** Set while the current transaction is discarded. */
   private discarded: DiscardedTransaction | null = null;
 
   private readonly onKeptChanges: (changes: PendingChange[]) => Promise<void>;
@@ -76,19 +70,16 @@ export class TransactionBuffer {
     this.maxChanges = maxChanges;
   }
 
-  /**
-   * Opens a source transaction.
-   * @returns When it committed, in Unix milliseconds.
-   */
+  /** Opens a transaction buffer entry and returns commit time in Unix ms. */
   onBegin(msg: Pgoutput.MessageBegin): number {
-    // The replication client reads position 0/0 as null, and no commit lies there.
+    // Replication client reports LSN 0/0 as null, which is invalid for a commit.
     if (msg.commitLsn === null) throw new Error(`BEGIN of transaction ${msg.xid} carries no commit position`);
     const committedAt = commitTimeMs(msg);
     this.transaction = { xid: msg.xid, commitLsn: msg.commitLsn, commitTime: new Date(committedAt).toISOString(), provenance: null };
     return committedAt;
   }
 
-  /** Suppresses cascaded child deletes inline once the parent channel entity delete has been seen. */
+  /** Buffers a change, suppressing child deletes cascaded from an already-seen channel delete. */
   async onChange(lsn: string, result: ParseMessageResult, index: number): Promise<void> {
     const { transaction } = this;
     if (!transaction) throw new Error(`The change at ${lsn} arrived outside a transaction`);
@@ -110,7 +101,7 @@ export class TransactionBuffer {
 
     this.keptChanges.push({ lsn, commitLsn: transaction.commitLsn, index, xid: transaction.xid, result });
 
-    // The transaction is held whole until its commit: past the limit it would exhaust the process's memory.
+    // Cap per-transaction memory; oversized transactions discard and trigger a counter rebuild at COMMIT.
     if (this.keptChanges.length > this.maxChanges) {
       log.error('Transaction holds more changes than CDC buffers: it is discarded and the books rebuilt at its commit', {
         xid: transaction.xid,
@@ -120,7 +111,7 @@ export class TransactionBuffer {
     }
   }
 
-  /** Drops what the open transaction held; every change until its COMMIT is only counted. */
+  /** Discards buffered changes for the open transaction; subsequent changes are counted only. */
   discard(label: string): void {
     const { transaction } = this;
     if (!transaction) throw new Error(`The bulk write ${label} was declared outside a transaction`);
@@ -131,13 +122,13 @@ export class TransactionBuffer {
     this.cascadeCounts = new Map();
   }
 
-  /** The last provenance wins: a nested write sends the same body again. */
+  /** Records transaction provenance; the latest message wins for nested writes. */
   setProvenance(provenance: WriteProvenance): void {
     if (!this.transaction) throw new Error('A provenance message arrived outside a transaction');
     this.transaction.provenance = provenance;
   }
 
-  /** Whether the open transaction is discarded: its changes are counted, not parsed or kept. */
+  /** True while the open transaction is discarded (changes are counted, not parsed). */
   get isDiscarding(): boolean {
     return this.discarded !== null;
   }
@@ -148,9 +139,9 @@ export class TransactionBuffer {
   }
 
   /**
-   * Hands on the kept changes; a second pass catches child deletes that preceded their parent.
-   * @param commitEndLsn - The commit record's end, from the COMMIT: the position a flush of these changes acknowledges.
-   * @returns What a discarded transaction had, for the rebuild that replaces its flush; null when it was handed on.
+   * Flushes kept changes on COMMIT after a second pass for child deletes preceding their parent.
+   * @param commitEndLsn - Commit end LSN acknowledged once flushed.
+   * @returns Discarded transaction summary for counter rebuild, or null if handed off normally.
    */
   async onCommit(commitEndLsn: string | null): Promise<DiscardedTransaction | null> {
     if (commitEndLsn === null) throw new Error('COMMIT carries no end position');
@@ -159,7 +150,7 @@ export class TransactionBuffer {
       this.reset();
       return discarded;
     }
-    // Children that preceded their parent delete in WAL order; the parent-first case is already gone.
+    // Suppress child deletes that appeared before their parent channel delete in WAL order.
     const kept: PendingChange[] = [];
     for (const change of this.keptChanges) {
       if (this.isCascadedDelete(change.result)) this.countCascadedDelete(change.result);
@@ -182,7 +173,7 @@ export class TransactionBuffer {
     return this.transaction !== null;
   }
 
-  /** Forgets the transaction being buffered: the replication stream starts over and delivers it again. */
+  /** Clears buffered transaction state for replay on the next subscription. */
   reset(): void {
     this.transaction = null;
     this.keptChanges = [];
@@ -193,7 +184,7 @@ export class TransactionBuffer {
     this.discarded = null;
   }
 
-  /** Sums what a suppressed delete takes off the row counts; only numbers per channel are kept, never the row. */
+  /** Accumulates entity count deltas for a suppressed cascaded delete. */
   private countCascadedDelete({ tableMeta, activity, rowData, oldRowData }: ParseMessageResult): void {
     for (const { channelKey, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData ?? null)) {
       const counts = Object.fromEntries(Object.entries(deltas).filter(([key]) => key.startsWith(entityCountPrefix)));
@@ -201,7 +192,7 @@ export class TransactionBuffer {
     }
   }
 
-  /** Hands the counts to the first kept channel delete, minus counts on channels this transaction deleted. */
+  /** Attaches cascade count deltas to the first kept channel delete, excluding deleted channels. */
   private attachCascadeCounts(kept: PendingChange[]): void {
     for (const channelId of this.deletedChannelIds) this.cascadeCounts.delete(channelId);
     if (this.cascadeCounts.size === 0) return;
@@ -209,7 +200,7 @@ export class TransactionBuffer {
     if (carrier) carrier.cascadeCounts = this.cascadeCounts;
   }
 
-  /** Whether a change deletes a row under a channel this transaction deleted. */
+  /** True when a delete targets a non-channel row under a channel deleted in this transaction. */
   private isCascadedDelete({ activity }: ParseMessageResult): boolean {
     if (this.deletedChannelIds.size === 0 || activity.action !== 'delete') return false;
 

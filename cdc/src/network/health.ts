@@ -15,24 +15,24 @@ type HealthDetails = {
   replication: ReplicationStatus;
   lastAckedLsn: string | null;
   apiAwaySince: string | null;
-  /** Whether Postgres reports the slot as read; null until the first poll of the slot. */
+  /** Whether Postgres reports the replication slot as active (null until first poll). */
   slotActive: boolean | null;
   slotStatus: string | null;
   lagBytes: number | null;
-  /** Time since the commit of the last source transaction read; null before the first. */
+  /** Elapsed ms since last source transaction commit (null until first transaction). */
   lagMs: number | null;
   lastChangeAt: string | null;
   failure: ReplicationFailure | null;
-  /** What the setup check found wrong; CDC reads nothing until this is empty. */
+  /** Setup validation errors; CDC does not subscribe while non-empty. */
   setupProblems: string[];
   messagesSent: number;
   eventLoopDelayMs: number;
 };
 
-/** CDC's grade of itself, which its endpoint answers and its health report carries to the API. */
+/** Health grade returned by `/health` and sent in health reports to the API. */
 export interface HealthGrade {
   status: HealthStatus;
-  /** Why the status is not healthy, one identifier per rule that holds; the rules that make it unhealthy come first. */
+  /** Active degradation/unhealthy rule identifiers, unhealthy rules first. */
   reasons: string[];
   details: HealthDetails;
 }
@@ -42,8 +42,8 @@ function holding(rules: [holds: boolean, reason: string][]): string[] {
 }
 
 /**
- * One grade for the endpoint and the health report to the API alike: the two never disagree.
- * Unhealthy needs a person or fails a deploy; degraded passes by itself, e.g. once the API comes back.
+ * Computes CDC's health grade for both `/health` and API health reports.
+ * Unhealthy requires intervention or fails deploys; degraded recovers automatically.
  */
 export function gradeHealth(): HealthGrade {
   const { failure, stuck, setupProblems, subscribed } = replicationState;
@@ -55,7 +55,7 @@ export function gradeHealth(): HealthGrade {
     [setupProblems.length > 0, 'setup_problems'],
     [apiAwayMs !== null && apiAwayMs > limits.apiAwayUnhealthyMs, 'api_away'],
     [stuck, 'reading_again'],
-    // The slot does not hold the WAL CDC needs any more, or is about to lose it.
+    // Slot lost needed WAL or is about to lose it.
     [slotStatus === 'lost' || slotStatus === 'unreserved', 'slot_lost'],
     [lagBytes !== null && lagBytes >= limits.walLagUnhealthyBytes, 'wal_lag_critical'],
     [eventLoopDelayMs >= eventLoopDelayLimitsMs.unhealthy, 'event_loop_lag'],
@@ -63,7 +63,7 @@ export function gradeHealth(): HealthGrade {
 
   const degradedReasons = holding([
     [apiAwayMs !== null, 'api_away'],
-    // Between two reads, and while another CDC process still holds the slot during a deploy.
+    // Between reconnects or while another CDC instance holds the slot during a deploy.
     [!subscribed && apiAwayMs === null && setupProblems.length === 0, 'replication_stopped'],
     [failure !== null, 'reading_again'],
     [subscribed && slotStatus !== null && slotActive === false, 'slot_inactive'],
@@ -91,7 +91,7 @@ export function gradeHealth(): HealthGrade {
   };
 }
 
-/** CDC's one component of its `/health?depth=full`: the grade its health report carries to the API. */
+/** Returns CDC's component entry for `/health?depth=full`. */
 export function healthComponents(): Record<string, HealthComponent> {
   const { status, reasons } = gradeHealth();
   return { cdc: { status, reason: reasons.length ? reasons.join(',') : undefined } };

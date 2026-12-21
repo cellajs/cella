@@ -6,13 +6,10 @@ import { findOrphanedLogs } from '../data/storage';
 import { log } from '../lib/pino';
 import { finishOrphan } from './sessions';
 
-/** The sweep under way on this relay, if any: a run that comes due meanwhile joins it. */
+/** In-flight sweep promise; concurrent callers reuse it. */
 let running: Promise<void> | null = null;
 
-/**
- * Finishes the log of each document no session stamped within the finish grace, like an idle session's finish.
- * A log the backend did not materialize keeps its rows for a later sweep.
- */
+/** Compacts and materializes logs whose documents have no active session stamp within `finishDelayMs`. */
 export function materializeOrphanedLogs(): Promise<void> {
   running ??= sweepOnce().finally(() => {
     running = null;
@@ -37,10 +34,7 @@ async function sweepOnce(): Promise<void> {
   }
 }
 
-/**
- * Sweeps every `session.finishDelayMs`: a document edited over HTTP alone is folded 5 to 10 minutes after its last post.
- * @returns A function that stops the sweeps.
- */
+/** Starts periodic orphan log sweeps every `session.finishDelayMs`; returns a stop function. */
 export function startOrphanedLogsTimer(): () => void {
   const timer = setInterval(() => {
     materializeOrphanedLogs().catch((err) => log.warn('Sweep failed', { err }));

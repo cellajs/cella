@@ -8,28 +8,25 @@ import { changesOf, convertRowKeys, isTombstone, pickPermissionRowData, stripRow
 import type { TableMeta } from '../types';
 import type { ParseMessageResult } from './parse-message';
 
-/**
- * None is a user's edit: CDC writes `seq`, every write rewrites `stx`, and `path` is generated from the channel id columns.
- * `isReferenceStripWrite` relies on `stx` staying out of the diff.
- */
+/** Non-user-edited columns excluded from change detection (`isReferenceStripWrite` relies on `stx` being excluded). */
 const bookkeepingFields = new Set(['stx', 'seq', 'path']);
 
 /**
- * An update as CDC records it; a product's soft delete becomes a `delete` carrying the tombstone and the row before it.
- * @returns null for an update of `bookkeepingFields` or `updatedAt` alone, of a tombstone, or by CDC's embedding strip.
- * @throws When the update carries no old row, which a table with REPLICA IDENTITY FULL always sends.
+ * Parses an update message; product soft deletes become `delete` actions carrying the tombstone and prior row.
+ * @returns Null for bookkeeping-only, `updatedAt`-only, tombstone, or embedding-strip updates.
+ * @throws If `message.old` is missing (requires REPLICA IDENTITY FULL).
  */
 export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdate): ParseMessageResult | null {
   if (!message.old) throw new Error(`An update of ${message.relation.name} carries no old row: the table needs REPLICA IDENTITY FULL`);
   const rowData = convertRowKeys(message.new, tableMeta.columnNameMap);
   const oldRowData = convertRowKeys(message.old, tableMeta.columnNameMap);
 
-  // JSON comparison covers objects and arrays.
+  // JSON comparison handles nested objects and arrays.
   const changedFields = Object.keys(rowData).filter(
     (field) => !bookkeepingFields.has(field) && JSON.stringify(oldRowData[field]) !== JSON.stringify(rowData[field]),
   );
 
-  // A write that changes no field still moves updatedAt.
+  // No-op writes still advance `updatedAt`.
   if (changedFields.every((field) => field === 'updatedAt')) return null;
 
   if (isTombstone(oldRowData) && isTombstone(rowData)) return null;
@@ -39,19 +36,19 @@ export function parseUpdate(tableMeta: TableMeta, message: Pgoutput.MessageUpdat
     return { activity, rowData: stripRowData(tableMeta, rowData), oldRowData: stripRowData(tableMeta, oldRowData), movedFrom: null, tableMeta };
   }
 
-  // CDC's own strip of an embedding column carries no user mutation.
+  // Skip CDC's own embedding reference strip writes.
   if (isReferenceStripWrite(tableMeta.type, changedFields)) return null;
 
   const activity = createActivity(tableMeta, rowData, 'update', changedFields);
   activity.changes = changesOf(tableMeta, oldRowData, rowData);
 
-  // Only the ancestor path tells a move: a channel's own id never changes in an update.
+  // Detect moves via ancestor path; a channel's own id never changes on update.
   const oldLocation = hierarchy.computeProductPath(tableMeta.type, oldRowData);
   const newLocation = hierarchy.computeProductPath(tableMeta.type, rowData);
   const moved = oldLocation !== null && newLocation !== null && oldLocation !== newLocation;
   const movedFrom = moved ? pickPermissionRowData(oldRowData) : null;
 
-  // Stripped after the diff: nothing downstream reads the large columns.
+  // Strip large and unserved columns after diffing.
   return {
     activity,
     rowData: stripRowData(tableMeta, rowData),

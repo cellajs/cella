@@ -11,11 +11,11 @@ import { startCdc, stopCdc } from './pipeline/start';
 
 let healthServer: ServerType | null = null;
 
-/** Serves CDC's health and runs CDC; resolves once CDC stops, which `stopCdcService` does. */
+/** Starts the CDC health server and replication loop; resolves once `stopCdcService` stops CDC. */
 export async function startCdcService(): Promise<void> {
   const healthApp = createHealthApp({ version: env.RELEASE_SHA, components: healthComponents });
 
-  // `hostname` is the Host fallback for a host-less HTTP/1.0 probe, which @hono/node-server otherwise answers 400.
+  // `hostname` acts as Host fallback for host-less HTTP/1.0 probes (otherwise @hono/node-server returns 400).
   const { port } = appConfig.services.cdc;
   healthServer = serve({ fetch: healthApp.fetch, hostname: listenHost(), port }, () => {
     log.info(`CDC health server listening on port ${port}`);

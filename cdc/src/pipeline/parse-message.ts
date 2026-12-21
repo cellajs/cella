@@ -11,18 +11,18 @@ import { tableRegistry } from '../table-registry';
 import type { CdcRowData, RowData, TableMeta } from '../types';
 import { parseUpdate } from './parse-update';
 
-/** A change of a row, the one kind of message the parser reads. */
+/** Row-level DML pgoutput message types handled by the parser. */
 export type DmlMessage = Pgoutput.MessageInsert | Pgoutput.MessageUpdate | Pgoutput.MessageDelete;
 
-/** An activity before its flush adds the id; it carries every channel id column, also one `activitiesTable` lacks. */
+/** Activity before flush assigns its id, including all channel id columns. */
 export type CdcActivity = Omit<WireActivity, 'id'> & Pick<ActivityModel, keyof typeof unsentActivityColumns> & ChannelIdColumns;
 
-/** A change as the parser hands it on: its activity, its row and, for an update, the row as it was. */
+/** Parsed row change: activity, stripped row image, optional prior row, and table metadata. */
 export interface ParseMessageResult {
   activity: CdcActivity;
   rowData: CdcRowData;
   oldRowData: CdcRowData | null;
-  /** For a row that moved: the permission fields it had, so the stream can drop subscribers who lost access. */
+  /** Previous permission fields when a product row moved, for dropping subscribers who lost access. */
   movedFrom?: PermissionRowData | null;
   tableMeta: TableMeta;
 }
@@ -35,8 +35,8 @@ function parseWholeRow(tableMeta: TableMeta, row: RowData | null, action: 'creat
 }
 
 /**
- * The change a row message describes, as CDC records it.
- * @returns null for an uncaptured table, the removal of a tombstone and an update that changed nothing a client holds.
+ * Parses a DML message into an activity and row image.
+ * @returns Null for uncaptured tables, tombstone hard deletes, and no-op updates.
  */
 export function parseMessage(message: DmlMessage): ParseMessageResult | null {
   const tableMeta = tableRegistry.get(message.relation.name);
@@ -48,7 +48,7 @@ export function parseMessage(message: DmlMessage): ParseMessageResult | null {
     case 'update':
       return parseUpdate(tableMeta, message);
     case 'delete': {
-      // Skips retention's tombstone removal: clients got the delete as the tombstone, and counters never counted it.
+      // Skip hard deletes of tombstones: clients already received the soft delete and counters excluded them.
       const removed = parseWholeRow(tableMeta, message.old, 'delete');
       return isTombstone(removed.rowData) ? null : removed;
     }

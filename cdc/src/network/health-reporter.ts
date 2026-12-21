@@ -5,25 +5,24 @@ import { replicationState } from '../lib/replication-state';
 import { gradeHealth } from './health';
 import { wsClient } from './websocket-client';
 
-/** Several reports fit within the time after which the API closes a socket it hears nothing from. */
+/** Health report interval; well below the API's idle WebSocket close timeout. */
 const healthReportIntervalMs = 15_000;
 
 let timer: NodeJS.Timeout | null = null;
 
-/** Sends CDC's health now: a new generation of the books and a new connection need not wait for the timer. */
+/** Sends an immediate health report on generation updates and WebSocket reconnects. */
 export function sendHealthReport(): void {
   if (!wsClient.isConnected()) return;
-  // CDC's grade, which the API passes on, and the generation of the books.
   const payload = { ...gradeHealth(), generation: replicationState.generation };
   try {
     wsClient.send({ _control: 'health', payload });
   } catch (error) {
-    // Called from a timer and the socket's open event, where a throw would end the process.
+    // Called from timer and WebSocket open event where an unhandled throw crashes the process.
     log.warn('Health report failed', { err: error });
   }
 }
 
-/** Sends CDC's health report to the API on a timer and each time the socket opens. */
+/** Starts periodic and on-open health reporting to the API. */
 export function startHealthReporter(): void {
   if (timer) return;
   wsClient.onOpen = sendHealthReport;
@@ -31,7 +30,7 @@ export function startHealthReporter(): void {
   timer.unref?.();
 }
 
-/** Ends the reports at shutdown. */
+/** Stops periodic health reporting at shutdown. */
 export function stopHealthReporter(): void {
   wsClient.onOpen = null;
   if (timer) {

@@ -8,12 +8,11 @@ import { gradeEventLoop } from '#/lib/health-grades';
 import { logListenerStatus } from '../data/listener';
 import { env } from '../env';
 
-/** The relay's process and its log listener. */
 const healthRoutes = createHealthApp({
   version: env.RELEASE_SHA,
   components: () => ({
     yjs: { status: gradeEventLoop(getEventLoopDelayMs()) },
-    // A listener that is down leaves outside writes to the active stamp, up to a minute late: degraded, not down.
+    // Report degraded while reconnecting; outside writes fall back to active-stamp polling (up to 1 min delay).
     listener: logListenerStatus() === 'connecting' ? { status: 'degraded', reason: 'listener_connecting' } : { status: 'healthy' },
   }),
 });

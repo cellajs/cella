@@ -9,22 +9,21 @@ import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message'
 import type { CdcRowData, CounterDeltas, PendingChange } from '../types';
 import { getCountDeltas } from './count-deltas';
 
-/** One sequence group per organization, plus the accumulated count deltas. */
+/** Sequence groups per organization and merged count deltas for a flush. */
 export interface FlushDeltaPlan {
   organizationSequenceGroups: OrganizationSequenceGroup[];
-  /** Merged across all changes by channelKey; excludes sequence and frontier deltas. */
+  /** Merged count deltas by channel key, excluding sequence and frontier keys. */
   countDeltasByChannelKey: CounterDeltas;
 }
 
-/** The sequenceable changes of one organization in one flush, which take consecutive values of its sequence. */
+/** Sequenceable changes for one organization in a flush, assigned consecutive `seq` values. */
 interface OrganizationSequenceGroup {
-  /** The organization whose sequence this group reserves from. */
   orgKey: string;
-  /** Sequenceable changes in WAL order, one sequence value each; seq values are assigned after RETURNING. */
+  /** Sequenceable changes in WAL order; `seq` is assigned after counter UPSERT RETURNING. */
   changes: PendingChange[];
 }
 
-/** Home key of a product row: its deepest populated ancestor, else the organization; throws without either. */
+/** Returns a product row's home channel key (deepest populated ancestor or organization); throws if missing. */
 export function resolveChannelKey(entityType: string, rowData: CdcRowData, activity: CdcActivity, h: EntityHierarchy = hierarchy): string {
   const deepest = h.resolveHomeId(entityType, rowData);
   if (deepest) return deepest;
@@ -32,7 +31,7 @@ export function resolveChannelKey(entityType: string, rowData: CdcRowData, activ
   throw new Error(`No channel for ${entityType} row ${rowData.id}: the hierarchy model requires an organization ancestor`);
 }
 
-/** Merges deltas into those of a channel key: a count adds up, an activity time or a frontier keeps the highest value. */
+/** Merges `deltas` into `map` for `channelKey` (sums counts; keeps max for timestamps and frontiers). */
 export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Record<string, number>): void {
   const existing = map.get(channelKey);
   if (existing) {
@@ -46,7 +45,7 @@ export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Recor
 
 type SequenceableChange = Pick<ParseMessageResult, 'tableMeta' | 'activity' | 'rowData'>;
 
-/** True for a change that leaves a product row in its table. */
+/** True for changes that produce or keep a product row in its table (excludes hard deletes). */
 export function isSequenceable({ tableMeta, activity: { action }, rowData }: SequenceableChange, h: EntityHierarchy = hierarchy): boolean {
   if (tableMeta.kind !== 'entity' || !h.isProduct(tableMeta.type)) return false;
   return action === 'create' || action === 'update' || (action === 'delete' && isTombstone(rowData));
@@ -59,7 +58,7 @@ export function organizationOf({ result: { tableMeta, activity, rowData } }: Pic
   return activity.organizationId;
 }
 
-/** A channel deleted in one flush with an ancestor moves no row-naming signal: readers drop it with the ancestor. */
+/** Suppresses row-identifying durable signals for channels deleted in the same flush as an ancestor. */
 function flushSignals(changes: PendingChange[], h: EntityHierarchy = hierarchy): (change: PendingChange) => CountedSignal[] {
   const isChannelDelete = ({ result: { tableMeta, activity } }: PendingChange) => activity.action === 'delete' && h.isChannel(tableMeta.type);
   const deletedChannelIds = new Set(changes.filter(isChannelDelete).map(({ result }) => result.rowData.id));
@@ -71,7 +70,7 @@ function flushSignals(changes: PendingChange[], h: EntityHierarchy = hierarchy):
   };
 }
 
-/** Plans one sequence range per organization, shared by every product type in WAL order, and merges count deltas. */
+/** Plans per-organization sequence ranges and merges count deltas in WAL order. */
 export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = hierarchy): FlushDeltaPlan {
   const sequenceable = changes.filter(({ result }) => isSequenceable(result, h));
   const organizationSequenceGroups = [...Map.groupBy(sequenceable, organizationOf)].map(([orgKey, group]) => ({ orgKey, changes: group }));
@@ -83,7 +82,7 @@ export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = h
     for (const { channelKey, deltas } of getCountDeltas(result.tableMeta, result.activity, result.rowData, result.oldRowData, h, signalsOf(change))) {
       mergeDelta(countDeltasByChannelKey, channelKey, deltas);
     }
-    // Cascaded rows' deletes were suppressed: the channel delete carries their counts.
+    // Apply counts from suppressed cascaded deletes attached to the channel delete.
     for (const [channelKey, deltas] of cascadeCounts ?? []) mergeDelta(countDeltasByChannelKey, channelKey, deltas);
   }
 
@@ -91,11 +90,11 @@ export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = h
 }
 
 /**
- * The counter each change gave its signals: per organization and signal type, consecutive values up to the stored one.
- * A cascade's counts, moved without a change of their own, sit below these counters: a client sees a gap.
- * @param changes - The changes the flush recorded, in commit order.
- * @param counters - The counter row of each organization as the flush left it.
- * @returns Counters by signal type per change: empty for a covered change, absent for one that moves no signal.
+ * Maps each change to its assigned durable signal counters, walking backwards from post-flush totals.
+ * Cascade counts without individual changes sit below these values, creating an expected gap.
+ * @param changes - Recorded flush changes in commit order.
+ * @param counters - Post-flush counter rows by channel key.
+ * @returns Signal counters per change: empty object when suppressed, omitted when no signal applies.
  */
 export function signalCountersOf(
   changes: PendingChange[],
@@ -109,7 +108,7 @@ export function signalCountersOf(
     const { tableMeta, activity } = change.result;
     if (!activity.organizationId) continue;
     const signals = signalsOf(change);
-    // An empty record tells the API to send no live signal for the covered change.
+    // Empty record instructs the API to omit the live signal for this covered change.
     if (signals.length < countedSignalsOf(tableMeta.type, activity.action, h).length) countersByChange.set(change, {});
     for (const { type } of signals) {
       const key = `${activity.organizationId}:${type}`;

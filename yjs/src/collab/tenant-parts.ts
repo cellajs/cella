@@ -6,33 +6,31 @@ import type { CollabSocket } from './sessions';
 
 const { relay, socket: socketLimits } = resourceLimits;
 
-/** Which limit refuses: the tenant's part (`part`) or what all tenants on the relay hold together (`whole`). */
+/** Which quota rejected an operation: the tenant's share (`part`) or relay-wide total (`whole`). */
 type HeldLimit = 'part' | 'whole';
 
-/** A socket also passes a limit of its own (`socket`). */
+/** Quota scope exceeded: per-socket, per-tenant share, or relay-wide total. */
 export type Limit = 'socket' | HeldLimit;
 
-/** What one socket holds: bytes sent to it that have not left the process, and charged bytes of its queued frames. */
+/** Buffered unsent bytes and queued incoming frame bytes tracked for one socket. */
 interface SocketHold {
   unsentBytes: number;
   queuedBytes: number;
 }
 
-/** What one tenant holds of the relay; a tenant that holds nothing has no entry. */
+/** Resource usage tracked per tenant; empty entries are deleted. */
 interface TenantHold {
   sockets: Map<CollabSocket, SocketHold>;
   unsentBytes: number;
-  /** Outlives a socket's place: its queue runs on after its close. */
+  /** Outlives socket removal because queued tasks still drain after close. */
   queuedBytes: number;
 }
 
 const holdsByTenant = new Map<string, TenantHold>();
 
-/** All tenants' open sockets. */
 let openSockets = 0;
-/** All tenants' queued bytes, overhead included. */
+/** Total queued bytes across all tenants, including per-frame overhead. */
 let queuedBytes = 0;
-/** All tenants' unsent bytes. */
 let unsentBytes = 0;
 
 function holdOf(tenantId: string): TenantHold {
@@ -48,19 +46,19 @@ function forgetIfEmpty(tenantId: string, hold: TenantHold): void {
   if (hold.sockets.size === 0 && hold.queuedBytes === 0) holdsByTenant.delete(tenantId);
 }
 
-/** The tenant's open sockets, queued and unsent bytes; undefined for a tenant that holds nothing. */
+/** Returns current socket, queued-byte, and unsent-byte usage for a tenant, or undefined if idle. */
 export function heldBy(tenantId: string): { sockets: number; queuedBytes: number; unsentBytes: number } | undefined {
   const hold = holdsByTenant.get(tenantId);
   return hold && { sockets: hold.sockets.size, queuedBytes: hold.queuedBytes, unsentBytes: hold.unsentBytes };
 }
 
-/** The limit one more socket of the tenant would pass; null while it has room. */
+/** Returns the quota that another socket for `tenantId` would exceed, or null if allowed. */
 export function socketLimit(tenantId: string): HeldLimit | null {
   if ((holdsByTenant.get(tenantId)?.sockets.size ?? 0) >= tenantPartOf(relay.maxSockets)) return 'part';
   return openSockets >= relay.maxSockets ? 'whole' : null;
 }
 
-/** Counts an open socket for its tenant; returns null once counted, else the limit that refuses it. */
+/** Reserves a socket slot for `tenantId`; returns null on success or the exceeded quota. */
 export function takeSocket(tenantId: string, socket: CollabSocket): HeldLimit | null {
   const limit = socketLimit(tenantId);
   if (limit) return limit;
@@ -69,7 +67,7 @@ export function takeSocket(tenantId: string, socket: CollabSocket): HeldLimit | 
   return null;
 }
 
-/** Gives back a socket's place and its unsent bytes; a socket the tenant does not hold changes nothing. */
+/** Releases a socket slot and its unsent bytes; no-op if untracked. */
 export function releaseSocket(tenantId: string, socket: CollabSocket): void {
   const hold = holdOf(tenantId);
   const socketHold = hold.sockets.get(socket);
@@ -85,8 +83,8 @@ export function releaseSocket(tenantId: string, socket: CollabSocket): void {
 const chargedBytes = (frameBytes: number) => frameBytes + relay.queuedFrameOverheadBytes;
 
 /**
- * Charges a frame about to wait in the socket's queue; returns null once charged, else the limit that refuses it.
- * @throws For a socket that holds no place: the upgrade takes every socket's place before its first frame.
+ * Reserves queued-frame bytes for a socket; returns null on success or the exceeded quota.
+ * @throws If the socket has no reserved slot.
  */
 export function takeQueuedFrame(tenantId: string, socket: CollabSocket, frameBytes: number): Limit | null {
   const hold = holdsByTenant.get(tenantId);
@@ -102,7 +100,7 @@ export function takeQueuedFrame(tenantId: string, socket: CollabSocket, frameByt
   return null;
 }
 
-/** Releases what `takeQueuedFrame` charged, once the frame's task ran or was skipped. */
+/** Releases bytes reserved by `takeQueuedFrame` after the task runs or is skipped. */
 export function releaseQueuedFrame(tenantId: string, socket: CollabSocket, frameBytes: number): void {
   const bytes = chargedBytes(frameBytes);
   const hold = holdOf(tenantId);
@@ -113,10 +111,7 @@ export function releaseQueuedFrame(tenantId: string, socket: CollabSocket, frame
   forgetIfEmpty(tenantId, hold);
 }
 
-/**
- * Charges bytes sent to a socket until they leave the process; returns the send callback that releases them.
- * A socket no tenant holds is charged nothing: the upgrade takes every socket's place, so only a unit test's socket has none.
- */
+/** Reserves unsent bytes for a socket and returns the `ws.send` callback that releases them. */
 export function chargeUnsent(tenantId: string, socket: CollabSocket, bytes: number): () => void {
   const hold = holdsByTenant.get(tenantId);
   const socketHold = hold?.sockets.get(socket);
@@ -125,7 +120,7 @@ export function chargeUnsent(tenantId: string, socket: CollabSocket, bytes: numb
   hold.unsentBytes += bytes;
   unsentBytes += bytes;
   return () => {
-    // A socket released at its close or its end gave back what it held.
+    // Skip if `releaseSocket` already reclaimed this socket's unsent bytes.
     if (hold.sockets.get(socket) !== socketHold) return;
     socketHold.unsentBytes -= bytes;
     hold.unsentBytes -= bytes;
@@ -133,7 +128,6 @@ export function chargeUnsent(tenantId: string, socket: CollabSocket, bytes: numb
   };
 }
 
-/** A socket to end for unsent bytes, the limit its tenant passes, and what it holds. */
 interface UnsentHolder {
   tenantId: string;
   socket: CollabSocket;
@@ -149,10 +143,7 @@ function largestHolder(tenantId: string, hold: TenantHold, limit: HeldLimit): Un
   return largest;
 }
 
-/**
- * The socket to end before a frame of `frameBytes` to the tenant fits; null once it fits, or when no socket holds anything to give back.
- * Past the tenant's part, its own largest holder; past the relay's whole, the largest holder of the tenant that holds most.
- */
+/** Returns the largest unsent-byte holder to terminate before sending `frameBytes`, or null if within limits. */
 export function unsentHolderToEnd(tenantId: string, frameBytes: number): UnsentHolder | null {
   const hold = holdsByTenant.get(tenantId);
   if (hold && hold.unsentBytes + frameBytes > tenantPartOf(relay.maxUnsentBytes)) {

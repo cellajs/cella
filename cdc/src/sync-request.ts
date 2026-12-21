@@ -4,7 +4,7 @@ import process from 'node:process';
 import { awaitSyncCounterResult, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { cdcDb } from './lib/db';
 
-/** `pnpm sync verify` and `pnpm sync rebuild`: asks the running CDC to verify its books or rebuild them, and waits. */
+/** CLI for `pnpm sync verify` and `pnpm sync rebuild`: requests a sync counter verify or rebuild and awaits the result. */
 async function main(): Promise<void> {
   const request = process.argv[2];
   if (request !== 'verify' && request !== 'rebuild') throw new Error('Usage: sync-request <verify|rebuild>');

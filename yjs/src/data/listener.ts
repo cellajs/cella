@@ -8,12 +8,12 @@ import { createListenerClient } from './db';
 const reconnectMinMs = 1000;
 const reconnectMaxMs = 30_000;
 
-/** `listening`: notices arrive. `connecting`: started, and (re)connecting. `off`: never started, or stopped. */
+/** Status of the Postgres LISTEN client. */
 export type LogListenerStatus = 'listening' | 'connecting' | 'off';
 
 interface ListenerHandlers {
   onNotice: (notice: LogNotice) => void;
-  /** Runs after every LISTEN, the first too: notices sent while no connection listened never arrive. */
+  /** Invoked after every successful LISTEN to catch up on missed notices. */
   onListening: () => void;
 }
 
@@ -23,15 +23,12 @@ let status: LogListenerStatus = 'off';
 let attempts = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** The listener's state, for `/health?depth=full`. */
+/** Returns the current LISTEN client status for health checks. */
 export function logListenerStatus(): LogListenerStatus {
   return status;
 }
 
-/**
- * Listens on the Yjs log channel, where every append and retirement, by the backend or any relay, notifies at commit.
- * No error reaches the process: an uncaught error would end the relay, and under singleVM the whole API.
- */
+/** Starts listening for Yjs log notices with automatic reconnect; errors are handled internally. */
 export function startLogListener(onNotice: ListenerHandlers['onNotice'], onListening: ListenerHandlers['onListening']): void {
   if (handlers) return;
   handlers = { onNotice, onListening };
@@ -39,7 +36,7 @@ export function startLogListener(onNotice: ListenerHandlers['onNotice'], onListe
   void connect();
 }
 
-/** Stops listening and closes the connection; no reconnect follows. */
+/** Stops the LISTEN client permanently and cancels any pending reconnect. */
 export async function stopLogListener(): Promise<void> {
   handlers = null;
   status = 'off';
@@ -67,7 +64,6 @@ async function connect(): Promise<void> {
     drop(next, err);
     return;
   }
-  // Stopped, or dropped, while it connected.
   if (client !== next || !handlers) return;
   if (attempts > 0) log.info('Yjs log listener reconnected', { attempts });
   attempts = 0;

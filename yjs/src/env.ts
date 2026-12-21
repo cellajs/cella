@@ -15,5 +15,5 @@ const envSchema = serviceEnvBase.extend({
   YJS_DATABASE_POOL_MAX: z.coerce.number().default(10),
 });
 
-/** The relay's environment, parsed at import: a missing or malformed variable stops the relay before it listens. */
+/** Validated env vars for the Yjs relay; throws at import on missing or invalid values. */
 export const env = parseEnv(envSchema, process.env);
