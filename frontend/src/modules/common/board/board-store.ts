@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 interface BoardStoreState {
   /**
@@ -81,14 +81,12 @@ export const useBoardStore = create<BoardStoreState>()(
       })),
       {
         version: 1,
-        name: 'board',
-        skipHydration: true,
+        ...localUserPersist('board', (): LocalUserStore => useBoardStore),
         partialize: (state) => ({
           panelCollapseState: state.panelCollapseState,
           boardLayouts: state.boardLayouts,
           boardPanelOrders: state.boardPanelOrders,
         }),
-        storage: createJSONStorage(() => idbKvStorage('board')),
       },
     ),
     { enabled: isDebugMode, name: 'board store' },

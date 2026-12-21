@@ -247,7 +247,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
 ## 5. Channel entity
 
 Copy from `organization`. The organization is the spine: it has no parent, one per tenant, and its
-create is gated by the tenant alone. A channel below it differs where this section says. A channel
+create makes its tenant. A channel below it differs where this section says. A channel
 table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or offline queue applies.
 
 ### Backend
@@ -418,8 +418,8 @@ Rows that already exist need a data migration that gives them the new id column.
   create's transaction.
 - **Scheduled jobs and queues**: `jobs` and `queues` in `defineBackendModule`; the jobs service
   creates and runs them ([Jobs](../../docs/JOBS.md)).
-- **A per-user client store** (recent picks): `idbKvStorage('<base>')` with `skipHydration: true`,
-  registered in `frontend/src/query/local-user-stores.app.ts` (pinned).
+- **A per-user client store** (recent picks): `localUserPersist('<base>', ...)` spread into its `persist`
+  options, and the store imported by the `<name>-module` file.
 - **Error types of its own**: `<type>` and `<type>.text` in `shared/locales/en/error.app.json`, thrown as
   `new AppError(status, '<type>', severity)`.
 - **Accessibility audit and load tests**: the new pages and their states in `cella/a11y.app.ts`

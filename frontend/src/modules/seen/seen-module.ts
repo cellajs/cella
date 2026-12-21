@@ -2,6 +2,7 @@
 
 import { defineFrontendModule } from '~/lib/module';
 import { subscribeUnseenSync } from '~/modules/seen/unseen-sync';
+import '~/modules/seen/seen-store';
 
 defineFrontendModule({
   name: 'seen',

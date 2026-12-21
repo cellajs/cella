@@ -6,6 +6,7 @@ import { defineFrontendModule } from '~/lib/module';
 import { attachmentBundleSection } from '~/modules/attachment/bundle-section';
 import { attachmentDialogParam } from '~/modules/attachment/dialog/params';
 import { lazyNamed } from '~/utils/lazy-named';
+import '~/modules/attachment/offline/offline-files-store';
 // Registers the mutation defaults before the cache restore: a queued attachment mutation replays after a reload
 import '~/modules/attachment/query';
 

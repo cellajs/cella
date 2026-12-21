@@ -2,15 +2,9 @@
 
 // @vitest-environment jsdom
 import { dehydrate, hydrate, type MutationFunction, onlineManager, QueryClient } from '@tanstack/react-query';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('~/query/idb-kv-storage', () => ({
-  flushKvWrites: vi.fn(),
-  idbKvStorage: () => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} }),
-}));
-
-const { unsavedStore } = await import('~/modules/common/form/unsaved-store');
-const { unsavedFormIdOf, unsavedFormMeta, restoreRefusedValues } = await import('~/modules/common/form/refused-values');
+import { afterEach, describe, expect, it } from 'vitest';
+import { restoreRefusedValues, unsavedFormIdOf, unsavedFormMeta } from '~/modules/common/form/refused-values';
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
 
 // biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which restoreRefusedValues's Record<string, unknown> values ask for
 type Values = { id: string; name: string };

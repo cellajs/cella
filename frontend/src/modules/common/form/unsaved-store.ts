@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
-import { isEmbedded } from '~/lib/embedded-context';
-import { frameKvStorage } from '~/query/frame-storage';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 interface UnsavedStoreState {
   /** Unsaved values by form id, untyped: values restored from disk may predate its form's current fields. */
@@ -34,12 +32,7 @@ export const useUnsavedStore = create<UnsavedStoreState>()(
       getForm: (key) => get().forms[key],
       reset: () => set(initStore),
     })),
-    {
-      version: 1,
-      name: 'unsaved',
-      skipHydration: true,
-      storage: createJSONStorage(() => (isEmbedded ? frameKvStorage('unsaved') : idbKvStorage('unsaved'))),
-    },
+    { version: 1, ...localUserPersist('unsaved', (): LocalUserStore => useUnsavedStore, { keepInFrame: true }) },
   ),
 );
 

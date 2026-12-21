@@ -1,6 +1,9 @@
 // review:unreviewed
 
 import { defineFrontendModule } from '~/lib/module';
+import '~/modules/common/alerter/alert-store';
+import '~/modules/common/board/board-store';
+import '~/modules/common/form/unsaved-store';
 
 defineFrontendModule({
   name: 'common',

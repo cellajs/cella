@@ -2,10 +2,10 @@
 
 import { isRecord } from 'shared/utils/as-record';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 interface AlertStoreState {
   alertsSeen: string[];
@@ -34,10 +34,8 @@ export const useAlertStore = create<AlertStoreState>()(
         migrate: (persisted) => ({
           alertsSeen: isRecord(persisted) && Array.isArray(persisted.alertsSeen) ? persisted.alertsSeen.filter((id) => typeof id === 'string') : [],
         }),
-        name: 'alerts',
-        skipHydration: true,
         partialize: (state) => ({ alertsSeen: state.alertsSeen }),
-        storage: createJSONStorage(() => idbKvStorage('alerts')),
+        ...localUserPersist('alerts', (): LocalUserStore => useAlertStore),
       },
     ),
     { enabled: isDebugMode, name: 'alert store' },
