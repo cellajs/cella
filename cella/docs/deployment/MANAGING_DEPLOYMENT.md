@@ -18,7 +18,7 @@ App-specific overrides live in `cella/infra/description.app.yml`. Privileged inf
 Put app-specific services, secrets, logins, buckets, and overrides in `cella/infra/description.app.yml` (unshipped by the template, preserved on upgrades).
 
 - **Merge rules:** maps merge key by key; lists append unique items; scalars and per-mode maps replace whole (specify every mode).
-- **Overrides only:** on template entries, declare only changed fields (e.g. `COOKIE_SECRET: { services: [reports] }`). Full re-declarations and `null` removals are rejected — remove template entries directly in `description.yml`.
+- **Overrides only:** on template entries, declare only changed fields (e.g. `COOKIE_SECRET: { services: [reports] }`). Full re-declarations and `null` removals are rejected: remove template entries directly in `description.yml`.
 
 ### Adding resources
 
@@ -80,7 +80,7 @@ All keys are Scaleway IAM bearers (for the full security model, see [@cellajs/cl
 | **Bucket** (`<slug>-<mode>-bucket-<id>-<access>`) | Objects in one app bucket per declared rights | `/runtime/` | `rotate-keys` |
 | **Transloadit** (`<app>-transloadit`) | Write-only to upload buckets | Template Credentials (shown once) | Console + Template Credentials |
 
-- **Isolation:** runtime machines and builders never hold the deploy key — both use short-lived presigned URLs. Secret Manager splits into `/runtime/` (deploy-key readable) and `/engine/` (operator-only).
+- **Isolation:** runtime machines and builders never hold the deploy key; both use short-lived presigned URLs. Secret Manager splits into `/runtime/` (deploy-key readable) and `/engine/` (operator-only).
 - **No privileged keys on disk:** the CLI prompts for Owner and operator keys and ignores `SCW_*` keys in `cella/infra/.env.<mode>`. `~/.config/<app>/observer.env` is local and read-only.
 - **Owner-level ops:** only IAM writes (`install`, `operators`, `rotate-keys`, `iam`, managed keys, `teardown`) prompt for an expiring (≤24h) Owner key. Protect the Owner account with MFA.
 
@@ -96,7 +96,7 @@ Private repos require an expiring fine-grained GitHub token scoped solely to the
 
 `pnpm cella infra status` reports key ages. Rotations redeploy the active release onto fresh machines; old machines keep prior values until replaced.
 
-- **Rotate secrets (`pnpm cella infra rotate-secrets`):** rotates DB login passwords and `rotatable` secrets in `description.yml` (rotate third-party keys in `pnpm cella infra env`). **`data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) never auto-rotate** — replacing them makes stored encrypted fields (TOTP/OAuth keys) unreadable or invalidates stored IP/device hashes.
+- **Rotate secrets (`pnpm cella infra rotate-secrets`):** rotates DB login passwords and `rotatable` secrets in `description.yml` (rotate third-party keys in `pnpm cella infra env`). **`data-encryption-key` and `pii-hash-secret` (`DATA_HASH_SECRET`) never auto-rotate**: replacing them makes stored encrypted fields (TOTP/OAuth keys) unreadable or invalidates stored IP/device hashes.
 - **Rotate keys (`pnpm cella infra rotate-keys`):** replaces deploy, uploads, and bucket keys (Owner + operator key; uploads/bucket reads fail briefly during replacement). Does not rotate observer or Transloadit keys.
 - **Transloadit key:** `iam` creates `<app>-transloadit` once a Transloadit auth key is stored in `env` (paste into Template Credentials; `apply` admits it). Rotate manually in IAM → Applications → `<app>-transloadit`, update Template Credentials, then delete the old key.
 - **Compromise, stolen laptop, or offboarding:**

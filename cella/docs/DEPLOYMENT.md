@@ -118,4 +118,4 @@ Deploys compose each machine's env file from `/runtime/` and deliver it via a on
 
 - `pnpm cella infra` runs the install wizard on a new stack ([Fresh installation](./deployment/FRESH_INSTALLATION.md)) or opens the interactive menu on an existing one.
 - Run `pnpm cella infra --help` for the full command list, flags, and tasks, or see [@cellajs/cli](https://github.com/cellajs/cella-cli/tree/main/src/infra). Mutating commands always prompt interactively; `status` and `logs` run without the Pulumi CLI.
-- Deployment settings live in [description.yml](../infra/description.yml) merged with `description.app.yml` — see [Managing deployment](./deployment/MANAGING_DEPLOYMENT.md) to configure services, apply privileged changes, and manage [API keys](./deployment/MANAGING_DEPLOYMENT.md#api-keys).
+- Deployment settings live in [description.yml](../infra/description.yml) merged with `description.app.yml`. See [Managing deployment](./deployment/MANAGING_DEPLOYMENT.md) to configure services, apply privileged changes, and manage [API keys](./deployment/MANAGING_DEPLOYMENT.md#api-keys).
