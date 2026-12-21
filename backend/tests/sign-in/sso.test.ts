@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { getSsoEntry, openLinkToken, sendMagicLink, sendSsoRecoveryLink, ssoCallback, startSso, startSsoFederation } from 'sdk';
-import { appConfig } from 'shared';
+import { appConfig, hierarchy } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
@@ -19,7 +19,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { ssoRequiredEmail } from '../../emails';
-import { adminRole, defaultHeaders, memberRole } from '../fixtures';
+import { adminRole, defaultHeaders } from '../fixtures';
 import {
   cookieChange,
   createTestOrganization,
@@ -250,7 +250,8 @@ describe('SSO sign-in through an institution', async () => {
     const [address] = await db.select().from(emailsTable).where(eq(emailsTable.email, studentEmail));
     expect(address).toMatchObject({ userId: user.id, provenAt: expect.any(String), lastProvenVia: 'surfconext' });
 
-    expect(await membershipsOf(user.id)).toMatchObject([{ channelType: 'organization', channelId: organization.id, role: memberRole }]);
+    const role = hierarchy.getLeastPrivilegedRole('organization');
+    expect(await membershipsOf(user.id)).toMatchObject([{ channelType: 'organization', channelId: organization.id, role }]);
 
     expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
   });
@@ -520,7 +521,8 @@ describe('SSO sign-in through an institution', async () => {
       expect(await db.select().from(emailsTable).where(eq(emailsTable.email, 'lars@student.hu.nl'))).toMatchObject([
         { userId: user.id, lastProvenVia: 'surfconext' },
       ]);
-      expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role: memberRole }]);
+      const role = hierarchy.getLeastPrivilegedRole('organization');
+      expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role }]);
       expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
       await waitForEmail(() => expect(emailsTo(user.email).map(({ statics }) => statics.details)).toContainEqual({ provider: connection.name }));
     });

@@ -10,7 +10,8 @@ export const signUpUser = { email: 'test-user@example.com' };
 
 /** The organization's most privileged and default roles; tests run unchanged in an app with other role names. */
 export const adminRole = hierarchy.getMostPrivilegedRole('organization');
-export const memberRole = hierarchy.getLeastPrivilegedRole('organization');
+/** Never `participant`, the least role of an organization with channels below it, which reads none of its rows. */
+export const memberRole: typeof adminRole = hierarchy.getLeastInviteRole('organization');
 
 /** Widens the literal types that `satisfies` gives the config defaults. */
 type Settable<T> = T extends string

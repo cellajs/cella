@@ -250,7 +250,7 @@ export const config = {
 
   // Storage & uploads (S3)
 
-  s3: { region: '', host: '' } as S3ConfigInput,
+  s3: { region: 'nl-ams', host: 's3.nl-ams.scw.cloud' } satisfies S3ConfigInput as S3ConfigInput,
 
   uploadTemplateIds: ['thumbnail', 'banner', 'attachment', 'newsletter'] as const,
 

@@ -38,10 +38,20 @@ async function run(): Promise<SideEffectBlock> {
     getTableName(syncBulkWritesTable),
   ].join(', ');
 
-  const migrationSql = `-- The publication CDC reads; the migrate step gives each captured table its full replica identity.
--- CDC reads it only on a server with wal_level=logical (see compose.yaml).
+  // The migrate step sets the other captured tables. It runs after the commit, and Postgres refuses every update of a table
+  // whose row filter reads a column outside its replica identity: a new table's backfill in this transaction would fail.
+  const migrationSql = `-- The publication CDC reads, only on a server with wal_level=logical (see compose.yaml).
+-- A table with a row filter gets its full replica identity first; one that has it is not locked.
 DO $$
+DECLARE
+  filtered text;
 BEGIN
+  FOR filtered IN
+    SELECT relname FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relname = ANY ('{${filteredTables.map((s) => s.tableName).join(',')}}'::text[]) AND relreplident <> 'f'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', filtered);
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = '${cdcPublicationName}') THEN
     ALTER PUBLICATION ${cdcPublicationName} SET TABLE ${tableList};
   ELSE

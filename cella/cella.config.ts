@@ -15,6 +15,7 @@ export default defineConfig({
     { name: 'raak', localPath: '../raak', remoteUrl: 'git@github.com:cellajs/raak.git', pullBranch: 'main' },
     { name: 'projectcampus', localPath: '../projectcampus', remoteUrl: 'git@github.com:cellajs/projectcampus.git', pullBranch: 'main' },
     { name: 'tracy', localPath: '../tracy', remoteUrl: 'git@github.com:cellajs/tracy.git', pullBranch: 'main' },
+    { name: 'edumaterials', localPath: '../edumaterials', remoteUrl: 'git@github.com:cellajs/edumaterials.git', pullBranch: 'main' },
   ],
 
   // Ignored paths are never merged.
