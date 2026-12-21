@@ -5,7 +5,7 @@ import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
-import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
+import { countActiveApiKeys, countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { createServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
@@ -27,6 +27,10 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
     // Locked before the count: two creates in one tenant count one after the other.
     await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
     requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
+    if (input.apiKey) {
+      await lockTenantQuota(txCtx, { tenantId, key: 'apiKey' });
+      requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(txCtx, { tenantId }));
+    }
     const serviceAccount = await insertServiceAccount(txCtx, {
       values: {
         tenantId,

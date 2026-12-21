@@ -25,7 +25,7 @@ export const signInWithMagicLink = async (ctx: RequestContext, token: TokenModel
 
   // A link signs in through an address the account holds: one removed since the link was sent signs nobody in.
   const verified = await recordEmailProof(dbCtx, { userId: user.id, email: token.email, via: 'magic' });
-  if (!verified) throw new AppError(401, 'magic_not_found', 'warn', { meta: { userId: user.id } });
+  if (!verified) throw new AppError(401, 'magic_not_found', 'warn');
 
   const asked = token.followedInvitationId ? { invitationId: token.followedInvitationId, email: token.email } : null;
   const joined = await acceptFollowedInvitation(user, { provenEmail: token.email, followed: followed ?? asked });

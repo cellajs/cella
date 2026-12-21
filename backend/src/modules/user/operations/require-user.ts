@@ -10,6 +10,6 @@ import { findUserById } from '#/modules/user/user-queries';
  */
 export const requireUser = async (ctx: DbContext, id: string) => {
   const user = await findUserById(ctx, { id });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user', meta: { userId: id } });
+  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
   return user;
 };
