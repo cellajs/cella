@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # CDC
 
-This page covers the pipeline, failure handling, and counter rebuilds of CDC—the service that reads committed Postgres changes via [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and feeds the sync engine.
+This page covers the pipeline, failure handling, and counter rebuilds of CDC, the service that reads committed Postgres changes via [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and feeds the sync engine.
 
 ### TL;DR
 
@@ -37,7 +37,7 @@ The API starts each write transaction with a logical provenance message (actor, 
 
 ## Internal API socket
 
-One WebSocket carries all changes (with full row payloads) from CDC to the API—never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Any message lost during an API crash is recovered on client catchup.
+One WebSocket carries all changes (with full row payloads) from CDC to the API. Never expose it externally. The API restricts it to its internal interface, checks a shared secret, and keeps only the newest connection. Any message lost during an API crash is recovered on client catchup.
 
 ## Failure and recovery
 
@@ -60,7 +60,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | Change cannot be processed (rejected or unparseable) | | Replay from last ack, stall, report `unhealthy` (`stuck`) | Drop slot at WAL lag limit |
 | Transaction exceeds size limit or carries migration bulk-write marker | | | Discard without recording; rebuild counters at commit and log incident (`TransactionBuffer`, `rebuildBooks`) |
 | API socket unreachable | Hold stream until reconnected (`whenConnected`) | In-flight send failure aborts flush and replays | |
-| Duplicate change delivered | Activity ID derives from commit LSN, so persistence is idempotent (`recordFlush`) | | |
+| Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
 | Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
 | API cannot parse a CDC message (e.g. during deploy) | | | Drop and count message (`cdcMessageSchema`); clients recover on next change or catchup |
 

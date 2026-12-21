@@ -32,14 +32,14 @@ The reverse proxy routes `/oauth/*` to this service on the app origin (`pnpm dev
 
 | Client | Identified by | Authenticates with | Consent |
 | --- | --- | --- | --- |
-| MCP client (Claude Desktop, VS Code) | HTTPS Client ID Metadata Document URL | Public client (PKCE) | User consent (if tenant allows unregistered clients—dev or system admin opt-in only) |
+| MCP client (Claude Desktop, VS Code) | HTTPS Client ID Metadata Document URL | Public client (PKCE) | User consent (if tenant allows unregistered clients: dev or system admin opt-in only) |
 | Registered app | Row in `oauth_clients` | Client secret (or public + PKCE) | User consent (when installed in tenant) |
 | Service account | Account ID | Active API key as secret (caps token scopes) | None (`client_credentials`) |
 | Installed LTI tool | Registration `client_id` | `private_key_jwt` signed with registered JWKS | Admin approval (`client_credentials`, within approved scopes) |
 
 RFC 7591 dynamic client registration is not supported; clients must use a Client ID Metadata Document or a registered `oauth_clients` entry.
 
-- **Consent & policy checks:** `/auth/consent` displays the client identity (registered name/logo or metadata host), redirect URI host, tenant/organization, and requested scopes. The server enforces membership and grant policy on consent, every code exchange, and every refresh—rejected grants are deleted along with all their tokens.
+- **Consent & policy checks:** `/auth/consent` displays the client identity (registered name/logo or metadata host), redirect URI host, tenant/organization, and requested scopes. The server enforces membership and grant policy on consent, every code exchange, and every refresh. Rejected grants are deleted along with all their tokens.
 - **Revocation:** Users manage and revoke grants under Authorized apps in account settings; deleting an account removes all grants.
 - **Shared-computer isolation:** The provider's browser session skips re-consent only when the active app session belongs to the same user. Signing out, ending other sessions, or enabling MFA clears provider sessions without revoking existing grants or refresh tokens.
 
@@ -65,7 +65,7 @@ Every access token is scoped to one tenant API resource (`RFC 8707`): `<apiUrl>/
 | Refresh token & grant | 30-day lifetime; refresh tokens rotate on use |
 | Scopes | App access scopes (`attachment:read`, …), never `openid` |
 
-- **Immediate revocation:** Guards verify the backing grant, API key, or LTI installation (and current memberships) on every request, so revocations take effect immediately across all processes. Other user-row policy changes propagate within seconds.
+- **Immediate revocation:** Guards verify the backing grant, API key, or LTI installation (and current memberships) on every request. Revocations take effect immediately across all processes; other user-row policy changes propagate within seconds.
 - **Hashed single-use payloads:** `oidc_payloads` stores authorization codes and refresh tokens as hashes only. Reusing a spent code or refresh token is treated as replay and revokes the entire grant and all its tokens.
 
 ## Keystore

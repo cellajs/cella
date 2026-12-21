@@ -52,12 +52,12 @@ Every tab has an **audience** controlling who sees and opens it (checked on list
 - **Members:** Only members of the channel (matches whom NRPS exposes).
 - **Channel editors:** Anyone with `update` permission on the channel, member or not.
 
-Audience limits who opens the tab, not whom NRPS reads—with `user:read` granted, the tool still reads all channel members.
+Audience limits who opens the tab, not whom NRPS reads: with `user:read` granted, the tool still reads all channel members.
 
 ### Launch flow
 
 1. Platform verifies read access and tab audience, then records a one-use, session-bound launch.
-2. Iframe posts login initiation to the tool (launch state lives in iframe storage or a platform storage iframe—never cookies).
+2. Iframe posts login initiation to the tool (launch state lives in iframe storage or a platform storage iframe, never cookies).
 3. Platform re-verifies access and signs the launch ID token (user, context channel, roles, released fields).
 4. Tool verifies the signature and state, provisions or updates the user and channel role, and redirects to `/embed`.
 5. Embedded page exchanges the one-use URL code for an in-memory session.
@@ -104,11 +104,11 @@ As an LTI tool, Cella imports context members via NRPS before they ever launch. 
 
 ## Embedded pages
 
-Launches land on `/embed` (no app navigation or outbound links; framed only by `ltiFrameAncestors`). The page trades its one-use URL code for an in-memory session secret paired with an HttpOnly browser-key cookie—neither works without the other.
+Launches land on `/embed` (no app navigation or outbound links; framed only by `ltiFrameAncestors`). The page trades its one-use URL code for an in-memory session secret paired with an HttpOnly browser-key cookie. Neither works without the other.
 
 Embedded sessions are restricted strictly to the launching connection's tenant (never system admin), cap concurrent sessions per user (evicting oldest), and keep queued writes and drafts in tab `sessionStorage` instead of IndexedDB ([Client](./CLIENT.md#the-per-user-database)). Nested context channels register their embedded route in [routes-config.app.tsx](../../frontend/src/routes-config.app.tsx).
 
-## Edge cases and limitations
+## Limitations
 
 | Case | Behavior |
 | --- | --- |

@@ -31,7 +31,7 @@ Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. 
 | Unseen counts miss creates (incomplete range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
 | Write exceeds single-event cap | Create/update sends `overflow` range; delete/move-out lists IDs up to `maxStreamChangeIds` | Past ID cap, delete/move-out invalidates lists, recounts unseen, drops child details (`removeEntityDetailsBelow`). **Open finding:** stored files remain | |
 | Channel deleted while user only has access to a nested channel | | Offline: catchup sees signal counter and invalidates lists (`handleChannelDeleted`) | Misses live `channel.deleted` signal; next catchup invalidates lists |
-| Tracked signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`noteHeardSignal`) | |
+| Durable signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`noteHeardSignal`) | |
 | Embedded update missed offline or past hint cap | | Catchup returns propagation hints (`buildPropagationHints`); past cap, host lists refetch (`invalidateEmbeddingHosts`) | |
 | List or detail fetch overlaps live patches | Re-apply mid-flight sync patches before returning response (`repeatOnceRead`) | Mid-flight invalidation or cancelled fetch re-invalidates query | |
 
@@ -63,7 +63,7 @@ Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. 
 
 | Failure | Normal path | Recovery | Full reset |
 | --- | --- | --- | --- |
-| Sync counters rebuilt | | | API closes streams with `resync`; clients reset state, run tracked signals once, refetch over jitter window (`startOver`) |
+| Sync counters rebuilt | | | API closes streams with `resync`; clients reset state, run durable signals once, refetch over jitter window (`startOver`) |
 | Device offline past tombstone retention | | | Resets and refetches immediately (`startOver`) |
 | Create/update arrives after row deleted | API drops event (`sendChange`) | | |
 | Unknown change or signal type from newer release | Skipped safely (`readFrame`, `handleStreamSignal`) | | |

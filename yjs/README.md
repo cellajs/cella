@@ -39,7 +39,7 @@ Only users with `update` permission on the entity can edit collaboratively, chec
 - **No existence leak:** Rejected requests return the same error whether the entity exists or not.
 - **Tenant from the row:** Tenant and organization context come from the entity row, never the token.
 
-**Presence** (peer cursors, names, and upload indicators) is purely cosmetic and client-supplied—colors are validated as hex and cleared on disconnect, while actual edits always attribute to the authenticated Yjs token.
+**Presence** (peer cursors, names, and upload indicators) is purely cosmetic and client-supplied. Colors are validated as hex and cleared on disconnect, while actual edits always attribute to the authenticated Yjs token.
 
 ## Document lifecycle
 

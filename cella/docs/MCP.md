@@ -26,7 +26,7 @@ The reverse proxy routes `/mcp/*` to this service (`pnpm dev` starts it beside t
 
 ## Discovery and tokens
 
-The endpoint accepts **only OAuth access tokens**—sessions and API keys are rejected so every call traces to user consent or a service account's `client_credentials` grant.
+The endpoint accepts **only OAuth access tokens**. Sessions and API keys are rejected so every call traces to user consent or a service account's `client_credentials` grant.
 
 | Request | Response |
 | --- | --- |
@@ -34,7 +34,7 @@ The endpoint accepts **only OAuth access tokens**—sessions and API keys are re
 | Missing, invalid, or wrong-tenant/org token (or API key) | `401` with `WWW-Authenticate` pointing to metadata (`invalid_token` on bad proof) |
 | `tools/call` outside token scopes | `403` with `WWW-Authenticate` challenge and JSON-RPC error specifying the missing scope |
 
-A `403` step-up challenge lists **only** the missing scope, never the token's existing scopes—clients must request both existing and new scopes when re-authorizing.
+A `403` step-up challenge lists **only** the missing scope, never the token's existing scopes. Clients must request both existing and new scopes when re-authorizing.
 
 ## MCP tools are routes
 
@@ -54,7 +54,7 @@ Guards must accept access tokens (cookie-only routes fail at module load). Tool 
 | Scope (`_meta.scope`) | `GET` → `<entity>:read`; any other method → `<entity>:write` |
 | `annotations` | `GET` marked read-only; other methods marked destructive so clients prompt first |
 
-- **`tools/list` shows all tools** even when the current token lacks their scope, so clients know what to step up to.
+- **`tools/list` shows all tools** even when the current token lacks their scope; clients use the list to discover which scopes to step up to.
 - **Results and errors:** Route JSON responses return as both `text` and `structuredContent`. Validation, permission, and domain errors return as structured tool results the model can act on; unknown tool names return JSON-RPC `invalid-params`; 5xx internals are redacted.
 
 ## Transport and constraints

@@ -3,7 +3,7 @@
 
 This page summarizes the open standards and RFCs Cella implements across authentication, APIs, realtime sync, messaging, observability, and accessibility.
 
-## Identity and authorization
+## Identity & auth
 
 | Standard | Where it applies | Coverage |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ This page summarizes the open standards and RFCs Cella implements across authent
 | [LTI Dynamic Registration](https://www.imsglobal.org/spec/lti-dr/v1p0) | Connecting two apps via one pasted URL | Full |
 | [NRPS 2.0](https://www.imsglobal.org/spec/lti-nrps/v2p0) | Reading and serving context memberships | Without resource-link members (`rlid`) |
 
-## Realtime, messaging, and sharing
+## Realtime & messaging
 
 | Standard | Where it applies | Coverage |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ This page summarizes the open standards and RFCs Cella implements across authent
 | [RFC 8058](https://www.rfc-editor.org/rfc/rfc8058) | One-click email unsubscribe headers | Full |
 | [Open Graph](https://ogp.me/) | Preview cards for shared product short links ([Links and shares](./INTEROPERABILITY.md#links-and-shares)) | Title, description, image, and URL |
 
-## Data, operations, and accessibility
+## Data & operations
 
 | Standard | Where it applies | Coverage |
 | --- | --- | --- |

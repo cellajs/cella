@@ -49,9 +49,9 @@ tab B ◀── SSE change event ─────────┘ (row IDs + seq +
 | Represents | A `product` row create, update, or delete | A registered non-product event (e.g. `membership.changed`, `channel.deleted`, `channel.updated`) |
 | Produced by | CDC from a committed row | API code after commit, or CDC from a captured table |
 | Sent to | Subscribers with read access to the row | One user, or readers of the affected row |
-| Missed while offline | Catchup fetches the sequence gap | **Tracked** signals compare a server counter and run once; **ephemeral** signals are dropped |
+| Missed while offline | Catchup fetches the sequence gap | **Durable** signals compare a server counter and run once; **ephemeral** signals are dropped |
 
-The tab that originated a write skips its own signal. When a channel is deleted, its nested channels and products cascade-delete silently without per-row change events—readers receive a single `channel.deleted` signal instead.
+The tab that originated a write skips its own signal. When a channel is deleted, its nested channels and products cascade-delete without per-row change events; readers receive a single `channel.deleted` signal instead.
 
 ## Delivery and access
 
@@ -78,7 +78,7 @@ Entries are keyed by permissions, organization roles, and token/API-key scopes, 
 
 ### Catchup and applying events
 
-On every stream connect, catchup posts the client's lanes and receives lane statuses, `ok` frontiers, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches—visible lists fetch immediately, off-screen lanes in the background—and live events patch creates/updates, fetch tombstones on delete, drop `moveOut` rows, and skip self-echoes.
+On every stream connect, catchup posts the client's lanes and receives lane statuses, `ok` frontiers, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events patch creates/updates, fetch tombstones on delete, drop `moveOut` rows, and skip self-echoes.
 
 A lane with no cursor yet (such as a newly joined organization) sets its cursor to the frontier and invalidates any cached queries for that lane.
 
@@ -106,7 +106,7 @@ Product mutations patch the cache optimistically, pause in IndexedDB when offlin
 
 ### Merge metadata
 
-Synced tables store the latest `stx` and a per-field hybrid logical clock (HLC) timestamp for deterministic last-writer-wins merges (array fields merge `{ add, remove }` deltas). Edits carry the client's server-adjusted clock so later edits win regardless of arrival order. Conflicts never return an error—losing fields are silently skipped, and missing or future timestamps default to server arrival time.
+Synced tables store the latest `stx` and a per-field hybrid logical clock (HLC) timestamp for deterministic last-writer-wins merges (array fields merge `{ add, remove }` deltas). Edits carry the client's server-adjusted clock so later edits win regardless of arrival order. Conflicts never return an error: losing fields are ignored, and missing or future timestamps default to server arrival time.
 
 ## Resilience and multi-tab
 

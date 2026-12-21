@@ -49,7 +49,7 @@ The browser uses Sentry's SDK ([monitoring.ts](../../frontend/src/lib/monitoring
 
 ## App counts
 
-Monitors can trigger an on-demand count export with `POST /public/metrics:send-counts` (empty JSON body, no auth required; returns `202`, `429` during its 10-minute cooldown, or `409 telemetry_export_off`). The API asynchronously exports non-PII totals and per-organization role/entity counts from CDC's channel counters as a single `app.counts` OTLP log record—excluding drafts and demo/test tenants.
+Monitors can trigger an on-demand count export with `POST /public/metrics:send-counts` (empty JSON body, no auth required; returns `202`, `429` during its 10-minute cooldown, or `409 telemetry_export_off`). The API asynchronously exports non-PII totals and per-organization role/entity counts from CDC's channel counters as a single `app.counts` OTLP log record, excluding drafts and demo/test tenants.
 
 ## Instrumenting a service
 
@@ -88,11 +88,11 @@ An edit produces two traces joined by its activity row:
 - **Request trace:** Started by the API server span (or continued from the browser's `traceparent` when a DSN is configured).
 - **Change trace:** Started by CDC per change and continued via `_trace` in `sync.activitybus.receive`; the activity row records the originating request's trace ID. SSE frames carry no trace context.
 
-Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.id`/`kind`, `organization.id`/`name`/`timezone`, `request.background`, and organization usage days (`usage.day`, `usage.previous_day`, `usage.previous_project_day`—omitted for 4xx+ responses, API keys, background reads, and uncounted tenant kinds). Only 5xx responses record span exceptions.
+Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.id`/`kind`, `organization.id`/`name`/`timezone`, `request.background`, and organization usage days (`usage.day`, `usage.previous_day`, `usage.previous_project_day`; omitted for 4xx+ responses, API keys, background reads, and uncounted tenant kinds). Only 5xx responses record span exceptions.
 
 ## Health endpoints
 
-Every HTTP service returns a shallow `204` on `GET /health` for load balancer and liveness checks. `GET /health?depth=full` is public and returns custom JSON (not `application/health+json`) listing each component's status (`healthy`, `degraded`, or `unhealthy`) and reason—counts belong in metrics and failure details in logs. `degraded` warns and passes deploys; `unhealthy` fails deploy smoke checks.
+Every HTTP service returns a shallow `204` on `GET /health` for load balancer and liveness checks. `GET /health?depth=full` is public and returns custom JSON (not `application/health+json`) listing each component's status (`healthy`, `degraded`, or `unhealthy`) and reason. Counts belong in metrics and failure details in logs. `degraded` warns and passes deploys; `unhealthy` fails deploy smoke checks.
 
 | Service | Components |
 | --- | --- |

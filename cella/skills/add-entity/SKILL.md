@@ -372,10 +372,10 @@ Rows that already exist need a data migration that gives them the new id column.
   `writeServerUpdate(txCtx, { entityType: '<name>', table, entity: row }, { publishedAt: getIsoDate() }, undefined)`
   (`entities/operations/update-products.ts`), which stores the server's `stx` and dispatches `<name>.updated`
   with the fields it accepted.
-- **Kept range answers** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
-  `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range answer
-  depends on the reader class and the URL alone: a field that differs per user rules it out.
-  A filter the list resolves per user does not: a range fetch that names one takes no kept answer.
+- **Range response cache** ([Sync engine](../../docs/SYNC_ENGINE.md#range-response-cache)): on the list route
+  `xCache: [keptRangeAnswers('<name>')]`, as attachment does. Only for a list whose range response
+  depends on the permission cache key and URL alone: a field that differs per user rules it out.
+  A per-user filter does not: a range fetch with any filter parameter bypasses the cache.
 - **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
   which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.

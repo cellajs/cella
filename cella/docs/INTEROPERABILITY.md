@@ -7,11 +7,11 @@ This page explains how external software integrates with your app via [OpenAPI 3
 
 External systems call your app using standard REST, OAuth 2.1, MCP, and LTI protocols. Every caller is an **actor** (a user or service account) evaluated by the same permission engine, with **access scopes** narrowing what machine credentials can reach.
 
-## Identity and service accounts
+## Service accounts
 
 Every request acts as a row in `actors`: either a **user** (including [anonymous users](./ANONYMOUS_SESSIONS.md); see [Authentication](./AUTHENTICATION.md) for human sign-in) or a **service account**. Because every row's writer reference embeds an `ActorRef`, service accounts are disabled rather than deleted so provenance stays intact.
 
-A **service account** lets software act inside one tenant with role bindings like a regular member. Creating an API key in organization settings creates a matching service account (requires `update` on the organization). An API key stays valid only while its creator retains permission to create it—if they leave or are demoted, it stops working until remaining admins roll it.
+A **service account** lets software act inside one tenant with role bindings like a regular member. Creating an API key in organization settings creates a matching service account (requires `update` on the organization). An API key stays valid only while its creator retains permission to create it: if they leave or are demoted, it stops working until remaining admins roll it.
 
 ## Authorization
 

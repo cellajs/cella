@@ -5,7 +5,7 @@ This page covers the jobs service on [pg-boss](https://github.com/timgit/pg-boss
 
 ### TL;DR
 
-Modules declare cron jobs and queues alongside their routes. One jobs service per deployment runs schedules and template queues, while the API only enqueues. Jobs live in the `pgboss` schema inside Postgres—no separate broker required.
+Modules declare cron jobs and queues alongside their routes. One jobs service per deployment runs schedules and template queues, while the API only enqueues. Jobs live in the `pgboss` schema inside Postgres, with no separate broker required.
 
 ## How it fits
 
@@ -38,7 +38,7 @@ defineBackendModule({
 - **Cron jobs (`{ name, cron, run }`):** 5-field UTC schedule. Row-deletion sweeps belong in the nightly retention job instead ([Data lifecycle](./ARCHITECTURE.md#data-lifecycle)). Missed periods trigger one catch-up run, thrown errors log without stopping future runs, and runs never overlap while finishing before their expiry (if overlap is unsafe, stop accepting work before expiry).
 - **Queues:** Accept pg-boss queue options plus an optional `handler` and `work` options. Queues with a handler run on the jobs service; handlerless queues belong to a dedicated consumer process. Queue `policy` and partitioning are fixed at creation; other options update on startup.
 
-Enqueue from any producer process—always pass IDs, never row bodies (handlers re-read through normal API queries):
+Enqueue from any producer process. Always pass IDs, never row bodies (handlers re-read through normal API queries):
 
 ```ts
 const boss = await getPgBoss('producer');
@@ -58,7 +58,7 @@ defineBackendModule({
 
 ## Roles and the store
 
-Only the **Installer** (the migrate companion over the maintenance connection) creates or migrates the `pgboss` schema and declared queues—it aborts startup on incomplete background migrations or invalid queue table names. Every other process connects as `runtime_role` (which cannot delete/empty queues or rebuild indexes):
+Only the **Installer** (the migrate companion over the maintenance connection) creates or migrates the `pgboss` schema and declared queues. It aborts startup on incomplete background migrations or invalid queue table names. Every other process connects as `runtime_role` (which cannot delete/empty queues or rebuild indexes):
 
 - **Producer:** API processes (enqueue only).
 - **Consumer:** Dedicated process running handlerless queues.
