@@ -21,7 +21,7 @@ A broken `main` blocks releases before tagging or deployment. Checks run at thre
 - **Release PR (ready for review):** fast checks and slow suites in [ci.yml](../../.github/workflows/ci.yml), re-run on every merge while ready.
 - **Nightly on `main`:** the full test suites.
 
-The release PR also fails if its infrastructure description differs from the last apply ([Pull request check](./deployment/CHANGING_INFRASTRUCTURE.md#pull-request-check)).
+The release PR also fails if its infrastructure description differs from the last apply ([Pull request check](./deployment/MANAGING_DEPLOYMENT.md#pull-request-check)).
 
 ## Setup
 

@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Fresh installation
 
-Install a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with the [Infra CLI](../../infra/README.md).
+Install a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with `pnpm cella infra`. See [Deployment](../DEPLOYMENT.md) for architecture and CLI commands.
 
 ### TL;DR
 
@@ -27,7 +27,7 @@ Without `Pulumi.<mode>.yaml`, `pnpm cella infra` runs the install wizard (interr
 
 ## 2. Owner API key
 
-IAM creation needs an expiring Owner API key pasted once; keys without expiry or exceeding 24 hours are rejected ([API keys](./KEYS.md#api-keys)).
+IAM creation needs an expiring Owner API key pasted once; keys without expiry or exceeding 24 hours are rejected ([API keys](./MANAGING_DEPLOYMENT.md#api-keys)).
 
 1. As organization Owner, create a [user API key](https://console.scaleway.com/iam/users) expiring in hours (User menu → API keys → Generate).
 2. Or create an Application in [IAM → Applications](https://console.scaleway.com/iam/applications) with **ProjectManager + IAMManager** on the organization and an expiring API key.
@@ -44,7 +44,7 @@ pnpm cella infra
 2. Creates deploy and uploads IAM apps, policies, and keys, and grants operator access.
 3. Mints a one-day `<app>-operator` key in memory, saves a read-only `<app>-observer` key to `~/.config/<app>/observer.env`, and offers to revoke the Owner API key.
 
-**Operator phase** (in-memory operator key, or prompts if minting failed; see [Operator key](./KEYS.md#operator-key)):
+**Operator phase** (in-memory operator key, or prompts if minting failed; see [Operator key](./MANAGING_DEPLOYMENT.md#operator-key)):
 
 1. Prompts for the required admin email (Brevo API key is optional here; set later via `pnpm cella infra env`).
 2. Provisions Pulumi state storage and initializes the stack.
@@ -55,11 +55,11 @@ Additional environments repeat both phases. Reinstalling a torn-down environment
 ## 4. First deploy
 
 1. **Connect:** Commit `cella/infra/Pulumi.<mode>.yaml` to your default branch (via PR if protected). For staging, also commit `staging branch:<default-branch>` in `cella/infra/environments` for scheduled deploys.
-2. **Private repositories:** Provide a read-only GitHub token (**Contents: read**) before any deploy ([Repository read key](./KEYS.md#repository-read-key)); without it, runs cannot read `cella/infra/environments` or tags. Rotate via `pnpm cella infra repository-key`.
+2. **Private repositories:** Provide a read-only GitHub token (**Contents: read**) before any deploy ([Repository read key](./MANAGING_DEPLOYMENT.md#repository-read-key)); without it, runs cannot read `cella/infra/environments` or tags. Rotate via `pnpm cella infra repository-key`.
 3. **Required secrets:** Set any missing required values reported by the wizard via `pnpm cella infra env`.
 4. **First release or deploy:** New production repos need a first release ([Releases](../RELEASES.md#setup)) for the next scheduled run. Existing production releases and staging are offered `deploy-now` (or run `pnpm cella infra deploy-now` and inspect via `pnpm cella infra logs`).
 
-Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/api-keys) if active, and delete any temporary Application. Future sessions use a one-day operator key ([Operator key](./KEYS.md#operator-key)).
+Revoke the Owner API key at [IAM → API Keys](https://console.scaleway.com/iam/api-keys) if active, and delete any temporary Application. Future sessions use a one-day operator key ([Operator key](./MANAGING_DEPLOYMENT.md#operator-key)).
 
 ## 5. First system admin
 

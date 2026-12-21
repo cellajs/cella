@@ -54,4 +54,4 @@ pnpm cella infra # install and deploy the full stack on Scaleway
 pnpm cella bench # run load tests against the dev stack
 ```
 
-Upstream updates never overwrite app-owned files and include alignments for breaking changes ([@cellajs/cli](https://github.com/cellajs/cella-cli#readme)). See [Infra CLI](../infra/README.md), [Fresh installation](./deployment/FRESH_INSTALLATION.md), and [Bench guide](../../backend/bench/README.md).
+Upstream updates never overwrite app-owned files and include alignments for breaking changes ([@cellajs/cli](https://github.com/cellajs/cella-cli#readme)). See [Deployment](./DEPLOYMENT.md), [Fresh installation](./deployment/FRESH_INSTALLATION.md), and [Bench guide](../../backend/bench/README.md).

@@ -1,11 +1,42 @@
 <!-- review:unreviewed -->
 # Runbooks
 
-Operational procedures for [Scaleway](https://www.scaleway.com/en/docs/) deployments via the [Infra CLI](../../infra/README.md). See [Deployment](../DEPLOYMENT.md) and [Changing infrastructure](./CHANGING_INFRASTRUCTURE.md) for lifecycle details.
+Operational procedures for [Scaleway](https://www.scaleway.com/en/docs/) deployments via `pnpm cella infra`. See [Deployment](../DEPLOYMENT.md) and [Managing deployment](./MANAGING_DEPLOYMENT.md) for lifecycle, configuration, and key details.
 
 ### TL;DR
 
-All operations run through the Infra CLI or Scaleway console (no SSH). Database resets and restores cause hard outages (pre-production or planned maintenance only). Teardown deletes compute and networking while retaining buckets and data-protection keys; clean slate deletes those too.
+All operations run through `pnpm cella infra` or the Scaleway console (no SSH). Database resets and restores cause hard outages (pre-production or planned maintenance only). Teardown deletes compute and networking while retaining buckets and data-protection keys; clean slate deletes those too.
+
+## Health and status
+
+`pnpm cella infra status` runs read-only lifecycle health checks:
+
+```bash
+pnpm cella infra status [--mode <production|staging>] [--json]
+```
+
+Without `--mode`, it reads `INFRA_MODE` or the first stack file (`production` before `staging`). `--json` matches [lib/status/types.ts](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/status/types.ts).
+
+Each check reports `ok`, `warn`, `missing`, `error`, or `unknown` (`unknown` means could not be evaluated, never a failure). `nextAction` gives the top pending step and exact command.
+
+**Inventory checks** compare live resources against declared config (useful after a suspected compromise), flagging:
+
+- Undeclared IAM applications, policies, or API keys
+- User API keys without an expiration date
+- Machines absent from the live record, or unattached volumes
+- Main job drift (image, command, schedule, or env differing from the last apply)
+
+Deployed machines are read from the deploy key's live record; `inventory.machines` requires the operator key (`unknown` otherwise).
+
+Remediate findings with **rotate-keys** (replaces environment keys, deletes extras), **iam** (deletes undeclared policies/keys), or the Scaleway console (delete `<app>-operator` keys outliving 24 hours and other unauthorized resources).
+
+Stable check `id`s:
+
+- `config.stackState`, `iam.project`, `iam.keyAges`
+- `inventory.applications`, `inventory.keys`, `inventory.policies`, `inventory.machines`, `inventory.mainJob`
+- `state.bucket`, `state.lock`
+- `secrets.required`, `environments.lines`, `schedule.last`, `runs.last`, `live.<service>`, `live.components`
+- `db.publicEndpoint`, `dns.zone`
 
 ## Debug a failed deploy
 
@@ -42,7 +73,7 @@ Scheduled runs never restart blocked targets. Setting the value or running `appl
 
 ## Apply needed
 
-A run ends **apply needed** when the target's description differs from the applied engine ([What needs an apply](./CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)); the active release serves. **logs** lists differing fields (like `services.search added`) or both hashes.
+A run ends **apply needed** when the target's description differs from the applied engine ([What needs an apply](./MANAGING_DEPLOYMENT.md#what-needs-an-apply)); the active release serves. **logs** lists differing fields (like `services.search added`) or both hashes.
 
 1. Check out the target commit (release tag for production) and run `pnpm cella infra apply --mode <env>`. On mismatch, `apply` lists differing fields and prints `git switch --detach <tag>`. A checkout ahead of the waiting release proceeds; any other mismatch prompts (default aborts). A matching apply publishes the engine and restarts the target.
 2. `"did not start from the engine image an apply publishes"`: Job definition predates the applied engine; step 1 rewrites it.

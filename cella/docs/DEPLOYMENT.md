@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # Deployment
 
-How a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) via the [Infra CLI](../infra/README.md): topology, deploy lifecycle, secret delivery, and configuration.
+How a Cella app deploys to [Scaleway](https://www.scaleway.com/en/docs/) via `pnpm cella infra` ([@cellajs/cli](https://github.com/cellajs/cella-cli/tree/main/src/infra)): topology, deploy lifecycle, secret delivery, CLI commands, and configuration.
 
 ### TL;DR
 
-Publishing a release triggers a scheduled Scaleway deploy that boots fresh machines for that commit and replaces old ones once healthy. GitHub holds no API keys, installs and deploys use separate [API keys](./deployment/KEYS.md#api-keys), and no runtime machine holds the deploy key.
+Publishing a release triggers a scheduled Scaleway deploy that boots fresh machines for that commit and replaces old ones once healthy. GitHub holds no API keys, installs and deploys use separate [API keys](./deployment/MANAGING_DEPLOYMENT.md#api-keys), and no runtime machine holds the deploy key.
 
 ## Overview
 
@@ -72,7 +72,7 @@ Removing staging's line pauses deploys while machines keep billing (`pnpm cella 
 
 ### The main job
 
-Each environment runs the deploy engine in a Serverless Job (`<slug>-main`), deploying at most one target per run. Scaleway triggers it every `general.schedule.everyMinutes` ([description.yml](../infra/description.yml)) without GitHub API keys. Only `pnpm cella infra apply` updates the job, binding the deploy key, digest-pinned **engine image** (engine + **applied description**), and schedule ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)).
+Each environment runs the deploy engine in a Serverless Job (`<slug>-main`), deploying at most one target per run. Scaleway triggers it every `general.schedule.everyMinutes` ([description.yml](../infra/description.yml)) without GitHub API keys. Only `pnpm cella infra apply` updates the job, binding the deploy key, digest-pinned **engine image** (engine + **applied description**), and schedule ([What needs an apply](./deployment/MANAGING_DEPLOYMENT.md#what-needs-an-apply)).
 
 Runs install nothing, read no Pulumi state, and receive only target, retry counter, deploy key, project, and org. No-op runs write no record; `pnpm cella infra status` flags schedule issues. `pnpm cella infra deploy-now` triggers and streams a run on your operator key using your local `cella/infra/environments`.
 
@@ -100,7 +100,7 @@ Records, diagnostics, and archives expire after 60 days; versioning prevents era
 
 If a release lacks manifest or archives in boot-diag (including expired rollback archives), the deploy boots an ephemeral builder to fetch, build images and frontend, upload artifacts, and delete itself.
 
-Target code never runs beside the deploy key: the builder holds no Scaleway key and uploads via scoped presigned URLs ([Deploy key](./deployment/KEYS.md#deploy-key)). The deploy verifies archive digests, rejects non-regular frontend files, blocks metadata access in build containers, and pins base images and BuildKit by digest.
+Target code never runs beside the deploy key: the builder holds no Scaleway key and uploads via scoped presigned URLs ([Deploy key](./deployment/MANAGING_DEPLOYMENT.md#deploy-key)). The deploy verifies archive digests, rejects non-regular frontend files, blocks metadata access in build containers, and pins base images and BuildKit by digest.
 
 ## Deploy flow
 
@@ -137,8 +137,8 @@ Breaking migrations (renaming or dropping tables/columns) break the serving rele
 
 After validation, the deploy composes each machine's env file from `/runtime/`, writes it to boot-diag, and passes a one-time presigned URL in cloud-init user data. The machine saves it at `0600`; the deploy deletes the bucket copy once boot diagnostics arrive (or when the run ends).
 
-- **No secrets in Pulumi state:** `apply` writes generated secrets to Secret Manager; `iam` writes uploads and bucket keys ([Keys and rotation](./deployment/KEYS.md)).
-- **Operator values:** set via `pnpm cella infra env`; existing values remain until [rotation](./deployment/KEYS.md#rotation).
+- **No secrets in Pulumi state:** `apply` writes generated secrets to Secret Manager; `iam` writes uploads and bucket keys ([Keys and rotation](./deployment/MANAGING_DEPLOYMENT.md#keys-and-rotation)).
+- **Operator values:** set via `pnpm cella infra env`; existing values remain until [rotation](./deployment/MANAGING_DEPLOYMENT.md#rotation).
 - **Fixed at boot:** updates reach only new machines; reboots do not re-fetch secrets.
 - **Single-line values:** base64-encode multi-line secrets and decode in the service (like `DATABASE_SSL_CA`).
 
@@ -146,9 +146,30 @@ After validation, the deploy composes each machine's env file from `/runtime/`, 
 
 Deploys never alter the load balancer (the deploy key is read-only there). `apply` manages the load balancer, pools, reserved IPs, DNS records, and TLS certificates, replacing permanently failed certificates. Any proxy or load balancer in front of the API must keep idle connections open longer than the SSE ping interval.
 
+## CLI commands
+
+`pnpm cella infra` runs the install wizard on an uninitialized stack ([Fresh installation](./deployment/FRESH_INSTALLATION.md)), or opens the interactive menu on an existing stack (`status`, `apply`, `env`, `releases`, `logs`, `db-open`/`db-close`, plus **more**).
+
+Commands under **more**:
+
+| Group | Commands |
+| --- | --- |
+| Deploy | `deploy-now`, `preview` |
+| Keys and IAM | `rotate-keys`, `rotate-secrets`, `operators`, `iam`, `repository-key` |
+| Repairs | `unlock`, `resume`, `state-remove` |
+| Database | `db-seed`, `db-reset` |
+| Environment | `env-import`, `teardown` |
+
+`db-reset` and `teardown` list deleted and retained resources before prompting for keys or confirmation.
+
+Every command runs standalone as `pnpm cella infra <command> [--mode <production|staging>]` (`pnpm cella infra help` lists all). Mutating commands always prompt interactively (no unattended mode). Only Pulumi commands need the Pulumi CLI; `status` and `logs` run without it.
+
+- `pnpm cella infra compose`: prints the rendered Compose file.
+- `pnpm cella infra description --mode <production|staging>`: prints the resolved description and overridden template values.
+
 ## Configuration
 
-Deployment settings live in [description.yml](../infra/description.yml) merged with `description.app.yml` ([The description](../infra/README.md#the-description)). The engine validates and stores them with engine-relevant `appConfig` fields as the applied description ([What needs an apply](./deployment/CHANGING_INFRASTRUCTURE.md#what-needs-an-apply)); releases changing these end **apply needed**.
+Deployment settings live in [description.yml](../infra/description.yml) merged with `description.app.yml` ([The description](./deployment/MANAGING_DEPLOYMENT.md#the-description)). The engine validates and stores them with engine-relevant `appConfig` fields as the applied description ([What needs an apply](./deployment/MANAGING_DEPLOYMENT.md#what-needs-an-apply)); releases changing these end **apply needed**.
 
 | Config key | Defines | Applied by |
 | --- | --- | --- |

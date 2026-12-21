@@ -15,8 +15,7 @@ const tasks = new Set<string>(documentedTasks);
 const infraDocPaths = [
   'cella/docs/DEPLOYMENT.md',
   'cella/docs/deployment/FRESH_INSTALLATION.md',
-  'cella/docs/deployment/KEYS.md',
-  'cella/docs/deployment/CHANGING_INFRASTRUCTURE.md',
+  'cella/docs/deployment/MANAGING_DEPLOYMENT.md',
   'cella/docs/deployment/RUNBOOKS.md',
   'cella/infra/README.md',
 ];
