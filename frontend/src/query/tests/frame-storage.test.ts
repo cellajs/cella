@@ -38,7 +38,7 @@ async function launch(userId: string) {
   const { userStore } = await import('~/modules/user/user-store');
   const { endSession } = await import('~/modules/auth/end-session');
   queryClient.setMutationDefaults(['thing', 'update'], { mutationFn: () => new Promise(() => {}) });
-  await import('~/query/local-user-storage');
+  (await import('~/query/local-user-storage')).initLocalUserStorage();
   // Cast: the storage reads the id alone.
   userStore.setState({ user: { id: userId } as never });
   const queued = () =>

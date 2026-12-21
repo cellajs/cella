@@ -65,6 +65,8 @@ const save = () => flushPersister();
 
 /** Opens a tab: restores a client the way a database bind does, and the store is written from that client. */
 const reload = async (client = new QueryClient()) => {
+  // Every mutation key has defaults, as each module's `query.ts` sets them for its writes before the restore.
+  client.setMutationDefaults([], { mutationFn: () => new Promise(() => {}) });
   resetPersister();
   await restorePersistedCache(client);
   return client;
@@ -489,6 +491,20 @@ describe('the queued writes of every tab', () => {
         .getAll()
         .map(({ state }) => state.variables),
     ).toEqual([{ id: 'crashed' }]);
+  });
+
+  // A write without mutation defaults was stored, failed after the reload for want of a `mutationFn`, and counted at sign-out.
+  it('stores no write that a reload cannot replay: its mutation key has no defaults', async () => {
+    resetPersister();
+    const client = new QueryClient();
+    client.setMutationDefaults([productType, 'update'], { mutationFn: () => new Promise(() => {}) });
+    await restorePersistedCache(client);
+    queueWrite(client, [productType, 'update'], { id: 'p1' });
+    queueWrite(client, ['membership', 'update'], { id: 'm1' });
+    await save();
+
+    const [entry] = await tabEntries();
+    expect(entry.mutations?.map(({ state }) => state.variables)).toEqual([{ id: 'p1' }]);
   });
 });
 
