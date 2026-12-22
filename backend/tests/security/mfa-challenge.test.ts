@@ -64,11 +64,11 @@ describe('Second-factor challenge', async () => {
         })
         .request('/', { headers: defaultHeaders });
 
-    const firstFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic', 'regular'));
+    const firstFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic'));
     expect([firstFactor.status, await firstFactor.text()]).toEqual([500, 'A magic sign-in alone starts no session for an account with MFA on']);
     expect(await sessionsOf(user.id)).toHaveLength(0);
 
-    const secondFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic', 'mfa', { steppedUpVia: 'totp' }));
+    const secondFactor = await signIn((ctx) => setUserSession(ctx, user, 'magic', { steppedUpVia: 'totp' }));
     expect(secondFactor.status).toBe(204);
     expect(await sessionsOf(user.id)).toHaveLength(1);
   });

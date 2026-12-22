@@ -23,7 +23,7 @@ Object.assign(window, { location: leave });
 const { queryClient } = await import('~/query/query-client');
 const { bindLocalUserDb, closeLocalUserDb, getLocalUserDb } = await import('~/query/local-user-db');
 const { storedUserIds, userStorageKey, userStore } = await import('~/modules/user/user-store');
-await import('~/query/local-user-storage');
+(await import('~/query/local-user-storage')).initLocalUserStorage();
 const { endSession, sweepForgottenUserDbs } = await import('~/modules/auth/end-session');
 const { createYDocWriter } = await import('~/modules/common/yjs/store-writer');
 

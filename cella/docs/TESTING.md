@@ -5,7 +5,7 @@ This page explains what the [Vitest](https://vitest.dev) suite covers, how to ru
 
 ### TL;DR
 
-The suite's main job is proving that attacks fail; feature tests are the exception. Every package shares one root Vitest setup, and `pnpm test` starts the Docker test database and runs all non-UI suites. Storybook UI tests run separately in headless Chromium.
+The suite's main job is proving that attacks fail; feature tests are the exception. Every package shares one root Vitest setup, and `pnpm test` starts the Docker test database and runs the `full` suite. Storybook UI tests run separately in headless Chromium.
 
 ## Goals
 
@@ -67,7 +67,7 @@ The suite proves these attacks fail:
 - **Racing sign-in flows:** concurrent code requests, or sign-in starts that bloat the cookie header.
 - **Flooding sign-in emails:** email rate caps bypassed by a known browser.
 
-Route-wide rules in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts) cover app routes too. Beside it, `request-bodies.test.ts` checks that every request body is required, bounded, and excludes server-only columns, while `read-sweep.test.ts` sends every channel-ID and product-ID route an unauthorized row for each entity type and expects the same response as a missing row. The backend suite runs as `runtime_role` to exercise Postgres RLS policies.
+Route-wide rules in [route-guards.test.ts](../../backend/tests/security/route-guards.test.ts) cover app routes too. Beside it, `request-bodies.test.ts` checks that every request body is required, bounded, and excludes server-only columns, while `read-sweep.test.ts` sends every channel-ID and product-ID route an unauthorized row for each entity type and expects the same response as a missing row. CI reruns the core backend suite as `runtime_role`, under RLS.
 
 ## Running tests
 
@@ -79,12 +79,12 @@ pnpm test
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Runs all non-UI Vitest suites with a coverage summary |
+| `pnpm test` | Runs the `full` suite with a coverage summary |
 | `pnpm test:storybook` | Runs Storybook component tests in headless Chromium. Excluded from `pnpm test` ([Storybook](#storybook)) |
 | `pnpm shape:check app` | Re-runs core suites under an app-shaped config (release PRs and nightly) |
 | `pnpm test:registry` | Iterates the app's own routes, types, tables, and policies (review-ready PRs touching any service or `shared`) |
 
-`TEST_SUITE` selects `core` or `full`. Gate slower tests to `full` with `describe.skipIf(process.env.TEST_SUITE !== 'full')`.
+`TEST_SUITE` selects `core` or `full`. `core` skips each package's `integration/` folder.
 
 ### Running a subset
 
@@ -106,7 +106,7 @@ On a fresh test database, run the `backend` suite first to create and migrate th
   - _Integration tests:_ `tests/integration/`, only for replication slots, WebSockets, or real database logins.
 - **Backend environment:** Test env vars are preset in [backend/vitest.config.ts](../../backend/vitest.config.ts). Never load `.env` in tests. Use the `#/` import alias.
 - **Parallel workers and databases:** Backend test files run in parallel with one database per Vitest worker. Databases retain rows across files; clean up with `clearDatabase()`. Tests opening their own database connection read the URL from `shared/testing/test-db`. Because git worktrees share the test database, test migration branches against a throwaway database via `DATABASE_TEST_PORT`.
-- **App config:** Template tests also run inside apps on that app's hierarchy and policies. Override config via `shared/testing/` helpers and restore afterward. Product fixtures must fill every ancestor column in the app's hierarchy, not just `organizationId`. Put app-specific entity tests in `*-app.test.ts`.
+- **App config:** Template tests also run inside apps on that app's hierarchy and policies. Override config with `overrideConfig` or `shared/testing/` helpers. Product fixtures must fill every ancestor column in the app's hierarchy, not just `organizationId`. Put app-specific entity tests in `*-app.test.ts`.
 - **New packages:** Register new workspace packages with tests in root [vitest.config.ts](../../vitest.config.ts) (`projects` and `coverage.include`).
 - **Mutation hooks:** Test product mutation hooks using `frontend/src/query/tests/mutation-hooks-kit.ts` (example: `attachment-mutation-hooks.test.ts`).
 

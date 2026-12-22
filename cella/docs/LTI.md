@@ -15,7 +15,7 @@ LTI lets a **platform** open an **LTI tool** inside an iframe, signed in as the 
 | Enable via | `has.ltiPlatform` (allows framing any HTTPS origin) | `lti` sign-in method + allowed origins in `ltiFrameAncestors` |
 | Context mapping | `launch-context.app.ts` (channel types exposed as LTI contexts) | `lti-context-channel.app.ts` (platform contexts mapped to channel types or `none`) |
 | Services needed | [OAuth service](./OAUTH.md) (signs launches, serves platform endpoints) | API + [jobs service](./JOBS.md) |
-| Outbound fetches | Tool JWKS only (stores tool URLs on registration) | Platform OpenID config and JWKS |
+| Outbound fetches | Tool JWKS only (stores tool URLs on registration) | Platform setup, JWKS and NRPS |
 
 Outside development, both roles require public HTTPS URLs. Managing connections or installations requires `update` on the organization and a recent second factor (MFA).
 
@@ -80,7 +80,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 
 [lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts) maps platform context types to channel types or `none` (default: course, group, or untyped → organization; others like account navigation → `none`).
 
-- **Channel creation & role sync:** The first launch by an editor role creates the channel and triggers NRPS import. Subsequent launches sync the user's channel role up or down with the platform. Unmapped or institution-only roles reject the launch (default: context Instructor/Administrator → highest role; other context roles → lowest role; institution/system roles alone → rejected).
+- **Channel creation & role sync:** The first launch by an editor role creates the channel and triggers NRPS import. Subsequent launches sync the user's channel role up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
 - **Organization membership & seats:** Provisioned users also join the organization at its lowest role (existing org roles are kept) and consume a tenant seat. Nested-context users see only their context channel ([What members see](./PERMISSIONS.md#what-members-see)).
 - **Context-less launches:** Never provision new users. Already-known users from that platform land on the organization's `/embed` page without changing roles or seats.
 - **Identity & email:** Users are keyed per `(tenant, platform issuer, sub)`. Email is stored only while `ltiAsksEmail` is enabled (dropped otherwise and cleared on next launch) and never auto-links existing accounts.
@@ -99,7 +99,7 @@ As an LTI tool, Cella imports context members via NRPS before they ever launch. 
 
 - **Security bounds:** Membership URLs must come from a verified launch; pagination stays on the same origin and path; tokens sign with the connection's key for one import only; all requests use the public-HTTPS guarded fetch.
 - **Membership removal:** Because the platform owns context membership, later imports remove previously imported channel memberships (and LTI-only, non-admin org seats) when a user is omitted or marked Inactive, keeping their account. Unlaunched accounts with no memberships and deleted connections expire per [Data retention](./DATA_RETENTION.md).
-- **Protected memberships (never removed by import):** Launch-only memberships, invited or multi-context memberships, parent-channel memberships, and memberships created before tracking existed.
+- **Protected memberships:** Imports end only what this context alone gave and an earlier import listed.
 - **Safety guardrails:** Imports remove nobody after a partial, failed, unparseable, filtered, or empty read. *Caveat:* a platform that omits a `Link` next-page header looks like end-of-list and drops members beyond that page.
 
 ## Embedded pages

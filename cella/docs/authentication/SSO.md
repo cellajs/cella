@@ -22,9 +22,9 @@ At the callback, the verified OIDC assertion starts an independent app session (
 
 - **Active connection:** An active SSO connection must accept the asserted institution.
 - **Identity key:** Bound to the federation and OIDC `sub` claim.
-- **New accounts:** First sign-in creates an account only when `jitProvisioning` is enabled or a pending invitation exists.
+- **New accounts:** First sign-in creates an account under open registration, with `jitProvisioning` on, or for a pending invitation.
 
-An asserted email address is marked verified only when the federation vouches for institutional mailboxes and the address matches a domain (or subdomain) on the SSO connection. Arbitrary-domain accounts (such as eduID) do not verify addresses this way.
+An asserted email address is marked verified only when the federation vouches for institutional mailboxes and the SSO connection lists the address's domain. Arbitrary-domain accounts (such as eduID) do not verify addresses this way.
 
 When `jitProvisioning` is enabled and member seats remain, first sign-in (or linking from an existing account) adds the user to the tenant's organization at its lowest role ([Permissions](../PERMISSIONS.md#the-policy-consulted)). That role is assigned once and never overwritten by later sign-ins. New verified addresses asserted by the institution are added to the account.
 

@@ -9,7 +9,7 @@ The server announces changes over a live SSE stream: product updates as **change
 
 ## Selective sync
 
-Only `product` rows sync; a `channel` is a container for products. The template ships `organization` (channel) and `attachment` (product). Collaborative rich-text editing is handled separately by [Yjs](../../yjs/README.md).
+Only `product` rows sync; a `channel` is a container for products. The template ships `organization` (channel), `attachment` and `bundle`. Collaborative rich-text editing is handled separately by [Yjs](../../yjs/README.md).
 
 | Concept | Meaning |
 | --- | --- |
@@ -51,7 +51,7 @@ tab B ◀── SSE change event ─────────┘ (row IDs + seq +
 | Sent to | Subscribers with read access to the row | One user, or readers of the affected row |
 | Missed while offline | Catchup fetches the sequence gap | **Durable** signals compare a server counter and run once; **ephemeral** signals are dropped |
 
-The tab that originated a write skips its own signal. When a channel is deleted, its nested channels and products cascade-delete without per-row change events; readers receive a single `channel.deleted` signal instead.
+When a channel is deleted, its nested channels and products cascade-delete without per-row change events; readers receive a single `channel.deleted` signal instead.
 
 ## Delivery and access
 
@@ -72,13 +72,13 @@ The tab that originated a write skips its own signal. When a channel is deleted,
 
 When many members view the same organization and one row changes, every client fetches the same range at once. Product list routes can opt into `xCache: [rangeResponseCache('<type>')]` so identical requests share a brief cached response after passing auth and permission guards ([Failure modes](./sync-engine/FAILURE_MODES.md#range-response-cache)).
 
-Entries are keyed by permissions, organization roles, and token/API-key scopes, invalidated on any write to that tenant, bypassed whenever a filter is present, and excluded from read rate limits.
+Entries are keyed by permissions, organization roles, and token/API-key scopes, invalidated on this process's tenant writes, bypassed whenever a filter is present, and excluded from read rate limits.
 
 ## Client sync
 
 ### Catchup and applying events
 
-On every stream connect, catchup posts the client's lanes and receives lane statuses, `ok` frontiers, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events patch creates/updates, fetch tombstones on delete, drop `moveOut` rows, and skip self-echoes.
+On every stream connect, catchup posts the client's lanes and receives lane statuses, `ok` frontiers, and signal counters (see [API reference](/docs/schemas) for SSE frame schemas). Sequence gaps queue as range fetches: visible lists fetch immediately and off-screen lanes fetch in the background. Live events range-fetch creates, updates and tombstones, drop `moveOut` rows, and skip self-echoes.
 
 A lane with no cursor yet (such as a newly joined organization) sets its cursor to the frontier and invalidates any cached queries for that lane.
 
@@ -112,7 +112,7 @@ Synced tables store the latest `stx` and a per-field hybrid logical clock (HLC) 
 
 ## Resilience and multi-tab
 
-Reads and writes never wait on CDC or SSE. If the stream disconnects or CDC stops, the API serves REST normally, synced queries fall back to stale-time refetches, and clients reconnect with backoff and catch up automatically. Only counter rebuilds, lost replication slots, or devices offline past tombstone retention force a one-time full refetch (staggered over a jitter window). See [Failure modes](./sync-engine/FAILURE_MODES.md) and [CDC recovery](../../cdc/README.md#failure-and-recovery).
+Reads and writes never wait on CDC or SSE. If the stream disconnects or CDC stops, the API serves REST normally, synced queries fall back to stale-time refetches, and clients reconnect with backoff and catch up automatically. Only counter rebuilds, lost replication slots, or devices offline past tombstone retention force a one-time full refetch. See [Failure modes](./sync-engine/FAILURE_MODES.md) and [CDC recovery](../../cdc/README.md#failure-and-recovery).
 
 ### Multiple browser tabs
 

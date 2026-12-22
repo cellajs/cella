@@ -12326,8 +12326,21 @@
           }
         },
         "responses": {
-          "204": {
-            "description": "Slug is available"
+          "200": {
+            "description": "Slug availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["available"]
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -12337,9 +12350,6 @@
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
-          },
-          "409": {
-            "description": "Slug is taken"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"

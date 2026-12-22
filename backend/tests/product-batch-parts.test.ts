@@ -31,10 +31,7 @@ const dispatched: { updated: MutationRows<'attachment.updated'>[]; deleted: Muta
   deleted: [],
 };
 
-/**
- * Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`.
- * Run it as `TEST_DB_ROLE=runtime` too: only under RLS does a tombstone need the deleted rows readable.
- */
+/** Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`. */
 describe('Product batch parts', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -58,7 +55,7 @@ describe('Product batch parts', async () => {
     async (txCtx, row, { name }) => {
       const [updated] = await txCtx.var.db.update(attachmentsTable).set({ name }).where(eq(attachmentsTable.id, row.id)).returning();
       if (refused.includes(row.id)) throw new AppError(status, status === 403 ? 'forbidden' : 'write_conflict', 'warn', { entityType: 'attachment' });
-      return { updated, changedFields: ['name'] };
+      return updated;
     };
 
   const renameAll = async (ids: string[], writeRow: RowWriter<'attachment', RenameItem>) =>
@@ -99,13 +96,12 @@ describe('Product batch parts', async () => {
     });
 
     expect(dispatched.updated).toHaveLength(1);
-    const [{ before, after, changedFields }] = dispatched.updated;
-    expect(before?.map(({ id, name }) => ({ id, name }))).toEqual([
+    const [{ before, after }] = dispatched.updated;
+    expect(before.map(({ id, name }) => ({ id, name }))).toEqual([
       { id: first, name: 'Before' },
       { id: last, name: 'Before' },
     ]);
-    expect(after?.map(({ id }) => id)).toEqual([first, last]);
-    expect(changedFields).toEqual([['name'], ['name']]);
+    expect(after.map(({ id }) => id)).toEqual([first, last]);
   });
 
   it('answers 403 and writes nothing when the writer refuses every row', async () => {
@@ -168,7 +164,6 @@ describe('Product batch parts', async () => {
     const stx = createServerStx();
     dispatched.deleted.length = 0;
 
-    // Opened without `includeDeleted`: the tombstone must not depend on how its caller opened the transaction.
     const tombstoned = await tenantWrite(ctx, async (txCtx) => {
       const { allowedIds } = await splitDeleteByPermission(txCtx, attachmentsTable, 'attachment', [deleted, kept]);
       return tombstoneProducts(txCtx, { entityType: 'attachment', table: attachmentsTable, ids: allowedIds.filter((id) => id !== kept), stx });
@@ -176,6 +171,6 @@ describe('Product batch parts', async () => {
 
     expect(tombstoned.map(({ id }) => id)).toEqual([deleted]);
     expect(await stored([deleted, kept])).toMatchObject({ [deleted]: { deleted: true }, [kept]: { deleted: false } });
-    expect(dispatched.deleted.map(({ before }) => before?.map(({ id }) => id))).toEqual([[deleted]]);
+    expect(dispatched.deleted.map(({ before }) => before.map(({ id }) => id))).toEqual([[deleted]]);
   });
 });

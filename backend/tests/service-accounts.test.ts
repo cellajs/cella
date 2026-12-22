@@ -305,6 +305,22 @@ describe('Service accounts and API keys', async () => {
     expect(second.response.status).toBe(403);
   });
 
+  // The first API key of a new account once passed no API key quota.
+  it('enforces the tenant quota on API keys, the first key of a new account included', async () => {
+    const ctx = await orgWithAdmin();
+    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, ctx.org.tenantId));
+    await db
+      .update(tenantsTable)
+      .set({ restrictions: { ...tenant.restrictions, quotas: { ...tenant.restrictions.quotas, apiKey: 1 } } })
+      .where(eq(tenantsTable.id, ctx.org.tenantId));
+    const path = { tenantId: ctx.org.tenantId, organizationId: ctx.org.id };
+    const withKey = (name: string) => ({ name, role: memberRole, apiKey: { name: 'deploy', scopes: 'all' as const } });
+    expect((await call(createServiceAccount, { path, body: withKey('one'), headers: ctx.headers })).response.status).toBe(201);
+    const second = await call(createServiceAccount, { path, body: withKey('two'), headers: ctx.headers });
+    await expectRefusal(second, 403, 'restrict_by_app');
+    expect(membersOf(second.error)).toMatchObject({ resource: 'apiKey' });
+  });
+
   it('refuses a roll from an unknown key without issuing anything', async () => {
     const { org, account, headers } = await issueKey();
     const before = await db.select().from(apiKeysTable).where(eq(apiKeysTable.actorId, account.id));

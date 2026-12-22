@@ -69,7 +69,9 @@ const guardSuiteReady = await (async () => {
 afterAll(async () => {
   if (runtimePool) {
     // Resets the privileges to what a release gives.
-    await maintenanceDb.execute(sql.raw(runtimePrivilegesSql())).catch(() => {});
+    await runtimePrivilegesSql(maintenanceDb)
+      .then((grants) => maintenanceDb.execute(sql.raw(grants)))
+      .catch(() => {});
     await runtimePool.end().catch(() => {});
   }
   await maintenanceDb.execute(sql`DELETE FROM activities WHERE id = ${testActivityId}`).catch(() => {});

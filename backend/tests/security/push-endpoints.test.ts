@@ -153,10 +153,10 @@ describe('Pushes to a browser the user left', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** The user's current browser, another one signed in and one whose session expired, each with push on; names those still pushed to. */
+  /** The user's current browser, another one signed in by a magic link and one whose session expired, each with push on; names those still pushed to. */
   async function threeBrowsers(user: { id: string }, opts: TestSessionOpts = {}) {
     const current = await browserOf(user, opts);
-    const other = await browserOf(user);
+    const other = await browserOf(user, { authMethod: 'magic' });
     const expired = await browserOf(user);
     const endpointOf = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
     for (const [name, { headers }] of Object.entries({ current, other, expired })) {

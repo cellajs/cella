@@ -67,7 +67,7 @@ Cella favors a narrow, opinionated stack: it simply needs React, TanStack Router
 | attachment | product entity | Content that always belongs to a channel and inherits its access. Syncs live and works offline. |
 | tenant & more | resource | A captured row outside the hierarchy. The tenant is the isolation and billing boundary. |
 
-You declare entity hierarchy and relations in [hierarchy-config.ts](../../shared/config/hierarchy-config.ts). The template starts with just organizations and attachments. From the hierarchy the template derives:
+You declare the entity hierarchy in [hierarchy-config.ts](../../shared/config/hierarchy-config.ts). The template starts with organizations, attachments and bundles. From the hierarchy the template derives:
 
 - the id columns
 - permission checks up the ancestor chain

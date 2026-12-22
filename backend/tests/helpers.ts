@@ -12,7 +12,7 @@ import { env } from '#/env';
 import { mailer } from '#/lib/mailer';
 import { rateLimitsTable } from '#/middlewares/rate-limiter/rate-limits-db';
 import { mockPastIsoDate } from '#/mocks';
-import type { AuthMethod, StepUpProof } from '#/modules/auth/core/auth-methods';
+import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
@@ -253,12 +253,13 @@ export async function createTestOrganization(
 }
 
 export interface TestSessionOpts {
+  /** Defaults as a sign-in records it: `mfa` when `steppedUpVia` is a second factor. */
   kind?: SessionKind;
   authMethod?: AuthMethod;
   /** Backdates the session's creation, e.g. past the step-up window. */
   ageMs?: number;
   expiresInMs?: number;
-  /** Marks the session stepped up by this proof from its creation, and adds the step-up cookie. */
+  /** Marks the session stepped up by this proof from its creation, and adds the step-up cookie; a passkey sign-in records `passkey`. */
   steppedUpVia?: StepUpProof;
   /** The SSO connection a federation sign-in came through. */
   connectionId?: string;
@@ -270,11 +271,11 @@ export interface TestSessionOpts {
 export async function insertTestSession(
   user: { id: string },
   {
-    kind = 'regular',
     authMethod = 'passkey',
+    steppedUpVia = authMethod === 'passkey' ? 'passkey' : undefined,
+    kind = isSecondFactor(steppedUpVia) ? 'mfa' : 'regular',
     ageMs = 0,
     expiresInMs = 7 * 24 * 60 * 60 * 1000,
-    steppedUpVia,
     connectionId,
     deviceIdHash,
   }: TestSessionOpts = {},

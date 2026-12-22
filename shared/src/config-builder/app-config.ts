@@ -54,8 +54,6 @@ interface Config extends Omit<BaseConfig, 's3' | 'services' | 'company' | 'repos
 
 export const configModes = { development, tunnel, staging, production, test } satisfies Record<ConfigMode, DeepPartial<typeof defaultConfig>>;
 
-export const originEnvName = 'APP_ORIGIN';
-
 /** Safety margin subtracted from tombstone retention for clock skew and CDC lag. */
 export const syncAwayMarginDays = 30;
 
@@ -148,8 +146,6 @@ if (isLocal) validateDevPorts(merged);
 
 /** Restores the configured port in `text`'s localhost origin: a generated file reads the same in every checkout. */
 export const withConfiguredDevPorts = (text: string): string => text.replaceAll(shiftedHost, configuredHost);
-
-if (process.env[originEnvName]) merged.origin = process.env[originEnvName];
 
 const { origin } = merged;
 const publicUrl = (slug: UrlBearingService) =>

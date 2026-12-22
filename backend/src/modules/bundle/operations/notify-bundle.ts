@@ -23,9 +23,7 @@ const refused = (reason: 'signature' | 'token' | 'assembly') => new AppError(401
 export async function notifyBundleOp({ tenantId, organizationId, bundleId, volume, token, transloadit, signature }: NotifyInput) {
   if (!verifyCallbackSignature(transloadit, signature)) throw refused('signature');
 
-  const row = await tenantReadById(tenantId, (tx) => findBundleStorage({ var: { db: tx } }, { id: bundleId, organizationId }), {
-    includeDeleted: true,
-  });
+  const row = await tenantReadById(tenantId, (tx) => findBundleStorage({ var: { db: tx } }, { id: bundleId, organizationId }));
   const assembly = row?.assemblies[String(volume)];
   if (!row || !assembly || !safeEqual(assembly.tokenHash, hashToken(token))) throw refused('token');
 

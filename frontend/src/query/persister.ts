@@ -10,6 +10,7 @@ import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getLocalUserDb, type LocalUserDatabase, type PersistedMetaEntry, type PersistedQueryEntry } from '~/query/local-user-db';
 import { resetSyncCheckpoint, restoreSyncCheckpoint, type SyncCheckpoint, syncStore } from '~/query/sync/sync-store';
 import type { DehydratedMutation, DehydratedQuery } from '~/query/types';
+import { hasDefaultMutationFn } from '~/query/writes/mutation-queue';
 import { hasStx, isFromNewerRelease, upgradePersistedMutation, withVariablesVersion } from '~/query/writes/mutation-variables';
 import { isReleaseStale, setReleaseStale } from '~/service-worker/app-update';
 import { onPageHide } from '~/utils/on-page-hide';
@@ -32,12 +33,16 @@ export const shouldPersistQuery = ({ state, meta }: Query): boolean =>
   (state.status === 'success' || (state.status === 'error' && state.data !== undefined && isTransientFailure(state.error))) &&
   meta?.persist !== false;
 
-const dehydrateOptions = {
-  // A sync write persists until it settles: cut off by a close, reload or lost session, it replays on restore.
-  // Another pending mutation may hold streaming data the store cannot clone.
-  shouldDehydrateMutation: (mutation) => mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables)),
-  shouldDehydrateQuery: shouldPersistQuery,
-} satisfies DehydrateOptions;
+/** A write is stored only when the defaults of its mutation key in `client` let a reload replay it. */
+const dehydrateOptions = (client: QueryClient) =>
+  ({
+    // A sync write persists until it settles: cut off by a close, reload or lost session, it replays on restore.
+    // Another pending mutation may hold streaming data the store cannot clone.
+    shouldDehydrateMutation: (mutation) =>
+      hasDefaultMutationFn(client, mutation) &&
+      (mutation.state.isPaused || (mutation.state.status === 'pending' && hasStx(mutation.state.variables))),
+    shouldDehydrateQuery: shouldPersistQuery,
+  }) satisfies DehydrateOptions;
 
 /** Stores a transient failure as an invalidated success: a restored error state shows with no refetch on mount. */
 function storedState(state: DehydratedQuery['state']): DehydratedQuery['state'] {
@@ -72,25 +77,24 @@ async function contentHashOf(data: unknown): Promise<string> {
   return Array.from(new Uint8Array(digest, 0, 8), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function getBrowserTabId(): string {
-  let id = sessionStorage.getItem(browserTabIdStorageKey);
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem(browserTabIdStorageKey, id);
-  }
-  return id;
-}
-
-const browserTabId = getBrowserTabId();
 const hasWebLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
 
 // Shared across all release versions to detect open browser tabs; keep prefix stable.
 const tabLockPrefix = `${sharedNamePrefix}-tab-open:`;
 
-/** Holds this browser tab's lock until the tab closes: other tabs' restore reads it as this tab being open. */
-function holdTabLock(): void {
-  if (!hasWebLocks) return;
-  void navigator.locks.request(`${tabLockPrefix}${browserTabId}`, () => new Promise(() => {}));
+let browserTabId: string | null = null;
+
+/**
+ * This browser tab's id, kept across its reloads. The first call holds the tab's lock until the tab closes: other tabs' restore
+ * reads it as this tab being open. A page that restores no cache, such as a memory boot, stores no id and holds no lock.
+ */
+function holdBrowserTabId(): string {
+  if (browserTabId) return browserTabId;
+  const id = sessionStorage.getItem(browserTabIdStorageKey) ?? crypto.randomUUID();
+  sessionStorage.setItem(browserTabIdStorageKey, id);
+  if (hasWebLocks) void navigator.locks.request(`${tabLockPrefix}${id}`, () => new Promise(() => {}));
+  browserTabId = id;
+  return id;
 }
 
 /** Browser tab ids currently holding a tab lock; null when undetectable. */
@@ -115,7 +119,7 @@ const persistThrottleMs = 1000;
 /** Key of the meta entry, and the prefix of every query entry and tab queue entry. */
 const cacheKey = 'rq';
 const mutationEntryPrefix = `${cacheKey}:mut:`;
-const tabMutationKey = `${mutationEntryPrefix}${browserTabId}`;
+const tabMutationKey = () => `${mutationEntryPrefix}${holdBrowserTabId()}`;
 /** By query hash, the stored copy as this browser tab last read or wrote it. */
 const lastPersisted = new Map<string, { stateKey: string; contentHash?: string }>();
 let lastMutationsSnapshot = '';
@@ -163,10 +167,11 @@ async function bustQueriesKeepMutations(db: LocalUserDatabase) {
 
 /** Replaces this browser tab's stored queue; a write only a newer release can read stays for that release. */
 async function putQueue(db: LocalUserDatabase, timestamp: number, queued: DehydratedMutation[]): Promise<void> {
-  const stored = (await db.meta.get(tabMutationKey))?.mutations ?? [];
+  const key = tabMutationKey();
+  const stored = (await db.meta.get(key))?.mutations ?? [];
   const mutations = [...stored.filter(isFromNewerRelease), ...queued];
-  if (mutations.length === 0) await db.meta.delete(tabMutationKey);
-  else await db.meta.put({ key: tabMutationKey, timestamp, mutations });
+  if (mutations.length === 0) await db.meta.delete(key);
+  else await db.meta.put({ key, timestamp, mutations });
 }
 
 /** The writes every browser tab of this user still has to send. */
@@ -188,7 +193,7 @@ async function flush(): Promise<void> {
 
   // Taken in one step: the checkpoint on disk never describes rows its snapshot lacks.
   const sync = syncStore.getState();
-  const { queries, mutations: queued } = dehydrate(source.queryClient, dehydrateOptions);
+  const { queries, mutations: queued } = dehydrate(source.queryClient, dehydrateOptions(source.queryClient));
   const timestamp = Date.now();
 
   try {
@@ -311,13 +316,14 @@ type StoredCache = Pick<DehydratedState, 'mutations'> & Pick<PersistedMetaEntry,
 /** The stored cache with the queues of this browser tab and closed tabs; null when the read failed, after which nothing is written. */
 async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
   try {
+    const ownKey = tabMutationKey();
     const meta = await db.meta.get(cacheKey);
     if (!meta) return { queries: [], mutations: [] };
 
     // A newer browser tab or a rollback deploy wrote the per-user database: this release reads and writes its own queue alone.
     if (isStoreAhead(meta)) {
       setReleaseStale();
-      const own = await db.meta.get(tabMutationKey);
+      const own = await db.meta.get(ownKey);
       return { queries: [], mutations: inCurrentShape(own?.mutations ?? []) };
     }
 
@@ -334,15 +340,15 @@ async function readStore(db: LocalUserDatabase): Promise<StoredCache | null> {
     // One transaction moves orphaned queues to this browser tab's key: none is lost if this tab closes before its first write.
     const tabMutations = await db.transaction('rw', db.meta, async () => {
       const entries = await db.meta.where('key').startsWith(mutationEntryPrefix).toArray();
-      const own = entries.find((entry) => entry.key === tabMutationKey)?.mutations ?? [];
+      const own = entries.find((entry) => entry.key === ownKey)?.mutations ?? [];
       const orphaned = entries.filter(({ key, timestamp }) => {
-        if (key === tabMutationKey) return false;
+        if (key === ownKey) return false;
         return openTabs ? !openTabs.has(key.slice(mutationEntryPrefix.length)) : timestamp < Date.now() - orphanMaxAgeMs;
       });
       if (orphaned.length === 0) return own;
       const absorbed = [...own, ...orphaned.flatMap((entry) => entry.mutations ?? [])];
       await db.meta.bulkDelete(orphaned.map((entry) => entry.key));
-      await db.meta.put({ key: tabMutationKey, timestamp: Date.now(), mutations: absorbed });
+      await db.meta.put({ key: ownKey, timestamp: Date.now(), mutations: absorbed });
       return absorbed;
     });
 
@@ -387,7 +393,7 @@ export function restoreFrameQueue(queryClient: QueryClient): void {
   hydrate(queryClient, { queries: [], mutations: inCurrentShape(taken) });
   const unread = taken.filter(isFromNewerRelease);
   const store = () => {
-    const { mutations } = dehydrate(queryClient, { ...dehydrateOptions, shouldDehydrateQuery: () => false });
+    const { mutations } = dehydrate(queryClient, { ...dehydrateOptions(queryClient), shouldDehydrateQuery: () => false });
     storeFrameQueue([...unread, ...storedMutations(mutations)]);
   };
   store();
@@ -415,5 +421,3 @@ export function resetPersister(): void {
   resetTracker();
   epoch++;
 }
-
-holdTabLock();

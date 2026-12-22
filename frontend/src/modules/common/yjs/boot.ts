@@ -46,8 +46,8 @@ function resumeYDocs(): Promise<void> {
   return resuming;
 }
 
-/** Starts eviction and leader-tab resume/parked-edit notices per bound user database; returns stop cleanup. */
-export function startYjs(): () => void {
+/** Starts eviction and leader-tab resume/parked-edit notices per bound user database, for the page's lifetime. */
+export function startYjs(): void {
   let noticed: LocalUserDatabase | null = null;
   const noticeParked = () => {
     const db = getLocalUserDb();
@@ -62,20 +62,15 @@ export function startYjs(): () => void {
     void resumeYDocs();
     noticeParked();
   };
-  const stops = [
-    subscribeLocalUserChange((userId) => {
-      if (userId) evictAndResume();
-    }),
-    tabCoordinatorStore.subscribe((state, prev) => {
-      if (state.isLeader && !prev.isLeader) void resumeYDocs();
-      noticeParked();
-    }),
-    onlineManager.subscribe((isOnline) => {
-      if (isOnline) void resumeYDocs();
-    }),
-  ];
+  subscribeLocalUserChange((userId) => {
+    if (userId) evictAndResume();
+  });
+  tabCoordinatorStore.subscribe((state, prev) => {
+    if (state.isLeader && !prev.isLeader) void resumeYDocs();
+    noticeParked();
+  });
+  onlineManager.subscribe((isOnline) => {
+    if (isOnline) void resumeYDocs();
+  });
   evictAndResume();
-  return () => {
-    for (const stop of stops) stop();
-  };
 }

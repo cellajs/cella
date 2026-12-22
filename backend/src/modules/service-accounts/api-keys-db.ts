@@ -31,7 +31,7 @@ export const apiKeysTable = snakeCase.table(
     prefix: varchar({ length: maxLength.field }).notNull(),
     hash: varchar({ length: maxLength.field }).notNull(),
     last4: varchar({ length: 4 }).notNull(),
-    /** Mask over the actor's bindings; a key issued with `all` holds the scopes `accessScopes.all` listed at issue. */
+    /** Mask over the actor's bindings; a key issued with `all` holds the scopes `accessScopes.offered` listed at issue. */
     scopes: varchar({ length: maxLength.field }).$type<AccessScope>().array().notNull(),
     /** Null: never expires. */
     expiresAt: isoTimestamp(),

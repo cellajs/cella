@@ -16,15 +16,15 @@ import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import type { EntityModel } from '#/tables';
 import { log } from '#/utils/logger';
 
-/** Result of a row writer; null when no fields were accepted or written. */
-export type RowWrite<M> = { updated: M; changedFields: string[] } | null;
-
-/** Updates one locked, authorized row inside the enclosing transaction; throws a 403 `AppError` to reject the row. */
-export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<RowWrite<EntityModel<K>>>;
+/**
+ * Updates one locked, authorized row inside the enclosing transaction; throws a 403 `AppError` to reject the row.
+ * @returns The written row; null when no field was accepted.
+ */
+export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, row: EntityModel<K>, item: I) => Promise<EntityModel<K> | null>;
 
 /** Per-item batch update result using the request's original `id` spelling. */
 type RowOutcome<M> =
-  | { outcome: 'written'; id: string; before: M; row: M; changedFields: string[] }
+  | { outcome: 'written'; id: string; before: M; row: M }
   | { outcome: 'unchanged'; id: string; row: M }
   | { outcome: 'refused'; id: string };
 
@@ -56,12 +56,8 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       continue;
     }
     try {
-      const write = await tenantWrite(txCtx, (rowCtx) => writeRow(rowCtx, before, item));
-      outcomes.push(
-        write
-          ? { outcome: 'written', id, before, row: write.updated, changedFields: write.changedFields }
-          : { outcome: 'unchanged', id, row: before },
-      );
+      const updated = await tenantWrite(txCtx, (rowCtx) => writeRow(rowCtx, before, item));
+      outcomes.push(updated ? { outcome: 'written', id, before, row: updated } : { outcome: 'unchanged', id, row: before });
     } catch (error) {
       if (!(error instanceof AppError) || error.status !== 403) throw error;
       outcomes.push({ outcome: 'refused', id });
@@ -79,11 +75,7 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
   if (!written.length) return;
 
   const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
-  await dispatchMutation(txCtx, event, {
-    before: written.map(({ before }) => before),
-    after: written.map(({ row }) => row),
-    changedFields: written.map(({ changedFields }) => changedFields),
-  });
+  await dispatchMutation(txCtx, event, { before: written.map(({ before }) => before), after: written.map(({ row }) => row) });
 };
 
 /**
@@ -168,6 +160,6 @@ export async function writeServerUpdate<K extends ProductEntityType>(
   // Cast: `table` matches `entityType` at runtime.
   const after = updated as EntityModel<K>;
   const event: `${ProductEntityType}.updated` = `${entityType}.updated`;
-  await dispatchMutation(txCtx, event, { before: [entity], after: [after], changedFields: [resolved.acceptedFieldNames] });
+  await dispatchMutation(txCtx, event, { before: [entity], after: [after] });
   return { row: after, written: true };
 }

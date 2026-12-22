@@ -41,7 +41,7 @@ async function startSupervisor() {
 let stopDaemons: (() => Promise<void>) | undefined;
 
 /**
- * Starts the one service per deployment that runs pg-boss cron and supervision, the declared jobs, the handled queues and
+ * Starts the one service per deployment that runs pg-boss cron and supervision, the declared jobs, every queue and
  * the `jobs` daemons. Under `singleVM` it runs inside the API, whose `/health` also covers the jobs.
  */
 export async function startJobsService(): Promise<void> {
@@ -58,7 +58,7 @@ export async function startJobsService(): Promise<void> {
     .map((job) => ({ name: job.name, at: boss.previewSchedule(job.cron, { count: 1 })[0] }))
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .map((run) => `${run.name} in ${timeUntil(run.at)}`);
-  const queues = getBackendQueues().map((queue) => `${queue.name}${queue.handler ? '' : ' (worked elsewhere)'}`);
+  const queues = getBackendQueues().map((queue) => queue.name);
   const scheduled = nextRuns.length ? `${nextRuns.length} periodic jobs, next runs: ${nextRuns.join(', ')}` : 'no periodic jobs';
   baseLog.info(`Jobs service: ${scheduled}${queues.length ? `; working queues: ${queues.join(', ')}` : ''}`);
   // `runRetention()` deletes as the table owner: without it, no aged row goes.

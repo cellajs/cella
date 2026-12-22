@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { MutationFilters, MutationScope, QueryClient, QueryKey } from '@tanstack/react-query';
+import type { MutationFilters, MutationKey, MutationScope, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { ProductEntityType } from 'shared';
 import { isUpdateRequired } from '~/lib/api';
 import { queryClient } from '~/query/query-client';
@@ -20,11 +20,13 @@ export const isQueued = (mutation: MutationLike): boolean => mutation.state.stat
 /** An unsent create is the only create a delete may cancel: its request never left the device. */
 export const isUnsent = (mutation: MutationLike): boolean => isQueued(mutation) && mutation.state.failureCount === 0;
 
+/** Whether `client` has defaults with a `mutationFn` for the write's mutation key: a reload replays only such a write. */
+export const hasDefaultMutationFn = (client: QueryClient, { options }: { options: { mutationKey?: MutationKey } }): boolean =>
+  !!options.mutationKey && !!client.getMutationDefaults(options.mutationKey).mutationFn;
+
 /** A paused write, or one held for this update, whose key has mutation defaults: it is stored and a reload restores it with its `mutationFn`. */
-export const replaysAfterReload: NonNullable<MutationFilters['predicate']> = ({ state, options }) =>
-  (state.isPaused || isUpdateRequired(state.failureReason)) &&
-  !!options.mutationKey &&
-  !!queryClient.getMutationDefaults(options.mutationKey).mutationFn;
+export const replaysAfterReload: NonNullable<MutationFilters['predicate']> = (mutation) =>
+  (mutation.state.isPaused || isUpdateRequired(mutation.state.failureReason)) && hasDefaultMutationFn(queryClient, mutation);
 
 /** A list fetch that began at `since` (epoch ms) may predate the row such a write stored. */
 export const succeededSince = (mutation: MutationLike, since: number): boolean =>

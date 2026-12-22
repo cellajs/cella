@@ -17,7 +17,7 @@ Guards authenticate the actor and verify tenant and organization access without 
 | Bulk | `splitByPermission` | Runs single-row checks for every ID | Returns rejected IDs; 403 only when nothing is allowed |
 | Product list | `listedProductsWhere`, `ownDraftsWhere` | Compiles read grants to SQL in the request's tenant and org (never filters in memory) | Empty list |
 | Channel list | `readableChannelsWhere` | Compiles read grants to SQL (tenant-scoped when present) for published and readable draft channels | Empty list |
-| SSE dispatch | `accessDecisions` | Runs `checkAccessPerActor` per change or signal over org subscribers | No frame sent (avoids leaking fetchable IDs) |
+| SSE dispatch | `checkAccessPerActor` | Read per change or signal over org subscribers | No frame sent (avoids leaking fetchable IDs) |
 | Catchup lanes | `laneStatus` | Checks whether caller can track an org frontier for a product type | `opaque` or `forbidden` |
 
 The Yjs relay runs the same engine in-process on WebSocket upgrade, loading the row and memberships in one tenant transaction to check `update` (revoked access closes the socket within 90 s on token renewal; see [Revocation](../authentication/SESSIONS.md#revocation)).
@@ -65,6 +65,6 @@ Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is r
 | Assigning a higher role, or acting on a higher-ranked member or service account | `403` `forbidden`, `reason: 'role_exceeds_actor'`, `role` | Identifies the disallowed role |
 | Disallowed list option (such as filtering by another user's role) | `403` `forbidden`, `reason` | Rejected rather than silently dropped |
 | Another user the caller cannot see (missing or unseen) | `403` `forbidden`, `entityType: 'user'` | Hides whether the account exists |
-| Channel slug already used by the same channel type in the tenant | `slug_exists` on create/rename; slug check returns `409` or `204` | Slugs are unique per tenant only, avoiding cross-tenant disclosure |
+| Channel slug already used by the same channel type in the tenant | `slug_exists` on create/rename; slug check returns `200 { available }` | Slugs are unique per tenant only, avoiding cross-tenant disclosure |
 
 For sign-in, token, quota, and step-up errors, see [Authentication](../AUTHENTICATION.md#error-responses).

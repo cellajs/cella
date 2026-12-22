@@ -30,5 +30,5 @@ Releases run through a dedicated GitHub App with exclusive permission to tag.
 1. Create a GitHub App with `Contents` and `Pull requests` read/write permissions and install it on the repository.
 2. Save its Client ID and private key as repository secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` (PRs opened by this App run required checks).
 3. In the `main` branch ruleset, require squash merges, linear history, and the `ci-passed` and `pr-title` checks.
-4. Add a tag ruleset covering all tags that blocks creations, updates, and deletions, with the release GitHub App as the only bypass. Production deploys only the newest tag reachable from `main`.
+4. Add a tag ruleset covering all tags that blocks creations, updates, and deletions, with the release GitHub App as the only bypass. Production deploys only release tags reachable from `main`.
 5. Set repository variable `PRODUCTION_URL` to the app's base URL without a trailing slash. [deploy-status.yml](../../.github/workflows/deploy-status.yml) then updates the Deployments panel, reporting success once production responds with the release commit or failure on timeout. Run `pnpm cella infra logs` to diagnose failures.

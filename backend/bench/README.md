@@ -5,7 +5,7 @@ Load-test the API, CDC, and Yjs relay with `pnpm cella bench`: scenarios, checks
 
 ### TL;DR
 
-Bench runs repeatable scenarios against your local stack using reusable seed data. Pass/fail depends on correctness under load, not laptop speed: accepted responses, CDC recording every written row, and accurate sync counters. Latencies are recorded and compared against the previous baseline as trends.
+Bench runs repeatable scenarios against your local stack using reusable seed data. Pass/fail depends on correctness under load, not laptop speed: accepted responses, CDC recording every written row, and accurate sync counters. Latencies are recorded and compared with recent baselines as trends.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ With `--isolated`, none of those need to be running. Bench starts a separate tes
 | `pnpm cella bench --all` | Run every scenario in turn, ending with a summary table |
 | `pnpm cella bench --all --short` | Smoke run: one virtual user (VU) per role, no thresholds, no baselines |
 | `pnpm cella bench <name> --isolated` | Run on an isolated testbed alongside `pnpm dev` |
-| `pnpm cella bench <name> --rtt 50` | Add a 50 ms network round trip to every request and stream |
+| `pnpm cella bench <name> --rtt 50` | Add a 50 ms round trip to each HTTP request and SSE stream |
 | `pnpm cella bench --help` | List all flags |
 | `pnpm --filter backend bench:seed` | Clean, seed bench data, and vacuum |
 | `pnpm --filter backend bench:teardown` | Remove all bench data while keeping baselines |
@@ -79,7 +79,7 @@ The end summary lists each endpoint, scenario metrics, check outcomes, baseline 
 
 Baselines track latency regressions across runs:
 
-- Each passing full run saves a baseline; the next run compares its `primary` latency (default p95) against it.
+- Passing full runs save baselines; runs compare `primary` latency (default p95) with the last five's median.
 - Runs with `--rtt` compare only with the same RTT, and `--isolated` runs compare only with testbed runs.
 - After a CLI upgrade that changes measurement behavior, the first full run writes a fresh baseline without comparing.
 
@@ -88,7 +88,7 @@ Baselines track latency regressions across runs:
 Weigh these factors before treating a delta as a regression:
 
 - **Auth and tenant transactions:** Writes are bounded by database pool contention and round trips, not handler CPU.
-- **Development checks:** The dev stack validates every response against its route schema, adding overhead proportional to payload size. Testbeds skip this validation.
+- **Development checks:** The dev stack validates every response against its route schema, adding overhead proportional to payload size.
 - **Saturation:** `attachment-edit` and `page-load` saturate a laptop running the stack locally; latencies then reflect queueing rather than endpoint cost.
 - **Reader classes:** Some bench users hold a lower organization role ([bench users](./seeds/README.md#bench-users)). Range fetches hit the range response cache (`sync.range_cache_hits`) once per permission class rather than once globally.
 - **Cost per row:** Scenarios counting written rows report database transactions and WAL bytes per row. Both include concurrent server activity (reader fetches, CDC writes); compare them only across runs of the same scenario.

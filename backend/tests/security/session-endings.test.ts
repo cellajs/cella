@@ -108,16 +108,17 @@ describe('Ending a session closes its stream and its cached entry', async () => 
   it('must not keep pre-MFA sessions active via their open streams or the auth cache once MFA is on', async () => {
     const user = await createTotpUser('mfa-on@security-test.com');
     await db.update(usersTable).set({ mfaRequired: false }).where(eq(usersTable.id, user.id));
-    await insertPasskey(user);
+    const passkey = await insertPasskey(user);
 
     const current = await insertSteppedUpSession(user);
     const otherRegular = await insertSession(user);
-    // Proven with a second factor while MFA was on before: enabling MFA again keeps this session.
-    const earlierMfa = await insertSession(user, { kind: 'mfa' });
-    for (const session of [current, otherRegular, earlierMfa]) await warmSession(session);
+    // A passkey sign-in proves a second factor: enabling MFA keeps this session, as it keeps an MFA completion.
+    const issued = await passkeyChallenge('authentication');
+    const passkeySession = await sessionSetBy((await passkeySignIn(passkey.assert(issued.challenge), issued.cookie)).response);
+    for (const session of [current, otherRegular, passkeySession]) await warmSession(session);
     const currentStream = await openStream(user.id, current);
     const otherStream = await openStream(user.id, otherRegular);
-    const mfaStream = await openStream(user.id, earlierMfa);
+    const passkeyStream = await openStream(user.id, passkeySession);
 
     const { response } = await call(toggleMfa, { body: { mfaRequired: true }, headers: current.headers });
     expect(response.status).toBe(200);
@@ -133,8 +134,8 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     expect(await sessionRow(otherRegular.id)).toMatchObject({ revocationReason: 'mfa_enabled', revokedBy: user.id });
 
     await warmSession(await sessionSetBy(response));
-    expectStillOpen(user.id, mfaStream);
-    await warmSession(earlierMfa);
+    expectStillOpen(user.id, passkeyStream);
+    await warmSession(passkeySession);
   });
 
   describe('sign-in housekeeping', () => {
@@ -256,7 +257,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
 
   it("must not keep a user a system admin deleted active via the user's open streams or the auth cache", async () => {
     const admin = await createSystemAdminUser('deleter@security-test.com');
-    const adminSession = await insertSession(admin);
+    const adminSession = await insertSession(admin, { authMethod: 'passkey' });
     const user = await createTestUser('deleted@security-test.com');
     const bystander = await createTestUser('bystander@security-test.com');
     const [first, second] = [await insertSession(user), await insertSession(user)];

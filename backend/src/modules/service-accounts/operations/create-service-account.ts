@@ -5,7 +5,7 @@ import { rowToCheck } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { issueApiKey } from '#/modules/service-accounts/operations/issue-api-key';
-import { countActiveApiKeys, countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
+import { countActiveServiceAccounts, insertServiceAccount } from '#/modules/service-accounts/service-accounts-queries';
 import type { createServiceAccountBodySchema } from '#/modules/service-accounts/service-accounts-schema';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
@@ -23,14 +23,10 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
 
   // Account and first API key commit together: a failed API key insert never leaves an account without one behind.
   const { serviceAccount, apiKey: issued } = await db.transaction(async (tx) => {
-    const txCtx = { var: { db: tx } };
+    const txCtx = { var: { ...ctx.var, db: tx } };
     // Locked before the count: two creates in one tenant count one after the other.
     await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
     requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
-    if (input.apiKey) {
-      await lockTenantQuota(txCtx, { tenantId, key: 'apiKey' });
-      requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(txCtx, { tenantId }));
-    }
     const serviceAccount = await insertServiceAccount(txCtx, {
       values: {
         tenantId,
@@ -40,7 +36,7 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
       },
     });
     if (!input.apiKey) return { serviceAccount, apiKey: null };
-    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, createdBy: creatorId, key: input.apiKey });
+    const apiKey = await issueApiKey(txCtx, { account: serviceAccount, key: input.apiKey });
     return { serviceAccount, apiKey };
   });
 

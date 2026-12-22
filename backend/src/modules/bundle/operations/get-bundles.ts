@@ -17,11 +17,9 @@ export async function getBundlesOp(ctx: OrgContext, input: z.infer<typeof bundle
   const { q, orderBy } = input;
   const range = seqRangeOf(input);
 
-  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable)];
+  const filters: SQL[] = [listedProductsWhere(ctx, bundlesTable, { includeTombstones: !!range })];
 
-  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { filters, q, ...orderBy, limit, offset, range }), {
-    includeDeleted: !!range,
-  });
+  const { items, total } = await tenantRead(ctx, (readCtx) => findBundlesPage(readCtx, { filters, q, ...orderBy, limit, offset, range }));
 
   return { items: projectTombstones('bundle', await withActorRefs(ctx, items)), total };
 }
