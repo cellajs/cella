@@ -34,7 +34,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Run `pnpm generate`: it adds `attachments.file_replaced_at` and `file_replaced_by`, `deleted_storage.replaced` and the triggers in `side-effects.sql`, with no hand-written SQL.
+1. Run `pnpm generate`: it adds `attachments.file_replaced_at` and `file_replaced_by`, `deleted_storage.replaced` and the triggers in `side-effects.sql`, with no hand-written SQL. An app that takes this in one generate with [one-link](../20261219T1646-one-link/README.md) or [link-codes-and-numbering](../20261218T1404-link-codes-and-numbering/README.md) also passes `--hints "$(cat cella/alignments/20261220T1843-attachment-file-replace/hints.json)"`, with one more create hint of the same shape for each column and index drizzle asks about on a table of its own.
 2. Raise the app's own `clientCacheVersion`, where it sets one.
 3. In an app hook that resolves a file's URL by attachment id (`resolveAttachmentUrl`, `getCloudUrl`), add `useCachedFileVersions([attachmentId])` to the dependencies of the effect that resolves it.
 4. In an app query whose data comes from a file's bytes, name the row's `fileReplacedAt` in its key.

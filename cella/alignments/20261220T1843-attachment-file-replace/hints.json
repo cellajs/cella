@@ -1,0 +1,8 @@
+[
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "link_code"] },
+  { "type": "create", "kind": "column", "entity": ["public", "bundles", "link_code"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "link_card"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "file_replaced_at"] },
+  { "type": "create", "kind": "column", "entity": ["public", "attachments", "file_replaced_by"] },
+  { "type": "create", "kind": "index", "entity": ["public", "attachments", "attachments_link_code_unique"] }
+]

@@ -1,8 +1,10 @@
 // review:unreviewed
 
-import { and, asc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
-import { type ProductEntityType, toTableName, type YjsDocKey, type YjsDocRef } from 'shared';
+import { and, asc, eq, getColumns, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
 import type { DbContext } from '#/core/context';
+import { productTables } from '#/db/product-tables.app';
 import type { UserId } from '#/db/utils/ids';
 import type { LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -131,38 +133,16 @@ export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }
   await ctx.var.db.delete(yjsUpdatesTable).where(and(eq(yjsUpdatesTable.entityType, entityType), inArray(yjsUpdatesTable.entityId, entityIds)));
 };
 
-const tableColumnsCache = new Map<string, Promise<Set<string>>>();
-
-interface GetTableColumnNamesOpts {
-  /** The table, by its database name. */
-  table: string;
-}
-
-/** Column names of an app-declared table, cached per process: the relay imports no app-owned entity schema. */
-const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNamesOpts): Promise<Set<string>> =>
-  tableColumnsCache.getOrInsertComputed(table, () =>
-    ctx.var.db
-      .execute<{ column_name: string }>(
-        sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table}`,
-      )
-      .then((result) => new Set(result.rows.map((row) => row.column_name)))
-      .catch((err) => {
-        tableColumnsCache.delete(table);
-        throw err;
-      }),
-  );
-
 /** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
-  const table = toTableName(doc.entityType);
-  const existing = await getTableColumnNames(ctx, { table });
-  if (!existing.has('id')) return { description: null };
-
-  const description = existing.has('description') ? sql.raw('"description"') : sql`NULL::text`;
-  const inTenant = existing.has('tenant_id') ? sql` AND "tenant_id" = ${doc.tenantId}` : sql``;
-  const notDeleted = existing.has('deleted_at') ? sql` AND "deleted_at" IS NULL` : sql``;
-  const { rows } = await ctx.var.db.execute<{ description: string | null }>(
-    sql`SELECT ${description} AS "description" FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${doc.entityId}${inTenant}${notDeleted} FOR SHARE`,
-  );
+  const table = productTables[doc.entityType]();
+  // Not every product has a description: the row is locked and read as an empty one
+  const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
+  const description = columns.description ? sql<string | null>`${columns.description}` : sql<string | null>`NULL::text`;
+  const rows = await ctx.var.db
+    .select({ description })
+    .from(table)
+    .where(and(eq(table.id, doc.entityId), eq(table.tenantId, doc.tenantId), isNull(table.deletedAt)))
+    .for('share');
   return rows.at(0) ?? null;
 };

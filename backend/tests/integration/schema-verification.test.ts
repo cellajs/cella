@@ -1,12 +1,14 @@
 // review:unreviewed
 
+import { join } from 'node:path';
 import { getTableName, sql, TransactionRollbackError } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy } from 'shared';
 import { getRows } from 'shared/testing/test-db';
 import { describe, expect, it } from 'vitest';
-import { getMaintenanceDb, baseDb as maintenanceDb } from '#/db/db';
+import { getMaintenanceDb, baseDb as maintenanceDb, migrateConfig } from '#/db/db';
 import { entityTables } from '#/tables';
 import { verifyDatabase } from '../../scripts/db/verify-database';
+import { readSideEffects } from '../../scripts/migrations/side-effects-file';
 
 /** Product tables carry RLS and the composite tenant foreign key. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
@@ -155,5 +157,18 @@ describe('Schema verification', () => {
       ).rejects.toThrow(TransactionRollbackError);
       expect(findings).toContain(finding);
     });
+  });
+
+  // An app's own baseline and a new product type create tables in the transaction that ends with the side effects.
+  it('should run the side effects on product tables without their full replica identity', async () => {
+    const sideEffects = readSideEffects(join(import.meta.dirname, '../..', migrateConfig.migrationsFolder));
+    const statements = [...orgScopedProductTables.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY DEFAULT`), ...(sideEffects?.sql ?? [])];
+    expect(statements.length).toBeGreaterThan(orgScopedProductTables.length);
+    await expect(
+      getMaintenanceDb('test setup').transaction(async (tx) => {
+        for (const statement of statements) await tx.execute(sql.raw(statement));
+        tx.rollback();
+      }),
+    ).rejects.toThrow(TransactionRollbackError);
   });
 });
