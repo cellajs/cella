@@ -2,12 +2,12 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { BellIcon, ServerCrashIcon } from 'lucide-react';
+import { BellIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ListNotificationsResponse } from 'sdk';
 import { useRelativeDate } from '~/hooks/use-relative-date';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { Spinner } from '~/modules/common/spinner';
@@ -54,7 +54,7 @@ export function NotificationsSheet() {
       <div className="flex flex-col gap-2 px-3 py-2">
         {isLoading && <Spinner className="mt-8" />}
 
-        {!data && error && <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />}
+        {!data && error && <ErrorPlaceholder error={error} />}
         {data && items.length === 0 && <ContentPlaceholder icon={BellIcon} title="c:no_notifications" />}
 
         <ul className="flex flex-col gap-1 pb-60">

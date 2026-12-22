@@ -1,10 +1,8 @@
 // review:unreviewed
 
-import { ServerCrashIcon } from 'lucide-react';
 import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isNetworkError } from '~/lib/api';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
 import type { CellEdit, ColumnWidths, GridSelection, RenderRowProps } from '~/modules/common/data-grid/types';
@@ -140,9 +138,7 @@ export function DataTable<TData>({
     return (
       <div className={frameClass}>
         {error ? (
-          <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed">
-            <p className="text-destructive text-sm">{isNetworkError(error) ? t('error:network_error.text') : error.message}</p>
-          </ContentPlaceholder>
+          <ErrorPlaceholder error={error} />
         ) : (
           <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={emptyContent} />
         )}

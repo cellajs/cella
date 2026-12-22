@@ -5,7 +5,7 @@ import { BirdIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { InfiniteLoader } from '~/modules/common/data-table/infinite-loader';
 import { NoRows } from '~/modules/common/data-table/no-rows';
 import { Button } from '~/modules/ui/button';
@@ -34,6 +34,8 @@ interface BaseEntityGridProps<TEntity extends { id: string }> {
   preview?: { onExpand: () => void };
   /** Sources the server total for the "Show N more" button. */
   queryKey?: QueryKey;
+  /** Shown for an unfiltered empty list in place of "No <resource> yet". */
+  emptyContent?: ReactNode;
 }
 
 // The total hook always needs a key; this key matches no cached list.
@@ -57,13 +59,16 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   const { t } = useTranslation();
   const total = useListQueryTotal(props.queryKey ?? noTotalKey);
 
+  // A failed first load has no tiles to keep: the failure shows in their place.
+  if (!entities && error) return <ErrorPlaceholder error={error} />;
+
   // Matching the preview's tile count keeps the content below the grid in place when the tiles load.
   if (paging.isLoading || !entities) {
     return <EntityGridSkeleton tileHeight={props.skeletonHeight} count={preview ? gridPreviewLimit : undefined} />;
   }
 
   if (!isFetching && !error && entities.length === 0) {
-    const emptyContent = (
+    const emptyContent = props.emptyContent ?? (
       <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t(props.resource, { count: 0 }) }} />
     );
     return <NoRows isFiltered={props.isFiltered} onResetFilters={onResetFilters} emptyContent={emptyContent} />;

@@ -177,7 +177,7 @@ export const trackPageViews = (router: AnyRouter) => {
   });
 };
 
-/** Reports an ok response that fails the spec check, which the global query error handler never shows. */
+/** Reports an ok response that fails the spec check, with the SDK's issues the user's report leaves out. */
 export const reportRejectedResponse = (error: unknown, path: string, status: number) => {
   console.error('[api] response does not match the spec', { path, status }, error);
   if (monitoringEnabled) captureException(error, { contexts: { api: { path, status } } });

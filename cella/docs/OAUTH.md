@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # OAuth
 
-This page covers the built-in [OAuth 2.1](https://oauth.net/2.1/) authorization server (`/oauth`), which issues access tokens for the REST API and MCP endpoints.
+This page covers the built-in [OAuth 2.1](https://oauth.net/2.1/) authorization server (`/oauth`). It issues access tokens for the REST API and MCP.
 
 ### TL;DR
 

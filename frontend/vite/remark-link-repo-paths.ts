@@ -104,11 +104,22 @@ export function remarkLinkRepoPaths(options: RepoLinkOptions) {
   };
 }
 
-/** Drops a repo doc's leading h1: the docs page already renders the frontmatter title as h1. */
-export function remarkStripRepoDocH1() {
-  return (tree: { children: { type: string; depth?: number }[] }, file: { path?: string }) => {
+interface IntroNode {
+  type: string;
+  depth?: number;
+  data?: { hProperties?: Record<string, unknown> };
+}
+
+/** Drops a repo doc's leading h1 (the docs page renders the frontmatter title) and marks the scope sentence below it. */
+export function remarkRepoDocIntro() {
+  return (tree: { children: IntroNode[] }, file: { path?: string }) => {
     if (!file.path || file.path.includes('/src/content/docs/')) return;
     const index = tree.children.findIndex((node) => node.type === 'heading');
-    if (index !== -1 && tree.children[index].depth === 1) tree.children.splice(index, 1);
+    if (index === -1 || tree.children[index].depth !== 1) return;
+    tree.children.splice(index, 1);
+    const scope = tree.children.at(index);
+    if (scope?.type !== 'paragraph') return;
+    // The page editor sets hProperties first; keep its block attribute.
+    scope.data = { ...scope.data, hProperties: { ...scope.data?.hProperties, className: ['docs-scope'] } };
   };
 }

@@ -83,4 +83,7 @@ export const userListQuerySchema = listQuerySchema.extend({
   includeAnonymous: booleanTransformSchema.describe(
     'Include anonymous accounts without a verified email (such as demo accounts); only system admins can set this flag. Other callers see all accounts their roles permit, including anonymous ones.',
   ),
+  sharedFirst: booleanTransformSchema.describe(
+    "List the users you share an organization with first. Changes only a system admin's list: other callers list only such users.",
+  ),
 });

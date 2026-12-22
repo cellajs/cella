@@ -7,19 +7,20 @@ import { navigationStore } from '~/modules/navigation/navigation-store';
 import { Dialog } from '~/modules/ui/dialog';
 import { withApp } from '~/stories/with-app';
 
-const history = ['passkeys', 'sessions', 'tenants'];
+const recentSearches = [
+  { q: 'passkeys', filters: {} },
+  { q: 'sessions', filters: { type: ['organization'] } },
+];
 
-/** Recent searches of the app search: a numbered history group and an index shortcut. */
+/** Recent searches of the app search: the latest shows with its chips, picking it runs it again, its X forgets it. */
 const meta = { title: 'common/SearchHistory', decorators: [withApp], parameters: { layout: 'padded' } } satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const historyOption = (canvas: ReturnType<typeof within>, value: string) => canvas.getByRole('option', { name: new RegExp(`^${value}\\s*\\d`) });
-
 export const AppSearchHistory: Story = {
   beforeEach: () => {
-    navigationStore.setState({ recentSearches: [...history] });
+    navigationStore.setState({ recentSearches });
     return () => navigationStore.setState({ recentSearches: [] });
   },
   // The search bar's close X is a dialog part and needs a dialog root, which the dialoger renders in the app.
@@ -32,24 +33,21 @@ export const AppSearchHistory: Story = {
   ),
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
-    const input = await canvas.findByRole('combobox');
 
-    await step('lists recent searches with their index', async () => {
-      for (const [index, value] of history.entries()) {
-        await expect(historyOption(canvas, value)).toHaveTextContent(`${value}${index}`);
-      }
+    await step('the remove button forgets the latest search', async () => {
+      const latest = await canvas.findByRole('option', { name: /passkeys/ });
+      await userEvent.click(within(latest).getByRole('button'));
+
+      await expect(navigationStore.getState().recentSearches).toEqual([recentSearches[1]]);
     });
 
-    await step('the remove button drops one entry', async () => {
-      await userEvent.click(within(historyOption(canvas, 'sessions')).getByRole('button'));
+    await step('the next search shows with its type, and a pick runs it again', async () => {
+      const latest = await canvas.findByRole('option', { name: /sessions/ });
+      await expect(latest).toHaveTextContent(/organization/i);
+      await userEvent.click(latest);
 
-      await expect(navigationStore.getState().recentSearches).toEqual(['passkeys', 'tenants']);
-      await waitFor(() => expect(canvas.queryByRole('option', { name: /^sessions/ })).toBeNull());
-    });
-
-    await step('a bare index typed into the empty input picks that entry', async () => {
-      await userEvent.type(input, '1');
-      await expect(input).toHaveValue('tenants');
+      // The type comes back as a chip; stories register no channel lists, so the strip offers no type
+      await waitFor(() => expect(canvas.getAllByText(/^organizations?$/i).length).toBeGreaterThan(0));
     });
   },
 };

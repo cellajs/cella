@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Enforcement
 
-Where [permission engine](../PERMISSIONS.md) decisions are enforced: route guards, single-row helpers, SQL list filters, SSE dispatch, Yjs tokens, and HTTP error responses.
+This page explains where [permission engine](../PERMISSIONS.md) decisions are enforced and how.
 
 ### TL;DR
 

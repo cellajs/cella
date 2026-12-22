@@ -68,10 +68,10 @@ describe("Another user's organizations, where the caller sees them (memberUserId
         .sort(),
     ).toEqual([shared.id, foreign.id].sort());
 
-    // The system role adds nothing here: an admin who shares no organization with the user gets a member's 403.
+    // An admin who shares no organization with the user gets an empty list. The system role sees the account but adds no organization.
     const sysAdmin = await createSystemAdminUser('relatable-sysadmin@security-test.com');
     const adminSession = { sessionCookie: await createTestSession(sysAdmin) };
-    await expectRefusal(await listAs(adminSession, target.id), 403, 'forbidden');
+    expect(dataOf(await listAs(adminSession, target.id)).results).toEqual([]);
     await insertOrgMembership(sysAdmin.id, shared, { role: memberRole, displayOrder: 1 });
     invalidateCache.user(sysAdmin.id);
     expect(dataOf(await listAs(adminSession, target.id)).results.map((o) => o.id)).toEqual([shared.id]);

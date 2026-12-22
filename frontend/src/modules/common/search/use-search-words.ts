@@ -17,8 +17,30 @@ interface SearchWordsOptions {
   split?: (text: string) => string[];
 }
 
+export interface SearchWords {
+  words: string[];
+  typedText: string;
+  typingWord: string;
+  /** The words and the typed text, joined. */
+  query: string;
+  /** The typed words are not applied yet: a count shown now belongs to an earlier search. */
+  isPending: boolean;
+  /** Makes the word being typed a chip and applies at once; returns the resulting query. */
+  commitTyped: () => string;
+  /** Drops the typed text; a word taken back into the input becomes a chip again. */
+  abandonTyped: () => void;
+  typeInput: (next: string, event: Event) => void;
+  removeWord: (removed: string) => void;
+  /** Moves a chip's word into the input for retyping; the typed text it replaces becomes a chip. */
+  takeBackWord: (word: string) => void;
+  /** Backspace in an empty input: true when a word came back, whose last character the key deletes unless cancelled. */
+  takeBackLastWord: () => boolean;
+  /** Forgets every word; the caller's reset writes the empty search. */
+  clearWords: () => void;
+}
+
 /** Finished words become chips; the word being typed filters until a separator or a commit finishes it. */
-export function useSearchWords({ value, onSearch, split = splitOnSeparators }: SearchWordsOptions) {
+export function useSearchWords({ value, onSearch, split = splitOnSeparators }: SearchWordsOptions): SearchWords {
   const splitWords = (text: string) => split(text).filter(Boolean);
   const [words, setWords] = useState(() => splitWords(value));
   const [typedText, setTypedText] = useState('');
@@ -53,7 +75,6 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
 
   const withWord = (list: string[], word: string | null) => (word && !list.includes(word) ? [...list, word] : list);
 
-  /** Makes the word being typed a chip and applies at once; returns the resulting query. */
   const commitTyped = () => {
     const nextWords = withWord(words, typingWord);
     setWords(nextWords);
@@ -64,7 +85,6 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     return next;
   };
 
-  /** Drops the typed text; a word taken back into the input becomes a chip again. */
   const abandonTyped = () => {
     if (!typedText) return;
     const nextWords = withWord(words, takenBack);
@@ -89,7 +109,6 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     send(joinQuery(next, typedText));
   };
 
-  /** Moves a chip's word into the input for retyping; the typed text it replaces becomes a chip. */
   const takeBackWord = (word: string) => {
     setWords(
       withWord(
@@ -101,14 +120,12 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     setTakenBack(word);
   };
 
-  /** Backspace in an empty input: true when a word came back, whose last character the key deletes unless cancelled. */
   const takeBackLastWord = () => {
     const lastWord = words.at(-1);
     if (lastWord) takeBackWord(lastWord);
     return !!lastWord;
   };
 
-  /** Forgets every word; the caller's reset writes the empty search. */
   const clearWords = () => {
     setWords([]);
     setTypedText('');
@@ -121,7 +138,6 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     typedText,
     typingWord,
     query,
-    /** The typed words are not applied yet: a count shown now belongs to an earlier search. */
     isPending: query !== value,
     commitTyped,
     abandonTyped,

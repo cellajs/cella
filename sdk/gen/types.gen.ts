@@ -10898,6 +10898,10 @@ export type ListUsersData = {
      * Include anonymous accounts without a verified email (such as demo accounts); only system admins can set this flag. Other callers see all accounts their roles permit, including anonymous ones.
      */
     includeAnonymous?: 'true' | 'false' | boolean;
+    /**
+     * List the users you share an organization with first. Changes only a system admin's list: other callers list only such users.
+     */
+    sharedFirst?: 'true' | 'false' | boolean;
   };
   url: '/users';
 };
@@ -10935,6 +10939,7 @@ export type ListUsersResponses = {
       UserBase & {
         lastSeenAt: string | null;
         role?: 'admin' | null;
+        sharesOrganization?: boolean;
       }
     >;
     /**

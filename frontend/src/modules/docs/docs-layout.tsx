@@ -121,7 +121,9 @@ export function DocsLayout() {
       {isDesktop && <SkipLink />}
       {isDesktop ? (
         <aside ref={sidebarRef} className="bg-card focus-view:hidden fixed inset-y-0 left-0 z-30 flex w-(--docs-sidebar-width)">
-          <ScrollArea className="size-full">{sidebarContent}</ScrollArea>
+          <ScrollArea className="size-full" disableViewportTabStop>
+            {sidebarContent}
+          </ScrollArea>
           {/* biome-ignore lint/a11y/useSemanticElements: a focusable resize handle, which `<hr>`, a static rule, is not */}
           <div
             role="separator"

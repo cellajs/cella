@@ -2,148 +2,173 @@
 
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowRightIcon, CheckIcon, SearchIcon } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { UserBase } from 'sdk';
-import { appConfig, type ChannelEntityType, isChannel } from 'shared';
-import { useDebounce } from '~/hooks/use-debounce';
-import { isTouchInteraction } from '~/lib/input-modality';
+import type { ListUsersResponse, MembershipBase, UserBase } from 'sdk';
+import { appConfig, isChannel } from 'shared';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
-import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
+import { oneValueFilter } from '~/modules/common/search/filter-group';
 import { SearchRecentRemoveButton } from '~/modules/common/search/search-buttons';
-import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
-import { typingPause } from '~/modules/common/search/search-field';
-import { type HistoryEntry, isHistoryEntry, SearchHistoryGroup } from '~/modules/common/search/search-history-group';
+import { SearchChipsDialog } from '~/modules/common/search/search-chips-dialog';
 import { SearchResultsSkeleton } from '~/modules/common/search/search-results-skeleton';
+import { SearchRowIcon } from '~/modules/common/search/search-row-icon';
+import type { ResultCount, SearchRecent, SearchSelection } from '~/modules/common/search/types';
+import { useSearchChips } from '~/modules/common/search/use-search-chips';
 import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-route';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { navigationStore, useNavigationStore } from '~/modules/navigation/navigation-store';
 import type { RecentSelection } from '~/modules/navigation/types';
-import { Combobox, ComboboxEmpty, ComboboxGroup, ComboboxItem, ComboboxList, ComboboxSeparator } from '~/modules/ui/combobox';
-import { ScrollArea } from '~/modules/ui/scroll-area';
+import { ComboboxGroup, ComboboxGroupLabel, ComboboxItem } from '~/modules/ui/combobox';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { hasUserProfiles } from '~/modules/user/use-open-user-sheet';
 import { findInCache } from '~/query/lists/find-in-list-cache';
 import { useChannelListQueries } from '~/query/lists/use-channel-list-queries';
+import type { ListPage } from '~/query/types';
 import { cn } from '~/utils/cn';
-import { resolveSearchInput } from '~/utils/recent-searches';
 
 const allSearchableEntityTypes = ['user', ...appConfig.channelEntityTypes] as const;
 type SearchableEntityType = (typeof allSearchableEntityTypes)[number];
 // People only while a found person has a profile to open
 const searchableEntityTypes = allSearchableEntityTypes.filter((entityType) => entityType !== 'user' || hasUserProfiles());
+const isSearchable = (entityType: string) => searchableEntityTypes.some((searchable) => searchable === entityType);
 
-type SelectedResult = EnrichedChannel | UserBase | HistoryEntry;
+// A system admin's found people carry `sharesOrganization`; recent ones are plain users
+type SearchResult = EnrichedChannel | (UserBase & Pick<ListUsersResponse['results'][number], 'sharesOrganization'>);
 
-type SearchResult = EnrichedChannel | UserBase;
+// A system admin finds people whose profile lists no organization: they get a group of their own after the others
+const isOutside = (item: SearchResult) => 'sharesOrganization' in item && item.sharesOrganization === false;
 
-interface SearchResultBlockProps {
-  results: SearchResult[];
-  entityType: ChannelEntityType | 'user';
-  label?: string;
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
-  onRemove?: (item: SearchResult) => void;
+// Rows per type while no type is picked
+const groupRowCount = 5;
+
+interface FoundQuery {
+  data?: { pages: ListPage<SearchResult>[] };
+  hasNextPage: boolean;
+  isFetching: boolean;
+  isLoading: boolean;
+  fetchNextPage: () => Promise<unknown>;
 }
 
-function SearchResultBlock({ results, entityType, label, collapsed, onToggleCollapsed, onRemove }: SearchResultBlockProps) {
-  const { t } = useTranslation();
-  const isChannelType = isChannel(entityType);
-  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
+/** One type's found rows; a list that does not run holds none, also when the cache has its key. */
+function foundList(entityType: SearchableEntityType, query: FoundQuery, runs: boolean) {
+  const pages = runs ? (query.data?.pages ?? []) : [];
+  const items = pages.flatMap((page) => page.results);
+  const first = pages.at(0);
+  return {
+    entityType,
+    runs,
+    items,
+    total: first?.totalSize,
+    // Rows the next page adds
+    nextCount: first && query.hasNextPage ? Math.min(first.results.length, first.totalSize - items.length) : 0,
+    isFetching: runs && query.isFetching,
+    isLoading: runs && query.isLoading,
+    fetchNextPage: () => void query.fetchNextPage(),
+  };
+}
 
-  if (!results.length) return null;
+interface ResultRowProps {
+  item: SearchResult;
+  role?: MembershipBase['role'];
+  onPick: () => void;
+  onRemove?: () => void;
+}
+
+function ResultRow({ item, role, onPick, onRemove }: ResultRowProps) {
+  const { t } = useTranslation();
 
   return (
-    // The first block on screen is the first child: a block without results renders nothing
-    <div className="group/result-block flex w-full flex-col gap-1">
-      <ComboboxSeparator dashed className="group-first/result-block:hidden" />
-      <ComboboxGroup>
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          className="group/toggle group-label bg-popover hover:text-foreground sticky top-0 z-10 -ml-1 flex w-[calc(100%+0.5rem)] items-center px-4 py-2 text-xs"
-          onClick={onToggleCollapsed}
-        >
-          {label ?? t(entityType)}
-          <span className="text-muted-foreground ml-3 font-normal group-aria-expanded/toggle:hidden">{results.length}</span>
-          <ChevronDownIcon className="ml-auto size-4 transition-transform group-aria-expanded/toggle:rotate-180" />
-        </button>
-        {results.map((item) => {
-          const membership = isChannelType ? findMembership(myMemberships?.results ?? [], item.id) : null;
-          return (
-            <ComboboxItem
-              key={item.id}
-              value={item}
-              data-already-member={!!membership}
-              className={cn('group group/recent justify-between', collapsed && 'hidden')}
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <EntityAvatar entity={item} className="size-8" />
-                <span className="link-decoration truncate font-medium group-data-[already-member=true]:hover:underline group-data-[already-member=true]:active:decoration-current">
-                  <HighlightText text={item.name} />
-                </span>
-              </div>
-
-              {onRemove ? (
-                <SearchRecentRemoveButton onRemove={() => onRemove(item)} />
-              ) : (
-                membership && (
-                  <span className="text-muted-foreground flex shrink-0 items-center gap-1 font-medium">
-                    <CheckIcon className="text-success" />
-                    {t(`c:${membership.role}`)}
-                  </span>
-                )
-              )}
-            </ComboboxItem>
-          );
-        })}
-      </ComboboxGroup>
-    </div>
+    <ComboboxItem
+      value={{ type: 'result', onPick } satisfies SearchSelection}
+      data-already-member={!!role}
+      className="group group/recent justify-between"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <EntityAvatar entity={item} className="size-8" />
+        <span className="link-decoration truncate font-medium group-data-[already-member=true]:hover:underline group-data-[already-member=true]:active:decoration-current">
+          <HighlightText text={item.name} />
+        </span>
+      </div>
+      {onRemove ? (
+        <SearchRecentRemoveButton onRemove={onRemove} />
+      ) : (
+        role && (
+          <span className="text-muted-foreground flex shrink-0 items-center gap-1 font-medium">
+            <CheckIcon className="text-success" />
+            {t(`c:${role}`)}
+          </span>
+        )
+      )}
+    </ComboboxItem>
   );
 }
 
+/** A row that acts on the search itself, such as showing a whole type. */
+function MoreRow({ label, onPick }: { label: string; onPick: () => void }) {
+  return (
+    <ComboboxItem value={{ type: 'result', onPick } satisfies SearchSelection} className="text-muted-foreground">
+      <SearchRowIcon>
+        <ArrowRightIcon />
+      </SearchRowIcon>
+      {label}
+    </ComboboxItem>
+  );
+}
+
+/** Finds people and channels; a type narrows to one list, and a row opens what it shows. */
 export function AppSearch() {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
   const navigate = useNavigate();
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  const [searchValue, setSearchValue] = useState('');
-  const debouncedSearchValue = useDebounce(searchValue, typingPause, { immediateValue: '' });
-
-  const collapsedTypes = useNavigationStore((state) => state.searchCollapsedTypes);
-
+  const [q, setQ] = useState('');
+  const [entityType, setEntityType] = useState<SearchableEntityType>();
   const recentSearches = useNavigationStore((state) => state.recentSearches);
-
   const recentSelections = useNavigationStore((state) => state.recentSelections);
+  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
 
-  const hasQuery = debouncedSearchValue.length > 0;
+  const hasQuery = q.length > 0;
+  // Words count every type for the type row; a type picked alone lists that type
+  const runsType = (type: SearchableEntityType) => hasQuery || type === entityType;
 
-  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q: debouncedSearchValue }), enabled: hasQuery && hasUserProfiles() });
+  const userQuery = useInfiniteQuery({ ...usersListQueryOptions({ q, sharedFirst: true }), enabled: runsType('user') && isSearchable('user') });
+  const channelQueries = useChannelListQueries(appConfig.channelEntityTypes, { q }, runsType);
+  const lists = [
+    foundList('user', userQuery, runsType('user') && isSearchable('user')),
+    ...channelQueries.map((list) => foundList(list.entityType, list.query, runsType(list.entityType))),
+  ].filter((list) => isSearchable(list.entityType));
+  const runningLists = lists.filter((list) => list.runs);
+  const shownLists = entityType ? lists.filter((list) => list.entityType === entityType) : lists;
 
-  const channelQueries = useChannelListQueries(appConfig.channelEntityTypes, { q: debouncedSearchValue }, hasQuery);
-  const queries = [userQuery, ...channelQueries.map(({ query }) => query)];
+  const typeLabel = (type: SearchableEntityType) => t(`c:${type}_other`);
+  const typeFilter = oneValueFilter({
+    key: 'type',
+    label: t('c:type'),
+    options: lists.map((list) => ({ value: list.entityType, label: typeLabel(list.entityType), count: list.total })),
+    value: entityType,
+    onChange: setEntityType,
+  });
 
-  const resultsByType: Partial<Record<SearchableEntityType, (EnrichedChannel | UserBase)[]>> = {
-    user: hasQuery ? (userQuery.data?.pages.flatMap((page) => page.results) ?? []) : [],
-  };
-  for (const { entityType, query } of channelQueries) {
-    resultsByType[entityType] = hasQuery ? (query.data?.pages.flatMap((page) => page.results) ?? []) : [];
-  }
-  const notFound = Object.values(resultsByType).every((items) => items.length === 0);
-  // The debounce gap counts as loading, so the skeleton shows in place of the empty state.
-  const isDebouncePending = searchValue.length > 0 && searchValue !== debouncedSearchValue;
-  // An empty q shares its cache key with the default list pages, whose refetches would hold the spinner.
-  const isQueryFetching = hasQuery && queries.some((query) => query.isFetching);
-  const isFetching = isDebouncePending || isQueryFetching;
-  const isLoading = searchValue.length > 0 && (isDebouncePending || queries.some((query) => query.isLoading));
+  const typeGroup = { ...typeFilter.group, isUnlabeled: true };
+
+  const search = useSearchChips({
+    value: q,
+    onSearch: setQ,
+    onReset: () => {
+      setQ('');
+      setEntityType(undefined);
+    },
+    chips: typeFilter.chips,
+    groups: [typeGroup],
+  });
+
   // Null while memberships load: every cached recent selection shows and none is pruned
   const memberships = getCachedMemberships();
   const resolveRecent = ({ entityType, id }: RecentSelection) => {
@@ -151,14 +176,26 @@ export function AppSearch() {
     if (item && isChannel(entityType) && memberships && !findMembership(memberships, id)) return undefined;
     return item;
   };
-  const recentGroups = searchableEntityTypes.flatMap((entityType) => {
-    const items = recentSelections.flatMap((entry) => (entry.entityType === entityType ? (resolveRecent(entry) ?? []) : []));
-    return items.length ? [{ entityType, items }] : [];
+  const recentlyOpened = recentSelections.flatMap((entry) =>
+    isSearchable(entry.entityType) && (!entityType || entry.entityType === entityType) ? (resolveRecent(entry) ?? []) : [],
+  );
+
+  const recents: SearchRecent[] = recentSearches.map((recent) => {
+    const type = allSearchableEntityTypes.find((searchable) => recent.filters.type?.includes(searchable) && isSearchable(searchable));
+    return {
+      key: JSON.stringify(recent),
+      text: recent.q,
+      chips: type ? [{ label: typeLabel(type) }] : [],
+      onPick: () => {
+        setQ(recent.q);
+        setEntityType(type);
+      },
+      onRemove: () => navigationStore.getState().removeRecentSearch(recent),
+    };
   });
-  const hasHistoryToShow = !searchValue.length && (recentSearches.length > 0 || recentGroups.length > 0);
 
   const openItem = (item: EnrichedChannel | UserBase) => {
-    navigationStore.getState().saveRecentSearch(searchValue);
+    navigationStore.getState().saveRecentSearch({ q, filters: entityType ? { type: [entityType] } : {} });
     navigationStore.getState().saveRecentSelection({ entityType: item.entityType, id: item.id }, (entry) => !memberships || !!resolveRecent(entry));
 
     if (item.entityType === 'user') void navigate({ to: '.', search: (prev) => ({ ...prev, userSheetId: item.id }), resetScroll: false });
@@ -167,90 +204,105 @@ export function AppSearch() {
     overlay?.close();
   };
 
-  return (
-    <Combobox<SelectedResult>
-      inline
-      open
-      openOnInputClick={false}
-      value={null}
-      onValueChange={(selection) => {
-        if (!selection) return;
-        if (isHistoryEntry(selection)) setSearchValue(selection.value);
-        else openItem(selection);
-      }}
-      inputValue={searchValue}
-      onInputValueChange={(value) => setSearchValue(resolveSearchInput(searchValue, value, recentSearches))}
-      filter={() => true}
-      // On touch the keyboard's Search key would open a highlighted first result the user never chose.
-      autoHighlight={!isTouchInteraction()}
-    >
-      {/* 2rem is the results' avatar size: the field's icon aligns with the avatars and its text with the names */}
-      <div className="flex min-h-0 flex-col [--search-icon-size:2rem] max-sm:flex-1 sm:rounded-lg sm:shadow-2xl">
-        <SearchDialogBar hasSearch={!!searchValue} onClear={() => setSearchValue('')}>
-          <ComboboxSearchInput
-            data-autofocus
-            value={searchValue}
-            isSearching={isFetching}
-            enterKeyHint="search"
-            className="pl-1.5 text-lg"
-            wrapClassName="pl-5.5"
-            placeholder={t('c:placeholder.search')}
+  const roleOf = (item: SearchResult) => (isChannel(item.entityType) ? findMembership(myMemberships?.results ?? [], item.id)?.role : undefined);
+  const resultRow = (item: SearchResult) => <ResultRow key={item.id} item={item} role={roleOf(item)} onPick={() => openItem(item)} />;
+
+  // Typed words show results at once: the skeleton covers the typing pause
+  const showsResults = !!search.query || !!entityType;
+  const totals = runningLists.flatMap((list) => (list.total === undefined ? [] : [list.total]));
+  const resultCount: ResultCount | undefined =
+    showsResults && totals.length === runningLists.length
+      ? { count: shownLists.reduce((sum, list) => sum + (list.runs ? (list.total ?? 0) : 0), 0), resource: 'c:result' }
+      : undefined;
+  const isLoading = showsResults && (search.isPending || runningLists.some((list) => list.isLoading));
+  const foundNothing = showsResults && !isLoading && shownLists.every((list) => list.items.length === 0);
+  const isEmptyAtRest = !showsResults && !recents.length && !recentlyOpened.length;
+
+  const results = showsResults ? (
+    <SearchScope q={q}>
+      {shownLists
+        .filter((list) => list.items.length > 0)
+        .map((list, index) => {
+          const rows = entityType ? list.items : list.items.slice(0, groupRowCount);
+          const inside = rows.filter((item) => !isOutside(item));
+          const outside = rows.filter(isOutside);
+          const moreRow = entityType
+            ? list.nextCount > 0 && <MoreRow label={t('c:show_more', { count: list.nextCount })} onPick={list.fetchNextPage} />
+            : (list.total ?? 0) > groupRowCount && (
+                <MoreRow
+                  label={t('c:show_all_resource', { count: list.total, resource: typeLabel(list.entityType) })}
+                  onPick={() => setEntityType(list.entityType)}
+                />
+              );
+
+          return (
+            <Fragment key={list.entityType}>
+              {inside.length > 0 && (
+                <ComboboxGroup
+                  aria-label={entityType ? typeLabel(list.entityType) : undefined}
+                  className={cn('p-1', index > 0 && 'border-t border-dashed')}
+                >
+                  {!entityType && (
+                    <ComboboxGroupLabel>
+                      {typeLabel(list.entityType)}
+                      <span className="text-muted-foreground ml-2 font-normal tabular-nums">{list.total}</span>
+                    </ComboboxGroupLabel>
+                  )}
+                  {inside.map(resultRow)}
+                  {!outside.length && moreRow}
+                </ComboboxGroup>
+              )}
+              {outside.length > 0 && (
+                <ComboboxGroup className={cn('p-1', (index > 0 || inside.length > 0) && 'border-t border-dashed')}>
+                  <ComboboxGroupLabel>{t('c:outside_your_organizations')}</ComboboxGroupLabel>
+                  {outside.map(resultRow)}
+                  {moreRow}
+                </ComboboxGroup>
+              )}
+            </Fragment>
+          );
+        })}
+    </SearchScope>
+  ) : (
+    recentlyOpened.length > 0 && (
+      <ComboboxGroup className="p-1">
+        <ComboboxGroupLabel>{t('c:recently_opened')}</ComboboxGroupLabel>
+        {recentlyOpened.map((item) => (
+          <ResultRow
+            key={item.id}
+            item={item}
+            onPick={() => openItem(item)}
+            onRemove={() => navigationStore.getState().removeRecentSelection(item.id)}
           />
-        </SearchDialogBar>
-        <ScrollArea
-          id="item-search"
-          ref={scrollAreaRef}
-          className="max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col sm:h-[40vh]"
-          viewportClassName="max-sm:min-h-0 overscroll-none max-sm:pb-[env(safe-area-inset-bottom)]"
-        >
-          {!isLoading && notFound && !hasHistoryToShow && (
-            <ComboboxEmpty className="h-full sm:h-[36vh]">
-              <ContentPlaceholder
-                icon={SearchIcon}
-                title={hasQuery ? 'c:no_resource_found' : 'c:global_search.text'}
-                titleOptions={{ resource: t('c:results') }}
-              />
-            </ComboboxEmpty>
-          )}
-          {isLoading && <SearchResultsSkeleton />}
-          <ComboboxList className="h-full max-h-none overflow-visible" hidden={notFound ? !hasHistoryToShow : isLoading}>
-            {notFound && recentGroups.length > 0 && (
-              <div className="p-1 pb-0">
-                {recentGroups.map(({ entityType, items }) => (
-                  <SearchResultBlock
-                    key={entityType}
-                    results={items}
-                    entityType={entityType}
-                    label={t('c:recent_resource', { resource: t(`c:${entityType}_other`) })}
-                    collapsed={!!collapsedTypes[entityType]}
-                    onToggleCollapsed={() => navigationStore.getState().toggleSearchCollapsed(entityType)}
-                    onRemove={(item) => navigationStore.getState().removeRecentSelection(item.id)}
-                  />
-                ))}
-                {recentSearches.length > 0 && <ComboboxSeparator dashed />}
-              </div>
-            )}
-            {notFound && recentSearches.length > 0 && (
-              <SearchHistoryGroup searches={recentSearches} onRemove={navigationStore.getState().removeRecentSearch} />
-            )}
-            {!notFound && (
-              <SearchScope q={debouncedSearchValue}>
-                <div className="p-1">
-                  {searchableEntityTypes.map((entityType) => (
-                    <SearchResultBlock
-                      key={entityType}
-                      results={resultsByType[entityType] ?? []}
-                      entityType={entityType}
-                      collapsed={!!collapsedTypes[entityType]}
-                      onToggleCollapsed={() => navigationStore.getState().toggleSearchCollapsed(entityType)}
-                    />
-                  ))}
-                </div>
-              </SearchScope>
-            )}
-          </ComboboxList>
-        </ScrollArea>
-      </div>
-    </Combobox>
+        ))}
+      </ComboboxGroup>
+    )
+  );
+
+  return (
+    <SearchChipsDialog
+      search={search}
+      groups={[typeGroup]}
+      chips={typeFilter.chips}
+      recents={recents}
+      label={t('c:placeholder.search')}
+      resultCount={resultCount}
+      isSearching={runningLists.some((list) => list.isFetching)}
+      results={results}
+      placeholder={
+        isLoading && shownLists.every((list) => list.items.length === 0) ? (
+          <SearchResultsSkeleton />
+        ) : foundNothing || isEmptyAtRest ? (
+          <ContentPlaceholder
+            icon={SearchIcon}
+            title={foundNothing ? 'c:no_resource_found' : 'c:global_search.text'}
+            titleOptions={{ resource: t('c:results') }}
+            className="sm:h-[36vh]"
+          />
+        ) : null
+      }
+      // 2rem is the rows' avatar size: the field's icon lines up with the avatars and its text with the names
+      className="[--search-icon-size:2rem] [--search-icon-start:1rem]"
+    />
   );
 }

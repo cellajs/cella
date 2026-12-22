@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, 28b49c50) -->
 # Architecture
 
-This page explains how a Cella app fits together on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
+This page explains how a Cella app is built on [PostgreSQL](https://www.postgresql.org/docs/), [Hono](https://hono.dev/) and [TanStack Query](https://tanstack.com/query/latest).
 
 ### TL;DR
 

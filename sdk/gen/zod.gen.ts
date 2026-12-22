@@ -4171,6 +4171,10 @@ export const zListUsersQuery = z.object({
     .union([z.enum(['true', 'false']), z.boolean()])
     .optional()
     .default('false'),
+  sharedFirst: z
+    .union([z.enum(['true', 'false']), z.boolean()])
+    .optional()
+    .default('false'),
 });
 
 /**
@@ -4182,6 +4186,7 @@ export const zListUsersResponse = z.object({
       z.object({
         lastSeenAt: z.string().nullable(),
         role: z.enum(['admin']).nullish(),
+        sharesOrganization: z.boolean().optional(),
       }),
     ),
   ),

@@ -26,6 +26,7 @@ import { tenantsSearchDefaults } from '~/modules/tenants/search-params-schemas';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData } from '~/query/types';
 
 /** Tenants are resources, not entities: their query keys are written by hand. */
@@ -94,6 +95,7 @@ export const connectionsQueryOptions = (tenantId: string) =>
   queryOptions({
     queryKey: connectionQueryKeys.list(tenantId),
     queryFn: () => fetchAllPages((page) => listConnections({ path: { tenantId }, query: page })),
+    meta: inPlaceErrorMeta(),
   });
 
 export const useConnectionCreateMutation = () => {

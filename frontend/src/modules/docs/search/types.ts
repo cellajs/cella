@@ -22,10 +22,23 @@ export interface DocsSearchResult {
   switchedOff?: boolean;
 }
 
-export type DocsSearchScope = 'all' | 'pages' | 'api';
+export const docsFacets = ['where', 'section', 'kind', 'method', 'tag'] as const;
+export type DocsFacet = (typeof docsFacets)[number];
+
+/** The values chosen per filter; an absent or empty list leaves the filter open. */
+export type DocsSearchFilters = Partial<Record<DocsFacet, string[]>>;
+
+export interface DocsSearchFound {
+  /** A flat, pre-ordered list: page row first, then its child rows. */
+  rows: DocsSearchResult[];
+  /** Results the filters keep: a page with its child rows counts once. */
+  total: number;
+  /** Per filter, how many results each value of the whole index keeps, with the other filters applied. */
+  counts: Record<DocsFacet, Record<string, number>>;
+}
 
 /** Keeps the engine swappable: the docs dialog renders `DocsSearchResult` rows without knowing the engine. */
 export interface DocsSearchClient {
-  /** Returns a flat, pre-ordered list: page row first, then its child rows. */
-  search: (term: string, scope?: DocsSearchScope) => Promise<DocsSearchResult[]>;
+  /** Blank words list every page, operation and schema the filters keep. */
+  search: (term: string, filters: DocsSearchFilters) => Promise<DocsSearchFound>;
 }

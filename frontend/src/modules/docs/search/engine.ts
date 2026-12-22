@@ -5,7 +5,14 @@ import type { GenComponentSchema, GenOperationSummary } from 'sdk/docs-types';
 import { parseTerms, trimAroundMatch } from 'shared/utils/text-match';
 import { operationLinkOptions, schemaLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { isSwitchedOff } from '~/modules/docs/operations/switched-off-badge';
-import type { DocsSearchResult, DocsSearchResultType, DocsSearchScope } from '~/modules/docs/search/types';
+import {
+  type DocsFacet,
+  type DocsSearchFilters,
+  type DocsSearchFound,
+  type DocsSearchResult,
+  type DocsSearchResultType,
+  docsFacets,
+} from '~/modules/docs/search/types';
 
 export interface EnginePage {
   slug: string;
@@ -25,9 +32,18 @@ interface SearchDoc extends Omit<DocsSearchResult, 'type'> {
   content: string;
   path: string;
   tags: string[];
+  /** A page's top ancestor, or its own title at the top. */
+  section?: string;
 }
 
-const maxHits = 60;
+/** One result: a page with its matched child rows, an operation or a schema. */
+interface Unit {
+  rows: DocsSearchResult[];
+  values: Record<DocsFacet, string[]>;
+}
+
+// Rows past these scroll out of use: the filters narrow the rest
+const maxUnits = 100;
 const maxChildRows = 5;
 
 /**
@@ -56,6 +72,7 @@ function pageDocs(page: EnginePage): SearchDoc[] {
       title: page.title,
       content: `${page.description ?? ''} ${page.keywords ?? ''}`.trim(),
       breadcrumbs: page.breadcrumbs,
+      section: page.breadcrumbs.at(0) ?? page.title,
     },
     ...page.headings.map(
       (heading): SearchDoc => ({
@@ -114,10 +131,22 @@ const schemaDoc = (schema: GenComponentSchema, labels: EngineLabels): SearchDoc 
   ...schemaLinkOptions(schema),
 });
 
-const scopeKinds: Record<Exclude<DocsSearchScope, 'all'>, DocsSearchResultType[]> = {
-  pages: ['page', 'heading', 'text'],
-  api: ['operation', 'schema'],
-};
+const isUnitDoc = (doc: SearchDoc) => doc.kind === 'page' || doc.kind === 'operation' || doc.kind === 'schema';
+
+const facetValues = (doc: SearchDoc): Record<DocsFacet, string[]> => ({
+  where: [doc.kind === 'page' ? 'pages' : 'api'],
+  section: doc.section ? [doc.section] : [],
+  kind: doc.kind === 'page' ? [] : [doc.kind],
+  method: doc.method ? [doc.method] : [],
+  tag: doc.tags,
+});
+
+/** Whether a result has a chosen value of every filter but `except`. */
+const keeps = (values: Record<DocsFacet, string[]>, filters: DocsSearchFilters, except?: DocsFacet) =>
+  docsFacets.every((facet) => {
+    const chosen = filters[facet];
+    return facet === except || !chosen?.length || values[facet].some((value) => chosen.includes(value));
+  });
 
 /** `addOperations` and `addSchemas` add the API corpus late, e.g. offline with a cold query cache. */
 export function createEngine(
@@ -139,58 +168,65 @@ export function createEngine(
   if (operations) insert(operations.map((op) => operationDoc(op, labels)));
   if (schemas) insert(schemas.map((schema) => schemaDoc(schema, labels)));
 
-  const toRow = ({ kind, title, content, path, tags, ...row }: SearchDoc, terms: string[]): DocsSearchResult => ({
+  const toRow = ({ kind, title, content, path, tags, section, ...row }: SearchDoc, terms: string[]): DocsSearchResult => ({
     ...row,
     type: kind,
     title: kind === 'text' ? trimAroundMatch(content, terms) : title,
   });
 
+  /** Hits in score order, grouped: each page ranks by its best hit and leads its child rows. */
+  const foundUnits = async (term: string, terms: string[]): Promise<Unit[]> => {
+    const found = await search(db, {
+      term,
+      properties: ['title', 'content', 'path'],
+      tolerance: 1,
+      // 0 = documents must match every term; typo tolerance still applies per term.
+      threshold: 0,
+      boost: { title: 2, path: 1.5 },
+      limit: docsById.size,
+    });
+
+    const grouped = new Map<string, SearchDoc[]>();
+    for (const hit of found.hits) {
+      const doc = docsById.get(String(hit.id));
+      if (!doc) continue;
+      const group = grouped.get(doc.pageId);
+      if (group) group.push(doc);
+      else grouped.set(doc.pageId, [doc]);
+    }
+
+    return [...grouped].flatMap(([pageId, docs]): Unit[] => {
+      if (pageId.startsWith('operation:') || pageId.startsWith('schema:')) {
+        return docs.map((doc) => ({ rows: [toRow(doc, terms)], values: facetValues(doc) }));
+      }
+      // The page row leads its group, also when only its sections matched
+      const pageDoc = docsById.get(`page:${pageId}`);
+      if (!pageDoc) return [];
+      const childRows = docs.filter((doc) => doc.kind !== 'page').slice(0, maxChildRows);
+      return [{ rows: [pageDoc, ...childRows].map((doc) => toRow(doc, terms)), values: facetValues(pageDoc) }];
+    });
+  };
+
   return {
     addOperations: (operations: GenOperationSummary[]) => insert(operations.map((op) => operationDoc(op, labels))),
     addSchemas: (schemas: GenComponentSchema[]) => insert(schemas.map((schema) => schemaDoc(schema, labels))),
 
-    async search(term: string, scope: DocsSearchScope = 'all'): Promise<DocsSearchResult[]> {
+    async search(term: string, filters: DocsSearchFilters): Promise<DocsSearchFound> {
       const terms = parseTerms(term);
-      if (!terms.length) return [];
+      const unitDocs = [...docsById.values()].filter(isUnitDoc);
+      const units = terms.length ? await foundUnits(term, terms) : unitDocs.map((doc) => ({ rows: [toRow(doc, [])], values: facetValues(doc) }));
 
-      const found = await search(db, {
-        term,
-        properties: ['title', 'content', 'path'],
-        tolerance: 1,
-        // 0 = documents must match every term; typo tolerance still applies per term.
-        threshold: 0,
-        boost: { title: 2, path: 1.5 },
-        limit: maxHits,
-        ...(scope !== 'all' && { where: { kind: { in: scopeKinds[scope] } } }),
-      });
-
-      // Hits arrive in score order: each page group ranks by its best hit
-      const grouped = new Map<string, SearchDoc[]>();
-      for (const hit of found.hits) {
-        const doc = docsById.get(String(hit.id));
-        if (!doc) continue;
-        const group = grouped.get(doc.pageId);
-        if (group) group.push(doc);
-        else grouped.set(doc.pageId, [doc]);
-      }
-
-      const rows: DocsSearchResult[] = [];
-      for (const [pageId, docs] of grouped) {
-        if (pageId.startsWith('operation:') || pageId.startsWith('schema:')) {
-          rows.push(...docs.map((doc) => toRow(doc, terms)));
-          continue;
+      // Every value of the index starts at zero: a filter row keeps the values the other filters rule out
+      const counts: DocsSearchFound['counts'] = { where: {}, section: {}, kind: {}, method: {}, tag: {} };
+      for (const doc of unitDocs) for (const facet of docsFacets) for (const value of facetValues(doc)[facet]) counts[facet][value] = 0;
+      for (const unit of units) {
+        for (const facet of docsFacets) {
+          if (keeps(unit.values, filters, facet)) for (const value of unit.values[facet]) counts[facet][value] += 1;
         }
-        // The page row leads its group, also when only its sections matched
-        const pageDoc = docsById.get(`page:${pageId}`);
-        if (pageDoc) rows.push(toRow(pageDoc, terms));
-        rows.push(
-          ...docs
-            .filter((doc) => doc.kind !== 'page')
-            .slice(0, maxChildRows)
-            .map((doc) => toRow(doc, terms)),
-        );
       }
-      return rows;
+
+      const kept = units.filter((unit) => keeps(unit.values, filters));
+      return { rows: kept.slice(0, maxUnits).flatMap((unit) => unit.rows), total: kept.length, counts };
     },
   };
 }

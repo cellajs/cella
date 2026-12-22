@@ -21,7 +21,7 @@ export function InfoCards() {
   const { t } = useTranslation();
 
   return (
-    <ScrollArea className="w-full">
+    <ScrollArea className="w-full" disableViewportTabStop>
       <div className="flex w-max gap-4 px-2 py-8">
         {cards.map(({ url, id, name, invert, country }: InfoCard & (typeof cards)[number]) => {
           const text = `about:cards.${id}.text` as const;

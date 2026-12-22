@@ -106,39 +106,44 @@ interface SearchSuggestionsProps {
   result?: string;
   isResultPending: boolean;
   fold: (text: string) => string;
+  hideTextRow?: boolean;
 }
 
-function SearchSuggestions({ word, groups, recents, result, isResultPending, fold }: SearchSuggestionsProps) {
+function SearchSuggestions({ word, groups, recents, result, isResultPending, fold, hideTextRow }: SearchSuggestionsProps) {
   const { t } = useTranslation();
   const folded = foldText(word);
   const terms = [fold(folded) || folded];
 
+  // A chosen value is no suggestion: its pick would remove it
   const optionMatches = groups.flatMap((group) =>
-    group.options.filter((option) => matchesTerms([fold(option.label)], terms)).map((option) => ({ group, option })),
+    group.options.filter((option) => !option.isSelected && matchesTerms([fold(option.label)], terms)).map((option) => ({ group, option })),
   );
   const recentMatches = recents.filter((recent) => matchesTerms([fold(recent.text)], terms) && fold(recent.text) !== terms[0]).slice(0, 2);
+  if (hideTextRow && !optionMatches.length && !recentMatches.length) return null;
 
   return (
     <div className="p-1">
-      <ComboboxItem value={{ type: 'text' } satisfies SearchSelection} className={suggestionRowClass}>
-        <SearchRowIcon>
-          <SearchIcon className="text-muted-foreground" />
-        </SearchRowIcon>
-        <span className="truncate">{t('c:search_for', { query: word })}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          {result !== undefined &&
-            (isResultPending ? (
-              <Spinner size="sm" className="size-3.5" />
-            ) : (
-              <span className="text-muted-foreground text-xs tabular-nums">{result}</span>
-            ))}
-          <Kbd className="max-sm:hidden">
-            <CornerDownLeftIcon />
-          </Kbd>
-        </span>
-      </ComboboxItem>
+      {!hideTextRow && (
+        <ComboboxItem value={{ type: 'text' } satisfies SearchSelection} className={suggestionRowClass}>
+          <SearchRowIcon>
+            <SearchIcon className="text-muted-foreground" />
+          </SearchRowIcon>
+          <span className="truncate">{t('c:search_for', { query: word })}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            {result !== undefined &&
+              (isResultPending ? (
+                <Spinner size="sm" className="size-3.5" />
+              ) : (
+                <span className="text-muted-foreground text-xs tabular-nums">{result}</span>
+              ))}
+            <Kbd className="max-sm:hidden">
+              <CornerDownLeftIcon />
+            </Kbd>
+          </span>
+        </ComboboxItem>
+      )}
       <MatchTerms terms={terms} fold={fold}>
-        {optionMatches.length > 0 && <ComboboxSeparator />}
+        {optionMatches.length > 0 && !hideTextRow && <ComboboxSeparator />}
         {optionMatches.map(({ group, option }) => (
           <ComboboxItem
             key={`${group.key}:${option.value}`}
@@ -154,7 +159,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
             {option.count !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{option.count}</span>}
           </ComboboxItem>
         ))}
-        {recentMatches.length > 0 && <ComboboxSeparator />}
+        {recentMatches.length > 0 && (optionMatches.length > 0 || !hideTextRow) && <ComboboxSeparator />}
         {recentMatches.map((recent) => (
           <ComboboxItem key={recent.key} value={{ type: 'recent', recent } satisfies SearchSelection} className={suggestionRowClass}>
             <SearchRowIcon>
@@ -183,6 +188,8 @@ interface SearchOptionsListProps {
   isResultPending: boolean;
   fold?: (text: string) => string;
   headingsBeside?: boolean;
+  /** Results follow: typing suggests only filter values and recent searches, and Enter opens the highlighted result. */
+  hideTextRow?: boolean;
 }
 
 /** A pressed chip's alternatives, a typed word's suggestions, or every filter and the latest recent search. */
@@ -197,6 +204,7 @@ export function SearchOptionsList({
   isResultPending,
   fold = foldText,
   headingsBeside,
+  hideTextRow,
 }: SearchOptionsListProps) {
   const { t } = useTranslation();
 
@@ -209,7 +217,7 @@ export function SearchOptionsList({
 
   if (typingWord) {
     const result = resultCount && countText(t, resultCount, { found: true });
-    return <SearchSuggestions word={typingWord} groups={groups} recents={recents} result={result} isResultPending={isResultPending} fold={fold} />;
+    return <SearchSuggestions {...{ groups, recents, result, isResultPending, fold, hideTextRow }} word={typingWord} />;
   }
 
   const latestRecent = recents.at(0);
