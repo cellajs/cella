@@ -9,7 +9,7 @@ Editors collaborate live on an entity's description, and every update is persist
 
 ## How it fits
 
-The relay keeps active documents in memory while editors are connected, appends every update to Postgres (`yjs_updates`), compacts merged state into the **base** (`yjs_documents`), and writes merged descriptions back through the API after a pause in typing ([Materialize](#materialize)).
+The relay holds sessions, not document state, while editors connect, appends every update to Postgres (`yjs_updates`), compacts merged state into the **base** (`yjs_documents`), and writes merged descriptions back through the API after a pause in typing ([Materialize](#materialize)).
 
 ```text
 BlockNote editors
@@ -28,7 +28,7 @@ entity description + derived fields
 Postgres → CDC → SSE → non-editing viewers
 ```
 
-Code layout: `backend/src/modules/yjs/` (tokens and internal-only materialize route), `yjs/src/` (relay), and `frontend/src/modules/common/yjs/` (editor protocol). The socket extends `y-protocols` with token refresh, seed validation, persistence confirmations, and rejection notices.
+Code layout: `backend/src/modules/yjs/` (tokens, HTTP fallback, materialize route), `yjs/src/` (relay), and `frontend/src/modules/common/yjs/` (editor protocol). The socket extends `y-protocols` with token refresh, seed validation, persistence confirmations, and rejection notices.
 
 ## Who may edit
 
@@ -45,7 +45,7 @@ Only users with `update` permission on the entity can edit collaboratively, chec
 
 ### Session lifecycle
 
-- **Seed:** On first edit, the server creates a deterministic **seed** (and **seed ID**) from the entity's saved description without writing to the log. Offline clients derive the same seed ID from their cached description and merge cleanly on reconnect; diverging seed IDs (separate histories) merge block-by-block or prompt the user to copy on conflict. Descriptions with unknown block types refuse to open rather than risking overwriting content with an empty document.
+- **Seed:** On first open, the server creates a deterministic **seed** (and **seed ID**) from the entity's saved description without writing to the log. Offline clients derive the same seed ID from their cached description and merge cleanly on reconnect; diverging seed IDs (separate histories) merge block-by-block or prompt the user to copy on conflict. Descriptions with unknown block types refuse to open rather than risking overwriting content with an empty document.
 - **Edit:** Every update appends to `yjs_updates` before broadcasting and confirms back to the sender; reconnecting clients upload offline edits the same way.
 - **Cleanup & deletion:** After the last editor leaves, the session materializes, compacts, and evicts from memory (startup and periodic sweeps catch any logs left by crashes). Documents survive disconnects and restarts and are deleted only with their entity.
 

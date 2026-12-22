@@ -27,11 +27,13 @@ import { env } from '#/env';
 import type { ActivityRow } from '#/lib/activity-bus';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { deleteStoredObjects } from '#/lib/object-storage';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { buildInsertableProduct } from '#/mocks';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { activeBundlesPerCreator } from '#/modules/bundle/operations/create-bundle';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { mockProductEvent } from '#/modules/entities/stream/tests/product-event';
+import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
 import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
@@ -90,8 +92,7 @@ describe('Bundles', async () => {
   const rowOf = async (id: string) => (await maintenanceDb.select().from(bundlesTable).where(eq(bundlesTable.id, id)))[0];
   const keyOf = (id: string, volume = 1) => `${organization.id}/${creator.id}/bundles/${id}/volume-${volume}.zip`;
 
-  const create = async (user = creator, volumeCount = 1, channel?: CreateBundleData['body']['channel']) => {
-    const id = generateId();
+  const create = async (user = creator, volumeCount = 1, channel?: CreateBundleData['body']['channel'], id = generateId()) => {
     const body = {
       id,
       name: 'Acme export',
@@ -558,6 +559,18 @@ describe('Bundles', async () => {
 
   it('must not let a member create a bundle', async () => {
     await expectRefusal(await create(member), 403, 'forbidden');
+  });
+
+  it('must not answer a replayed create with a bundle its creator no longer reads', async () => {
+    const demoted = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-demoted', adminRole);
+    const { id, response } = await create(demoted);
+    expect(response.status).toBe(201);
+    // Positive control: while its creator reads it, a replay of the create returns the bundle.
+    expect((await create(demoted, 1, undefined, id)).response.status).toBe(200);
+
+    await maintenanceDb.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.userId, demoted.id));
+    invalidateCache.user(demoted.id);
+    await expectRefusal(await create(demoted, 1, undefined, id), 403, 'forbidden');
   });
 
   it('must not create a bundle whose channel is another organization or a channel outside this one', async () => {

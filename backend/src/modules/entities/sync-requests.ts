@@ -51,11 +51,14 @@ export const clearSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRe
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
-/** Marks a CDC request complete by clearing `requested` and stamping `answered_at`. */
+/**
+ * Marks a CDC request complete by clearing `requested` and stamping `answered_at`.
+ * The stamp is the wall clock, as `since` is: the transaction's start can lie before a request made during it.
+ */
 export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
   await db
     .update(syncStateTable)
-    .set({ requested: null, answeredAt: sql`now()` })
+    .set({ requested: null, answeredAt: sql`clock_timestamp()` })
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 

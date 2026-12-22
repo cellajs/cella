@@ -37,4 +37,4 @@ Increasing a retention period updates the privacy page at the next deploy. Becau
 
 The tables above are generated from `x-retention`, while the privacy page schedule is maintained manually. Add template personal-data rules to `retentionRows` in `frontend/src/modules/legal/legal-config.ts` and app-specific rules to `appRetentionRows` in `legal-config.app.ts`. Each row reads its duration from `appConfig.retention`, while third-party processor periods live in the subprocessors table.
 
-The prose summary above the privacy schedule uses `c:retention.summary_*` locale keys; add matching app-specific sentences reading from `appConfig.retention` when introducing new user-facing periods.
+The prose summary above the privacy schedule uses `c:retention.summary_*` locale keys.

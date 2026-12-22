@@ -205,7 +205,7 @@ describe('who sees whom', async () => {
     });
 
     // The users table keeps the system role's reach; inside the organization the admin acts only as a member.
-    const systemSurfaces = ['listUsers', 'listUsers search', 'getUser', ...channelLists.map(({ operationId }) => operationId)];
+    const systemSurfaces = ['listUsers', 'listUsers search', 'getUser'];
 
     it.each(Object.keys(surfaces))('%s: finds every member only through the users table', async (surface) => {
       expect(await surfaces[surface]?.(askers)).toBe(systemSurfaces.includes(surface));

@@ -118,6 +118,11 @@ describe('Schema verification', () => {
         'CREATE TABLE verify_probe (id uuid PRIMARY KEY, membership_id uuid REFERENCES memberships (id))',
         'tenant-column-missing:verify_probe',
       ],
+      [
+        'a table with a tenant_id, outside the allowlist, without its tenant policy',
+        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, tenant_id varchar NOT NULL)',
+        'policy:verify_probe_tenant_policy',
+      ],
       ['a second organization per tenant', 'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_key', 'unique-tenant:organizations'],
       [
         'a channel slug without its key per tenant',

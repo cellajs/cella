@@ -2,7 +2,6 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import { isEmbedded } from '~/lib/embedded-context';
-import { memoryBoot } from '~/lib/memory-boot';
 import { settleOrReport } from '~/lib/monitoring';
 import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
@@ -68,10 +67,7 @@ function keepDatabaseOffline(): void {
 
 function bindLocalUser(userId: string): void {
   boundUserId = userId;
-  const previous = getLocalUserDb();
   const db = bindLocalUserDb(userId);
-  // On a second evaluation of this module, e.g. an HMR update, the database is bound and its cache in memory.
-  if (db === previous) return;
   keepDatabaseOffline();
   resetPersister();
   const rehydrations = localUserStores.map((store) => store.persist.rehydrate());
@@ -96,7 +92,7 @@ function unbind(): void {
 }
 
 function reconcileLocalUser(): void {
-  const userId = memoryBoot ? null : userStore.getState().user?.id || null;
+  const userId = userStore.getState().user?.id || null;
   if (userId === boundUserId) return;
   if (!userId) unbind();
   else if (isEmbedded) bindFrame(userId);
@@ -104,21 +100,22 @@ function reconcileLocalUser(): void {
   notifyLocalUserChange(boundUserId);
 }
 
-/** Resolves once the stores rehydrated and the query cache is restored, or once the bind gave up on the database. */
+/** Resolves once the stores rehydrated and the query cache is restored, or once the bind gave up on the database; at once with none bound. */
 export const localUserStorageReady = (): Promise<void> => readyPromise;
 
-// Before the first bind: an anonymous session past its expiry has signed out by itself, and nothing loads under it.
-const stored = userStore.getState();
-if (stored.user?.isAnonymous && stored.session && Date.parse(stored.session.expiresAt) <= Date.now()) void endSession('expired');
+/** Binds the per-user database to whoever is signed in, for the page's lifetime. */
+export function initLocalUserStorage(): void {
+  // Before the first bind: an anonymous session past its expiry has signed out by itself, and nothing loads under it.
+  const stored = userStore.getState();
+  if (stored.user?.isAnonymous && stored.session && Date.parse(stored.session.expiresAt) <= Date.now()) void endSession('expired');
 
-onlineManager.subscribe(keepDatabaseOffline);
-userStore.subscribe(reconcileLocalUser);
-reconcileLocalUser();
+  onlineManager.subscribe(keepDatabaseOffline);
+  userStore.subscribe(reconcileLocalUser);
+  reconcileLocalUser();
 
-// Finishes a database delete that a sign-out could not, e.g. while another browser tab held the database open.
-void sweepForgottenUserDbs();
+  // Finishes a database delete that a sign-out could not, e.g. while another browser tab held the database open.
+  void sweepForgottenUserDbs();
 
-if (!memoryBoot) {
   // Another browser tab stored another signed-in user, or none: this tab boots again as the stored user, or signed out.
   window.addEventListener('storage', (event) => {
     if (event.key === userStorageKey && storedUserIds(event.newValue).userId !== userStore.getState().user?.id) void endSession('elsewhere');

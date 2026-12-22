@@ -15,7 +15,7 @@ import { searchFilter } from '#/utils/sql';
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
-  ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing().returning();
+  ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing({ target: bundlesTable.id }).returning();
 
 /** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
 export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
@@ -34,7 +34,7 @@ export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId 
   return rows.at(0);
 };
 
-/** A bundle's secret column and zip location; a deleted bundle only in a transaction that reads deleted rows. */
+/** A bundle's secret column and zip location, a deleted bundle's too. */
 export const findBundleStorage = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select(pick(bundlesTable, ['assemblies', 'bucketName', 'keys', 'deletedAt']))

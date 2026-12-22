@@ -2,6 +2,7 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { batchCreateOrganizations } from 'sdk';
+import { zCheckSlugResponse } from 'sdk/zod.gen';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -30,8 +31,12 @@ describe('Tenant access', async () => {
       headers: { ...defaultHeaders, Cookie: sessionCookie },
       body: JSON.stringify({ slug, entityType: 'organization' }),
     });
-    // 204 free and 409 taken carry no body.
-    return { status: response.status, error: response.status < 400 || response.status === 409 ? null : ((await response.json()) as ErrorResponse) };
+    const body: unknown = await response.json();
+    return {
+      status: response.status,
+      available: response.ok ? zCheckSlugResponse.parse(body).available : null,
+      error: response.ok ? null : (body as ErrorResponse),
+    };
   };
 
   const setStatus = async (tenantId: string, status: 'active' | 'suspended') => {
@@ -70,7 +75,7 @@ describe('Tenant access', async () => {
   it('refuses a member of an inactive tenant as it refuses an outsider, and admits them while it is active (positive control)', async () => {
     const organization = await createTestOrganization();
     const member = await createOrgUser(call, organization.tenantId, organization.id, 'tenant-access-member', memberRole);
-    expect((await checkSlug(organization.tenantId, member.sessionCookie)).status).toBe(204);
+    expect(await checkSlug(organization.tenantId, member.sessionCookie)).toMatchObject({ status: 200, available: true });
 
     await setStatus(organization.tenantId, 'suspended');
     const { status, error } = await checkSlug(organization.tenantId, member.sessionCookie);
@@ -93,7 +98,7 @@ describe('Tenant access', async () => {
     const sessionCookie = await createTestSession(creator);
     const tenant = await createdTenant(creator.id, false);
 
-    expect((await checkSlug(tenant.id, sessionCookie)).status).toBe(204);
+    expect(await checkSlug(tenant.id, sessionCookie)).toMatchObject({ status: 200, available: true });
     const { response } = await call(batchCreateOrganizations, {
       path: { tenantId: tenant.id },
       body: [{ id: `temp-${generateId()}`, name: 'Founded', slug: 'tenant-access-founded' }],
@@ -109,7 +114,7 @@ describe('Tenant access', async () => {
     const sessionCookie = await createTestSession(founder);
     const globex = await createdTenant(founder.id, false);
 
-    expect((await checkSlug(globex.id, sessionCookie, acme.slug)).status).toBe(204);
+    expect(await checkSlug(globex.id, sessionCookie, acme.slug)).toMatchObject({ status: 200, available: true });
     const { response, data } = await call(batchCreateOrganizations, {
       path: { tenantId: globex.id },
       body: [{ id: `temp-${generateId()}`, name: 'Globex', slug: acme.slug }],

@@ -2031,9 +2031,11 @@ export const zCheckSlugPath = z.object({
 });
 
 /**
- * Slug is available
+ * Slug availability
  */
-export const zCheckSlugResponse = z.void();
+export const zCheckSlugResponse = z.object({
+  available: z.boolean(),
+});
 
 export const zArchiveChannelBody = z.object({
   channelType: z.unknown(),

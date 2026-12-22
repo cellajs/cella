@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type AnyColumn, and, count, eq, getTableName, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { type AnyColumn, and, count, eq, getTableName, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   appConfig,
@@ -217,28 +217,24 @@ interface FindRangeIdsOpts {
 }
 
 /**
- * Fetches ids of rows sequenced after `afterSeq`; tombstones appear only when the transaction includes deleted rows.
+ * Fetches ids of rows sequenced after `afterSeq`, tombstones included.
  * @returns Updated ids, deleted ids, and the highest `seq` seen (null when empty).
  */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
   const table = getEntityTable(entityType);
-  const deletedAtSelect = hasDeletedAt(table) ? sql.raw('deleted_at') : sql.raw('NULL');
-
-  // pg returns an int8 `seq` as text and a timestamptz as a Date.
-  const result = await ctx.var.db.execute<{ id: string; deletedAt: Date | null; seq: string }>(sql`
-    SELECT id, ${deletedAtSelect} AS "deletedAt", seq
-    FROM ${table}
-    WHERE seq > ${afterSeq} AND ${readWhere}
-    LIMIT ${limit}
-  `);
+  const rows = await ctx.var.db
+    .select({ id: table.id, deletedAt: table.deletedAt, seq: table.seq })
+    .from(table)
+    .where(and(gt(table.seq, afterSeq), readWhere))
+    .limit(limit);
 
   const updatedIds: string[] = [];
   const deletedIds: string[] = [];
   let untilSeq: number | null = null;
 
-  for (const row of result.rows) {
+  for (const row of rows) {
     (row.deletedAt ? deletedIds : updatedIds).push(row.id);
-    untilSeq = Math.max(untilSeq ?? 0, Number(row.seq));
+    untilSeq = Math.max(untilSeq ?? 0, row.seq);
   }
 
   return { updatedIds, deletedIds, untilSeq };
@@ -247,12 +243,18 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
 interface FindNamedFileKeysOpts {
   tenantId: string;
   keys: string[];
+  /** Counts the keys tombstones name too; existing rows alone otherwise. */
+  includeTombstones?: boolean;
 }
 
-/** Returns the subset of `keys` still referenced by file tables in `tenantId` (tombstones only in `includeDeleted` transactions). */
-export const findNamedFileKeys = async (ctx: DbContext, { tenantId, keys }: FindNamedFileKeysOpts): Promise<Set<string>> => {
+/** Returns the subset of `keys` still referenced by file tables in `tenantId`. */
+export const findNamedFileKeys = async (
+  ctx: DbContext,
+  { tenantId, keys, includeTombstones = false }: FindNamedFileKeysOpts,
+): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
-  const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE tenant_id = ${tenantId}`);
+  const namingWhere = includeTombstones ? sql`tenant_id = ${tenantId}` : sql`tenant_id = ${tenantId} AND deleted_at IS NULL`;
+  const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE ${namingWhere}`);
   const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
     SELECT DISTINCT variant.value AS key
     FROM (${sql.join(files, sql` UNION ALL `)}) AS file, jsonb_each_text(file.keys) AS variant

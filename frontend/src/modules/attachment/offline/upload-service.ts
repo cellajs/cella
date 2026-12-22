@@ -39,22 +39,13 @@ class AttachmentUploadService {
   private processing = false;
   /** A run was asked for while one was under way: a file stored meanwhile is sent without the wait for the interval. */
   private wakeAgain = false;
-  private intervalId: ReturnType<typeof setInterval> | null = null;
-  private onlineUnsubscribe: (() => void) | null = null;
 
   start(): void {
-    this.onlineUnsubscribe = onlineManager.subscribe((online) => {
+    onlineManager.subscribe((online) => {
       if (online) void this.processPendingUploads();
     });
-    this.intervalId = setInterval(() => this.processPendingUploads(), uploadIntervalMs);
+    setInterval(() => this.processPendingUploads(), uploadIntervalMs);
     void this.processPendingUploads();
-  }
-
-  stop(): void {
-    if (this.intervalId) clearInterval(this.intervalId);
-    this.intervalId = null;
-    this.onlineUnsubscribe?.();
-    this.onlineUnsubscribe = null;
   }
 
   async processPendingUploads(): Promise<void> {

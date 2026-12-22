@@ -22,7 +22,7 @@ import { searchFilter } from '#/utils/sql';
 
 /** Inserts the rows and returns those it inserted: a row whose id exists is skipped and absent from the result. */
 export const insertAttachments = async (ctx: DbContext, { attachments }: { attachments: InsertAttachmentModel[] }) =>
-  ctx.var.db.insert(attachmentsTable).values(attachments).onConflictDoNothing().returning();
+  ctx.var.db.insert(attachmentsTable).values(attachments).onConflictDoNothing({ target: attachmentsTable.id }).returning();
 
 /**
  * Writes `values` to the attachment in the request's tenant and organization.

@@ -62,7 +62,7 @@ No CDC failure blocks database writes or REST requests. Failures are handled at 
 | API socket unreachable | Hold stream until reconnected (`whenConnected`) | In-flight send failure aborts flush and replays | |
 | Duplicate change delivered | Activity ID derives from commit LSN; persistence is idempotent (`recordFlush`) | | |
 | Embedded product deleted while hosts reference it | Strip deleted ID from hosts (`stripEmbeddingReferences`) | **Open finding:** skipped on channel cascade delete (`isCascadedDelete`), leaving external hosts with stale IDs | |
-| API cannot parse a CDC message (e.g. during deploy) | | | Drop and count message (`cdcMessageSchema`); clients recover on next change or catchup |
+| API cannot parse a CDC message (e.g. during deploy) | | | Drop and log message (`cdcMessageSchema`); clients recover on next change or catchup |
 
 ### Sync counters and rebuilds
 
@@ -82,7 +82,7 @@ After a lost or dropped slot, gap changes get no activity rows or live events, b
 
 - **New captured table / drafts:** Register in entity/resource table maps (and add `publishedAt` for drafts), then run `pnpm generate`.
 - **`REPLICA IDENTITY FULL` is required:** Diffed fields and delete payloads rely on the old row image.
-- **Large columns:** CDC strips `varchar` values ≥ 10,000 chars; API consumers must tolerate missing values.
+- **Large columns:** CDC drops `varchar` columns declared ≥ 10,000 long; API consumers must tolerate missing values.
 - **Bulk writes and migrations:** Migrations write a marker to `sync_bulk_writes` first. Manual backfills must either do the same as table owner (`INSERT INTO sync_bulk_writes (label) VALUES ('<label>')`) or stay under CDC's transaction limit.
 - **WAL disk usage:** Postgres retains unacknowledged WAL while CDC is down or waiting on the API ([Deployment](../cella/docs/DEPLOYMENT.md#overview)).
 - **Database role & locks:** Requires `REPLICATION` + RLS bypass ([Database logins](../cella/docs/MULTI_TENANCY.md#database-logins)); server-side timeouts prevent stalled flushes from holding API write locks.

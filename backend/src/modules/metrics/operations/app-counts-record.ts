@@ -68,7 +68,7 @@ const countApp = () =>
   context.with(suppressTracing(context.active()), () =>
     baseDb.transaction(
       async (tx): Promise<AppCountsBody> => {
-        await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${statementMs}`));
+        await tx.execute(sql`SELECT set_config('statement_timeout', ${String(statementMs)}, true)`);
         const ctx = { var: { db: tx } };
         const userCount = await countPublicUsers(ctx);
         const organizationCount = await countChannelRows(ctx, { entityType: 'organization' });

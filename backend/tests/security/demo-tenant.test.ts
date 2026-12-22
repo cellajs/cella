@@ -51,7 +51,7 @@ afterEach(clearSecurityTestData);
 
 /** An app clears what it keeps for a demo from its `organization.deleted` handler. */
 const deletedOrganizationIds: string[] = [];
-onMutation('organization.deleted', async (_ctx, { before = [] }) => {
+onMutation('organization.deleted', async (_ctx, { before }) => {
   deletedOrganizationIds.push(...before.map(({ id }) => id));
 });
 

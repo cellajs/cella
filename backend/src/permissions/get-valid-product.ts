@@ -4,7 +4,6 @@ import { checkAccess, type EntityActionType, type ProductEntityType, rowToCheck 
 import type { GuardVariables, TenantDbContext, TenantOrgIdsContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
-import { baseDb } from '#/db/db';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganization } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -31,7 +30,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   const { tenantId, organizationId } = requestOrganization(ctx, entityType);
 
   // Row locks require an active write transaction; `tenantRead` would otherwise open a short-lived read transaction.
-  if (forUpdate && ctx.var.db === baseDb) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
+  if (forUpdate && '$client' in ctx.var.db) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
   const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate }));
 

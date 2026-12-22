@@ -301,15 +301,20 @@ export const deleteOpenInvitationsOfRemoved = async (
   await ctx.var.db.delete(invitationsTable).where(and(ne(invitationsTable.status, 'declined'), or(...boundBelow)));
 };
 
-/** Declines a pending invitation as its invitee. */
-export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: string; userId: UserId }) => {
+/**
+ * Declines a pending invitation as its invitee.
+ * @returns False when the invitation is no longer pending: an answer that committed first stays.
+ */
+export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: string; userId: UserId }): Promise<boolean> => {
   const at = getIsoDate();
-  await writeTransaction(ctx, (txCtx) =>
+  const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(invitationsTable)
       .set({ ...statusValues('declined', at), declinedAt: at, ...updateStamps(userId, at) })
-      .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending'))),
+      .where(and(eq(invitationsTable.id, id), eq(invitationsTable.status, 'pending')))
+      .returning({ id: invitationsTable.id }),
   );
+  return rows.length > 0;
 };
 
 /** The user's pending invitations in serving tenants, with each channel's row: no answer carries that row whole. */

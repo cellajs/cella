@@ -152,7 +152,7 @@ export const getTableColumnNames = (ctx: DbContext, { table }: GetTableColumnNam
       }),
   );
 
-/** Reads an entity description FOR SHARE after access verification (repeating RLS tenant/deleted filters); returns null if absent or deleted. */
+/** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
   const table = toTableName(doc.entityType);
   const existing = await getTableColumnNames(ctx, { table });

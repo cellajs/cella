@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
@@ -11,6 +12,7 @@ import { insertAnonymousUser } from '#/modules/auth/core/anonymous/anonymous-acc
 import { findPasskeyCredentialsByUser } from '#/modules/auth/flows/passkeys/passkeys-queries';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { countUserIdentities, insertIdentity } from '#/modules/user/identities-queries';
+import { usersTable } from '#/modules/user/user-db';
 import { findUserById, isProvenAccount, updateUser } from '#/modules/user/user-queries';
 import { log } from '#/utils/logger';
 
@@ -73,9 +75,12 @@ export const createLtiAccount = async (ctx: DbContext, { connection, person, sig
  */
 export const nameLtiAccount = async (ctx: DbContext, { userId, person, by }: { userId: UserId; person: LtiPerson; by: ActorId }) => {
   const name = releasedName(person);
-  if (!name || (await findUserById(ctx, { id: userId }))?.name !== placeholderName()) return;
+  const placeholder = placeholderName();
+  if (!name || (await findUserById(ctx, { id: userId }))?.name !== placeholder) return;
   if (await isProvenAccount(ctx, { userId })) return;
   if ((await findPasskeyCredentialsByUser(ctx, { userId })).length || (await countUserIdentities(ctx, { userId })) > 1) return;
-  await updateUser(ctx, { id: userId, values: { name, givenName: person.givenName, familyName: person.familyName, ...updateStamps(by) } });
-  log.info('LTI account named', { userId });
+  // The write repeats the placeholder: a name the user set since the read stays.
+  const values = { name, givenName: person.givenName, familyName: person.familyName, ...updateStamps(by) };
+  const named = await updateUser(ctx, { id: userId, values, where: eq(usersTable.name, placeholder) });
+  if (named) log.info('LTI account named', { userId });
 };

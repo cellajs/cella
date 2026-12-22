@@ -21,9 +21,9 @@ import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
 import { deletionQueueTriggers, replacedStorageTriggers } from '../migrations/10-deletion-queue.migration';
 import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
-import { classifyRlsTables, runtimeFunctions } from './runtime-privileges';
+import { classifyRlsTables, quotedTable, runtimeFunctions } from './runtime-privileges';
 
-type TableClasses = ReturnType<typeof classifyRlsTables>;
+type TableClasses = Awaited<ReturnType<typeof classifyRlsTables>>;
 
 const dmlPrivileges: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
@@ -40,7 +40,7 @@ const definerTriggerFunctions = [
   // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
   ...deletionQueueTriggers.map(({ functionName }) => functionName),
   ...replacedStorageTriggers.map(({ functionName }) => functionName),
-  // Reads the highest number of a row's home channel, tombstones included: the tenant policy hides those from `runtime_role`.
+  // Reads the highest number of a row's home channel, tombstones included.
   assignNumberFunctionName,
 ];
 
@@ -53,9 +53,9 @@ const unloggedTables = ['rate_limits', ...appUnloggedTables];
 /** The statement that sets a table right, per kind of finding that has one: `fixableFindings` runs it on the tables that differ. */
 const relationFixes: Record<string, (table: string) => string> = {
   // As the owner, admin_role passes the policies of a table whose RLS is enabled, not forced, and the admin-only write guard.
-  owner: (table) => `ALTER TABLE public.${table} OWNER TO admin_role`,
-  unlogged: (table) => `ALTER TABLE public.${table} SET UNLOGGED`,
-  'replica-identity': (table) => `ALTER TABLE public.${table} REPLICA IDENTITY FULL`,
+  owner: (table) => `ALTER TABLE public.${quotedTable(table)} OWNER TO admin_role`,
+  unlogged: (table) => `ALTER TABLE public.${quotedTable(table)} SET UNLOGGED`,
+  'replica-identity': (table) => `ALTER TABLE public.${quotedTable(table)} REPLICA IDENTITY FULL`,
 };
 
 /** The statements that set right the findings a release repairs itself: owner, persistence and replica identity of a table. */
@@ -86,7 +86,7 @@ const missingFrom = (expected: readonly string[], present: readonly string[]) =>
  * @returns One finding per broken rule, as `<rule>:<object>`; empty when every rule holds.
  */
 export async function verifyDatabase(db: DbOrTx): Promise<string[]> {
-  const tables = classifyRlsTables();
+  const tables = await classifyRlsTables(db);
   const groups = await Promise.all([
     // `runtime_role` and the relay's login hold no attribute, membership or object that a release cannot take back,
     // and no privilege beyond them: a widening by an app or the provider fails the release by name.
@@ -298,7 +298,7 @@ function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[])
 }
 
 /** The tenant policy, the tables that carry a tenant_id and the keys that hold one organization and its slugs to a tenant. */
-async function tenantFindings(db: DbOrTx, { rlsTables, tenantTablesOutsideRls, tablesWithoutTenant }: TableClasses): Promise<string[]> {
+async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: TableClasses): Promise<string[]> {
   // Each RLS table holds exactly one policy, for every command, permissive, on PUBLIC, with the tenant match as its
   // expression. Without a check of its own, a written row is checked against that expression.
   const policies = await db.execute<{ relname: string; polname: string; tenant: boolean }>(
@@ -320,7 +320,6 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tenantTablesOutsideRls, t
     FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
     'objects',
   );
-  const classified = [...rlsTables, ...tenantTablesOutsideRls];
 
   // A tenant holds one organization, for good: tenant isolation keeps organizations apart only through it.
   const organizationsTable = getTableName(entityTables.organization);
@@ -344,7 +343,6 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tenantTablesOutsideRls, t
       .filter((table) => !policies.some((policy) => policy.relname === table && policy.polname === tenantPolicyName(table) && policy.tenant))
       .map((table) => `policy:${tenantPolicyName(table)}`),
     ...rlsTables.filter((table) => policies.filter(({ relname }) => relname === table).length !== 1).map((table) => `policy-count:${table}`),
-    ...tables.filter(({ relname, tenant }) => tenant && !classified.includes(relname)).map(({ relname }) => `tenant-table-unclassified:${relname}`),
     // A table without a tenant_id that has an organization_id or a foreign key to a table with a tenant_id is exempt by name.
     ...tables
       .filter(({ relname, tenant, linked }) => !tenant && linked && !tablesWithoutTenant.includes(relname))

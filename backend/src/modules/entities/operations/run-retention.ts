@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { getMaintenanceDb } from '#/db/db';
 import { retentionBatches } from '#/db/retention-batches';
 import { appRetentionSteps } from '#/db/retention-steps.app';
+import { writeTransaction } from '#/db/write-transaction';
 import { removeExpiredChannels } from '#/modules/entities/operations/remove-expired-channels';
 import { deleteQuietTenants } from '#/modules/tenants/operations/delete-quiet-tenants';
 import { deleteInactiveAccounts } from '#/modules/user/operations/delete-inactive-accounts';
@@ -23,16 +24,19 @@ const lifecycleSteps = [removeExpiredChannels, deleteInactiveAccounts, deleteQui
  */
 export async function runRetention(): Promise<void> {
   const db = getMaintenanceDb('retention');
-  for (const step of appRetentionSteps) await db.execute(sql.raw(step.sql));
+  const ctx = { var: { db } };
+  // Each statement runs as a write of the job: a captured row it soft-deletes or archives records the job as its source.
+  const run = (statement: string) => writeTransaction(ctx, (txCtx) => txCtx.var.db.execute<never>(sql.raw(statement)));
+  for (const step of appRetentionSteps) await run(step.sql);
   for (const statement of retentionBatches) {
     let touched = 1;
-    while (touched > 0) touched = (await db.execute<never>(sql.raw(statement))).rowCount ?? 0;
+    while (touched > 0) touched = (await run(statement)).rowCount ?? 0;
   }
 
   const failed: string[] = [];
   for (const step of lifecycleSteps) {
     try {
-      await step({ var: { db } });
+      await step(ctx);
     } catch (error) {
       failed.push(step.name);
       log.error('A lifecycle step of retention failed', { step: step.name, err: error });

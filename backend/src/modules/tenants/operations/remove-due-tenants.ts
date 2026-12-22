@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { baseDb, getMaintenanceDb } from '#/db/db';
 import { productTables } from '#/db/product-tables.app';
@@ -25,7 +25,10 @@ async function countTenantRows(tenantId: string): Promise<string[]> {
     const lines: string[] = [];
     for (const [entityType, getTable] of Object.entries(productTables)) {
       const table = getTable();
-      const [{ total }] = await db.select({ total: count() }).from(table).where(eq(table.tenantId, tenantId));
+      const [{ total }] = await db
+        .select({ total: count() })
+        .from(table)
+        .where(and(eq(table.tenantId, tenantId), isNull(table.deletedAt)));
       lines.push(`${entityType}: ${total}`);
     }
     return lines;

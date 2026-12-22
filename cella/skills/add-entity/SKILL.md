@@ -116,10 +116,11 @@ and the renderers.
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageSlice` (`offset`, `limit`) that the handler's
     `readListPage` passes it, which also opens and issues the page tokens.
-    `seqRangeOf(input)` tells a range fetch, which reads through `tenantRead` with `includeDeleted`, AND-s
-    the `where` of `seqRangeFetch(<name>sTable, range)` and orders by its `orderBy`; a normal read
-    uses `tenantRead` and hides deleted rows. `listedProductsWhere(ctx, <name>sTable)` gives the tenant, organization and
-    read grants, always a condition to AND in: `readListPage` returns 500 in development and tests without it. A
+    `seqRangeOf(input)` tells a range fetch. The read runs in `tenantRead`, AND-s the `where` of
+    `seqRangeFetch(<name>sTable, range)` and orders by its `orderBy`.
+    `listedProductsWhere(ctx, <name>sTable, { includeTombstones: !!range })` gives the tenant, organization and
+    read grants, and keeps deleted rows for a range fetch alone: RLS checks only the tenant. It is always a
+    condition to AND in: `readListPage` returns 500 in development and tests without it. A
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
     a range fetch: a row that leaves the filter would never reach the caches. The rows go out through
     `projectTombstones('<name>', …)` after `withActorRefs` to strip content from deleted rows, and
@@ -404,15 +405,14 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveFieldOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and goes in
-  `appRlsTables` of `backend/src/db/product-tables.app.ts`, with the tenant policy in its schema; `runtime_role`
-  then reads and writes it under that policy. Only a table that holds no tenant's rows goes in
-  `appRuntimePrivileges` there, with the privileges the code of `runtime_role` uses. A table with an `organization_id` or
+- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and the tenant policy
+  (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under that policy. Only a table that holds no
+  tenant's rows goes in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts`, with the privileges the code of `runtime_role` uses. A table with an `organization_id` or
   a key to a tenant table always takes a `tenant_id`: the release verify rejects one without it. Either kind may also take
   `appSweepRules` for rows the retention sweep deletes once they age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
   crash may empty.
-  The RLS migration revokes the privileges of `runtime_role` on every table first: a table outside
-  `appRlsTables` and `appRuntimePrivileges` is closed to it, and a privilege beyond the map fails the release.
+  The release revokes the privileges of `runtime_role` on every table first: a table without a `tenant_id` outside
+  `appRuntimePrivileges` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project):
   `onMutation('<type>.created', handler)` in the module that owns the rows; the handler runs inside the
   create's transaction.

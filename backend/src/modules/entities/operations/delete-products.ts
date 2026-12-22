@@ -34,7 +34,7 @@ interface TombstoneProductsInput<T extends TombstoneTable> {
   where?: SQL;
 }
 
-// Tombstones matching rows in the active `includeDeleted` transaction (needed so RETURNING sees soft-deleted rows).
+// Tombstones the existing rows among `ids` in the open transaction and dispatches `<entityType>.deleted`.
 const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
   txCtx: ActorContext,
   { entityType, table, ids, stx, at, where }: TombstoneProductsInput<T>,
@@ -57,7 +57,7 @@ const tombstoneInOpenTransaction = async <T extends TombstoneTable>(
  * @returns Tombstoned rows; already-deleted, out-of-org, or `where`-filtered ids are omitted.
  */
 export const tombstoneProducts = <T extends TombstoneTable>(ctx: ActorContext, input: TombstoneProductsInput<T>): Promise<InferSelectModel<T>[]> =>
-  tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input), { includeDeleted: true });
+  tenantWrite(ctx, (txCtx) => tombstoneInOpenTransaction(txCtx, input));
 
 interface DeleteProductsInput<T extends TombstoneTable, R> {
   entityType: ProductEntityType;
@@ -78,17 +78,13 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
   { entityType, table, ids, stx = createServerStx(), onDelete }: DeleteProductsInput<T, R>,
 ): Promise<{ results: []; refusedIds: string[]; onDeleteResult?: R }> {
-  const { allowedIds, refusedIds, onDeleteResult } = await tenantWrite(
-    ctx,
-    async (txCtx) => {
-      // Locks target rows until the tombstone commits.
-      const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
-      if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
-      const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
-      return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };
-    },
-    { includeDeleted: true },
-  );
+  const { allowedIds, refusedIds, onDeleteResult } = await tenantWrite(ctx, async (txCtx) => {
+    // Locks target rows until the tombstone commits.
+    const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
+    if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
+    const deleted = await tombstoneInOpenTransaction(txCtx, { entityType, table, ids: split.allowedIds, stx });
+    return { ...split, onDeleteResult: await onDelete?.(txCtx, deleted) };
+  });
 
   if (allowedIds.length) log.info('Products deleted', { entityType, ids: allowedIds });
 

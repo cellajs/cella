@@ -66,22 +66,26 @@ export const readStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<
 
   // The step-up cookie ends with the window: a stamp from any time of this session counts for a system read without it.
   if (kind === 'system') {
-    const factor = factors.find((method) => method === session.authMethod || method === row.steppedUpVia) ?? null;
+    const factor = factors.find((method) => method === row.steppedUpVia) ?? null;
     return { steppedUp: factor !== null, methods: factors, factor, proof: null, provenAt: null };
   }
 
-  const stampedWith = factors.find((method) => method === row.stampedVia);
-  const signedInWith = signedInRecently ? factors.find((method) => method === session.authMethod) : undefined;
-  const factor = stampedWith ?? signedInWith ?? null;
+  // A passkey sign-in stamps its session: only a stamp proves a factor here.
+  const factor = factors.find((method) => method === row.stampedVia) ?? null;
 
   // With MFA off the mailbox signs the account in: letting the mailbox replace a lost factor weakens nothing.
   const offersRecovery = row.hasProvenEmail && !row.mfaRequired && !row.hasSystemRole;
   const recovery: StepUpMethod[] = offersRecovery ? [kind === 'enroll' ? 'email' : 'enroll'] : [];
   const recovered = recovery.includes('email') && row.stampedVia === 'email';
 
-  const byStamp = !!stampedWith || ssoQualifies || recovered;
-  const provenAt = byStamp ? row.steppedUpAt : signedInWith ? row.createdAt : null;
-  return { steppedUp: provenAt !== null, methods: [...factors, ...recovery], factor, proof: byStamp ? row.stampedVia : null, provenAt };
+  const steppedUp = !!factor || ssoQualifies || recovered;
+  return {
+    steppedUp,
+    methods: [...factors, ...recovery],
+    factor,
+    proof: steppedUp ? row.stampedVia : null,
+    provenAt: steppedUp ? row.steppedUpAt : null,
+  };
 };
 
 /** The 403 `step_up_required` refusal, with the methods the user can offer in `meta.methods`. */

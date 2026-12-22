@@ -7,7 +7,7 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
-import { listedProductsWhere, ownDraftsWhere } from '#/permissions/readable-rows';
+import { listedProductsWhere, ownDraftsWhere, type ProductEntityTable } from '#/permissions/readable-rows';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 import { getEntityTable } from '#/tables';
 
@@ -21,25 +21,31 @@ interface ReplayTable extends PgTable {
 
 /**
  * Finds active rows already created by the caller matching `ids` in the current organization for idempotent create replay.
+ * A row the caller no longer reads is left out: a replay returns no more than a read of the row does.
  * @returns Existing rows from an earlier attempt; empty for a fresh create.
  */
-export async function findReplayedRows<T extends ReplayTable>(ctx: ActorContext, table: T, ids: string[]): Promise<InferSelectModel<T>[]> {
+export async function findReplayedRows<T extends ReplayTable & ProductEntityTable>(
+  ctx: ActorContext,
+  table: T,
+  ids: string[],
+): Promise<InferSelectModel<T>[]> {
+  const readable = or(listedProductsWhere(ctx, table), ownDraftsWhere(ctx, table));
   return tenantRead(ctx, (readCtx) =>
     readCtx.var.db
       .select()
       .from(table)
-      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), requestOrganizationWhere(ctx, table))),
+      .where(and(inArray(table.id, ids), eq(table.createdBy, ctx.var.actor.id), isNull(table.deletedAt), readable)),
   );
 }
 
-interface ReplaySplit<T extends ReplayTable, I extends { id: string }> {
+interface ReplaySplit<T extends ReplayTable & ProductEntityTable, I extends { id: string }> {
   replayed: InferSelectModel<T>[];
   /** Items not yet created; empty when all items are replays. */
   fresh: I[];
 }
 
 /** Partitions create items into existing replay rows and fresh items to insert. */
-export async function splitReplayedItems<T extends ReplayTable, I extends { id: string }>(
+export async function splitReplayedItems<T extends ReplayTable & ProductEntityTable, I extends { id: string }>(
   ctx: ActorContext,
   table: T,
   items: I[],
@@ -57,7 +63,7 @@ export async function splitReplayedItems<T extends ReplayTable, I extends { id: 
  * Builds a create response from replayed, newly inserted, and concurrently committed rows, marking remaining skipped ids as rejected.
  * @returns Combined rows, rejected ids, and whether this request inserted at least one row.
  */
-export async function answerCreate<T extends ReplayTable>(
+export async function answerCreate<T extends ReplayTable & ProductEntityTable>(
   ctx: ActorContext,
   table: T,
   { replayed, fresh }: ReplaySplit<T, { id: string }>,
@@ -86,25 +92,26 @@ export async function splitDeleteByPermission(
 ): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
   if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
   const productTable = getEntityTable(entityType);
-  const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true, includeDeleted: true });
+  const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true });
 
   // Read after acquiring locks to catch rows deleted by a concurrent transaction.
   const alreadyDeleted = split.refusedIds.length
-    ? await tenantRead(
-        ctx,
-        (readCtx) =>
-          readCtx.var.db
-            .select({ id: table.id })
-            .from(table)
-            .where(
-              and(
-                inArray(table.id, split.refusedIds),
-                isNotNull(table.deletedAt),
-                requestOrganizationWhere(ctx, table),
-                or(eq(table.deletedBy, ctx.var.actor.id), listedProductsWhere(ctx, productTable), ownDraftsWhere(ctx, productTable)),
+    ? await tenantRead(ctx, (readCtx) =>
+        readCtx.var.db
+          .select({ id: table.id })
+          .from(table)
+          .where(
+            and(
+              inArray(table.id, split.refusedIds),
+              isNotNull(table.deletedAt),
+              requestOrganizationWhere(ctx, table),
+              or(
+                eq(table.deletedBy, ctx.var.actor.id),
+                listedProductsWhere(ctx, productTable, { includeTombstones: true }),
+                ownDraftsWhere(ctx, productTable),
               ),
             ),
-        { includeDeleted: true },
+          ),
       )
     : [];
   const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));

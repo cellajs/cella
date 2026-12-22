@@ -10,21 +10,21 @@ import { retireYjsDocuments } from '#/modules/yjs/operations/retire-yjs-document
 import { yjsHandlers } from '#/modules/yjs/yjs-handlers';
 import { getYjsMaterializer } from '#/modules/yjs/yjs-materializers';
 
-/** Records non-relay description writes to the Yjs log, skipping only the row belonging to the active materialize window. */
+/** Records non-relay description changes to the Yjs log, skipping only the row belonging to the active materialize window. */
 const recordOnUpdate =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.updated`> =>
-  async (ctx, { after = [], changedFields = [] }) => {
+  async (ctx, { before, after }) => {
     if (!getYjsMaterializer(entityType)) return;
     // The bus runs handlers in the write's transaction, after its UPDATE.
     await requireMaterializeWindow(ctx, { entityType, rows: after });
     const relayEntityId = yjsMaterializeWindow.getStore()?.entityId;
-    const written = after.filter((row, index) => row.id !== relayEntityId && changedFields[index]?.includes('description'));
-    await recordYjsOutsideWrite(ctx, { entityType, rows: written });
+    const changed = after.filter((row, index) => row.id !== relayEntityId && row.description !== before[index].description);
+    await recordYjsOutsideWrite(ctx, { entityType, rows: changed });
   };
 
 const retireOnDelete =
   (entityType: ProductEntityType): MutationHandler<`${ProductEntityType}.deleted`> =>
-  async (ctx, { before = [] }) => {
+  async (ctx, { before }) => {
     if (!getYjsMaterializer(entityType)) return;
     await retireYjsDocuments(ctx, { entityType, entityIds: before.map(({ id }) => id) });
   };

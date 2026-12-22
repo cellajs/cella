@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
-import { findUserById } from '#/modules/user/user-queries';
+import { requireUser } from '#/modules/user/operations/require-user';
 
 /**
  * Spends this browser's `sso-add-identity` token while the issuing session is active, and returns its account.
@@ -15,7 +15,5 @@ export const spendAddIdentityToken = async (ctx: RequestContext): Promise<UserWi
   const addIdentityToken = await spendCookieToken(ctx, 'sso-add-identity');
   if (!addIdentityToken?.userId || !addIdentityToken.sessionId) throw new AppError(401, 'sso-add-identity_not_found', 'warn');
 
-  const user = await findUserById({ var: { db: baseDb } }, { id: addIdentityToken.userId });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
-  return user;
+  return requireUser({ var: { db: baseDb } }, addIdentityToken.userId);
 };

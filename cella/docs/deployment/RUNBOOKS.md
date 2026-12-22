@@ -15,7 +15,7 @@ All operations run through `pnpm cella infra` or the Scaleway console (no SSH). 
 pnpm cella infra status [--mode <production|staging>] [--json]
 ```
 
-Without `--mode`, it reads `INFRA_MODE` or the first stack file (`production` before `staging`). `--json` matches [lib/status/types.ts](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/status/types.ts).
+Without `--mode`, it reads `INFRA_MODE` or the only stack file, else asks (`--json` takes `production`). `--json` matches [lib/status/types.ts](https://github.com/cellajs/cella-cli/blob/main/src/infra/lib/status/types.ts).
 
 Each check reports `ok`, `warn`, `missing`, `error`, or `unknown` (`unknown` means could not be evaluated, never a failure). `nextAction` gives the top pending step and exact command.
 
@@ -53,7 +53,6 @@ Failed start-first machines are deleted while the old one serves; stop-first rol
 2. **Reproduce locally.** Build at the commit or `docker load` from `releases/<sha>/images/` in the boot-diag bucket, then `docker run` with minimal valid env vars to catch import errors like `ERR_MODULE_NOT_FOUND`.
 3. **Common causes:**
    - Missing `dependencies` package (`pnpm boot:check` catches omitted packages).
-   - Multi-line secret values ([Runtime secret delivery](../DEPLOYMENT.md#runtime-secret-delivery)).
    - Image older than expected schema or secret change.
    - Provider grant on `runtime_role` or `yjs_role` flagged by migrate: set to `readonly` per [Restore a backup](#restore-a-backup), then re-run target immediately (read-only until grants re-apply).
    - Missing DB login: run **apply**, then re-run target.
@@ -78,7 +77,7 @@ A run ends **apply needed** when the target's description differs from the appli
 1. Check out the target commit (release tag for production) and run `pnpm cella infra apply --mode <env>`. On mismatch, `apply` lists differing fields and prints `git switch --detach <tag>`. A checkout ahead of the waiting release proceeds; any other mismatch prompts (default aborts). A matching apply publishes the engine and restarts the target.
 2. `"did not start from the engine image an apply publishes"`: Job definition predates the applied engine; step 1 rewrites it.
 3. `"reports no description"`: Target predates the applied engine and cannot deploy; roll forward.
-4. `"The image describes … the apply as …"` during build: Shell overrides config (like `APP_ORIGIN`) or description reads an untracked file. Unset it or `git add`, then re-run `apply`.
+4. `"The image describes … the apply as …"` during build: The description reads an untracked file; `git add` it, then re-run `apply`.
 
 ## Roll back
 
@@ -175,7 +174,7 @@ OAuth rotates access token and LTI launch signing keys every 30 days (checked ho
    ```
 
 2. Close the database (`pnpm cella infra db-close`).
-3. Reboot backend at [Scaleway console](https://console.scaleway.com/instance/servers) → `<machine>` → **Reboot** to mint fresh `current` and `next` keys.
+3. Reboot the machine serving `/oauth` at [Scaleway console](https://console.scaleway.com/instance/servers) → `<machine>` → **Reboot** to mint fresh keys.
 
 Without rebooting, OAuth keeps signing with the deleted in-memory key until its hourly check. The API rejects deleted-key tokens within 5 minutes; LTI tools reject launches until JWKS refresh.
 

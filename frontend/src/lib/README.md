@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-16, 6a9ff5ef) -->
 # Frontend library
 
-`lib/` holds page-wide infrastructure underneath `query/` and feature modules, importing from neither. Two exceptions exist: the module registry, which references modules by design, and `monitoring`, which reads the signed-in user ID.
+`lib/` holds page-wide infrastructure underneath `query/` and feature modules, importing from neither. Two exceptions exist: the module registry, which joins modules to `query/`, and `monitoring`, which reads the signed-in user ID.
 
 Files by group:
 
@@ -15,7 +15,7 @@ Files by group:
 
 ## Observability
 
-When a DSN is configured, `monitoring.ts` sends errors and one session per page load through Sentry's browser SDK using the Sentry envelope protocol. It identifies the signed-in user by ID alone, reports errors caught at React boundaries as unhandled, and sends no spans or web vitals.
+When a DSN is configured, `monitoring.ts` sends errors, page views and one session per page load through Sentry's browser SDK. It identifies the signed-in user by ID alone, reports errors caught at React boundaries as unhandled, and sends no spans or web vitals.
 
 Mode configuration sets the DSN (`monitoring.dsn`). A portless `localhost` DSN resolves against the current app origin. Local development sends nothing unless `VITE_MONITORING=true` in `frontend/.env`, and memory-only boots (`memory-boot`) never send telemetry.
 

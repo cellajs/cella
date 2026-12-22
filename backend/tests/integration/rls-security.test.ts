@@ -293,16 +293,11 @@ async function queryWithoutChannel<T = Record<string, unknown>>(queryFn: (tx: No
 describe('RLS Security Tests', () => {
   // The read transaction of code with no request behind it (CDC listeners, jobs): the app's own helper, not a copy.
   describe('tenantReadById', () => {
-    it('sets the tenant for its transaction only, with no deleted rows', async () => {
+    it('sets the tenant for its transaction only', async () => {
       const inside = await tenantReadById(tenantAId, async (tx) =>
-        getRows<{ tenant: string; deleted: string }>(
-          await tx.execute(sql`
-            SELECT current_setting('app.tenant_id', true) AS tenant,
-                   current_setting('app.include_deleted', true) AS deleted
-          `),
-        ),
+        getRows<{ tenant: string }>(await tx.execute(sql`SELECT current_setting('app.tenant_id', true) AS tenant`)),
       );
-      expect(inside[0]).toEqual({ tenant: tenantAId, deleted: 'false' });
+      expect(inside[0]).toEqual({ tenant: tenantAId });
 
       // Transaction-scoped: the pooled connection carries no tenant into its next statement.
       const after = getRows<{ value: string | null }>(await maintenanceDb.execute(sql`SELECT current_setting('app.tenant_id', true) AS value`));
@@ -927,12 +922,16 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A tenant and its organization go only through `remove_due_tenant`: a lost WHERE or injected SQL empties no tenant.
+  // Only the hourly job removes a tenant, as the owner: injected SQL in a request empties no tenant.
   describe('Tenant removal', () => {
-    it('must not remove a tenant that is not due through remove_due_tenant', async () => {
-      const rows = getRows<{ removed: boolean }>(await runtimeDb.execute(sql`SELECT remove_due_tenant(${tenantAId}) AS removed`));
+    it('must not let runtime_role remove a tenant or its organization', async () => {
+      const statements = [
+        sql`SELECT remove_due_tenant(${tenantAId})`,
+        sql`DELETE FROM organizations WHERE id = ${organizationAId}`,
+        sql`DELETE FROM tenants WHERE id = ${tenantAId}`,
+      ];
+      for (const statement of statements) await expect(unwrapDrizzle(runtimeDb.execute(statement))).rejects.toThrow(/permission denied/);
 
-      expect(rows[0]?.removed).toBe(false);
       expect(getRows(await maintenanceDb.execute(sql`SELECT id FROM organizations WHERE id = ${organizationAId}`))).toHaveLength(1);
     });
   });

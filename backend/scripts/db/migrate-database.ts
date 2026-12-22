@@ -79,7 +79,7 @@ export async function runMigrations(db: DB, migrationsFolder = migrateConfig.mig
 export async function grantAndVerify(db: DB): Promise<void> {
   const { runtimePrivilegesSql } = await import('./runtime-privileges');
   const { relationFixSql, verifyDatabase } = await import('./verify-database');
-  await db.execute(sql.raw(runtimePrivilegesSql()));
+  await db.execute(sql.raw(await runtimePrivilegesSql(db)));
   let findings = await verifyDatabase(db);
   // Each locks its table whether or not it changes anything: it runs only on a table that differs, such as a new one.
   const fixes = relationFixSql(findings);

@@ -5,7 +5,7 @@ How Cella's contextual RBAC evaluates whether an actor can perform an action on 
 
 ### TL;DR
 
-Every check evaluates an **access** (actor, bindings, scopes) against the configured **policy matrix** and returns a permission decision. Roles live on container channels (such as organizations), and nested content inherits access from those channels. The engine lives in `shared/`, runs no database queries, and compiles read grants into SQL for list queries.
+Every check evaluates an **access** (actor, bindings, scopes) against the configured **policy matrix** and returns a permission decision. Roles live on container channels (such as organizations), and nested content inherits access from those channels. The engine lives in `shared/`, runs no database queries, and returns read grants that lists compile to SQL.
 
 ## Vocabulary
 
@@ -37,7 +37,7 @@ Because callers pass bindings and row fields in memory, the API, SSE dispatcher,
 
 ## The access presented
 
-Every check takes an `Access` value built by backend handlers via `accessFrom(ctx)`:
+Backend handlers build each request's `Access` via `accessFrom(ctx)`:
 
 - **Session:** Unmasked actor bindings.
 - **API key or access token:** Narrowed by [access scopes](./INTEROPERABILITY.md#access-scopes) (reading `user` requires `user:read`).
@@ -133,7 +133,7 @@ Any row with `publishedAt === null` is a draft, enforced identically across sing
 
 ## Archived channels
 
-Archiving a nested channel makes it read-only before the permission engine runs (organizations cannot be archived; suspend or delete their tenant instead):
+Archiving a nested channel makes it read-only whatever its roles allow (organizations cannot be archived; suspend or delete their tenant instead):
 
 - **Writes blocked, reads open:** Rejects edits, creates, and product updates/deletes in the channel and its nested channels while fetches, SSE, and list queries stay open.
 - **Exit paths and management:** Leaving, member removal, invitation listing/withdrawal, ending shares, unarchiving (`update`), and deleting (`delete`) remain open. LTI tabs cannot launch or read members while archived.
@@ -141,7 +141,7 @@ Archiving a nested channel makes it read-only before the permission engine runs 
 
 ## In the interface
 
-The frontend runs the permission engine strictly to shape UI controls; the backend always enforces authorization. Components call `can(action, entityType, row)` from `useCan` over cached memberships (passing a synthetic row homed at the target channel for create buttons).
+The frontend runs the permission engine strictly to shape UI controls; the backend always enforces authorization. Components call `can(action, entityType, row)` from `useCan` over cached memberships (passing the target channel as the row for create buttons).
 
 `useCan` applies the archive rule from cached channels; pass `useCan({ ignoreArchive: true })` for controls that stay enabled on archived channels (Settings, unarchive, member removal).
 

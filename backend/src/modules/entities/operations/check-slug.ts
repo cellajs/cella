@@ -45,6 +45,6 @@ export async function requireSlugFree(
 }
 
 /** Checks whether a channel slug is available in the request's tenant. */
-export async function checkSlugOp(ctx: TenantDbContext, slug: string, entityType: ChannelEntityType): Promise<{ free: boolean }> {
-  return { free: await slugIsFree(ctx, slug, { entityType, tenantId: ctx.var.tenantId }) };
+export async function checkSlugOp(ctx: TenantDbContext, slug: string, entityType: ChannelEntityType): Promise<{ available: boolean }> {
+  return { available: await slugIsFree(ctx, slug, { entityType, tenantId: ctx.var.tenantId }) };
 }

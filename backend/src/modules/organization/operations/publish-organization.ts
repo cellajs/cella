@@ -19,17 +19,13 @@ export async function publishOrganizationOp(
   id: string,
 ): Promise<{ organization: OrganizationResponse; invitationCount: number }> {
   // The publish and its `organization.updated` handlers commit together.
-  const { organization, membership, published } = await tenantWrite(
-    ctx,
-    async (txCtx) => {
-      const { entity, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
-      if (entity.publishedAt !== null) return { organization: entity, membership, published: false };
+  const { organization, membership, published } = await tenantWrite(ctx, async (txCtx) => {
+    const { entity, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
+    if (entity.publishedAt !== null) return { organization: entity, membership, published: false };
 
-      const { row: organization } = await writeChannelUpdate(txCtx, 'organization', entity, { publishedAt: getIsoDate() });
-      return { organization, membership, published: true };
-    },
-    { includeDeleted: true },
-  );
+    const { row: organization } = await writeChannelUpdate(txCtx, 'organization', entity, { publishedAt: getIsoDate() });
+    return { organization, membership, published: true };
+  });
 
   if (published) {
     invalidateCache.org(organization.tenantId, organization.id);

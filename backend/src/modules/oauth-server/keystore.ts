@@ -2,9 +2,10 @@
 
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
 import { calculateJwkThumbprint, createLocalJWKSet, errors, exportJWK, generateKeyPair, importJWK, type JWK, type JWTVerifyGetKey } from 'jose';
 import { baseDb, type DbOrTx } from '#/db/db';
+import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { type SigningKeyModel, signingKeysTable } from '#/modules/oauth-server/signing-keys-db';
 import { decryptData, encryptData } from '#/utils/data-encryption';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -62,7 +63,7 @@ async function rotationDue(db: DbOrTx): Promise<boolean> {
 export async function rotateSigningKeys(): Promise<boolean> {
   if (!(await rotationDue(baseDb))) return false;
   const rotated = await baseDb.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('signing_key_rotation', 0))`);
+    await takeAdvisoryLock({ var: { db: tx } }, 'signing_key_rotation');
     if (!(await rotationDue(tx))) return false;
     await tx.delete(signingKeysTable).where(eq(signingKeysTable.status, 'previous'));
     await tx.update(signingKeysTable).set({ status: 'previous' }).where(eq(signingKeysTable.status, 'current'));

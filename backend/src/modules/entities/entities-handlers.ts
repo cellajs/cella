@@ -24,8 +24,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(entityRoutes.checkSlug, async (ctx) => {
   const { slug, entityType } = ctx.req.valid('json');
-  const result = await checkSlugOp(ctx, slug, entityType);
-  return result.free ? ctx.body(null, 204) : ctx.body(null, 409);
+  return ctx.json(await checkSlugOp(ctx, slug, entityType), 200);
 });
 
 app.openapi(entityRoutes.archiveChannel, async (ctx) => {

@@ -4,6 +4,7 @@ import { and, count, eq, gte, inArray, lt, notInArray, or, type SQL, sql } from 
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { TenantKind } from 'shared';
 import type { DbContext } from '#/core/context';
+import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
@@ -137,12 +138,12 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
 
 /** Serializes demo creations until the transaction ends: a burst at the day's cap is counted one at a time. */
 export const lockDemoCreation = async (ctx: DbContext) => {
-  await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('demo_creation', 0))`);
+  await takeAdvisoryLock(ctx, 'demo_creation');
 };
 
 /** Serializes tenant creations per user in its own statement so subsequent reads snapshot after lock acquisition. */
 export const lockTenantCreation = async (ctx: DbContext, { createdBy }: TenantCreatorOpts) => {
-  await ctx.var.db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant_creation:${createdBy}`}, 0))`);
+  await takeAdvisoryLock(ctx, `tenant_creation:${createdBy}`);
 };
 
 /** How many tenants the user created, deleted ones included. */
@@ -177,13 +178,15 @@ interface UpdateTenantOpts {
   values: Omit<Partial<InsertTenantModel>, 'kind' | 'statusChangedAt' | 'updatedAt' | 'updatedBy'>;
   /** Null for a write of the server's own. */
   by: ActorId | null;
+  /** The state the write expects: a tenant outside it is left as it is. */
+  where?: SQL;
 }
 
 /**
  * Writes `values` with the stamps; a changed `status` also moves `statusChangedAt` to the same moment.
- * @returns The tenant's response columns, or undefined for an unknown id.
+ * @returns The tenant's response columns, or undefined for an unknown id or a tenant outside `where`.
  */
-export const updateTenant = async (ctx: DbContext, { id, values, by }: UpdateTenantOpts) => {
+export const updateTenant = async (ctx: DbContext, { id, values, by, where }: UpdateTenantOpts) => {
   const at = getIsoDate();
   const statusChangedAt =
     values.status === undefined
@@ -195,7 +198,7 @@ export const updateTenant = async (ctx: DbContext, { id, values, by }: UpdateTen
     txCtx.var.db
       .update(tenantsTable)
       .set({ ...values, ...statusChangedAt, ...updateStamps(by, at) })
-      .where(eq(tenantsTable.id, id))
+      .where(and(eq(tenantsTable.id, id), where))
       .returning(tenantColumns),
   );
   return rows.at(0);

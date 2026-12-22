@@ -132,10 +132,12 @@ export async function countActiveServiceAccounts(ctx: DbContext, { tenantId }: I
   return ctx.var.db.$count(serviceAccountsTable, and(managedInTenant(tenantId), eq(serviceAccountsTable.status, 'active')));
 }
 
+/** An API key that works: neither revoked nor past its expiry. */
+const activeApiKeyWhere = () => and(isNull(apiKeysTable.revokedAt), or(isNull(apiKeysTable.expiresAt), gt(apiKeysTable.expiresAt, getIsoDate())));
+
 /** Revoked and expired API keys do not count against the quota; they stay only as the audit trail. */
 export async function countActiveApiKeys(ctx: DbContext, { tenantId }: InTenantOpts): Promise<number> {
-  const unexpired = or(isNull(apiKeysTable.expiresAt), gt(apiKeysTable.expiresAt, getIsoDate()));
-  return ctx.var.db.$count(apiKeysTable, and(eq(apiKeysTable.tenantId, tenantId), isNull(apiKeysTable.revokedAt), unexpired));
+  return ctx.var.db.$count(apiKeysTable, and(eq(apiKeysTable.tenantId, tenantId), activeApiKeyWhere()));
 }
 
 interface FindApiKeyWithAccountOpts {
@@ -208,14 +210,14 @@ interface ScheduleApiKeyExpiryOpts {
 
 /**
  * Sets `expiresAt` on an active API key of the actor for the roll overlap, never later than an expiry it already has.
- * @returns The API key's scopes and expiry from before the change, for its successor; null when no such API key exists.
+ * @returns The API key's scopes and expiry from before the change, for its successor; null when no such API key exists or it has expired.
  */
 export async function scheduleApiKeyExpiry(ctx: DbContext, { actorId, id, expiresAt }: ScheduleApiKeyExpiryOpts) {
   return writeTransaction(ctx, async ({ var: { db } }) => {
     const [row] = await db
       .select({ scopes: apiKeysTable.scopes, expiresAt: apiKeysTable.expiresAt })
       .from(apiKeysTable)
-      .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), isNull(apiKeysTable.revokedAt)))
+      .where(and(eq(apiKeysTable.id, id), eq(apiKeysTable.actorId, actorId), activeApiKeyWhere()))
       .for('update');
     if (!row) return null;
     await db

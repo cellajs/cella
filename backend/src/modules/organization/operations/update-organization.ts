@@ -26,32 +26,28 @@ export async function updateOrganizationOp(
 ): Promise<OrganizationResponse> {
   const { organizationFlags, setupConfig, toolsConfig, ...input } = body;
 
-  const { before, organization, membership, written } = await tenantWrite(
-    ctx,
-    async (txCtx) => {
-      const { entity: before, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
+  const { before, organization, membership, written } = await tenantWrite(ctx, async (txCtx) => {
+    const { entity: before, membership } = await getValidChannel(txCtx, id, 'organization', 'update', { forUpdate: true });
 
-      // A row already inconsistent stays saveable while neither field is sent.
-      if (input.languageCodes || input.defaultLanguageCode) {
-        const languageCodes = input.languageCodes ?? before.languageCodes;
-        const defaultLanguageCode = input.defaultLanguageCode ?? before.defaultLanguageCode;
-        if (!languageCodes.includes(defaultLanguageCode))
-          throw new AppError(400, 'default_language_not_offered', 'warn', { entityType: 'organization' });
-      }
+    // A row already inconsistent stays saveable while neither field is sent.
+    if (input.languageCodes || input.defaultLanguageCode) {
+      const languageCodes = input.languageCodes ?? before.languageCodes;
+      const defaultLanguageCode = input.defaultLanguageCode ?? before.defaultLanguageCode;
+      if (!languageCodes.includes(defaultLanguageCode))
+        throw new AppError(400, 'default_language_not_offered', 'warn', { entityType: 'organization' });
+    }
 
-      // Media in the welcome text may reference only this organization's uploads.
-      if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, before.id, 'organization', 'welcomeText');
+    // Media in the welcome text may reference only this organization's uploads.
+    if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, before.id, 'organization', 'welcomeText');
 
-      const { row: organization, written } = await writeChannelUpdate(txCtx, 'organization', before, {
-        ...input,
-        ...(organizationFlags && { organizationFlags: applyMergePatch(before.organizationFlags, organizationFlags) }),
-        ...(setupConfig && { setupConfig: applyMergePatch(before.setupConfig, setupConfig) }),
-        ...(toolsConfig && { toolsConfig: applyMergePatch(before.toolsConfig, toolsConfig) }),
-      });
-      return { before, organization, membership, written };
-    },
-    { includeDeleted: true },
-  );
+    const { row: organization, written } = await writeChannelUpdate(txCtx, 'organization', before, {
+      ...input,
+      ...(organizationFlags && { organizationFlags: applyMergePatch(before.organizationFlags, organizationFlags) }),
+      ...(setupConfig && { setupConfig: applyMergePatch(before.setupConfig, setupConfig) }),
+      ...(toolsConfig && { toolsConfig: applyMergePatch(before.toolsConfig, toolsConfig) }),
+    });
+    return { before, organization, membership, written };
+  });
 
   if (written) {
     invalidateCache.org(organization.tenantId, organization.id);

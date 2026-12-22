@@ -3,14 +3,13 @@
 import { PgBoss } from 'pg-boss';
 import { describe, expect, it } from 'vitest';
 import { declaredQueues, validateJobDeclarations } from '#/lib/jobs';
-import { type BackendJob, type BackendQueue, getBackendJobs } from '#/lib/module';
+import { type BackendJob, getBackendJobs } from '#/lib/module';
 import '#/modules.app'; // composition root: the declarations under test
 
 // An unstarted instance evaluates cron expressions without a database.
 const preview = (cron: string) => new PgBoss('postgres://localhost/unused').previewSchedule(cron, { count: 2 });
 
 const job = (name: string, cron = '0 * * * *'): BackendJob => ({ name, cron, run: async () => {} });
-const queue = (name: string, options: Pick<BackendQueue, 'deadLetter'> = {}): BackendQueue => ({ name, ...options });
 
 describe('job declarations', () => {
   it('registers the template sweeps as cron jobs on singleton queues', () => {
@@ -31,13 +30,8 @@ describe('job declarations', () => {
   });
 
   it('rejects a name shared by a queue and a job', () => {
-    expect(() => validateJobDeclarations(preview, { jobs: [job('same')], queues: [queue('same')] })).toThrow(/declared twice/);
-  });
-
-  it('rejects a dead-letter target that is not declared', () => {
-    expect(() => validateJobDeclarations(preview, { jobs: [], queues: [queue('deliver', { deadLetter: 'deliver.dead' })] })).toThrow(/not declared/);
-    expect(() =>
-      validateJobDeclarations(preview, { jobs: [], queues: [queue('deliver', { deadLetter: 'deliver.dead' }), queue('deliver.dead')] }),
-    ).not.toThrow();
+    expect(() => validateJobDeclarations(preview, { jobs: [job('same')], queues: [{ name: 'same', handler: async () => {} }] })).toThrow(
+      /declared twice/,
+    );
   });
 });

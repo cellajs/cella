@@ -253,7 +253,7 @@ describe('SSO sign-in through an institution', async () => {
     const role = hierarchy.getLeastPrivilegedRole('organization');
     expect(await membershipsOf(user.id)).toMatchObject([{ channelType: 'organization', channelId: organization.id, role }]);
 
-    expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
+    expect(lastSessionCall()).toEqual(['surfconext', { connectionId: connection.id }]);
   });
 
   it('a returning identity signs in without a second account or membership, refreshing its snapshot; it needs no address', async () => {
@@ -276,7 +276,7 @@ describe('SSO sign-in through an institution', async () => {
     const { connection } = await seedConnection();
     const mfa = 'https://refeds.org/profile/mfa';
     const secondsAgo = (seconds: number) => Math.floor(Date.now() / 1000) - seconds;
-    const notSteppedUp = ['surfconext', 'regular', { connectionId: connection.id }];
+    const notSteppedUp = ['surfconext', { connectionId: connection.id }];
 
     await signInThrough(connection.id, claimsOf({ auth_time: secondsAgo(60) }));
     expect(lastSessionCall()).toEqual(notSteppedUp);
@@ -291,7 +291,7 @@ describe('SSO sign-in through an institution', async () => {
     const authTime = secondsAgo(60);
     await signInThrough(connection.id, claimsOf({ acr: mfa, auth_time: authTime }));
     const steppedUpAt = new Date(authTime * 1000).toISOString();
-    expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id, steppedUpVia: 'sso', steppedUpAt }]);
+    expect(lastSessionCall()).toEqual(['surfconext', { connectionId: connection.id, steppedUpVia: 'sso', steppedUpAt }]);
   });
 
   it('an account with MFA on is not challenged again when the institution asserted MFA just now', async () => {
@@ -312,7 +312,7 @@ describe('SSO sign-in through an institution', async () => {
     const { response: signedIn } = await signInThrough(connection.id, claimsOf({ acr: mfa, auth_time: authTime }));
     expect(landing(signedIn)).not.toBe('/auth/mfa');
     const steppedUpAt = new Date(authTime * 1000).toISOString();
-    expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id, steppedUpVia: 'sso', steppedUpAt }]);
+    expect(lastSessionCall()).toEqual(['surfconext', { connectionId: connection.id, steppedUpVia: 'sso', steppedUpAt }]);
   });
 
   // Whoever controls an institution login would otherwise sign in as a system admin without the admin's own factor.
@@ -523,7 +523,7 @@ describe('SSO sign-in through an institution', async () => {
       ]);
       const role = hierarchy.getLeastPrivilegedRole('organization');
       expect(await membershipsOf(user.id)).toMatchObject([{ channelId: organization.id, role }]);
-      expect(lastSessionCall()).toEqual(['surfconext', 'regular', { connectionId: connection.id }]);
+      expect(lastSessionCall()).toEqual(['surfconext', { connectionId: connection.id }]);
       await waitForEmail(() => expect(emailsTo(user.email).map(({ statics }) => statics.details)).toContainEqual({ provider: connection.name }));
     });
 

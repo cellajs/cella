@@ -62,7 +62,7 @@ const recordNewDevice = async (userId: string, deviceId: string): Promise<NewDev
 
 /** What a sign-in may record on the session besides its method. */
 export interface SessionExtras {
-  /** Starts the session stepped up: the second factor of an MFA completion, or `sso` for an institution's MFA. */
+  /** Starts the session stepped up: the second factor of a passkey sign-in or an MFA completion, or `sso` for an institution's MFA. */
   steppedUpVia?: StepUpProof | null;
   /** ISO time of the step-up proof, default now; an institution's MFA dates from its authentication. */
   steppedUpAt?: string;
@@ -82,11 +82,11 @@ export const createSession = async (
   user: Pick<UserModel, 'id'>,
   context: SignInContext,
   authMethod: AuthMethod,
-  kind: SessionKind = 'regular',
   { steppedUpVia = null, steppedUpAt, connectionId = null, expiresAt: endsAt }: SessionExtras = {},
   embedded?: EmbeddedSession,
 ) => {
   const { rawIp, regionCode, asn, asnName, device, deviceId } = context;
+  const kind: SessionKind = isSecondFactor(steppedUpVia) ? 'mfa' : 'regular';
 
   // The raw IP is never persisted.
   const subnet = rawIp ? toSubnet(rawIp) : null;
@@ -136,12 +136,11 @@ export const createSession = async (
 
   await updateLastSignInAt(dbCtx, { userId: user.id, lastSignInAt: getIsoDate() });
 
-  return { sessionId, sessionSecret, stepUpCookie: stepUp?.raw, timeSpan, newDevice };
+  return { sessionId, sessionSecret, stepUpCookie: stepUp?.raw, timeSpan, newDevice, kind };
 };
 
 interface StartSessionOpts {
   authMethod: AuthMethod;
-  kind: SessionKind;
   extras: SessionExtras;
   embedded?: EmbeddedSession;
 }
@@ -161,19 +160,20 @@ export const requireSystemAdminAddress = async (ctx: RequestContext, user: Pick<
  * Stores a session once a system admin passes the IP allow-list, then sends the sign-in emails.
  * @throws Error for an account with MFA on whose sign-in proved no second factor: such a sign-in ends in an MFA challenge.
  */
-const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, kind, extras, embedded }: StartSessionOpts) => {
+const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, extras, embedded }: StartSessionOpts) => {
   const isSystemAdmin = await requireSystemAdminAddress(ctx, user);
 
-  const provedSecondFactor = kind === 'mfa' || authMethod === 'passkey' || isSecondFactor(extras.steppedUpVia) || !!embedded;
-  if (user.mfaRequired && !provedSecondFactor) throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
+  if (user.mfaRequired && !isSecondFactor(extras.steppedUpVia) && !embedded) {
+    throw new Error(`A ${authMethod} sign-in alone starts no session for an account with MFA on`);
+  }
 
   const context = await collectSignInContext(ctx, { embedded: !!embedded });
-  const created = await createSession(user, context, authMethod, kind, extras, embedded);
+  const created = await createSession(user, context, authMethod, extras, embedded);
   await recordSecurityEvent('auth.sign_in', {
     outcome: 'success',
     actorId: user.id,
     subject: { entityType: 'user', id: user.id },
-    details: { authMethod, kind, embedded: !!embedded },
+    details: { authMethod, kind: created.kind, embedded: !!embedded },
   });
 
   sendSignInEmails({ user, isSystemAdmin, context, authMethod, newDevice: created.newDevice });
@@ -183,9 +183,9 @@ const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, 
 };
 
 /** Signs the user in on this browser and ends the ordinary session the request presents, another account's too. */
-export const setUserSession = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, kind: SessionKind, extras: SessionExtras = {}) => {
+export const setUserSession = async (ctx: RequestContext, user: UserModel, authMethod: AuthMethod, extras: SessionExtras = {}) => {
   const presented = await findSession(ctx, { embedded: false });
-  const { sessionSecret, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, kind, extras });
+  const { sessionSecret, stepUpCookie, timeSpan } = await startSession(ctx, user, { authMethod, extras });
   if (presented) {
     await revokeSessions(dbCtx, { userId: presented.session.userId, sessionIds: [presented.session.id], reason: 'replaced', by: null });
   }
@@ -199,7 +199,7 @@ export const setEmbeddedSession = async (
   ctx: RequestContext,
   user: UserModel,
   { connectionId, browserKey }: { connectionId: string; browserKey: string },
-) => (await startSession(ctx, user, { authMethod: 'lti', kind: 'regular', extras: { connectionId }, embedded: { browserKey } })).sessionSecret;
+) => (await startSession(ctx, user, { authMethod: 'lti', extras: { connectionId }, embedded: { browserKey } })).sessionSecret;
 
 /** Refreshes or sets this partition's browser key; of two first launches at once, the earlier frame's key is lost. */
 export const keepBrowserKey = (ctx: RequestContext) => {

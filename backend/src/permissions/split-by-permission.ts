@@ -23,20 +23,15 @@ export const splitByPermission = async <K extends ChannelEntityType | ProductEnt
   return split;
 };
 
-/**
- * Partitions `ids` by permission without throwing 403; `forUpdate` locks matched rows until the transaction ends.
- * `includeDeleted` matches the caller's transaction setting to avoid a savepoint while lookups still exclude deleted rows.
- */
+/** Partitions `ids` by permission without throwing 403; `forUpdate` locks matched rows until the transaction ends. */
 export const partitionByPermission = async <K extends ChannelEntityType | ProductEntityType>(
   ctx: ActorContext,
   action: EntityActionType,
   entityType: K,
   ids: string[],
-  { forUpdate = false, includeDeleted = false }: { forUpdate?: boolean; includeDeleted?: boolean } = {},
+  { forUpdate = false }: { forUpdate?: boolean } = {},
 ) => {
-  const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate }), {
-    includeDeleted,
-  });
+  const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate }));
   // Organization rows lack organizationId, and routes without orgGuard omit it.
   const { organizationId } = ctx.var;
   const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);

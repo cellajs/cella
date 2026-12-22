@@ -18,7 +18,7 @@ import {
   attachmentContract,
   type attachmentUpdateStxBodySchema,
 } from '#/modules/attachment/attachment-schema';
-import { type RowWrite, updateProductsOp } from '#/modules/entities/operations/update-products';
+import { updateProductsOp } from '#/modules/entities/operations/update-products';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
 
@@ -33,7 +33,7 @@ async function writeAttachmentUpdate(
   txCtx: ActorContext,
   entity: AttachmentModel,
   { ops: rawOps, stx }: UpdateAttachmentInput,
-): Promise<RowWrite<AttachmentModel>> {
+): Promise<AttachmentModel | null> {
   const resolved = await attachmentContract.resolveFieldOps(txCtx, entity, rawOps, stx);
   // A write that accepts no field leaves the row as stored: no stamps, no change for CDC.
   if (!resolved.changed) return null;
@@ -47,7 +47,7 @@ async function writeAttachmentUpdate(
   };
   const updated = await updateAttachment(txCtx, { id: entity.id, values });
   if (!updated) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
-  return { updated, changedFields: resolved.acceptedFieldNames };
+  return updated;
 }
 
 /** Updates one attachment; it is also the Yjs materializer for a description the relay posts. */
@@ -55,15 +55,14 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
   const { attachment, written } = await tenantWrite(ctx, async (txCtx) => {
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
 
-    const write = await writeAttachmentUpdate(txCtx, entity, input);
-    if (!write) {
+    const updated = await writeAttachmentUpdate(txCtx, entity, input);
+    if (!updated) {
       requirePreconditionsChecked(txCtx, 'attachment');
       return { attachment: entity, written: false };
     }
 
-    // Inside the transaction; the yjs module reads `changedFields` for the fields this write wrote.
-    await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [write.updated], changedFields: [write.changedFields] });
-    return { attachment: write.updated, written: true };
+    await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
+    return { attachment: updated, written: true };
   });
 
   if (written) log.info('Attachment updated', { attachmentId: attachment.id });

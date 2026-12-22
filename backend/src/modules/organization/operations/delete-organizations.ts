@@ -15,11 +15,13 @@ export async function deleteOrganizationsOp(ctx: ActorContext, ids: string[]) {
 
   if (allowedIds.length > 0) {
     // The tenant's status and its `organization.deleted` handlers commit together.
-    await tenantWrite(ctx, async (txCtx) => {
-      await softDeleteTenant(txCtx, { tenantId, by: actor.id });
+    const deleted = await tenantWrite(ctx, async (txCtx) => {
+      // A delete that committed first did the work: this one writes and dispatches nothing, and returns the same result.
+      if (!(await softDeleteTenant(txCtx, { tenantId, by: actor.id }))) return false;
       await dispatchMutation(txCtx, 'organization.deleted', { before: allowed });
+      return true;
     });
-    await applyTenantStatusChange(ctx, tenantId);
+    if (deleted) await applyTenantStatusChange(ctx, tenantId);
   }
 
   log.info('Organizations deleted', { count: allowedIds.length, ids: allowedIds });

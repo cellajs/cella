@@ -5206,10 +5206,6 @@ export type CheckSlugErrors = {
    */
   403: ForbiddenError;
   /**
-   * Slug is taken
-   */
-  409: unknown;
-  /**
    * Payload too large
    */
   413: PayloadTooLargeError;
@@ -5227,9 +5223,11 @@ export type CheckSlugError = CheckSlugErrors[keyof CheckSlugErrors];
 
 export type CheckSlugResponses = {
   /**
-   * Slug is available
+   * Slug availability
    */
-  204: void;
+  200: {
+    available: boolean;
+  };
 };
 
 export type CheckSlugResponse = CheckSlugResponses[keyof CheckSlugResponses];

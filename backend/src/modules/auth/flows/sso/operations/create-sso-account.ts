@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { hasPendingInvitation } from '#/modules/auth/core/invitations/operations/may-sign-up';
+import { maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-up';
 import { newUserFromProfile } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
@@ -13,7 +13,8 @@ import { findOrganizationByTenant } from '#/modules/organization/organization-qu
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { insertIdentity } from '#/modules/user/identities-queries';
 import { createAccount } from '#/modules/user/operations/create-account';
-import { findUserByEmail, findUserById } from '#/modules/user/user-queries';
+import { requireUser } from '#/modules/user/operations/require-user';
+import { findUserByEmail } from '#/modules/user/user-queries';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
@@ -23,8 +24,7 @@ const dbCtx = { var: { db: baseDb } };
  * Creates the account of a first SSO sign-in; with `jitProvisioning` it joins the organization with the claims' role,
  * unless an open invitation specifies the role.
  * @throws AppError 400 `sso_email_missing` without an address, 409 `sso_email_unproven` for an address the institution
- *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when neither the
- *   connection nor an invitation admits the address.
+ *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when `maySignUp` refuses it.
  */
 export const createSsoAccount = async (
   ctx: RequestContext,
@@ -45,7 +45,7 @@ export const createSsoAccount = async (
     throw new AppError(409, 'sso_email_exists', 'warn', { meta: { authMethod: federation.key } });
   }
 
-  if (!connection.jitProvisioning && !(await hasPendingInvitation(dbCtx, { email }))) {
+  if (!(await maySignUp(dbCtx, { email, assertedThrough: connection.id }))) {
     throw new AppError(403, 'sign_up_restricted', 'info', { meta: { authMethod: federation.key } });
   }
 
@@ -79,7 +79,5 @@ export const createSsoAccount = async (
 
   log.info('User provisioned through SSO', { userId: created.id, authMethod: federation.key, connectionId: connection.id });
 
-  const user = await findUserById(dbCtx, { id: created.id });
-  if (!user) throw new AppError(404, 'not_found', 'error', { entityType: 'user' });
-  return user;
+  return requireUser(dbCtx, created.id);
 };
