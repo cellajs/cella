@@ -178,6 +178,7 @@ export function BoardLayout({ boardId, panels, defaultLayout, onLayoutChanged, c
       // The row stays as high as the frame: the columns scroll inside it
       viewportClassName="grid-rows-[100%] overflow-y-hidden! overscroll-x-none overscroll-y-auto"
       autoScrollOnDrag="horizontal"
+      disableViewportTabStop
     >
       {panelGroup}
     </ScrollArea>

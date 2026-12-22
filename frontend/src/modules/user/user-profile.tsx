@@ -37,7 +37,7 @@ export function UserProfile({ user, organizationId }: UserProfileProps) {
         subline={
           <div className="text-muted-foreground flex min-w-0 items-center gap-2 pr-1">
             {user.email && (
-              <a href={`mailto:${user.email}`} className="group/email focus-inset text-foreground -m-1 truncate rounded-sm p-1">
+              <a href={`mailto:${user.email}`} className="group/email focus-effect focus-inset text-foreground -m-1 truncate rounded-sm p-1">
                 <MiddleCut text={user.email} className="link-decoration group-hover/email:underline group-active/email:decoration-current" />
               </a>
             )}

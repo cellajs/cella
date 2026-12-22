@@ -70,7 +70,7 @@ export function SheetContent({ className, children, side = 'right', overlay = tr
         )}
         {...props}
       >
-        <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag="vertical">
+        <ScrollArea className="size-full" viewportClassName="touch-pan-y overscroll-none" autoScrollOnDrag="vertical" disableViewportTabStop>
           {children}
         </ScrollArea>
       </SheetPrimitive.Popup>
