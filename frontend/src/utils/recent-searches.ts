@@ -4,27 +4,36 @@ const maxRecentSearches = 5;
 
 const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
-/** Adds a query first, and of variants that contain one another keeps the most detailed. */
-export function addRecentSearch(searches: string[], value: string): string[] {
-  const trimmed = value.trim();
-  const normalized = normalize(trimmed);
-  if (normalized.length < 3) return searches;
+/** A search to run again: its words and the values chosen per filter key, with no key for a filter left open. */
+export interface RecentSearch {
+  q: string;
+  filters: Partial<Record<string, string[]>>;
+}
 
-  // The most detailed variant survives; a tie keeps the fresh input.
-  let keep = trimmed;
-  const rest: string[] = [];
+/** Adds a search first; of searches with equal filters whose words contain one another, keeps the most detailed. */
+export function addRecentSearch(searches: RecentSearch[], search: RecentSearch): RecentSearch[] {
+  const fresh = { ...search, q: search.q.trim() };
+  const normalized = normalize(fresh.q);
+  const filtersKey = JSON.stringify(fresh.filters);
+  if (normalized.length < 3 && filtersKey === '{}') return searches;
+
+  // The most detailed variant survives; a tie keeps the fresh search.
+  let keep = fresh;
+  const rest: RecentSearch[] = [];
   for (const entry of searches) {
-    const entryNormalized = normalize(entry);
-    if (entryNormalized.includes(normalized)) {
-      if (entryNormalized.length > normalize(keep).length) keep = entry;
-      continue;
-    }
-    if (normalized.includes(entryNormalized)) continue; // new value is the more detailed variant
-    rest.push(entry);
+    const entryNormalized = normalize(entry.q);
+    if (JSON.stringify(entry.filters) !== filtersKey) rest.push(entry);
+    else if (entryNormalized.includes(normalized)) {
+      if (entryNormalized.length > normalize(keep.q).length) keep = entry;
+    } else if (!normalized.includes(entryNormalized)) rest.push(entry);
   }
 
   return [keep, ...rest].slice(0, maxRecentSearches);
 }
+
+/** Stored recent searches of a build that kept the words alone, as searches without filters. */
+export const readWordsOnlySearches = (stored: unknown): RecentSearch[] =>
+  Array.isArray(stored) ? stored.flatMap((entry) => (typeof entry === 'string' ? [{ q: entry, filters: {} }] : [])) : [];
 
 /** Returns `entries` itself when nothing matches: a store then skips its persisted write. */
 export const withoutRecentEntry = <T>(entries: T[], entry: T): T[] => {
@@ -34,9 +43,3 @@ export const withoutRecentEntry = <T>(entries: T[], entry: T): T[] => {
 };
 
 export const addRecentEntry = <T>(entries: T[], entry: T): T[] => [entry, ...withoutRecentEntry(entries, entry)].slice(0, maxRecentSearches);
-
-/** A bare index typed into an empty input picks that history entry: the list shows only while the input is empty. */
-export function resolveSearchInput(previous: string, next: string, searches: string[]): string {
-  const isHistoryPick = previous === '' && /^\d+$/.test(next) && Number(next) < searches.length;
-  return isHistoryPick ? searches[Number(next)] : next;
-}

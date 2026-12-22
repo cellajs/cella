@@ -5,20 +5,15 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
-import { isTouchInteraction } from '~/lib/input-modality';
-import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
-import { countText } from '~/modules/common/search/count-text';
 import { FilterChip, MoreChipsButton, WordChip } from '~/modules/common/search/search-chip-items';
-import { SearchDialogBar, searchDialogLayout } from '~/modules/common/search/search-dialog-bar';
-import { SearchOptionsList } from '~/modules/common/search/search-options';
+import { SearchChipsDialog } from '~/modules/common/search/search-chips-dialog';
+import { searchDialogLayout } from '~/modules/common/search/search-dialog-bar';
 import { SearchSpinner } from '~/modules/common/search/search-spinner';
-import type { SearchChip, SearchChipsFieldProps, SearchSelection } from '~/modules/common/search/types';
+import type { SearchChipsFieldProps } from '~/modules/common/search/types';
 import { useFittingChips } from '~/modules/common/search/use-fitting-chips';
 import { useSearchChips } from '~/modules/common/search/use-search-chips';
 import { Button } from '~/modules/ui/button';
-import { Combobox, ComboboxList } from '~/modules/ui/combobox';
 import { Dialog, DialogContent, DialogTitle } from '~/modules/ui/dialog';
-import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
 
 /** Shows its chips while closed and opens as a dialog, which a pick or the search key closes. */
@@ -47,8 +42,7 @@ export function PhoneSearchChips({
   const popupRef = useRef<HTMLDivElement>(null);
 
   const search = useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax });
-  const { words, typedText, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } =
-    search;
+  const { words, inputRef, pickingKey, setPickingKey, hasAlternatives, hasChips } = search;
 
   const [isOpen, setIsOpen] = useState(false);
   const [fieldRise, setFieldRise] = useState<string>();
@@ -86,18 +80,6 @@ export function PhoneSearchChips({
     },
     { enabled: isOpen },
   );
-
-  const pick = (selection: SearchSelection | null) => {
-    if (!selection) return;
-    search.apply(selection);
-    close();
-  };
-
-  const pressFilterChip = (chip: SearchChip) => {
-    setPickingKey(chip.key === pickingKey ? null : chip.key);
-    // A choice between chips needs no keyboard over it
-    if (isTouchInteraction()) inputRef.current?.blur();
-  };
 
   return (
     <>
@@ -191,74 +173,14 @@ export function PhoneSearchChips({
           finalFocus={triggerRef}
         >
           <DialogTitle className="sr-only">{dialogLabel}</DialogTitle>
-          {/* Puts the icon where the closed field has it: the field's edge and its pl-1.5 */}
-          <div className="flex min-h-0 flex-1 flex-col [--search-icon-size:1.25rem] [--search-icon-start:calc(0.875rem+1px)]">
-            <Combobox<SearchSelection>
-              {...search.comboboxProps}
-              open={isOpen}
-              openOnInputClick={false}
-              onValueChange={pick}
-              // On touch the keyboard's search key would pick a highlighted first row nobody chose
-              autoHighlight={!isTouchInteraction()}
-            >
-              <SearchDialogBar hasSearch={hasSearch} onClear={search.clear}>
-                <ComboboxSearchInput
-                  ref={inputRef}
-                  {...{ id, name, hasSearch, isSearching }}
-                  aria-label={dialogLabel}
-                  placeholder={dialogLabel}
-                  truncatePlaceholder
-                  enterKeyHint="search"
-                  value={typedText}
-                  onKeyDown={(event) => search.handleKeyDown(event, () => pick({ type: 'text' }))}
-                  className="text-base"
-                  wrapClassName="pl-(--search-icon-start)"
-                />
-                {/* The modal dialog hides the bar's own count */}
-                <span role="status" className="sr-only">
-                  {resultCount && countText(t, resultCount, { found: true })}
-                </span>
-              </SearchDialogBar>
-
-              {hasChips && (
-                <div className="flex flex-wrap gap-1.5 border-b py-2 pr-2 pl-(--search-icon-start)">
-                  {chips.map((chip) => (
-                    <FilterChip
-                      key={chip.key}
-                      chip={chip}
-                      size="lg"
-                      isPicking={chip.key === pickingKey}
-                      onPress={hasAlternatives(chip) ? () => pressFilterChip(chip) : undefined}
-                    />
-                  ))}
-                  {words.map((text) => (
-                    <WordChip
-                      key={text}
-                      text={text}
-                      look={syntax?.describe(text)}
-                      size="lg"
-                      onPress={() => search.pressWord(text)}
-                      onRemove={() => search.removeWord(text)}
-                    />
-                  ))}
-                </div>
-              )}
-
-              <ScrollArea
-                className="flex min-h-0 flex-1 flex-col"
-                viewportClassName="min-h-0 overscroll-none pb-[env(safe-area-inset-bottom)]"
-                // Scrolling means reading what is below the keyboard
-                onTouchMove={() => inputRef.current?.blur()}
-              >
-                <ComboboxList className="h-full max-h-none overflow-visible p-0">
-                  <SearchOptionsList
-                    {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, resultCount, fold }}
-                    isResultPending={isSearching || search.isPending}
-                  />
-                </ComboboxList>
-              </ScrollArea>
-            </Combobox>
-          </div>
+          <SearchChipsDialog
+            {...{ search, groups, chips, recents, syntax, fold, id, name, resultCount, isSearching }}
+            open={isOpen}
+            onPick={close}
+            label={dialogLabel}
+            // Puts the icon where the closed field has it: the field's edge and its pl-1.5
+            className="[--search-icon-size:1.25rem] [--search-icon-start:calc(0.875rem+1px)]"
+          />
         </DialogContent>
       </Dialog>
     </>

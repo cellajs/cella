@@ -7,21 +7,17 @@ import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import type { NavItemId, RecentSelection } from '~/modules/navigation/types';
 import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
-import { addRecentSearch, withoutRecentEntry } from '~/utils/recent-searches';
+import { addRecentSearch, type RecentSearch, readWordsOnlySearches, withoutRecentEntry } from '~/utils/recent-searches';
 
 interface NavigationStoreState {
-  recentSearches: string[]; // Search values entered in AppSearch
-  /** Puts a search that opened a result first; of values that contain one another, only the most detailed stays. */
-  saveRecentSearch: (value: string) => void;
-  removeRecentSearch: (value: string) => void;
+  recentSearches: RecentSearch[]; // Searches in AppSearch that opened a result
+  saveRecentSearch: (search: RecentSearch) => void;
+  removeRecentSearch: (search: RecentSearch) => void;
 
   recentSelections: RecentSelection[]; // Most recent first
   /** Drops entries `isAvailable` rejects: an entry that can no longer open holds no place. */
   saveRecentSelection: (entry: RecentSelection, isAvailable: (entry: RecentSelection) => boolean) => void;
   removeRecentSelection: (id: string) => void;
-
-  searchCollapsedTypes: Record<string, boolean>; // By entity type; one flag covers its recent and result groups
-  toggleSearchCollapsed: (entityType: string) => void;
 
   navSheetOpen: NavItemId | null;
   navSheetOrganizationId: string | null; // Organization the menu sheet holds alone; null while it lists every channel
@@ -53,7 +49,6 @@ const maxRecentSelections = 6;
 const initStore = {
   recentSearches: [],
   recentSelections: [],
-  searchCollapsedTypes: {},
   navSheetOpen: null,
   navSheetOrganizationId: null,
   lastOrganizationId: null,
@@ -69,16 +64,16 @@ export const useNavigationStore = create<NavigationStoreState>()(
     persist(
       immer((set, get) => ({
         ...initStore,
-        saveRecentSearch: (value) => {
-          const recentSearches = addRecentSearch(get().recentSearches, value);
+        saveRecentSearch: (search) => {
+          const recentSearches = addRecentSearch(get().recentSearches, search);
           // An unchanged list would still write the persisted store
           if (recentSearches === get().recentSearches) return;
           set((state) => {
             state.recentSearches = recentSearches;
           });
         },
-        removeRecentSearch: (value) => {
-          const recentSearches = withoutRecentEntry(get().recentSearches, value);
+        removeRecentSearch: (search) => {
+          const recentSearches = withoutRecentEntry(get().recentSearches, search);
           if (recentSearches === get().recentSearches) return;
           set((state) => {
             state.recentSearches = recentSearches;
@@ -95,11 +90,6 @@ export const useNavigationStore = create<NavigationStoreState>()(
           if (!recentSelections.some((entry) => entry.id === id)) return;
           set((state) => {
             state.recentSelections = recentSelections.filter((entry) => entry.id !== id);
-          });
-        },
-        toggleSearchCollapsed: (entityType) => {
-          set((state) => {
-            state.searchCollapsedTypes[entityType] = !state.searchCollapsedTypes[entityType];
           });
         },
         setNavSheetOpen: (navSheetOpen, organizationId = null) => {
@@ -135,16 +125,22 @@ export const useNavigationStore = create<NavigationStoreState>()(
         reset: () => set(initStore),
       })),
       {
-        // Version 1 kept recent selections per entity type: those start over
-        version: 2,
-        migrate: (persisted) => ({ ...(isRecord(persisted) ? persisted : {}), recentSelections: [] }),
+        // Version 1 kept recent selections per entity type, which start over; version 2 kept the words of a recent search alone
+        version: 3,
+        migrate: (persisted, version) => {
+          const stored = isRecord(persisted) ? persisted : {};
+          return {
+            ...stored,
+            recentSelections: version < 2 ? [] : stored.recentSelections,
+            recentSearches: readWordsOnlySearches(stored.recentSearches),
+          };
+        },
         ...localUserPersist('navigation', (): LocalUserStore => useNavigationStore),
         partialize: (state) => ({
           keepOpenPreference: state.keepOpenPreference,
           activeSections: state.activeSections,
           recentSearches: state.recentSearches,
           recentSelections: state.recentSelections,
-          searchCollapsedTypes: state.searchCollapsedTypes,
           lastOrganizationId: state.lastOrganizationId,
         }),
       },

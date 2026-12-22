@@ -51,9 +51,9 @@ export const userQueryOptions = (id: string) =>
 
 export const usersListQueryOptions = (params: UsersListParams) => {
   const defaults = usersSearchDefaults;
-  const { q = defaults.q, orderBy = defaults.orderBy, role, accounts = [], limit = appConfig.pageSizes.users } = params;
+  const { q = defaults.q, orderBy = defaults.orderBy, role, sharedFirst, accounts = [], limit = appConfig.pageSizes.users } = params;
   const includeAnonymous = accounts.includes('anonymous') || undefined;
-  const filters = { q, orderBy, role, includeAnonymous };
+  const filters = { q, orderBy, role, sharedFirst, includeAnonymous };
 
   return infiniteQueryOptions({
     queryKey: keys.list.filtered(filters),

@@ -10,6 +10,9 @@ const methodColors: Record<string, string> = {
   patch: 'text-purple-700 dark:text-purple-400',
 };
 
+/** The method's color; an unknown method stays muted. */
+export const methodColor = (method: string) => methodColors[method] ?? 'text-muted-foreground';
+
 const sizes = { sm: 'text-xs', md: 'text-md' };
 
 interface MethodLabelProps {
@@ -21,6 +24,7 @@ interface MethodLabelProps {
 }
 
 export function MethodLabel({ method, size = 'sm', off }: MethodLabelProps) {
-  const color = off ? 'text-muted-foreground' : (methodColors[method] ?? 'text-muted-foreground');
-  return <span className={cn('shrink-0 font-mono font-medium uppercase', color, sizes[size])}>{method}</span>;
+  return (
+    <span className={cn('shrink-0 font-mono font-medium uppercase', off ? 'text-muted-foreground' : methodColor(method), sizes[size])}>{method}</span>
+  );
 }
