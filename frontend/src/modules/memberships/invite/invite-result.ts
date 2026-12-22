@@ -5,7 +5,7 @@ import type { InviteOutcome } from 'sdk';
 import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { outcomeView } from '~/modules/user/invite/use-invite-check';
+import { outcomeView } from '~/modules/memberships/invite/use-invite-check';
 import { formatList } from '~/utils/format-list';
 
 export interface InviteResultData {

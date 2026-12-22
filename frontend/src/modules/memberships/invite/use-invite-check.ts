@@ -9,9 +9,9 @@ import { lowercaseLabel } from 'shared/i18n-text';
 import { useDebounce } from '~/hooks/use-debounce';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { declineHoldEnd } from '~/modules/memberships/invite/decline-hold';
+import type { InvitePerson } from '~/modules/memberships/invite/use-invite-list';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
-import { declineHoldEnd } from '~/modules/user/invite/decline-hold';
-import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { dateShort } from '~/utils/format-date';
 
 /** What an invite does with an address: `new` sends a first invitation, `again` sends the email again. */

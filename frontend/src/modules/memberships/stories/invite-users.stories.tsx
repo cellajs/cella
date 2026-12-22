@@ -10,8 +10,8 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.
 import '~/modules/organization/query';
-import { inviteFormId } from '~/modules/user/invite/invite-result';
-import { InviteUsers } from '~/modules/user/invite/invite-users';
+import { inviteFormId } from '~/modules/memberships/invite/invite-result';
+import { InviteUsers } from '~/modules/memberships/invite/invite-users';
 import { withApp } from '~/stories/with-app';
 
 // An app's channel type can carry more fields; the invite forms read only these.
@@ -38,7 +38,7 @@ let inviteAnswered = Promise.resolve();
 
 /** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
-  title: 'user/InviteUsers',
+  title: 'memberships/InviteUsers',
   component: InviteUsers,
   decorators: [withApp],
   args: { channel },

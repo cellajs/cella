@@ -5,8 +5,8 @@ import { hierarchy } from 'shared';
 import { z } from 'zod';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import type { EnrichedChannel } from '~/modules/entities/types';
-import { inviteFormId } from '~/modules/user/invite/invite-result';
-import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
+import { inviteFormId } from '~/modules/memberships/invite/invite-result';
+import type { InvitePerson } from '~/modules/memberships/invite/use-invite-list';
 import { formResolver } from '~/utils/form-resolver';
 
 export const inviteDialogId = 'invite-users';

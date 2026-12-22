@@ -7,13 +7,13 @@ import { lowercaseLabel } from 'shared/i18n-text';
 import { variantTextClasses } from '~/modules/common/expandable-tile';
 import { StatusDot } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { isInviteEmail, parseInviteText } from '~/modules/memberships/invite/invite-text';
+import type { InviteCheck } from '~/modules/memberships/invite/use-invite-check';
+import type { InviteList } from '~/modules/memberships/invite/use-invite-list';
+import { UserCombobox } from '~/modules/memberships/invite/user-combobox';
 import { FormControl, FormItem, FormLabel } from '~/modules/ui/form';
 import { Input, skipPasswordManagers } from '~/modules/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '~/modules/ui/input-group';
-import { isInviteEmail, parseInviteText } from '~/modules/user/invite/invite-text';
-import type { InviteCheck } from '~/modules/user/invite/use-invite-check';
-import type { InviteList } from '~/modules/user/invite/use-invite-list';
-import { UserCombobox } from '~/modules/user/invite/user-combobox';
 import { cn } from '~/utils/cn';
 import { isComposingKey } from '~/utils/is-composing-key';
 
