@@ -2,7 +2,7 @@
 breaking: true
 clientCacheBump: true
 caughtBy: compiler
-grep: inviteUsers, countSystemInvitations, systemInviteEmail, system_invite, invite_users.text, invite_join_system.text, success.users_invited, invite_summary_new
+grep: inviteUsers, countSystemInvitations, systemInviteEmail, system_invite, invite_users.text, invite_join_system.text, success.users_invited, invite_summary_new, useInviteSubmit, invite-submit
 generate: true
 ---
 <!-- review:unreviewed -->
@@ -35,9 +35,10 @@ No script: manual.
 
 1. Before the upgrade reaches production, list the addresses that hold an unexpired system invitation (`SELECT email FROM tokens WHERE kind = 'invitation' AND invitation_id IS NULL AND redeemed_at IS NULL`): the migration deletes their links, so approve or invite them again afterwards.
 2. Run `pnpm generate` and put the statement of `data.sql` in the generated migration before the `tokens_invitation_check` constraint.
-3. Pass a channel to every app call of `openInviteDialog` and `InviteUsers`, and drop app uses of `pendingSystemInvitesQueryOptions`.
-4. Remove the app's translations of `email.system_invite.*`, `invite_users.text`, `invite_join_system.text`, `success.users_invited` and `invite_summary_new`, and translate `email.waitlist_approved.*`, `approve_waitlist*` and `success.approve_waitlist`.
-5. If the app sets its own `clientCacheVersion`, raise it by one.
+3. Pass a channel to every app call of `openInviteDialog` (with its `containerRef`) and `InviteUsers`, and drop app uses of `pendingSystemInvitesQueryOptions`.
+4. `useInviteSubmit` is gone and `invite-submit.tsx` is now `invite-form.ts`: an app that sends an invite calls `useInviteMemberMutation` with `{ body, channel, shownOut }`, which builds the path and query from the channel. A redeemed link no longer carries `invitationId`: read its `invitation`.
+5. Remove the app's translations of `email.system_invite.*`, `invite_users.text`, `invite_join_system.text`, `success.users_invited` and `invite_summary_new`, and translate `email.waitlist_approved.*`, `approve_waitlist*` and `success.approve_waitlist`.
+6. If the app sets its own `clientCacheVersion`, raise it by one.
 
 ## Verify
 

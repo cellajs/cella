@@ -7892,9 +7892,6 @@
                     "userId": {
                       "type": "string"
                     },
-                    "invitationId": {
-                      "type": "string"
-                    },
                     "ssoConnectionId": {
                       "type": "string"
                     },

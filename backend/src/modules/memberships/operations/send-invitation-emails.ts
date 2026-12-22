@@ -27,12 +27,9 @@ interface Sender {
   email?: string;
 }
 
-interface SenderOpts {
+interface ChannelEmailOpts {
   /** The inviter, named in the email; replies reach their address. Without one the email names the system. */
   sender?: Sender;
-}
-
-interface ChannelEmailOpts extends SenderOpts {
   /** The channel and the role it gives. */
   channel: Pick<InvitationModel, 'channelType' | 'channelId' | 'tenantId' | 'organizationId' | 'role'> & { name: string };
   /** `defaultLanguageCode` serves an address without an account; `name` shows in an email about a channel below it. */
@@ -75,10 +72,9 @@ const sendLogged = async <TStatic, TRecipient extends EmailRecipient>(
   }
 };
 
-const senderStatics = (sender?: Sender) => ({ senderName: nameInEmail(sender?.name ?? 'System'), senderEmail: sender?.email });
-
 const channelStatics = ({ sender, channel, organization }: ChannelEmailOpts) => ({
-  ...senderStatics(sender),
+  senderName: nameInEmail(sender?.name ?? 'System'),
+  senderEmail: sender?.email,
   entityName: nameInEmail(channel.name),
   organizationName: channel.channelType === 'organization' ? undefined : nameInEmail(organization.name),
   role: channel.role,

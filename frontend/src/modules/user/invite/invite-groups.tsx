@@ -13,7 +13,7 @@ import { Accordion } from '~/modules/ui/accordion';
 import { Button } from '~/modules/ui/button';
 import { Chip } from '~/modules/ui/chip';
 import { Input, skipPasswordManagers } from '~/modules/ui/input';
-import type { InviteRole } from '~/modules/user/invite/invite-submit';
+import type { InviteRole } from '~/modules/user/invite/invite-form';
 import type { InviteCheck, InviteGroupKey } from '~/modules/user/invite/use-invite-check';
 import type { InviteList, InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { isComposingKey } from '~/utils/is-composing-key';

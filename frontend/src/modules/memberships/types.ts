@@ -16,7 +16,7 @@ export interface MemberUpdateContext {
   toastMessage: string;
 }
 
-export interface MembershipInviteVariables extends MutationData<InviteMembersData> {
+export interface MembershipInviteVariables extends Pick<InviteMembersData, 'body'> {
   channel: EnrichedChannel;
   /** Addresses the form showed as left out before the send, which the result does not name again. */
   shownOut: string[];

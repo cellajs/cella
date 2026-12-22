@@ -61,15 +61,13 @@ export function ApproveSubmissions({ submissions, onApproved }: ApproveSubmissio
     if (start === 'own') return approve(submissions, { onSuccess: finish });
     if (!organization) return;
 
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
-    const query = { channelId: organization.id, channelType: 'organization' as const };
     const body = { emails: submissions.map(({ email }) => email), role };
     const onSuccess = () => {
       // Each address the invitation emailed is marked invited on the server.
       void invalidateSubmissions();
       finish();
     };
-    invite({ body, path, query, channel: organization, shownOut: [] }, { onSuccess });
+    invite({ body, channel: organization, shownOut: [] }, { onSuccess });
   };
 
   return (

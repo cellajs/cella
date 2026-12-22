@@ -72,7 +72,7 @@ export function useInviteCheck(
   unparsed: string[],
   draft: boolean,
   people: Map<string, InvitePerson>,
-  role?: string,
+  role: string,
 ) {
   const { t } = useTranslation();
   const settled = useDebounce(emails, 300);
@@ -94,7 +94,7 @@ export function useInviteCheck(
     if (outcome) {
       const view = outcomeView(outcome, t, { draft });
       // An invite never changes a member's role: the chip names the role they keep
-      if (outcome.outcome === 'member' && outcome.role && role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
+      if (outcome.outcome === 'member' && outcome.role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));
       }
       add(email, view);

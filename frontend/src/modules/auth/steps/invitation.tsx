@@ -78,19 +78,17 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
 
       <AuthAlternatives verb="continue" items={[...(institution && emailWay ? [emailWay] : []), ...sso.federations]} />
 
-      {tokenData.invitationId && (
-        <p className="text-center">
-          {t('c:have_account')}{' '}
-          <InlineLinkButton
-            onClick={() => {
-              authStore.getState().setInviteOtherAccount(true);
-              authStore.getState().setStep('checkEmail', '');
-            }}
-          >
-            {t('c:sign_in')}
-          </InlineLinkButton>
-        </p>
-      )}
+      <p className="text-center">
+        {t('c:have_account')}{' '}
+        <InlineLinkButton
+          onClick={() => {
+            authStore.getState().setInviteOtherAccount(true);
+            authStore.getState().setStep('checkEmail', '');
+          }}
+        >
+          {t('c:sign_in')}
+        </InlineLinkButton>
+      </p>
 
       <LegalNotice mode="continue" className="text-muted-foreground text-sm" />
     </>

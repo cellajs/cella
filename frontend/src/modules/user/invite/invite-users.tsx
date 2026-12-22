@@ -7,6 +7,7 @@ import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef,
 import { FormProvider, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isUnpublishedDraft } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import type { TKey } from '~/lib/i18n-locales';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
@@ -20,13 +21,14 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite/invite-fields';
+import { type InviteForm, type InviteFormValues, inviteDialogId, useInviteForm } from '~/modules/user/invite/invite-form';
 import { InviteGroups } from '~/modules/user/invite/invite-groups';
 import { inviteFormId } from '~/modules/user/invite/invite-result';
-import { type InviteForm, inviteDialogId, useInviteForm, useInviteSubmit } from '~/modules/user/invite/invite-submit';
 import { useInviteCheck } from '~/modules/user/invite/use-invite-check';
 import { useInviteList } from '~/modules/user/invite/use-invite-list';
 import { focusOnMount } from '~/utils/focus-on-mount';
@@ -37,8 +39,8 @@ type InviteMode = 'email' | 'search' | 'bulk';
 interface OpenInviteDialogOptions {
   channel: EnrichedChannel;
   triggerRef: TriggerRef;
-  /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
-  containerRef?: RefObject<HTMLDivElement | null>;
+  /** The element under the table bar the dialog renders into. */
+  containerRef: RefObject<HTMLDivElement | null>;
 }
 
 export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInviteDialogOptions) {
@@ -47,7 +49,7 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     triggerRef,
     drawerOnMobile: false,
     className: tw('w-auto border shadow-none sm:max-w-4xl'),
-    container: containerRef && { ref: containerRef, overlay: true },
+    container: { ref: containerRef, overlay: true },
     title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel.id)} />,
     description: <NamedText i18nKey="c:invite_members.text" name={channel.name} />,
   });
@@ -172,22 +174,27 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
 
-  const form = useInviteForm(channel.id, channel.entityType);
+  const form = useInviteForm(channel);
   const list = useInviteList(form);
   const role = useWatch({ control: form.control, name: 'role' });
 
   const draft = isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
   const check = useInviteCheck(channel, list.emails, list.unparsed, draft, list.people, role);
 
-  const { onSubmit, isPending } = useInviteSubmit({
-    channel,
-    shownOut: check.groups.out,
-    onSent: (unsent) => {
-      if (unsent.length) return list.keep(unsent);
-      list.reset();
-      overlay?.close();
-    },
-  });
+  const { mutate: sendInvite, isPending } = useInviteMemberMutation();
+
+  // The mutation reports the result itself; this runs only while the form is mounted.
+  const onSubmit = ({ emails }: InviteFormValues) =>
+    sendInvite(
+      { body: { emails, role }, channel, shownOut: check.groups.out },
+      {
+        onSuccess: ({ unsent }) => {
+          if (unsent.length) return list.keep(unsent);
+          list.reset();
+          overlay?.close();
+        },
+      },
+    );
 
   // The list stays across a switch.
   const chooseMode = (mode: InviteMode | null) => {
@@ -197,7 +204,6 @@ export function InviteUsers({ channel }: InviteUsersProps) {
     dialoger.getState().update(inviteDialogId, { title });
   };
 
-  const modes: InviteMode[] = ['email', 'search', 'bulk'];
   const Field = inviteMode ? inviteModes[inviteMode].Field : null;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -245,28 +251,25 @@ export function InviteUsers({ channel }: InviteUsersProps) {
                 exit={{ scale: 0.9, opacity: 0 }}
                 className="grid w-full gap-2 py-3 outline-hidden sm:h-40 sm:auto-cols-fr sm:grid-flow-col sm:gap-3"
               >
-                {modes.map((mode) => {
-                  const { label, icon: Icon } = inviteModes[mode];
-                  return (
-                    <Button
-                      key={mode}
-                      type="button"
-                      variant="outline"
-                      size="auto"
-                      className="group/tile gap-3 rounded-xl p-3 py-6 text-left sm:py-10"
-                      onClick={() => chooseMode(mode)}
-                    >
-                      <Icon className="size-12 stroke-1" />
-                      <span className="flex flex-col truncate">
-                        <span>{t(label)}</span>
-                        <span className="text-muted-foreground group-hover/tile:text-foreground mt-1 flex items-center truncate transition-colors">
-                          <strong>{t('c:continue')}</strong>
-                          <ChevronRightIcon className="ml-1" />
-                        </span>
+                {objectEntries(inviteModes).map(([mode, { label, icon: Icon }]) => (
+                  <Button
+                    key={mode}
+                    type="button"
+                    variant="outline"
+                    size="auto"
+                    className="group/tile gap-3 rounded-xl p-3 py-6 text-left sm:py-10"
+                    onClick={() => chooseMode(mode)}
+                  >
+                    <Icon className="size-12 stroke-1" />
+                    <span className="flex flex-col truncate">
+                      <span>{t(label)}</span>
+                      <span className="text-muted-foreground group-hover/tile:text-foreground mt-1 flex items-center truncate transition-colors">
+                        <strong>{t('c:continue')}</strong>
+                        <ChevronRightIcon className="ml-1" />
                       </span>
-                    </Button>
-                  );
-                })}
+                    </span>
+                  </Button>
+                ))}
               </motion.div>
             )}
           </AnimatePresence>

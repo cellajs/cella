@@ -88,7 +88,9 @@ const invalidateInvites = ({ id: channelId, entityType: channelType, organizatio
 export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
     mutationKey: memberQueryKeys.update,
-    mutationFn: async ({ body, path, query }) => {
+    mutationFn: async ({ body, channel }) => {
+      const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+      const query = { channelId: channel.id, channelType: channel.entityType };
       const { results, unsent } = await sendInBatches(body.emails, (emails) =>
         withStepUp(() => inviteMembers({ body: { ...body, emails }, path, query })),
       );

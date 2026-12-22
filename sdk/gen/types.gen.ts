@@ -2492,7 +2492,6 @@ export type GetRedeemedLinkResponses = {
   200: {
     email: string;
     userId?: string;
-    invitationId?: string;
     ssoConnectionId?: string;
     /**
      * Display name of the user who sent the invitation.

@@ -169,7 +169,7 @@ export const SubmissionsExport: Story = {
   args: { bar: 'submissions', selected: rows },
   play: async ({ canvasElement }) => {
     await expect(searchInput(canvasElement, 'submissionSearch')).not.toBeNull();
-    // Only the first row still waits for approval, so the approve action shows a badge of one.
+    // Only the first row still waits for approval: the approve action shows a badge of one.
     await expect(await body().findByRole('button', { name: /approve/ })).toBeInTheDocument();
     await expect(body().getByRole('button', { name: 'delete' })).toBeInTheDocument();
 

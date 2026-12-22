@@ -1300,7 +1300,6 @@ export const zGetRedeemedLinkPath = z.object({
 export const zGetRedeemedLinkResponse = z.object({
   email: z.email(),
   userId: z.string().optional(),
-  invitationId: z.string().optional(),
   ssoConnectionId: z.string().optional(),
   inviterName: z.string().optional(),
   invitation: z
