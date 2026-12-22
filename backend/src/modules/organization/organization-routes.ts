@@ -31,15 +31,14 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
   batchCreateOrganizations: xRoute({
     method: 'post',
     path: '/~batch-create',
-    xGuard: [userGuard, tenantGuard],
-    xRateLimiter: [bulkPointsLimiter],
+    xGuard: [userGuard],
+    xRateLimiter: [singlePointsLimiter],
     summary: 'Create organization',
-    description: 'Creates the single organization for a tenant. The request body accepts one item.',
-    request: { params: tenantOnlyParamSchema, body: jsonBody(organizationCreateBodySchema) },
+    description:
+      "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
+    request: { body: jsonBody(organizationCreateBodySchema) },
     responses: {
       201: json('Organization created', batchResponseSchema(organizationWithMembershipSchema), mockBatchOrganizationsResponse()),
-      // Two creates of one tenant at once: the unique index on `organizations.tenant_id` refuses the second.
-      ...errors(409),
     },
   }),
   listOrganizations: xRoute({

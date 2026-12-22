@@ -81,7 +81,7 @@ describe('verifyYjsToken', () => {
     expect(verifyToken(signPayload(withoutExp))).toEqual({ ok: false, reason: 'malformed' });
   });
 
-  // Authorization queries the table a token's entityType names: only a product type may verify.
+  // The seed queries the table a token's entityType names: only a product type may verify.
   it.each(['organization', '__proto__', 'undeclaredType', 'attachments"; select 1; --'])(
     "must not accept a signed token's non-product entityType (%s)",
     (entityType) => {

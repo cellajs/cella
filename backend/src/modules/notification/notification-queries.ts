@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, asc, count, eq, getColumns, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
-import { type Access, appConfig } from 'shared';
+import { type Access, appConfig, sessionAccess } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
@@ -173,10 +173,7 @@ export async function insertNotificationsIgnoringDuplicates(
 /** Always the identified variant: these are known users, never a visitor. */
 type UserAccess = Extract<Access<MembershipBase>, { actorId: string }>;
 
-/**
- * Builds `Access` for any user, connected or not; an id that names no user, such as a service account, gets none.
- * Built here: `accessFrom` reads only the request's actor, and each user's memberships pair with that user's id.
- */
+/** Builds `Access` for any user, connected or not; an id that names no user, such as a service account, gets none. */
 export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<Map<string, UserAccess>> {
   const result = new Map<string, UserAccess>();
   if (userIds.length === 0) return result;
@@ -189,12 +186,7 @@ export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: stri
   const byUser = Map.groupBy(bases, (membership) => membership.userId);
 
   for (const { id: userId } of users) {
-    result.set(userId, {
-      // An offline user is read as a session would be: unmasked.
-      scopes: null,
-      actorId: userId,
-      bindings: byUser.get(userId) ?? [],
-    });
+    result.set(userId, sessionAccess(userId, byUser.get(userId) ?? []));
   }
 
   return result;

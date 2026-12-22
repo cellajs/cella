@@ -10,6 +10,7 @@ import {
   isUnpublishedDraft,
   type RowToCheck,
   rowToCheckFrom,
+  sessionAccess,
 } from 'shared';
 import type { PermissionRowData } from 'shared/sync/permission-row-data';
 import type { ActivityRow } from '#/lib/activity-bus';
@@ -66,9 +67,9 @@ function rowToCheckOf(event: StreamProductEvent, row: PermissionRowData): RowToC
   }
 }
 
-// SSE subscribers always use sessions (never API keys or access tokens); `scopes` is always null.
+// SSE subscribers always use sessions (never API keys or access tokens).
 function accessesOf(subscribers: readonly SubscriberAccess[]): Access[] {
-  return subscribers.map(({ userId, memberships }) => ({ actorId: userId, bindings: memberships, scopes: null }));
+  return subscribers.map(({ userId, memberships }) => sessionAccess(userId, memberships));
 }
 
 function decide(accesses: Access[], action: EntityActionType, row: RowToCheck): boolean[] {

@@ -1,9 +1,8 @@
 // review:unreviewed
 
-import { type ChannelEntityType, type CheckableRow, checkAccess, rowToCheck } from 'shared';
+import { type ChannelEntityType, type CheckableRow, checkAccess, rowToCheck, sessionAccess } from 'shared';
 import type { ActorBinding } from '#/core/context';
 import type { LtiAudience } from '#/modules/lti-platform/lti-resource-links-db';
-import { accessFrom, membershipActorVars } from '#/permissions/access';
 
 /** A person as a tab's audience judges them: their own memberships and no token mask. */
 interface TabOpener {
@@ -20,7 +19,7 @@ export const opensFor = (audience: LtiAudience, { personId, memberships }: TabOp
     case 'members':
       return memberships.some((membership) => membership.channelId === channel.id);
     case 'editors': {
-      const access = accessFrom({ var: membershipActorVars(personId, memberships) });
+      const access = sessionAccess(personId, memberships);
       return checkAccess(access, 'update', rowToCheck(channelType, channel)).allowed;
     }
     default:

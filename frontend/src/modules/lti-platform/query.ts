@@ -142,7 +142,7 @@ export const useDeleteLtiInstallationMutation = () =>
   useMutation<void, ApiError, MutationData<DeleteLtiInstallationData>>({
     mutationKey: ltiPlatformKeys.delete,
     mutationFn: async ({ path }) => {
-      await withStepUp(() => deleteLtiInstallation({ path }));
+      await deleteLtiInstallation({ path });
     },
     onSuccess: (_, { path }) => {
       cacheRemove(ltiPlatformKeys.installations(path), [{ id: path.ltiInstallationId }]);

@@ -299,7 +299,7 @@ export interface CompanyConfig {
 export interface ProductEmbedding<P extends string = string> {
   readonly embeddedProductType: P;
   readonly hostProductType: P;
-  /** The host's id array; for one reference, a `<hostColumn>Id` that retention reads and the reference strip skips. */
+  /** The host's id array column. */
   readonly hostColumn: string;
   /** `owned`: retention deletes unreferenced rows; the default `shared` only strips dead ids from hosts. */
   readonly lifecycle?: 'shared' | 'owned';
@@ -390,8 +390,6 @@ export interface RequiredConfig {
   retention: RetentionConfig;
 
   systemRoles: readonly string[];
-
-  tokenKinds: readonly string[];
 
   languageCodes: readonly string[];
 

@@ -30,7 +30,7 @@ import {
   seedUser,
 } from './seed';
 
-// Real database, authorization and log listener: only the materialize POST and the connection limiter are stubbed.
+// Real database and log listener: only the materialize POST and the connection limiter are stubbed.
 vi.mock('../../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
 vi.mock('../../collab/materialize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../collab/materialize')>()),

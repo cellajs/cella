@@ -29,7 +29,7 @@ The built-in [OAuth service](./OAUTH.md) (`/oauth`) issues single-tenant RS256 J
 
 Every policy-controlled entity type has `<type>:read` and `<type>:write` (`write` implies `read`), narrowing the actor's role bindings in every permission check ([Permissions](./PERMISSIONS.md#the-access-presented)):
 
-- **Narrowing only & fail-closed:** Scopes only restrict existing role grants; unknown scopes fail closed. `user:read` is available only to installed LTI tools (keys/tokens without it cannot read users or member counts).
+- **Narrowing only & fail-closed:** Scopes only restrict existing role grants; unknown scopes fail closed. `member:read` is available only to installed LTI tools (keys/tokens without it cannot read users or member counts).
 - **`scopes: 'all'` snapshot:** Only interactive sessions are unmasked. Issuing a key with `scopes: 'all'` snapshots all scopes existing at issue time (entity types added later require a new key). Rolled keys inherit their predecessor's scopes and expiry.
 - **Insufficient scope errors:** REST returns `403 forbidden` with `reason: 'insufficient_scope'` and the required `scope`; MCP returns a step-up `WWW-Authenticate` challenge.
 

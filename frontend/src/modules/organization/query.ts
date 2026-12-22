@@ -82,10 +82,9 @@ export const organizationsListQueryOptions = ({ include, limit = appConfig.pageS
   });
 };
 
+/** The API creates the organization's tenant with it. */
 export const useOrganizationCreateMutation = () =>
-  useMutation(
-    channelCreateOptions('organization', ({ path, body }: MutationData<BatchCreateOrganizationsData>) => batchCreateOrganizations({ path, body })),
-  );
+  useMutation(channelCreateOptions('organization', ({ body }: MutationData<BatchCreateOrganizationsData>) => batchCreateOrganizations({ body })));
 
 export const useOrganizationUpdateMutation = () =>
   useMutation(channelUpdateOptions('organization', ({ path, body }: MutationData<UpdateOrganizationData>) => updateOrganization({ path, body })));

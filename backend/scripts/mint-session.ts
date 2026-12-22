@@ -7,7 +7,7 @@ import { baseDb as db } from '#/db/db';
 import { authCookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { activeSessionWhere } from '#/modules/auth/core/sessions/sessions-queries';
-import { countingFactorMethods } from '#/modules/auth/core/step-up/helpers/step-up';
+import { countingFactorMethods, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { emailsTable } from '#/modules/user/emails-db';
 import { newHashedToken } from '#/utils/hash-token';
@@ -15,7 +15,8 @@ import { getIsoDate } from '#/utils/iso-date';
 
 /**
  * Mints a session for a local user and prints its signed cookie: a hand-built cookie never authenticates.
- * A held passkey or authenticator app signs the user in, which proves that factor for the step-up window.
+ * A held passkey or authenticator app stamps the session as an MFA sign-in does: with the printed step-up cookie, it
+ * proves that factor for the step-up window.
  */
 const [email, hoursArg] = process.argv.slice(2);
 
@@ -46,19 +47,28 @@ await db
 const hours = Number(hoursArg ?? 24);
 const { raw: sessionSecret, hash: secretHash } = newHashedToken();
 const held = await findHeldFactors({ var: { db } }, { userId: owner.userId });
+const factor = countingFactorMethods().find((method) => held?.[method]);
+const stepUp = factor ? newHashedToken() : null;
 
 await db.insert(sessionsTable).values({
   id: generateId(),
   secretHash,
   userId: owner.userId,
   deviceName,
-  kind: 'regular',
-  authMethod: countingFactorMethods().find((method) => held?.[method]) ?? 'magic',
+  kind: factor ? 'mfa' : 'regular',
+  authMethod: 'magic',
   createdAt: now,
   expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000).toISOString(),
+  steppedUpAt: factor ? now : null,
+  steppedUpVia: factor ?? null,
+  steppedUpSecretHash: stepUp?.hash ?? null,
 });
 
 const value = encodeURIComponent(sealAuthCookie('session', sessionSecret, hours * 60 * 60));
 console.info(`${authCookieName('session')}=${value}`);
+if (stepUp) {
+  const stepUpValue = encodeURIComponent(sealAuthCookie('session-step-up', stepUp.raw, stepUpWindow.seconds()));
+  console.info(`${authCookieName('session-step-up')}=${stepUpValue}`);
+}
 console.info(`\ncurl ${appConfig.apiUrl}/me -H 'cookie: ${authCookieName('session')}=${value}'`);
 process.exit(0);

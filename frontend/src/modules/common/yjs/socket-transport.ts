@@ -21,7 +21,6 @@ const tokenCheckMs = yjsTokenRenewMs / 2;
 // Terminal WebSocket close codes (1009 = frame too large).
 const finalCloses: ReadonlyMap<number, FinalAnswer> = new Map<number, FinalAnswer>([
   [yjsCloseCodes.EntityDeleted, 'deleted'],
-  [yjsCloseCodes.AccessDenied, 'denied'],
   [yjsCloseCodes.BadRequest, 'refused'],
   [1009, 'refused'],
 ]);

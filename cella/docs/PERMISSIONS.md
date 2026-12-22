@@ -33,14 +33,14 @@ Permission engine (shared/, pure, ORM-free)
 Backend routes (single row + SQL grants) · SSE dispatch · Yjs relay · Frontend (`useCan`, UI only)
 ```
 
-Because callers pass bindings and row fields in memory, the API, SSE dispatcher, Yjs relay, and browser evaluate identical rules.
+Because callers pass bindings and row fields in memory, the API, SSE dispatcher, and browser evaluate identical rules.
 
 ## The access presented
 
 Backend handlers build each request's `Access` via `accessFrom(ctx)`:
 
 - **Session:** Unmasked actor bindings.
-- **API key or access token:** Narrowed by [access scopes](./INTEROPERABILITY.md#access-scopes) (reading `user` requires `user:read`).
+- **API key or access token:** Narrowed by [access scopes](./INTEROPERABILITY.md#access-scopes) (reading `user` requires `member:read`).
 - **Visitor:** No actor or bindings; reads only explicitly shared rows.
 
 Access revocations propagate within bounded windows across REST, SSE, and Yjs ([Revocation](./authentication/SESSIONS.md#revocation)).
@@ -122,7 +122,7 @@ Two closed mechanisms evaluate permissions against a row's own columns (no custo
 - **`'own'`:** Grants access only when `createdBy` matches the actor.
 - **`shared`:** Extends visitor `read` access to one published product row via its [link code](./INTEROPERABILITY.md#links-and-shares). Signed-in actors never read through shares, and lists never return shared rows to visitors.
 
-Shareable product types declare `visitorView()` in permissions config and spread `shareColumns` on their table. Sharing (`~share`) requires `update` permission in a tenant whose kind permits public sharing; ending a share (`~unshare`) is allowed for anyone with `update`, the sharer, or an organization admin. Because link codes are permanent, re-sharing reactivates the same link.
+Shareable product types declare `visitorView()` in permissions config and spread `shareColumns` on their table. Sharing (`~share`) requires `update` permission in a tenant whose kind permits public sharing; ending a share (`~unshare`) requires `update` too, also in archived channels. Because link codes are permanent, re-sharing reactivates the same link.
 
 ### Drafts
 

@@ -23,7 +23,6 @@ vi.mock('#/tables', async () => {
     organizationId: uuid('organization_id').notNull(),
     name: text('name'),
     items: uuid('items').array().notNull(),
-    mainItemId: uuid('main_item_id'),
     stx: jsonb('stx'),
   });
   const items = pgTable('items', {
@@ -49,11 +48,7 @@ vi.mock('shared', async (importOriginal) => {
       ...actual.appConfig,
       channelEntityTypes: deepHierarchy.channelTypes,
       entityIdColumnKeys: deepHierarchy.idColumnKeys,
-      productEmbeddings: [
-        { embeddedProductType: 'item', hostProductType: 'task', hostColumn: 'items' },
-        // Hydrated from a single reference: the host keeps `mainItemId` and no column of this name.
-        { embeddedProductType: 'item', hostProductType: 'task', hostColumn: 'mainItem' },
-      ],
+      productEmbeddings: [{ embeddedProductType: 'item', hostProductType: 'task', hostColumn: 'items' }],
     },
   };
 });

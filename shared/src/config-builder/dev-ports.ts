@@ -6,14 +6,14 @@ import type { AppServiceConfig } from './types.ts';
 const offsets = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
 /** Shifts the port of a `localhost` URL by `by`; returns non-localhost URLs unchanged. */
-export const shiftLocalPort = (url: string, by: number): string =>
+const shiftLocalPort = (url: string, by: number): string =>
   url.replace(/^(\w+:\/\/localhost:)(\d+)/, (_, head: string, port: string) => `${head}${Number(port) + by}`);
 
 /**
  * Claims an existing or free port offset for the git `worktree` directory.
  * @throws Error listing current holders when all offsets are taken.
  */
-export function claimPortOffset(offsetsDir: string, worktree: string): number {
+function claimPortOffset(offsetsDir: string, worktree: string): number {
   const fs = process.getBuiltinModule('node:fs');
   fs.mkdirSync(offsetsDir, { recursive: true });
   const file = (offset: number) => `${offsetsDir}/${offset}`;
@@ -54,7 +54,7 @@ const linkedWorktree = (): { offsetsDir: string; worktree: string } | null => {
  * `DEV_PORT_OFFSET` when set, else 0 in the main checkout and a claimed offset in a linked git worktree.
  * @throws Error when `DEV_PORT_OFFSET` is negative or not whole, and from `claimPortOffset` when every offset is held.
  */
-export function resolveDevPortOffset(): number {
+function resolveDevPortOffset(): number {
   const explicit = process.env.DEV_PORT_OFFSET;
   if (explicit) {
     const offset = Number(explicit);

@@ -4,7 +4,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
 import * as decoding from 'lib0/decoding';
-import { appConfig, MissingAncestorError, servicePaths, type YjsDocRef } from 'shared';
+import { appConfig, servicePaths, type YjsDocRef } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
@@ -12,23 +12,20 @@ import { applyFrame, peekMessageType, refuseFrame, removeSocket, sendPresence } 
 import { joinCollab } from '../collab/sessions';
 import { heldBy, type Limit, releaseQueuedFrame, releaseSocket, socketLimit, takeQueuedFrame, takeSocket } from '../collab/tenant-parts';
 import { docKey, resourceLimits } from '../constants';
-import { authorizeDocument } from '../data/permissions';
 import { env } from '../env';
 import { log } from '../lib/pino';
 import { createSerialQueue } from '../lib/serial-queue';
 import { checkConnectionRate } from './rate-limiter';
 
-/** Per-socket state tracked across upgrade, authorization, and frame handling. */
+/** Per-socket state tracked across upgrade and frame handling. */
 export interface SocketContext {
   userId: string;
-  /** Unverified document reference from the Yjs token; use `doc` after authorization. */
-  requested: YjsDocRef;
+  /** The document the verified Yjs token names; the API signs its claims from the entity row. */
+  doc: YjsDocRef;
   /** Yjs token expiry timestamp in epoch ms; extended by Renewal frames. */
   expiresAt: number;
   /** Epoch ms of last accepted renewal, or 0 before the first. */
   renewedAt: number;
-  /** Verified document reference from the entity row; null until authorized. */
-  doc: YjsDocRef | null;
   /** True between relay Step1 and client Step2; incoming updates are dropped because Step2 carries them. */
   awaitingReply: boolean;
   /** True after the socket sends Step1; a second Step1 is rejected. */
@@ -59,35 +56,6 @@ function refuseUpgrade(socket: Duplex, status: keyof typeof statusText, reason: 
   );
 }
 
-/** Authorizes the socket against the live entity row and populates `ctx.doc` or closes the socket. */
-async function authorizeSocket(ws: WebSocket, ctx: SocketContext): Promise<void> {
-  try {
-    const verdict = await authorizeDocument(ctx.userId, ctx.requested);
-    if (ws.readyState !== ws.OPEN) return;
-    if (verdict === 'deleted') {
-      log.info(`Entity deleted for ${docKey(ctx.requested)}`);
-      ws.close(yjsCloseCodes.EntityDeleted, 'Entity deleted');
-      return;
-    }
-    if (verdict === 'denied') {
-      log.warn(`Entity access denied for ${docKey(ctx.requested)}`);
-      ws.close(yjsCloseCodes.AccessDenied, 'Access denied');
-      return;
-    }
-    ctx.doc = verdict.doc;
-    log.debug(`Socket authorized for ${docKey(ctx.requested)}`, { userId: ctx.userId });
-  } catch (err) {
-    if (ws.readyState !== ws.OPEN) return;
-    if (err instanceof MissingAncestorError) {
-      log.warn(`Entity missing required ancestor for ${docKey(ctx.requested)}`, { missingChannel: err.missingChannel, missingKey: err.missingKey });
-      ws.close(yjsCloseCodes.BadRequest, 'Missing entity ancestor');
-      return;
-    }
-    log.error(`Socket authorization failed for ${docKey(ctx.requested)}`, { err });
-    ws.close(yjsCloseCodes.Unavailable, 'Authorization unavailable');
-  }
-}
-
 /** Verifies a Renewal frame's Yjs token and extends `ctx.expiresAt`, closing on invalid or mismatched claims. */
 function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
   const receivedAt = Date.now();
@@ -98,25 +66,25 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     decoding.readVarUint(decoder);
     token = decoding.readVarString(decoder);
   } catch {
-    refuseFrame(ctx.requested, ctx.userId, ws, 'Malformed renewal');
+    refuseFrame(ctx.doc, ctx.userId, ws, 'Malformed renewal');
     return;
   }
   const result = verifyYjsToken(token, tokenVerifyKey);
-  const { requested } = ctx;
+  const { doc } = ctx;
   const claims = result.ok ? result.payload : null;
   if (
     claims?.userId === ctx.userId &&
-    claims.entityType === requested.entityType &&
-    claims.entityId === requested.entityId &&
-    claims.tenantId === requested.tenantId &&
-    claims.organizationId === requested.organizationId
+    claims.entityType === doc.entityType &&
+    claims.entityId === doc.entityId &&
+    claims.tenantId === doc.tenantId &&
+    claims.organizationId === doc.organizationId
   ) {
     ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
     ctx.renewedAt = receivedAt;
     return;
   }
   if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
-  else log.warn(`Yjs token in a renewal refused for ${docKey(requested)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
+  else log.warn(`Yjs token in a renewal refused for ${docKey(doc)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
   ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
 }
 
@@ -220,7 +188,7 @@ async function admitUpgrade(
 
   const ctx: SocketContext = {
     userId: payload.userId,
-    requested: {
+    doc: {
       entityType: payload.entityType,
       entityId: payload.entityId,
       tenantId: payload.tenantId,
@@ -228,25 +196,23 @@ async function admitUpgrade(
     },
     expiresAt: payload.exp,
     renewedAt: 0,
-    doc: null,
     awaitingReply: false,
     handshaken: false,
   };
 
   if (socket.destroyed) return;
-  const { tenantId } = ctx.requested;
+  const { tenantId } = ctx.doc;
   const socketsFull = socketLimit(tenantId);
   if (socketsFull) {
     log.warn('WS upgrade refused: open sockets at a limit', { tenantId, limit: socketsFull, held: heldBy(tenantId) });
     refuseUpgrade(socket, 429, 'Too many open sockets');
     return;
   }
-  log.info(`Connection accepted for ${docKey(ctx.requested)}`, { userId: ctx.userId, tenantId });
+  log.info(`Connection accepted for ${docKey(ctx.doc)}`, { userId: ctx.userId, tenantId });
   handOver((ws) => {
     // Synchronous callback from `handleUpgrade`; no other socket could claim the slot first.
     if (takeSocket(tenantId, ws)) throw new Error(`A socket of tenant ${tenantId} lost its place during the upgrade`);
     ws.once('close', () => releaseSocket(tenantId, ws));
-    const authorization = authorizeSocket(ws, ctx);
     let deadline: ReturnType<typeof setTimeout> | undefined;
     const closeAtExpiry = () => {
       const left = ctx.expiresAt - Date.now();
@@ -268,43 +234,26 @@ async function admitUpgrade(
       clearTimeout(deadline);
       clearInterval(heartbeat);
     });
-    server.emit('connection', ws, ctx, authorization);
+    server.emit('connection', ws, ctx);
   });
 }
 
-/** Wires per-socket serial frame processing: authorizes first, joins the session, and drains queued updates on close. */
+/** Joins the socket to its document's session, applies its sync frames one at a time, and leaves after the queued ones on close. */
 export function setupConnectionHandler(server: WebSocketServer): void {
-  server.on('connection', (ws: WebSocket, ctx: SocketContext, authorization: Promise<void>) => {
-    let joined: SocketContext['doc'] = null;
-    let heldAwareness: Uint8Array | null = null;
-    const relayAwareness = (doc: YjsDocRef, data: Uint8Array) => {
-      applyFrame(ctx, doc, ws, data).catch((err) => {
-        log.error(`Error handling awareness for ${docKey(ctx.requested)}`, { err });
-      });
-    };
+  server.on('connection', (ws: WebSocket, ctx: SocketContext) => {
+    const { doc } = ctx;
+    sendPresence(joinCollab(doc, ws), ws);
 
     // Close on unhandled frame error; client reconnect will re-sync missing updates.
     const queue = createSerialQueue((err) => {
-      log.error(`Error handling message for ${docKey(ctx.requested)}`, { err });
+      log.error(`Error handling message for ${docKey(doc)}`, { err });
       if (ws.readyState === ws.OPEN) ws.close(1011, 'Frame handling failed');
     });
-    void queue.enqueue(async () => {
-      await authorization;
-      const held = heldAwareness;
-      heldAwareness = null;
-      if (!ctx.doc || queue.closed || ws.readyState !== ws.OPEN) {
-        queue.close();
-        return;
-      }
-      sendPresence(joinCollab(ctx.doc, ws), ws);
-      joined = ctx.doc;
-      if (held) relayAwareness(joined, held);
-    });
 
-    const { tenantId } = ctx.requested;
+    const { tenantId } = doc;
     // `enqueue` never rejects, guaranteeing queued bytes are always released.
     const enqueueCharged = async (data: Uint8Array) => {
-      await queue.enqueue(() => (joined ? applyFrame(ctx, joined, ws, data) : undefined));
+      await queue.enqueue(() => applyFrame(ctx, ws, data));
       releaseQueuedFrame(tenantId, ws, data.length);
     };
 
@@ -312,27 +261,17 @@ export function setupConnectionHandler(server: WebSocketServer): void {
     const cleanup = () => {
       if (cleanedUp) return;
       cleanedUp = true;
-      heldAwareness = null;
-      const doc = joined;
-      if (!doc) {
-        queue.close();
-        return;
-      }
-      void queue.enqueue(() => {
-        joined = null;
-        removeSocket(doc, ws);
-      });
+      void queue.enqueue(() => removeSocket(doc, ws));
     };
 
     const receive = (data: Uint8Array) => {
       // Ignore frames emitted by `ws` while closing.
       if (ws.readyState !== ws.OPEN) return;
       const messageType = peekMessageType(data);
-      if (messageType === null) return refuseFrame(ctx.requested, ctx.userId, ws, 'Malformed frame');
+      if (messageType === null) return refuseFrame(doc, ctx.userId, ws, 'Malformed frame');
       if (messageType === yjsMessageTypes.Renewal) return renewToken(ctx, ws, data);
       if (messageType === yjsMessageTypes.Awareness) {
-        if (joined) relayAwareness(joined, data);
-        else if (!queue.closed) heldAwareness = data;
+        applyFrame(ctx, ws, data).catch((err) => log.error(`Error handling awareness for ${docKey(doc)}`, { err }));
         return;
       }
       // Enforce queued-frame memory caps; client reconnect re-syncs dropped frames.
@@ -350,7 +289,7 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       try {
         receive(new Uint8Array(rawData));
       } catch (err) {
-        log.error(`Frame handling failed for ${docKey(ctx.requested)}`, { err });
+        log.error(`Frame handling failed for ${docKey(doc)}`, { err });
         ws.close(1011, 'Frame handling failed');
       }
     });
@@ -358,7 +297,7 @@ export function setupConnectionHandler(server: WebSocketServer): void {
     ws.on('close', cleanup);
 
     ws.on('error', (err) => {
-      log.error(`WebSocket error for ${docKey(ctx.requested)}`, { err });
+      log.error(`WebSocket error for ${docKey(doc)}`, { err });
       cleanup();
     });
   });

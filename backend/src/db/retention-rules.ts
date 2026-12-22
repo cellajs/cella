@@ -220,11 +220,10 @@ export const expiryTableOf = ({ entityType }: ExpiryRule) => getTableName(produc
 /** Renders a sweep rule's SQL condition from its configured period and cap. */
 export const agedSql = ({ period, cap, aged }: SweepRule): string => aged({ after: intervalOf(period), cap: cap ? appConfig[cap] : 0 });
 
-/** A host column through which an existing host row keeps an embedded row: an id array, or a hydrated reference's id. */
+/** A host id array column through which an existing host row keeps an embedded row. */
 export interface HostReference {
   table: string;
   column: string;
-  isArray: boolean;
 }
 
 /** Owned embedding table and every host column referencing its rows. */
@@ -246,9 +245,9 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
         const hostTable = productTables[hostProductType]();
         // Widened to index by the configured column name.
         const columns: Record<string, AnyPgColumn> = getColumns(hostTable);
-        const column = columns[hostColumn] ?? columns[`${hostColumn}Id`];
+        const column = columns[hostColumn];
         if (!column) throw new Error(`productEmbeddings: column "${hostColumn}" not found on "${hostProductType}" table`);
-        return { table: getTableName(hostTable), column: column.name, isArray: hostColumn in columns };
+        return { table: getTableName(hostTable), column: column.name };
       }),
   }));
 }

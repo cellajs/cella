@@ -2,11 +2,11 @@
 
 import { isRecord } from 'shared/utils/as-record';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools, persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { isDebugMode } from '~/env';
 import type { NavItemId, RecentSelection } from '~/modules/navigation/types';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 import { addRecentSearch, withoutRecentEntry } from '~/utils/recent-searches';
 
 interface NavigationStoreState {
@@ -138,8 +138,7 @@ export const useNavigationStore = create<NavigationStoreState>()(
         // Version 1 kept recent selections per entity type: those start over
         version: 2,
         migrate: (persisted) => ({ ...(isRecord(persisted) ? persisted : {}), recentSelections: [] }),
-        name: 'navigation',
-        skipHydration: true,
+        ...localUserPersist('navigation', (): LocalUserStore => useNavigationStore),
         partialize: (state) => ({
           keepOpenPreference: state.keepOpenPreference,
           activeSections: state.activeSections,
@@ -148,7 +147,6 @@ export const useNavigationStore = create<NavigationStoreState>()(
           searchCollapsedTypes: state.searchCollapsedTypes,
           lastOrganizationId: state.lastOrganizationId,
         }),
-        storage: createJSONStorage(() => idbKvStorage('navigation')),
       },
     ),
     { enabled: isDebugMode, name: 'navigation store' },

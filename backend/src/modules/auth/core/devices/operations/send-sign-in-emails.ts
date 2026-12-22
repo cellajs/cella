@@ -27,7 +27,7 @@ interface SignInEmail {
 }
 
 /** Sign-ins through the inbox: a second email tells the user nothing, and an intruder in the inbox deletes it. */
-const inboxMethods: AuthMethod[] = ['magic', 'email'];
+const inboxMethods: AuthMethod[] = ['magic'];
 
 /** Emails per user per `newSignInEmailWindow`, for browsers that drop cookies on exit. */
 const newSignInEmailBudget = 3;

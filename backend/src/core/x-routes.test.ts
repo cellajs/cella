@@ -66,13 +66,13 @@ describe('route helpers', () => {
     expect(scoped('organization:read')).toMatchObject({
       security: [{ cookieAuth: [] }, { apiKey: ['organization:read'] }, { oauth2: ['organization:read'] }],
     });
-    expect(scoped(['organization:read', 'user:read'])).toMatchObject({
+    expect(scoped(['organization:read', 'member:read'])).toMatchObject({
       security: [
         { cookieAuth: [] },
         { apiKey: ['organization:read'] },
-        { apiKey: ['user:read'] },
+        { apiKey: ['member:read'] },
         { oauth2: ['organization:read'] },
-        { oauth2: ['user:read'] },
+        { oauth2: ['member:read'] },
       ],
     });
     // An API key or access token reaches the route: without a scope, any key would pass.

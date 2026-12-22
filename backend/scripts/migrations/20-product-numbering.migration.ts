@@ -88,6 +88,7 @@ WHERE ${name}.id = numbered.id;`,
     ];
   });
 
+  // A definer keeps the highest-number read on `homeNumberIndex`. Under RLS a COALESCE home is never an index condition.
   const assignNumberFunction = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 CREATE OR REPLACE FUNCTION public.${assignNumberFunctionName}() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$

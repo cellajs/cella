@@ -16,7 +16,7 @@ AI client (Claude Desktop, VS Code, CI job)
 MCP endpoint  /tenants/<tenant>/organizations/<org>/mcp
   ├─ tokenGuard → tenantGuard → orgGuard
   ├─ tools/list: all routes carrying xMcpTool
-  └─ tools/call: scope check, input validation, in-process route execution
+  └─ tools/call: in-process route execution (scope check, validation)
         │
         ▼
 module route (guards, rate limiters, and handler, identical to REST)

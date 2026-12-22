@@ -65,7 +65,7 @@
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant. The tenant's creator also passes until it has an organization."
+            "description": "Requires membership in this tenant."
           },
           "tokenGuard": {
             "name": "Access token",
@@ -933,7 +933,7 @@
               "attachment:write": "Create, update and delete attachments",
               "bundle:read": "Read bundles",
               "bundle:write": "Create, update and delete bundles",
-              "https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly": "Read users"
+              "https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly": "Read members"
             }
           }
         }
@@ -2329,7 +2329,7 @@
                 },
                 "authMethod": {
                   "type": "string",
-                  "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                  "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                 },
                 "connectionId": {
                   "type": ["string", "null"],
@@ -3183,7 +3183,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "member:read"]
             },
             "description": "Supported access scopes requested by the tool during registration."
           },
@@ -3191,7 +3191,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "member:read"]
             },
             "description": "Access scopes granted by an admin as the upper bound for installation tokens on placed channels."
           },
@@ -3279,8 +3279,8 @@
           "claims": ["iss", "sub", "name", "email"],
           "requestedFields": ["name", "email"],
           "releasedFields": ["name"],
-          "requestedScopes": ["user:read"],
-          "grantedScopes": ["user:read"],
+          "requestedScopes": ["member:read"],
+          "grantedScopes": ["member:read"],
           "channelTypes": ["organization"],
           "status": "active",
           "approvedAt": "2024-09-19T11:48:50.276Z",
@@ -4377,7 +4377,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "user:read"]
+              "enum": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write", "member:read"]
             }
           },
           "expiresAt": {
@@ -4615,7 +4615,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+              "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
             }
           },
           "createdAt": {
@@ -7135,7 +7135,7 @@
         "operationId": "unshareAttachment",
         "tags": ["attachments", "cella", "product"],
         "summary": "Unshare attachment",
-        "description": "Revokes the public share link for this attachment and returns the updated attachment. Allowed for callers with update permission, the user who shared it, or an organization admin; succeeds idempotently if already unshared.",
+        "description": "Revokes the public share link for this attachment and returns the updated attachment. Requires update permission, also in an archived channel; succeeds idempotently if already unshared.",
         "parameters": [
           {
             "name": "If-Match",
@@ -8268,7 +8268,7 @@
                           },
                           "authMethod": {
                             "type": "string",
-                            "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                            "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                           },
                           "connectionId": {
                             "type": ["string", "null"],
@@ -13474,8 +13474,8 @@
                       "claims": ["iss", "sub", "name", "email"],
                       "requestedFields": ["name", "email"],
                       "releasedFields": ["name"],
-                      "requestedScopes": ["user:read"],
-                      "grantedScopes": ["user:read"],
+                      "requestedScopes": ["member:read"],
+                      "grantedScopes": ["member:read"],
                       "channelTypes": ["organization"],
                       "status": "active",
                       "approvedAt": "2024-09-19T11:48:50.276Z",
@@ -13833,7 +13833,7 @@
                   "claims": ["iss", "sub", "name", "email"],
                   "requestedFields": ["name", "email"],
                   "releasedFields": [],
-                  "requestedScopes": ["user:read"],
+                  "requestedScopes": ["member:read"],
                   "grantedScopes": [],
                   "channelTypes": [],
                   "status": "active",
@@ -13954,7 +13954,7 @@
                         "attachment:write",
                         "bundle:read",
                         "bundle:write",
-                        "user:read"
+                        "member:read"
                       ]
                     },
                     "maxItems": 7,
@@ -13996,7 +13996,7 @@
                         "attachment:write",
                         "bundle:read",
                         "bundle:write",
-                        "user:read"
+                        "member:read"
                       ]
                     },
                     "maxItems": 7,
@@ -14062,11 +14062,11 @@
         "operationId": "deleteLtiInstallation",
         "tags": ["lti-platform", "cella"],
         "summary": "Delete LTI installation",
-        "description": "Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization and recent step-up authentication.",
+        "description": "Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
@@ -15267,7 +15267,7 @@
             "oauth2": ["bundle:write"]
           },
           {
-            "oauth2": ["user:read"]
+            "oauth2": ["member:read"]
           }
         ],
         "operationId": "receiveMcpMessage",
@@ -18587,336 +18587,7 @@
         }
       }
     },
-    "/tenants/-/organizations": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "listOrganizations",
-        "tags": ["organizations", "cella", "channel"],
-        "summary": "Get list of organizations",
-        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.",
-        "x-anonymous": true,
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
-            },
-            "required": false,
-            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
-            "name": "pageToken",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
-            },
-            "required": false,
-            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
-            "name": "maxPageSize",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
-            },
-            "required": false,
-            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
-            "name": "skip",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255,
-              "description": "Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters."
-            },
-            "required": false,
-            "description": "Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.",
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "id",
-                "id asc",
-                "id desc",
-                "name",
-                "name asc",
-                "name desc",
-                "createdAt",
-                "createdAt asc",
-                "createdAt desc",
-                "displayOrder",
-                "displayOrder asc",
-                "displayOrder desc"
-              ],
-              "default": "displayOrder asc",
-              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-              "example": "displayOrder asc"
-            },
-            "required": false,
-            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
-            "name": "orderBy",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Filter to channels where this user is a member, scoped to organizations visible to the caller."
-            },
-            "required": false,
-            "description": "Filter to channels where this user is a member, scoped to organizations visible to the caller.",
-            "name": "memberUserId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": ["admin", "member"]
-            },
-            "required": false,
-            "name": "role",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": ["true", "false"]
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "default": "false"
-            },
-            "required": false,
-            "name": "excludeHidden",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 2048,
-              "description": "Comma-separated list of values."
-            },
-            "required": false,
-            "description": "Comma-separated list of values.",
-            "name": "include",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Organizations",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [
-                    {
-                      "createdAt": "2024-11-21T01:19:53.533Z",
-                      "id": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
-                      "entityType": "organization",
-                      "tenantId": "6eo7z7",
-                      "name": "Anderson - Ferry",
-                      "updatedAt": "2024-11-21T01:19:53.533Z",
-                      "slug": "anderson-ferry",
-                      "thumbnailUrl": null,
-                      "bannerUrl": null,
-                      "createdBy": null,
-                      "updatedBy": null,
-                      "publishedAt": "2024-11-21T01:19:53.533Z",
-                      "archived": false,
-                      "expiresAt": null,
-                      "toolsConfig": {},
-                      "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
-                      "shortName": "Anderson",
-                      "regionCode": "BA",
-                      "timeZone": "America/Moncton",
-                      "defaultLanguageCode": "en",
-                      "languageCodes": ["en"],
-                      "notificationEmail": "notifications@anderson-ferry.example",
-                      "color": "#dfeb6e",
-                      "websiteUrl": "https://anderson-ferry.example",
-                      "welcomeText": "Welcome to Anderson - Ferry!",
-                      "chatSupport": true,
-                      "organizationFlags": {},
-                      "setupConfig": {},
-                      "included": {
-                        "membership": {
-                          "id": "1008ac1a-ccec-476f-9baf-e65971876f04",
-                          "tenantId": "6eo7z7",
-                          "channelType": "organization",
-                          "channelId": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
-                          "userId": "d33f6120-b967-4064-bbb8-8b24b6b50c11",
-                          "organizationId": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
-                          "role": "admin",
-                          "displayOrder": 32,
-                          "muted": false,
-                          "hidden": false
-                        },
-                        "counts": {
-                          "membership": {
-                            "admin": 30,
-                            "member": 20,
-                            "pending": 27,
-                            "total": 50
-                          },
-                          "entities": {
-                            "attachment": 188,
-                            "bundle": 390
-                          },
-                          "entitiesSelf": {
-                            "attachment": 82,
-                            "bundle": 2
-                          },
-                          "activity": {
-                            "attachment": {
-                              "created": 1733370282291,
-                              "updated": 1735128143248
-                            },
-                            "bundle": {
-                              "created": 1733565564277,
-                              "updated": 1735168180029
-                            }
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "createdAt": "2024-10-29T04:35:17.725Z",
-                      "id": "772a771f-c150-465e-9635-46594859fc3d",
-                      "entityType": "organization",
-                      "tenantId": "yzrul7",
-                      "name": "Wiegand, Harber and Stark-Abshire",
-                      "updatedAt": "2024-10-29T04:35:17.725Z",
-                      "slug": "wiegand-harber-and-stark-abshire",
-                      "thumbnailUrl": null,
-                      "bannerUrl": null,
-                      "createdBy": null,
-                      "updatedBy": null,
-                      "publishedAt": "2024-10-29T04:35:17.725Z",
-                      "archived": false,
-                      "expiresAt": null,
-                      "toolsConfig": {},
-                      "path": "772a771f-c150-465e-9635-46594859fc3d",
-                      "shortName": "Wiegand,",
-                      "regionCode": "AS",
-                      "timeZone": "Europe/Gibraltar",
-                      "defaultLanguageCode": "en",
-                      "languageCodes": ["en"],
-                      "notificationEmail": "notifications@wiegand-harber-and-stark-abshire.example",
-                      "color": "#a3cb87",
-                      "websiteUrl": "https://wiegand-harber-and-stark-abshire.example",
-                      "welcomeText": "Welcome to Wiegand, Harber and Stark-Abshire!",
-                      "chatSupport": false,
-                      "organizationFlags": {},
-                      "setupConfig": {},
-                      "included": {
-                        "membership": {
-                          "id": "0d125585-f24e-4042-ac17-1e8cdf2243e8",
-                          "tenantId": "yzrul7",
-                          "channelType": "organization",
-                          "channelId": "772a771f-c150-465e-9635-46594859fc3d",
-                          "userId": "9e822f98-ecac-4acf-ab1f-e617c6f9a972",
-                          "organizationId": "772a771f-c150-465e-9635-46594859fc3d",
-                          "role": "admin",
-                          "displayOrder": 94,
-                          "muted": false,
-                          "hidden": false
-                        },
-                        "counts": {
-                          "membership": {
-                            "admin": 7,
-                            "member": 150,
-                            "pending": 18,
-                            "total": 157
-                          },
-                          "entities": {
-                            "attachment": 1,
-                            "bundle": 272
-                          },
-                          "entitiesSelf": {
-                            "attachment": 0,
-                            "bundle": 140
-                          },
-                          "activity": {
-                            "attachment": {
-                              "created": 1733726254960,
-                              "updated": null
-                            },
-                            "bundle": {
-                              "created": 1734360916085,
-                              "updated": 1734642373436
-                            }
-                          }
-                        }
-                      }
-                    }
-                  ],
-                  "totalSize": 2
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Organization"
-                      }
-                    },
-                    "nextPageToken": {
-                      "type": "string",
-                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
-                    },
-                    "totalSize": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "description": "Exact count of matching results across all pages after applying filters."
-                    },
-                    "positionLost": {
-                      "type": "boolean",
-                      "enum": [true],
-                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
-                    }
-                  },
-                  "required": ["results", "totalSize"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/organizations:batch-create": {
+    "/tenants/-/organizations:batch-create": {
       "post": {
         "security": [
           {
@@ -18926,20 +18597,9 @@
         "operationId": "batchCreateOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Create organization",
-        "description": "Creates the single organization for a tenant. The request body accepts one item.",
-        "x-guard": ["userGuard", "tenantGuard"],
+        "description": "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
+        "x-guard": ["userGuard"],
         "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -19271,14 +18931,340 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
-          "409": {
-            "$ref": "#/components/responses/ConflictError"
-          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/-/organizations": {
+      "get": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "listOrganizations",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Get list of organizations",
+        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.",
+        "x-anonymous": true,
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["readLimiter"],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it."
+            },
+            "required": false,
+            "description": "Opaque `nextPageToken` from the previous page. All other query parameters except `maxPageSize` and `skip` must match the request that issued it.",
+            "name": "pageToken",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items."
+            },
+            "required": false,
+            "description": "Maximum number of results per page. Defaults to 40 when omitted or 0, capped at 1000; a page may return fewer items.",
+            "name": "maxPageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted."
+            },
+            "required": false,
+            "description": "Number of results to skip after the `pageToken` position, or from the start when `pageToken` is omitted.",
+            "name": "skip",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "description": "Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters."
+            },
+            "required": false,
+            "description": "Case- and accent-insensitive search query. Terms separated by spaces or commas must all match a searched field; quotes and hyphens are treated as literal characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "id asc",
+                "id desc",
+                "name",
+                "name asc",
+                "name desc",
+                "createdAt",
+                "createdAt asc",
+                "createdAt desc",
+                "displayOrder",
+                "displayOrder asc",
+                "displayOrder desc"
+              ],
+              "default": "displayOrder asc",
+              "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+              "example": "displayOrder asc"
+            },
+            "required": false,
+            "description": "Sort field with an optional `asc` or `desc` direction (defaults to `asc`).",
+            "name": "orderBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter to channels where this user is a member, scoped to organizations visible to the caller."
+            },
+            "required": false,
+            "description": "Filter to channels where this user is a member, scoped to organizations visible to the caller.",
+            "name": "memberUserId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["admin", "member"]
+            },
+            "required": false,
+            "name": "role",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "default": "false"
+            },
+            "required": false,
+            "name": "excludeHidden",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "Comma-separated list of values."
+            },
+            "required": false,
+            "description": "Comma-separated list of values.",
+            "name": "include",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Organizations",
+            "content": {
+              "application/json": {
+                "example": {
+                  "results": [
+                    {
+                      "createdAt": "2024-11-21T01:19:53.533Z",
+                      "id": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
+                      "entityType": "organization",
+                      "tenantId": "6eo7z7",
+                      "name": "Anderson - Ferry",
+                      "updatedAt": "2024-11-21T01:19:53.533Z",
+                      "slug": "anderson-ferry",
+                      "thumbnailUrl": null,
+                      "bannerUrl": null,
+                      "createdBy": null,
+                      "updatedBy": null,
+                      "publishedAt": "2024-11-21T01:19:53.533Z",
+                      "archived": false,
+                      "expiresAt": null,
+                      "toolsConfig": {},
+                      "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
+                      "shortName": "Anderson",
+                      "regionCode": "BA",
+                      "timeZone": "America/Moncton",
+                      "defaultLanguageCode": "en",
+                      "languageCodes": ["en"],
+                      "notificationEmail": "notifications@anderson-ferry.example",
+                      "color": "#dfeb6e",
+                      "websiteUrl": "https://anderson-ferry.example",
+                      "welcomeText": "Welcome to Anderson - Ferry!",
+                      "chatSupport": true,
+                      "organizationFlags": {},
+                      "setupConfig": {},
+                      "included": {
+                        "membership": {
+                          "id": "1008ac1a-ccec-476f-9baf-e65971876f04",
+                          "tenantId": "6eo7z7",
+                          "channelType": "organization",
+                          "channelId": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
+                          "userId": "d33f6120-b967-4064-bbb8-8b24b6b50c11",
+                          "organizationId": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
+                          "role": "admin",
+                          "displayOrder": 32,
+                          "muted": false,
+                          "hidden": false
+                        },
+                        "counts": {
+                          "membership": {
+                            "admin": 30,
+                            "member": 20,
+                            "pending": 27,
+                            "total": 50
+                          },
+                          "entities": {
+                            "attachment": 188,
+                            "bundle": 390
+                          },
+                          "entitiesSelf": {
+                            "attachment": 82,
+                            "bundle": 2
+                          },
+                          "activity": {
+                            "attachment": {
+                              "created": 1733370282291,
+                              "updated": 1735128143248
+                            },
+                            "bundle": {
+                              "created": 1733565564277,
+                              "updated": 1735168180029
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "createdAt": "2024-10-29T04:35:17.725Z",
+                      "id": "772a771f-c150-465e-9635-46594859fc3d",
+                      "entityType": "organization",
+                      "tenantId": "yzrul7",
+                      "name": "Wiegand, Harber and Stark-Abshire",
+                      "updatedAt": "2024-10-29T04:35:17.725Z",
+                      "slug": "wiegand-harber-and-stark-abshire",
+                      "thumbnailUrl": null,
+                      "bannerUrl": null,
+                      "createdBy": null,
+                      "updatedBy": null,
+                      "publishedAt": "2024-10-29T04:35:17.725Z",
+                      "archived": false,
+                      "expiresAt": null,
+                      "toolsConfig": {},
+                      "path": "772a771f-c150-465e-9635-46594859fc3d",
+                      "shortName": "Wiegand,",
+                      "regionCode": "AS",
+                      "timeZone": "Europe/Gibraltar",
+                      "defaultLanguageCode": "en",
+                      "languageCodes": ["en"],
+                      "notificationEmail": "notifications@wiegand-harber-and-stark-abshire.example",
+                      "color": "#a3cb87",
+                      "websiteUrl": "https://wiegand-harber-and-stark-abshire.example",
+                      "welcomeText": "Welcome to Wiegand, Harber and Stark-Abshire!",
+                      "chatSupport": false,
+                      "organizationFlags": {},
+                      "setupConfig": {},
+                      "included": {
+                        "membership": {
+                          "id": "0d125585-f24e-4042-ac17-1e8cdf2243e8",
+                          "tenantId": "yzrul7",
+                          "channelType": "organization",
+                          "channelId": "772a771f-c150-465e-9635-46594859fc3d",
+                          "userId": "9e822f98-ecac-4acf-ab1f-e617c6f9a972",
+                          "organizationId": "772a771f-c150-465e-9635-46594859fc3d",
+                          "role": "admin",
+                          "displayOrder": 94,
+                          "muted": false,
+                          "hidden": false
+                        },
+                        "counts": {
+                          "membership": {
+                            "admin": 7,
+                            "member": 150,
+                            "pending": 18,
+                            "total": 157
+                          },
+                          "entities": {
+                            "attachment": 1,
+                            "bundle": 272
+                          },
+                          "entitiesSelf": {
+                            "attachment": 0,
+                            "bundle": 140
+                          },
+                          "activity": {
+                            "attachment": {
+                              "created": 1733726254960,
+                              "updated": null
+                            },
+                            "bundle": {
+                              "created": 1734360916085,
+                              "updated": 1734642373436
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "totalSize": 2
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Organization"
+                      }
+                    },
+                    "nextPageToken": {
+                      "type": "string",
+                      "description": "Opaque token to pass as `pageToken` for the next page. Omitted on the last page."
+                    },
+                    "totalSize": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Exact count of matching results across all pages after applying filters."
+                    },
+                    "positionLost": {
+                      "type": "boolean",
+                      "enum": [true],
+                      "description": "Set to `true` on a `pageToken` fetch when the previous page's trailing rows were no longer adjacent and in order immediately before the offset because rows were added, removed, or reordered. Clients requiring a complete snapshot should restart from the first page; omitted otherwise."
+                    }
+                  },
+                  "required": ["results", "totalSize"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -22552,43 +22538,6 @@
             "$ref": "#/components/responses/TooManyRequestsError"
           }
         }
-      },
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "createTenant",
-        "tags": ["tenants", "cella"],
-        "summary": "Create tenant",
-        "description": "Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.",
-        "x-guard": ["userGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "responses": {
-          "201": {
-            "description": "Created tenant",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Tenant"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
       }
     },
     "/tenants/{tenantId}": {
@@ -22630,9 +22579,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                      "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                     },
-                    "maxItems": 7
+                    "maxItems": 5
                   },
                   "expiresAt": {
                     "type": ["string", "null"],
@@ -22798,9 +22747,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "enum": ["passkey", "totp", "email", "magic", "anonymous", "lti", "surfconext"]
+                      "enum": ["passkey", "magic", "anonymous", "lti", "surfconext"]
                     },
-                    "maxItems": 7
+                    "maxItems": 5
                   },
                   "expiresAt": {
                     "type": ["string", "null"],
@@ -22997,7 +22946,7 @@
         "operationId": "createDemo",
         "tags": ["tenants", "cella"],
         "summary": "Create demo",
-        "description": "Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.",
+        "description": "Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create organizations, add sign-in methods, or grant persistent access.",
         "x-enabled-by": {
           "feature": "demos"
         },

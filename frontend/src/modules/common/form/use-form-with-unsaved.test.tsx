@@ -5,15 +5,9 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-
-vi.mock('~/query/idb-kv-storage', () => ({
-  flushKvWrites: vi.fn(),
-  idbKvStorage: () => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} }),
-}));
-
-const { useFormWithUnsaved } = await import('~/modules/common/form/use-form-with-unsaved');
-const { unsavedStore } = await import('~/modules/common/form/unsaved-store');
-const { formResolver } = await import('~/utils/form-resolver');
+import { unsavedStore } from '~/modules/common/form/unsaved-store';
+import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
+import { formResolver } from '~/utils/form-resolver';
 
 const schema = z.object({
   name: z.string().min(1),

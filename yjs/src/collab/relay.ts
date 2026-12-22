@@ -12,7 +12,7 @@ import { maxLength } from '#/db/utils/constraints';
 import type { LogNotice, LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { classifyUpdate, mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { docKey, resourceLimits } from '../constants';
-import { appendUpdate, findDocument, findLog, seedDocument } from '../data/storage';
+import { appendUpdate, findDocument, findDocumentRef, findLog, seedDocument } from '../data/storage';
 import { log } from '../lib/pino';
 import type { SocketContext } from '../server/upgrade';
 import { type CompactionResult, compactDocument } from './compaction';
@@ -23,6 +23,7 @@ import {
   claimAwarenessClient,
   encodeRefusal,
   endCollab,
+  finishNoticed,
   getCollab,
   getCollabs,
   leaveCollab,
@@ -177,10 +178,11 @@ export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
   if (entries.length > 0) sendFrame(collab.doc.tenantId, ws, encodeAwarenessMessage(entries));
 }
 
-/** Processes one incoming WebSocket frame for an authorized socket. */
-export async function applyFrame(ctx: SocketContext, doc: YjsDocRef, ws: CollabSocket, data: Uint8Array): Promise<void> {
+/** Processes one incoming WebSocket frame of a socket in its document's session. */
+export async function applyFrame(ctx: SocketContext, ws: CollabSocket, data: Uint8Array): Promise<void> {
   if (data.length < 2) return;
 
+  const { doc } = ctx;
   const decoder = decoding.createDecoder(data);
   const messageType = readMessageType(decoder);
   const collab = getCollab(doc);
@@ -295,8 +297,9 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
     }
     document = seed;
   }
+  // The seed found the entity missing or deleted.
   if (!document) {
-    endCollab(collab);
+    endCollab(collab, 'deleted');
     return null;
   }
   const { state, merged } = mergeLog(document.base, document.rows);
@@ -404,12 +407,26 @@ function startCatchUp(collab: CollabSession): void {
 
 setCatchUpHandler(startCatchUp);
 
-/** Handles a log notice; checks all ids because batched commits can arrive out of order. */
+/** Reads the organization of a document this relay holds no session for, then compacts it; a failed read leaves its log to the sweep. */
+function finishUnheld(key: YjsDocKey): void {
+  findDocumentRef(key).then(
+    (doc) => {
+      if (doc) finishNoticed(doc);
+    },
+    (err) => log.warn(`Reading ${docKey(key)} for its log notice failed: the sweep compacts its log`, { err }),
+  );
+}
+
+/** Handles a log notice; checks all ids because batched commits can arrive out of order. A document no socket here loaded is compacted. */
 export function onLogNotice(notice: LogNotice): void {
   const collab = getCollab(notice);
-  if (!collab) return;
-  if ('retired' in notice) endCollab(collab);
-  else if (notice.logIds.some((id) => !collab.seen.has(id))) startCatchUp(collab);
+  if ('retired' in notice) {
+    if (collab) endCollab(collab);
+  } else if (!collab) {
+    finishUnheld(notice);
+  } else if (collab.seedId === null) {
+    finishNoticed(collab.doc);
+  } else if (notice.logIds.some((id) => !collab.seen.has(id))) startCatchUp(collab);
 }
 
 /** Catches up all active sessions after the log listener connects or reconnects. */

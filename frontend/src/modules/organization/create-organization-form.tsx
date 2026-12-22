@@ -21,7 +21,6 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import { prepareRolesText } from '~/modules/entities/draft-roles';
 import { useOrganizationCreateMutation } from '~/modules/organization/query';
-import { useSelfCreateTenantMutation } from '~/modules/tenants/query';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
 import { Switch } from '~/modules/ui/switch';
 import { formResolver } from '~/utils/form-resolver';
@@ -49,7 +48,6 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
   const name = useWatch({ control: form.control, name: 'name' });
 
   const createMutation = useOrganizationCreateMutation();
-  const selfCreateTenantMutation = useSelfCreateTenantMutation();
 
   const onSuccess = (createdOrganization: Organization) => {
     form.reset();
@@ -58,18 +56,8 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
     onCreated(createdOrganization);
   };
 
-  // Each organization lives in a tenant of its own.
-  const onSubmit = async (values: FormValues) => {
-    let tenantId: string;
-    try {
-      const tenant = await selfCreateTenantMutation.mutateAsync();
-      tenantId = tenant.id;
-    } catch {
-      // The global error handler says what went wrong
-      return;
-    }
-
-    createMutation.mutate({ path: { tenantId }, body: [{ ...values, id: `temp-${generateId()}` }] }, { onSuccess, onError: showTakenSlug(form) });
+  const onSubmit = (values: FormValues) => {
+    createMutation.mutate({ body: [{ ...values, id: `temp-${generateId()}` }] }, { onSuccess, onError: showTakenSlug(form) });
   };
 
   return (
@@ -102,7 +90,7 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
         )}
 
         <FormActions>
-          <SubmitButton disabled={!form.isDirty} loading={selfCreateTenantMutation.isPending || createMutation.isPending}>
+          <SubmitButton disabled={!form.isDirty} loading={createMutation.isPending}>
             {t('c:create')}
           </SubmitButton>
           <CancelButton dirty={form.isDirty} onClick={() => form.reset()} />

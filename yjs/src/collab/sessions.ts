@@ -2,7 +2,7 @@
 
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey, YjsDocRef } from 'shared';
-import { type YjsRefusal, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
+import { type YjsRefusal, yjsCloseCodes, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, resourceLimits } from '../constants';
 import { retireDocument, stampDocumentActive } from '../data/storage';
@@ -18,7 +18,7 @@ export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmou
 
 /** In-memory relay state for an active document session. */
 export interface CollabSession {
-  /** Resolved from the entity row; system operations run under this tenant context. */
+  /** From a Yjs token's claims or the document row, both written from the entity row; system operations run under this tenant context. */
   doc: YjsDocRef;
   sockets: Set<CollabSocket>;
   /** Sync frames buffered for sockets awaiting their handshake response, flushed immediately after it. */
@@ -145,16 +145,19 @@ function dropCollab(collab: CollabSession): void {
   if (collabSessions.get(key) === collab) collabSessions.delete(key);
 }
 
-/** Reason a session ended: entity deleted (`retired`) or document reseeded (`reseeded`). */
-export type EndReason = 'retired' | 'reseeded';
+/** Reason a session ended: document rows deleted (`retired`), seed id changed (`reseeded`), or entity found deleted at a seed (`deleted`). */
+export type EndReason = 'retired' | 'reseeded' | 'deleted';
 
-/** Removes the session immediately and closes its sockets with 1013 (deleted entities get 4410 on reconnect). */
+/** Removes the session immediately and closes its sockets: 4410, which the client ends on, for a deleted entity, else 1013, after which it reconnects. */
 export function endCollab(collab: CollabSession, reason: EndReason = 'retired'): void {
   const key = docKey(collab.doc);
   if (collabSessions.get(key) !== collab) return;
   dropCollab(collab);
   log.info(`Document ${key} was ${reason}: ending its session`);
-  for (const ws of collab.sockets) ws.close(1013, `Document ${reason}`);
+  for (const ws of collab.sockets) {
+    if (reason === 'deleted') ws.close(yjsCloseCodes.EntityDeleted, 'Entity deleted');
+    else ws.close(1013, `Document ${reason}`);
+  }
 }
 
 /** Outcome of finalizing an idle session: re-joined, retryable failure, or done. */
@@ -202,6 +205,34 @@ export async function finishOrphan(doc: YjsDocRef): Promise<FinishResult> {
   return outcome;
 }
 
+/** Finishes a session with no sockets after `delayMs`, then forgets it; a joining socket cancels the timer. */
+function armFinish(collab: CollabSession, delayMs: number): void {
+  clearTimeout(collab.finishTimer);
+  collab.finishTimer = setTimeout(async () => {
+    collab.finishTimer = undefined;
+    const key = docKey(collab.doc);
+    if (collabSessions.get(key) !== collab || collab.sockets.size > 0) return;
+    clearTimeout(collab.compactTimer);
+    collab.compactTimer = undefined;
+    collab.compactDueAt = undefined;
+
+    const outcome = await finishCollab(collab);
+    if (outcome === 'joined') return;
+    if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
+    dropCollab(collab);
+  }, delayMs);
+}
+
+/** Compacts a document logged to while no socket here loaded it, in a socketless session, on the compaction debounce. */
+export function finishNoticed(doc: YjsDocRef): void {
+  const collab = getCollab(doc) ?? openCollab(doc, []);
+  if (collab.sockets.size > 0) return;
+  const { debounceMs, maxWaitMs } = resourceLimits.compaction;
+  const now = Date.now();
+  collab.compactDueAt ??= now + maxWaitMs;
+  armFinish(collab, Math.max(0, Math.min(debounceMs, collab.compactDueAt - now)));
+}
+
 /** Awareness client released when a socket disconnects, with its last relayed clock. */
 export interface ReleasedClient {
   clientId: number;
@@ -219,24 +250,7 @@ export function leaveCollab(doc: YjsDocKey, ws: CollabSocket): ReleasedClient[] 
     collab.awarenessHolders.delete(clientId);
     released.push({ clientId, clock: holder.clock });
   }
-  if (collab.sockets.size > 0) return released;
-
-  const finishIdle = async () => {
-    collab.finishTimer = undefined;
-    if (collabSessions.get(key) !== collab || collab.sockets.size > 0) return;
-    if (collab.compactTimer) {
-      clearTimeout(collab.compactTimer);
-      collab.compactTimer = undefined;
-    }
-    collab.compactDueAt = undefined;
-
-    const outcome = await finishCollab(collab);
-    if (outcome === 'joined') return;
-    if (outcome === 'retry') log.warn(`Log of ${key} not materialized at finish: keeping it for the next session or the sweep`);
-    dropCollab(collab);
-  };
-
-  collab.finishTimer = setTimeout(finishIdle, resourceLimits.session.finishDelayMs);
+  if (collab.sockets.size === 0) armFinish(collab, resourceLimits.session.finishDelayMs);
   return released;
 }
 

@@ -6,7 +6,7 @@ import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { invalidateOnMembershipChange } from '~/modules/entities/channel-caches';
-import { addMyMembershipCache, getApiIncludedMembership, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
+import { addMyMembershipCache, upsertMyMembershipCache } from '~/modules/memberships/query-mutations';
 import { cacheUpdate, writeListChanges } from '~/query/lists/cache-mutations';
 import { createEntityKeys, isFilterSegment } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
@@ -59,12 +59,13 @@ export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
     meta: { suppressGlobalErrorToast: (error) => error.type === 'slug_exists' },
     mutationFn: async (variables) => createdChannelOrThrow(await send(variables), entityType),
     onSuccess: (created) => {
-      const membership = getApiIncludedMembership(created);
+      // The membership only primes `meKeys.memberships`: cached rows carry none.
+      const { membership, ...included }: NonNullable<CreatedChannel['included']> = created.included ?? {};
       if (membership) addMyMembershipCache(membership);
+      const row = { ...created, included };
       forEachListQuery(keys.list.base, (queryKey) => {
         const filters = queryKey.find(isFilterSegment) ?? {};
-        if (listTakesCreatedChannel(filters, asRecord(created), membership))
-          writeListChanges(queryKey, { remove: [], update: [], create: [created] });
+        if (listTakesCreatedChannel(filters, asRecord(row), membership)) writeListChanges(queryKey, { remove: [], update: [], create: [row] });
       });
     },
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),

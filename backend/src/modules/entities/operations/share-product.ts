@@ -2,10 +2,9 @@
 
 import type { z } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
-import { type ProductEntityType, scopeAllows, visitorViews } from 'shared';
+import { type ProductEntityType, visitorViews } from 'shared';
 import { productShortLink } from 'shared/product-short-link';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedRow } from '#/db/utils/served-columns';
@@ -15,8 +14,6 @@ import type { ProductResponse } from '#/modules/entities/operations/move-product
 import { writeServerUpdate } from '#/modules/entities/operations/update-products';
 import type { shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
 import { requireTenantShareLinks } from '#/modules/tenants/tenant-restrictions';
-import { accessFrom } from '#/permissions/access';
-import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 import { type EntityModel, getEntityTable } from '#/tables';
@@ -40,13 +37,13 @@ const shareStx = (stx: Pick<StxBase, 'mutationId' | 'sourceId'> | undefined): St
 
 const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-/** The stored share of a row the enclosing transaction holds locked, its sharer included, which no served read carries. */
+/** The stored share of a row the enclosing transaction holds locked. */
 const storedShare = async (txCtx: ActorContext, table: ShareTable, id: string) => {
   const [stored] = await txCtx.var.db
-    .select({ shared: table.shared, sharedBy: table.sharedBy, shareEndsAt: table.shareEndsAt })
+    .select({ shared: table.shared, shareEndsAt: table.shareEndsAt })
     .from(table)
     .where(and(eq(table.id, id), requestOrganizationWhere(txCtx, table)));
-  return { shared: stored?.shared === true, sharedBy: textOrNull(stored?.sharedBy), shareEndsAt: textOrNull(stored?.shareEndsAt) };
+  return { shared: stored?.shared === true, shareEndsAt: textOrNull(stored?.shareEndsAt) };
 };
 
 const servedShareRow = (ctx: ActorContext, table: ShareTable, row: EntityModel<ProductEntityType>) => withActorRef(ctx, servedRow(table, row));
@@ -83,19 +80,10 @@ export async function shareProductOp(
   return { link, [entityType]: await servedShareRow(ctx, table, row) };
 }
 
-const mayUpdate = (txCtx: ActorContext, entityType: ProductEntityType, id: string) =>
-  getValidProduct(txCtx, id, entityType, 'update', { ignoreArchive: true }).then(
-    () => true,
-    (error: unknown) => {
-      if (error instanceof AppError && error.status === 403) return false;
-      throw error;
-    },
-  );
-
 /**
- * Ends a row's share: the row's updaters, the sharer and organization admins may end it, in an archived channel too.
+ * Ends a row's share for a caller who may update the row, in an archived channel too.
  * @returns The row as the write left it, or as stored when the row was not shared.
- * @throws AppError 404 when the caller cannot read the row; 403 when the caller is none of the three.
+ * @throws AppError 404 when the caller cannot read the row; 403 when the caller may not update it.
  */
 export async function unshareProductOp(
   ctx: ActorContext,
@@ -105,19 +93,8 @@ export async function unshareProductOp(
 ): Promise<ProductResponse> {
   const table = shareTableOf(entityType);
   const { row } = await tenantWrite(ctx, async (txCtx) => {
-    const { entity } = await getValidProduct(txCtx, id, entityType, 'read', { forUpdate: true });
-
-    const actorId = txCtx.var.actor.id;
-    const stored = await storedShare(txCtx, table, entity.id);
-    const mayEnd =
-      scopeAllows(accessFrom(txCtx), entityType, 'update') &&
-      (stored.sharedBy === actorId ||
-        administeredOrganizationIds(txCtx, [entity.organizationId]).length > 0 ||
-        (await mayUpdate(txCtx, entityType, entity.id)));
-    if (!mayEnd) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { action: 'update' } });
-
-    const columns = { sharedBy: null };
-    return writeServerUpdate(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, shareStx(input.stx), columns);
+    const { entity } = await getValidProduct(txCtx, id, entityType, 'update', { forUpdate: true, ignoreArchive: true });
+    return writeServerUpdate(txCtx, { entityType, table, entity }, { shared: false, shareEndsAt: null }, shareStx(input.stx), { sharedBy: null });
   });
 
   log.info('Product unshared', { entityType, id });

@@ -2,7 +2,7 @@
 
 import { getOpenApiMetadata } from '@asteasolutions/zod-to-openapi';
 import { type OpenAPIHono, type RouteConfig, z } from '@hono/zod-openapi';
-import { type AccessScope, type AccessScopedEntityType, accessScopes, type ConfigSwitch, type EntityActionType } from 'shared';
+import { accessScopes, type ConfigSwitch } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
 import { toolAction, type XMcpTool } from '#/core/openapi-extensions';
@@ -20,16 +20,12 @@ export interface McpToolDescriptor {
   _meta: { scope: string };
 }
 
-/** Route JSON body on success, or the error type and detail returned by the route. */
-type McpToolOutcome = { ok: true; output: unknown } | { ok: false; type: string; detail: string };
+/** Route JSON body on success, the scope the route's `scopeGuard` found missing, or the route's error type and detail. */
+type McpToolOutcome = { ok: true; output: unknown } | { ok: false; missingScope: string } | { ok: false; type: string; detail: string };
 
 /** A route exposed to MCP clients: named and described by the route, run by the route's own handler. */
 export interface McpTool {
   name: string;
-  /** What the route acts on and how; the scope a token must carry follows from it (`<entity>:read` | `:write`). */
-  entity: AccessScopedEntityType;
-  action: EntityActionType;
-  scope: AccessScope;
   /** The route's config switch (`x-enabled-by`): while it is off the server lists no such tool. */
   enabledBy?: ConfigSwitch;
   descriptor: McpToolDescriptor;
@@ -104,6 +100,8 @@ async function toOutcome(response: Response): Promise<McpToolOutcome> {
   const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
   if (response.ok) return { ok: true, output: body };
   const problem = isRecord(body) ? body : {};
+  if (response.status === 403 && problem.reason === 'insufficient_scope' && typeof problem.scope === 'string')
+    return { ok: false, missingScope: problem.scope };
   const type = typeof problem.type === 'string' ? problem.type : undefined;
   if (response.status >= 500) return { ok: false, type: type ?? 'server_error', detail: 'Internal server error' };
   const detail = typeof problem.detail === 'string' ? problem.detail : response.statusText;
@@ -148,9 +146,6 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
 
   return {
     name,
-    entity: spec.entity,
-    action,
-    scope,
     enabledBy: route['x-enabled-by'],
     descriptor: {
       name,

@@ -21,16 +21,15 @@ const isPersisted = (value: unknown): value is PersistedStore =>
   (typeof value === 'function' || typeof value === 'object') && !!value && 'persist' in value;
 
 // A session end and the dev reset clear only the stores these rules cover: a store that breaks one outlives its user.
-it("must give every persisted store a lifetime: a localStorage one carries the app's prefix, a per-user one is listed", async () => {
-  const kvKeys = Object.values(sources).flatMap((source) => [...source.matchAll(/KvStorage\('([\w-]+)'/g)].map(([, key]) => key));
-  const { localUserStores } = await import('~/query/local-user-storage');
-  const listed = (localUserStores as unknown as PersistedStore[]).map((store) => store.persist.getOptions().name);
-  expect(new Set(kvKeys)).toEqual(new Set(listed));
-
-  const localStorageModules = Object.keys(sources).filter((path) => sources[path].includes('createJSONStorage(() => localStorage)'));
-  expect(localStorageModules.length).toBeGreaterThan(0);
-  for (const path of localStorageModules) {
+it("must give every persisted store a lifetime: a per-user one is registered, any other carries the app's prefix", async () => {
+  const storeModules = Object.keys(sources).filter(
+    (path) => sources[path].includes("from 'zustand/middleware'") && sources[path].includes('persist('),
+  );
+  expect(storeModules.length).toBeGreaterThan(0);
+  const { localUserStores } = await import('~/query/idb-kv-storage');
+  for (const path of storeModules) {
     for (const store of Object.values(await modules[path]()).filter(isPersisted)) {
+      if (localUserStores.map((entry): unknown => entry.store()).includes(store)) continue;
       expect(store.persist.getOptions().name, path).toMatch(new RegExp(`^${appConfig.slug}-`));
     }
   }

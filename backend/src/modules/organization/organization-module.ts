@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { defineBackendModule } from '#/lib/module';
-import { organizationHandlers, organizationListHandlers } from '#/modules/organization/organization-handlers';
+import { organizationHandlers, organizationWildcardHandlers } from '#/modules/organization/organization-handlers';
 
 defineBackendModule({
   name: 'organizations',
@@ -11,7 +11,7 @@ defineBackendModule({
     in the entity hierarchy. Organizations define access boundaries and are typically the primary unit of
     permissions and resource management.`,
   routes: [
-    { path: '/tenants/-/organizations', app: organizationListHandlers },
+    { path: '/tenants/-/organizations', app: organizationWildcardHandlers },
     { path: '/tenants/:tenantId/organizations', app: organizationHandlers },
   ],
 });

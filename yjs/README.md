@@ -32,12 +32,12 @@ Code layout: `backend/src/modules/yjs/` (tokens, HTTP fallback, materialize rout
 
 ## Who may edit
 
-Only users with `update` permission on the entity can edit collaboratively, checked by both the API and the relay. The API issues a 90-second Yjs token per entity; the editor refreshes it over the open socket before expiry, and a rejected refresh closes the socket within 90 seconds.
+Only users with `update` permission on the entity can edit collaboratively, checked by the API on every Yjs token. The API issues a 90-second Yjs token per entity; the editor refreshes it over the open socket before expiry, and a rejected refresh closes the socket within 90 seconds.
 
 - **No token minting on the relay:** Holds only the public verification key.
 - **Same-origin only:** Cross-origin pages cannot open a socket.
 - **No existence leak:** Rejected requests return the same error whether the entity exists or not.
-- **Tenant from the row:** Tenant and organization context come from the entity row, never the token.
+- **Claims from the row:** Token claims come from the entity row, never the request.
 
 **Presence** (peer cursors, names, and upload indicators) is purely cosmetic and client-supplied. Colors are validated as hex and cleared on disconnect, while actual edits always attribute to the authenticated Yjs token.
 

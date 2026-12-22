@@ -358,10 +358,10 @@ describe('yjs connection: sync frames before the seed id', () => {
 });
 
 describe('yjs connection: transient closes', () => {
-  it('must not stop syncing via a server restart, a dropped connection or an authorization outage', async () => {
+  it('must not stop syncing via a server restart, a dropped connection or a session the relay ended', async () => {
     const { provider, state } = await mountConnection();
 
-    for (const code of [1001, 1006, 4503]) await close(provider, code);
+    for (const code of [1001, 1006, 1013]) await close(provider, code);
 
     // y-websocket backs off and resyncs with the same token.
     expect(provider.disconnect).not.toHaveBeenCalled();
@@ -580,7 +580,6 @@ describe('yjs connection: ending for good', () => {
 
   /** Each final answer, with the reason the edits park under. */
   const finalAnswers: [string, (mounted: Mounted) => void, 'deleted' | 'denied' | 'refused'][] = [
-    ['the relay denies access (4003)', closeWith(4003), 'denied'],
     ['the relay refuses the document (4400)', closeWith(4400), 'refused'],
     ['the relay refuses a frame too big (1009)', closeWith(1009), 'refused'],
     ['the relay reports the entity deleted (4410)', closeWith(4410), 'deleted'],

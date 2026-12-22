@@ -4,10 +4,10 @@ import { createHmac } from 'node:crypto';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { CookieOptions } from 'hono/utils/cookie';
-import { appConfig, type TokenKind } from 'shared';
+import { appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
 import { env } from '#/env';
-import { isTokenKind, type LinkTokenKind, type TokenPolicy, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
+import { isTokenKind, type LinkTokenKind, type TokenKind, type TokenPolicy, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { safeEqual } from '#/utils/safe-equal';
 import type { TimeSpan } from '#/utils/time-span';
 

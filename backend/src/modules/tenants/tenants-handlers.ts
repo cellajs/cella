@@ -4,7 +4,6 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { createDemoOp } from '#/modules/tenants/operations/create-demo';
 import { getTenantsOp } from '#/modules/tenants/operations/get-tenants';
-import { selfCreateTenantOp } from '#/modules/tenants/operations/self-create-tenant';
 import { updateTenantOp } from '#/modules/tenants/operations/update-tenant';
 import { demoRoutes, tenantRoutes } from '#/modules/tenants/tenants-routes';
 import { readListPage } from '#/utils/list-page';
@@ -15,8 +14,6 @@ app.openapi(tenantRoutes.listTenants, async (ctx) => {
   const query = ctx.req.valid('query');
   return ctx.json(await readListPage(ctx, query, (page) => getTenantsOp(ctx, query, page)), 200);
 });
-
-app.openapi(tenantRoutes.createTenant, async (ctx) => ctx.json(await selfCreateTenantOp(ctx), 201));
 
 app.openapi(tenantRoutes.updateTenant, async (ctx) => {
   return ctx.json(await updateTenantOp(ctx, ctx.req.valid('param').tenantId, ctx.req.valid('json')), 200);

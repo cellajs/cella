@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import { and, eq, like } from 'drizzle-orm';
 import { openLinkToken, redeemLinkToken } from 'sdk';
-import { appConfig, type EntityRole, type TenantKind, type TokenKind } from 'shared';
+import { appConfig, type EntityRole, type TenantKind } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { expect, onTestFinished, vi } from 'vitest';
@@ -16,7 +16,7 @@ import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/aut
 import { devicesTable } from '#/modules/auth/core/devices/devices-db';
 import { authCookieName, type CookieName, sealAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import type { HeldLinkKind } from '#/modules/auth/core/tokens/token-policies';
+import type { HeldLinkKind, TokenKind } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { generateTOTP } from '#/modules/auth/flows/totps/helpers/totp-core';

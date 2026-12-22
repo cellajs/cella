@@ -3,8 +3,8 @@
 import { appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { persist } from 'zustand/middleware';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 /** The slider shows the tiers in this order. */
 export const offlineFilesTiers = ['off', 'previews', 'recent', 'all'] as const;
@@ -56,14 +56,12 @@ export const useOfflineFilesStore = create<OfflineFilesStoreState>()(
     }),
     {
       version: 1,
-      name: 'offline-files',
-      skipHydration: true,
+      ...localUserPersist('offline-files', (): LocalUserStore => useOfflineFilesStore),
       partialize: ({ tier }) => ({ tier }),
       merge: (persisted, current) => {
         const stored = isRecord(persisted) ? persisted.tier : null;
         return { ...current, tier: offlineFilesTiers.find((tier) => tier === stored) ?? null };
       },
-      storage: createJSONStorage(() => idbKvStorage('offline-files')),
     },
   ),
 );

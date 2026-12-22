@@ -389,7 +389,7 @@
         "!backend/src/modules/notification/notification-sources.ts",
         "!backend/src/modules/notification/operations/fan-out.ts",
         "!backend/src/modules/notification/operations/readable-subjects.ts",
-        "!backend/src/modules/tenants/operations/create-demo.ts",
+        "!backend/src/modules/tenants/operations/create-tenant.ts",
         "!backend/src/modules/tenants/operations/remove-due-tenants.ts",
         "!backend/src/modules/yjs/operations/materialize-description.ts"
       ],

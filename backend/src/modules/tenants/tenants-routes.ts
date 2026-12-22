@@ -19,17 +19,6 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     responses: { 200: json('Tenants list', listPageSchema(tenantSchema), mockTenantsPageResponse()) },
   }),
 
-  createTenant: xRoute({
-    method: 'post',
-    path: '/',
-    xGuard: [userGuard],
-    xRateLimiter: [singlePointsLimiter],
-    summary: 'Create tenant',
-    description:
-      'Creates a tenant (workspace) for the authenticated user up to the app limit, reusing any empty tenant left by a prior failed attempt. The tenant takes its name from its organization; anonymous sessions cannot create tenants.',
-    responses: { 201: json('Created tenant', tenantSchema) },
-  }),
-
   updateTenant: xRoute({
     method: 'patch',
     path: '/{tenantId}',
@@ -52,7 +41,7 @@ const demoRoutes = createXRoutes(['tenants', 'cella'], {
     middleware: requireNoBot,
     summary: 'Create demo',
     description:
-      'Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create tenants, add sign-in methods, or grant persistent access.',
+      'Provisions a temporary demo session with a seeded `demo` tenant and organization, returning an existing active demo for the browser or creating a new one if expired. Demo data and accounts are removed after the demo period. Demo sessions cannot send invitations, create organizations, add sign-in methods, or grant persistent access.',
     responses: {
       201: json('Demo created', tenantSchema, mockTenantResponse('tenant:demo')),
       200: json('Existing demo', tenantSchema, mockTenantResponse('tenant:demo')),

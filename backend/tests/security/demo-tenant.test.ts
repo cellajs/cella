@@ -3,9 +3,9 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import {
   acceptInvitationToken,
+  batchCreateOrganizations,
   confirmInvitationAddress,
   createDemo,
-  createTenant,
   createTotp,
   getMe,
   getOrganization,
@@ -92,8 +92,9 @@ describe('Demo tenants', async () => {
     const me = dataOf(await call(getMe, { headers: demo.headers }));
     expect(me.user).toMatchObject({ email: null, isAnonymous: true });
 
-    const tenant = await call(createTenant, { headers: demo.headers });
-    await expectRefusal(tenant, 403, 'anonymous_session_restricted');
+    const organization = { id: `temp-${nanoid(8)}`, name: 'Second', slug: `second-${nanoid(8)}` };
+    const created = await call(batchCreateOrganizations, { body: [organization], headers: demo.headers });
+    await expectRefusal(created, 403, 'anonymous_session_restricted');
 
     const totp = await call(createTotp, { body: { code: '000000' }, headers: demo.headers });
     await expectRefusal(totp, 403, 'anonymous_session_restricted');

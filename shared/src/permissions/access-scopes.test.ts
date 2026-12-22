@@ -14,13 +14,13 @@ describe('deriveAccessScopes', () => {
   });
 
   // A people policy grants only `read`: no scope lets an access token change people.
-  it('derives `user:read` alone for people, and reads no one without it', () => {
+  it('derives `member:read` alone for people, and reads no one without it', () => {
     const withPeople = deriveAccessScopes({ ...matrix, user: {} } as unknown as PolicyMatrix);
-    expect(withPeople.all).toEqual([...accessScopes.all, 'user:read']);
+    expect(withPeople.all).toEqual([...accessScopes.all, 'member:read']);
     expect(withPeople.offered).toEqual(accessScopes.all);
-    expect(withPeople.allows(['user:read'], 'user', 'read')).toBe(true);
+    expect(withPeople.allows(['member:read'], 'user', 'read')).toBe(true);
     expect(withPeople.allows(['organization:write'], 'user', 'read')).toBe(false);
-    expect(withPeople.allows(['user:read'], 'user', 'update')).toBe(false);
+    expect(withPeople.allows(['member:read'], 'user', 'update')).toBe(false);
   });
 
   it('derives nothing from a configuration without a single policy', () => {

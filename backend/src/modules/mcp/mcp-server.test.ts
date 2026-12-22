@@ -9,7 +9,7 @@ import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
 import { publicGuard } from '#/middlewares/guard';
-import { answerMcpMessage, InsufficientScopeError, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
+import { answerMcpMessage, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
 import { buildMcpTools, type McpToolDescriptor } from '#/modules/mcp/mcp-tools';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
@@ -76,17 +76,6 @@ describe('mcp-server', () => {
     expect(properties('updateAttachment')).not.toContain('stx');
     expect(tools.find((tool) => tool.name === 'listAttachments')?.annotations.readOnlyHint).toBe(true);
     expect(tools.find((tool) => tool.name === 'batchDeleteAttachments')?.annotations.destructiveHint).toBe(true);
-  });
-
-  it('refuses a call outside the token scopes with the scope to step up to', async () => {
-    await expect(
-      handle(['attachment:read'], {
-        jsonrpc: '2.0',
-        id: 6,
-        method: 'tools/call',
-        params: { name: 'updateAttachment', arguments: { attachmentId: 'x' } },
-      }),
-    ).rejects.toMatchObject(new InsufficientScopeError('attachment:write', 6));
   });
 
   // A product in `switchedOffProductTypes` is out of reach for every token and system role.

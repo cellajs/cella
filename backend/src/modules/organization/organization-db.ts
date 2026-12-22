@@ -26,7 +26,7 @@ export const organizationsTable = snakeCase.table(
     setupConfig: jsonb().$type<Partial<OrganizationSetupConfig>>().notNull().default({}),
   },
   (table) => [
-    // One organization per tenant: backs the check in `createOrganizationsOp` and serves tenant_id lookups.
+    // One organization per tenant, created with it; serves tenant_id lookups.
     unique('organizations_tenant_id_key').on(table.tenantId),
     index('organizations_created_by_index').on(table.createdBy),
     index('organizations_updated_by_index').on(table.updatedBy),

@@ -53,20 +53,18 @@ export function createExpiredToken(userId: string): string {
   return createSignedToken({ userId, exp: Date.now() - 1000 });
 }
 
-/** A document reference with defaults, in the shape authorization reads from the entity row. */
+/** A document reference with defaults, in the shape a Yjs token's claims hold. */
 export function mockDocRef(overrides?: Partial<YjsDocRef>): YjsDocRef {
   return { entityType: 'attachment', entityId: 'entity-1', tenantId: 'tenant-1', organizationId: 'org-1', ...overrides };
 }
 
-/** A socket's context: authorized in `requested` unless `doc` says otherwise (null for a socket still pending). */
-export function mockSocketContext(overrides: { userId?: string; requested?: YjsDocRef; doc?: YjsDocRef | null } = {}): SocketContext {
-  const requested = overrides.requested ?? mockDocRef();
+/** A socket's context for the document `doc`, as its Yjs token names it. */
+export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocRef } = {}): SocketContext {
   return {
     userId: overrides.userId ?? 'user-1',
-    requested,
+    doc: overrides.doc ?? mockDocRef(),
     expiresAt: Date.now() + 30 * 60 * 1000,
     renewedAt: 0,
-    doc: overrides.doc === undefined ? requested : overrides.doc,
     awaitingReply: false,
     handshaken: false,
   };
@@ -230,6 +228,7 @@ export const storageMock = () => ({
   retireDocument: vi.fn().mockResolvedValue(undefined),
   stampDocumentActive: vi.fn().mockResolvedValue({ exists: true, lastLogId: null }),
   findOrphanedLogs: vi.fn().mockResolvedValue([]),
+  findDocumentRef: vi.fn().mockResolvedValue(null),
 });
 
 /** A logged row; `userId` is null for an outside write. */
@@ -348,6 +347,10 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       return { exists: bases.has(key(doc)), lastLogId: bases.has(key(doc)) ? (log.at(-1)?.id ?? null) : null };
     }),
     findOrphanedLogs: vi.fn(async (): Promise<YjsDocRef[]> => []),
+    findDocumentRef: vi.fn(async ({ entityType, entityId, tenantId }: YjsDocKey) => {
+      await wait('findDocumentRef');
+      return bases.has(key({ entityType, entityId, tenantId })) ? mockDocRef({ entityType, entityId, tenantId }) : null;
+    }),
   };
   return store;
 }

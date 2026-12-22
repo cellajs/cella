@@ -2,7 +2,7 @@
 
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, checkAccess, hierarchy, rowToCheckFrom } from 'shared';
+import { appConfig, type ChannelEntityType, checkAccess, hierarchy, rowToCheckFrom, sessionAccess } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
 import { generateId } from 'shared/utils/entity-id';
@@ -37,7 +37,6 @@ import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { findUserById } from '#/modules/user/user-queries';
-import { accessFrom, membershipActorVars } from '#/permissions/access';
 import { archiveClosesJoin } from '#/permissions/archive';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
@@ -46,7 +45,7 @@ import { log } from '#/utils/logger';
 const dbCtx = { var: { db: baseDb } };
 
 /**
- * Whether `role` sets up a context of `channelType`: creates its channel and starts its member import.
+ * Whether `role` sets up a context of `channelType`: creates its channel.
  * The engine judges the role alone: a grant from a channel above or through a row condition does not count.
  */
 export const setsUpLtiContext = (organizationId: string, channelType: ChannelEntityType, role: MembershipModel['role']) => {
@@ -54,7 +53,7 @@ export const setsUpLtiContext = (organizationId: string, channelType: ChannelEnt
   const ancestors = Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((type) => [appConfig.entityIdColumnKeys[type], null]));
   const row = rowToCheckFrom(channelType, { ...ancestors, organizationId }, { id: channelId });
   // The person may have no account yet: a fresh id stands in, and no row condition reads it.
-  const access = accessFrom({ var: membershipActorVars(generateId(), [{ channelType, channelId, organizationId, role }]) });
+  const access = sessionAccess(generateId(), [{ channelType, channelId, organizationId, role }]);
   return checkAccess(access, 'update', row).allowed;
 };
 
@@ -213,12 +212,10 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const channelType = stored ? stored.entityType : context ? ltiContextChannelType(context) : null;
   // Run these rejections before creating any account: a rejected launch writes nothing.
   let entry: ContextEntry | undefined;
-  let setsUp = false;
   if (context && channelType) {
     const role = ltiRoleIn(channelType, { ltiRoles, connection });
-    setsUp = !!role && setsUpLtiContext(organization.id, channelType, role);
     const existing = stored ?? (channelType === 'organization' ? organization : undefined);
-    if (!existing && !setsUp)
+    if (!existing && !(role && setsUpLtiContext(organization.id, channelType, role)))
       throw new AppError(409, 'lti_context_not_set_up', 'info', { meta: { connectionId: connection.id, contextId: context.id } });
     const plan: ContextPlan = existing ? { channel: existing } : { create: context, channelType };
     if (!role) throw new AppError(403, 'lti_launch_no_roles', 'info', { meta: { connectionId: connection.id } });
@@ -235,7 +232,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
       : enterWithoutContext(txCtx, facts);
   });
   invalidateCache.user(userId);
-  if (contextRow && setsUp) void requestLtiMemberImport(contextRow);
+  if (contextRow) void requestLtiMemberImport(contextRow);
 
   const browserKeyHash = hashToken(keepBrowserKey(ctx));
   const handoff = await issueHandoffToken(dbCtx, {

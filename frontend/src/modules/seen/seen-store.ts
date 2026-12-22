@@ -5,12 +5,12 @@ import { markSeen } from 'sdk';
 import { appConfig, isSeenTracked, type ProductEntityType, type SeenTrackedProductType, seenBatchMax } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools, persist } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 import { isDebugMode } from '~/env';
 import { captureHandledError } from '~/lib/monitoring';
 import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
-import { idbKvStorage } from '~/query/idb-kv-storage';
+import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 export interface SeenMeta {
   tenantId: string;
@@ -138,9 +138,7 @@ export const seenStore = createStore<SeenStoreState>()(
       }),
       {
         version: 1,
-        name: 'seen',
-        skipHydration: true,
-        storage: createJSONStorage(() => idbKvStorage('seen')),
+        ...localUserPersist('seen', (): LocalUserStore => seenStore),
         // Sets serialize as arrays; insertion order (oldest first) survives the round-trip.
         partialize: (state) => ({ flushedIds: [...state.flushedIds] }),
         merge: (persisted, current) => ({

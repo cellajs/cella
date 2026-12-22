@@ -12,6 +12,7 @@ export {
   checkRoleAssignment,
   readGrants,
   scopeAllows,
+  sessionAccess,
 } from './check-access.ts';
 export { buildPolicyIndex, type ChannelReadGrants, type Grant, type PolicyIndex, readsWholeChannel } from './engine/check.ts';
 export { resolveHierarchy } from './engine/resolve-hierarchy.ts';

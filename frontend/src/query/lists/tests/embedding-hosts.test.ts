@@ -76,18 +76,17 @@ describe('patchEmbeddingHostsOf', () => {
     expect(after?.pages[0].results[0]).toEqual({ id: 't1', labels: [label('l1', 'new', '2026-02-01'), label('l2', 'local edit', '2026-01-01')] });
   });
 
-  it('strips a removed id from id arrays, embedded copies and single object columns', () => {
+  it('strips a removed id from id arrays and embedded copies', () => {
     queryClient.setQueryData(flatKey, {
       results: [
         { id: 't1', labels: ['l1', 'l2'] },
         { id: 't2', labels: [label('l1', 'gone', '2026-01-01')] },
-        { id: 't3', labels: label('l1', 'gone', '2026-01-01') },
-        { id: 't4', labels: ['l2'] },
+        { id: 't3', labels: ['l2'] },
       ],
-      totalSize: 4,
+      totalSize: 3,
     });
     queryClient.setQueryData(taskKeys.detail.byId('t1'), { id: 't1', labels: ['l1'] });
-    const untouched = queryClient.getQueryData<{ results: RowBase[] }>(flatKey)?.results[3];
+    const untouched = queryClient.getQueryData<{ results: RowBase[] }>(flatKey)?.results[2];
 
     patchEmbeddingHostsOf(labelType, ['l1'], 'remove');
 
@@ -96,12 +95,11 @@ describe('patchEmbeddingHostsOf', () => {
       results: [
         { id: 't1', labels: ['l2'] },
         { id: 't2', labels: [] },
-        { id: 't3', labels: null },
-        { id: 't4', labels: ['l2'] },
+        { id: 't3', labels: ['l2'] },
       ],
-      totalSize: 4,
+      totalSize: 3,
     });
-    expect(after?.results[3]).toBe(untouched);
+    expect(after?.results[2]).toBe(untouched);
     expect(queryClient.getQueryData(taskKeys.detail.byId('t1'))).toEqual({ id: 't1', labels: [] });
   });
 

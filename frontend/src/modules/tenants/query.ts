@@ -6,7 +6,6 @@ import {
   type CreateConnectionData,
   createConnection,
   createDemo,
-  createTenant,
   type DeleteConnectionData,
   deleteConnection,
   type JoinOrganizationData,
@@ -32,7 +31,6 @@ import type { MutationData } from '~/query/types';
 /** Tenants are resources, not entities: their query keys are written by hand. */
 const tenantQueryKeys = {
   list: { base: ['tenant', 'list'] as const, filtered: (filters: TenantsRouteSearchParams) => ['tenant', 'list', filters] as const },
-  selfCreate: ['tenant', 'self-create'] as const,
   createDemo: ['tenant', 'create-demo'] as const,
   update: ['tenant', 'update'] as const,
 };
@@ -67,19 +65,6 @@ export const useCreateDemoMutation = () =>
       if (tenant.organization) window.location.assign(`/${tenant.id}/${tenant.organization.slug}/organization`);
     },
   });
-
-/** Every new organization mints its own tenant. */
-export const useSelfCreateTenantMutation = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation<Tenant, ApiError>({
-    mutationKey: tenantQueryKeys.selfCreate,
-    mutationFn: () => createTenant(),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: tenantQueryKeys.list.base });
-    },
-  });
-};
 
 export const useTenantUpdateMutation = () => {
   const queryClient = useQueryClient();

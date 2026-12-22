@@ -17,7 +17,7 @@ LTI lets a **platform** open an **LTI tool** inside an iframe, signed in as the 
 | Services needed | [OAuth service](./OAUTH.md) (signs launches, serves platform endpoints) | API + [jobs service](./JOBS.md) |
 | Outbound fetches | Tool JWKS only (stores tool URLs on registration) | Platform setup, JWKS and NRPS |
 
-Outside development, both roles require public HTTPS URLs. Managing connections or installations requires `update` on the organization and a recent second factor (MFA).
+Outside development, both roles require public HTTPS URLs. Managing connections or installations requires `update` on the organization and, except to delete, recent MFA.
 
 ## Registration and approval
 
@@ -36,7 +36,7 @@ Organization admins generate a short-lived, single-use registration link for the
 An admin pastes the external tool's Dynamic Registration URL, completes its flow, and approves the installation (requiring MFA to approve, enable, reject, or delete). An installed LTI tool is a tenant-scoped service account without API keys. Approval grants nothing until scopes are explicitly enabled:
 
 - **Personal fields:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and tenant ID are always sent.
-- **API access:** Currently NRPS (`user:read` scope) to list context members.
+- **API access:** Currently NRPS (`member:read` scope) to list context members.
 - **Channel types:** Which context-enabled channel types may add a tab for this tool.
 
 Disabling a tool or withdrawing a scope or channel type blocks launches immediately and revokes API access on the next request.
@@ -52,7 +52,7 @@ Every tab has an **audience** controlling who sees and opens it (checked on list
 - **Members:** Only members of the channel (matches whom NRPS exposes).
 - **Channel editors:** Anyone with `update` permission on the channel, member or not.
 
-Audience limits who opens the tab, not whom NRPS reads: with `user:read` granted, the tool still reads all channel members.
+Audience limits who opens the tab, not whom NRPS reads: with `member:read` granted, the tool still reads all channel members.
 
 ### Launch flow
 
@@ -66,10 +66,10 @@ Every tab click starts a new launch and re-checks standing. Login and launch pag
 
 ## Serving members
 
-As a platform, Cella serves context memberships via [NRPS 2.0](https://www.imsglobal.org/spec/lti-nrps/v2p0) when the tool has `user:read` and the launch includes a context:
+As a platform, Cella serves context memberships via [NRPS 2.0](https://www.imsglobal.org/spec/lti-nrps/v2p0) when the tool has `member:read` and the launch includes a context:
 
 1. Launches include the NRPS claim (context membership URL + version `2.0`).
-2. The tool exchanges a `private_key_jwt` assertion at `/oauth` for a tenant API token carrying `user:read` ([OAuth](./OAUTH.md#installed-lti-tools)).
+2. The tool exchanges a `private_key_jwt` assertion at `/oauth` for a tenant API token carrying `member:read` ([OAuth](./OAUTH.md#installed-lti-tools)).
 3. The token queries the membership URL, returning active members with their user ID, context roles, and released personal fields (paginated via `limit` ≥ 25 and `Link` headers; `role` filter supported; resource-link `rlid` requests rejected).
 
 Tool access is computed dynamically per request from currently enabled tabs: an enabled tab grants the least-privileged role on that context channel only (nothing above or below). Switching off/removing the tab, disabling the tool, withdrawing the channel type, or archiving/deleting the channel revokes that access immediately.
@@ -80,7 +80,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 
 [lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts) maps platform context types to channel types or `none` (default: course, group, or untyped → organization; others like account navigation → `none`).
 
-- **Channel creation & role sync:** The first launch by an editor role creates the channel and triggers NRPS import. Subsequent launches sync the user's channel role up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
+- **Channel creation & role sync:** The first launch by an editor role creates the channel. Subsequent launches sync the user's channel role up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
 - **Organization membership & seats:** Provisioned users also join the organization at its lowest role (existing org roles are kept) and consume a tenant seat. Nested-context users see only their context channel ([What members see](./PERMISSIONS.md#what-members-see)).
 - **Context-less launches:** Never provision new users. Already-known users from that platform land on the organization's `/embed` page without changing roles or seats.
 - **Identity & email:** Users are keyed per `(tenant, platform issuer, sub)`. Email is stored only while `ltiAsksEmail` is enabled (dropped otherwise and cleared on next launch) and never auto-links existing accounts.
@@ -95,7 +95,7 @@ Role resolution follows the tab's audience: **members** tabs evaluate only the c
 
 ## Reading members
 
-As an LTI tool, Cella imports context members via NRPS before they ever launch. Imports run asynchronously on the [jobs service](./JOBS.md) (throttled per context, triggered when an editor launches after a launch containing an NRPS claim), capped by page/person limits and tenant seats. Inactive platform members are skipped, and writes run under an unmanaged connection service account.
+As an LTI tool, Cella imports context members via NRPS before they ever launch. Imports run asynchronously on the [jobs service](./JOBS.md) (throttled per context, triggered by each launch after one containing an NRPS claim), capped by page/person limits and tenant seats. Inactive platform members are skipped, and writes run under an unmanaged connection service account.
 
 - **Security bounds:** Membership URLs must come from a verified launch; pagination stays on the same origin and path; tokens sign with the connection's key for one import only; all requests use the public-HTTPS guarded fetch.
 - **Membership removal:** Because the platform owns context membership, later imports remove previously imported channel memberships (and LTI-only, non-admin org seats) when a user is omitted or marked Inactive, keeping their account. Unlaunched accounts with no memberships and deleted connections expire per [Data retention](./DATA_RETENTION.md).

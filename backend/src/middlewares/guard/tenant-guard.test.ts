@@ -3,14 +3,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { setAdmittedUserActor } from './admitted-bindings';
 import { setServiceActor } from './machine-guard';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
 import { tenantGuard } from './tenant-guard';
 import { thrownBy } from './tests/thrown-by';
 
-vi.mock('#/modules/organization/organization-queries', () => ({ findOrganizationByTenant: vi.fn() }));
 vi.mock('#/modules/connections/connections-queries', () => ({ findUserSsoConnection: vi.fn() }));
 vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInTenant: vi.fn() }));
 
@@ -74,7 +72,6 @@ describe('tenantGuard', () => {
   beforeEach(() => {
     clearTenantCache();
     setTenantCache(testTenantId, tenantRow());
-    vi.mocked(findOrganizationByTenant).mockReset().mockResolvedValue(undefined);
     vi.mocked(findUserSsoConnection).mockReset().mockResolvedValue(undefined);
     vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
@@ -138,20 +135,17 @@ describe('tenantGuard', () => {
     expect(ctx.set).toHaveBeenCalledWith('tenantId', testTenantId);
   });
 
-  it('refuses a user with no foothold in the tenant', async () => {
+  it('refuses a user with no membership in the tenant', async () => {
     const error = await runExpectingError(await mockCtx({ actor: user([membership(otherTenantId)]), tenantId: testTenantId }));
     expect(error.status).toBe(403);
   });
 
-  it('refuses a system admin without a membership, and admits the tenant creator without one while the tenant has no organization', async () => {
+  it("refuses a system admin and the tenant's creator without a membership", async () => {
     const systemAdmin = await runExpectingError(await mockCtx({ actor: user([]), isSystemAdmin: true, tenantId: testTenantId }));
     expect(systemAdmin.status).toBe(403);
     expect(systemAdmin.meta).toEqual({ resource: 'tenant' });
-    const creator: Actor = { kind: 'user', id: 'founder', bindings: [], scopes: null };
-    expect(await run(await mockCtx({ actor: creator, tenantId: testTenantId }))).toHaveBeenCalled();
 
-    // The guard reads only whether the tenant holds an organization.
-    vi.mocked(findOrganizationByTenant, { partial: true }).mockResolvedValue({ id: 'organization1' });
+    const creator: Actor = { kind: 'user', id: 'founder', bindings: [], scopes: null };
     const error = await runExpectingError(await mockCtx({ actor: creator, tenantId: testTenantId }));
     expect(error.status).toBe(403);
     expect(error.meta).toEqual({ resource: 'tenant' });

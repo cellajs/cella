@@ -3,6 +3,7 @@
 import { appConfig } from 'shared';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { memoryBoot, memoryStorage } from '~/lib/memory-boot';
 import { addRecentSearch, withoutRecentEntry } from '~/utils/recent-searches';
 
 interface DocsSearchStoreState {
@@ -25,7 +26,7 @@ export const useDocsSearchStore = create<DocsSearchStoreState>()(
         if (recentSearches !== get().recentSearches) set({ recentSearches });
       },
     }),
-    { name: `${appConfig.slug}-docs-search`, storage: createJSONStorage(() => localStorage) },
+    { name: `${appConfig.slug}-docs-search`, storage: createJSONStorage(() => (memoryBoot ? memoryStorage(localStorage) : localStorage)) },
   ),
 );
 

@@ -1,11 +1,11 @@
 <!-- review:unreviewed -->
 # Enforcement
 
-Where [permission engine](../PERMISSIONS.md) decisions are enforced: route guards, single-row helpers, SQL list filters, SSE dispatch, Yjs relay, and HTTP error responses.
+Where [permission engine](../PERMISSIONS.md) decisions are enforced: route guards, single-row helpers, SQL list filters, SSE dispatch, Yjs tokens, and HTTP error responses.
 
 ### TL;DR
 
-Guards authenticate the actor and verify tenant and organization access without consulting the policy matrix. Handlers call the permission engine for single rows, or compile read grants into SQL for lists. SSE dispatch and the Yjs relay run the same engine, and every rejected request returns a consistent error response that hides unreadable IDs.
+Guards authenticate the actor and verify tenant and organization access without consulting the policy matrix. Handlers call the permission engine for single rows, or compile read grants into SQL for lists. SSE dispatch runs the same engine, the Yjs relay trusts API-signed tokens, and every rejected request returns a consistent error response that hides unreadable IDs.
 
 ## Enforcement points
 
@@ -20,7 +20,7 @@ Guards authenticate the actor and verify tenant and organization access without 
 | SSE dispatch | `checkAccessPerActor` | Read per change or signal over org subscribers | No frame sent (avoids leaking fetchable IDs) |
 | Catchup lanes | `laneStatus` | Checks whether caller can track an org frontier for a product type | `opaque` or `forbidden` |
 
-The Yjs relay runs the same engine in-process on WebSocket upgrade, loading the row and memberships in one tenant transaction to check `update` (revoked access closes the socket within 90 s on token renewal; see [Revocation](../authentication/SESSIONS.md#revocation)).
+The Yjs token route checks `update` on the row, and the relay trusts the signed claims (revoked access closes the socket within 90 s on token renewal; see [Revocation](../authentication/SESSIONS.md#revocation)).
 
 Channel totals and latest-activity timestamps for a product type are exposed only to callers who satisfy `readsWholeChannel` (an unconditional grant at or above the channel). Per-member counts reflect only rows the caller can list (counting a member's channels also requires reading all users under that channel). Any custom aggregate query must filter with `listedProductsWhere` or enforce the whole-channel rule.
 

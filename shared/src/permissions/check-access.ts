@@ -20,6 +20,13 @@ import type { Access, Binding, PermissionRules, RowToCheck } from './engine/type
 /** The app's rules: every check below passes them to the engine, and a test passes rules of its own. */
 export const appRules: PermissionRules = { hierarchy, policyMatrix, visitorViews, accessScopes };
 
+/** A person's access outside a request, read as a session: their `bindings` alone decide, no access scopes narrow them. */
+export const sessionAccess = <T extends Binding>(actorId: string, bindings: T[]): Extract<Access<T>, { actorId: string }> => ({
+  actorId,
+  bindings,
+  scopes: null,
+});
+
 /** Narrowing check for API key or access token `scopes`; null (a session) passes. */
 export const scopeAllows = (access: Access, entityType: EntityType, action: EntityActionType): boolean =>
   scopesAllow(appRules, access, entityType, action);

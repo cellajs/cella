@@ -2,37 +2,29 @@
 
 import { randomInt } from 'node:crypto';
 import { crc32 } from 'node:zlib';
-import { appConfig } from 'shared';
+import { appConfig, sessionAccess } from 'shared';
 import type { RequestContext } from '#/core/context';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { ApiKeyModel, InsertApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { mayManageServiceAccount } from '#/modules/service-accounts/helpers/organization-role';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
-import { accessFrom, membershipActorVars } from '#/permissions/access';
 import { hashToken } from '#/utils/hash-token';
 import { isExpiredDate } from '#/utils/is-expired-date';
-
-/** `secret` keys authenticate a service account; `publishable` keys (later) identify a tenant and authorize nothing. */
-const apiKeyKinds = ['secret', 'publishable'] as const;
-export type ApiKeyKind = (typeof apiKeyKinds)[number];
 
 const base62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const secretLength = 32;
 const checksumLength = 6;
 
-const wireTags = { secret: 'sk', publishable: 'pk' } as const satisfies Record<ApiKeyKind, string>;
-type WireTag = (typeof wireTags)[ApiKeyKind];
-const kindOfTag = Object.fromEntries(Object.entries(wireTags).map(([kind, tag]) => [tag, kind])) as Record<WireTag, ApiKeyKind>;
+/** `sk` marks a secret key: it authenticates a service account. */
+const keyStart = `${appConfig.slug}_sk_`;
 
 type KeyMode = 'live' | 'test';
 
-const isWireTag = (value: string): value is WireTag => Object.hasOwn(kindOfTag, value);
 const isKeyMode = (value: string): value is KeyMode => value === 'live' || value === 'test';
 
 /** What a well-formed key of this app says about itself. */
 export interface ParsedApiKey extends Pick<InsertApiKeyModel, 'prefix' | 'last4' | 'hash'> {
-  kind: ApiKeyKind;
   mode: KeyMode;
 }
 
@@ -56,12 +48,12 @@ const randomBase62 = (length: number): string => {
 /** The CRC-32 of a key's body in six base62 characters, the key's last six. */
 export const checksumOf = (body: string): string => toBase62(crc32(body), checksumLength);
 
-const keyPattern = new RegExp(`^${appConfig.slug}_(sk|pk)_(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
+const keyPattern = new RegExp(`^${keyStart}(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
 /** Mints `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
-export function mintApiKey(kind: ApiKeyKind): { key: string; parsed: ParsedApiKey } {
+export function mintApiKey(): { key: string; parsed: ParsedApiKey } {
   const mode: KeyMode = appConfig.mode === 'production' ? 'live' : 'test';
-  const body = `${appConfig.slug}_${wireTags[kind]}_${mode}_${randomBase62(secretLength)}`;
+  const body = `${keyStart}${mode}_${randomBase62(secretLength)}`;
   const key = `${body}${checksumOf(body)}`;
   const parsed = parseApiKey(key);
   if (!parsed) throw new Error('Generated key failed its own parse');
@@ -72,14 +64,13 @@ export function mintApiKey(kind: ApiKeyKind): { key: string; parsed: ParsedApiKe
 export function parseApiKey(key: string): ParsedApiKey | null {
   const match = keyPattern.exec(key);
   if (!match) return null;
-  const [, tag, mode, secret, checksum] = match;
-  if (!isWireTag(tag) || !isKeyMode(mode)) return null;
-  const body = `${appConfig.slug}_${tag}_${mode}_${secret}`;
+  const [, mode, secret, checksum] = match;
+  if (!isKeyMode(mode)) return null;
+  const body = `${keyStart}${mode}_${secret}`;
   if (checksumOf(body) !== checksum) return null;
   return {
-    kind: kindOfTag[tag],
     mode,
-    prefix: `${appConfig.slug}_${tag}_${mode}_${secret.slice(0, 4)}`,
+    prefix: `${keyStart}${mode}_${secret.slice(0, 4)}`,
     last4: secret.slice(-4),
     hash: hashToken(key),
   };
@@ -116,7 +107,7 @@ export function apiKeyRefusal({ apiKey, account, organizations, creatorMembershi
   if (apiKey.revokedAt || (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt))) return 'invalid_api_key';
   if (account.status !== 'active') return 'service_account_disabled';
   if (!apiKey.createdBy) return 'invalid_api_key';
-  const creator = accessFrom({ var: membershipActorVars(apiKey.createdBy, creatorMemberships) });
+  const creator = sessionAccess(apiKey.createdBy, creatorMemberships);
   const issuable = account.bindings.every(({ organizationId, role }) => {
     const organization = organizations.find(({ id }) => id === organizationId);
     return organization !== undefined && mayManageServiceAccount(creator, organization, role);

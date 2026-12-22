@@ -33,9 +33,6 @@ import { deleteInBatches } from '~/query/writes/delete-in-batches';
 const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
   [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
 
-/** @public */
-export const getApiIncludedMembership = (entity: { included?: { membership?: MembershipBase } | null }) => entity.included?.membership;
-
 /** An uncached list starts empty, or stays uncached with `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
   queryClient.setQueryData<ListPage<MembershipBase>>(meKeys.memberships, (oldData) => {

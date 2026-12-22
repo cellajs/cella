@@ -3,28 +3,14 @@
 import { onlineManager } from '@tanstack/react-query';
 import { isEmbedded } from '~/lib/embedded-context';
 import { settleOrReport } from '~/lib/monitoring';
-import { offlineFilesStore } from '~/modules/attachment/offline/offline-files-store';
 import { endSession, sweepForgottenUserDbs } from '~/modules/auth/end-session';
-import { alertStore } from '~/modules/common/alerter/alert-store';
-import { boardStore } from '~/modules/common/board/board-store';
-import { unsavedStore } from '~/modules/common/form/unsaved-store';
-import { navigationStore } from '~/modules/navigation/navigation-store';
-import { seenStore } from '~/modules/seen/seen-store';
 import { storedUserIds, userStorageKey, userStore } from '~/modules/user/user-store';
 import { bindFrameUser } from '~/query/frame-storage';
+import { localUserStores } from '~/query/idb-kv-storage';
 import { bindLocalUserDb, closeLocalUserDb, getLocalUserDb, notifyLocalUserChange } from '~/query/local-user-db';
-import { extraLocalUserStores } from '~/query/local-user-stores.app';
 import { resetPersister, restoreFrameQueue, restorePersistedCache } from '~/query/persister';
 import { queryClient } from '~/query/query-client';
 import { longWaitMs } from '~/utils/waits';
-
-export interface LocalUserStore {
-  persist: { rehydrate: () => void | Promise<void> };
-  getState: () => { reset: () => void };
-}
-
-/** Stores persisted in the per-user database's `kv` table; signed out, they live in memory alone. */
-export const localUserStores = [seenStore, navigationStore, unsavedStore, alertStore, boardStore, offlineFilesStore, ...extraLocalUserStores];
 
 let boundUserId: string | null = null;
 let readyPromise: Promise<void> = Promise.resolve();
@@ -51,11 +37,11 @@ async function restoreQueryCache(): Promise<void> {
   resumeQueue();
 }
 
-/** Every store but the unsaved values lives in memory here, and so do the queries. */
+/** Only the stores with `keepInFrame` are stored here: the other stores and the queries live in memory. */
 function bindFrame(userId: string): void {
   boundUserId = userId;
   bindFrameUser(userId);
-  void unsavedStore.persist.rehydrate();
+  for (const { store, keepInFrame } of localUserStores) if (keepInFrame) void store().persist.rehydrate();
   restoreFrameQueue(queryClient);
   resumeQueue();
 }
@@ -70,7 +56,7 @@ function bindLocalUser(userId: string): void {
   const db = bindLocalUserDb(userId);
   keepDatabaseOffline();
   resetPersister();
-  const rehydrations = localUserStores.map((store) => store.persist.rehydrate());
+  const rehydrations = localUserStores.map(({ store }) => store().persist.rehydrate());
   readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((answered) => {
     if (answered || getLocalUserDb() !== db) return;
     // The browser tab runs without a database until its next load. Closed and reset, a late read fills nothing:
@@ -87,7 +73,7 @@ function unbind(): void {
   bindFrameUser(null);
   resetPersister();
   // Nobody is bound by now: these resets persist nothing.
-  for (const store of localUserStores) store.getState().reset();
+  for (const { store } of localUserStores) store().getState().reset();
   readyPromise = Promise.resolve();
 }
 

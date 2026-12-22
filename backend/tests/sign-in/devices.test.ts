@@ -123,12 +123,12 @@ describe('new sign-in email', () => {
     expect(await devicesOf(user.id)).toHaveLength(1);
   });
 
-  it.each(['magic', 'email'] as const)('records but does not email a %s sign-in, which went through the inbox', async (authMethod) => {
+  it('records but does not email a magic sign-in, which went through the inbox', async () => {
     const user = await createTestUser(signUpUser.email);
     await seedEarlierSignIn(user.id);
     const context = browser();
 
-    await signIn(user, context, authMethod);
+    await signIn(user, context, 'magic');
     // The inbox sign-in records the browser: a later passkey sign-in from the same browser is not new.
     const later = await signIn(user, context, 'passkey');
 

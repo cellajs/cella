@@ -16,6 +16,7 @@ import {
   type RowToCheck,
   rowToCheck,
   rowToCheckFrom,
+  sessionAccess,
 } from 'shared';
 import { asRecord } from 'shared/utils/as-record';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
@@ -69,7 +70,7 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
 
 /** The signed-in user's access over their memberships; no user is a visitor. */
 export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
-  user ? { actorId: user.id, scopes: null, bindings: memberships } : { visitor: true };
+  user ? sessionAccess(user.id, memberships) : { visitor: true };
 
 /** The check {@link useCan} answers. */
 export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
