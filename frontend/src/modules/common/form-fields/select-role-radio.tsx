@@ -6,10 +6,10 @@ import type { EntityRole } from 'shared';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
 import { cn } from '~/utils/cn';
 
-interface SelectRoleRadioProps {
-  options: readonly EntityRole[];
-  value?: EntityRole;
-  onChange: (value: EntityRole) => void;
+interface SelectRoleRadioProps<TRole extends EntityRole> {
+  options: readonly TRole[];
+  value?: TRole;
+  onChange: (value: TRole) => void;
   className?: string;
 }
 
@@ -25,10 +25,10 @@ function RoleSegment({ role }: { role: EntityRole }) {
   );
 }
 
-export function SelectRoleRadio({ options, value, onChange, className }: SelectRoleRadioProps) {
+export function SelectRoleRadio<TRole extends EntityRole>({ options, value, onChange, className }: SelectRoleRadioProps<TRole>) {
   return (
     <div className={cn('inline-flex items-center gap-3', className)}>
-      <SegmentedControl<EntityRole | null>
+      <SegmentedControl<TRole | null>
         size="sm"
         // `undefined` would leave the group uncontrolled.
         value={value ?? null}
