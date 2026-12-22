@@ -180,7 +180,7 @@ export const ltiContextRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI contexts',
     description:
-      "Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
+      "Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
     request: { params: tenantOrgParamSchema, query: listLtiContextsQuerySchema },
     responses: { 200: json('LTI contexts', listPageSchema(ltiContextSchema), { results: [mockLtiContextResponse()], totalSize: 1 }) },
   }),

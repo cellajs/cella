@@ -4497,6 +4497,10 @@ export type ListLtiContextsData = {
      */
     connectionId?: string;
     /**
+     * Filter contexts to the ones mapped to a single channel.
+     */
+    channelId?: string;
+    /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';

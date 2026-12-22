@@ -2075,7 +2075,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI contexts
  *
- * Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
+ * Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
  *
@@ -2086,6 +2086,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
  * @param {string=} options.query.connectionId - `string` (optional)
+ * @param {string=} options.query.channelId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */

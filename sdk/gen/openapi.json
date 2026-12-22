@@ -10794,7 +10794,7 @@
         "operationId": "listLtiContexts",
         "tags": ["connections", "cella"],
         "summary": "Get LTI contexts",
-        "description": "Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
+        "description": "Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.",
         "x-enabled-by": {
           "authMethod": "lti"
         },
@@ -10863,6 +10863,17 @@
             "required": false,
             "description": "Filter contexts to a single LTI connection.",
             "name": "connectionId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Filter contexts to the ones mapped to a single channel."
+            },
+            "required": false,
+            "description": "Filter contexts to the ones mapped to a single channel.",
+            "name": "channelId",
             "in": "query"
           },
           {

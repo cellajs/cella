@@ -44,7 +44,11 @@ const importIssues = {
   inactive: 'c:lti_import.inactive',
 } as const satisfies Record<NonNullable<LtiContext['importIssue']>, TKey>;
 
-function ImportState({ context }: { context: LtiContext }) {
+/**
+ * How a context's last member import ran, for a channel's page that lists its contexts (`listLtiContexts` by `channelId`).
+ * @public
+ */
+export function ImportState({ context }: { context: LtiContext }) {
   const { t } = useTranslation();
   const { membershipsUrl, importRanAt, importFoundCount, importIssue } = context;
 

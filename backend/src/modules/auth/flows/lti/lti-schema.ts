@@ -122,6 +122,7 @@ export const ltiKeySetSchema = z.object({
 /** The LTI contexts of an organization, the most recently recorded first by default. */
 export const listLtiContextsQuerySchema = pageQuerySchema.extend({
   connectionId: validUuidSchema.optional().describe('Filter contexts to a single LTI connection.'),
+  channelId: validUuidSchema.optional().describe('Filter contexts to the ones mapped to a single channel.'),
   orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc'),
 });
 
