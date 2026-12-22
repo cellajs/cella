@@ -34,6 +34,8 @@ interface BaseEntityGridProps<TEntity extends { id: string }> {
   preview?: { onExpand: () => void };
   /** Sources the server total for the "Show N more" button. */
   queryKey?: QueryKey;
+  /** Shown for an unfiltered empty list in place of "No <resource> yet". */
+  emptyContent?: ReactNode;
 }
 
 // The total hook always needs a key; this key matches no cached list.
@@ -66,7 +68,7 @@ export function BaseEntityGrid<TEntity extends { id: string }>(props: BaseEntity
   }
 
   if (!isFetching && !error && entities.length === 0) {
-    const emptyContent = (
+    const emptyContent = props.emptyContent ?? (
       <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t(props.resource, { count: 0 }) }} />
     );
     return <NoRows isFiltered={props.isFiltered} onResetFilters={onResetFilters} emptyContent={emptyContent} />;

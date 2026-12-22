@@ -1,6 +1,9 @@
 // review:unreviewed
 
+import { Building2Icon } from 'lucide-react';
+import type { UserBase } from 'sdk';
 import { useSearchParams } from '~/hooks/use-search-params';
+import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { tableBarFilters } from '~/modules/common/data-table/table-bar-shell';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { BaseEntityGrid, ChannelTile, ChannelTileMembership, EntityGridBar, gridSortDefaults, gridSortOptions } from '~/modules/entities/entity-grid';
@@ -12,7 +15,8 @@ import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 const sortOptions = [gridSortOptions.name, gridSortOptions.createdAt] as const;
 
 /** A user's organizations on their profile, which keeps its search out of the URL. */
-export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
+export function OrganizationsGrid({ user }: { user: UserBase }) {
+  const memberUserId = user.id;
   const ofAnotherUser = useUserStore((state) => memberUserId !== state.user?.id);
 
   const { search: baseSearch, setSearch } = useSearchParams({
@@ -38,6 +42,7 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
         resource="c:organization"
         setSearch={setSearch}
         sortOptions={sortOptions}
+        hideWhenFew
       />
 
       <SearchScope q={search.q}>
@@ -48,6 +53,17 @@ export function OrganizationsGrid({ memberUserId }: { memberUserId: string }) {
           resource="c:organization"
           renderTile={(entity) => <ChannelTile entity={entity} membership={ofAnotherUser ? null : <ChannelTileMembership />} />}
           queryKey={queryOptions.queryKey}
+          // Only a system admin opens a user it shares no organization with: it sees every account, but organizations as a member
+          emptyContent={
+            ofAnotherUser ? (
+              <ContentPlaceholder
+                icon={Building2Icon}
+                title="c:shares_no_organization"
+                titleOptions={{ name: user.name }}
+                description="c:shares_no_organization.text"
+              />
+            ) : undefined
+          }
         />
       </SearchScope>
     </div>

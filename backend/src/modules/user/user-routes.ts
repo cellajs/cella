@@ -15,7 +15,8 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Get list of users',
-    description: 'Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.',
+    description:
+      'Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.',
     request: { query: userListQuerySchema },
     responses: {
       200: json(
@@ -24,6 +25,8 @@ export const userRoutes = createXRoutes(['users', 'cella'], {
           memberUserSchema.extend({
             // Absent for other callers: the field would list the system admins.
             role: systemRoleBaseSchema.shape.role.nullable().optional(),
+            // Sent to system admins only: anyone else lists only users they share an organization with.
+            sharesOrganization: z.boolean().optional(),
           }),
         ),
         mockUsersPageResponse(),

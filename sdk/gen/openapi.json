@@ -23872,7 +23872,7 @@
         "operationId": "listUsers",
         "tags": ["users", "cella"],
         "summary": "Get list of users",
-        "description": "Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.",
+        "description": "Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -23981,6 +23981,25 @@
             "description": "Include anonymous accounts without a verified email (such as demo accounts); only system admins can set this flag. Other callers see all accounts their roles permit, including anonymous ones.",
             "name": "includeAnonymous",
             "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["true", "false"]
+                },
+                {
+                  "type": "boolean"
+                }
+              ],
+              "default": "false",
+              "description": "List the users you share an organization with first. Changes only a system admin's list: other callers list only such users."
+            },
+            "required": false,
+            "description": "List the users you share an organization with first. Changes only a system admin's list: other callers list only such users.",
+            "name": "sharedFirst",
+            "in": "query"
           }
         ],
         "responses": {
@@ -24038,6 +24057,9 @@
                               "role": {
                                 "type": ["string", "null"],
                                 "enum": ["admin", null]
+                              },
+                              "sharesOrganization": {
+                                "type": "boolean"
                               }
                             },
                             "required": ["lastSeenAt"]

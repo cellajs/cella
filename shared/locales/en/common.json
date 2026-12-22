@@ -1184,6 +1184,8 @@
   "share.who_anyone": "Anyone",
   "share.who_opens": "Who can open the link",
   "share.who_people": "People with access",
+  "shares_no_organization": "You share no organization with {{name}}",
+  "shares_no_organization.text": "Content is only visible to members.",
   "sharing_stopped": "Sharing stopped",
   "short_name": "Short name",
   "show": "Show",
