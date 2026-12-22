@@ -75,4 +75,4 @@ Deleting an organization (or ending a contract as a system admin) marks its tena
 
 ## Verification
 
-Every release runs `runtime-privileges.ts` and `verify-database.ts` after migrations to enforce exact per-table grants and table ownership. Catalog tests inspect RLS and schema constraints, security boundary tests probe cross-tenant and cross-org reads, and `pnpm test:core:runtime` executes core tests directly under `runtime_role`.
+Every release runs `runtime-privileges.ts` and `verify-database.ts` in the migrations' transaction to enforce exact per-table grants and table ownership. A finding rolls the release back. Catalog tests inspect RLS and schema constraints, security boundary tests probe cross-tenant and cross-org reads, and `pnpm test:core:runtime` executes core tests directly under `runtime_role`.
