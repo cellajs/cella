@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { CopyIcon, ServerCrashIcon, TrashIcon } from 'lucide-react';
+import { CopyIcon, TrashIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { appConfig } from 'shared';
 import { z } from 'zod';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { useFormWithUnsaved } from '~/modules/common/form/use-form-with-unsaved';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
@@ -61,7 +61,7 @@ const entryLink = (connection: Connection) => `${appConfig.frontendUrl}/auth/sso
 
 export function ConnectionsCard({ tenant, className }: { tenant: Tenant; className?: string }) {
   const { t } = useTranslation();
-  const { data: connections, isPending } = useQuery(connectionsQueryOptions(tenant.id));
+  const { data: connections, error } = useQuery(connectionsQueryOptions(tenant.id));
   const { mutate: create, isPending: creating } = useConnectionCreateMutation();
   const { mutate: update } = useConnectionUpdateMutation();
   const { mutate: remove } = useConnectionDeleteMutation();
@@ -108,8 +108,8 @@ export function ConnectionsCard({ tenant, className }: { tenant: Tenant; classNa
 
   return (
     <ToolCard title="c:connection_other" description={t('c:connections.text')} formId={formId} className={className}>
-      {/* A failed first read shows the failure: an empty list would offer to create the tenant's first connection. */}
-      {!connections && (isPending ? <Spinner /> : <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />)}
+      {/* A failed first fetch shows the failure: an empty list would offer to create the tenant's first connection. */}
+      {!connections && (error ? <ErrorPlaceholder error={error} /> : <Spinner />)}
       {connections && (
         <div className="flex flex-col gap-6 text-sm">
           {ssoConnections.map((connection) => (

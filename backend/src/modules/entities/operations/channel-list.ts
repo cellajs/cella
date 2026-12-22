@@ -12,7 +12,7 @@ import { type MembershipBase, toMembershipBase } from '#/modules/memberships/hel
 import { findMemberPreviewsByChannels, findOrganizationIdsWhereSeen } from '#/modules/memberships/memberships-queries';
 import { accessFrom } from '#/permissions/access';
 import type { ChannelRow } from '#/permissions/read-grants';
-import { readsPeople } from '#/permissions/readable-people';
+import { peopleReaderOf, readsPeople } from '#/permissions/readable-people';
 import type { UserMinimalBase } from '#/schemas/minimal-base';
 
 interface ChannelListInput {
@@ -27,7 +27,8 @@ interface ChannelListInput {
 /**
  * Resolves the channel list narrowing scope from query inputs: caller's memberships, another user's visible memberships, or all readable rows in one organization.
  * @throws AppError 400 (`organization_scope`) when `scope: 'organization'` lacks `organizationId` or combines with `memberUserId`/`role`.
- * @throws AppError 403 when `role`/`excludeHidden` filters another user's list, or when `memberUserId` is unseen/missing.
+ * @throws AppError 403 when `role`/`excludeHidden` filters another user's list, or when `memberUserId` is unseen/missing
+ * to a caller who does not see every account.
  */
 export const resolveChannelListFilters = async (
   ctx: UserContext,
@@ -48,8 +49,10 @@ export const resolveChannelListFilters = async (
       throw new AppError(403, 'forbidden', 'warn', { entityType: channelType, meta: { reason: 'other_user_membership' } });
     }
     const whereCallerSeesUser = await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) });
-    // Return identical 403 for missing and unseen users to avoid leaking existence.
-    if (whereCallerSeesUser.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
+    // One 403 for a missing and an unseen user hides whether a user exists. A caller who sees every account gets an empty list.
+    if (whereCallerSeesUser.length === 0 && peopleReaderOf(ctx) !== 'everyone') {
+      throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
+    }
     return { readsAs: 'member', memberUserId, organizationIds: whereCallerSeesUser };
   }
 

@@ -63,10 +63,10 @@ async function buildClient(queryClient: QueryClient): Promise<DocsSearchClient> 
   let hasSchemas = schemas !== null;
 
   return {
-    async search(term, scope) {
+    async search(term, filters) {
       hasOperations ||= await addLate(() => queryClient.query(operationsQueryOptions), engine.addOperations);
       hasSchemas ||= await addLate(() => queryClient.query(schemasQueryOptions), engine.addSchemas);
-      return engine.search(term, scope);
+      return engine.search(term, filters);
     },
   };
 }

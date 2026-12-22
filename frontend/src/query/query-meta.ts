@@ -15,6 +15,9 @@ export type QueryMeta = {
   unsavedFormId?: string;
 };
 
+/** For a query whose view shows a failure in place of its content: only a 429 still toasts, for its retry countdown. */
+export const inPlaceErrorMeta = (meta?: QueryMeta): QueryMeta => ({ ...meta, suppressGlobalErrorToast: ({ status }) => status !== 429 });
+
 declare module '@tanstack/react-query' {
   interface Register {
     defaultError: ApiError | NetworkError;

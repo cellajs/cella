@@ -61,7 +61,7 @@ defineFrontendModule({
       slot: 'user.profile',
       render: ({ user }) => (
         <div className="container pt-4">
-          <OrganizationsGrid memberUserId={user.id} />
+          <OrganizationsGrid user={user} />
         </div>
       ),
     },

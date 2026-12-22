@@ -15,7 +15,7 @@ describe('docs search engine', () => {
   it('finds a hyphenated word by any of its parts', async () => {
     const engine = createEngine([page], null);
     for (const term of ['multi', 'tenancy', 'multi-tenancy']) {
-      const rows = await engine.search(term);
+      const { rows } = await engine.search(term, {});
       expect(rows.map((row) => row.pageId)).toContain('architecture');
     }
   });

@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, 1f43c6db) -->
 # Sync engine
 
-This page explains which data syncs across clients and how it stays up to date.
+This page explains how data syncs across clients.
 
 ### TL;DR
 

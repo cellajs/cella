@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { FlameKindlingIcon, ServerCrashIcon, WifiOffIcon } from 'lucide-react';
+import { FlameKindlingIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { useUrlSheet } from '~/modules/common/sheeter/use-url-sheet';
 import { PageSpinner } from '~/modules/common/spinner';
 import { userQueryOptions } from '~/modules/user/query';
@@ -16,12 +16,12 @@ function UserSheet({ id, organizationId }: { id: string; organizationId: string 
   const isOnline = useOnlineManager();
   const isSelf = useUserStore((state) => state.user?.id === id);
 
-  const { data: user, isLoading, isError } = useQuery(userQueryOptions(id));
+  const { data: user, isLoading, error } = useQuery(userQueryOptions(id));
 
   // A failed refetch keeps the profile it had.
   if (user) return <UserProfile user={user} organizationId={isSelf ? undefined : organizationId} />;
   if (isLoading) return <PageSpinner />;
-  if (isError) return <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />;
+  if (error) return <ErrorPlaceholder error={error} />;
 
   return <ContentPlaceholder icon={isOnline ? FlameKindlingIcon : WifiOffIcon} title={isOnline ? 'error:no_user_found' : 'c:offline.text'} />;
 }

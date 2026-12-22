@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, count, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, exists, inArray, lt, ne, notExists, type SQL, sql } from 'drizzle-orm';
 import type { UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
@@ -46,6 +46,8 @@ interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
   q?: string;
   role?: SystemRoleModel['role'];
   reader: PeopleReader;
+  /** A system admin reading as a member: marks whom it shares an organization with, listed first with `first`. */
+  sharing?: { member: Exclude<PeopleReader, 'everyone'>; first: boolean };
   provenOnly?: boolean;
   limit: number;
   offset: number;
@@ -54,7 +56,7 @@ interface FindUsersPageOpts extends OrderBy<typeof userListQuerySchema> {
 /** A page of users as members see them, each with its system role (null without one), and the total. */
 export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => {
   const { db } = ctx.var;
-  const { q, role, reader, provenOnly = false, field, direction, limit, offset } = opts;
+  const { q, role, reader, sharing, provenOnly = false, field, direction, limit, offset } = opts;
 
   const filters: (SQL | undefined)[] = [readableUsersWhere(ctx, reader)];
   if (provenOnly) filters.push(hasProvenEmail(usersTable.id));
@@ -78,14 +80,16 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
     },
     tieBreaker: usersTable.id,
   });
+  // Without `sharing` the reader lists only people it shares an organization with
+  const shares = sql<boolean>`${(sharing && readableUsersWhere(ctx, sharing.member)) ?? sql`true`}`;
 
   const itemsQuery = db
-    .select({ ...memberSelect, role: systemRolesTable.role })
+    .select({ ...memberSelect, role: systemRolesTable.role, sharesOrganization: shares })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
     .leftJoin(systemRolesTable, systemRoleJoin)
     .where(where)
-    .orderBy(...orderBy)
+    .orderBy(...(sharing?.first ? [desc(shares)] : []), ...orderBy)
     .limit(limit)
     .offset(offset);
 

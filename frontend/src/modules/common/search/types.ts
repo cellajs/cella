@@ -125,4 +125,6 @@ export interface SearchChipsFieldProps extends SearchFilters {
 export type SearchSelection =
   | { type: 'text' }
   | { type: 'option'; group: SearchOptionGroup; option: SearchOption }
-  | { type: 'recent'; recent: SearchRecent };
+  | { type: 'recent'; recent: SearchRecent }
+  /** A row of a search dialog's results, such as a found person or page. */
+  | { type: 'result'; onPick: () => void };

@@ -4644,7 +4644,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
 /**
  * Get list of users
  *
- * Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it.
+ * Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.
  *
  * **GET /users** ·· [listUsers](https://www.cellajs.com/docs/operations?operationTag=users#tag/users/GET/users) ·· _users · cella_
  *
@@ -4656,6 +4656,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.includeAnonymous - `enum | boolean` (optional)
+ * @param {enum | boolean=} options.query.sharedFirst - `enum | boolean` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listUsers = <ThrowOnError extends boolean = true>(

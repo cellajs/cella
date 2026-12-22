@@ -7,32 +7,37 @@ import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseTerms } from 'shared/utils/text-match';
 import { scrollToSectionById } from '~/hooks/scroll-spy';
-import { useDebounce } from '~/hooks/use-debounce';
-import { isTouchInteraction } from '~/lib/input-modality';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { MatchTerms } from '~/modules/common/match-highlight/match-terms';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
-import { ComboboxSearchInput } from '~/modules/common/search/combobox-search-input';
-import { SearchDialogBar } from '~/modules/common/search/search-dialog-bar';
-import { type HistoryEntry, SearchHistoryGroup } from '~/modules/common/search/search-history-group';
+import { manyValuesFilter, oneValueFilter } from '~/modules/common/search/filter-group';
+import { SearchChipsDialog } from '~/modules/common/search/search-chips-dialog';
 import { SearchRowIcon } from '~/modules/common/search/search-row-icon';
+import type { SearchRecent, SearchSelection } from '~/modules/common/search/types';
+import { useSearchChips } from '~/modules/common/search/use-search-chips';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
-import { MethodLabel } from '~/modules/docs/operations/method-label';
+import { MethodLabel, methodColor } from '~/modules/docs/operations/method-label';
 import { StruckText } from '~/modules/docs/operations/switched-off-badge';
 import { getDocsSearchClient } from '~/modules/docs/search/client';
 import { docsSearchStore, useDocsSearchStore } from '~/modules/docs/search/docs-search-store';
-import type { DocsSearchResult, DocsSearchScope } from '~/modules/docs/search/types';
+import { type DocsFacet, type DocsSearchFilters, type DocsSearchFound, type DocsSearchResult, docsFacets } from '~/modules/docs/search/types';
 import { docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
 import { docsConfig } from '~/modules/page/content';
-import { Combobox, ComboboxItem, ComboboxList } from '~/modules/ui/combobox';
-import { ScrollArea } from '~/modules/ui/scroll-area';
+import { ComboboxGroup, ComboboxItem } from '~/modules/ui/combobox';
 import { cn } from '~/utils/cn';
-import { resolveSearchInput } from '~/utils/recent-searches';
-
-type SelectedResult = DocsSearchResult | HistoryEntry;
 
 export const docsSearchDialogId = 'docs-search';
+
+const methodOrder = ['get', 'post', 'put', 'patch', 'delete'];
+const methodRank = (method: string) => {
+  const index = methodOrder.indexOf(method);
+  return index === -1 ? methodOrder.length : index;
+};
+
+/** The filters with a value, as a recent search keeps them. */
+const chosenFilters = (filters: DocsSearchFilters): DocsSearchFilters =>
+  Object.fromEntries(Object.entries(filters).filter(([, values]) => values?.length));
 
 /** Searches docs pages and the API reference on the client: works offline. */
 export function DocsSearch() {
@@ -41,37 +46,25 @@ export function DocsSearch() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [searchValue, setSearchValue] = useState('');
-  // A shorter pause than typingPause: the search reads a local index.
-  const debouncedValue = useDebounce(searchValue, 100, { immediateValue: '' });
-  const [scope, setScope] = useState<DocsSearchScope>('all');
+  const [q, setQ] = useState('');
+  const [filters, setFilters] = useState<DocsSearchFilters>({});
   const recentSearches = useDocsSearchStore((state) => state.recentSearches);
 
-  // null for a blank query; previous results stay visible while a new search runs
-  const [results, setResults] = useState<DocsSearchResult[] | null>(null);
+  // Null until the first search; previous results stay visible while a new search runs
+  const [found, setFound] = useState<DocsSearchFound | null>(null);
   const [isSearching, setIsSearching] = useState(false);
 
-  // Warm the engine on open so the first keystroke does not wait on the Orama import and corpus build
+  // Also runs with nothing typed: the filters count the whole index
   useEffect(() => {
-    getDocsSearchClient(queryClient).catch(() => {});
-  }, [queryClient]);
-
-  useEffect(() => {
-    const term = debouncedValue.trim();
-    if (!term) {
-      setResults(null);
-      setIsSearching(false);
-      return;
-    }
     let cancelled = false;
     setIsSearching(true);
     getDocsSearchClient(queryClient)
-      .then((client) => client.search(term, scope))
-      .then((found) => {
-        if (!cancelled) setResults(found);
+      .then((client) => client.search(q, filters))
+      .then((next) => {
+        if (!cancelled) setFound(next);
       })
       .catch(() => {
-        if (!cancelled) setResults([]);
+        if (!cancelled) setFound(null);
       })
       .finally(() => {
         if (!cancelled) setIsSearching(false);
@@ -79,7 +72,7 @@ export function DocsSearch() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedValue, scope, queryClient]);
+  }, [q, filters, queryClient]);
 
   const close = () => {
     overlay?.close();
@@ -87,101 +80,137 @@ export function DocsSearch() {
     sheeter.getState().remove(docsSidebarSheetId);
   };
 
-  const handleSelect = (selection: SelectedResult) => {
-    // History entries re-run their query without navigating.
-    if (selection.type === 'history') {
-      setSearchValue(selection.value);
-      return;
-    }
-    docsSearchStore.getState().saveRecentSearch(searchValue);
-    void navigate({ to: selection.to, params: selection.params, search: selection.search, hash: selection.hash, resetScroll: false });
+  const openResult = (item: DocsSearchResult) => {
+    docsSearchStore.getState().saveRecentSearch({ q, filters: chosenFilters(filters) });
+    void navigate({ to: item.to, params: item.params, search: item.search, hash: item.hash, resetScroll: false });
     // Queued scroll: resolves once the target section is mounted and laid out.
-    if (selection.hash) scrollToSectionById(selection.hash);
+    if (item.hash) scrollToSectionById(item.hash);
     close();
   };
 
-  const scopeChips: { value: DocsSearchScope; label: string }[] = [
-    { value: 'pages', label: docsConfig.sections.find((section) => section.id === 'pages')?.label ?? t('c:documentation') },
-    { value: 'api', label: docsConfig.sections.find((section) => section.id === 'apiReference')?.label ?? t('c:docs.api_reference') },
-  ];
-  const activeChipLabel = scopeChips.find((chip) => chip.value === scope)?.label;
-  const placeholder = activeChipLabel ? t('c:placeholder.search_resource', { resource: activeChipLabel }) : t('c:placeholder.search_docs');
+  const whereLabels = new Map([
+    ['pages', docsConfig.sections.find((section) => section.id === 'pages')?.label ?? t('c:documentation')],
+    ['api', docsConfig.sections.find((section) => section.id === 'apiReference')?.label ?? t('c:docs.api_reference')],
+  ]);
+  const kindLabels = new Map([
+    ['operation', t('c:operation', { count: 2 })],
+    ['schema', t('c:schema', { count: 2 })],
+  ]);
+  const valueLabel = (facet: DocsFacet, value: string) =>
+    (facet === 'where' ? whereLabels.get(value) : facet === 'kind' ? kindLabels.get(value) : facet === 'method' ? value.toUpperCase() : value) ??
+    value;
+
+  const counts = found?.counts;
+  const countedValues = (facet: DocsFacet) => Object.entries(counts?.[facet] ?? {}).map(([value, count]) => ({ value, count }));
+  const setFacet = (facet: DocsFacet) => (values: string[]) => setFilters((prev) => ({ ...prev, [facet]: values }));
+
+  const where = filters.where?.at(0);
+  const whereFilter = oneValueFilter({
+    key: 'where',
+    label: t('c:search_in'),
+    options: countedValues('where').map((option) => ({ ...option, label: valueLabel('where', option.value) })),
+    value: where,
+    // A filter of the other side's results goes: it would keep none
+    onChange: (next) =>
+      setFilters(({ section, kind, method, tag }) => ({
+        where: next ? [next] : [],
+        ...(next !== 'api' && { section }),
+        ...(next !== 'pages' && { kind, method, tag }),
+      })),
+  });
+  const valueFilter = (facet: DocsFacet, label: string, options: { value: string; label: string; count: number; labelClassName?: string }[]) =>
+    manyValuesFilter({ key: facet, label, options, values: filters[facet] ?? [], onChange: setFacet(facet) });
+  const sectionFilter = valueFilter(
+    'section',
+    t('c:section'),
+    countedValues('section')
+      .sort((a, b) => a.value.localeCompare(b.value))
+      .map((option) => ({ ...option, label: option.value })),
+  );
+  const kindFilter = valueFilter(
+    'kind',
+    t('c:kind'),
+    countedValues('kind').map((option) => ({ ...option, label: valueLabel('kind', option.value) })),
+  );
+  const methodFilter = valueFilter(
+    'method',
+    t('c:method'),
+    countedValues('method')
+      .sort((a, b) => methodRank(a.value) - methodRank(b.value))
+      .map((option) => ({ ...option, label: option.value.toUpperCase(), labelClassName: cn('font-mono font-medium', methodColor(option.value)) })),
+  );
+  const tagFilter = valueFilter(
+    'tag',
+    t('c:tag'),
+    countedValues('tag')
+      .sort((a, b) => b.count - a.count)
+      .map((option) => ({ ...option, label: option.value })),
+  );
+
+  // Kind, method and tag narrow the API reference alone, and a section the pages alone; their values go without a border
+  const narrowing = where === 'api' ? [kindFilter.group, methodFilter.group, { ...tagFilter.group, rowLimit: 8 }] : [sectionFilter.group];
+  const groups = [whereFilter.group, ...narrowing.map((group) => ({ ...group, isCompact: true }))].map((group) => ({ ...group, isUnlabeled: true }));
+  const chips = [whereFilter, sectionFilter, kindFilter, methodFilter, tagFilter].flatMap((filter) => filter.chips);
+
+  const search = useSearchChips({
+    value: q,
+    onSearch: setQ,
+    onReset: () => {
+      setQ('');
+      setFilters({});
+    },
+    chips,
+    groups,
+  });
+
+  const recents: SearchRecent[] = recentSearches.map((recent) => ({
+    key: JSON.stringify(recent),
+    text: recent.q,
+    chips: docsFacets.flatMap((facet) => (recent.filters[facet] ?? []).map((value) => ({ label: valueLabel(facet, value) }))),
+    onPick: () => {
+      setQ(recent.q);
+      setFilters(recent.filters);
+    },
+    onRemove: () => docsSearchStore.getState().removeRecentSearch(recent),
+  }));
+
+  const showsResults = !!q || docsFacets.some((facet) => filters[facet]?.length);
+  const rows = showsResults ? (found?.rows ?? []) : [];
 
   return (
-    <Combobox<SelectedResult>
-      inline
-      open
-      openOnInputClick={false}
-      value={null}
-      onValueChange={(selection) => {
-        if (selection) handleSelect(selection);
-      }}
-      inputValue={searchValue}
-      onInputValueChange={(value) => setSearchValue(resolveSearchInput(searchValue, value, recentSearches))}
-      filter={() => true}
-      // On touch the keyboard's Search key would open a highlighted first result the user never chose.
-      autoHighlight={!isTouchInteraction()}
-    >
-      <div className="flex min-h-0 flex-col max-sm:flex-1 sm:rounded-lg sm:shadow-2xl">
-        <SearchDialogBar hasSearch={!!searchValue} onClear={() => setSearchValue('')}>
-          <ComboboxSearchInput
-            data-autofocus
-            value={searchValue}
-            isSearching={isSearching}
-            enterKeyHint="search"
-            // The field's size-5 icon centers on the rows' size-4 icons, and its text lines up with the rows' text
-            className="-ml-0.5 text-lg"
-            wrapClassName="pl-3.5"
-            placeholder={placeholder}
-          />
-        </SearchDialogBar>
-        {/* Height and scrolling live on the ScrollArea viewport, so the list's own max-h and overflow are off */}
-        <ScrollArea
-          className="max-sm:order-1 max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col sm:h-[45vh]"
-          viewportClassName="max-sm:min-h-0 overscroll-none max-sm:pb-[env(safe-area-inset-bottom)]"
-        >
-          {results === null && recentSearches.length === 0 && (
-            <ContentPlaceholder icon={SearchIcon} title="c:docs.search.text" className="sm:h-[41vh]" />
-          )}
-          {results !== null && results.length === 0 && (
-            <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource: t('c:results') }} className="sm:h-[41vh]" />
-          )}
-          <ComboboxList className="h-full max-h-none overflow-visible" hidden={results === null ? !recentSearches.length : !results.length}>
-            {results === null && <SearchHistoryGroup searches={recentSearches} onRemove={docsSearchStore.getState().removeRecentSearch} />}
-            {results !== null && (
-              <MatchTerms terms={parseTerms(debouncedValue)}>
-                <div className="p-1">
-                  {results.map((item) => (
-                    <ComboboxItem key={item.id} value={item} className="py-2">
-                      <DocsSearchRow item={item} />
-                    </ComboboxItem>
-                  ))}
-                </div>
-              </MatchTerms>
-            )}
-          </ComboboxList>
-        </ScrollArea>
-        {/* Outside the tab order, so arrow keys stay on the list; on a phone under the field, clear of the keyboard */}
-        <div className="flex shrink-0 items-center gap-1 border-t px-4 py-2 max-sm:border-t-0 max-sm:border-b">
-          {[{ value: 'all' as const, label: t('c:all') }, ...scopeChips].map((chip) => (
-            <button
-              type="button"
-              key={chip.value}
-              tabIndex={-1}
-              aria-pressed={scope === chip.value}
-              onClick={() => setScope(chip.value)}
-              className="border-input text-muted-foreground hover:bg-hover hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground rounded-md border px-2 py-0.5 text-xs font-medium transition-colors"
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </Combobox>
+    <SearchChipsDialog
+      {...{ search, groups, chips, recents, isSearching }}
+      label={t('c:placeholder.search_docs')}
+      resultCount={showsResults && found ? { count: found.total, resource: 'c:result' } : undefined}
+      results={
+        rows.length > 0 && (
+          <MatchTerms terms={parseTerms(q)}>
+            <ComboboxGroup aria-label={t('c:results')} className="p-1">
+              {rows.map((item) => (
+                <ComboboxItem key={item.id} value={{ type: 'result', onPick: () => openResult(item) } satisfies SearchSelection} className="py-2">
+                  <DocsSearchRow item={item} />
+                </ComboboxItem>
+              ))}
+            </ComboboxGroup>
+          </MatchTerms>
+        )
+      }
+      placeholder={
+        showsResults &&
+        !rows.length &&
+        !isSearching &&
+        !search.isPending && (
+          <ContentPlaceholder icon={SearchIcon} title="c:no_resource_found" titleOptions={{ resource: t('c:results') }} className="sm:h-[36vh]" />
+        )
+      }
+      // The rows' size-5 icon column, which the field's icon centers on
+      className="[--search-icon-size:1.25rem] [--search-icon-start:1rem]"
+    />
   );
 }
 
-const treeLineClass = 'absolute left-2 w-px bg-muted-foreground/30';
+// Centered under the page row's icon column
+const treeLineClass = 'absolute left-2.5 w-px bg-muted-foreground/30';
 
 /** Heading and text rows hang under their page row with a continuous tree line, which parts around a heading's icon. */
 function DocsSearchRow({ item }: { item: DocsSearchResult }) {

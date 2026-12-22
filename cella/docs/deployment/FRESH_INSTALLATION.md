@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Fresh installation
 
-Install a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with `pnpm cella infra`. See [Deployment](../DEPLOYMENT.md) for architecture and CLI commands.
+Install a Cella app's first environment on [Scaleway](https://www.scaleway.com/en/docs/) with `pnpm cella infra`.
 
 ### TL;DR
 

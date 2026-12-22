@@ -126,7 +126,7 @@ export function InlineSearchChips({
     if (!selection) return;
     search.apply(selection);
     if (selection.type === 'text') endSearch();
-    else if (selection.type === 'recent') setIsOpen(false);
+    else if (selection.type !== 'option') setIsOpen(false);
     // The options stay open while a filter can take another value; touch ends the search on any pick
     else if (!canAddFilter(groups, { ...selection, released: pickingChip?.value })) setIsOpen(false);
     else if (isTouchInteraction()) endSearch();

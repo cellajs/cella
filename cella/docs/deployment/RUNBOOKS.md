@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Runbooks
 
-Operational procedures for [Scaleway](https://www.scaleway.com/en/docs/) deployments via `pnpm cella infra`. See [Deployment](../DEPLOYMENT.md) and [Managing deployment](./MANAGING_DEPLOYMENT.md) for lifecycle, configuration, and key details.
+Operational procedures for [Scaleway](https://www.scaleway.com/en/docs/) deployments via `pnpm cella infra`.
 
 ### TL;DR
 

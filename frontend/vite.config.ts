@@ -33,7 +33,7 @@ import { indexHtml } from './vite/index-html.ts';
 import { localesPlugin } from './vite/locales-plugin.ts';
 import { precompress } from './vite/precompress.ts';
 import { reactCompilerOptions } from './vite/react-compiler.ts';
-import { remarkLinkRepoPaths, remarkStripRepoDocH1 } from './vite/remark-link-repo-paths.ts';
+import { remarkLinkRepoPaths, remarkRepoDocIntro } from './vite/remark-link-repo-paths.ts';
 import { sdkStatic } from './vite/sdk-static.ts';
 import { webManifest } from './vite/web-manifest.ts';
 
@@ -207,7 +207,7 @@ export default defineConfig({
           ...syntaxPlugins,
           // Before the plugins that change the tree: a block's place and text are those of its source file.
           ...(pageEditor ? [pageEditor.remarkPlugin] : []),
-          remarkStripRepoDocH1,
+          remarkRepoDocIntro,
           [remarkLinkRepoPaths, repoLinks],
         ],
         // Heading extraction in `vite/docs-frontmatter.ts` must produce the same ids, scroll-spy prefix included.

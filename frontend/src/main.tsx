@@ -17,10 +17,10 @@ import '~/modules'; // Composition root: registers every frontend module before 
 import { client } from 'sdk/client.gen';
 import { appConfig } from 'shared';
 import { pageOrganizationHeader } from 'shared/page-organization';
-import { createClientConfig } from '~/lib/api-client';
+import { createClientConfig, rejectedResponseError } from '~/lib/api-client';
 import { initInputModality } from '~/lib/input-modality';
 import { memoryBoot } from '~/lib/memory-boot';
-import { reportReactError, reportRejectedResponse } from '~/lib/monitoring';
+import { reportReactError } from '~/lib/monitoring';
 import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { AppRouter } from '~/modules/shell/app-router';
 import { initCutTextTitle } from '~/modules/shell/cut-text-title';
@@ -42,11 +42,7 @@ client.interceptors.request.use((request) => {
   if (organizationId) request.headers.set(pageOrganizationHeader, organizationId);
   return request;
 });
-// An error after an ok response is the SDK's response check refusing the body; a TypeError is a failed body read.
-client.interceptors.error.use((error, response, request) => {
-  if (response?.ok && !(error instanceof TypeError)) reportRejectedResponse(error, request ? new URL(request.url).pathname : '', response.status);
-  return error;
-});
+client.interceptors.error.use(rejectedResponseError);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');

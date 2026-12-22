@@ -1,16 +1,40 @@
 // review:unreviewed
 
 import type { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, type RefObject, useRef, useState } from 'react';
 import { searchComboboxProps } from '~/modules/common/search/search-options';
-import type { SearchChip, SearchChipsFieldProps, SearchSelection } from '~/modules/common/search/types';
-import { useSearchWords } from '~/modules/common/search/use-search-words';
+import type { SearchChip, SearchChipsFieldProps, SearchOptionGroup, SearchSelection } from '~/modules/common/search/types';
+import { type SearchWords, useSearchWords } from '~/modules/common/search/use-search-words';
 import { isComposingKey } from '~/utils/is-composing-key';
 
 type SearchChipsOptions = Pick<SearchChipsFieldProps, 'value' | 'onSearch' | 'onReset' | 'onSearchEnd' | 'chips' | 'groups' | 'syntax'>;
 
-/** What both chips layouts share: the words, the filter chip pressed to change its value, picks, keys and clearing. */
-export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax }: SearchChipsOptions) {
+type SearchComboboxProps = typeof searchComboboxProps &
+  Required<Pick<ComboboxPrimitive.Root.Props<SearchSelection>, 'inline' | 'inputValue' | 'onInputValueChange' | 'onItemHighlighted'>>;
+
+export interface SearchChips extends SearchWords {
+  inputRef: RefObject<HTMLInputElement | null>;
+  /** The filter chip pressed to change its value. */
+  pickingKey: string | null;
+  setPickingKey: (key: string | null) => void;
+  pickingChip?: SearchChip;
+  pickingGroup?: SearchOptionGroup;
+  hasAlternatives: (chip: SearchChip) => boolean;
+  hasChips: boolean;
+  /** The field holds typed text or chips. */
+  hasSearch: boolean;
+  /** A text row commits the typed text, a recent runs, a result opens, an option applies and replaces the typed text. */
+  apply: (selection: SearchSelection) => void;
+  /** Moves a chip's word into the input for retyping. */
+  pressWord: (word: string) => void;
+  clear: () => void;
+  /** Enter with no highlighted row calls `onEnter`; Backspace in an empty input takes back the last word or removes the last chip. */
+  handleKeyDown: (event: KeyboardEvent<HTMLInputElement>, onEnter: () => void) => void;
+  comboboxProps: SearchComboboxProps;
+}
+
+/** What every chips layout shares: the words, the filter chip pressed to change its value, picks, keys and clearing. */
+export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, groups, syntax }: SearchChipsOptions): SearchChips {
   const search = useSearchWords({ value, onSearch, split: syntax?.split });
   const inputRef = useRef<HTMLInputElement>(null);
   const highlightedRef = useRef<SearchSelection | undefined>(undefined);
@@ -24,10 +48,10 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
 
   const hasChips = chips.length > 0 || search.words.length > 0;
 
-  /** A text row commits the typed text, a recent runs, an option applies and replaces the typed text. */
   const apply = (selection: SearchSelection) => {
     if (selection.type === 'text') search.commitTyped();
     else if (selection.type === 'recent') selection.recent.onPick();
+    else if (selection.type === 'result') selection.onPick();
     else {
       const { group, option } = selection;
       if (group.onReplace && pickingChip?.value) group.onReplace(pickingChip.value, option.value);
@@ -38,7 +62,6 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
     }
   };
 
-  /** Moves a chip's word into the input for retyping. */
   const pressWord = (word: string) => {
     setPickingKey(null);
     search.takeBackWord(word);
@@ -53,7 +76,6 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
     onReset();
   };
 
-  /** Enter with no highlighted row calls `onEnter`; Backspace in an empty input takes back the last word or removes the last chip. */
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>, onEnter: () => void) => {
     if (isComposingKey(event.nativeEvent)) return;
     if (event.key === 'Enter' && !highlightedRef.current) {
@@ -65,18 +87,18 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
     }
   };
 
-  const comboboxProps = {
+  const comboboxProps: SearchComboboxProps = {
     ...searchComboboxProps,
     // The list renders in the field, not a popup; Base UI's Enter picks a highlighted row only while it is `open`
     inline: true,
     inputValue: search.typedText,
-    onInputValueChange: (next: string, { reason, event }: ComboboxPrimitive.Root.ChangeEventDetails) => {
+    onInputValueChange: (next, { reason, event }) => {
       // A pick writes the row's text into the input: only typing changes it
       if (reason !== 'input-change') return;
       search.typeInput(next, event);
       setPickingKey(null);
     },
-    onItemHighlighted: (item: SearchSelection | undefined) => {
+    onItemHighlighted: (item) => {
       highlightedRef.current = item;
     },
   };

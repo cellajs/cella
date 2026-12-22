@@ -6,10 +6,11 @@ import { zApiError } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionHeader } from 'shared/embedded-session';
 import { releaseHeader } from 'shared/release-header';
+import { z } from 'zod';
 import { ApiError, gatewayStatuses, NetworkError } from '~/lib/api';
 import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
-import { setPageSessionBaggage } from '~/lib/monitoring';
+import { reportRejectedResponse, setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
 import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { noteServerDate } from '~/lib/server-clock';
@@ -30,6 +31,24 @@ const failedResponseError = async (response: Response) => {
   const error = body ? new ApiError(body) : apiErrorFromStatus(response.status);
   if (error.type === 'service_unavailable') serverDownStore.getState().setDown(true);
   return error;
+};
+
+/** The SDK's error interceptor: an ok response whose body fails the response check becomes an `ApiError` the user can report. */
+export const rejectedResponseError = (error: unknown, response: Response | undefined, request: Request | undefined) => {
+  if (!response?.ok || !request || !(error instanceof z.ZodError)) return error;
+  const path = new URL(request.url).pathname;
+  reportRejectedResponse(error, path, response.status);
+  return new ApiError({
+    status: response.status,
+    type: 'unexpected_response',
+    severity: 'error',
+    // The fields that failed, without their values: the report is for the user to paste anywhere.
+    detail: error.issues.map((issue) => issue.path.join('.')).join(', '),
+    instance: response.headers.get('x-request-id') ?? undefined,
+    version: response.headers.get(releaseHeader) ?? undefined,
+    method: request.method,
+    path,
+  });
 };
 
 // Pending request duration that triggers a connectivity probe for hanging links.
