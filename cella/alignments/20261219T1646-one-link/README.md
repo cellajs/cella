@@ -42,8 +42,9 @@ No script: manual.
 7. Caught by the compiler. `backend/src/modules.app.ts` imports `#/modules/short-links/short-links-module` where it imported `#/modules/share-links/share-links-module`.
 8. Caught by the compiler. A share dialog of the app passes `link={productLink(type, row)}` to `ShareLinkForm`, and its `share` prop answers nothing the form reads. The keys `c:share.copy_link` and `c:share.link` are gone, `c:share.create_link` is `c:share.with_anyone`, `c:share.link.text` is `c:share.text` and `c:share.without_end` is `c:share.anyone`.
 9. Not caught by the compiler. An entry of `common.app.json` under one of those keys takes its new name. A test, a seed or raw SQL of the app that wrote `shareCode` or `share_code` writes `shared: true` and presents the row's `linkCode`.
-10. Not caught by the compiler. Where the app sets its own `clientCacheVersion`, raise it: a cached row holds a link code that no row holds after the migration.
-11. Not caught by the compiler. Tell the app's people before the deploy: every link copied before it opens nothing, and the link of a shared row is the row's own link, which opens to anyone again whenever the row is shared again.
+10. Not caught by the compiler. An app table with a `shareCode` column of its own lists it in `appSecretColumns` (`backend/src/db/secret-columns.app.ts`): `spreadSecretColumns` redacted it in logs, and nothing does now.
+11. Not caught by the compiler. Where the app sets its own `clientCacheVersion`, raise it: a cached row holds a link code that no row holds after the migration.
+12. Not caught by the compiler. Tell the app's people before the deploy: every link copied before it opens nothing, and the link of a shared row is the row's own link, which opens to anyone again whenever the row is shared again.
 
 ## Verify
 

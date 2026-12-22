@@ -10,10 +10,18 @@
 -- ══════════════════════════════════════════════════════════════════════════
 -- [cdc_setup] CDC publication
 -- ══════════════════════════════════════════════════════════════════════════
--- The publication CDC reads; the migrate step gives each captured table its full replica identity.
--- CDC reads it only on a server with wal_level=logical (see compose.yaml).
+-- The publication CDC reads, only on a server with wal_level=logical (see compose.yaml).
+-- A table with a row filter gets its full replica identity first; one that has it is not locked.
 DO $$
+DECLARE
+  filtered text;
 BEGIN
+  FOR filtered IN
+    SELECT relname FROM pg_class
+    WHERE relnamespace = 'public'::regnamespace AND relname = ANY ('{attachments}'::text[]) AND relreplident <> 'f'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', filtered);
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'cdc_pub') THEN
     ALTER PUBLICATION cdc_pub SET TABLE users, organizations, attachments WHERE (published_at IS NOT NULL), bundles, submissions, memberships, invitations, tenants, system_roles, service_accounts, api_keys, oauth_clients, sync_bulk_writes;
   ELSE
