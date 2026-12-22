@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import 'fake-indexeddb/auto';
-import { MutationObserver, onlineManager } from '@tanstack/react-query';
+import { MutationObserver, type MutationObserverOptions, onlineManager } from '@tanstack/react-query';
 import { Dexie } from 'dexie';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -22,8 +22,9 @@ const { getLocalUserDb } = await import('~/query/local-user-db');
 const { onError } = await import('~/query/on-error');
 const { queryClient } = await import('~/query/query-client');
 const { flushPersister } = await import('~/query/persister');
-const { localUserStorageReady } = await import('~/query/local-user-storage');
+const { initLocalUserStorage, localUserStorageReady } = await import('~/query/local-user-storage');
 const { endSession } = await import('~/modules/auth/end-session');
+initLocalUserStorage();
 
 const dbName = (owner: string) => `${appConfig.slug}:${owner}`;
 const admin = { id: 'admin-1', email: 'admin@example.test' };
@@ -54,20 +55,28 @@ const pausedInMemory = () =>
     .filter(({ state }) => state.isPaused)
     .map(({ state }) => state.variables);
 
+interface QueuedEdit {
+  name: string;
+  stx?: { mutationId: string };
+}
+
+/** Sends `variables` under a mutation key whose defaults hold `options`, as a module's `query.ts` sets them: the store keeps only such a write. */
+function sendEdit(variables: QueuedEdit, options: Pick<MutationObserverOptions<unknown, Error, QueuedEdit>, 'mutationFn' | 'retryDelay'>) {
+  queryClient.setMutationDefaults(['thing', 'queued'], options);
+  new MutationObserver<unknown, Error, QueuedEdit>(queryClient, { mutationKey: ['thing', 'queued'] }).mutate(variables).catch(() => {});
+}
+
 /** An edit made offline, held in the queue; once online its request waits for `answer`. */
-function queueOfflineEdit(variables: { name: string; stx?: { mutationId: string } }) {
+function queueOfflineEdit(variables: QueuedEdit) {
   const request = { answer: (_error: Error) => {} };
   onlineManager.setOnline(false);
-  new MutationObserver<unknown, Error, typeof variables>(queryClient, {
-    mutationKey: ['thing', 'queued'],
+  sendEdit(variables, {
     retryDelay: 0,
     mutationFn: async () => {
       if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
       await new Promise((_resolve, reject) => (request.answer = reject));
     },
-  })
-    .mutate(variables)
-    .catch(() => {});
+  });
   return request;
 }
 
@@ -184,17 +193,17 @@ describe('the per-user database follows who is signed in', () => {
     userStore.setState({ user: target as never });
     await localUserStorageReady();
     onlineManager.setOnline(false);
-    new MutationObserver<unknown, Error, { name: string; stx: { mutationId: string } }>(queryClient, {
-      mutationKey: ['thing', 'queued'],
-      // A gateway's answer waits out the probe's attempts, like the default backoff.
-      retryDelay: (_failureCount, error) => (error instanceof NetworkError ? 0 : 800),
-      mutationFn: async () => {
-        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
-        throw gatewayError();
+    sendEdit(
+      { name: 'offline edit', stx: { mutationId: 'm-2' } },
+      {
+        // A gateway's answer waits out the probe's attempts, like the default backoff.
+        retryDelay: (_failureCount, error) => (error instanceof NetworkError ? 0 : 800),
+        mutationFn: async () => {
+          if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
+          throw gatewayError();
+        },
       },
-    })
-      .mutate({ name: 'offline edit', stx: { mutationId: 'm-2' } })
-      .catch(() => {});
+    );
     await vi.waitFor(() => expect(pausedInMemory()).toHaveLength(1));
 
     onlineManager.setOnline(true);
@@ -215,17 +224,17 @@ describe('the per-user database follows who is signed in', () => {
     await localUserStorageReady();
     onlineManager.setOnline(false);
     const deploy = { sends: 0, over: false };
-    new MutationObserver<unknown, Error, { name: string; stx: { mutationId: string } }>(queryClient, {
-      mutationKey: ['thing', 'queued'],
-      retryDelay: 0,
-      mutationFn: async () => {
-        if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
-        deploy.sends++;
-        if (!deploy.over) throw gatewayError();
+    sendEdit(
+      { name: 'offline edit', stx: { mutationId: 'm-3' } },
+      {
+        retryDelay: 0,
+        mutationFn: async () => {
+          if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
+          deploy.sends++;
+          if (!deploy.over) throw gatewayError();
+        },
       },
-    })
-      .mutate({ name: 'offline edit', stx: { mutationId: 'm-3' } })
-      .catch(() => {});
+    );
     await vi.waitFor(() => expect(pausedInMemory()).toHaveLength(1));
 
     onlineManager.setOnline(true);

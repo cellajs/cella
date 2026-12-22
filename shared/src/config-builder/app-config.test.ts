@@ -13,7 +13,7 @@ afterEach(() => {
 
 async function loadAppConfig(env: Record<string, string>) {
   vi.resetModules();
-  process.env = { ...originalEnv, APP_ORIGIN: '', ...env };
+  process.env = { ...originalEnv, ...env };
   return (await import('./app-config.ts')).appConfig;
 }
 
@@ -38,13 +38,6 @@ describe('appConfig service endpoints', () => {
     expect(appConfig.services.yjs.publicUrl).toBe(appConfig.yjsUrl);
     expect(appConfig.services.mcp.publicUrl).toBe(appConfig.mcpUrl);
     expect('publicUrl' in appConfig.services.cdc).toBe(false);
-  });
-
-  it('takes the origin from APP_ORIGIN, for a build or a container served elsewhere', async () => {
-    const appConfig = await loadAppConfig({ APP_MODE: 'production', APP_ORIGIN: 'https://app.example' });
-    expect(appConfig.services.frontend.publicUrl).toBe('https://app.example');
-    expect(appConfig.services.backend.publicUrl).toBe('https://app.example/api');
-    expect(appConfig.services.yjs.publicUrl).toBe('wss://app.example/yjs');
   });
 
   it('tells a local stack from a deployed one', async () => {
@@ -150,16 +143,14 @@ describe('appConfig dev port offset', () => {
 
   it('writes generated text with the configured ports', async () => {
     const base = await loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '0' });
-    process.env = { ...originalEnv, APP_ORIGIN: '', APP_MODE: 'development', DEV_PORT_OFFSET: '100' };
+    process.env = { ...originalEnv, APP_MODE: 'development', DEV_PORT_OFFSET: '100' };
     vi.resetModules();
     const { appConfig, withConfiguredDevPorts } = await import('./app-config.ts');
     expect(appConfig.apiUrl).not.toBe(base.apiUrl);
     expect(withConfiguredDevPorts(`{"url":"${appConfig.apiUrl}"}`)).toBe(`{"url":"${base.apiUrl}"}`);
   });
 
-  it('leaves an env origin override and the other modes unshifted', async () => {
-    const overridden = await loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '100', APP_ORIGIN: 'http://localhost:3000' });
-    expect(overridden.frontendUrl).toBe('http://localhost:3000');
+  it('leaves production and test unshifted', async () => {
     expect((await loadAppConfig({ APP_MODE: 'production', DEV_PORT_OFFSET: '100' })).devPortOffset).toBe(0);
     expect((await loadAppConfig({ APP_MODE: 'test', DEV_PORT_OFFSET: '100' })).devPortOffset).toBe(0);
   });

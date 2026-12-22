@@ -133,7 +133,7 @@ export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }
   await ctx.var.db.delete(yjsUpdatesTable).where(and(eq(yjsUpdatesTable.entityType, entityType), inArray(yjsUpdatesTable.entityId, entityIds)));
 };
 
-/** Reads an entity description FOR SHARE after access verification (repeating RLS tenant/deleted filters); returns null if absent or deleted. */
+/** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
 export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
   const table = productTables[doc.entityType]();
   // Not every product has a description: the row is locked and read as an empty one

@@ -617,9 +617,9 @@ ANALYZE bundles (tenant_id, organization_id);
 -- ══════════════════════════════════════════════════════════════════════════
 -- [tenant_removal] Tenant removal, remove_due_tenant
 -- ══════════════════════════════════════════════════════════════════════════
--- Tenant removal: remove_due_tenant(id), as the owner of tenants and organizations
+-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
 CREATE OR REPLACE FUNCTION public.remove_due_tenant(p_tenant_id varchar) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id

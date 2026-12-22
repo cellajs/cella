@@ -19,7 +19,7 @@ async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; t
 
 type EntityRow = CheckableRow & { tenantId: string; organizationId: string; deletedAt: string | null };
 
-/** Reads the columns the permission engine checks (tenant, ancestors, creator, draft and tombstone state), or null if absent. */
+/** Reads the columns the permission engine checks (tenant, ancestors, creator, draft and tombstone state), a deleted entity's too, or null if absent. */
 async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityRow | null> {
   const table = productTables[entityType]();
   const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
@@ -62,29 +62,25 @@ export type DocumentAuthorization = { doc: YjsDocRef } | 'denied' | 'deleted';
  */
 export async function authorizeDocument(userId: string, requested: YjsDocRef): Promise<DocumentAuthorization> {
   const { entityType } = requested;
-  return withRlsTx(
-    requested.tenantId,
-    async (tx): Promise<DocumentAuthorization> => {
-      const [entity, memberships] = await Promise.all([
-        findEntityRow(tx, entityType, requested.entityId),
-        findMemberships(tx, { userId, tenantId: requested.tenantId }),
-      ]);
+  return withRlsTx(requested.tenantId, async (tx): Promise<DocumentAuthorization> => {
+    const [entity, memberships] = await Promise.all([
+      findEntityRow(tx, entityType, requested.entityId),
+      findMemberships(tx, { userId, tenantId: requested.tenantId }),
+    ]);
 
-      if (!entity) return 'deleted';
-      // Verify tenant and organization even if RLS is bypassed.
-      if (entity.tenantId !== requested.tenantId) return 'denied';
-      if (entity.organizationId !== requested.organizationId) return 'denied';
+    if (!entity) return 'deleted';
+    // Verify tenant and organization even if RLS is bypassed.
+    if (entity.tenantId !== requested.tenantId) return 'denied';
+    if (entity.organizationId !== requested.organizationId) return 'denied';
 
-      if (await isUnderArchive(tx, entityType, entity)) return 'denied';
+    if (await isUnderArchive(tx, entityType, entity)) return 'denied';
 
-      const row = rowToCheck(entityType, entity);
+    const row = rowToCheck(entityType, entity);
 
-      const { allowed } = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'update', row);
-      if (!allowed) return 'denied';
-      if (entity.deletedAt) return 'deleted';
+    const { allowed } = checkAccess({ actorId: userId, bindings: memberships, scopes: null }, 'update', row);
+    if (!allowed) return 'denied';
+    if (entity.deletedAt) return 'deleted';
 
-      return { doc: { entityType, entityId: entity.id, tenantId: entity.tenantId, organizationId: entity.organizationId } };
-    },
-    { includeDeleted: true },
-  );
+    return { doc: { entityType, entityId: entity.id, tenantId: entity.tenantId, organizationId: entity.organizationId } };
+  });
 }

@@ -217,7 +217,7 @@ interface FindRangeIdsOpts {
 }
 
 /**
- * Fetches ids of rows sequenced after `afterSeq`; tombstones appear only when the transaction includes deleted rows.
+ * Fetches ids of rows sequenced after `afterSeq`, tombstones included.
  * @returns Updated ids, deleted ids, and the highest `seq` seen (null when empty).
  */
 export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readWhere, limit }: FindRangeIdsOpts) => {
@@ -243,12 +243,18 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
 interface FindNamedFileKeysOpts {
   tenantId: string;
   keys: string[];
+  /** Counts the keys tombstones name too; existing rows alone otherwise. */
+  includeTombstones?: boolean;
 }
 
-/** Returns the subset of `keys` still referenced by file tables in `tenantId` (tombstones only in `includeDeleted` transactions). */
-export const findNamedFileKeys = async (ctx: DbContext, { tenantId, keys }: FindNamedFileKeysOpts): Promise<Set<string>> => {
+/** Returns the subset of `keys` still referenced by file tables in `tenantId`. */
+export const findNamedFileKeys = async (
+  ctx: DbContext,
+  { tenantId, keys, includeTombstones = false }: FindNamedFileKeysOpts,
+): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
-  const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE tenant_id = ${tenantId}`);
+  const namingWhere = includeTombstones ? sql`tenant_id = ${tenantId}` : sql`tenant_id = ${tenantId} AND deleted_at IS NULL`;
+  const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE ${namingWhere}`);
   const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
     SELECT DISTINCT variant.value AS key
     FROM (${sql.join(files, sql` UNION ALL `)}) AS file, jsonb_each_text(file.keys) AS variant

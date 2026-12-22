@@ -5,7 +5,7 @@ This page explains how to create, run, test, and customize a new Cella web app.
 
 ## Create
 
-Use [create-cella](https://github.com/cellajs/create-cella) to scaffold a new app with a git repository and the `cella` upstream remote configured for upgrades. Requirements: Docker, Node.js 26, and [pnpm 11](https://pnpm.io/installation). Recommended: [GitHub CLI](https://cli.github.com/).
+Use [create-cella](https://github.com/cellajs/create-cella) to scaffold a new app with a git repository and the `cella-upstream` remote configured for upgrades. Requirements: Docker, Node.js 26, and [pnpm 11](https://pnpm.io/installation). Recommended: [GitHub CLI](https://cli.github.com/).
 
 ```bash
 pnpm create @cellajs/cella my-app
@@ -49,7 +49,7 @@ See [Testing](./TESTING.md) for test suites, rules, and Storybook browser tests.
 ## Cella CLI
 
 ```bash
-pnpm cella       # pull upstream template updates and alignments
+pnpm cella upgrade # pull template updates and alignments
 pnpm cella infra # install and deploy the full stack on Scaleway
 pnpm cella bench # run load tests against the dev stack
 ```

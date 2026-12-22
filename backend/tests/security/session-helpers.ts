@@ -6,12 +6,12 @@ import type { SessionLostType } from 'shared/session-lost';
 import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
-import { type SessionKind, sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
+import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, CookieJar, cookiesAfter, expectRefusal, insertTestSession, sentEmails, setCookiePair } from '../helpers';
+import { authCookie, CookieJar, cookiesAfter, expectRefusal, insertTestSession, sentEmails, setCookiePair, type TestSessionOpts } from '../helpers';
 import { createAppClient } from '../test-client';
 
 export interface TestSession {
@@ -22,12 +22,9 @@ export interface TestSession {
 
 export const asSession = (id: string, cookie: string): TestSession => ({ id, cookie, headers: { ...defaultHeaders, Cookie: cookie } });
 
-/** An active session row and the signed cookie that presents it. */
-export async function insertSession(
-  user: { id: string },
-  opts: { kind?: SessionKind; ageMs?: number; expiresInMs?: number } = {},
-): Promise<TestSession> {
-  const { id, cookie } = await insertTestSession(user, opts);
+/** An active session row of a sign-in that proved no factor (a magic link), and the signed cookie that presents it. */
+export async function insertSession(user: { id: string }, opts: TestSessionOpts = {}): Promise<TestSession> {
+  const { id, cookie } = await insertTestSession(user, { authMethod: 'magic', ...opts });
   return asSession(id, cookie);
 }
 

@@ -49,10 +49,10 @@ export async function buildPropagationHints(
           findRangeIds(readCtx, {
             entityType: embeddedProductType,
             afterSeq: clientCursor,
-            readWhere: listedProductsWhere(readCtx, getEntityTable(embeddedProductType)),
+            readWhere: listedProductsWhere(readCtx, getEntityTable(embeddedProductType), { includeTombstones: true }),
             limit: maxHintRows + 1,
           }),
-        { organizationId, includeDeleted: true },
+        { organizationId },
       );
       // No changed row the caller may read.
       if (untilSeq === null) continue;

@@ -4,13 +4,14 @@ import { intervalOf } from '#/db/retention-rules';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /**
- * `remove_due_tenant` is the only delete of a tenant and its organization: `runtime_role` holds no DELETE on either.
- * Dueness is read under the row lock: injected SQL or a lost WHERE in the sweep removes no tenant that is not due.
+ * `remove_due_tenant` is the only delete of a tenant and its organization: the hourly job calls it as the owner, and
+ * `runtime_role` holds neither EXECUTE on it nor DELETE on either table.
+ * Dueness is read under the row lock: a lost WHERE in the sweep removes no tenant that is not due.
  */
 async function run(): Promise<SideEffectBlock> {
-  const migrationSql = `-- Tenant removal: remove_due_tenant(id), as the owner of tenants and organizations
+  const migrationSql = `-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
 CREATE OR REPLACE FUNCTION public.remove_due_tenant(p_tenant_id varchar) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id
@@ -31,7 +32,7 @@ ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;`;
     tag: 'tenant_removal',
     title: 'Tenant removal, remove_due_tenant',
     sql: migrationSql,
-    notes: [`Function: remove_due_tenant(varchar) → boolean, SECURITY DEFINER, deleted tenants after ${intervalOf('deletedDays')}`],
+    notes: [`Function: remove_due_tenant(varchar) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }
 

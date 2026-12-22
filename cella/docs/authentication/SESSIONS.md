@@ -5,7 +5,7 @@ How sessions, revocation windows, device tracking, signed auth cookies, and anon
 
 ### TL;DR
 
-Sessions store a random secret in a signed `SameSite=Strict` cookie and only its HMAC hash in Postgres. Sessions expire after one week, are capped per account, and propagate revocations within bounded windows across REST, SSE, and Yjs. Server flows (such as demos and LTI launches) can mint bounded anonymous sessions without a verified email address.
+Sessions store a random secret in a signed `SameSite=Strict` cookie and only its HMAC hash in Postgres. Sessions expire after one week, are capped per account, and propagate revocations within bounded windows across REST, SSE, and Yjs. Server flows (such as demos and LTI launches) can sign in accounts without a verified email address.
 
 ## Sessions
 
@@ -27,7 +27,7 @@ Revocations apply immediately in the writing process (evicting affected cache en
 
 | Revoked access | Maximum stale window |
 | --- | --- |
-| REST after membership, session, or user change | On commit in writing process, on CDC event in API, 10 s in others |
+| REST after membership, session, or user change | On commit in writing process, 10 s in others |
 | System admin REST after role or last factor removed | Role as above; factor checked per request; writes need 10 min step-up |
 | REST after tenant status or sign-in method change | On write in writing process, 10 s in others |
 | REST writes in an archived channel | On archive in writing process, 10 s in others |
@@ -72,7 +72,7 @@ Auth cookies carry active sessions and in-progress sign-in state. `SameSite=Lax`
 
 ## Anonymous sessions
 
-Server flows such as [demo tenants](../MULTI_TENANCY.md#tenant-kinds) and first-time [LTI](../LTI.md) launches create **anonymous accounts** (no verified email address, no sign-in method) and mint a bounded **anonymous session** with no email verification. Unlike a **visitor** (unauthenticated, no actor), an anonymous user is a real actor in `users` with memberships in its assigned tenants.
+Server flows such as [demo tenants](../MULTI_TENANCY.md#tenant-kinds) and first-time [LTI](../LTI.md) launches create **anonymous accounts** (no verified email address, no sign-in method); demos sign them in with a bounded **anonymous session**. Unlike a **visitor** (unauthenticated, no actor), an anonymous user is a real actor in `users` with memberships in its assigned tenants.
 
 ### Minting and lifecycle
 
@@ -83,7 +83,7 @@ Server-only helpers in `backend/src/modules/auth/core/anonymous/anonymous-accoun
 
 `createDemo` provides the reference flow: one transaction creates the anonymous account, `demo` tenant, organization, and membership, then runs `organization.created` handlers. First-time LTI launches also call `insertAnonymousUser` alongside an `lti` identity and receive the same route restrictions on `lti` embedded sessions.
 
-Signing out deletes an anonymous account immediately because nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `removeDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
+Signing out of an `anonymous` session deletes its account: nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `removeDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
 
 Each minting flow enforces its own limits (demos combine `appConfig.demo.perDay`, per-IP limits, and bot protection). Anonymous sessions and accounts without memberships share a 10% cap on total SSE stream capacity.
 

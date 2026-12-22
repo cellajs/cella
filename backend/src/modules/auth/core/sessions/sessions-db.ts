@@ -12,7 +12,10 @@ import { knownAuthMethods, stepUpProofs } from '#/modules/auth/core/auth-methods
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { usersTable } from '#/modules/user/user-db';
 
-/** `regular` is a sign-in; `mfa` is a sign-in with a second factor: a completed MFA challenge, or MFA turned on. */
+/**
+ * `mfa` when the sign-in proved a second factor (`steppedUpVia` at creation), `regular` otherwise.
+ * It outlives `steppedUpVia`, which holds the last proof: a later emailed code replaces it.
+ */
 const sessionKinds = ['regular', 'mfa'] as const;
 export type SessionKind = (typeof sessionKinds)[number];
 

@@ -29,9 +29,9 @@ describe('membership events', async () => {
     handled.push({ event, ids: rows.map(({ id }) => id) });
     if (refusing === event) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
   };
-  onMutation('membership.created', async (_ctx, { after = [] }) => handle('membership.created', after));
-  onMutation('membership.deleted', async (_ctx, { before = [] }) => handle('membership.deleted', before));
-  onMutation('invitation.created', async (_ctx, { after = [] }) => handle('invitation.created', after));
+  onMutation('membership.created', async (_ctx, { after }) => handle('membership.created', after));
+  onMutation('membership.deleted', async (_ctx, { before }) => handle('membership.deleted', before));
+  onMutation('invitation.created', async (_ctx, { after }) => handle('invitation.created', after));
 
   const idsOf = (event: MembershipEvent) => handled.filter((entry) => entry.event === event).flatMap(({ ids }) => ids);
   const membershipsOf = (userId: string) => db.select().from(membershipsTable).where(eq(membershipsTable.userId, userId));

@@ -64,18 +64,18 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
   const isWellFormed = slugPattern.test(typedSlug);
   const check = checkIn && isOnline && isCheckable && isWellFormed ? { slug: typedSlug, ...checkIn } : undefined;
-  const { data: answer } = useQuery(slugAvailabilityQueryOptions(check));
+  const { data: available } = useQuery(slugAvailabilityQueryOptions(check));
 
-  const isAvailable = isSettled && answer === 'available';
-  const isTaken = isSettled && isCheckable && (!isWellFormed || answer === 'taken');
+  const isAvailable = isSettled && available === true;
+  const isTaken = isSettled && isCheckable && (!isWellFormed || available === false);
 
   const availabilityRingClass = cn(
     isAvailable && 'ring-success focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-success ring-2',
     isTaken && 'ring-destructive focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-destructive ring-2',
   );
 
-  const applyAnswer = useEffectEvent((answer: 'available' | 'taken', typedSlug: string) => {
-    if (answer === 'available') {
+  const applyAnswer = useEffectEvent((available: boolean, typedSlug: string) => {
+    if (available) {
       if (form.getFieldState(name).error?.type === 'manual') form.clearErrors(name);
       return;
     }
@@ -83,8 +83,8 @@ export function SlugFormField({ label, required = true, disabled, description, n
     setSlugTaken(form);
   });
   useEffect(() => {
-    if (isSettled && answer) applyAnswer(answer, typedSlug);
-  }, [answer, typedSlug, isSettled]);
+    if (isSettled && available !== undefined) applyAnswer(available, typedSlug);
+  }, [available, typedSlug, isSettled]);
 
   const deriveSlug = useEffectEvent((nameValue: string | undefined) => {
     if (!isDerived) return;

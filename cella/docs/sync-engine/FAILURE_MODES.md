@@ -30,7 +30,7 @@ Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. 
 | Range response misses last announced row (re-edited, unreadable, or cascade-deleted) | | Invalidate lane's cached queries (`applyRange`) | |
 | Unseen counts miss creates (incomplete range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
 | Write exceeds single-event cap | Create/update sends `overflow` range; delete/move-out lists IDs up to `maxStreamChangeIds` | Past ID cap, delete/move-out invalidates lists, recounts unseen, drops child details (`removeEntityDetailsBelow`). **Open finding:** stored files remain | |
-| Channel deleted while user only has access to a nested channel | | Offline: catchup sees signal counter and invalidates lists (`handleChannelDeleted`) | Misses live `channel.deleted` signal; next catchup invalidates lists |
+| Channel deleted while user only has access to a nested channel | | Offline: catchup sees signal counter and invalidates lists (`handleChannelDeleted`) | |
 | Durable signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`recordProcessedSignal`) | |
 | Embedded update missed offline or past hint cap | | Catchup returns propagation hints (`buildPropagationHints`); past cap, host lists refetch (`invalidateEmbeddingHosts`) | |
 | List or detail fetch overlaps live patches | Re-apply mid-flight sync patches before returning response (`repeatOnceRead`) | Mid-flight invalidation or cancelled fetch re-invalidates query | |
@@ -54,7 +54,7 @@ Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. 
 | CDC stops reading WAL | | `cdc_away` pings re-enable stale-time refetches (`setSyncHealth`) | |
 | Frontier not provable (`opaque` lane) | | Each catchup invalidates lane queries, refetches visible ones (`handleStreamCatchup`), and refetches hosts of changed embedded rows (`invalidateEmbeddingHosts`) | |
 | Leader tab closes or Web Locks unavailable | Web Locks hands leadership to another tab, or tab self-elects directly (`initTabCoordinator`) | | |
-| Tab returns from public page while another tab leads | | Runs one catchup on connect (`connect`), dropping forwarded events meanwhile (`flushGroup`) | |
+| Tab returns from public page while another tab leads | | Runs one catchup on connect (`connect`), dropping forwarded events meanwhile (`followLeader`) | |
 | Two tabs write conflicting cache snapshots | Cursors persist with a row hash (`flush` in persister) | Mismatched queries restore as invalidated (`restorePersistedCache`) | |
 | Tab killed after range fetch before persisting | Cursors and signal counters commit in same IndexedDB transaction as rows (`flush`) | Catchup refetches range from stored cursor (`handleStreamCatchup`) | |
 | Tab killed mid-catchup after cursor advances before propagation hints run | | | **Open finding (none):** cached hosts keep stale embedded copy until row changes again (`handleStreamCatchup`) |

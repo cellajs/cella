@@ -281,14 +281,10 @@ describe('a deleted entity', () => {
     const client = await connectClient(relay.baseUrl, doc);
 
     // The backend's delete: a soft delete and the `.deleted` handler's retirement, which notifies `retired`.
-    await asBackend(
-      tenantId,
-      async (tx) => {
-        await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${doc.entityId}`);
-        await retireYjsDocuments({ var: { db: tx } }, { entityType: 'attachment', entityIds: [doc.entityId] });
-      },
-      { includeDeleted: true },
-    );
+    await asBackend(tenantId, async (tx) => {
+      await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${doc.entityId}`);
+      await retireYjsDocuments({ var: { db: tx } }, { entityType: 'attachment', entityIds: [doc.entityId] });
+    });
 
     await until(() => client.closes.includes(4410), 3000);
     client.provider.destroy();

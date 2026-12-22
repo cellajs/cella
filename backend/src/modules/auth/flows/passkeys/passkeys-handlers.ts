@@ -90,10 +90,11 @@ app.openapi(authPasskeysRoutes.signInWithPasskey, async (ctx) => {
   const userId = await verifyPasskeyAssertion(ctx, { assertion, purpose: 'authentication' });
   const user = await requireUser(ctx, userId);
 
-  // A regular passkey sign-in also ends an MFA challenge this browser left open.
+  // A passkey sign-in also ends an MFA challenge this browser left open.
   await spendCookieToken(ctx, 'mfa-challenge');
 
-  await setUserSession(ctx, user, 'passkey', 'regular');
+  // The ceremony verifies the user: the sign-in records its passkey as a second-factor proof, as an MFA completion does.
+  await setUserSession(ctx, user, 'passkey', { steppedUpVia: 'passkey' });
 
   return ctx.body(null, 204);
 });

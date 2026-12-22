@@ -56,4 +56,14 @@ describe('parseMessage: updates', () => {
     expect(parsed?.oldRowData?.deletedAt).toBeNull();
     expect(parseMessage(dmlMessage('update', 'attachments', { ...tombstone, name: 'Renamed' }, tombstone))).toBeNull();
   });
+
+  // A server write that kept the stored `stx` once reached the previous writer's tab as that tab's own echo, which skipped its fetch.
+  it('carries no `stx` for a write that kept the stored one, in an update and in a soft delete', () => {
+    const stored = attachmentRow({ name: 'Report', deleted_at: null, stx: { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps: {} } });
+
+    const updated = parseMessage(dmlMessage('update', 'attachments', { ...stored, name: 'Renamed' }, stored));
+    const deleted = parseMessage(dmlMessage('update', 'attachments', { ...stored, deleted_at: '2026-07-02T10:00:00.000Z' }, stored));
+    expect(updated?.activity).toMatchObject({ action: 'update', stx: null });
+    expect(deleted?.activity).toMatchObject({ action: 'delete', stx: null });
+  });
 });

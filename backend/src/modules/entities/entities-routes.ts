@@ -23,7 +23,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     description:
       'Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 204: { description: 'Slug is available' }, 409: { description: 'Slug is taken' } },
+    responses: { 200: json('Slug availability', z.object({ available: z.boolean() })) },
   }),
 
   archiveChannel: xRoute({

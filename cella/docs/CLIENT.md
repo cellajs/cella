@@ -52,7 +52,7 @@ Cached rows never carry embedded memberships or permissions; UI checks go throug
 
 ## Listeners
 
-Features that react to server data listen to cache updates instead of keeping separate stores:
+Features that react to server data listen to cache or sync events, not separate stores:
 
 - **Enrichment:** attaches `organizationSlug` for URLs onto cached nested channel rows.
 - **Unseen counts:** sync events bump local badge counts, periodically replaced by exact server recounts.
@@ -74,7 +74,7 @@ Creates and deletes are idempotent by row ID, and replayed updates resolve confl
 
 - **Expired session (401):** stays queued for the same user's next sign-in.
 - **Release mismatch (`update_required`):** stays queued until the tab updates to the new release ([A new release](#a-new-release)).
-- **Variable schema changes:** breaking shapes must register an upgrade via `registerVariablesVersion`, or older queued mutations are dropped.
+- **Variable schema changes:** breaking shapes must register an upgrade via `registerVariablesVersion`, or older queued mutations replay unchanged.
 
 ## Files and blobs
 

@@ -66,7 +66,7 @@ export const createdApiKeySchema = apiKeySchema
 
 const apiKeyInputSchema = z.object({
   name: validNameSchema,
-  /** Mask over the account's bindings; `all` means every scope that exists when the API key is issued, people included. */
+  /** Mask over the account's bindings; `all` means every offered scope that exists when the API key is issued. */
   scopes: z.union([z.literal('all'), z.array(offeredAccessScopeSchema).min(1).max(accessScopes.all.length)]),
   expiresAt: z.string().max(64).pipe(z.iso.datetime()).openapi({ format: 'date-time' }).optional(),
 });

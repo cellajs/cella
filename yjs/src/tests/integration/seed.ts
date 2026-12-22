@@ -23,8 +23,8 @@ import { findDocument } from '../../data/storage';
 const backendDb = createPgConnection(testRuntimeDatabaseUrl, { name: 'yjs-test-backend', max: 2 });
 
 /** Runs `fn` in a tenant transaction as the API opens one, on `runtime_role`. */
-export function asBackend<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, { includeDeleted = false } = {}): Promise<T> {
-  return transactionOpenedWith(backendDb, tenantTransactionOpening({ tenantId, includeDeleted }, false), fn);
+export function asBackend<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return transactionOpenedWith(backendDb, tenantTransactionOpening(tenantId, false), fn);
 }
 
 function quoteIdent(identifier: string) {

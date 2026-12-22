@@ -5,7 +5,7 @@ How passwordless sign-in, account sign-up, single-use tokens, [WebAuthn passkeys
 
 ### TL;DR
 
-Authentication is passwordless via magic links, passkeys, or institutional SSO, issuing a signed session cookie backed by a hashed secret. Single-use actions (emailed links, challenges, and codes) share one token lifecycle. Sensitive account and system operations require step-up verification.
+Authentication is passwordless via magic links, passkeys, or institutional SSO, issuing a signed session cookie backed by a hashed secret. Emailed links, MFA challenges, and codes share one token lifecycle. Sensitive account and system operations require step-up verification.
 
 ## Sign-in methods
 
@@ -59,7 +59,7 @@ Token redemption follows four rules:
 
 Enabling MFA requires both a passkey and a TOTP authenticator app so losing one still allows sign-in. Once active, inbox access alone cannot sign in.
 
-Passkey sign-ins satisfy MFA directly because every passkey ceremony requires user verification. Other sign-in methods issue an `mfa-challenge` requiring a passkey or TOTP code. Adding a factor or linking an institutional identity emails the account. In NIST SP 800-63B terms, a magic link is a recovery link rather than an authenticator; accounts needing AAL2 must enable MFA.
+Passkey sign-ins satisfy MFA directly because every passkey ceremony requires user verification. Other methods (bar SSO asserting MFA) issue an `mfa-challenge`. Adding a factor or linking an institutional identity emails the account. In NIST SP 800-63B terms, a magic link is a recovery link rather than an authenticator; accounts needing AAL2 must enable MFA.
 
 - **One-time challenges:** Each passkey challenge is bound to one purpose and consumed on first use.
 - **Random user handles:** Every passkey registration uses a fresh handle; sign-in looks up accounts by credential ID.

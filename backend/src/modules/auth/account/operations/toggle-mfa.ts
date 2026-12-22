@@ -14,7 +14,8 @@ import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user'
 import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
 
 /**
- * Toggles MFA for the current user; enabling it revokes other regular sessions and replaces this one with an `mfa` session.
+ * Toggles MFA for the current user; enabling it revokes the other sessions whose sign-in proved no second factor.
+ * It also replaces this session: the new session secret ends any copy of this session's cookie.
  * @returns Updated user payload matching `getMe`, reflecting the new MFA flag and session timestamp.
  */
 export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired: boolean) {
@@ -47,7 +48,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
   if (updatedUser.mfaRequired && factor) {
     // Overwrite the session cookie (one Set-Cookie per name, RFC 6265bis 4.1.1).
     // Current session is already revoked; clear the cookie if minting the new session throws (e.g., admin IP check).
-    await setUserSession(ctx, user, session.authMethod, 'mfa', { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
+    await setUserSession(ctx, user, session.authMethod, { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;
     });

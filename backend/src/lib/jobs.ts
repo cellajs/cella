@@ -27,23 +27,17 @@ export function declaredQueues({
 }
 
 /**
- * Throws on a duplicate name, an undeclared dead-letter target or an invalid cron, before anything is created.
+ * Throws on a duplicate name or an invalid cron, before anything is created.
  * @param preview - Evaluates one cron expression and throws when it is invalid (pg-boss's `previewSchedule`).
  */
 export function validateJobDeclarations(
   preview: (cron: string) => unknown,
   { jobs = getBackendJobs(), queues = getBackendQueues() }: JobDeclarations = {},
 ): void {
-  const declared = declaredQueues({ jobs, queues });
   const names = new Set<string>();
-  for (const { name } of declared) {
+  for (const { name } of declaredQueues({ jobs, queues })) {
     if (names.has(name)) throw new Error(`jobs: "${name}" is declared twice (a queue and a job share one namespace)`);
     names.add(name);
-  }
-  for (const { name, options } of declared) {
-    if (options.deadLetter && !names.has(options.deadLetter)) {
-      throw new Error(`jobs: queue "${name}" dead-letters to "${options.deadLetter}", which is not declared`);
-    }
   }
   for (const job of jobs) {
     try {
@@ -56,14 +50,12 @@ export function validateJobDeclarations(
 }
 
 /**
- * Creates missing queues and updates existing ones, dead-letter targets first: pg-boss requires a target to exist.
+ * Creates missing queues and updates existing ones.
  * Runs as the table owner: a partitioned queue creates a table, which `runtime_role` may not.
  */
 export async function createQueues(boss: PgBoss): Promise<void> {
-  const queues = declaredQueues();
   const existing = new Map((await boss.getQueues()).map((queue) => [queue.name, queue]));
-  const ordered = [...queues.filter((queue) => !queue.options.deadLetter), ...queues.filter((queue) => queue.options.deadLetter)];
-  for (const { name, options } of ordered) {
+  for (const { name, options } of declaredQueues()) {
     const current = existing.get(name);
     if (!current) {
       await boss.createQueue(name, options);
@@ -74,7 +66,7 @@ export async function createQueues(boss: PgBoss): Promise<void> {
       throw new Error(`jobs: queue "${name}" cannot change policy or partitioning after creation; delete it first`);
     }
     const { partition: _partition, policy: _policy, ...updatable } = options;
-    await boss.updateQueue(name, { ...updatable, deadLetter: options.deadLetter ?? null });
+    await boss.updateQueue(name, updatable);
   }
 }
 
@@ -107,7 +99,7 @@ const inJobSpan = <T>(name: string, work: () => Promise<T>): Promise<T> =>
     }
   });
 
-/** Registers a worker for every cron job and every queue with a handler; failures are logged and fail the job. */
+/** Registers a worker for every cron job and every queue; failures are logged and fail the job. */
 export async function workDeclared(boss: PgBoss): Promise<void> {
   for (const job of getBackendJobs()) {
     await boss.work(job.name, () =>
@@ -123,9 +115,7 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
       }),
     );
   }
-  for (const queue of getBackendQueues()) {
-    if (queue.handler) await boss.work(queue.name, queue.work ?? {}, workHandler(queue.name, queue.handler));
-  }
+  for (const queue of getBackendQueues()) await boss.work(queue.name, queue.work ?? {}, workHandler(queue.name, queue.handler));
 }
 
 const workHandler =

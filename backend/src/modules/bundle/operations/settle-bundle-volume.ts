@@ -6,6 +6,7 @@ import type { DbContext } from '#/core/context';
 import { tenantWriteById } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';
+import { dispatchMutation } from '#/lib/mutation-bus';
 import { storedObjectSize } from '#/lib/object-storage';
 import type { AssemblyOutcome } from '#/lib/transloadit';
 import { type BundleModel, bundlesTable } from '#/modules/bundle/bundle-db';
@@ -37,10 +38,12 @@ const bundleStatusOf = (volumes: BundleVolumeState[], at: string) => {
   };
 };
 
-/** Writes as the server and skips the mutation bus: its handlers take a request's actor, and the callback has none. */
+/** Writes as the server and dispatches `bundle.updated`; undefined for a bundle that is gone. */
 const writeVolumes = async (ctx: DbContext, bundle: BundleModel, volumes: BundleVolumeState[]) => {
   const at = getIsoDate();
-  return updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(volumes, at), ...updateStamps(null, at) } });
+  const updated = await updateBundle(ctx, { id: bundle.id, values: { volumes, ...bundleStatusOf(volumes, at), ...updateStamps(null, at) } });
+  if (updated) await dispatchMutation(ctx, 'bundle.updated', { before: [bundle], after: [updated] });
+  return updated;
 };
 
 const waiting = ({ status }: BundleVolumeState) => status === 'pending' || status === 'starting';

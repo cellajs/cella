@@ -47,11 +47,9 @@ export const resolveChannelListFilters = async (
     if (role || excludeHidden) {
       throw new AppError(403, 'forbidden', 'warn', { entityType: channelType, meta: { reason: 'other_user_membership' } });
     }
-    const whereCallerSeesUser = ctx.var.isSystemAdmin
-      ? undefined
-      : await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) });
+    const whereCallerSeesUser = await findOrganizationIdsWhereSeen(ctx, { userId: memberUserId, access: accessFrom(ctx) });
     // Return identical 403 for missing and unseen users to avoid leaking existence.
-    if (whereCallerSeesUser?.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
+    if (whereCallerSeesUser.length === 0) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
     return { readsAs: 'member', memberUserId, organizationIds: whereCallerSeesUser };
   }
 

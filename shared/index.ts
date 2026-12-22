@@ -3,7 +3,7 @@
 import { hierarchy } from './config/config.default.ts';
 
 export { hierarchy, roles } from './config/config.default.ts';
-export { appConfig, originEnvName, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
+export { appConfig, syncAwayMarginDays, withConfiguredDevPorts } from './src/config-builder/app-config.ts';
 export { appBackendServicePaths, servicePaths } from './src/config-builder/service-paths.ts';
 export type { AppServiceConfig, ConfigMode } from './src/config-builder/types.ts';
 export { type ConfigSwitch, isAuthMethodEnabled, isSwitchOn } from './src/config-switch.ts';

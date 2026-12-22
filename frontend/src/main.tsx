@@ -6,6 +6,7 @@ import '~/lib/embedded-context'; // Must run before the router: it takes a launc
 import '~/lib/monitoring'; // Reports an error while the app boots: the user store it reads loads first, with memory-boot
 import '~/lib/i18n';
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { LucideProvider } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
@@ -24,12 +25,14 @@ import { ToasterProvider } from '~/modules/common/toaster/toaster-provider';
 import { AppRouter } from '~/modules/shell/app-router';
 import { initCutTextTitle } from '~/modules/shell/cut-text-title';
 import { initFaviconBadge } from '~/modules/shell/init-favicon-badge';
+import { initOfflineServices } from '~/modules/shell/offline-services';
 import { ReloadPrompt } from '~/modules/shell/reload-prompt';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
 import { initViewportObserver } from '~/modules/shell/viewport-observer';
+import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
 import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
-import { MemoryQueryProvider } from '~/query/memory-query-provider';
-import { PersistedQueryProvider } from '~/query/persisted-query-provider';
+import { initLocalUserStorage } from '~/query/local-user-storage';
+import { queryClient } from '~/query/query-client';
 import { registersWorker, reloadOntoWaitingWorker } from '~/service-worker/app-update';
 import { registerWorker } from '~/service-worker/register-worker';
 
@@ -45,8 +48,6 @@ client.interceptors.error.use((error, response, request) => {
   return error;
 });
 
-const QueryProvider = memoryBoot ? MemoryQueryProvider : PersistedQueryProvider;
-
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');
 
@@ -58,6 +59,10 @@ initTextEditingObserver();
 initInputModality();
 initCutTextTitle();
 initThemer();
+initChannelEnrichment();
+// A memory boot keeps nothing on the device: it binds no per-user database and starts no offline service.
+// The bind precedes the waiting-worker check: the cache restore runs during it.
+if (!memoryBoot) initLocalUserStorage();
 
 // Removes the service workers a `pnpm offline` run left behind.
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
@@ -79,14 +84,16 @@ if (!(await reloadOntoWaitingWorker())) {
       <MotionConfig reducedMotion="user">
         {/* The attributes repeat the :where(svg.lucide) default of 1rem. */}
         <LucideProvider size="1rem" strokeWidth={appConfig.theme.strokeWidth}>
-          <QueryProvider>
+          <QueryClientProvider client={queryClient}>
             <AppRouter />
             {/* Outside the router: both outlive the root route's component when the root error page replaces it. */}
             {registersWorker() && <ReloadPrompt />}
             <ToasterProvider />
-          </QueryProvider>
+          </QueryClientProvider>
         </LucideProvider>
       </MotionConfig>
     </StrictMode>,
   );
+  // After the render is queued: the upload service's idle wait then falls behind the first render.
+  if (!memoryBoot) initOfflineServices();
 }
