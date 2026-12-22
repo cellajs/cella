@@ -1,22 +1,12 @@
 // review:unreviewed
 
-import { and, eq, sql } from 'drizzle-orm';
-import {
-  appConfig,
-  type Binding,
-  type ChannelIdColumns,
-  checkAccess,
-  hierarchy,
-  type ProductEntityType,
-  rowToCheck,
-  toColumnName,
-  toTableName,
-  type YjsDocRef,
-} from 'shared';
+import { and, eq, getColumns, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { appConfig, type Binding, type CheckableRow, checkAccess, hierarchy, type ProductEntityType, rowToCheck, type YjsDocRef } from 'shared';
 import { channelTables } from '#/db/channel-tables.app';
 import type { Tx } from '#/db/create-connection';
+import { productTables } from '#/db/product-tables.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { getTableColumnNames } from '#/modules/yjs/yjs-queries';
 import { withRlsTx } from './db';
 
 /** Queries the user's memberships with an explicit tenant filter (table has no RLS policy). */
@@ -27,30 +17,28 @@ async function findMemberships(tx: Tx, { userId, tenantId }: { userId: string; t
     .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)));
 }
 
-type EntityRow = Partial<ChannelIdColumns> & {
-  id: string;
-  tenantId: string;
-  organizationId: string;
-  createdBy?: string | null;
-  deletedAt?: Date | null;
-};
+type EntityRow = CheckableRow & { tenantId: string; organizationId: string; deletedAt: string | null };
 
-/** Reads an entity's tenant, ancestor, and ownership columns, or null if absent. */
+/** Reads the columns the permission engine checks (tenant, ancestors, creator, draft and tombstone state), or null if absent. */
 async function findEntityRow(tx: Tx, entityType: ProductEntityType, entityId: string): Promise<EntityRow | null> {
-  const table = toTableName(entityType);
-  const existing = await getTableColumnNames({ var: { db: tx } }, { table });
-  if (!existing.has('id')) return null;
-
-  // Only select optional columns that exist on this entity table.
-  const candidateKeys = ['createdBy', 'publishedAt', 'deletedAt'];
-  for (const ancestor of hierarchy.getOrderedAncestors(entityType)) {
-    candidateKeys.push(appConfig.entityIdColumnKeys[ancestor]);
-  }
-  const selectKeys = [...new Set(['id', 'tenantId', 'organizationId', ...candidateKeys.filter((key) => existing.has(toColumnName(key)))])];
-
-  const projection = selectKeys.map((key) => `"${toColumnName(key)}" AS "${key}"`).join(', ');
-  const { rows } = await tx.execute<EntityRow>(sql`SELECT ${sql.raw(projection)} FROM ${sql.raw(`"${table}"`)} WHERE "id" = ${entityId} LIMIT 1`);
-  return rows[0] ?? null;
+  const table = productTables[entityType]();
+  const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
+  // Not every product drafts or sits below every ancestor: these columns are selected where the table has them
+  const optionalKeys = ['publishedAt', ...hierarchy.getOrderedAncestors(entityType).map((ancestor) => appConfig.entityIdColumnKeys[ancestor])];
+  const optional = Object.fromEntries(optionalKeys.flatMap((key) => (columns[key] ? [[key, columns[key]]] : [])));
+  const rows = await tx
+    .select({
+      ...optional,
+      id: table.id,
+      tenantId: table.tenantId,
+      organizationId: table.organizationId,
+      createdBy: table.createdBy,
+      deletedAt: table.deletedAt,
+    })
+    .from(table)
+    .where(eq(table.id, entityId))
+    .limit(1);
+  return rows.at(0) ?? null;
 }
 
 /** Returns true if any non-organization ancestor channel of the entity is archived. */

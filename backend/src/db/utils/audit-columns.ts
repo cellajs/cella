@@ -11,7 +11,7 @@ export const writerColumn = () =>
     .references(() => actorsTable.id, { onDelete: 'set null' })
     .$type<ActorId>();
 
-/** Who wrote a row and when; every write moves `updatedAt` and `updatedBy`, only through `updateStamps()`. */
+/** Who wrote a row and when; `updatedAt` and `updatedBy` move only through `updateStamps()`. */
 export const auditColumns = () => ({
   createdAt: isoTimestamp().defaultNow().notNull(),
   createdBy: writerColumn(),
