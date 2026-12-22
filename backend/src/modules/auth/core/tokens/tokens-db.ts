@@ -69,6 +69,8 @@ export const tokensTable = defineTable(
     uniqueIndex('tokens_step_up_session_id_idx').on(table.sessionId).where(sql`${table.kind} = 'step-up'`),
     // A token is issued to an address or for a tenant, never both: reads type the column its kind carries as non-null.
     check('tokens_subject_check', sql`(${table.email} IS NULL) <> (${table.tenantId} IS NULL)`),
+    // Every invitation link belongs to a membership invitation.
+    check('tokens_invitation_check', sql`${table.kind} <> 'invitation' OR ${table.invitationId} IS NOT NULL`),
   ],
 );
 

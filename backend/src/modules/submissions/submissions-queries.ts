@@ -1,19 +1,21 @@
 // review:unreviewed
 
-import { and, count, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, getColumns, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
+import type { UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { writeTransaction } from '#/db/write-transaction';
 import { type SubmissionModel, submissionsTable } from '#/modules/submissions/submissions-db';
 import type { submissionListQuerySchema } from '#/modules/submissions/submissions-schema';
+import { emailsTable } from '#/modules/user/emails-db';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { searchFilter } from '#/utils/sql';
 
-/** Responses carry `emailedAt` only as `invited`. */
-const { emailedAt, ...submissionColumns } = getColumns(submissionsTable);
+/** Responses carry `emailedAt` only as `invited`, and no approval. */
+const { emailedAt, approvedAt, approvedBy, ...submissionColumns } = getColumns(submissionsTable);
 
 const submissionOrderColumns = pick(submissionsTable, ['id', 'email', 'createdAt', 'kind']);
 
@@ -71,3 +73,34 @@ export const stampWaitlistSubmissionEmailed = async (ctx: DbContext, { email }: 
       .set({ emailedAt: getIsoDate() })
       .where(and(eq(submissionsTable.email, email), eq(submissionsTable.kind, 'waitlist'), isNull(submissionsTable.emailedAt))),
   );
+
+interface ApproveWaitlistSubmissionsOpts {
+  ids: string[];
+  approvedBy: UserId;
+}
+
+/** Approves the waitlist submissions among `ids` that no one approved yet and whose address no account has proven. */
+export const approveWaitlistSubmissions = async (ctx: DbContext, { ids, approvedBy }: ApproveWaitlistSubmissionsOpts) => {
+  const now = getIsoDate();
+  const provenAddress = ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(eq(emailsTable.email, submissionsTable.email));
+
+  return writeTransaction(ctx, (txCtx) =>
+    txCtx.var.db
+      .update(submissionsTable)
+      .set({ approvedAt: now, approvedBy, emailedAt: sql`coalesce(${submissionsTable.emailedAt}, ${now})` })
+      .where(
+        and(inArray(submissionsTable.id, ids), eq(submissionsTable.kind, 'waitlist'), isNull(submissionsTable.approvedAt), notExists(provenAddress)),
+      )
+      .returning({ id: submissionsTable.id, email: submissionsTable.email }),
+  );
+};
+
+/** Whether a system admin approved the address's waitlist submission. */
+export const hasApprovedWaitlistSubmission = async (ctx: DbContext, { email }: { email: string }) => {
+  const rows = await ctx.var.db
+    .select({ id: submissionsTable.id })
+    .from(submissionsTable)
+    .where(and(eq(submissionsTable.email, email), eq(submissionsTable.kind, 'waitlist'), isNotNull(submissionsTable.approvedAt)))
+    .limit(1);
+  return rows.length > 0;
+};

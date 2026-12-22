@@ -13,6 +13,7 @@ import { channelOrganizationId } from '~/modules/entities/channel-organization-i
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { meKeys } from '~/modules/me/query';
+import { reportInviteSend } from '~/modules/memberships/invite/invite-result';
 import { noteAnsweredMembership } from '~/modules/memberships/member-refresh';
 import { memberQueryKeys, sendInBatches } from '~/modules/memberships/query';
 import type {
@@ -22,7 +23,6 @@ import type {
   MemberUpdateContext,
   UpdateMembershipVariables,
 } from '~/modules/memberships/types';
-import { reportInviteSend } from '~/modules/user/invite/invite-result';
 import { getCurrentUser } from '~/modules/user/user-store';
 import { cancelKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { forEachListQuery, isPagedList, listRows, mapListRows } from '~/query/lists/list-data';
@@ -88,7 +88,9 @@ const invalidateInvites = ({ id: channelId, entityType: channelType, organizatio
 export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
     mutationKey: memberQueryKeys.update,
-    mutationFn: async ({ body, path, query }) => {
+    mutationFn: async ({ body, channel }) => {
+      const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+      const query = { channelId: channel.id, channelType: channel.entityType };
       const { results, unsent } = await sendInBatches(body.emails, (emails) =>
         withStepUp(() => inviteMembers({ body: { ...body, emails }, path, query })),
       );

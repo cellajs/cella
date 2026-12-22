@@ -3,37 +3,13 @@
 import { z } from '@hono/zod-openapi';
 import { createXRoutes, errors, json, jsonBody, xRoute } from '#/core/x-routes';
 import { sysAdminGuard, userGuard } from '#/middlewares/guard';
-import { bulkPointsLimiter, singlePointsLimiter, spamLimiter } from '#/middlewares/rate-limiter/limiters';
+import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { membershipBaseSchema } from '#/modules/memberships/memberships-schema';
-import { mockInviteUsersResponse, mockSystemInvitationCountResponse } from '#/modules/system/system-mocks';
-import {
-  inviteUsersBodySchema,
-  inviteUsersResponseSchema,
-  sendNewsletterBodySchema,
-  systemUserUpdateBodySchema,
-} from '#/modules/system/system-schema';
+import { sendNewsletterBodySchema, systemUserUpdateBodySchema } from '#/modules/system/system-schema';
 import { userSchema } from '#/modules/user/user-schema';
 import { batchResponseSchema, booleanTransformSchema, idsBodySchema, userIdParamSchema, validIdSchema } from '#/schemas';
 
 export const systemRoutes = createXRoutes(['system', 'cella'], {
-  inviteUsers: xRoute({
-    method: 'post',
-    path: '/users/~invite',
-    xGuard: [userGuard, sysAdminGuard],
-    xRateLimiter: [spamLimiter, bulkPointsLimiter],
-    summary: 'Invite to system',
-    description: 'Invites one or more users to the system by email to onboard system-level users or admins.',
-    request: { body: jsonBody(inviteUsersBodySchema) },
-    responses: { 200: json('Invitations sent', inviteUsersResponseSchema, mockInviteUsersResponse()) },
-  }),
-  countSystemInvitations: xRoute({
-    method: 'get',
-    path: '/system/~count-invitations',
-    xGuard: [userGuard, sysAdminGuard],
-    summary: 'Count pending system invitations',
-    description: 'Returns the count of email addresses with an active, unexpired system invitation sent outside any organization.',
-    responses: { 200: json('Pending invitations', z.object({ count: z.number().int() }), mockSystemInvitationCountResponse()) },
-  }),
   batchDeleteUsers: xRoute({
     method: 'post',
     path: '/users/~batch-delete',

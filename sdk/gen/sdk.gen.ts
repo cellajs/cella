@@ -20,6 +20,9 @@ import type {
   ApproveLtiInstallationData,
   ApproveLtiInstallationErrors,
   ApproveLtiInstallationResponses,
+  ApproveSubmissionsData,
+  ApproveSubmissionsErrors,
+  ApproveSubmissionsResponses,
   ArchiveChannelData,
   ArchiveChannelErrors,
   ArchiveChannelResponses,
@@ -67,9 +70,6 @@ import type {
   ConfirmInvitationAddressResponses,
   ConfirmMagicLinkData,
   ConfirmMagicLinkErrors,
-  CountSystemInvitationsData,
-  CountSystemInvitationsErrors,
-  CountSystemInvitationsResponses,
   CreateApiKeyData,
   CreateApiKeyErrors,
   CreateApiKeyResponses,
@@ -229,9 +229,6 @@ import type {
   InviteMembersData,
   InviteMembersErrors,
   InviteMembersResponses,
-  InviteUsersData,
-  InviteUsersErrors,
-  InviteUsersResponses,
   JoinOrganizationData,
   JoinOrganizationErrors,
   JoinOrganizationResponses,
@@ -502,6 +499,7 @@ import {
   zAcceptInvitationResponse,
   zAcceptInvitationTokenResponse,
   zApproveLtiInstallationResponse,
+  zApproveSubmissionsResponse,
   zArchiveChannelResponse,
   zBatchCreateAttachmentsResponse,
   zBatchCreateOrganizationsResponse,
@@ -517,7 +515,6 @@ import {
   zCheckMemberInviteResponse,
   zCheckSlugResponse,
   zConfirmInvitationAddressResponse,
-  zCountSystemInvitationsResponse,
   zCreateApiKeyResponse,
   zCreateBundleResponse,
   zCreateConnectionResponse,
@@ -566,7 +563,6 @@ import {
   zGetYjsTokenResponse,
   zImportLinkImageResponse,
   zInviteMembersResponse,
-  zInviteUsersResponse,
   zJoinOrganizationResponse,
   zLeaveMembershipResponse,
   zLinkAttachmentKeysResponse,
@@ -4186,6 +4182,31 @@ export const createSubmission = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Approve submissions
+ *
+ * Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.
+ *
+ * **POST /submissions:approve** ·· [approveSubmissions](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/POST/submissions:approve) ·· _submissions · cella_
+ *
+ * @param {approveSubmissionsData} options
+ * @param {string[]} options.body.ids - `string[]`
+ * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
+ */
+export const approveSubmissions = <ThrowOnError extends boolean = true>(
+  options: Options<ApproveSubmissionsData, ThrowOnError>,
+): RequestResult<ApproveSubmissionsResponses, ApproveSubmissionsErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<ApproveSubmissionsResponses, ApproveSubmissionsErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zApproveSubmissionsResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/submissions:approve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Delete submissions
  *
  * Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.
@@ -4208,51 +4229,6 @@ export const batchDeleteSubmissions = <ThrowOnError extends boolean = true>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
-  });
-
-/**
- * Invite to system
- *
- * Invites one or more users to the system by email to onboard system-level users or admins.
- *
- * **POST /users:invite** ·· [inviteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:invite) ·· _system · cella_
- *
- * @param {inviteUsersData} options
- * @param {string[]} options.body.emails - `string[]`
- * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
- */
-export const inviteUsers = <ThrowOnError extends boolean = true>(
-  options: Options<InviteUsersData, ThrowOnError>,
-): RequestResult<InviteUsersResponses, InviteUsersErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<InviteUsersResponses, InviteUsersErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zInviteUsersResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/users:invite',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Count pending system invitations
- *
- * Returns the count of email addresses with an active, unexpired system invitation sent outside any organization.
- *
- * **GET /system:count-invitations** ·· [countSystemInvitations](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/GET/system:count-invitations) ·· _system · cella_
- *
- * @param {countSystemInvitationsData} options
- * @returns Possible status codes: 200, 400, 401, 403, 429
- */
-export const countSystemInvitations = <ThrowOnError extends boolean = true>(
-  options?: Options<CountSystemInvitationsData, ThrowOnError>,
-): RequestResult<CountSystemInvitationsResponses, CountSystemInvitationsErrors, ThrowOnError, 'data'> =>
-  (options?.client ?? client).get<CountSystemInvitationsResponses, CountSystemInvitationsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zCountSystemInvitationsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/system:count-invitations',
-    ...options,
   });
 
 /**

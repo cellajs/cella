@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { describeDigestRow } from '#/modules/notification/helpers/render-digest-html';
-import { magicLinkEmail, memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../emails';
+import { magicLinkEmail, memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail } from '../../emails';
 import { EmailButton } from '../../emails/components';
 import { render } from '../../emails/renderer/render';
 import { memberRole } from '../fixtures';
@@ -29,15 +29,13 @@ describe('email templates escape names interpolated into HTML', () => {
     expect(html).toContain('<strong>');
   });
 
-  it('must not inject a link into an invite with token, a member-added or a system invite email', async () => {
+  it('must not inject a link into an invite with token or a member-added email', async () => {
     const statics = { senderName: hostile, entityName: hostile, role: memberRole };
     const withToken = memberInviteWithTokenEmail.translate('en', statics);
     const added = memberAddedEmail.translate('en', statics);
-    const system = systemInviteEmail.translate('en', { senderName: hostile });
     const htmls = await Promise.all([
       render(memberInviteWithTokenEmail.component({ ...withToken, inviteLink: link, frame: { lang: 'en', supportText: 'Support' } })),
       render(memberAddedEmail.component({ ...added, name: 'Emily', entityLink: link, frame: { lang: 'en', supportText: 'Support' } })),
-      render(systemInviteEmail.component({ ...system, inviteLink: link, frame: { lang: 'en', supportText: 'Support' } })),
     ]);
 
     for (const html of htmls) {

@@ -36,7 +36,6 @@ export const mockRedeemedLinkResponse = (key = 'token-data:default') =>
   withFakerSeed(key, () => ({
     email: faker.internet.email({ provider: 'demo.local' }).toLowerCase(),
     userId: mockUuid(),
-    invitationId: undefined,
     inviterName: faker.person.fullName(),
   }));
 

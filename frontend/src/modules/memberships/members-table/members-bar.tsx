@@ -16,10 +16,10 @@ import { toastOffline } from '~/modules/common/toaster/toaster';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { ChannelInvitationsCount } from '~/modules/memberships/channel-invitations-count';
 import { DeleteMemberships } from '~/modules/memberships/delete-memberships';
+import { openInviteDialog } from '~/modules/memberships/invite/invite-users';
 import type { MembersTableProps } from '~/modules/memberships/members-table/members-table';
 import { fetchMembersForExport } from '~/modules/memberships/query';
 import type { Member, MembersSearch } from '~/modules/memberships/types';
-import { openInviteDialog } from '~/modules/user/invite/invite-users';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 

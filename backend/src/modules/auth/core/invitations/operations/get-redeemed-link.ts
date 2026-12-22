@@ -17,18 +17,15 @@ type RedeemedLink = z.infer<typeof redeemedLinkSchema>;
 /** What a validated single-use token stands for, including an invitation's sender, channel and role. */
 export async function getRedeemedLinkOp(ctx: DbContext, token: TokenModel): Promise<RedeemedLink> {
   // An absent id is left out of the answer: JSON drops an undefined field.
-  const link: RedeemedLink = {
-    email: token.email,
-    userId: token.userId ?? undefined,
-    invitationId: token.invitationId ?? undefined,
-  };
+  const link: RedeemedLink = { email: token.email, userId: token.userId ?? undefined };
 
-  if (token.kind === 'invitation' && token.createdBy) {
+  // Only an invitation link holds an invitation.
+  if (!token.invitationId) return link;
+
+  if (token.createdBy) {
     const sender = await findUserById(ctx, { id: token.createdBy });
     if (sender) link.inviterName = sender.name;
   }
-
-  if (!token.invitationId) return link;
 
   const invitation = await findInvitationById(ctx, { id: token.invitationId });
   if (invitation) {

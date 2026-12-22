@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, countDistinct, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { unhandled } from 'shared/utils/unhandled';
 import type { DbContext } from '#/core/context';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -13,7 +13,7 @@ import {
 } from '#/modules/auth/core/tokens/token-policies';
 import { type InsertTokenModel, tokensTable, type UnsafeTokenModel } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
-import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
+import { getIsoDate } from '#/utils/iso-date';
 
 /** Addressed token row with secret hashes omitted. */
 export interface TokenModel extends Omit<UnsafeTokenModel, 'secretHash' | 'singleUseToken' | 'email'> {
@@ -36,53 +36,10 @@ export const findInvitationToken = async (ctx: DbContext, { id }: { id: string }
   return token && addressed(token);
 };
 
-/** Locks an invitation token row for the transaction to serialize concurrent resends; returns false if absent. */
-export const lockInvitationToken = async (ctx: DbContext, { id }: { id: string }) => {
-  const rows = await ctx.var.db.select({ id: tokensTable.id }).from(tokensTable).where(invitationTokenWhere(id)).for('update');
-  return rows.length > 0;
-};
-
-/** Filter for unexpired system invitation tokens based on `createdAt` (redemption shortens `expiresAt`). */
-const activeSystemInvitationWhere = () =>
-  and(eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), gt(tokensTable.createdAt, isoDateAgo(tokenPolicies.invitation.ttl)));
-
-/** Returns whether `email` has an unexpired system invitation token. */
-export const hasActiveSystemInvitationToken = async (ctx: DbContext, { email }: { email: string }) => {
-  const [activeToken] = await ctx.var.db
-    .select({ id: tokensTable.id })
-    .from(tokensTable)
-    .where(and(eq(tokensTable.email, email), activeSystemInvitationWhere()))
-    .limit(1);
-  return !!activeToken;
-};
-
-/** Counts distinct emails with an unexpired system invitation token. */
-export const countActiveSystemInvitations = async (ctx: DbContext) => {
-  const [row] = await ctx.var.db
-    .select({ count: countDistinct(tokensTable.email) })
-    .from(tokensTable)
-    .where(activeSystemInvitationWhere());
-  return row.count;
-};
-
-/** Finds unredeemed system invitation tokens (including expired) for `emails`. */
-export const findSystemInvitationTokens = async (ctx: DbContext, { emails }: { emails: string[] }) =>
-  ctx.var.db
-    .select({ id: tokensTable.id, email: tokensTable.email, expiresAt: tokensTable.expiresAt })
-    .from(tokensTable)
-    .where(
-      and(inArray(tokensTable.email, emails), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId), isNull(tokensTable.redeemedAt)),
-    );
-
 /** Deletes all tokens associated with `invitationIds`. */
 export const deleteInvitationTokens = async (ctx: DbContext, { invitationIds }: { invitationIds: string[] }) => {
   if (!invitationIds.length) return;
   await ctx.var.db.delete(tokensTable).where(inArray(tokensTable.invitationId, invitationIds));
-};
-
-/** Deletes system invitation tokens for `email`. */
-export const deleteSystemInvitationTokens = async (ctx: DbContext, { email }: { email: string }) => {
-  await ctx.var.db.delete(tokensTable).where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'invitation'), isNull(tokensTable.invitationId)));
 };
 
 /** Deletes magic-link tokens for `userId` sent to `emails`. */
@@ -111,8 +68,7 @@ interface ReplacingToken extends Partial<Pick<InsertTokenModel, 'userId' | 'invi
 const replacedTokensWhere = {
   magic: (token) =>
     token.userId ? or(eq(tokensTable.email, token.email), eq(tokensTable.userId, token.userId)) : eq(tokensTable.email, token.email),
-  invitation: (token) =>
-    token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : and(eq(tokensTable.email, token.email), isNull(tokensTable.invitationId)),
+  invitation: (token) => (token.invitationId ? eq(tokensTable.invitationId, token.invitationId) : undefined),
   'sso-add-identity': (token) => (token.userId ? eq(tokensTable.userId, token.userId) : undefined),
   'step-up': (token) => (token.sessionId ? eq(tokensTable.sessionId, token.sessionId) : undefined),
   // Every sign-in holds its own MFA challenge.

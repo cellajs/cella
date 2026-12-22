@@ -8,7 +8,7 @@ import { mockSubmissionResponse } from '#/modules/submissions/submissions-mocks'
 import { listQuerySchema, orderByQuerySchema, validEmailSchema } from '#/schemas';
 
 export const submissionSchema = createSelectSchema(submissionsTable)
-  .omit({ emailedAt: true })
+  .omit({ emailedAt: true, approvedAt: true, approvedBy: true })
   .extend({ kind: z.enum(submissionKinds), invited: z.boolean() })
   .openapi('Submission', {
     description:

@@ -2492,10 +2492,9 @@ export type GetRedeemedLinkResponses = {
   200: {
     email: string;
     userId?: string;
-    invitationId?: string;
     ssoConnectionId?: string;
     /**
-     * Display name of the user who sent the invitation, including system invitations.
+     * Display name of the user who sent the invitation.
      */
     inviterName?: string;
     invitation?: {
@@ -9762,6 +9761,68 @@ export type CreateSubmissionResponses = {
 
 export type CreateSubmissionResponse = CreateSubmissionResponses[keyof CreateSubmissionResponses];
 
+export type ApproveSubmissionsData = {
+  body: {
+    /**
+     * One to 50 entity IDs.
+     */
+    ids: Array<string>;
+  };
+  path?: never;
+  query?: never;
+  url: '/submissions:approve';
+};
+
+export type ApproveSubmissionsErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type ApproveSubmissionsError = ApproveSubmissionsErrors[keyof ApproveSubmissionsErrors];
+
+export type ApproveSubmissionsResponses = {
+  /**
+   * Success
+   */
+  200: {
+    results: Array<unknown>;
+    /**
+     * IDs rejected by the batch operation.
+     */
+    refusedIds: Array<string>;
+    /**
+     * Map of rejection reason codes to rejected IDs.
+     */
+    refusalReasons?: {
+      [key: string]: Array<string>;
+    };
+  };
+};
+
+export type ApproveSubmissionsResponse = ApproveSubmissionsResponses[keyof ApproveSubmissionsResponses];
+
 export type BatchDeleteSubmissionsData = {
   body: {
     /**
@@ -9823,105 +9884,6 @@ export type BatchDeleteSubmissionsResponses = {
 };
 
 export type BatchDeleteSubmissionsResponse = BatchDeleteSubmissionsResponses[keyof BatchDeleteSubmissionsResponses];
-
-export type InviteUsersData = {
-  body: {
-    emails: Array<string>;
-  };
-  path?: never;
-  query?: never;
-  url: '/users:invite';
-};
-
-export type InviteUsersErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type InviteUsersError = InviteUsersErrors[keyof InviteUsersErrors];
-
-export type InviteUsersResponses = {
-  /**
-   * Invitations sent
-   */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    refusedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    refusalReasons?: {
-      [key: string]: Array<string>;
-    };
-    invitationCount: number;
-  };
-};
-
-export type InviteUsersResponse = InviteUsersResponses[keyof InviteUsersResponses];
-
-export type CountSystemInvitationsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: '/system:count-invitations';
-};
-
-export type CountSystemInvitationsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type CountSystemInvitationsError = CountSystemInvitationsErrors[keyof CountSystemInvitationsErrors];
-
-export type CountSystemInvitationsResponses = {
-  /**
-   * Pending invitations
-   */
-  200: {
-    count: number;
-  };
-};
-
-export type CountSystemInvitationsResponse = CountSystemInvitationsResponses[keyof CountSystemInvitationsResponses];
 
 export type BatchDeleteUsersData = {
   body: {

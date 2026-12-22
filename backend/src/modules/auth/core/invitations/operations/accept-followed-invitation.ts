@@ -17,7 +17,7 @@ export interface FollowedInvitation {
 }
 
 /**
- * The membership invitation whose link this browser opened; null when no link was opened and for a system invitation.
+ * The membership invitation whose link this browser opened; null when no link was opened.
  * Read it before the sign-in proves the inbox: that proof's claim deletes the links of the invitations it claims.
  */
 export const findFollowedInvitation = async (ctx: RequestContext): Promise<FollowedInvitation | null> => {

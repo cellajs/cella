@@ -65,7 +65,7 @@ describe('Secret columns in responses', async () => {
   const call = await createAppClient();
   let organization: { id: string; tenantId: string };
   let admin: { id: string; sessionCookie: string };
-  let invitee: { invitationId: string; tokenId: string; invitationCookie: string };
+  let invitee: { userId: string; tokenId: string; invitationCookie: string };
   let serviceAccountId: string;
   let apiKeyId: string;
   let rolledKeyId: string;
@@ -92,7 +92,7 @@ describe('Secret columns in responses', async () => {
       token: 'invoked',
     });
     invitee = {
-      invitationId: invited.invitation.id,
+      userId: inviteeUser.id,
       tokenId: invited.token.id,
       invitationCookie: invited.invitationCookie,
     };
@@ -133,7 +133,7 @@ describe('Secret columns in responses', async () => {
       tables: ['tokens'],
       send: () => rawJsonRequest(`/auth/token/invitation/${invitee.tokenId}`, invitee.invitationCookie),
       status: 200,
-      shows: () => [invitee.invitationId],
+      shows: () => [invitee.userId],
     },
     {
       route: 'POST /auth/generate-passkey-challenge',

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
-import { issueToken, issueTokens, readCookieToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueToken, readCookieToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { type AddressedTokenKind, isTokenKind, type LinkTokenKind, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
@@ -69,6 +69,12 @@ const expire = (id: string) =>
 
 const address = () => `${nanoid(8)}@token-lifecycle.test`.toLowerCase();
 
+/** A fresh link to a new membership invitation: every invitation link belongs to one. */
+const invitationLink = async () => {
+  const { invitation } = await createInvitation({ organization: await createTestOrganization(), email: address() });
+  return issueToken(ctx, { kind: 'invitation', email: invitation.email, invitationId: invitation.id });
+};
+
 afterEach(async () => await clearDatabase());
 
 describe('issueToken', () => {
@@ -101,25 +107,17 @@ describe('issueToken', () => {
     expect(await rowOf(second.token.id)).toBeDefined();
   });
 
-  it('replaces the earlier links of a membership invitation, and of an address for a system invitation', async () => {
+  it('replaces the earlier links of a membership invitation', async () => {
     const email = address();
     const inviter = await createTestUser(address());
     const invitationTo = async () => createInvitation({ organization: await createTestOrganization(), email, createdBy: inviter.id });
     const [first, other] = [await invitationTo(), await invitationTo()];
 
-    const [rotated, system] = await issueTokens(ctx, [
-      { kind: 'invitation', email, invitationId: first.invitation.id },
-      { kind: 'invitation', email },
-    ]);
+    const rotated = await issueToken(ctx, { kind: 'invitation', email, invitationId: first.invitation.id });
 
     expect(await rowOf(first.token.id)).toBeUndefined();
     expect(await rowOf(rotated.token.id)).toBeDefined();
     expect(await rowOf(other.token.id)).toBeDefined();
-
-    const reissued = await issueToken(ctx, { kind: 'invitation', email });
-    expect(await rowOf(system.token.id)).toBeUndefined();
-    expect(await rowOf(reissued.token.id)).toBeDefined();
-    expect(await rowOf(rotated.token.id)).toBeDefined();
   });
 
   it('keeps every open MFA challenge', async () => {
@@ -163,7 +161,7 @@ const racingOnRow = async <T>(tokenId: string, redeem: () => Promise<T>): Promis
 
 describe('redeemToken', () => {
   it('ties a link to the one browser that redeems it first', async () => {
-    const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
+    const { token, rawToken } = await invitationLink();
 
     // Two redemptions at the same moment: the compare-and-set alone decides which browser the link is tied to.
     const [first, second] = await racingOnRow(token.id, () =>
@@ -184,7 +182,7 @@ describe('redeemToken', () => {
     const winnerCookie = setCookiePair(winner, 'invitation');
     expect((await request(`/open/invitation/${rawToken}`, [winnerCookie])).status).toBe(200);
 
-    const otherLink = await issueToken(ctx, { kind: 'invitation', email: address() });
+    const otherLink = await invitationLink();
     const otherCookie = setCookiePair(await request(`/open/invitation/${otherLink.rawToken}`), 'invitation');
     const replay = await request(`/open/invitation/${rawToken}`, [otherCookie]);
     expect(replay.status).toBe(401);
@@ -207,7 +205,7 @@ describe('redeemToken', () => {
 
 describe('readCookieToken', () => {
   it('reads the redeemed link its cookie names, and spends nothing', async () => {
-    const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
+    const { token, rawToken } = await invitationLink();
     const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');
 
     const response = await request('/read/invitation', [cookie]);
@@ -263,7 +261,7 @@ describe('spendCookieToken', () => {
   });
 
   it('spends a redeemed link through its single-use cookie, never through its raw value', async () => {
-    const { token, rawToken } = await issueToken(ctx, { kind: 'invitation', email: address() });
+    const { token, rawToken } = await invitationLink();
 
     const byRawValue = await request('/spend/invitation', [authCookie('invitation', rawToken)], 'POST');
     expect(await byRawValue.json()).toMatchObject({ spent: null });

@@ -30,6 +30,17 @@ export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
     request: { query: submissionListQuerySchema },
     responses: { 200: json('Submissions', listPageSchema(submissionSchema), mockSubmissionsPageResponse()) },
   }),
+  approveSubmissions: xRoute({
+    method: 'post',
+    path: '/~approve',
+    xGuard: [userGuard, sysAdminGuard],
+    xRateLimiter: [spamLimiter, bulkPointsLimiter],
+    summary: 'Approve submissions',
+    description:
+      'Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.',
+    request: { body: jsonBody(idsBodySchema()) },
+    responses: { 200: json('Success', batchResponseSchema()) },
+  }),
   batchDeleteSubmissions: xRoute({
     method: 'post',
     path: '/~batch-delete',

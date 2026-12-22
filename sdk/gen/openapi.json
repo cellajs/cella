@@ -557,13 +557,13 @@
     },
     {
       "name": "submissions",
-      "description": "Endpoints for handling public form submissions, including contact messages, info requests, and waitlist entries.",
+      "description": "Endpoints for handling public form submissions, including contact messages, info requests, and waitlist entries, and for approving waitlist entries.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "system",
-      "description": "System-level endpoints for system admins to invite, update, and delete users, join organizations as an admin, and send newsletters to selected organizations.",
+      "description": "System-level endpoints for system admins to update and delete users, join organizations as an admin, and send newsletters to selected organizations.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -788,7 +788,7 @@
         "what": "Contact messages, waitlist entries and info requests",
         "period": "submissionDays",
         "days": 90,
-        "anchor": "creation",
+        "anchor": "lastChange",
         "job": "retention"
       },
       {
@@ -7892,15 +7892,12 @@
                     "userId": {
                       "type": "string"
                     },
-                    "invitationId": {
-                      "type": "string"
-                    },
                     "ssoConnectionId": {
                       "type": "string"
                     },
                     "inviterName": {
                       "type": "string",
-                      "description": "Display name of the user who sent the invitation, including system invitations."
+                      "description": "Display name of the user who sent the invitation."
                     },
                     "invitation": {
                       "type": "object",
@@ -21613,6 +21610,99 @@
         }
       }
     },
+    "/submissions:approve": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "approveSubmissions",
+        "tags": ["submissions", "cella"],
+        "summary": "Approve submissions",
+        "description": "Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.",
+        "x-guard": ["userGuard", "sysAdminGuard"],
+        "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "One to 50 entity IDs."
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {},
+                      "maxItems": 0
+                    },
+                    "refusedIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "IDs rejected by the batch operation."
+                    },
+                    "refusalReasons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "description": "Map of rejection reason codes to rejected IDs."
+                    }
+                  },
+                  "required": ["results", "refusedIds"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
     "/submissions:batch-delete": {
       "post": {
         "security": [
@@ -21699,156 +21789,6 @@
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/users:invite": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "inviteUsers",
-        "tags": ["system", "cella"],
-        "summary": "Invite to system",
-        "description": "Invites one or more users to the system by email to onboard system-level users or admins.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "emails": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "email",
-                      "minLength": 4,
-                      "maxLength": 255
-                    },
-                    "minItems": 1,
-                    "maxItems": 50
-                  }
-                },
-                "required": ["emails"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Invitations sent",
-            "content": {
-              "application/json": {
-                "example": {
-                  "results": [],
-                  "refusedIds": [],
-                  "invitationCount": 2
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "refusedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "refusalReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    },
-                    "invitationCount": {
-                      "type": "number"
-                    }
-                  },
-                  "required": ["results", "refusedIds", "invitationCount"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/system:count-invitations": {
-      "get": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "countSystemInvitations",
-        "tags": ["system", "cella"],
-        "summary": "Count pending system invitations",
-        "description": "Returns the count of email addresses with an active, unexpired system invitation sent outside any organization.",
-        "x-guard": ["userGuard", "sysAdminGuard"],
-        "x-rate-limiter": ["readLimiter"],
-        "responses": {
-          "200": {
-            "description": "Pending invitations",
-            "content": {
-              "application/json": {
-                "example": {
-                  "count": 3
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "count": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": ["count"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"

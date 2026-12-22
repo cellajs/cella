@@ -5,7 +5,18 @@ import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, cookieChange, cookiesAfter, createTestUser, expectRefusal, insertTestToken, sessionRow, tokenRow } from '../helpers';
+import {
+  authCookie,
+  cookieChange,
+  cookiesAfter,
+  createTestOrganization,
+  createTestUser,
+  expectRefusal,
+  insertTestToken,
+  sessionRow,
+  tokenRow,
+} from '../helpers';
+import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
@@ -131,10 +142,10 @@ describe('Sign-out after opening an invitation', async () => {
 
   it('must delete the invitation cookie at sign-out', async () => {
     const user = await createTestUser(`invitee-${nanoid(6)}@security-test.com`.toLowerCase());
-    const singleUse = nanoid(40);
-    const { row } = await insertTestToken('invitation', { email: user.email }, { openedWith: singleUse });
+    const organization = await createTestOrganization();
+    const { token: row, invitationCookie } = await createInvitation({ organization, email: user.email, token: 'invoked' });
     const session = await insertSession(user);
-    const browser = `${session.cookie}; ${authCookie('invitation', singleUse)}`;
+    const browser = `${session.cookie}; ${invitationCookie}`;
     const readInvitation = (cookie: string) =>
       call(getRedeemedLink, { path: { kind: 'invitation', id: row.id }, headers: { ...defaultHeaders, Cookie: cookie } });
 

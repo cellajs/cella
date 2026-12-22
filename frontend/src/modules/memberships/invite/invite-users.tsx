@@ -7,6 +7,7 @@ import { type ComponentType, Fragment, type RefObject, type SubmitEvent, useRef,
 import { FormProvider, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type ChannelEntityType, hierarchy, isUnpublishedDraft } from 'shared';
+import { objectEntries } from 'shared/utils/object-keys';
 import type { TKey } from '~/lib/i18n-locales';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { CancelButton } from '~/modules/common/form-fields/cancel-button';
@@ -20,26 +21,26 @@ import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/memberships/invite/invite-fields';
+import { type InviteForm, type InviteFormValues, inviteDialogId, useInviteForm } from '~/modules/memberships/invite/invite-form';
+import { InviteGroups } from '~/modules/memberships/invite/invite-groups';
+import { inviteFormId } from '~/modules/memberships/invite/invite-result';
+import { useInviteCheck } from '~/modules/memberships/invite/use-invite-check';
+import { useInviteList } from '~/modules/memberships/invite/use-invite-list';
+import { useInviteMemberMutation } from '~/modules/memberships/query-mutations';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 import { FormField, FormItem, FormLabel } from '~/modules/ui/form';
-import { InviteBulkField, InviteEmailField, type InviteFieldProps, InviteSearchField } from '~/modules/user/invite/invite-fields';
-import { InviteGroups } from '~/modules/user/invite/invite-groups';
-import { inviteFormId } from '~/modules/user/invite/invite-result';
-import { type InviteForm, inviteDialogId, useInviteForm, useInviteSubmit } from '~/modules/user/invite/invite-submit';
-import { useInviteCheck } from '~/modules/user/invite/use-invite-check';
-import { useInviteList } from '~/modules/user/invite/use-invite-list';
 import { focusOnMount } from '~/utils/focus-on-mount';
 import { tw } from '~/utils/tw';
 
 type InviteMode = 'email' | 'search' | 'bulk';
 
 interface OpenInviteDialogOptions {
-  /** Absent for a system invite. */
-  channel?: EnrichedChannel;
+  channel: EnrichedChannel;
   triggerRef: TriggerRef;
-  /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
-  containerRef?: RefObject<HTMLDivElement | null>;
+  /** The element under the table bar the dialog renders into. */
+  containerRef: RefObject<HTMLDivElement | null>;
 }
 
 export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInviteDialogOptions) {
@@ -48,9 +49,9 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     triggerRef,
     drawerOnMobile: false,
     className: tw('w-auto border shadow-none sm:max-w-4xl'),
-    container: containerRef && { ref: containerRef, overlay: true },
-    title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel?.id)} />,
-    description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),
+    container: { ref: containerRef, overlay: true },
+    title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel.id)} />,
+    description: <NamedText i18nKey="c:invite_members.text" name={channel.name} />,
   });
 }
 
@@ -159,7 +160,7 @@ function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
 }
 
 interface InviteUsersProps {
-  channel?: EnrichedChannel;
+  channel: EnrichedChannel;
 }
 
 /**
@@ -173,33 +174,36 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
 
-  const form = useInviteForm(channel?.id, channel?.entityType);
+  const form = useInviteForm(channel);
   const list = useInviteList(form);
   const role = useWatch({ control: form.control, name: 'role' });
 
-  const draft = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
+  const draft = isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
   const check = useInviteCheck(channel, list.emails, list.unparsed, draft, list.people, role);
 
-  const { onSubmit, isPending } = useInviteSubmit({
-    channel,
-    shownOut: check.groups.out,
-    onSent: (unsent) => {
-      if (unsent.length) return list.keep(unsent);
-      list.reset();
-      overlay?.close();
-    },
-  });
+  const { mutate: sendInvite, isPending } = useInviteMemberMutation();
+
+  // The mutation reports the result itself; this runs only while the form is mounted.
+  const onSubmit = ({ emails }: InviteFormValues) =>
+    sendInvite(
+      { body: { emails, role }, channel, shownOut: check.groups.out },
+      {
+        onSuccess: ({ unsent }) => {
+          if (unsent.length) return list.keep(unsent);
+          list.reset();
+          overlay?.close();
+        },
+      },
+    );
 
   // The list stays across a switch.
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    const title = <InviteTitle formId={inviteFormId(channel?.id)} mode={mode} onBack={() => chooseMode(null)} />;
+    const title = <InviteTitle formId={inviteFormId(channel.id)} mode={mode} onBack={() => chooseMode(null)} />;
     dialoger.getState().update(inviteDialogId, { title });
   };
 
-  // Searching people needs a channel to check them against.
-  const modes: InviteMode[] = channel ? ['email', 'search', 'bulk'] : ['email', 'bulk'];
   const Field = inviteMode ? inviteModes[inviteMode].Field : null;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -226,9 +230,9 @@ export function InviteUsers({ channel }: InviteUsersProps) {
             {inviteMode && Field ? (
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
                 <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
-                {channel && <InviteRoleField form={form} channel={channel} draft={draft} />}
+                <InviteRoleField form={form} channel={channel} draft={draft} />
                 {/* The chooser stands alone: a list kept from unsaved values or an earlier mode shows after the pick */}
-                {list.hasList && <InviteGroups check={check} list={list} draft={draft} role={channel ? role : undefined} />}
+                {list.hasList && <InviteGroups check={check} list={list} draft={draft} role={role} />}
                 <FormActions>
                   <SubmitButton disabled={!invite && !resend} loading={isPending}>
                     <SendIcon />
@@ -247,28 +251,25 @@ export function InviteUsers({ channel }: InviteUsersProps) {
                 exit={{ scale: 0.9, opacity: 0 }}
                 className="grid w-full gap-2 py-3 outline-hidden sm:h-40 sm:auto-cols-fr sm:grid-flow-col sm:gap-3"
               >
-                {modes.map((mode) => {
-                  const { label, icon: Icon } = inviteModes[mode];
-                  return (
-                    <Button
-                      key={mode}
-                      type="button"
-                      variant="outline"
-                      size="auto"
-                      className="group/tile gap-3 rounded-xl p-3 py-6 text-left sm:py-10"
-                      onClick={() => chooseMode(mode)}
-                    >
-                      <Icon className="size-12 stroke-1" />
-                      <span className="flex flex-col truncate">
-                        <span>{t(label)}</span>
-                        <span className="text-muted-foreground group-hover/tile:text-foreground mt-1 flex items-center truncate transition-colors">
-                          <strong>{t('c:continue')}</strong>
-                          <ChevronRightIcon className="ml-1" />
-                        </span>
+                {objectEntries(inviteModes).map(([mode, { label, icon: Icon }]) => (
+                  <Button
+                    key={mode}
+                    type="button"
+                    variant="outline"
+                    size="auto"
+                    className="group/tile gap-3 rounded-xl p-3 py-6 text-left sm:py-10"
+                    onClick={() => chooseMode(mode)}
+                  >
+                    <Icon className="size-12 stroke-1" />
+                    <span className="flex flex-col truncate">
+                      <span>{t(label)}</span>
+                      <span className="text-muted-foreground group-hover/tile:text-foreground mt-1 flex items-center truncate transition-colors">
+                        <strong>{t('c:continue')}</strong>
+                        <ChevronRightIcon className="ml-1" />
                       </span>
-                    </Button>
-                  );
-                })}
+                    </span>
+                  </Button>
+                ))}
               </motion.div>
             )}
           </AnimatePresence>

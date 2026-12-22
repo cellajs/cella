@@ -6,7 +6,7 @@ import { env } from '#/env';
 import { mailer, neutralizeBrevoTags } from '#/lib/mailer';
 import { getEmailTemplates } from '#/lib/module';
 import '#/modules.app'; // composition root: registers every module's email templates
-import { sendChannelInviteEmails, sendMemberAddedEmails, sendSystemInviteEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { sendChannelInviteEmails, sendMemberAddedEmails } from '#/modules/memberships/operations/send-invitation-emails';
 import { digestEmail } from '#/modules/notification/emails/digest-email';
 import { mentionEmail } from '#/modules/notification/emails/mention-email';
 import { describeDigestRow, htmlToExcerpt, renderSectionsHtml } from '#/modules/notification/helpers/render-digest-html';
@@ -82,7 +82,6 @@ it('must not give a mail app a link or a whole message to show via a name in an 
   const sender = { name, email: 'jane@example.test' };
   const channel = { channelType: 'organization' as const, channelId: 'c', tenantId: 't', organizationId: 'c', role: memberRole, name };
   const organization = { defaultLanguageCode: 'en', name };
-  await sendSystemInviteEmails(ctx, { sender, invited: [{ email: 'a@example.test', rawToken: 'token' }] });
   await sendChannelInviteEmails(ctx, {
     sender,
     channel,
@@ -91,7 +90,7 @@ it('must not give a mail app a link or a whole message to show via a name in an 
   });
   await sendMemberAddedEmails(ctx, { sender, channel, organization, added: [{ email: 'b@example.test' }] });
 
-  expect(fetchMock).toHaveBeenCalledTimes(4);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
   for (const [, init] of fetchMock.mock.calls) {
     const { subject, htmlContent, messageVersions } = JSON.parse(String(init?.body)) as SentBody;
     for (const part of [subject, htmlContent, messageVersions[0].textContent]) {

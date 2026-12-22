@@ -26,7 +26,7 @@ Both the IP allowlist and rate limiters read the client IP appended by the outer
 
 ## Sign-up
 
-Accounts require a verified email inbox (except [anonymous accounts](./authentication/SESSIONS.md#anonymous-sessions)) and are identified by stored auth proofs rather than raw email addresses. Sign-up requires open registration or a pending invitation, checked at both initiation and completion.
+Accounts require a verified email inbox (except [anonymous accounts](./authentication/SESSIONS.md#anonymous-sessions)) and are identified by stored auth proofs rather than raw email addresses. Sign-up requires open registration, a pending invitation, or a waitlist entry a system admin approved, checked at both initiation and completion. An approved address creates its own organization after signing up; to place someone in an existing organization, the admin invites them to it.
 
 New accounts are created when proof completes (such as opening a magic link for an unknown address), attaching pending invitations automatically. Federated addresses are marked verified only under the SSO connection's domain rule ([Institutional sign-in](./authentication/SSO.md)).
 

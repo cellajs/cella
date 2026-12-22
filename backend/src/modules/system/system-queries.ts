@@ -6,13 +6,8 @@ import type { DbContext } from '#/core/context';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { type SystemRoleModel, systemRolesTable } from '#/modules/system/system-roles-db';
 import { servingTenantWhere } from '#/modules/tenants/tenant-serving';
-import { emailsTable } from '#/modules/user/emails-db';
 import { hasProvenEmail } from '#/modules/user/helpers/select';
 import { usersTable } from '#/modules/user/user-db';
-
-/** The addresses among `emails` an account has proven. */
-export const findProvenEmails = async (ctx: DbContext, { emails }: { emails: string[] }) =>
-  ctx.var.db.select({ email: emailsTable.email }).from(emailsTable).where(inArray(emailsTable.email, emails));
 
 /**
  * Members of these organizations with one of `roles` who take the newsletter, one row per user.

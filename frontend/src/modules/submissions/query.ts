@@ -3,12 +3,12 @@
 import { infiniteQueryOptions, useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
+  type ApproveSubmissionsResponse,
+  approveSubmissions,
   batchDeleteSubmissions,
   type CreateSubmissionData,
   type CreateSubmissionResponse,
   createSubmission,
-  type InviteUsersResponse,
-  inviteUsers,
   type ListSubmissionsData,
   listSubmissions,
   type Submission,
@@ -21,6 +21,7 @@ import { submissionsSearchDefaults } from '~/modules/submissions/search-params-s
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
+import { queryClient } from '~/query/query-client';
 import type { ListFilters } from '~/query/types';
 import { deleteInBatches } from '~/query/writes/delete-in-batches';
 
@@ -66,14 +67,21 @@ export const useCreateSubmissionMutation = () =>
     },
   });
 
-export const useSendApprovalInviteMutation = () =>
-  useMutation<InviteUsersResponse, ApiError, Submission[]>({
+export const invalidateSubmissions = () => queryClient.invalidateQueries({ queryKey: submissionsKeys.table.base });
+
+/** Lets each address sign up and create its own organization. */
+export const useApproveSubmissionsMutation = () =>
+  useMutation<ApproveSubmissionsResponse, ApiError, Submission[]>({
     mutationKey: submissionsKeys.approve,
-    mutationFn: (submissions) => withStepUp(() => inviteUsers({ body: { emails: submissions.map(({ email }) => email) } })),
-    onSuccess: (_, submissions) => {
-      const invited = submissions.map((submission) => ({ ...submission, invited: true }));
-      cacheUpdate(submissionsKeys.table.base, invited);
-      toaster.success(t('c:success.users_invited'));
+    mutationFn: (submissions) => withStepUp(() => approveSubmissions({ body: { ids: submissions.map(({ id }) => id) } })),
+    onSuccess: ({ refusedIds }, submissions) => {
+      const approved = submissions.filter(({ id }) => !refusedIds.includes(id));
+      cacheUpdate(
+        submissionsKeys.table.base,
+        approved.map((submission) => ({ ...submission, invited: true })),
+      );
+      if (approved.length) toaster.success(t('c:success.approve_waitlist', { count: approved.length }));
+      else toaster.warning(t('c:approve_waitlist_none.text'));
     },
   });
 

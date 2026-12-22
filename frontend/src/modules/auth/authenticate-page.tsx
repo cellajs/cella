@@ -85,8 +85,8 @@ export function AuthenticatePage() {
     authStore.getState().setStep('invitation', tokenData.email);
   }, [tokenData, lastUser, step, inviteOtherAccount, tokenId]);
 
-  // Signed in, but the token is spent, expired or no membership invitation: nothing to confirm.
-  const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData?.invitationId;
+  // Signed in, but the token is spent or expired: nothing to confirm.
+  const nothingToConfirm = !!signedInUser && !!tokenId && !isTokenLoading && !tokenData;
   const leaveSpentLink = useEffectEvent(() => {
     if (tokenError instanceof ApiError && tokenError.status === 401) toaster.info(t('c:invite_link_spent'));
     void navigate({ to: appConfig.defaultRedirectPath, replace: true });
@@ -110,7 +110,7 @@ export function AuthenticatePage() {
     );
   }
 
-  if (signedInUser && tokenData?.invitationId) return <AcceptInvitationStep tokenData={tokenData} user={signedInUser} />;
+  if (signedInUser && tokenData) return <AcceptInvitationStep tokenData={tokenData} user={signedInUser} />;
 
   // The invitation step lays out its own ways in.
   const isSigningIn = ['checkEmail', 'signIn'].includes(step);

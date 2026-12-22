@@ -10,8 +10,8 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import type { EnrichedChannel } from '~/modules/entities/types';
 // Registers the organization query keys that a membership invite updates; the app does this at boot.
 import '~/modules/organization/query';
-import { inviteFormId } from '~/modules/user/invite/invite-result';
-import { InviteUsers } from '~/modules/user/invite/invite-users';
+import { inviteFormId } from '~/modules/memberships/invite/invite-result';
+import { InviteUsers } from '~/modules/memberships/invite/invite-users';
 import { withApp } from '~/stories/with-app';
 
 // An app's channel type can carry more fields; the invite forms read only these.
@@ -27,15 +27,21 @@ const channel = {
   bannerUrl: null,
 } as EnrichedChannel;
 
+const leastRole = hierarchy.getLeastInviteRole('organization');
+
+/** The summary of the new tile, which names the role the addresses join as. */
+const newSummary = (count: number) => i18n.t('c:invite_summary_new_role', { count, role: i18n.t(`c:${leastRole}`, { count }) });
+
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
 // A play that replaces it holds every invite's answer until it resolves
 let inviteAnswered = Promise.resolve();
 
 /** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
-  title: 'user/InviteUsers',
+  title: 'memberships/InviteUsers',
   component: InviteUsers,
   decorators: [withApp],
+  args: { channel },
   parameters: { layout: 'centered', known: {} },
   render: (args) => (
     <div className="w-[32rem]">
@@ -56,7 +62,6 @@ const meta = {
       invite_result_invited: '{{count}} invited',
       invite_state_not_address: 'Not an address',
       invite_summary_fix: '{{count}} to fix',
-      invite_summary_new: '{{count}} new',
       invite_summary_new_role: '{{count}} new {{role, lowercase}}',
       invite_summary_out: '{{count}} left out',
       join_as: 'Join as',
@@ -73,7 +78,6 @@ const meta = {
 
       requests.push({ path: url.pathname, search: url.search, body });
       await inviteAnswered;
-      if (url.pathname.endsWith('/users:invite')) return json({ results: [], refusedIds: [], invitationCount: body.emails.length });
       return json({ results: [], outcomes, refusedEmails: [], draft: false });
     });
     const success = spyOn(toaster, 'success');
@@ -102,7 +106,7 @@ const openForm = async (canvasElement: HTMLElement, mode: 'email' | 'bulk') => {
   return canvas.getByRole('textbox');
 };
 
-export const Chooser: Story = { args: { channel } };
+export const Chooser: Story = {};
 
 export const EmailForm: Story = {
   play: async ({ canvasElement }) => {
@@ -111,7 +115,6 @@ export const EmailForm: Story = {
 };
 
 export const BulkForm: Story = {
-  args: { channel },
   play: async ({ canvasElement }) => {
     await openForm(canvasElement, 'bulk');
   },
@@ -127,7 +130,7 @@ export const ShouldMoveTypedAddressBelow: Story = {
     await step('Enter and each separator add a whole address, and Enter never submits', async () => {
       await userEvent.type(input, 'a@x.com{Enter}b@x.com,c@x.com;d@x.com {Enter}');
       await expect(input).toHaveValue('');
-      await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 4 }));
+      await expectSummaryShown(canvasElement, newSummary(4));
       await expect(requests).toEqual([]);
     });
 
@@ -142,13 +145,13 @@ export const ShouldMoveTypedAddressBelow: Story = {
     await step('a repeat in any case is named and not added', async () => {
       await userEvent.type(input, 'A@X.COM{Enter}');
       await expect(canvas.getByText(i18n.t('c:invite_already_listed', { address: 'a@x.com' }))).toBeVisible();
-      await expect(canvas.getByText(i18n.t('c:invite_summary_new', { count: 4 }))).toBeVisible();
+      await expect(canvas.getByText(newSummary(4))).toBeVisible();
     });
 
     await step('leaving the field adds what it holds', async () => {
       await userEvent.type(input, 'blur@x.com');
       await userEvent.tab();
-      await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 5 }));
+      await expectSummaryShown(canvasElement, newSummary(5));
     });
   },
 };
@@ -163,13 +166,13 @@ export const ShouldKeepEveryPastedAddress: Story = {
     await userEvent.click(input);
     await userEvent.paste('a@x.com, b@x.com; nope@x');
     await expect(input).toHaveValue('');
-    await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 2 }));
+    await expectSummaryShown(canvasElement, newSummary(2));
     await expect(canvas.getByText(i18n.t('c:invite_summary_fix', { count: 1 }))).toBeVisible();
 
     // An address typed before a paste stays whole
     await userEvent.keyboard('typed@x.com');
     await userEvent.paste('pasted@x.com');
-    await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 4 }));
+    await expectSummaryShown(canvasElement, newSummary(4));
   },
 };
 
@@ -183,37 +186,15 @@ export const ShouldInviteAddressStillInField: Story = {
     await userEvent.type(canvas.getByRole('textbox'), 'only@x.com');
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
 
-    await waitFor(() => expect(toaster.success).toHaveBeenCalledTimes(1), { timeout: 5000 });
-    await expect(requests).toEqual([expect.objectContaining({ body: expect.objectContaining({ emails: ['only@x.com'] }) })]);
-  },
-};
-
-export const ShouldSendSystemInvite: Story = {
-  name: 'when emails are invited without a channel, should send a system invite',
-  tags: playTags,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await openForm(canvasElement, 'email');
-
-    await expect(canvas.queryByText('Join as')).not.toBeInTheDocument();
-    await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}b@x.com{Enter}');
-    await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
-
     // The file's first play pays for its cold start, which in a full parallel run outlasts the default second.
     await waitFor(() => expect(toaster.success).toHaveBeenCalledTimes(1), { timeout: 5000 });
-    await expect(requests).toEqual([
-      expect.objectContaining({
-        path: expect.stringMatching(/\/users:invite$/),
-        body: expect.objectContaining({ emails: ['a@x.com', 'b@x.com'] }),
-      }),
-    ]);
+    await expect(requests).toEqual([expect.objectContaining({ body: expect.objectContaining({ emails: ['only@x.com'] }) })]);
   },
 };
 
 export const ShouldSendMembershipInvite: Story = {
   name: 'when emails are invited to a channel, should send a membership invite with the role',
   tags: playTags,
-  args: { channel },
   parameters: { known: { 'b@x.com': 'member' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -231,7 +212,7 @@ export const ShouldSendMembershipInvite: Story = {
       {
         path: expect.stringMatching(/\/tenants\/tenant-1\/organizations\/org-1\/members:invite$/),
         search: '?channelId=org-1&channelType=organization',
-        body: { emails: ['a@x.com', 'b@x.com'], role: hierarchy.getLeastInviteRole('organization') },
+        body: { emails: ['a@x.com', 'b@x.com'], role: leastRole },
       },
     ]);
   },
@@ -248,7 +229,7 @@ export const ShouldCancelEmailForm: Story = {
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}');
     await userEvent.click(await canvas.findByRole('button', { name: /cancel/i }));
 
-    await expect(canvas.queryByText(i18n.t('c:invite_summary_new', { count: 1 }))).not.toBeInTheDocument();
+    await expect(canvas.queryByText(newSummary(1))).not.toBeInTheDocument();
     await expect(requests).toEqual([]);
   },
 };
@@ -256,7 +237,6 @@ export const ShouldCancelEmailForm: Story = {
 export const ShouldSendBulkInvite: Story = {
   name: 'when text with addresses is pasted in the bulk form, should keep it until Add moves the addresses below, then invite them',
   tags: playTags,
-  args: { channel },
   parameters: { known: { 'b@x.com': 'member' } },
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
@@ -284,7 +264,7 @@ export const ShouldSendBulkInvite: Story = {
       await expect(requests).toEqual([
         expect.objectContaining({
           path: expect.stringMatching(/\/tenants\/tenant-1\/organizations\/org-1\/members:invite$/),
-          body: { emails: ['a@x.com', 'b@x.com'], role: hierarchy.getLeastInviteRole('organization') },
+          body: { emails: ['a@x.com', 'b@x.com'], role: leastRole },
         }),
       ]);
     });
@@ -299,11 +279,11 @@ export const ShouldCheckTypedBulkText: Story = {
     await openForm(canvasElement, 'bulk');
 
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Meta>}{Enter}{/Meta}');
-    await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 1 }));
+    await expectSummaryShown(canvasElement, newSummary(1));
     await userEvent.type(canvas.getByRole('textbox'), 'b@x.com');
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
 
-    await expectSummaryShown(canvasElement, i18n.t('c:invite_summary_new', { count: 2 }));
+    await expectSummaryShown(canvasElement, newSummary(2));
     await expect(canvas.getByRole('textbox')).toHaveValue('');
     await expect(requests).toEqual([]);
   },
@@ -336,10 +316,10 @@ export const ShouldReportAfterClose: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /^invite/i }));
     await waitFor(() => expect(requests).toHaveLength(1));
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    await expect(unsavedStore.getState().getForm(inviteFormId())).toMatchObject({ emails: ['a@x.com'] });
+    await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toMatchObject({ emails: ['a@x.com'] });
 
     answer();
     await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
-    await expect(unsavedStore.getState().getForm(inviteFormId())).toBeUndefined();
+    await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toBeUndefined();
   },
 };

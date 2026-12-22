@@ -9,9 +9,9 @@ import { lowercaseLabel } from 'shared/i18n-text';
 import { useDebounce } from '~/hooks/use-debounce';
 import type { StatusDotVariant } from '~/modules/common/status-dot';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { declineHoldEnd } from '~/modules/memberships/invite/decline-hold';
+import type { InvitePerson } from '~/modules/memberships/invite/use-invite-list';
 import { inviteCheckQueryOptions } from '~/modules/memberships/query';
-import { declineHoldEnd } from '~/modules/user/invite/decline-hold';
-import type { InvitePerson } from '~/modules/user/invite/use-invite-list';
 import { dateShort } from '~/utils/format-date';
 
 /** What an invite does with an address: `new` sends a first invitation, `again` sends the email again. */
@@ -65,14 +65,14 @@ const unparsedView = (text: string, t: TFunction): InviteView => {
   return { group: 'fix', variant: 'destructive', word: t('c:invite_state_not_address'), note: lowercaseLabel(t('c:invite_state_edit_or_remove')) };
 };
 
-/** What an invite would do with each address; without a channel (a system invite) every address is new. */
+/** What an invite would do with each address. */
 export function useInviteCheck(
-  channel: EnrichedChannel | undefined,
+  channel: EnrichedChannel,
   emails: string[],
   unparsed: string[],
   draft: boolean,
   people: Map<string, InvitePerson>,
-  role?: string,
+  role: string,
 ) {
   const { t } = useTranslation();
   const settled = useDebounce(emails, 300);
@@ -91,10 +91,10 @@ export function useInviteCheck(
   for (const text of unparsed) add(text, unparsedView(text, t));
   for (const email of emails) {
     const outcome = byEmail.get(email.toLowerCase()) ?? people.get(email.toLowerCase())?.outcome;
-    if (outcome || !channel) {
+    if (outcome) {
       const view = outcomeView(outcome, t, { draft });
       // An invite never changes a member's role: the chip names the role they keep
-      if (outcome?.outcome === 'member' && outcome.role && channel && role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
+      if (outcome.outcome === 'member' && outcome.role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));
       }
       add(email, view);

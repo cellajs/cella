@@ -13,17 +13,15 @@ import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
-import { memberInviteWithTokenEmail, systemInviteEmail } from '../../emails';
+import { memberInviteWithTokenEmail } from '../../emails';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import {
   createOrganizationAdminUser,
   createTestOrganization,
   createTestSession,
-  createTestUser,
   emailedLink,
   expectRefusal,
   failNextEmailSend,
-  insertTestToken,
   openHeldLink,
   sentEmails,
 } from '../helpers';
@@ -49,10 +47,6 @@ const emailedRawToken = () => {
   expect(url.startsWith(`${appConfig.apiAuthUrl}/invoke-token/invitation/`)).toBe(true);
   return token;
 };
-
-/** An expired system invitation, with no membership row, for an address without an account. */
-const createSystemInvitation = async (email: string, createdBy: string) =>
-  (await insertTestToken('invitation', { email }, { createdBy, expiresInMs: -60_000 })).row;
 
 describe('Resend an invitation', async () => {
   const call = await createAppClient();
@@ -121,24 +115,6 @@ describe('Resend an invitation', async () => {
     const { response } = await resend({ tokenId: errorPage.searchParams.get('tokenId') ?? '' });
     expect(response.status).toBe(204);
     expect(mailer.sendEmails).toHaveBeenCalledTimes(1);
-  });
-
-  it('re-sends a pending system invitation with one fresh link', async () => {
-    const inviter = await createTestUser('inviter@example.com');
-    const token = await createSystemInvitation('newcomer@example.com', inviter.id);
-
-    const { response } = await resend({ tokenId: token.id });
-    expect(response.status).toBe(204);
-
-    expect(mailer.sendEmails).toHaveBeenCalledTimes(1);
-    const recipient = expect.objectContaining({ email: 'newcomer@example.com' });
-    expect(sentEmails()).toEqual([expect.objectContaining({ template: systemInviteEmail, recipient })]);
-
-    const tokens = await invitationTokensOf('newcomer@example.com');
-    expect(tokens).toHaveLength(1);
-    expect(tokens[0].id).not.toBe(token.id);
-    expect(tokens[0]).toMatchObject({ invitationId: null, redeemedAt: null });
-    expect(tokens[0].secretHash).toBe(hashToken(emailedRawToken()));
   });
 
   it('must not re-mint a declined invitation via resend-invitation', async () => {
@@ -235,19 +211,6 @@ describe('Resend an invitation', async () => {
     await expectRefusal(await reminder, 409, 'write_conflict');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
-  });
-
-  it('must not re-mint a used system invitation via resend-invitation', async () => {
-    const inviter = await createTestUser('inviter@example.com');
-    const token = await createSystemInvitation('newcomer@example.com', inviter.id);
-    // The invitee signed up and proved the address: the invitation did its job.
-    await createTestUser('newcomer@example.com');
-
-    const { response } = await resend({ tokenId: token.id });
-
-    expect(response.status).toBe(204);
-    expect(mailer.sendEmails).not.toHaveBeenCalled();
-    expect(await invitationTokensOf('newcomer@example.com')).toEqual([token]);
   });
 
   it('must not reveal whether an address was invited via resend-invitation', async () => {
