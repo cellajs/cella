@@ -45,7 +45,7 @@ export interface PreconditionTarget {
   answersEntity: boolean;
 }
 
-/** The strong entity tag of a row version: every write moves `updatedAt`. */
+/** The strong entity tag of a row version: `updateStamps()` moves `updatedAt`. */
 const entityTag = (entityType: string, id: string, updatedAt: string | null) =>
   `"${createHash('sha256')
     .update(`${entityType}\n${id}\n${updatedAt ?? ''}`)
