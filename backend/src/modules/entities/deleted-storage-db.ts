@@ -1,11 +1,12 @@
 // review:unreviewed
 
-import { bigint, boolean, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 
 /** Queue of external storage references recorded by entity delete/update triggers, outside RLS and CDC. */
-export const deletedStorageTable = snakeCase.table('deleted_storage', {
+export const deletedStorageTable = defineTable('deleted_storage', {
   id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   entityType: varchar({ length: 50 }).notNull(),
   entityId: uuid().notNull(),

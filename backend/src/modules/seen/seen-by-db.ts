@@ -1,13 +1,14 @@
 // review:unreviewed
 
-import { foreignKey, index, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { foreignKey, index, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
 /** Per-user seen marks inside the seen window (`seenWindowMs`), one per user and product; excluded from CDC and without RLS. */
-export const seenByTable = snakeCase.table(
+export const seenByTable = defineTable(
   'seen_by',
   {
     userId: uuid().notNull().$type<UserId>(),

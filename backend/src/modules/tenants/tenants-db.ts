@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import { check, index, jsonb, varchar } from 'drizzle-orm/pg-core';
 import { tenantKindValues } from 'shared';
-import { nanoidTenant } from 'shared/utils/nanoid';
+import { nanoidTenant, tenantIdPattern } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AuthMethod } from '#/modules/auth/core';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
@@ -14,7 +15,7 @@ import type { MergePatch } from '#/utils/merge-patch';
 export const tenantStatuses = ['active', 'suspended', 'deleted'] as const;
 
 /** Top-level isolation boundary for RLS. System resource, not an entity. */
-export const tenantsTable = snakeCase.table(
+export const tenantsTable = defineTable(
   'tenants',
   {
     id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),
@@ -38,6 +39,8 @@ export const tenantsTable = snakeCase.table(
     index('tenants_created_at_index').on(table.createdAt.desc()),
     index('tenants_created_by_index').on(table.createdBy),
     check('tenants_demo_expires_check', sql`${table.kind} <> 'demo' OR ${table.expiresAt} IS NOT NULL`),
+    // Every other `tenant_id` keys to this one, through its organization: the tenant policy's one comparison rests on it.
+    check('tenants_id_check', sql`${table.id} ~ ${sql.raw(`'${tenantIdPattern.source}'`)}`),
   ],
 );
 

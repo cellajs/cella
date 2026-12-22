@@ -1,13 +1,14 @@
 // review:unreviewed
 
-import { snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-export const systemRolesTable = snakeCase.table('system_roles', {
+export const systemRolesTable = defineTable('system_roles', {
   id: uuid().primaryKey().$defaultFn(generateId),
   userId: uuid()
     .notNull()

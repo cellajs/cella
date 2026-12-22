@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { index, jsonb, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { connectionsTable } from '#/modules/connections/connections-db';
@@ -14,7 +15,7 @@ import { usersTable } from '#/modules/user/user-db';
 const identityKinds = ['sso', 'lti'] as const;
 
 /** A user's external identities; `email` is a display snapshot, never a key or a lookup. */
-export const identitiesTable = snakeCase.table(
+export const identitiesTable = defineTable(
   'identities',
   {
     createdAt: timestampColumns.createdAt,

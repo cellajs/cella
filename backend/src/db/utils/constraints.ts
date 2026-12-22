@@ -12,5 +12,5 @@ export const maxLength = {
   url: 2048,
 } as const;
 
-/** Tenant ID uses a shorter nanoid. */
+/** Longest tenant id; `tenantIdPattern` gives its characters. */
 export const tenantIdLength = 24;

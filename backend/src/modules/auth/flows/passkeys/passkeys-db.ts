@@ -1,13 +1,14 @@
 // review:unreviewed
 
-import { bigint, boolean, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
 
-export const passkeysTable = snakeCase.table(
+export const passkeysTable = defineTable(
   'passkeys',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

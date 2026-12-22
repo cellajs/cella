@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { date, index, primaryKey, snakeCase, uuid } from 'drizzle-orm/pg-core';
+import { date, index, primaryKey, uuid } from 'drizzle-orm/pg-core';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -9,7 +10,7 @@ import { usersTable } from '#/modules/user/user-db';
  * A user's last two active days in an organization, in the organization's zone; the pair outlives a membership.
  * Per user: no tenant policy, no CDC.
  */
-export const activeDaysTable = snakeCase.table(
+export const activeDaysTable = defineTable(
   'active_days',
   {
     userId: uuid()

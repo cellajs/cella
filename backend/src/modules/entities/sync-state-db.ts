@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { bigint, integer, jsonb, snakeCase, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, integer, jsonb, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 
 /** Singleton row id for `sync_state`. */
@@ -27,7 +28,7 @@ export interface SyncFence {
  * Singleton table tracking the current sync counter generation; clients with a different generation trigger a full reset.
  * Generation advances on each rebuild (at least epoch minutes) to distinguish counter states.
  */
-export const syncStateTable = snakeCase.table('sync_state', {
+export const syncStateTable = defineTable('sync_state', {
   id: varchar({ length: maxLength.field }).primaryKey().default(syncStateId),
   generation: integer().notNull().default(1),
   requested: varchar({ enum: ['verify', 'rebuild'] }),
@@ -37,7 +38,7 @@ export const syncStateTable = snakeCase.table('sync_state', {
 });
 
 /** Audit log of sync counter rebuilds from tables. */
-export const syncIncidentsTable = snakeCase.table('sync_incidents', {
+export const syncIncidentsTable = defineTable('sync_incidents', {
   id: uuid().primaryKey().defaultRandom(),
   createdAt: isoTimestamp().notNull().defaultNow(),
   /** For `bulk_write`, `error` holds the `sync_bulk_writes` label or `oversized:<count>`. */
@@ -59,7 +60,7 @@ export const syncIncidentsTable = snakeCase.table('sync_incidents', {
  * Sentinel table written at the start of a bulk write; CDC skips per-row activity and rebuilds sync counters on commit.
  * Writable only by the database owner login.
  */
-export const syncBulkWritesTable = snakeCase.table('sync_bulk_writes', {
+export const syncBulkWritesTable = defineTable('sync_bulk_writes', {
   id: uuid().primaryKey().defaultRandom(),
   /** Identifier recorded on the rebuild incident (`migrate:<name>` for migrations). */
   label: varchar({ length: maxLength.field }).notNull(),

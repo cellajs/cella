@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { activityActions, appConfig, type ChangeEventType } from 'shared';
 import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { ActivityDetails, SourceDetails } from '#/modules/activities/activity-messages';
@@ -26,7 +27,7 @@ export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
 /** Append-only history without foreign keys; LSN-derived ids make a WAL replay idempotent. */
-export const activitiesTable = snakeCase.table(
+export const activitiesTable = defineTable(
   'activities',
   {
     id: varchar({ length: maxLength.id }).primaryKey(),
@@ -44,10 +45,9 @@ export const activitiesTable = snakeCase.table(
     createdAt: isoTimestamp().defaultNow().notNull(),
     changedFields: jsonb().$type<string[]>(),
     stx: jsonb().$type<StxBase>(),
-    // The defaults mark rows recorded before these columns: CDC sets each of the three.
-    kind: varchar({ enum: activityKinds }).notNull().default('content'),
-    outcome: varchar({ enum: activityOutcomes }).notNull().default('success'),
-    source: varchar({ enum: activitySources }).notNull().default('legacy'),
+    kind: varchar({ enum: activityKinds }).notNull(),
+    outcome: varchar({ enum: activityOutcomes }).notNull(),
+    source: varchar({ enum: activitySources }).notNull(),
     proofType: varchar({ enum: proofTypes }),
     /** A session id, an API key id, or an access token's consent id (a user's token) or key id (a service account's). */
     proofId: varchar({ length: maxLength.id }),

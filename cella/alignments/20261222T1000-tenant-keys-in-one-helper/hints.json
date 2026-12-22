@@ -1,0 +1,4 @@
+[
+  { "type": "create", "kind": "foreign key", "entity": ["public", "lti_resource_links", "lti_resource_links_QYI7Uec9x8OE_fkey"] },
+  { "type": "create", "kind": "foreign key", "entity": ["public", "api_keys", "api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey"] }
+]

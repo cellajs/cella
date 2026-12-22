@@ -1,12 +1,13 @@
 // review:unreviewed
 
-import { index, jsonb, primaryKey, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, varchar } from 'drizzle-orm/pg-core';
 import type { AdapterPayload } from 'oidc-provider';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
 /** `node-oidc-provider`'s adapter store, one row per model instance, pruned by the nightly retention run. */
-export const oidcPayloadsTable = snakeCase.table(
+export const oidcPayloadsTable = defineTable(
   'oidc_payloads',
   {
     id: varchar({ length: maxLength.field }).notNull(),

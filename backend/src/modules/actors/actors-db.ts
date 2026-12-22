@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { date, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { date, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
+import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
@@ -13,7 +14,7 @@ export type ActorKind = (typeof actorKinds)[number];
  * Supertable that writer columns reference, holding the facts that change too often for a kind's own table.
  * `insertActors` writes a row in the same transaction as its kind's row.
  */
-export const actorsTable = snakeCase.table('actors', {
+export const actorsTable = defineTable('actors', {
   id: uuid().primaryKey().$defaultFn(generateId).$type<ActorId>(),
   kind: varchar({ enum: actorKinds }).notNull(),
   /** Changes on every write to the user's memberships (`db/membership-rules.ts`); keys the membership cache. */

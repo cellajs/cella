@@ -35,7 +35,7 @@ import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockUser } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
 import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { expectRefusal } from './helpers';
+import { expectRefusal, maintenanceDb } from './helpers';
 import {
   type FakeLtiToolInstall,
   fakeLtiToolRegistration,
@@ -344,7 +344,7 @@ describe('LTI installation API access', async () => {
     const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read`, approval: null, placed: false });
     const [registered] = await db.select().from(oauthClientsTable).where(eq(oauthClientsTable.id, ltiTool.clientId));
     expect(registered.requestedScopes).toEqual(['member:read']);
-    await db
+    await maintenanceDb
       .update(oauthClientsTable)
       .set({ requestedScopes: ['member:read', 'organization:read'] })
       .where(eq(oauthClientsTable.id, ltiTool.clientId));

@@ -1,15 +1,16 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { index, snakeCase, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
 export const submissionKinds = ['waitlist', 'info', 'contact'] as const;
 
 /** Waitlist signups, info requests and contact form messages. */
-export const submissionsTable = snakeCase.table(
+export const submissionsTable = defineTable(
   'submissions',
   {
     createdAt: timestampColumns.createdAt,

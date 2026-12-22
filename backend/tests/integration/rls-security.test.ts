@@ -218,8 +218,8 @@ async function setupTestData() {
   // Activity row for the append-only trigger test; table_name is a plain varchar with no FK.
   const activityTable = activeRlsProducts[0]?.fixture.table ?? 'attachments';
   await maintenanceDb.execute(sql`
-    INSERT INTO activities (id, tenant_id, action, table_name, type, created_at)
-    VALUES (${activityAId}, ${tenantAId}, 'create', ${activityTable}, 'entity', NOW())
+    INSERT INTO activities (id, tenant_id, action, table_name, type, created_at, kind, outcome, source)
+    VALUES (${activityAId}, ${tenantAId}, 'create', ${activityTable}, 'entity', NOW(), 'content', 'success', 'none')
     ON CONFLICT DO NOTHING
   `);
 }
@@ -483,11 +483,10 @@ const rlsSuiteReady = await (async () => {
         await expect(unwrapDrizzle(insert)).rejects.toThrow(/row-level security policy/);
       });
 
-      it('must not reach another tenant with an UPDATE or DELETE that names no row', async () => {
+      it('must not reach another tenant with an UPDATE that names no row', async () => {
         // With no WHERE or RETURNING no read check runs: the policy's expression alone keeps tenant A's row untouched.
         expect(await rowsTouched(emptyTenantId, `UPDATE ${fixture.table} SET name = 'Reached'`)).toBe(0);
-        expect(await rowsTouched(emptyTenantId, `DELETE FROM ${fixture.table}`)).toBe(0);
-        expect(await rowsTouched('', `DELETE FROM ${fixture.table}`)).toBe(0);
+        expect(await rowsTouched('', `UPDATE ${fixture.table} SET name = 'Reached'`)).toBe(0);
       });
 
       it('should allow INSERT as runtime_role', async () => {
@@ -509,12 +508,15 @@ const rlsSuiteReady = await (async () => {
         await maintenanceDb.execute(sql.raw(`UPDATE ${fixture.table} SET name = '${fixture.rowName}' WHERE id = '${fixture.rowId}'`));
       });
 
-      it('should allow DELETE as runtime_role', async () => {
+      // Injected SQL in a request hard-deletes no row of its own tenant: only the retention run, as the owner, does.
+      it('must not let runtime_role hard-delete a row of its tenant', async () => {
         const id = randomUUID();
         await fixture.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
-        await queryAsRuntimeRole(tenantAId, async (tx) => tx.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`)));
+        const hardDelete = asRuntimeRole(tenantAId, async (tx) => tx.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`)));
+        await expect(unwrapDrizzle(hardDelete)).rejects.toThrow(/permission denied/);
         const rows = getRows(await maintenanceDb.execute(sql.raw(`SELECT id FROM ${fixture.table} WHERE id = '${id}'`)));
-        expect(rows).toHaveLength(0);
+        await maintenanceDb.execute(sql.raw(`DELETE FROM ${fixture.table} WHERE id = '${id}'`));
+        expect(rows).toHaveLength(1);
       });
     });
 
@@ -948,11 +950,11 @@ const rlsSuiteReady = await (async () => {
       await maintenanceDb.execute(sql`DELETE FROM deleted_storage WHERE entity_id = ${id}`);
     };
 
-    it.skipIf(attachments.length === 0)('queues an attachment `runtime_role` deletes in its tenant', async () => {
+    it.skipIf(attachments.length === 0)('queues an attachment the retention run deletes', async () => {
       const [, attachment] = attachments[0];
       const id = randomUUID();
       await attachment.insert(maintenanceDb, { id, tenantId: tenantAId, createdBy: userAId });
-      await queryAsRuntimeRole(tenantAId, (tx) => tx.execute(sql`DELETE FROM attachments WHERE id = ${id}`));
+      await maintenanceDb.execute(sql`DELETE FROM attachments WHERE id = ${id}`);
 
       const queued = getRows(await maintenanceDb.execute(sql`SELECT tenant_id, organization_id FROM deleted_storage WHERE entity_id = ${id}`));
       await removeRow(attachment.table, id);

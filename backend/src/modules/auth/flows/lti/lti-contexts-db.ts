@@ -1,16 +1,15 @@
 // review:unreviewed
 
-import { boolean, index, integer, primaryKey, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, primaryKey, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
-import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** Why the last member import of a context stopped short. */
 export const ltiImportIssues = [
@@ -30,13 +29,11 @@ export const ltiImportIssues = [
 export type LtiImportIssue = (typeof ltiImportIssues)[number];
 
 /** An LTI context of a platform and the channel it maps to; a tenant table outside RLS, like memberships. */
-export const ltiContextsTable = snakeCase.table(
+export const ltiContextsTable = defineTable(
   'lti_contexts',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength })
-      .notNull()
-      .references(() => tenantsTable.id),
+    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     /** The platform's issuer: a context id is unique only within it. */
     issuer: varchar({ length: maxLength.field }).notNull(),
@@ -64,7 +61,6 @@ export const ltiContextsTable = snakeCase.table(
     uniqueIndex('lti_contexts_tenant_id_issuer_context_id_idx').on(table.tenantId, table.issuer, table.contextId),
     index('lti_contexts_connection_id_idx').on(table.connectionId),
     index('lti_contexts_channel_id_idx').on(table.channelId),
-    organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('lti_contexts', table),
   ],
@@ -77,7 +73,7 @@ export type InsertLtiContextModel = typeof ltiContextsTable.$inferInsert;
  * The memberships an LTI context gave; a membership without a row here is never ended by a member list.
  * `updatedAt` (else `createdAt`) is the last provisioning: a complete read ends only rows provisioned before it began.
  */
-export const ltiContextMembershipsTable = snakeCase.table(
+export const ltiContextMembershipsTable = defineTable(
   'lti_context_memberships',
   {
     contextId: uuid()

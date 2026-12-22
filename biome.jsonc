@@ -314,7 +314,7 @@
       }
     },
     {
-      "includes": ["backend/src/**", "backend/emails/**"],
+      "includes": ["backend/src/**", "!backend/src/db/utils/define-table.ts", "backend/emails/**"],
       "linter": {
         "rules": {
           "style": {
@@ -324,6 +324,10 @@
                 "paths": {
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": {
                     "importNames": ["getMaintenanceDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
@@ -358,6 +362,10 @@
                 "paths": {
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": {
                     "importNames": ["getMaintenanceDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
@@ -402,6 +410,10 @@
                 "paths": {
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": {
                     "importNames": ["getMaintenanceDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
@@ -440,6 +452,10 @@
                 "paths": {
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": {
                     "importNames": ["getMaintenanceDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."
@@ -474,6 +490,10 @@
                 "paths": {
                   "cdc": "Backend cannot import CDC code. Communicate via the database/CDC stream.",
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": "A module's helpers/ holds database-free code. Code that reads or writes is a query (<module>-queries.ts) or an operation (operations/).",
                   "#/core/context": {
                     "importNames": ["DbContext", "ActorContext", "OrgContext", "UserContext"],
@@ -516,6 +536,10 @@
               "options": {
                 "paths": {
                   "sdk": "Backend cannot import the generated SDK; the SDK is generated from backend.",
+                  "drizzle-orm/pg-core": {
+                    "importNames": ["snakeCase", "pgTable"],
+                    "message": "Build a table with defineTable() from #/db/utils/define-table, which gives every enum column its CHECK."
+                  },
                   "#/db/db": {
                     "importNames": ["getMaintenanceDb", "getSeedDb"],
                     "message": "The table owner serves no request, and getMaintenanceDb throws inside one: read through ctx.var.db, tenantRead or visitorTenantRead. Only a migration, a seed or a job that needs the owner, such as the retention job, imports it: list that file in the owner override of biome.jsonc."

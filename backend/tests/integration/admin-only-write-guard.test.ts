@@ -7,15 +7,14 @@ import pg from 'pg';
 import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as maintenanceDb } from '#/db/db';
-import { allAdminOnlyWriteTables } from '#/db/immutability-triggers';
+import { adminOnlyWriteTables } from '#/db/immutability-triggers';
 import { runtimePrivilegesSql } from '../../scripts/db/runtime-privileges';
 
 const testUserId = '00000000-0000-4000-b000-0000000000f1';
 const testRoleRowId = '00000000-0000-4000-b000-0000000000f2';
 const testActivityId = 'write-guard-activity-001';
 
-const guardedTables = allAdminOnlyWriteTables.map(({ tableName }) => tableName);
-const historyTables = guardedTables.filter((tableName) => tableName !== 'system_roles');
+const historyTables = adminOnlyWriteTables.filter((tableName) => tableName !== 'system_roles');
 
 /** Return the PostgreSQL cause so tests distinguish trigger rejection from privilege rejection. */
 async function rejectionMessage(run: Promise<unknown>): Promise<string> {
@@ -51,7 +50,7 @@ const guardSuiteReady = await (async () => {
   try {
     // Give every privilege, like a `permission=all` reconcile: a missing privilege rejects the write before the trigger runs.
     await maintenanceDb.execute(sql`GRANT USAGE ON SCHEMA public TO runtime_role`);
-    for (const tableName of guardedTables)
+    for (const tableName of adminOnlyWriteTables)
       await maintenanceDb.execute(sql.raw(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tableName} TO runtime_role`));
     await maintenanceDb.execute(sql`GRANT SELECT, INSERT, UPDATE, DELETE ON users TO runtime_role`);
 
@@ -94,8 +93,8 @@ afterAll(async () => {
     `);
     // The maintenance connection still writes the history: this insert is the positive control.
     await maintenanceDb.execute(sql`
-      INSERT INTO activities (id, action, table_name, type, created_at)
-      VALUES (${testActivityId}, 'create', 'write_guard_probe', 'entity', now())
+      INSERT INTO activities (id, action, table_name, type, created_at, kind, outcome, source)
+      VALUES (${testActivityId}, 'create', 'write_guard_probe', 'entity', now(), 'content', 'success', 'none')
       ON CONFLICT DO NOTHING
     `);
   });

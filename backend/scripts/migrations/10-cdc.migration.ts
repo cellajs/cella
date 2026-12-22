@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { getTableName } from 'drizzle-orm';
+import { ident, inPublic, literal } from '#/db/sql-objects';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, resourceTables } from '#/tables';
@@ -34,12 +35,13 @@ async function run(): Promise<SideEffectBlock> {
 
   // The bulk write table keeps its key as replica identity: CDC reads only its inserts.
   const tableList = [
-    ...tableSpecs.map((s) => (s.rowFilter ? `${s.tableName} WHERE (${s.rowFilter})` : s.tableName)),
-    getTableName(syncBulkWritesTable),
+    ...tableSpecs.map((s) => (s.rowFilter ? `${inPublic(s.tableName)} WHERE (${s.rowFilter})` : inPublic(s.tableName))),
+    inPublic(getTableName(syncBulkWritesTable)),
   ].join(', ');
+  const publication = ident(cdcPublicationName);
 
-  // The migrate step sets the other captured tables. It runs after the commit, and Postgres refuses every update of a table
-  // whose row filter reads a column outside its replica identity: a new table's backfill in this transaction would fail.
+  // The migrate step sets the other captured tables, after the side effects in this transaction. Postgres refuses every update
+  // of a table whose row filter reads a column outside its replica identity: a new table's backfill before that step would fail.
   const migrationSql = `-- The publication CDC reads, only on a server with wal_level=logical (see compose.yaml).
 -- A table with a row filter gets its full replica identity first; one that has it is not locked.
 DO $$
@@ -48,14 +50,15 @@ DECLARE
 BEGIN
   FOR filtered IN
     SELECT relname FROM pg_class
-    WHERE relnamespace = 'public'::regnamespace AND relname = ANY ('{${filteredTables.map((s) => s.tableName).join(',')}}'::text[]) AND relreplident <> 'f'
+    WHERE relnamespace = 'public'::regnamespace AND relname = ANY (ARRAY[${filteredTables.map((s) => literal(s.tableName)).join(', ')}]::text[])
+      AND relreplident <> 'f'
   LOOP
     EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', filtered);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = '${cdcPublicationName}') THEN
-    ALTER PUBLICATION ${cdcPublicationName} SET TABLE ${tableList};
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = ${literal(cdcPublicationName)}) THEN
+    ALTER PUBLICATION ${publication} SET TABLE ${tableList};
   ELSE
-    CREATE PUBLICATION ${cdcPublicationName} FOR TABLE ${tableList};
+    CREATE PUBLICATION ${publication} FOR TABLE ${tableList};
   END IF;
 END $$;
 `;

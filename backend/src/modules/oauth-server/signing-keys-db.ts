@@ -1,14 +1,15 @@
 // review:unreviewed
 
-import { snakeCase, text, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
+import { text, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 
 /** `next` is published before it signs; `current` signs; `previous` stays published for the tokens it signed. */
 const signingKeyStatuses = ['next', 'current', 'previous'] as const;
 
 /** Encrypted RS256 signing keypairs for OAuth and LTI tokens; public keys are derived from the decrypted private JWK. */
-export const signingKeysTable = snakeCase.table(
+export const signingKeysTable = defineTable(
   'signing_keys',
   {
     /** The `kid` in every token header. */

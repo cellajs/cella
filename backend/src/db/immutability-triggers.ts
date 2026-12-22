@@ -2,10 +2,11 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy, toColumnName } from 'shared';
+import { functionSql, literal, triggerSql } from '#/db/sql-objects';
 import { holdsReplaceableFiles, replaceStampColumn, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
-const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at', 'created_by'] as const;
+const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
 /** `organization_id` and the link code never change either; the ancestor ids below the organization change when a row moves. */
@@ -17,15 +18,12 @@ const invitationImmutableColumns = ['tenant_id', 'channel_id', 'channel_type', .
 /** Columns no update of a membership may change. */
 export const membershipImmutableColumns = [...invitationImmutableColumns, 'user_id'] as const;
 
-interface TableImmutabilityConfig {
-  tableName: string;
-  functionName: string;
-}
-
 /** What an update may not do to a table's columns. */
 interface ColumnRules {
   /** Columns that keep the value they were inserted with. */
   fixed?: readonly string[];
+  /** Columns whose `ON DELETE SET NULL` key may clear them; no write sets another value. */
+  onlyCleared?: readonly string[];
   /** Columns one write sets from null and no later write changes or clears. */
   writeOnce?: readonly string[];
   /** Expiry columns, which only move earlier; null (no expiry) is the latest value. */
@@ -43,75 +41,72 @@ export const storedKeysOf = (col: string) =>
   `COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.${col}) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)`;
 
+/** A guard trigger function, run as the writer, that raises an error to refuse a write. */
+const guardFunctionSql = (name: string, body: string) =>
+  functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'unpinnedInvoker', body });
+
 /** Raises unmapped SQLSTATE 23000; a rejected update returns 500 and logs the trigger name. */
-function buildFunctionSQL(
-  functionName: string,
-  { fixed = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp }: ColumnRules,
+function columnRulesSql(
+  name: string,
+  { fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp }: ColumnRules,
 ): string {
   const unlessReplaced = replaceStamp ? ` AND NEW.${replaceStamp} IS NOT DISTINCT FROM OLD.${replaceStamp}` : '';
   const guard = [
     ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
+    ...onlyCleared.map((col) => `(NEW.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
     ...writeOnce.map((col) => `(OLD.${col} IS NOT NULL AND NEW.${col} IS DISTINCT FROM OLD.${col})`),
     ...onlyEarlier.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} > OLD.${col}))`),
     ...onlyLater.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} < OLD.${col}))`),
     ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)}${unlessReplaced})`),
   ].join('\n       OR ');
+  const columns = [...fixed, ...onlyCleared, ...writeOnce, ...onlyEarlier, ...onlyLater, ...keepsStoredKeys].join(', ');
 
-  return `
-CREATE OR REPLACE FUNCTION ${functionName}() RETURNS TRIGGER AS $$
-BEGIN
+  return guardFunctionSql(
+    name,
+    `BEGIN
   IF ${guard} THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', '${[...fixed, ...writeOnce, ...onlyEarlier, ...onlyLater, ...keepsStoredKeys].join(', ')}', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', ${literal(columns)}, TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;`;
+END;`,
+  );
 }
 
-/** Trigger names, shared with the side-effect migration. */
-export const immutableKeysTriggerName = (tableName: string) => `${tableName}_immutable_keys_trigger`;
-export const adminOnlyWriteTriggerName = (tableName: string) => `${tableName}_admin_only_write_trigger`;
-export const adminOnlyTruncateTriggerName = (tableName: string) => `${tableName}_admin_only_truncate_trigger`;
-
-const appendOnlyImmutabilityFunctionSQL = `
-CREATE OR REPLACE FUNCTION append_only_immutable_row() RETURNS TRIGGER AS $$
-BEGIN
-  RAISE EXCEPTION 'Table % is append-only: updates are not allowed', TG_TABLE_NAME
-    USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
-END;
-$$ LANGUAGE plpgsql;`;
+/** Refuses every update of an append-only table. */
+const appendOnly = 'append_only_immutable_row';
 
 /** Only the owner's privileges admit a write or TRUNCATE, whatever another login holds; a foreign key cascade has them. */
-const adminOnlyWriteFunctionSQL = `
-CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
-BEGIN
+const adminOnlyWrite = 'admin_only_write_row';
+
+const otherGuardsSql = [
+  guardFunctionSql(
+    appendOnly,
+    `BEGIN
+  RAISE EXCEPTION 'Table % is append-only: updates are not allowed', TG_TABLE_NAME
+    USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+END;`,
+  ),
+  guardFunctionSql(
+    adminOnlyWrite,
+    `BEGIN
   IF NOT pg_catalog.pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class
     WHERE oid = COALESCE(pg_catalog.pg_partition_root(TG_RELID), TG_RELID)), 'USAGE') THEN
     RAISE EXCEPTION 'Table % is not writable by %', TG_TABLE_NAME, current_user
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN COALESCE(NEW, OLD);
-END;
-$$ LANGUAGE plpgsql;`;
+END;`,
+  ),
+];
 
-const columnRuleFunctionName = (tableName: string) => `${tableName}_immutable_keys`;
+const columnRulesFunction = (tableName: string) => `${tableName}_immutable_keys`;
 
-/** A channel's ancestor ids never change: the rows of its subtree carry them. */
-const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
-  appConfig.channelEntityTypes.flatMap((type) => {
-    const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
-    return ancestorColumns.length ? [[getTableName(entityTables[type]), { fixed: [...baseEntityColumns, ...ancestorColumns] }]] : [];
-  }),
-);
-
-const channelConfigs: TableImmutabilityConfig[] = appConfig.channelEntityTypes.map((t) => {
-  const tableName = getTableName(entityTables[t]);
-  return { tableName, functionName: channelRulesByTable[tableName] ? columnRuleFunctionName(tableName) : 'base_entity_immutable_keys' };
-});
+/** `created_by` keeps its actor, or loses it when that actor row goes. */
+const entityRules: ColumnRules = { fixed: baseEntityColumns, onlyCleared: ['created_by'] };
 
 /** Tombstones are never cleared: stored files are queued for removal and offline clients drop the row. */
-const productRules: ColumnRules = { fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
+const productRules: ColumnRules = { ...entityRules, fixed: productImmutableColumns, writeOnce: ['deleted_at'] };
 
 /** Product file tables also freeze the row's bucket and stored file keys. */
 const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmutableColumns, 'bucket_name'], keepsStoredKeys: ['keys'] };
@@ -119,28 +114,39 @@ const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmut
 /** Replaceable file tables allow removing a stored key only when advancing `replaceStampColumn`. */
 const replaceableFileRules: ColumnRules = { ...productFileRules, onlyLater: [replaceStampColumn], replaceStamp: replaceStampColumn };
 
+/** A row of any other table with `tenant_id` stays in its tenant. */
+const tenantRowFunction = 'tenant_row_immutable_keys';
+
+/** Rules that several tables share, by function name. */
+const sharedRules: Record<string, ColumnRules> = {
+  base_entity_immutable_keys: entityRules,
+  product_entity_immutable_keys: productRules,
+  product_file_immutable_keys: productFileRules,
+  product_replaceable_file_immutable_keys: replaceableFileRules,
+  membership_immutable_keys: { fixed: membershipImmutableColumns },
+  // The address is who may claim the role.
+  invitation_immutable_keys: { fixed: [...invitationImmutableColumns, 'email'] },
+  [tenantRowFunction]: { fixed: ['tenant_id'] },
+};
+
+/** A channel's ancestor ids never change: the rows of its subtree carry them. */
+const channelRulesByTable: Record<string, ColumnRules> = Object.fromEntries(
+  appConfig.channelEntityTypes.flatMap((type) => {
+    const ancestorColumns = hierarchy.getOrderedAncestors(type).map((ancestor) => toColumnName(appConfig.entityIdColumnKeys[ancestor]));
+    return ancestorColumns.length ? [[getTableName(entityTables[type]), { ...entityRules, fixed: [...baseEntityColumns, ...ancestorColumns] }]] : [];
+  }),
+);
+
 const storesFiles = (tableName: string) => ['bucket_name', 'keys'].every((column) => storageColumnsOf(tableName).includes(column));
 
-const productFunctionName = (tableName: string) => {
+const productFunction = (tableName: string) => {
   if (!storesFiles(tableName)) return 'product_entity_immutable_keys';
   return holdsReplaceableFiles(tableName) ? 'product_replaceable_file_immutable_keys' : 'product_file_immutable_keys';
 };
 
-const productConfigs: TableImmutabilityConfig[] = appConfig.productEntityTypes.map((t) => {
-  const tableName = getTableName(entityTables[t]);
-  return { tableName, functionName: productFunctionName(tableName) };
-});
-
-const membershipConfigs: TableImmutabilityConfig[] = [
-  { tableName: 'memberships', functionName: 'membership_immutable_keys' },
-  { tableName: 'invitations', functionName: 'invitation_immutable_keys' },
-];
-
-const appendOnlyConfigs: TableImmutabilityConfig[] = [{ tableName: 'activities', functionName: 'append_only_immutable_row' }];
-
 /**
  * Immutable columns omitted from update schemas; a rejection here indicates a server bug.
- * Columns with ON DELETE SET NULL foreign keys are excluded.
+ * A column an `ON DELETE SET NULL` key clears is left out or `onlyCleared`.
  */
 const columnRulesByTable: Record<string, ColumnRules> = {
   // What a demo or a test tenant may do follows from its kind.
@@ -169,45 +175,62 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   lti_context_memberships: { fixed: ['context_id', 'membership_id'] },
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
   lti_resource_links: { fixed: ['id', ...invitationImmutableColumns, 'installation_id'] },
+  // A notification stays in its recipient's inbox, about its subject.
+  notifications: { fixed: ['tenant_id', 'organization_id', 'user_id', 'subject_id'] },
   oauth_clients: { fixed: ['tenant_id'] },
   signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
 
-const columnRuleConfigs: TableImmutabilityConfig[] = Object.keys(columnRulesByTable).map((tableName) => ({
-  tableName,
-  functionName: columnRuleFunctionName(tableName),
-}));
+/** Every column rule, by the name of its function. */
+const rulesByFunction: Record<string, ColumnRules> = {
+  ...sharedRules,
+  ...Object.fromEntries(
+    Object.entries({ ...channelRulesByTable, ...columnRulesByTable }).map(([tableName, rules]) => [columnRulesFunction(tableName), rules]),
+  ),
+};
 
-/** Tables paired with their immutability trigger function (or append-only trigger for `activities`). */
-export const allImmutabilityTables: TableImmutabilityConfig[] = [
-  ...channelConfigs,
-  ...productConfigs,
-  ...membershipConfigs,
-  ...columnRuleConfigs,
-  ...appendOnlyConfigs,
-];
+const channelTableNames = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
+const productTableNames = appConfig.productEntityTypes.map((type) => getTableName(entityTables[type]));
+
+/** Each table's BEFORE UPDATE guard function. */
+const guardByTable: Record<string, string> = {
+  ...Object.fromEntries(
+    channelTableNames.map((name) => [name, channelRulesByTable[name] ? columnRulesFunction(name) : 'base_entity_immutable_keys']),
+  ),
+  ...Object.fromEntries(productTableNames.map((name) => [name, productFunction(name)])),
+  memberships: 'membership_immutable_keys',
+  invitations: 'invitation_immutable_keys',
+  ...Object.fromEntries(Object.keys(columnRulesByTable).map((tableName) => [tableName, columnRulesFunction(tableName)])),
+  activities: appendOnly,
+};
 
 /** Tables only their owner writes or truncates: they decide system admins and what CDC's history holds. */
-export const allAdminOnlyWriteTables: TableImmutabilityConfig[] = [
-  'system_roles',
-  'activities',
-  'sync_state',
-  'sync_incidents',
-  'sync_bulk_writes',
-].map((tableName) => ({ tableName, functionName: 'admin_only_write_row' }));
+export const adminOnlyWriteTables = ['system_roles', 'activities', 'sync_state', 'sync_incidents', 'sync_bulk_writes'];
 
-/** Every trigger function, which the migration emitter creates ahead of the first `CREATE TRIGGER`. */
-export const allImmutabilityFunctionsSQL: string[] = [
-  buildFunctionSQL('base_entity_immutable_keys', { fixed: baseEntityColumns }),
-  buildFunctionSQL('product_entity_immutable_keys', productRules),
-  buildFunctionSQL('product_file_immutable_keys', productFileRules),
-  buildFunctionSQL('product_replaceable_file_immutable_keys', replaceableFileRules),
-  buildFunctionSQL('membership_immutable_keys', { fixed: membershipImmutableColumns }),
-  // The address is who may claim the role.
-  buildFunctionSQL('invitation_immutable_keys', { fixed: [...invitationImmutableColumns, 'email'] }),
-  ...Object.entries({ ...channelRulesByTable, ...columnRulesByTable }).map(([tableName, rules]) =>
-    buildFunctionSQL(columnRuleFunctionName(tableName), rules),
-  ),
-  appendOnlyImmutabilityFunctionSQL,
-  adminOnlyWriteFunctionSQL,
-];
+/**
+ * The guard functions and their triggers.
+ * @param tenantTables Every table with a `tenant_id` column: one without a guard above gets `tenant_id` fixed.
+ * @returns The SQL, and the tables that got only the tenant guard.
+ */
+export function immutabilitySql(tenantTables: readonly string[]): { sql: string; tenantOnlyTables: string[] } {
+  const tenantOnlyTables = tenantTables.filter((tableName) => !(tableName in guardByTable));
+  const guards = { ...guardByTable, ...Object.fromEntries(tenantOnlyTables.map((tableName) => [tableName, tenantRowFunction])) };
+
+  const functions = [...Object.entries(rulesByFunction).map(([name, rules]) => columnRulesSql(name, rules)), ...otherGuardsSql];
+  const updateTriggers = Object.entries(guards).map(([table, fn]) =>
+    triggerSql({ name: `${table}_immutable_keys_trigger`, table, event: 'BEFORE UPDATE', forEach: 'ROW', function: fn }),
+  );
+  // A TRUNCATE fires no row trigger, so a statement trigger runs the same check.
+  const writeTriggers = adminOnlyWriteTables.flatMap((table) => [
+    triggerSql({
+      name: `${table}_admin_only_write_trigger`,
+      table,
+      event: 'BEFORE INSERT OR UPDATE OR DELETE',
+      forEach: 'ROW',
+      function: adminOnlyWrite,
+    }),
+    triggerSql({ name: `${table}_admin_only_truncate_trigger`, table, event: 'BEFORE TRUNCATE', forEach: 'STATEMENT', function: adminOnlyWrite }),
+  ]);
+
+  return { sql: [...functions, [...updateTriggers, ...writeTriggers].join('\n')].join('\n--> statement-breakpoint\n'), tenantOnlyTables };
+}

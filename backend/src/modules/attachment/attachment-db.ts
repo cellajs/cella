@@ -1,19 +1,20 @@
 // review:unreviewed
 
-import { bigint, boolean, index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantPolicy } from '#/db/rls-helpers';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { channelRelationColumns, channelRelationConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { homeNumberIndex, numberColumn } from '#/db/utils/number-column';
-import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
+import { publishedColumn } from '#/db/utils/published-column';
 import { shareColumns } from '#/db/utils/share-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AttachmentKeys, AttachmentLinkCard } from '#/modules/attachment/attachment-schema';
 
 /** Each attachment belongs to exactly one tenant and organization: the RLS isolation boundary. */
-export const attachmentsTable = snakeCase.table(
+export const attachmentsTable = defineTable(
   'attachments',
   {
     ...productColumns('attachment'),
@@ -36,17 +37,15 @@ export const attachmentsTable = snakeCase.table(
     fileReplacedAt: isoTimestamp(),
     fileReplacedBy: writerColumn(),
     /** Null while only an unpublished document holds the file (`draft` at create): its uploader alone reads it. */
-    publishedAt: isoTimestamp().defaultNow(),
+    ...publishedColumn,
     ...channelRelationColumns('attachment'),
   },
   (table) => [
     ...productIndexes('attachments', table),
     // The list's default order, read backward: `.desc()` would emit NULLS LAST, which `ORDER BY ... DESC` cannot use.
     index('attachments_organization_id_created_at_index').on(table.organizationId, table.createdAt, table.id),
-    // An index and a tenant-checked key per sub-organization ancestor column; none for org-homed rows.
     ...channelRelationConstraints('attachments', table, 'attachment'),
     homeNumberIndex('attachments', table, 'attachment'),
-    organizationForeignKey(table),
     tenantPolicy('attachments', table),
   ],
 );

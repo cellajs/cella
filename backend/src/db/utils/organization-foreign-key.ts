@@ -1,11 +1,9 @@
 // review:unreviewed
 
-import { type AnyPgColumn, foreignKey } from 'drizzle-orm/pg-core';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { organizationsTable } from '#/modules/organization/organization-db';
 
-/** A row's tenant can never disagree with its organization's tenant, and the row is deleted with the organization. */
+/** A row's tenant never disagrees with its organization's, and the row is deleted with it; an entity table has it from its constraints helper. */
 export const organizationForeignKey = (table: { tenantId: AnyPgColumn; organizationId: AnyPgColumn }) =>
-  foreignKey({
-    columns: [table.tenantId, table.organizationId],
-    foreignColumns: [organizationsTable.tenantId, organizationsTable.id],
-  }).onDelete('cascade');
+  tenantForeignKey(table, table.organizationId, organizationsTable);

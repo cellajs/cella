@@ -1,23 +1,13 @@
 // review:unreviewed
 
+import { functionSql } from '#/db/sql-objects';
 import { activityAtKeySql, frontierKeySql } from '#/modules/entities/counter-keys';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /** Increments have no floor: a count below zero is a counting bug that CDC's books verify finds. */
 async function run(): Promise<SideEffectBlock> {
-  const migrationSql = `-- Counter Functions Setup
--- PL/pgSQL helper for JSONB counter delta merging.
--- Used by CDC for prepared-statement-compatible counter upserts.
-
--- The function it replaces took a frontier as a sequence value: a CDC that still sends one fails its flush until it restarts.
-DROP FUNCTION IF EXISTS apply_count_deltas(jsonb, jsonb);
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION apply_flush_deltas(existing jsonb, deltas jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE
-AS $$
-DECLARE
-  result jsonb := COALESCE(existing, '{}'::jsonb);
+  const body = `DECLARE
+  result jsonb := existing;
   -- The sequence the deltas reserve their range from
   reserved_from bigint := COALESCE((existing->>'sequence')::bigint, 0);
   k text;
@@ -42,14 +32,25 @@ BEGIN
     END IF;
   END LOOP;
   RETURN result;
-END;
-$$;
-`;
+END;`;
+
+  const applyFlushDeltas = functionSql({
+    name: 'apply_flush_deltas',
+    params: 'existing jsonb, deltas jsonb',
+    returns: 'jsonb',
+    language: 'plpgsql',
+    attributes: 'IMMUTABLE STRICT PARALLEL SAFE',
+    // Called once per counter row of a CDC flush, and reads no relation.
+    security: 'unpinnedInvoker',
+    body,
+  });
 
   return {
     tag: 'counter_functions',
     title: 'Counter functions, apply_flush_deltas',
-    sql: migrationSql,
+    sql: `-- JSONB counter delta merging, for CDC's prepared-statement-compatible counter upserts.
+${applyFlushDeltas}
+`,
     notes: ['Function: apply_flush_deltas(existing jsonb, deltas jsonb) → jsonb'],
   };
 }

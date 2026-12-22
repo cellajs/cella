@@ -11,6 +11,12 @@ import type { DB, SessionTimeouts } from '#/db/create-connection';
 export const migrateSessionTimeouts: SessionTimeouts = { lockMs: 5_000, statementMs: 120_000 };
 
 /**
+ * `transaction_timeout` of a release's one transaction (`migrateDatabase`), which holds every lock its statements took until
+ * it ends. It leaves a minute of the 240 s `composeWaitTimeoutSeconds` in cella-cli to the boot, the logins and the job store.
+ */
+export const migrateTransactionMs = 180_000;
+
+/**
  * Describes the other sessions with an open transaction: one of them holds the lock a timed-out migration waited for.
  * Query text is never included: it can carry literals into the boot diagnostics.
  * @returns One line per session, oldest first, at most ten.

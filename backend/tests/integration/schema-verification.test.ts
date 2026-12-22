@@ -10,6 +10,8 @@ import { entityTables } from '#/tables';
 import { verifyDatabase } from '../../scripts/db/verify-database';
 import { readSideEffects } from '../../scripts/migrations/side-effects-file';
 
+const migrationsFolder = join(import.meta.dirname, '../..', migrateConfig.migrationsFolder);
+
 /** Product tables carry RLS and the composite tenant foreign key. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
 
@@ -138,12 +140,33 @@ describe('Schema verification', () => {
       ['a share column on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN shared boolean', 'share-undeclared:bundles'],
       ['a runtime privilege beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],
       [
-        'a trigger that fills the deletion queue as its writer',
-        'ALTER FUNCTION queue_deleted_storage_organizations() SECURITY INVOKER',
+        'a definer function that resolves names through the caller',
+        'ALTER FUNCTION queue_deleted_storage_organizations() RESET search_path',
         'definer:queue_deleted_storage_organizations',
       ],
       ['a captured table without its old rows', 'ALTER TABLE attachments REPLICA IDENTITY DEFAULT', 'replica-identity:attachments'],
       ['a partitioned table', 'CREATE TABLE verify_probe (id uuid) PARTITION BY HASH (id)', 'partitioned:verify_probe'],
+      [
+        'a trigger disabled for a backfill',
+        'ALTER TABLE organizations DISABLE TRIGGER organizations_immutable_keys_trigger',
+        'trigger-disabled:organizations.organizations_immutable_keys_trigger',
+      ],
+      [
+        'a tenant policy widened by an OR',
+        `ALTER POLICY attachments_tenant_policy ON attachments USING (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')) OR true)`,
+        'policy:attachments_tenant_policy',
+      ],
+      [
+        'a function no side effect creates',
+        `CREATE FUNCTION verify_probe() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
+        'function-unexpected:verify_probe()',
+      ],
+      [
+        'a product table without its key to the organization',
+        `DO $$ BEGIN EXECUTE (SELECT string_agg(format('ALTER TABLE attachments DROP CONSTRAINT %I', conname), '; ') FROM pg_constraint
+          WHERE conrelid = 'attachments'::regclass AND contype = 'f' AND confrelid = 'organizations'::regclass); END $$`,
+        'ancestor-key:attachments.organization_id',
+      ],
     ];
 
     it.each(refusals)('refuses %s', async (_name, change, finding) => {
@@ -151,7 +174,7 @@ describe('Schema verification', () => {
       await expect(
         getMaintenanceDb('test setup').transaction(async (tx) => {
           await tx.execute(sql.raw(change));
-          findings = await verifyDatabase(tx);
+          findings = await verifyDatabase(tx, migrationsFolder);
           tx.rollback();
         }),
       ).rejects.toThrow(TransactionRollbackError);
@@ -161,7 +184,7 @@ describe('Schema verification', () => {
 
   // An app's own baseline and a new product type create tables in the transaction that ends with the side effects.
   it('should run the side effects on product tables without their full replica identity', async () => {
-    const sideEffects = readSideEffects(join(import.meta.dirname, '../..', migrateConfig.migrationsFolder));
+    const sideEffects = readSideEffects(migrationsFolder);
     const statements = [...orgScopedProductTables.map((table) => `ALTER TABLE ${table} REPLICA IDENTITY DEFAULT`), ...(sideEffects?.sql ?? [])];
     expect(statements.length).toBeGreaterThan(orgScopedProductTables.length);
     await expect(

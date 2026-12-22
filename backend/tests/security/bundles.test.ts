@@ -362,15 +362,15 @@ describe('Bundles', async () => {
     const { id } = await create();
     const assemblyId = answerCreate();
     await maintenanceDb.execute(
-      sql.raw(`CREATE OR REPLACE FUNCTION bundle_test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
-        CREATE TRIGGER bundle_test_refuse BEFORE UPDATE ON bundles FOR EACH ROW
-        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION bundle_test_refuse();`),
+      sql.raw(`CREATE OR REPLACE FUNCTION test_refuse_bundle() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
+        CREATE TRIGGER test_refuse_bundle BEFORE UPDATE ON bundles FOR EACH ROW
+        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION test_refuse_bundle();`),
     );
     try {
       const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
       expect(answer.response.status).toBeGreaterThanOrEqual(500);
     } finally {
-      await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS bundle_test_refuse ON bundles; DROP FUNCTION IF EXISTS bundle_test_refuse();'));
+      await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS test_refuse_bundle ON bundles; DROP FUNCTION IF EXISTS test_refuse_bundle();'));
     }
     expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${assemblyId}`]);
     expect((await rowOf(id))?.keys).toEqual({ '1': keyOf(id) });

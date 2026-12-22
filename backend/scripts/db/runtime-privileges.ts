@@ -21,7 +21,7 @@ async function findTenantTables(db: DbOrTx): Promise<string[]> {
 }
 
 /**
- * Classifies the database's tables for ownership, RLS and privileges; the policies live in the Drizzle schema files
+ * Classifies the database's tables for RLS and privileges; the policies live in the Drizzle schema files
  * (`pgPolicy()`). A table with a tenant_id is under RLS, with its one tenant policy, unless `tenantTablesOutsideRls` lists it.
  */
 export async function classifyRlsTables(db: DbOrTx): Promise<{
@@ -64,41 +64,50 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
 
   const crud: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
   const read: RuntimePrivilege[] = ['SELECT'];
+  const withoutDelete: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE'];
+  const withoutUpdate: RuntimePrivilege[] = ['SELECT', 'INSERT', 'DELETE'];
   // A table no entry names gets no privilege, and an entry of the app's map overrides the one here.
   const runtimePrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...rlsTables, ...channelTableNames, ...membershipTableNames].map((t) => [t, crud])),
+    // A request deletes a product row by its tombstone; the retention run hard-deletes it as the owner.
+    ...Object.fromEntries(productTableNames.map((t) => [t, withoutDelete])),
+    // A request appends to an update log and retires it; the document row keeps UPDATE for the FOR KEY SHARE an append takes.
+    [getTableName(yjsUpdatesTable)]: withoutUpdate,
     // A tenant and its organization are deleted only by `remove_due_tenant`, which the owner calls.
-    [getTableName(entityTables.organization)]: ['SELECT', 'INSERT', 'UPDATE'],
-    tenants: ['SELECT', 'INSERT', 'UPDATE'],
+    [getTableName(entityTables.organization)]: withoutDelete,
+    tenants: withoutDelete,
     actors: crud,
-    service_accounts: crud,
-    api_keys: crud,
-    oauth_clients: crud,
-    lti_installations: crud,
+    // A request revokes or updates these rows; the retention run or a parent's cascade deletes them as the owner.
+    service_accounts: withoutDelete,
+    api_keys: withoutDelete,
+    lti_installations: withoutDelete,
+    lti_contexts: withoutDelete,
+    devices: withoutDelete,
+    notification_preferences: withoutDelete,
+    active_days: withoutDelete,
+    // Written once, then deleted.
+    oauth_clients: withoutUpdate,
+    passkey_challenges: withoutUpdate,
     lti_resource_links: crud,
-    lti_contexts: crud,
     lti_context_memberships: crud,
     signing_keys: crud,
     oidc_payloads: crud,
     users: crud,
+    // `session:mint` (backend/scripts/mint-session.ts) deletes its own ended sessions on the runtime pool.
     sessions: crud,
-    devices: crud,
     tokens: crud,
     passkeys: crud,
-    passkey_challenges: crud,
     identities: crud,
     totps: crud,
     submissions: crud,
     emails: crud,
     rate_limits: crud,
-    notification_preferences: crud,
-    active_days: crud,
     connections: crud,
     // The API inserts seen marks, view counts and notifications; CDC, seeds and retention write the rest as the owner.
     channel_counters: read,
-    product_counters: ['SELECT', 'INSERT', 'UPDATE'],
+    product_counters: withoutDelete,
     seen_by: ['SELECT', 'INSERT'],
-    notifications: ['SELECT', 'INSERT', 'UPDATE'],
+    notifications: withoutDelete,
     // Definer-fed: the hourly purge reads the deletion queue and clears what it handled.
     deleted_storage: ['SELECT', 'DELETE'],
     // CDC writes the sync state and its incident log; the API only reads them.
@@ -111,14 +120,13 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     ...appRuntimePrivileges,
   };
 
-  // The relay reads what authorizes an editor and lists tenants to sweep; a table no entry names gets no privilege.
-  const organizationTableName = getTableName(entityTables.organization);
+  // The relay trusts the API-signed token: it reads the product row a document belongs to and lists tenants to sweep.
+  // A table no entry names gets no privilege.
   const relayPrivileges: Record<string, RuntimePrivilege[]> = {
-    ...Object.fromEntries([...channelTableNames.filter((t) => t !== organizationTableName), ...productTableNames].map((t) => [t, read])),
-    [getTableName(membershipsTable)]: read,
+    ...Object.fromEntries(productTableNames.map((t) => [t, read])),
     tenants: read,
     [getTableName(yjsDocumentsTable)]: crud,
-    [getTableName(yjsUpdatesTable)]: ['SELECT', 'INSERT', 'DELETE'],
+    [getTableName(yjsUpdatesTable)]: withoutUpdate,
     rate_limits: crud,
   };
   // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
@@ -205,9 +213,8 @@ ${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE admin_role REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
   GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map(({ name }) => `public.${name}`).join(', ')} TO runtime_role;
 
-  -- Grants: admin_role (full access; also used by CDC)
-  GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
-  GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
+  -- admin_role owns every relation in public (the verify's fix step sets it) and with it each identity sequence.
+  -- It owns no routine another login or an extension made, which the revoke above closes to PUBLIC: CDC and the jobs call routines.
   GRANT EXECUTE ON ALL ROUTINES IN SCHEMA public TO admin_role;
 
   -- Every owner session, a pool outside createPgConnection and an operator's psql included, resolves names in public

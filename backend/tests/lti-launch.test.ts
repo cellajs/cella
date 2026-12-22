@@ -281,7 +281,8 @@ describe('LTI launch', async () => {
     expect(await listed(org.headers)).toEqual([resourceLinkId]);
     expect((await authorize(await startLaunch(org, resourceLinkId), tool.redirectUri)).fields).toHaveProperty('id_token');
 
-    await db.execute(sql`UPDATE lti_resource_links SET audience = 'everyone' WHERE id = ${resourceLinkId}`);
-    expect(await listed(org.headers)).toEqual([]);
+    // An audience outside the list is not stored: no value widens a tab past its editors.
+    const widened = db.execute(sql`UPDATE lti_resource_links SET audience = 'everyone' WHERE id = ${resourceLinkId}`);
+    await expect(widened).rejects.toMatchObject({ cause: { constraint: 'lti_resource_links_audience_check' } });
   });
 });

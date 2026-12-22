@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { intervalOf } from '#/db/retention-rules';
+import { functionSql } from '#/db/sql-objects';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /**
@@ -9,10 +10,7 @@ import type { SideEffectBlock, SideEffectProducer } from '../types';
  * Dueness is read under the row lock: a lost WHERE in the sweep removes no tenant that is not due.
  */
 async function run(): Promise<SideEffectBlock> {
-  const migrationSql = `-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-CREATE OR REPLACE FUNCTION public.remove_due_tenant(p_tenant_id varchar) RETURNS boolean
-LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
-BEGIN
+  const body = `BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id
     AND ((status = 'deleted' AND status_changed_at < now() - ${intervalOf('deletedDays')}) OR expires_at < now())
@@ -23,15 +21,13 @@ BEGIN
   DELETE FROM public.organizations WHERE tenant_id = p_tenant_id;
   DELETE FROM public.tenants WHERE id = p_tenant_id;
   RETURN true;
-END;
-$$;
---> statement-breakpoint
-ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;`;
+END;`;
 
   return {
     tag: 'tenant_removal',
     title: 'Tenant removal, remove_due_tenant',
-    sql: migrationSql,
+    sql: `-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
+${functionSql({ name: 'remove_due_tenant', params: 'p_tenant_id varchar', returns: 'boolean', language: 'plpgsql', body })}`,
     notes: [`Function: remove_due_tenant(varchar) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }

@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { index, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { FederationKey } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
@@ -12,7 +13,7 @@ import { usersTable } from '#/modules/user/user-db';
  * Inboxes proven to belong to an account, each a magic-link sign-in identifier; `users.email` stays the primary.
  * Only a proof writes a row, never a federation's word alone.
  */
-export const emailsTable = snakeCase.table(
+export const emailsTable = defineTable(
   'emails',
   {
     createdAt: timestampColumns.createdAt,

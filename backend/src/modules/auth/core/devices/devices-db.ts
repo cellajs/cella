@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { index, jsonb, primaryKey, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import type { PushSubscription } from '#/modules/push/push-schema';
@@ -10,7 +11,7 @@ import { usersTable } from '#/modules/user/user-db';
  * Browsers a user signed in from, remembered after sessions expire; a first insert makes a sign-in new.
  * The device id lives only in the browser's cookie: the hash is a per-user HMAC, unrelated between users.
  */
-export const devicesTable = snakeCase.table(
+export const devicesTable = defineTable(
   'devices',
   {
     userId: uuid()

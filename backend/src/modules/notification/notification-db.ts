@@ -1,12 +1,14 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { boolean, foreignKey, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ActorId, UserId } from '#/db/utils/ids';
+import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { notificationKinds } from '#/modules/notification/notification-kinds';
 import type { preferencesSchema } from '#/modules/notification/notification-schema';
@@ -22,7 +24,7 @@ export const defaultPreferences = { mentionEmails: true, commentEmails: false, d
 >;
 
 /** Per-recipient inbox rows for mentions and addressed activity, one per recipient and subject; per-user state that CDC excludes. */
-export const notificationsTable = snakeCase.table(
+export const notificationsTable = defineTable(
   'notifications',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
@@ -53,11 +55,14 @@ export const notificationsTable = snakeCase.table(
     index('notifications_user_created_index').on(table.userId, table.createdAt.desc()),
     uniqueIndex('notifications_user_subject_index').on(table.userId, table.subjectId),
     foreignKey({ columns: [table.userId], foreignColumns: [usersTable.id] }).onDelete('cascade'),
+    // The tenant removal takes the rows with their organization.
+    index('notifications_organization_id_index').on(table.organizationId),
+    organizationForeignKey(table),
   ],
 );
 
 /** Per-user delivery preferences and digest state. */
-export const notificationPreferencesTable = snakeCase.table('notification_preferences', {
+export const notificationPreferencesTable = defineTable('notification_preferences', {
   userId: uuid()
     .primaryKey()
     .references(() => usersTable.id, { onDelete: 'cascade' })

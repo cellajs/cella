@@ -16,7 +16,7 @@ import {
 } from 'sdk';
 import { buildPolicyIndex, type EntityRole, type OrganizationRole, policyMatrix } from 'shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { baseDb as db } from '#/db/db';
+import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
@@ -321,26 +321,22 @@ describe('Role grants above the actor', async () => {
     });
   });
 
-  describe('a role the configuration no longer declares', () => {
-    // A role stored before the configuration dropped it: the column takes any name.
+  describe('a role the configuration does not declare', () => {
     const retired = sql`'retired'`;
 
-    it('is given to nobody', async () => {
-      const { org, admin } = await fixture('retired');
-      const invitee = await createTestUser(`retired-${nanoid(6).toLowerCase()}@security-test.com`);
+    it('must not be stored on an invitation or a membership, by the owner login either', async () => {
+      const { org, admin, member } = await fixture('retired');
       const { invitation } = await createInvitation({
         organization: org,
-        email: invitee.email,
+        email: `retired-${nanoid(6).toLowerCase()}@security-test.com`,
         createdBy: admin.id,
-        userId: invitee.id,
       });
-      await db.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
-      const accepted = await call(acceptInvitation, {
-        path: { invitationId: invitation.id },
-        headers: headers({ sessionCookie: await createTestSession(invitee) }),
-      });
-      await expectRefusal(accepted, 400, 'invalid_role');
-      expect(await orgMembershipOf(invitee.id, org.id)).toBeUndefined();
+      const ownerDb = getMaintenanceDb('test setup');
+      const onInvitation = ownerDb.update(invitationsTable).set({ role: retired }).where(eq(invitationsTable.id, invitation.id));
+      await expect(onInvitation).rejects.toMatchObject({ cause: { constraint: 'invitations_role_check' } });
+      const onMembership = ownerDb.update(membershipsTable).set({ role: retired }).where(eq(membershipsTable.userId, member.id));
+      await expect(onMembership).rejects.toMatchObject({ cause: { constraint: 'memberships_role_check' } });
+      expect((await orgMembershipOf(member.id, org.id)).role).toBe(memberRole);
     });
   });
 
