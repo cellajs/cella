@@ -20,7 +20,7 @@ export const redeemedLinkSchema = z.object({
   invitationId: z.string().optional(),
   /** The invited organization's active SSO connection, so the invitee is offered their institution first. */
   ssoConnectionId: z.string().optional(),
-  inviterName: z.string().optional().describe('Display name of the user who sent the invitation, including system invitations.'),
+  inviterName: z.string().optional().describe('Display name of the user who sent the invitation.'),
   /** What the invitation assigns, for the signed-in user to confirm before accepting with their own account. */
   invitation: z
     .object({

@@ -30,7 +30,7 @@ const inviteTiles: { key: InviteGroupKey; summary: TKey; word: TKey; note: TKey;
   },
   { key: 'out', summary: 'c:invite_summary_out', word: 'c:invite_tile_out', note: 'c:invite_tile_out.text', icon: BanIcon },
   { key: 'again', summary: 'c:invite_summary_again', word: 'c:invite_tile_again', note: 'c:invite_tile_again.text', icon: RotateCcwIcon },
-  { key: 'new', summary: 'c:invite_summary_new', word: 'c:invite_group_new', note: 'c:invite_tile_new.text', icon: MailIcon },
+  { key: 'new', summary: 'c:invite_summary_new_role', word: 'c:invite_group_new', note: 'c:invite_tile_new.text', icon: MailIcon },
 ];
 
 const tileVariant = { fix: 'destructive', unchecked: 'warning', out: 'muted', again: 'info', new: 'success' } as const;
@@ -125,7 +125,7 @@ interface InviteGroupsProps {
   list: InviteList;
   /** The invite waits for its draft channel's publish, which changes what a new address gets. */
   draft: boolean;
-  role?: InviteRole;
+  role: InviteRole;
 }
 
 /** A tile per outcome, with only the biggest problem open. */
@@ -186,9 +186,7 @@ export function InviteGroups({ check, list, draft, role }: InviteGroupsProps) {
                       animate={{ y: 0, opacity: 1 }}
                       exit={{ y: '-100%', opacity: 0 }}
                     >
-                      {key === 'new' && role
-                        ? t('c:invite_summary_new_role', { count: addresses.length, role: t(`c:${role}`, { count: addresses.length }) })
-                        : t(summary, { count: addresses.length })}
+                      {t(summary, { count: addresses.length, role: t(`c:${role}`, { count: addresses.length }) })}
                     </motion.span>
                   </AnimatePresence>
                 </span>

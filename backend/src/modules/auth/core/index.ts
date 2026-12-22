@@ -31,9 +31,4 @@ export { type StepUpKind, type StepUpMethod, stepUpWindow } from '#/modules/auth
 export { readStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
 export { issueHandoffToken, issueTokens, readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 export { type LinkTokenKind, tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
-export {
-  countActiveSystemInvitations,
-  deleteInvitationTokens,
-  deleteSystemInvitationTokens,
-  findSystemInvitationTokens,
-} from '#/modules/auth/core/tokens/tokens-queries';
+export { deleteInvitationTokens } from '#/modules/auth/core/tokens/tokens-queries';

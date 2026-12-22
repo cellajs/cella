@@ -10,7 +10,7 @@ import { formatList } from '~/utils/format-list';
 
 export interface InviteResultData {
   outcomes: InviteOutcome[];
-  /** System invite: an account or unexpired invitation holds it; channel invite: invited above the inviter's role. */
+  /** Invited above the inviter's role. */
   rejected: string[];
   /** Left over when a later batch failed. */
   unsent: string[];
@@ -22,7 +22,7 @@ export interface InviteResultData {
 const namedLeftOut = 3;
 
 /** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not named again. */
-export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName?: string) => {
+export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName: string) => {
   let invited = 0;
   let resent = 0;
   let added = 0;
@@ -46,21 +46,21 @@ export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResult
   const notes: string[] = [];
   if (leftOut.length > namedLeftOut) notes.push(t('c:invite_result_left_out', { count: leftOut.length }));
   else if (leftOut.length) notes.push(t('c:invite_result_left_out_named', { addresses: formatList(leftOut) }));
-  if (draft && channelName) notes.push(t('c:invite_result_draft', { name: channelName }));
+  if (draft) notes.push(t('c:invite_result_draft', { name: channelName }));
 
   return { title, notes, anySent: invited + resent + added > 0 };
 };
 
-/** The unsaved-values id of the invite form, one per channel and one for a system invite. */
-export const inviteFormId = (channelId?: string) => `invite-users${channelId ? `-${channelId}` : ''}`;
+/** The unsaved-values id of the invite form, one per channel. */
+export const inviteFormId = (channelId: string) => `invite-users-${channelId}`;
 
 /** Toasts a send's result and leaves in the form's unsaved values only what it could not send, whether or not the form is still open. */
-export const reportInviteSend = (result: InviteResultData, shownOut: string[], channel?: EnrichedChannel) => {
-  const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel?.name);
+export const reportInviteSend = (result: InviteResultData, shownOut: string[], channel: EnrichedChannel) => {
+  const { title, notes, anySent } = describeInviteResult(result, shownOut, t, channel.name);
   const { unsent } = result;
 
   const unsaved = unsavedStore.getState();
-  const formId = inviteFormId(channel?.id);
+  const formId = inviteFormId(channel.id);
   // A copy: the store freezes what it keeps, and the open form edits `unsent` next.
   if (unsent.length) unsaved.setForm(formId, { ...unsaved.getForm(formId), emails: [...unsent], unparsed: [] });
   else unsaved.resetForm(formId);

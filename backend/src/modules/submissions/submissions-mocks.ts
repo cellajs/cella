@@ -12,10 +12,12 @@ const mockSubmission = (key = 'submission:default'): SubmissionModel =>
     message: faker.lorem.sentence(),
     createdAt: mockPastIsoDate(),
     emailedAt: null,
+    approvedAt: null,
+    approvedBy: null,
   }));
 
 export const mockSubmissionResponse = (key = 'submission:default') => {
-  const { emailedAt: _, ...submission } = mockSubmission(key);
+  const { emailedAt: _, approvedAt: _approvedAt, approvedBy: _approvedBy, ...submission } = mockSubmission(key);
   return { ...submission, invited: false };
 };
 

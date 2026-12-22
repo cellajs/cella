@@ -12,6 +12,6 @@ export { ssoRequiredEmail } from './templates/sso-required';
 export { stepUpEmail } from './templates/step-up';
 export { submissionResponseEmail } from './templates/submission-was-sent';
 export { submissionReceivedEmail } from './templates/submission-was-sent-admin';
-export { systemInviteEmail } from './templates/system-invite';
 export { tenantRemovedEmail } from './templates/tenant-removed';
+export { waitlistApprovedEmail } from './templates/waitlist-approved';
 export { welcomeEmailTemplate } from './templates/welcome';

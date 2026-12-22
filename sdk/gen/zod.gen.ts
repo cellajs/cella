@@ -3776,6 +3776,19 @@ export const zCreateSubmissionBody = z.object({
  */
 export const zCreateSubmissionResponse = z.void();
 
+export const zApproveSubmissionsBody = z.object({
+  ids: z.array(z.string().max(50)).min(1).max(50),
+});
+
+/**
+ * Success
+ */
+export const zApproveSubmissionsResponse = z.object({
+  results: z.array(z.unknown()).max(0),
+  refusedIds: z.array(z.string()),
+  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+});
+
 export const zBatchDeleteSubmissionsBody = z.object({
   ids: z.array(z.string().max(50)).min(1).max(50),
 });
@@ -3787,27 +3800,6 @@ export const zBatchDeleteSubmissionsResponse = z.object({
   results: z.array(z.unknown()).max(0),
   refusedIds: z.array(z.string()),
   refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
-});
-
-export const zInviteUsersBody = z.object({
-  emails: z.array(z.email().min(4).max(255)).min(1).max(50),
-});
-
-/**
- * Invitations sent
- */
-export const zInviteUsersResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
-  invitationCount: z.number(),
-});
-
-/**
- * Pending invitations
- */
-export const zCountSystemInvitationsResponse = z.object({
-  count: z.int(),
 });
 
 export const zBatchDeleteUsersBody = z.object({

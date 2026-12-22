@@ -35,8 +35,7 @@ import { tw } from '~/utils/tw';
 type InviteMode = 'email' | 'search' | 'bulk';
 
 interface OpenInviteDialogOptions {
-  /** Absent for a system invite. */
-  channel?: EnrichedChannel;
+  channel: EnrichedChannel;
   triggerRef: TriggerRef;
   /** The element under the table bar the dialog renders into; without it the dialog opens over the page. */
   containerRef?: RefObject<HTMLDivElement | null>;
@@ -49,8 +48,8 @@ export function openInviteDialog({ channel, triggerRef, containerRef }: OpenInvi
     drawerOnMobile: false,
     className: tw('w-auto border shadow-none sm:max-w-4xl'),
     container: containerRef && { ref: containerRef, overlay: true },
-    title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel?.id)} />,
-    description: channel ? <NamedText i18nKey="c:invite_members.text" name={channel.name} /> : i18n.t('c:invite_users.text'),
+    title: <UnsavedBadge title={i18n.t('c:invite')} formId={inviteFormId(channel.id)} />,
+    description: <NamedText i18nKey="c:invite_members.text" name={channel.name} />,
   });
 }
 
@@ -159,7 +158,7 @@ function InviteRoleField({ form, channel, draft }: InviteRoleFieldProps) {
 }
 
 interface InviteUsersProps {
-  channel?: EnrichedChannel;
+  channel: EnrichedChannel;
 }
 
 /**
@@ -173,11 +172,11 @@ export function InviteUsers({ channel }: InviteUsersProps) {
 
   const [inviteMode, setInviteMode] = useState<InviteMode | null>(null);
 
-  const form = useInviteForm(channel?.id, channel?.entityType);
+  const form = useInviteForm(channel.id, channel.entityType);
   const list = useInviteList(form);
   const role = useWatch({ control: form.control, name: 'role' });
 
-  const draft = !!channel && isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
+  const draft = isUnpublishedDraft(channel) && !hierarchy.getPrepareRoles(channel.entityType).includes(role);
   const check = useInviteCheck(channel, list.emails, list.unparsed, draft, list.people, role);
 
   const { onSubmit, isPending } = useInviteSubmit({
@@ -194,12 +193,11 @@ export function InviteUsers({ channel }: InviteUsersProps) {
   const chooseMode = (mode: InviteMode | null) => {
     list.leaveField();
     setInviteMode(mode);
-    const title = <InviteTitle formId={inviteFormId(channel?.id)} mode={mode} onBack={() => chooseMode(null)} />;
+    const title = <InviteTitle formId={inviteFormId(channel.id)} mode={mode} onBack={() => chooseMode(null)} />;
     dialoger.getState().update(inviteDialogId, { title });
   };
 
-  // Searching people needs a channel to check them against.
-  const modes: InviteMode[] = channel ? ['email', 'search', 'bulk'] : ['email', 'bulk'];
+  const modes: InviteMode[] = ['email', 'search', 'bulk'];
   const Field = inviteMode ? inviteModes[inviteMode].Field : null;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -226,9 +224,9 @@ export function InviteUsers({ channel }: InviteUsersProps) {
             {inviteMode && Field ? (
               <motion.div key="invite-form" {...scaleInMotion} className="flex flex-col gap-6">
                 <Field channel={channel} check={check} list={list} autoFocus onToEmail={() => chooseMode('email')} />
-                {channel && <InviteRoleField form={form} channel={channel} draft={draft} />}
+                <InviteRoleField form={form} channel={channel} draft={draft} />
                 {/* The chooser stands alone: a list kept from unsaved values or an earlier mode shows after the pick */}
-                {list.hasList && <InviteGroups check={check} list={list} draft={draft} role={channel ? role : undefined} />}
+                {list.hasList && <InviteGroups check={check} list={list} draft={draft} role={role} />}
                 <FormActions>
                   <SubmitButton disabled={!invite && !resend} loading={isPending}>
                     <SendIcon />

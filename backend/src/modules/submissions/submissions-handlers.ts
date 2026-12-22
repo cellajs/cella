@@ -3,6 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { requireSwitchOn } from '#/middlewares/config-switch';
+import { approveSubmissionsOp } from '#/modules/submissions/operations/approve-submissions';
 import { createSubmissionOp } from '#/modules/submissions/operations/create-submission';
 import { deleteSubmissionsOp } from '#/modules/submissions/operations/delete-submissions';
 import { getSubmissionsOp } from '#/modules/submissions/operations/get-submissions';
@@ -26,6 +27,8 @@ app.openapi(submissionRoutes.listSubmissions, async (ctx) => {
   const query = ctx.req.valid('query');
   return ctx.json(await readListPage(ctx, query, (page) => getSubmissionsOp(ctx, query, page)), 200);
 });
+
+app.openapi(submissionRoutes.approveSubmissions, async (ctx) => ctx.json(await approveSubmissionsOp(ctx, ctx.req.valid('json').ids), 200));
 
 app.openapi(submissionRoutes.batchDeleteSubmissions, async (ctx) => ctx.json(await deleteSubmissionsOp(ctx, ctx.req.valid('json').ids), 200));
 

@@ -1,17 +1,7 @@
 // review:unreviewed
 
 import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  batchDeleteUsers,
-  countSystemInvitations,
-  getUser,
-  type ListUsersData,
-  listUsers,
-  type UpdateMeData,
-  type UpdateUserData,
-  type User,
-  updateUser,
-} from 'sdk';
+import { batchDeleteUsers, getUser, type ListUsersData, listUsers, type UpdateMeData, type UpdateUserData, type User, updateUser } from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
 import { withStepUp } from '~/modules/auth/step-up';
@@ -36,7 +26,7 @@ interface UsersListParams extends Omit<UserFilters, 'includeAnonymous'> {
   limit?: number;
 }
 
-const keys = { ...createEntityKeys<UserFilters>('user'), pendingSystemInvites: ['user', 'pendingSystemInvites'] as const };
+const keys = createEntityKeys<UserFilters>('user');
 
 export const userQueryKeys = keys;
 
@@ -60,10 +50,6 @@ export const usersListQueryOptions = (params: UsersListParams) => {
     ...tokenPaging(limit, (page, signal) => listUsers({ query: { ...filters, ...page }, signal })),
   });
 };
-
-/** How many addresses hold an unexpired system invitation. */
-export const pendingSystemInvitesQueryOptions = () =>
-  queryOptions({ queryKey: keys.pendingSystemInvites, queryFn: ({ signal }) => countSystemInvitations({ signal }) });
 
 const useUserUpdateMutation = () => {
   const queryClient = useQueryClient();

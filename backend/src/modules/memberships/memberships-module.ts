@@ -2,7 +2,7 @@
 
 import { defineBackendModule } from '#/lib/module';
 import { membershipHandlers } from '#/modules/memberships/memberships-handlers';
-import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../../emails';
+import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail } from '../../../emails';
 
 defineBackendModule({
   name: 'memberships',
@@ -14,5 +14,5 @@ defineBackendModule({
   routes: [{ path: '/tenants/:tenantId/organizations/:organizationId', app: membershipHandlers }],
   // Sent by the entities stream listeners: to the member, and with a counter to the organization's readers.
   signals: [{ type: 'membership.changed', audiences: ['user', 'readers'] }],
-  emails: [memberInviteEmail, memberInviteWithTokenEmail, memberAddedEmail, systemInviteEmail],
+  emails: [memberInviteEmail, memberInviteWithTokenEmail, memberAddedEmail],
 });

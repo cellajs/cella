@@ -37,7 +37,7 @@ const keys = {
     pending: (filters: ChannelInvitationsParams) => ['invites', ...keys.list.base, filters] as const,
     similarPending: (filters: Pick<ChannelInvitationsParams, 'channelId' | 'channelType'>) => ['invites', ...keys.list.base, filters] as const,
   },
-  check: (channelId?: string) => ['invites', 'check', channelId] as const,
+  check: (channelId: string) => ['invites', 'check', channelId] as const,
   update: ['member', 'update'] as const,
   delete: ['member', 'delete'] as const,
 };
@@ -68,18 +68,16 @@ interface InviteCheckChannel extends Pick<ChannelBase, 'id' | 'entityType' | 'te
   organizationId?: string | null;
 }
 
-/** A system invite has no channel and checks nothing. */
-export const inviteCheckQueryOptions = (channel: InviteCheckChannel | undefined, emails: string[]) =>
+export const inviteCheckQueryOptions = (channel: InviteCheckChannel, emails: string[]) =>
   queryOptions({
-    queryKey: [...keys.check(channel?.id), emails] as const,
+    queryKey: [...keys.check(channel.id), emails] as const,
     queryFn: async ({ signal }): Promise<InviteOutcome[]> => {
-      if (!channel) return [];
       const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
       const query = { channelId: channel.id, channelType: channel.entityType };
       const results = await Promise.all(inviteBatches(emails).map((batch) => checkMemberInvite({ path, query, body: { emails: batch }, signal })));
       return results.flatMap(({ outcomes }) => outcomes);
     },
-    enabled: !!channel && emails.length > 0,
+    enabled: emails.length > 0,
     staleTime: 30_000,
   });
 

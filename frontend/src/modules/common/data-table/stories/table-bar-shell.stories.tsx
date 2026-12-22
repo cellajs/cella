@@ -18,7 +18,6 @@ import '~/modules/organization/query';
 import { PagesTableBar } from '~/modules/page/table/pages-table';
 import { SubmissionsTableBar } from '~/modules/submissions/table/submissions-bar';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
-import { pendingSystemInvitesQueryOptions } from '~/modules/user/query';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
 import { userStore } from '~/modules/user/user-store';
 import { withApp } from '~/stories/with-app';
@@ -124,7 +123,6 @@ const meta = {
       queryData: [
         [listKey, { results: rows, totalSize: 2 }],
         [meKeys.memberships, memberships],
-        [pendingSystemInvitesQueryOptions().queryKey, { count: 0 }],
       ],
     },
   },
@@ -148,13 +146,10 @@ export const UsersFiltered: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(searchInput(canvasElement, 'userSearch')).not.toBeNull();
-    // The action stays while a search filters
-    await expect(canvas.getByRole('button', { name: 'invite' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: 'invite' })).toBeNull();
     await expect(hasIcon(canvasElement, 'sliders-horizontal')).toBe(false);
     await expect(hasIcon(canvasElement, 'expand')).toBe(true);
     await expect(await body().findByRole('button', { name: 'delete' })).toBeInTheDocument();
-    // The embedded invite dialog mounts into an empty container right after the bar.
-    await expect(canvasElement.querySelector('div.empty\\:hidden')).not.toBeNull();
 
     await expectReset(canvasElement, args, resets.users);
   },
@@ -163,8 +158,6 @@ export const UsersFiltered: Story = {
 export const UsersSearch: Story = {
   args: { bar: 'users' },
   play: async ({ canvasElement, args }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'invite' })).toBeInTheDocument();
-
     const input = searchInput(canvasElement, 'userSearch');
     if (!input) throw new Error('no search input');
     await userEvent.type(input, 'ada');
@@ -176,8 +169,8 @@ export const SubmissionsExport: Story = {
   args: { bar: 'submissions', selected: rows },
   play: async ({ canvasElement }) => {
     await expect(searchInput(canvasElement, 'submissionSearch')).not.toBeNull();
-    // Only the first row still waits for an invite, so the invite action shows a badge of one.
-    await expect(await body().findByRole('button', { name: /invite/ })).toBeInTheDocument();
+    // Only the first row still waits for approval, so the approve action shows a badge of one.
+    await expect(await body().findByRole('button', { name: /approve/ })).toBeInTheDocument();
     await expect(body().getByRole('button', { name: 'delete' })).toBeInTheDocument();
 
     await userEvent.click(canvasElement.querySelector('.lucide-sliders-horizontal')?.closest('button') as HTMLElement);

@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { index, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
+import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
@@ -18,8 +19,11 @@ export const submissionsTable = defineTable(
     message: text(),
     email: varchar({ length: maxLength.field }).notNull(),
     kind: varchar({ enum: submissionKinds }).notNull(),
-    /** When the first invitation email went to a waitlist submission's address; responses carry it as `invited`. */
+    /** When the first approval or invitation email went to a waitlist submission's address; responses carry it as `invited`. */
     emailedAt: isoTimestamp(),
+    /** A system admin's approval of a waitlist submission: its address may sign up and create its own organization. */
+    approvedAt: isoTimestamp(),
+    approvedBy: writerColumn(),
   },
   (table) => [
     index('submissions_emails').on(table.email.desc()),

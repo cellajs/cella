@@ -121,8 +121,9 @@ export const sweepRules: SweepRule[] = [
     table: 'submissions',
     what: 'Contact messages, waitlist entries and info requests',
     period: 'submissionDays',
-    anchor: 'creation',
-    aged: ({ after }) => `created_at < now() - ${after}`,
+    // An approval is the last change of a waitlist entry, which admits its address until the entry ages out.
+    anchor: 'lastChange',
+    aged: ({ after }) => `coalesce(approved_at, created_at) < now() - ${after}`,
   },
   // A manager's resend extends a pending invitation (`updated_at`); a resend from its invitation link does not.
   // A draft invitation never ages: it goes with its draft channel.

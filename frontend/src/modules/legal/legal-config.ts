@@ -243,7 +243,7 @@ const templateRetentionRows: RetentionRow[] = [
     count: retention.deviceDays,
     notes: [{ text: 'c:retention.device_cap_note', count: appConfig.maxDevicesPerUser }],
   },
-  { slug: 'submissions', data: 'c:retention.submissions', removed: 'c:retention.days_after_creation', count: retention.submissionDays },
+  { slug: 'submissions', data: 'c:retention.submissions', removed: 'c:retention.days_after_last_change', count: retention.submissionDays },
   {
     slug: 'invitations',
     data: 'c:retention.invitations',

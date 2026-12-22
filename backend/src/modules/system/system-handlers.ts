@@ -2,9 +2,7 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { countActiveSystemInvitations } from '#/modules/auth/core';
 import { deleteUsersOp } from '#/modules/system/operations/delete-users';
-import { inviteUsersOp } from '#/modules/system/operations/invite-users';
 import { joinOrganizationOp } from '#/modules/system/operations/join-organization';
 import { sendNewsletterOp } from '#/modules/system/operations/send-newsletter';
 import { updateUserOp } from '#/modules/system/operations/update-user';
@@ -12,13 +10,6 @@ import { systemRoutes } from '#/modules/system/system-routes';
 import '#/modules/system/system-listeners';
 
 const app = new OpenAPIHono<Env>();
-
-app.openapi(systemRoutes.inviteUsers, async (ctx) => ctx.json(await inviteUsersOp(ctx, ctx.req.valid('json').emails), 200));
-
-app.openapi(systemRoutes.countSystemInvitations, async (ctx) => {
-  const count = await countActiveSystemInvitations(ctx);
-  return ctx.json({ count }, 200);
-});
 
 app.openapi(systemRoutes.batchDeleteUsers, async (ctx) => ctx.json(await deleteUsersOp(ctx, ctx.req.valid('json').ids), 200));
 

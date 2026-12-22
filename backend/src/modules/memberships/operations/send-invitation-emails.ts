@@ -9,7 +9,7 @@ import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import { findAccountNamesAndLanguages } from '#/modules/memberships/memberships-queries';
 import { log } from '#/utils/logger';
 import { displayNameFromEmail } from '#/utils/slug';
-import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail, systemInviteEmail } from '../../../../emails';
+import { memberAddedEmail, memberInviteEmail, memberInviteWithTokenEmail } from '../../../../emails';
 import { nameInEmail } from '../../../../emails/shared-texts';
 import type { EmailRecipient, EmailTemplateDef } from '../../../../emails/types';
 
@@ -83,12 +83,6 @@ const channelStatics = ({ sender, channel, organization }: ChannelEmailOpts) => 
   organizationName: channel.channelType === 'organization' ? undefined : nameInEmail(organization.name),
   role: channel.role,
 });
-
-/** Emails each address its system invitation link; answers whether every email went out. */
-export async function sendSystemInviteEmails(ctx: DbContext, { sender, invited }: SenderOpts & { invited: InvitedAddress[] }) {
-  const { withToken } = await readRecipients(ctx, invited, appConfig.defaultLanguageCode);
-  return sendLogged(systemInviteEmail, senderStatics(sender), withToken, sender);
-}
 
 /**
  * Emails each address its invitation to a channel; answers whether every email went out.

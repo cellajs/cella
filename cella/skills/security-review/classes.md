@@ -391,7 +391,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** abuse, phishing from the app's sender.
 - **Merges:** header and subject injection, template params, who can make the app email whom (invitation floods), digest content across organizations, one-click unsubscribe without CSRF, push endpoint ownership and its URL, Matrix content, security emails on factor changes, email scanners opening links.
 - **Advisories:** none.
-- **Search:** start in `backend/emails/`, `backend/src/modules/notification/` and `backend/src/modules/push/`; grep `sendEmails`, `sendChannelInviteEmails`, `sendMemberAddedEmails`, `sendSystemInviteEmails`, `sendAccountSecurityEmail`, `sendSecurityInboxEmail`, `sanitizeEmailSubject`, `api.brevo.com`, `updatePushSubscription`, `spamLimiter`, `crossSiteRequests`.
+- **Search:** start in `backend/emails/`, `backend/src/modules/notification/` and `backend/src/modules/push/`; grep `sendEmails`, `sendChannelInviteEmails`, `sendMemberAddedEmails`, `approveSubmissionsOp`, `sendAccountSecurityEmail`, `sendSecurityInboxEmail`, `sanitizeEmailSubject`, `api.brevo.com`, `updatePushSubscription`, `spamLimiter`, `crossSiteRequests`.
 - **Holds:**
   - Brevo tag injection: `neutralizeBrevoTags` breaks every opener except the mailer's nonce placeholders (`tests/emails/brevo-send`).
   - Subject header injection: newline and control characters removed, then tags neutralized (`email-escaping`: subject unescaped, rendered email escaped once).

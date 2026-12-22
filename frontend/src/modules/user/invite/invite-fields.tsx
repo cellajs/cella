@@ -18,7 +18,7 @@ import { cn } from '~/utils/cn';
 import { isComposingKey } from '~/utils/is-composing-key';
 
 export interface InviteFieldProps {
-  channel?: EnrichedChannel;
+  channel: EnrichedChannel;
   check: InviteCheck;
   list: InviteList;
   /** Takes focus on arrival, for a person who just picked this mode. */
@@ -133,8 +133,6 @@ export function InviteEmailField({ check, list, autoFocus }: InviteFieldProps) {
 /** One person at a time: a pick moves them below and marks their result, where a press removes them again. */
 export function InviteSearchField({ channel, check, list, autoFocus, onToEmail }: InviteFieldProps) {
   const { t } = useTranslation();
-
-  if (!channel) return null;
 
   return (
     <FormItem name="invite-people">

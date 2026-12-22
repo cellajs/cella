@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { zInviteMembersBody, zInviteUsersBody } from 'sdk/zod.gen';
+import { zInviteMembersBody } from 'sdk/zod.gen';
 import { describe, expect, it } from 'vitest';
 import { parseInviteText } from '~/modules/user/invite/invite-text';
 
@@ -67,8 +67,7 @@ const rejected = [
   `${'a'.repeat(64)}@${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(60)}.${'e'.repeat(20)}.com`,
 ];
 
-const submits = (email: string) =>
-  zInviteUsersBody.safeParse({ emails: [email] }).success && zInviteMembersBody.shape.emails.safeParse([email]).success;
+const submits = (email: string) => zInviteMembersBody.shape.emails.safeParse([email]).success;
 
 describe('parseInviteText against the submit rule', () => {
   it.each(accepted)('accepts %s', (email) => {
