@@ -1,6 +1,6 @@
 ---
 breaking: true
-clientCacheBump: false
+clientCacheBump: true
 caughtBy: compiler
 grep: appTablesWithoutOrganizationKey, appRuntimePrivileges, grantAndVerify, verifyDatabase, organization_id, tenantPolicy
 generate: true
@@ -25,9 +25,9 @@ channel and membership tables. A request needs none of them.
 
 ## Blast radius
 
-Every app adds one export. raak (`demos`) and tracy (its ingest and usage tables) hold tables with an `organization_id`
-and no key. No fork hard-deletes a product row in its own code. A migration from `pnpm generate` rewrites each tenant
-policy.
+Every app adds one export. raak (`demos`) and tracy (ingest and usage tables) hold tables with an `organization_id`
+and no key. No fork hard-deletes a product row. `clientCacheVersion` goes from 86 to 87 for the pattern on `tenantId`
+route params.
 
 ## Run
 
@@ -41,6 +41,7 @@ No script: manual.
 4. Relay code of the app that reads a channel table or `memberships` as `yjs_role` reads the claims of the API-signed token.
 5. A test or script that calls `grantAndVerify(db)` or `verifyDatabase(db)` passes the migrations folder as the second argument.
 6. Run `pnpm generate`: it writes an `ALTER POLICY` per RLS table and `tenants_id_check`. A tenant id outside `^[a-z0-9-]+$` fails that check: see Verify.
+7. Where the app sets its own `clientCacheVersion`, raise it: a `tenantId` route param now takes 24 characters of `^[a-z0-9-]+$` at most, and answers 400 for any other.
 
 ## Verify
 
