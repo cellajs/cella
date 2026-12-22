@@ -4,6 +4,7 @@ import { appConfig } from 'shared';
 import type { FederationConfig } from 'shared/config-builder/types';
 import { testDatabaseName, withDatabase } from 'shared/testing/test-db';
 import { vi } from 'vitest';
+import { testFederationKey } from './fixtures';
 
 // Swaps in the worker's own database, made by global-setup.ts, before any app module reads the env.
 for (const key of ['DATABASE_URL', 'DATABASE_ADMIN_URL'] as const) {
@@ -11,9 +12,10 @@ for (const key of ['DATABASE_URL', 'DATABASE_ADMIN_URL'] as const) {
   if (url) process.env[key] = withDatabase(url, testDatabaseName);
 }
 
-// Adds `surfconext` for the SSO suites before any app module loads: schemas list the federation keys on import.
+// Adds the test federation for the SSO suites before any app module loads: schemas list the federation keys on import.
+// global-setup.ts adds it to the sign-in method checks of an app's test databases.
 const federations: Record<string, FederationConfig> = appConfig.federations;
-federations.surfconext ??= {
+federations[testFederationKey] ??= {
   name: 'SURFconext',
   issuer: 'https://connect.test.surfconext.nl',
   idpMetadataUrl: 'https://metadata.test.surfconext.nl/idps-metadata.xml',
