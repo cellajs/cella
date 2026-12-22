@@ -70,12 +70,15 @@ const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType)
   return role;
 };
 
-/** Joins `userId` to each seeded channel: a non-elevated organization role reaches no row below the organization. */
+/**
+ * Joins `userId` to each seeded channel: a non-elevated organization role reaches no row below the organization.
+ * `role` picks per channel type, as each type declares its own roles.
+ */
 export async function joinAttachmentHome(
   org: { id: string; tenantId: string },
   plan: TestEntityHierarchyPlan,
   userId: string,
-  role?: string | ((channelType: ChannelEntityType) => string),
+  role?: (channelType: ChannelEntityType) => string,
 ) {
   if (plan.seedChannelRows.length === 0) return;
   const rows = plan.seedChannelRows.map((row) => ({
@@ -89,7 +92,7 @@ export async function joinAttachmentHome(
     channelType: row.channelType,
     channelId: row.id,
     userId,
-    role: typeof role === 'function' ? role(row.channelType) : (role ?? joinRole(plan, row.channelType)),
+    role: role ? role(row.channelType) : joinRole(plan, row.channelType),
     displayOrder: 1,
     createdBy: userId,
   }));

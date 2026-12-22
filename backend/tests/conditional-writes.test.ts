@@ -14,7 +14,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { getEntityTable } from '#/tables';
-import { adminRole, defaultHeaders } from './fixtures';
+import { defaultHeaders } from './fixtures';
 import { maintenanceDb } from './helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
@@ -201,10 +201,10 @@ describe('Stale If-Match on every conditional route', async () => {
 
   const organization = () => ({ id: tenant.organization.id, tenantId: tenant.tenantId });
 
-  /** The tenant's admin joins each channel of the plan as admin: every action must reach the row. */
+  /** The tenant's admin joins each channel of the plan in its most privileged role: every action must reach the row. */
   const seedHome = async (plan: TestEntityHierarchyPlan) => {
     await seedEntityHierarchy(maintenanceDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
-    await joinAttachmentHome(organization(), plan, tenant.user.id, adminRole);
+    await joinAttachmentHome(organization(), plan, tenant.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
   };
 
   /** A channel below the organization, seeded after the channels above it. */

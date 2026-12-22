@@ -105,14 +105,7 @@ const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType)
 };
 
 /** Makes `userId` a member of each seeded channel, a plain member's only path to rows below the organization. */
-export async function joinAttachmentHome(
-  client: pg.Client,
-  tenantId: string,
-  orgId: string,
-  plan: TestEntityHierarchyPlan,
-  userId: string,
-  role?: string,
-) {
+export async function joinAttachmentHome(client: pg.Client, tenantId: string, orgId: string, plan: TestEntityHierarchyPlan, userId: string) {
   for (const row of plan.seedChannelRows) {
     const fields = new Map<string, unknown>([
       ['id', randomUUID()],
@@ -121,7 +114,7 @@ export async function joinAttachmentHome(
       ['channel_id', row.id],
       ['organization_id', orgId],
       ['user_id', userId],
-      ['role', role ?? joinRole(plan, row.channelType)],
+      ['role', joinRole(plan, row.channelType)],
       ['created_by', userId],
       ['display_order', 1],
     ]);

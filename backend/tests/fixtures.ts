@@ -13,6 +13,9 @@ export const adminRole = hierarchy.getMostPrivilegedRole('organization');
 /** Never `participant`, the least role of an organization with channels below it, which reads none of its rows. */
 export const memberRole: typeof adminRole = hierarchy.getLeastInviteRole('organization');
 
+/** The federation the SSO suites sign in through: the template's config declares it, and `setup.ts` adds it to an app's. */
+export const testFederationKey = 'surfconext';
+
 /** Widens the literal types that `satisfies` gives the config defaults. */
 type Settable<T> = T extends string
   ? string

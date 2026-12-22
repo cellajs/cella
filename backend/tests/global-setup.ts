@@ -3,11 +3,13 @@
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getTableName } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
 import { serverVersionRefusal } from '#/db/server-version';
+import { ident, literal } from '#/db/sql-objects';
 import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +22,10 @@ const resetHint = '   Reset the test volume: `pnpm docker:test:reset && pnpm doc
 /** Postgres codes for a duplicate column, table and object. */
 const alreadyExistsCodes = new Set(['42701', '42P07', '42710']);
 
-/** Provisions the RLS logins, then migrates the test databases as a release does; nothing repairs the catalog a migration produced. */
+/**
+ * Provisions the RLS logins, then migrates the test databases as a release does; nothing repairs the catalog a migration
+ * produced. An app's sign-in method checks then take the test federation, which its config may not declare.
+ */
 export default async function globalSetup(project: TestProject) {
   if (!testDatabaseUrl) {
     console.error(`\n${crossMark}  Backend tests require a database: DATABASE_URL not set`);
@@ -94,7 +99,8 @@ export default async function globalSetup(project: TestProject) {
   const urls = [testDatabaseUrl, ...workerDatabases.map((database) => withDatabase(testDatabaseUrl, database))];
   try {
     const step = await importMigrationStep(project.config.env);
-    await Promise.all(urls.map((url) => prepareDatabase(url, step)));
+    const federationSql = await testFederationChecksSql();
+    await Promise.all(urls.map((url) => prepareDatabase(url, step, federationSql)));
     succeedSpinner('Migrations complete');
   } catch (error) {
     spinner.fail('Migration failed');
@@ -146,8 +152,35 @@ const dropTestFunctions = `DO $$ DECLARE fn regprocedure; BEGIN
   END LOOP;
 END $$`;
 
+/**
+ * SQL that adds the test federation to each sign-in method check, which lists the federations of the config the
+ * migrations were generated from; empty when that config declares it. Loads `shared` after the migration step, under the workers' env.
+ */
+async function testFederationChecksSql(): Promise<string> {
+  const { appConfig } = await import('shared');
+  const { testFederationKey } = await import('./fixtures');
+  if (testFederationKey in appConfig.federations) return '';
+
+  const { knownAuthMethods } = await import('#/modules/auth/core/auth-methods');
+  const { sessionsTable } = await import('#/modules/auth/core/sessions/sessions-db');
+  const { tokensTable } = await import('#/modules/auth/core/tokens/tokens-db');
+  const methods = [...knownAuthMethods, testFederationKey].map(literal).join(', ');
+  return [sessionsTable, tokensTable]
+    .map((table) => {
+      const tableName = getTableName(table);
+      const column = table.authMethod.name;
+      const check = ident(`${tableName}_${column}_check`);
+      return `ALTER TABLE ${ident(tableName)} DROP CONSTRAINT ${check}, ADD CONSTRAINT ${check} CHECK (${ident(column)} IN (${methods}))`;
+    })
+    .join('; ');
+}
+
 /** Migrates one test database, then gives the logins their privileges and verifies it as a release does. */
-async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: Awaited<ReturnType<typeof importMigrationStep>>) {
+async function prepareDatabase(
+  url: string,
+  { runMigrations, grantAndVerify }: Awaited<ReturnType<typeof importMigrationStep>>,
+  federationSql: string,
+) {
   const pool = new pg.Pool({ connectionString: url });
   try {
     await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
@@ -155,6 +188,7 @@ async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: A
     const db = drizzle({ client: pool });
     await runMigrations(db, migrationsFolder);
     await grantAndVerify(db, migrationsFolder);
+    if (federationSql) await pool.query(federationSql);
   } finally {
     await pool.end();
   }
