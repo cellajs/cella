@@ -4207,12 +4207,6 @@ export type FinishLtiLaunchErrors = {
    */
   404: unknown;
   /**
-   * Context not configured
-   *
-   * HTML page reporting that an instructor or admin must launch from this context first to initialize it.
-   */
-  409: unknown;
-  /**
    * Payload too large
    */
   413: PayloadTooLargeError;

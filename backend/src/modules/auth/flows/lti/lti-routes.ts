@@ -134,7 +134,7 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
     xRateLimiter: [ltiLaunchLimiter],
     summary: 'Finish LTI launch',
     description:
-      'Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel, finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.',
+      "Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel (created by the context's first launch, whatever the user's role), finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.",
     request: { body: formBody(ltiFinishFormSchema) },
     responses: {
       303: {
@@ -148,10 +148,6 @@ export const authLtiRoutes = createXRoutes(['auth', 'cella'], {
           'Launch rejected\n\nHTML page for non-same-origin requests, missing or disallowed deployments, anonymous launches, unmapped roles, test users, unknown users launching without context, archived channels, exhausted organization seats, or tenant channel quotas.',
       },
       404: { description: "Organization not found\n\nHTML page reporting that the connection's tenant has no organization." },
-      409: {
-        description:
-          'Context not configured\n\nHTML page reporting that an instructor or admin must launch from this context first to initialize it.',
-      },
     },
   }),
   redeemLtiHandoff: xRoute({

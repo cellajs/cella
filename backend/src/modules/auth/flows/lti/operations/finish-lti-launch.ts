@@ -2,14 +2,15 @@
 
 import type { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
-import { appConfig, type ChannelEntityType, checkAccess, hierarchy, rowToCheckFrom, sessionAccess } from 'shared';
+import { appConfig, type ChannelEntityType } from 'shared';
 import { embeddedHandoffKey } from 'shared/embedded-session';
 import { buildNotificationPath } from 'shared/notification-link';
-import { generateId } from 'shared/utils/entity-id';
 import type { DbContext, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { tenantWriteById } from '#/db/tenant-transaction';
+import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
+import type { ServiceAccountId } from '#/db/utils/ids';
 import { ltiClaims } from '#/lib/lti-vocabulary';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
@@ -20,6 +21,7 @@ import { launchMembershipsUrl } from '#/modules/auth/flows/lti/helpers/platform-
 import { createLtiContextChannel, type LtiContext, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { findLtiContext, upsertLtiContext } from '#/modules/auth/flows/lti/lti-contexts-queries';
 import type { ltiFinishFormSchema } from '#/modules/auth/flows/lti/lti-schema';
+import { connectionServiceAccountId } from '#/modules/auth/flows/lti/operations/connection-service-account';
 import type { LtiPerson } from '#/modules/auth/flows/lti/operations/create-lti-account';
 import { requestLtiMemberImport } from '#/modules/auth/flows/lti/operations/import-lti-members';
 import { applyLtiRole, ltiRoleIn, provisionLtiPerson, signInKnownLtiMember } from '#/modules/auth/flows/lti/operations/provision-lti-person';
@@ -44,21 +46,26 @@ import { log } from '#/utils/logger';
 
 const dbCtx = { var: { db: baseDb } };
 
-/**
- * Whether `role` sets up a context of `channelType`: creates its channel.
- * The engine judges the role alone: a grant from a channel above or through a row condition does not count.
- */
-export const setsUpLtiContext = (organizationId: string, channelType: ChannelEntityType, role: MembershipModel['role']) => {
-  const channelId = generateId();
-  const ancestors = Object.fromEntries(hierarchy.getOrderedAncestors(channelType).map((type) => [appConfig.entityIdColumnKeys[type], null]));
-  const row = rowToCheckFrom(channelType, { ...ancestors, organizationId }, { id: channelId });
-  // The person may have no account yet: a fresh id stands in, and no row condition reads it.
-  const access = sessionAccess(generateId(), [{ channelType, channelId, organizationId, role }]);
-  return checkAccess(access, 'update', row).allowed;
-};
+/** What creating a context's channel takes: the context, the channel's type and the writer recorded as its creator. */
+interface ContextSetup {
+  create: LtiContext;
+  channelType: ChannelEntityType;
+  createdBy: ServiceAccountId;
+}
 
-/** The context's existing channel, or the context and type of the channel this launch creates. */
-type ContextPlan = { channel: MembershipChannel } | { create: LtiContext; channelType: ChannelEntityType };
+/** The context's existing channel, or the setup of the channel this launch creates. */
+type ContextPlan = { channel: MembershipChannel } | ContextSetup;
+
+/**
+ * The creator a context's channel records: the connection's service account, never the person of the launch.
+ * Any role sets a context up, and a creator holds what `'own'` grants on the channel.
+ * @throws AppError 401 `lti_platform_unknown` once the connection is gone.
+ */
+const contextChannelCreator = async (connection: LtiConnection) => {
+  const serviceAccountId = await connectionServiceAccountId(dbCtx, connection);
+  if (!serviceAccountId) throw new AppError(401, 'lti_platform_unknown', 'warn', { meta: { connectionId: connection.id } });
+  return serviceAccountId;
+};
 
 /** Resolves the channel linked to a context row, even when another registration of the platform launched it first. */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
@@ -96,22 +103,30 @@ interface EnterLtiContextOpts extends LaunchFacts {
   entry: ContextEntry;
 }
 
-interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'organization' | 'tenant'> {
+interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'connection' | 'organization' | 'tenant'> {
   /** The launch's person, whose account this transaction may have created. */
   userId: string;
-  context: LtiContext;
-  channelType: ChannelEntityType;
+  setup: ContextSetup;
 }
 
 /**
- * Creates a context's channel as the launch's person, inside their organization.
- * @throws AppError 403 `restrict_by_app` when the tenant holds as many channels of the type as its quota allows.
+ * Creates a context's channel inside the organization, or takes the one another first launch of the context created
+ * meanwhile: first launches of one context, such as a class opening it at once, take turns.
+ * @returns The channel, and whether this launch created it.
+ * @throws AppError 403 `restrict_by_app` when the tenant holds as many channels of the type as its quota allows, 409
+ *   `write_conflict` when that other launch gave the context a channel of another type.
  */
-const createContextChannel = async (txCtx: DbContext, { organization, tenant, userId, context, channelType }: CreateContextChannelOpts) => {
+const createContextChannel = async (txCtx: DbContext, { connection, organization, tenant, userId, setup }: CreateContextChannelOpts) => {
+  const { create: context, channelType, createdBy } = setup;
+  await takeAdvisoryLock(txCtx, ['lti-context', connection.tenantId, connection.issuer, context.id].join(':'));
+  const stored = await storedLtiContextChannel(txCtx, { connection, context });
+  if (stored?.entityType === channelType) return { channel: stored, created: false };
+  if (stored) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId: context.id } });
+
   const user = await findUserById(txCtx, { id: userId });
   if (!user) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_person_not_found', userId } });
   const memberCtx = await organizationMemberContext(txCtx, { user, tenant, organization });
-  return createLtiContextChannel(memberCtx, { organization, context, channelType, createdBy: userId });
+  return { channel: await createLtiContextChannel(memberCtx, { organization, context, channelType, createdBy }), created: true };
 };
 
 /**
@@ -128,10 +143,10 @@ const enterLtiContext = async (
   const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
   if (!provisioned) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
   const { userId, seat } = provisioned;
-  const channel =
+  const { channel, created } =
     'channel' in plan
-      ? plan.channel
-      : await createContextChannel(txCtx, { organization, tenant, userId, context: plan.create, channelType: plan.channelType });
+      ? { channel: plan.channel, created: false }
+      : await createContextChannel(txCtx, { connection, organization, tenant, userId, setup: plan });
 
   const { id: contextId, label, title } = context;
   const contextRow = await upsertLtiContext(txCtx, {
@@ -149,8 +164,8 @@ const enterLtiContext = async (
     },
     by: userId,
   });
-  // Another launch of the same context created its channel at the same moment: this one rolls back.
-  if ('create' in plan && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
+  // The context's row keeps another channel or belongs to another connection: the created channel would be orphaned.
+  if (created && contextRow?.channelId !== channel.id) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
 
   // A member of an archived channel, or of one below it, keeps the role they hold.
   if (await archiveClosesJoin(txCtx, channel)) {
@@ -185,9 +200,9 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  *   by a person the tenant does not know as a member, 403 `lti_launch_no_roles` for a person `ltiContextRole` maps to
  *   no role, 403 `channel_archived` for a person the launch would add to a channel archived or below an archived one,
  *   403 `lti_member_limit` for a person who needs a seat while none is left, 403 `restrict_by_app` for a context whose
- *   channel would pass the tenant's quota of its type, 409 `lti_context_not_set_up` for a person
- *   whose role does not set up a context that has no channel yet, 409 `write_conflict` when another launch created
- *   the context's channel concurrently, and what `findLaunchConnection` and `validateLtiLaunch` throw.
+ *   channel would pass the tenant's quota of its type, 401 `lti_platform_unknown` when the connection is deleted during
+ *   the launch, 409 `write_conflict` when another launch gave the context another channel, and what
+ *   `findLaunchConnection` and `validateLtiLaunch` throw.
  */
 export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeof ltiFinishFormSchema>): Promise<string> {
   if (ctx.req.header('Sec-Fetch-Site') !== 'same-origin') throw new AppError(403, 'lti_launch_cross_site', 'warn');
@@ -214,11 +229,10 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   let entry: ContextEntry | undefined;
   if (context && channelType) {
     const role = ltiRoleIn(channelType, { ltiRoles, connection });
-    const existing = stored ?? (channelType === 'organization' ? organization : undefined);
-    if (!existing && !(role && setsUpLtiContext(organization.id, channelType, role)))
-      throw new AppError(409, 'lti_context_not_set_up', 'info', { meta: { connectionId: connection.id, contextId: context.id } });
-    const plan: ContextPlan = existing ? { channel: existing } : { create: context, channelType };
     if (!role) throw new AppError(403, 'lti_launch_no_roles', 'info', { meta: { connectionId: connection.id } });
+    // The verified launch of an active connection sets an unknown context up, whatever the person's role.
+    const existing = stored ?? (channelType === 'organization' ? organization : undefined);
+    const plan: ContextPlan = existing ? { channel: existing } : { create: context, channelType, createdBy: await contextChannelCreator(connection) };
     entry = { context, plan, role };
   }
   const { sub, name, given_name: givenName, family_name: familyName, email } = launch;

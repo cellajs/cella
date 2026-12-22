@@ -81,7 +81,7 @@ Tool access is computed dynamically per request from currently enabled tabs: an 
 
 [lti-context-channel.app.ts](../../backend/src/modules/auth/flows/lti/lti-context-channel.app.ts) maps platform context types to channel types or `none` (default: course, group, or untyped → organization; others like account navigation → `none`).
 
-- **Channel creation & role sync:** The first launch by an editor role creates the channel. Subsequent launches sync the user's channel role up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
+- **Channel creation & role sync:** A context's first launch creates its channel, whatever the person's role, with the connection's service account as its creator. Each launch, the first included, gives the person only their mapped role and syncs it up or down with the platform. Unmapped or institution-only roles reject the launch (default: Instructor/Administrator → highest role below the organization; other context roles → lowest).
 - **Organization membership & seats:** Provisioned users also join the organization at its lowest role (existing org roles are kept) and consume a tenant seat. Nested-context users see only their context channel ([What members see](./PERMISSIONS.md#what-members-see)).
 - **Context-less launches:** Never provision new users. Already-known users from that platform land on the organization's `/embed` page without changing roles or seats.
 - **Identity & email:** Users are keyed per `(tenant, platform issuer, sub)`. Email is stored only while `ltiAsksEmail` is enabled (dropped otherwise and cleared on next launch) and never auto-links existing accounts.
@@ -117,7 +117,7 @@ Embedded sessions are restricted strictly to the launching connection's tenant (
 | Iframe reloaded alone or session expired | In-memory secret is gone; prompts user to reload the host platform page to relaunch. |
 | App update deployed | Embedded pages never auto-reload; the update applies on the next launch. |
 | Two simultaneous first launches on a new site | Browser-key cookie race; one iframe prompts the user to reopen. |
-| Context not initialized / archived / org seats full | Existing members can still enter archived or full orgs; new users or uninitialized contexts see an actionable error page. |
+| Channel archived / org seats full | Existing members can still enter archived or full orgs; new users see an actionable error page. |
 | Tool deleted on the external platform | No webhook notifies Cella; an org admin must delete the connection manually. |
 | Platform scopes context IDs per deployment | Contexts collide into one channel (LTI Core expects platform-unique IDs, as Canvas and Moodle provide). |
 
