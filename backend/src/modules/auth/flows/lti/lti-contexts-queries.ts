@@ -204,6 +204,8 @@ interface FindOrganizationLtiContextsOpts {
   organizationId: string;
   /** One connection's contexts; every connection's when omitted. */
   connectionId?: string;
+  /** The contexts mapped to one channel; every channel's when omitted. */
+  channelId?: string;
   /** Order by when a launch first recorded the context. */
   direction: OrderDirection;
   offset: number;
@@ -213,12 +215,13 @@ interface FindOrganizationLtiContextsOpts {
 /** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
   ctx: DbContext & TenantOrgIdsContext & AccessContext,
-  { tenantId, organizationId, connectionId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
+  { tenantId, organizationId, connectionId, channelId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(
     eq(ltiContextsTable.tenantId, tenantId),
     eq(ltiContextsTable.organizationId, organizationId),
     connectionId ? eq(ltiContextsTable.connectionId, connectionId) : undefined,
+    channelId ? eq(ltiContextsTable.channelId, channelId) : undefined,
   );
   const mapped = await ctx.var.db
     .selectDistinct({ channelType: ltiContextsTable.channelType, channelId: ltiContextsTable.channelId })

@@ -1935,7 +1935,7 @@ export const getLtiKeySet = <ThrowOnError extends boolean = true>(
 /**
  * Finish LTI launch
  *
- * Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel, finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.
+ * Receives the same-origin POST from the launch page (non-same-origin requests are rejected), validates the ID token per the 1EdTech Security Framework, and consumes the login nonce. Maps the context to a channel (created by the context's first launch, whatever the user's role), finds or creates the user by issuer and user ID, and applies the mapped role; launches without a mapped channel context sign in only existing organization members without adding memberships, roles, or seats. Sets a partitioned browser-key cookie and redirects to the embedded channel page with a single-use handoff code in the URL fragment; rejections return an HTML error page.
  *
  * **POST /auth/lti/finish** ·· [finishLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/POST/auth/lti/finish) ·· _auth · cella_
  *
@@ -1943,7 +1943,7 @@ export const getLtiKeySet = <ThrowOnError extends boolean = true>(
  * @param {string=} options.body.id_token - `string` (optional)
  * @param {string=} options.body.state - `string` (optional)
  * @param {string=} options.body.storage_value - `string` (optional)
- * @returns Possible status codes: 303, 400, 401, 403, 404, 409, 413, 415, 429
+ * @returns Possible status codes: 303, 400, 401, 403, 404, 413, 415, 429
  */
 export const finishLtiLaunch = <ThrowOnError extends boolean = true>(
   options: Options<FinishLtiLaunchData, ThrowOnError>,
@@ -2075,7 +2075,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI contexts
  *
- * Lists LTI contexts for the organization's tenant (or a specific `connectionId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
+ * Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
  *
@@ -2086,6 +2086,7 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
  * @param {integer=} options.query.skip - `integer` (optional)
  * @param {string=} options.query.connectionId - `string` (optional)
+ * @param {string=} options.query.channelId - `string` (optional)
  * @param {enum=} options.query.orderBy - `enum` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */

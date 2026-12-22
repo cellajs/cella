@@ -4207,12 +4207,6 @@ export type FinishLtiLaunchErrors = {
    */
   404: unknown;
   /**
-   * Context not configured
-   *
-   * HTML page reporting that an instructor or admin must launch from this context first to initialize it.
-   */
-  409: unknown;
-  /**
    * Payload too large
    */
   413: PayloadTooLargeError;
@@ -4496,6 +4490,10 @@ export type ListLtiContextsData = {
      * Filter contexts to a single LTI connection.
      */
     connectionId?: string;
+    /**
+     * Filter contexts to the ones mapped to a single channel.
+     */
+    channelId?: string;
     /**
      * Sort field with an optional `asc` or `desc` direction (defaults to `asc`).
      */

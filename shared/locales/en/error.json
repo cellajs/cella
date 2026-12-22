@@ -141,8 +141,6 @@
   "lti_connection_limit_link_used": "Platform limit reached",
   "lti_connection_limit_link_used.text": "The organization reached its platform connection limit while this registration was running, and this registration link has been used. Ask an organization admin in {{appName}} to delete a platform under Integrations and provide a new link.",
   "lti_connection_limit.text": "The organization has reached the maximum number of platform connections allowed by {{appName}}. Once an organization admin deletes a platform under Integrations, registration links will work again.",
-  "lti_context_not_set_up": "Not set up yet",
-  "lti_context_not_set_up.text": "{{appName}} has not been set up for this page yet. Someone who manages this page on the platform must open {{appName}} from there first.",
   "lti_field_not_requested": "Field not requested",
   "lti_field_not_requested.text": "The app did not request this personal field. It cannot be shared with the app.",
   "lti_installation_not_active": "App not active",

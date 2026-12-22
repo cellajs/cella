@@ -318,8 +318,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
 - A channel an LTI context becomes ([LTI](../../docs/LTI.md)): `ltiContextChannelType` returns it and
   `createLtiContextChannel` creates it, both in the pinned `auth/flows/lti/lti-context-channel.app.ts`. The
-  create inserts through `insertWithinTenantQuota` and dispatches `<name>.created` with the member context the
-  launch hands it. `ltiContextTypes` in `lti-platform/launch-context.app.ts` says which LIS context types it is.
+  first launch of any role creates the channel: the create inserts through `insertWithinTenantQuota` with the
+  `createdBy` it is handed, checks no permission, gives nobody a membership, and dispatches `<name>.created` with
+  the member context the launch hands it. `ltiContextTypes` in `lti-platform/launch-context.app.ts` says which LIS
+  context types it is.
 - A seed, if the user wants channels to look at: `backend/scripts/seeds/NN-<name>.seed.ts` from
   `10-organization.seed.ts`, each channel with its creator's membership.
 

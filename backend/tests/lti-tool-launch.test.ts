@@ -20,21 +20,23 @@ import { createSession } from '#/modules/auth/core/sessions/operations/create-se
 import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
+import { createLtiContextChannel, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
 import { ltiContextsTable } from '#/modules/auth/flows/lti/lti-contexts-db';
-import { setsUpLtiContext } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
 import { importLtiMembersOp, ltiMemberImportQueue } from '#/modules/auth/flows/lti/operations/import-lti-members';
-import { ltiRoleIn } from '#/modules/auth/flows/lti/operations/provision-lti-person';
-import { connectionsTable, isLtiConnection } from '#/modules/connections/connections-db';
+import { connectionsTable } from '#/modules/connections/connections-db';
+import { resolveEntity } from '#/modules/entities/entities-queries';
 import { recheckStreamSessions } from '#/modules/entities/operations/stream-session-recheck';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
+import { findConnectionServiceAccountId } from '#/modules/service-accounts/service-accounts-queries';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { identitiesTable } from '#/modules/user/identities-db';
+import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
 import {
   authCookie,
@@ -63,9 +65,15 @@ import { expectClosedWith, expectStillOpen, readStream } from './security/sessio
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
-);
+// The context mapping answers as the template's until a test gives contexts a channel below the organization.
+vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
+  const template = (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal());
+  return {
+    ...template,
+    ltiContextChannelType: vi.fn(template.ltiContextChannelType),
+    createLtiContextChannel: vi.fn(template.createLtiContextChannel),
+  };
+});
 // `ltiContextTypes` answers as the template's until a test makes the organization no context.
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
   const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
@@ -1007,24 +1015,58 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(identity.email).toBeNull();
   });
 
-  // The template has no channel below the organization: who sets a context up is checked as an app with one meets it.
-  // Attack: an institution Administrator, alone or beside a Learner, sets no context up.
-  it('lets whoever the mapping gives a role that may update set up a context below the organization, and nobody else', async () => {
-    const { org, connection } = await connect(await fakePlatform('platform-a'));
-    if (!isLtiConnection(connection)) throw new Error('the test stored no LTI connection');
-    const setsUp = (ltiRoles: string[]) => {
-      const role = ltiRoleIn('organization', { ltiRoles, connection });
-      return !!role && setsUpLtiContext(org.id, 'organization', role);
-    };
+  /** A channel type right below the organization for contexts to become: an app-shaped config has one, the template none. */
+  const channelBelowOrganization = appConfig.channelEntityTypes.find((type) => hierarchy.getParent(type) === 'organization');
 
-    for (const roles of [[lisContextRoles.instructor], [lisContextRoles.administrator]]) expect(setsUp(roles), roles.join(' ')).toBe(true);
-    for (const roles of [
-      [lisContextRoles.learner],
-      [lisInstitutionRoles.administrator],
-      [lisContextRoles.learner, lisInstitutionRoles.administrator],
-    ])
-      expect(setsUp(roles), roles.join(' ')).toBe(false);
-  });
+  // Runs on an app-shaped config: the template has no channel below the organization.
+  // Attack: a Learner who sets a context up gains more than its lowest role, or the grants its creator holds.
+  it.runIf(channelBelowOrganization)(
+    "lets a Learner's first launch set a context up at its lowest role, with the connection's service account as its creator",
+    async () => {
+      if (!channelBelowOrganization) throw new Error('the config holds no channel below the organization');
+      onTestFinished(() => {
+        vi.mocked(ltiContextChannelType).mockReset();
+        vi.mocked(createLtiContextChannel).mockReset();
+      });
+      vi.mocked(ltiContextChannelType).mockImplementation(() => channelBelowOrganization);
+      // As an app creates one: the creator it is handed, and no membership.
+      vi.mocked(createLtiContextChannel).mockImplementation(async (memberCtx, { organization, context, channelType, createdBy }) => {
+        const table = getEntityTable(channelType);
+        const id = generateId();
+        const values: Record<string, unknown> = {
+          id,
+          tenantId: organization.tenantId,
+          entityType: channelType,
+          name: context.title ?? context.id,
+          slug: `lti-${id.slice(-12)}`,
+          createdBy,
+          organizationId: organization.id,
+        };
+        // Cast: an app's channel table, whose insert type the template cannot name.
+        await memberCtx.var.db.insert(table).values(values as typeof table.$inferInsert);
+        const channel = await resolveEntity(memberCtx, { entityType: channelType, identifier: id, tenantId: organization.tenantId });
+        if (!channel) throw new Error('the created channel is not readable');
+        return channel;
+      });
+
+      const connected = await connect(await fakePlatform('platform-a'));
+      expect((await launch(connected, { [ltiClaims.roles]: [lisContextRoles.learner] })).response.status).toBe(303);
+
+      const contexts = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.tenantId, connected.org.tenantId));
+      expect(contexts.map(({ channelType }) => channelType)).toEqual([channelBelowOrganization]);
+      const [{ channelId }] = contexts;
+      const channelRoles = await db.select({ role: membershipsTable.role }).from(membershipsTable).where(eq(membershipsTable.channelId, channelId));
+      expect(channelRoles).toEqual([{ role: hierarchy.getLeastPrivilegedRole(channelBelowOrganization) }]);
+
+      const channel = await resolveEntity(
+        { var: { db } },
+        { entityType: channelBelowOrganization, identifier: channelId, tenantId: connected.org.tenantId },
+      );
+      const serviceAccountId = await findConnectionServiceAccountId({ var: { db } }, { connectionId: connected.connection.id });
+      expect(serviceAccountId).toBeDefined();
+      expect(channel?.createdBy).toBe(serviceAccountId);
+    },
+  );
 
   // Attack: a platform sends a mapped course again as a navigation context, which the template maps to no channel.
   it('keeps the channel of a mapped context when a later launch sends it with other types', async () => {

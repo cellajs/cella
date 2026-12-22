@@ -10,7 +10,7 @@ import type { PageSlice } from '#/utils/list-page';
 /** A page of the organization's LTI contexts with how their last member import ran. */
 export async function getLtiContextsOp(
   ctx: UserContext & OrgContext,
-  { connectionId, orderBy }: z.infer<typeof listLtiContextsQuerySchema>,
+  { connectionId, channelId, orderBy }: z.infer<typeof listLtiContextsQuerySchema>,
   page: PageSlice,
 ) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
@@ -18,6 +18,7 @@ export async function getLtiContextsOp(
     tenantId: ctx.var.tenantId,
     organizationId: ctx.var.organizationId,
     connectionId,
+    channelId,
     direction: orderBy.direction,
     ...page,
   });
