@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { index, jsonb, snakeCase, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
@@ -17,7 +18,7 @@ export const serviceAccountStatuses = ['pending', 'active', 'disabled'] as const
  * The actor an API key runs as; disabled, never deleted, except an installed LTI tool's, deleted with its registration.
  * Outside RLS: `machineGuard` resolves an account before any transaction names a tenant.
  */
-export const serviceAccountsTable = snakeCase.table(
+export const serviceAccountsTable = defineTable(
   'service_accounts',
   {
     id: uuid()

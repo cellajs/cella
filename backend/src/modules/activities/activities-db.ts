@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { activityActions, appConfig, type ChangeEventType } from 'shared';
 import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { ActivityDetails, SourceDetails } from '#/modules/activities/activity-messages';
@@ -15,8 +16,8 @@ export const activityKinds = ['content', 'access', 'admin', 'auth'] as const;
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
 
-/** `none`: written outside the API and the jobs service. */
-export const activitySources = ['request', 'job', 'none'] as const;
+/** `none`: written outside the API and the jobs service; `legacy`: recorded before activities carried their provenance. */
+export const activitySources = ['request', 'job', 'none', 'legacy'] as const;
 
 /** The proof a request acted with. */
 export const proofTypes = ['session', 'api_key', 'access_token'] as const;
@@ -26,7 +27,7 @@ export type ActivityOutcome = (typeof activityOutcomes)[number];
 export type ProofType = (typeof proofTypes)[number];
 
 /** Append-only history without foreign keys; LSN-derived ids make a WAL replay idempotent. */
-export const activitiesTable = snakeCase.table(
+export const activitiesTable = defineTable(
   'activities',
   {
     id: varchar({ length: maxLength.id }).primaryKey(),

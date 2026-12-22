@@ -1,10 +1,11 @@
 // review:unreviewed
 
-import { index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { AccessScope } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
@@ -16,7 +17,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
  * API keys of a service account; only the SHA-256 hash of a key is stored, and its `scopes` only narrow what the account can do.
  * Not under RLS: `machineGuard` looks a key up by hash before it knows the tenant.
  */
-export const apiKeysTable = snakeCase.table(
+export const apiKeysTable = defineTable(
   'api_keys',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

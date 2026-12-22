@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
@@ -11,6 +11,7 @@ import {
   membershipChannelIdCheck,
 } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
@@ -20,7 +21,7 @@ export const invitationStatuses = ['draft', 'pending', 'declined'] as const;
 export type InvitationStatus = (typeof invitationStatuses)[number];
 
 /** Invitations to a channel; an accept replaces the row with a membership. */
-export const invitationsTable = snakeCase.table(
+export const invitationsTable = defineTable(
   'invitations',
   {
     ...auditColumns(),

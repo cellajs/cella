@@ -1,16 +1,17 @@
 // review:unreviewed
 
-import { boolean, index, jsonb, snakeCase, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, jsonb, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type UserFlags } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { actorsTable } from '#/modules/actors/actors-db';
 
 /** Each user's id is an `actors` row of kind `user`, which `insertUsers` inserts before the user row. */
-export const usersTable = snakeCase.table(
+export const usersTable = defineTable(
   'users',
   {
     createdAt: timestampColumns.createdAt,

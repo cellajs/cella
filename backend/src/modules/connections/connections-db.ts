@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, jsonb, snakeCase, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, index, jsonb, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ConnectionConfig, LtiConnectionConfig } from '#/modules/connections/connections-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
@@ -19,7 +20,7 @@ export const connectionStatuses = ['pending', 'active', 'disabled'] as const;
 export const ltiClientIdIndex = 'connections_issuer_client_id_idx';
 
 /** A tenant's trusted identity source, outside RLS because a sign-in reads it before any transaction names a tenant. */
-export const connectionsTable = snakeCase.table(
+export const connectionsTable = defineTable(
   'connections',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

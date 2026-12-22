@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { boolean, doublePrecision, index, type PgColumn, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, doublePrecision, index, type PgColumn, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, entityIdColumnName, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
@@ -11,6 +11,7 @@ import {
   membershipChannelIdCheck,
 } from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { usersTable } from '#/modules/user/user-db';
 
@@ -24,7 +25,7 @@ const membershipChannelIndexes = (table: Record<string, PgColumn>) =>
     });
 
 /** Memberships of users in an organization and its channels; `tenantId` is half of the organization foreign key. */
-export const membershipsTable = snakeCase.table(
+export const membershipsTable = defineTable(
   'memberships',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

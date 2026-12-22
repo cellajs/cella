@@ -3,7 +3,7 @@
 import { getTableName, type SQL, sql } from 'drizzle-orm';
 import { appConfig, entityIdColumnName, hierarchy, toColumnName, visitorViews } from 'shared';
 import type { DbOrTx } from '#/db/db';
-import { appUnloggedTables } from '#/db/product-tables.app';
+import { appTablesWithoutOrganizationKey, appUnloggedTables } from '#/db/product-tables.app';
 import { tenantPolicyName } from '#/db/rls-helpers';
 import { createdObjects } from '#/db/sql-objects';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
@@ -27,7 +27,6 @@ const definerSearchPath = 'search_path=pg_catalog, pg_temp';
 /** The `search_path` of every owner session, as `pg_db_role_setting` stores it. */
 const ownerSearchPath = 'search_path=public, pg_temp';
 
-// TODO(orchestrator): confirm on a scratch database as `pg_get_expr(polqual, polrelid)` of a tenant policy.
 /** The expression of `tenantPolicy` over a varchar `tenant_id`, as `pg_get_expr` deparses it. */
 const tenantPolicyExpression = "((tenant_id)::text = ( SELECT NULLIF(current_setting('app.tenant_id'::text, true), ''::text) AS \"nullif\"))";
 
@@ -35,6 +34,7 @@ const tenantPolicyExpression = "((tenant_id)::text = ( SELECT NULLIF(current_set
 const tablesWithoutOrganizationKey: Record<string, string> = {
   [getTableName(deletedStorageTable)]: "queues what a deleted organization stored, after the organization's row is gone",
   activities: 'history CDC writes, which outlives the organization it names',
+  ...appTablesWithoutOrganizationKey,
 };
 
 const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
@@ -349,7 +349,7 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
   const organizationsTable = getTableName(entityTables.organization);
   const tenantKeys = await singleColumnKeys(db, 'tenant_id', [organizationsTable]);
 
-  // Every channel table makes its slug unique inside the tenant (channelSlugConstraints). A unique key on slug alone would let a
+  // Every channel table makes its slug unique inside the tenant (channelConstraints). A unique key on slug alone would let a
   // create or a slug check in one tenant tell another tenant's channel names.
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
   const tenantSlugKeys = await namesOf(

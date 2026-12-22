@@ -65,6 +65,8 @@ await generateSideEffects(producers);
 const looseningPatterns: [pattern: RegExp, effect: string][] = [
   [/\bDROP TABLE\b/i, 'drops a table'],
   [/\bDROP COLUMN\b/i, 'drops a column'],
+  // Drizzle Kit writes a changed CHECK as one statement that drops and adds it under one name.
+  [/\bDROP CONSTRAINT "([^"]+)", ADD CONSTRAINT "\1" CHECK\b/i, 'changes a CHECK, which a wider one loosens'],
   [/\bDROP CONSTRAINT\b/i, 'drops a constraint'],
   [/\bDROP INDEX\b/i, 'drops an index, a unique key when it is unique'],
   [/\bDROP POLICY\b/i, 'drops a policy'],

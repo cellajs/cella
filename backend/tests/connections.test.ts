@@ -3,6 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { createConnection, deleteConnection, getMe, listConnections, updateConnection } from 'sdk';
+import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { clearSessionCache } from '#/middlewares/guard/session-cache';
@@ -150,7 +151,8 @@ describe('connections, managed per tenant by system admins', async () => {
 
   it('answers 404 for a tenant that does not exist', async () => {
     const headers = await adminHeaders();
-    const path = { tenantId: `missing-${nanoid(8)}` };
+    // Lowercase: the stock alphabet draws capitals and `_`, which a tenant id never holds.
+    const path = { tenantId: `missing-${nanoidTenant()}` };
 
     await expectRefusal(await call(listConnections, { path, headers }), 404, 'not_found', 'list');
     await expectRefusal(await call(createConnection, { path, body: institution, headers }), 404, 'not_found', 'create');

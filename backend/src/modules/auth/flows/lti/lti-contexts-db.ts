@@ -1,11 +1,12 @@
 // review:unreviewed
 
-import { boolean, index, integer, primaryKey, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, primaryKey, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -28,7 +29,7 @@ export const ltiImportIssues = [
 export type LtiImportIssue = (typeof ltiImportIssues)[number];
 
 /** An LTI context of a platform and the channel it maps to; a tenant table outside RLS, like memberships. */
-export const ltiContextsTable = snakeCase.table(
+export const ltiContextsTable = defineTable(
   'lti_contexts',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
@@ -72,7 +73,7 @@ export type InsertLtiContextModel = typeof ltiContextsTable.$inferInsert;
  * The memberships an LTI context gave; a membership without a row here is never ended by a member list.
  * `updatedAt` (else `createdAt`) is the last provisioning: a complete read ends only rows provisioned before it began.
  */
-export const ltiContextMembershipsTable = snakeCase.table(
+export const ltiContextMembershipsTable = defineTable(
   'lti_context_memberships',
   {
     contextId: uuid()

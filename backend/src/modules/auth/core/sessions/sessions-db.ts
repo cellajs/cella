@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, integer, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, integer, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
@@ -30,7 +31,7 @@ export type SessionRevocationReason = (typeof sessionRevocationReasons)[number];
  * A revoked session keeps its row for the sessions list; expired rows go in the nightly sweep (`appConfig.retention`).
  * `secretHash` holds the hash of the session cookie's token, never the token.
  */
-export const sessionsTable = snakeCase.table(
+export const sessionsTable = defineTable(
   'sessions',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
@@ -78,7 +79,7 @@ export const sessionsTable = snakeCase.table(
     index('sessions_user_id_ip_hash_idx').on(table.userId, table.ipHash),
     index('sessions_ip_subnet_hash_idx').on(table.ipSubnetHash),
     index('sessions_user_id_device_id_hash_idx').on(table.userId, table.deviceIdHash),
-    check('sessions_revocation_reason_check', sql`(${table.revokedAt} IS NULL) = (${table.revocationReason} IS NULL)`),
+    check('sessions_revoked_reason_check', sql`(${table.revokedAt} IS NULL) = (${table.revocationReason} IS NULL)`),
   ],
 );
 

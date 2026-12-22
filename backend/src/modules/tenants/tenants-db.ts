@@ -1,11 +1,12 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import { check, index, jsonb, varchar } from 'drizzle-orm/pg-core';
 import { tenantKindValues } from 'shared';
 import { nanoidTenant, tenantIdPattern } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AuthMethod } from '#/modules/auth/core';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
@@ -14,7 +15,7 @@ import type { MergePatch } from '#/utils/merge-patch';
 export const tenantStatuses = ['active', 'suspended', 'deleted'] as const;
 
 /** Top-level isolation boundary for RLS. System resource, not an entity. */
-export const tenantsTable = snakeCase.table(
+export const tenantsTable = defineTable(
   'tenants',
   {
     id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),

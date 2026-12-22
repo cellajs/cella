@@ -139,11 +139,19 @@ async function importMigrationStep(env: Partial<NodeJS.ProcessEnv>) {
   }
 }
 
+/** Drops the `test_` functions a stopped run left in public, with their triggers: the verify reports a function no side effect creates. */
+const dropTestFunctions = `DO $$ DECLARE fn regprocedure; BEGIN
+  FOR fn IN SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND starts_with(p.proname, 'test_') LOOP
+    EXECUTE format('DROP FUNCTION %s CASCADE', fn);
+  END LOOP;
+END $$`;
+
 /** Migrates one test database, then gives the logins their privileges and verifies it as a release does. */
 async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: Awaited<ReturnType<typeof importMigrationStep>>) {
   const pool = new pg.Pool({ connectionString: url });
   try {
     await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
+    await pool.query(dropTestFunctions);
     const db = drizzle({ client: pool });
     await runMigrations(db, migrationsFolder);
     await grantAndVerify(db, migrationsFolder);

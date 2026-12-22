@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { knownAuthMethods } from '#/modules/auth/core/auth-methods';
@@ -16,7 +17,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /** Issued tokens of every kind; expired rows go in the nightly retention run (`appConfig.retention`). */
-export const tokensTable = snakeCase.table(
+export const tokensTable = defineTable(
   'tokens',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

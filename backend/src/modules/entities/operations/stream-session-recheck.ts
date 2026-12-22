@@ -22,7 +22,7 @@ let rechecking = false;
 /** Why the session ends a stream, or null while it still holds. */
 function staleSessionReason(session: SessionState | undefined): EndingReason | null {
   if (!session) return 'session_deleted';
-  // A revoked row carries its reason (`sessions_revocation_reason_check`); an expired one carries none.
+  // A revoked row carries its reason (`sessions_revoked_reason_check`); an expired one carries none.
   const refusal = sessionRefusal(session);
   return refusal ? (session.revocationReason ?? refusal) : null;
 }

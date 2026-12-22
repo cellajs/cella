@@ -52,7 +52,7 @@ export type ActivityDetails = Record<string, z.infer<typeof detailValueSchema>>;
 
 /** Body of the non-transactional `securityEventPrefix` message, which CDC records as an activity of its own. */
 export const securityEventMessageSchema = writeProvenanceSchema.extend({
-  source: z.enum(activitySources),
+  source: z.enum(activitySources).exclude(['legacy']),
   // The API emits only a declared type; CDC loads no module and checks only the text's length.
   type: z.custom<SecurityEventType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),
   kind: z.enum(activityKinds).exclude(['content']),

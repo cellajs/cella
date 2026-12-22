@@ -1,8 +1,9 @@
 // review:unreviewed
 
-import { jsonb, snakeCase, uuid } from 'drizzle-orm/pg-core';
+import { jsonb, uuid } from 'drizzle-orm/pg-core';
 import type { AccessScope, ChannelEntityType } from 'shared';
 import { auditColumns, writerColumn } from '#/db/utils/audit-columns';
+import { defineTable } from '#/db/utils/define-table';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -16,7 +17,7 @@ export type LtiReleasableField = (typeof ltiReleasableFields)[number];
  * An LTI tool's installation: an auth table outside RLS, like the service account it extends.
  * The service account's status decides whether the installation may act.
  */
-export const ltiInstallationsTable = snakeCase.table('lti_installations', {
+export const ltiInstallationsTable = defineTable('lti_installations', {
   serviceAccountId: uuid()
     .primaryKey()
     .references(() => serviceAccountsTable.id, { onDelete: 'cascade' })

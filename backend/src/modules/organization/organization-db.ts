@@ -1,14 +1,15 @@
 // review:unreviewed
 
-import { boolean, foreignKey, jsonb, snakeCase, unique, varchar } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, jsonb, unique, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
 import { channelColumns } from '#/db/utils/channel-columns';
 import { channelConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** The channel entity every other channel nests under; its tenant holds no other organization. */
-export const organizationsTable = snakeCase.table(
+export const organizationsTable = defineTable(
   'organizations',
   {
     ...channelColumns('organization'),

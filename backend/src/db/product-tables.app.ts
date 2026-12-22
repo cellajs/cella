@@ -23,6 +23,9 @@ export const appRuntimePrivileges: Record<string, RuntimePrivilege[]> = {};
 /** App tables with `tenant_id` outside RLS, mapped to their reason; any other table with `tenant_id` needs its tenant policy. */
 export const appTenantTablesOutsideRls: Record<string, string> = {};
 
+/** App tables with `tenant_id` and `organization_id` and no key to that organization, mapped to their reason; the release check rejects any other. */
+export const appTablesWithoutOrganizationKey: Record<string, string> = {};
+
 /** Regenerable app tables, which the migrate step sets UNLOGGED beside the template's: a crash of Postgres empties them. */
 export const appUnloggedTables: string[] = [];
 

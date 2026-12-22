@@ -1,11 +1,12 @@
 // review:unreviewed
 
-import { boolean, index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -16,7 +17,7 @@ export const ltiAudiences = ['members', 'editors'] as const;
 export type LtiAudience = (typeof ltiAudiences)[number];
 
 /** A channel's tab of an LTI tool; without RLS, like memberships, a request's organization scope isolates the rows. */
-export const ltiResourceLinksTable = snakeCase.table(
+export const ltiResourceLinksTable = defineTable(
   'lti_resource_links',
   {
     id: uuid().primaryKey().$defaultFn(generateId),

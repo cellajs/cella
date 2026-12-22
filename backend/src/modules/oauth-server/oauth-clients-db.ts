@@ -1,15 +1,16 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import { check, jsonb, varchar } from 'drizzle-orm/pg-core';
 import type { AccessScope } from 'shared';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** Pre-registered OAuth clients and tenant-scoped LTI tool registrations (identified by non-null `ltiToolConfig`). */
-export const oauthClientsTable = snakeCase.table(
+export const oauthClientsTable = defineTable(
   'oauth_clients',
   {
     /** Opaque `client_id` for registered apps (CIMD clients use HTTPS URLs and are not stored). */

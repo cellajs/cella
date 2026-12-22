@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { bigint, integer, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
+import { bigint, integer, jsonb, varchar } from 'drizzle-orm/pg-core';
 import { tenantPolicy } from '#/db/rls-helpers';
 import { channelRelationColumns, channelRelationConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-schema';
@@ -37,7 +38,7 @@ export interface BundleAssembly {
 }
 
 /** An export, packed by one Transloadit Assembly per volume into the private bucket; only its creator reads it. */
-export const bundlesTable = snakeCase.table(
+export const bundlesTable = defineTable(
   'bundles',
   {
     ...productColumns('bundle'),

@@ -73,7 +73,9 @@ and the renderers.
 
 ### Backend: `backend/src/modules/<name>/`
 
-- `<name>-db.ts` from `attachment-db.ts`: `...productColumns('<name>')`, the product's own columns,
+- `<name>-db.ts` from `attachment-db.ts`, built with `defineTable` from `#/db/utils/define-table`, which gives
+  every enum column a CHECK of its values (a changed list needs `pnpm generate`): `...productColumns('<name>')`,
+  the product's own columns,
   `...channelRelationColumns('<name>')`. Its index list starts with `...productIndexes('<name>s', table)`
   and `...channelRelationConstraints('<name>s', table, '<name>')` (a composite tenant key per ancestor
   column, the organization's included, and an index per ancestor below it), adds an index for the list's default
@@ -252,8 +254,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 
 ### Backend
 
-- `<name>-db.ts`: `...channelColumns('<name>')`, then `organizationId: uuid().notNull()` and a
-  non-null `uuid()` id column for each channel between it and the organization, with no `.references()`.
+- `<name>-db.ts`, built with `defineTable` as well: `...channelColumns('<name>')`, then
+  `organizationId: uuid().notNull()` and a non-null `uuid()` id column for each channel between it and the organization, with no `.references()`.
   The generated `path` column reads these. Its constraints are `...channelConstraints('<name>s', table, '<name>')`,
   as `organization-db.ts` has them: `UNIQUE (tenant_id, id)` (the target of the composite tenant keys of the
   tables below it and the membership tables), the slug's unique key inside the tenant (which migrating rejects a

@@ -1,10 +1,11 @@
 // review:unreviewed
 
-import { bigint, boolean, index, jsonb, snakeCase, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantPolicy } from '#/db/rls-helpers';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { channelRelationColumns, channelRelationConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { defineTable } from '#/db/utils/define-table';
 import { homeNumberIndex, numberColumn } from '#/db/utils/number-column';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { publishedColumn } from '#/db/utils/published-column';
@@ -13,7 +14,7 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AttachmentKeys, AttachmentLinkCard } from '#/modules/attachment/attachment-schema';
 
 /** Each attachment belongs to exactly one tenant and organization: the RLS isolation boundary. */
-export const attachmentsTable = snakeCase.table(
+export const attachmentsTable = defineTable(
   'attachments',
   {
     ...productColumns('attachment'),

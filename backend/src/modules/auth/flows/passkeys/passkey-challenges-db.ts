@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { index, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
+import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 import { usersTable } from '#/modules/user/user-db';
@@ -14,7 +15,7 @@ export type PasskeyChallengePurpose = (typeof passkeyChallengePurposes)[number];
  * Pending WebAuthn challenges stored as hashes; the nightly retention run deletes expired rows.
  * Verifying a response deletes its row, pass or fail, preventing replay even from a copied cookie.
  */
-export const passkeyChallengesTable = snakeCase.table(
+export const passkeyChallengesTable = defineTable(
   'passkey_challenges',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
