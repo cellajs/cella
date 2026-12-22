@@ -4934,7 +4934,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -5290,7 +5291,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -5476,7 +5478,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -5590,7 +5593,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -5741,7 +5745,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -6257,7 +6262,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -6522,7 +6528,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -6675,7 +6682,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -6848,7 +6856,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -7000,7 +7009,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -7149,7 +7159,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -10793,7 +10804,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11046,7 +11058,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11369,7 +11382,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11543,7 +11557,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11654,7 +11669,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11833,7 +11849,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -11925,7 +11942,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12040,7 +12058,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12156,7 +12175,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12295,7 +12315,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12386,7 +12407,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12510,7 +12532,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -12857,7 +12880,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13023,7 +13047,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13285,7 +13310,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13389,7 +13415,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13566,7 +13593,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13788,7 +13816,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -13902,7 +13931,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14072,7 +14102,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14139,7 +14170,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14376,7 +14408,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14557,7 +14590,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14662,7 +14696,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14780,7 +14815,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14847,7 +14883,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -14939,7 +14976,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -15198,7 +15236,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -15283,7 +15322,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -16487,7 +16527,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -16534,7 +16575,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -16741,7 +16783,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -16878,7 +16921,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -17015,7 +17059,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -17166,7 +17211,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -17538,7 +17584,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -17757,7 +17804,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -17821,7 +17869,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -19311,7 +19360,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -19436,7 +19486,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -19829,7 +19880,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -19980,7 +20032,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -20271,7 +20324,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -20375,7 +20429,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -20600,7 +20655,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -20791,7 +20847,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -20910,7 +20967,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -21060,7 +21118,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -21270,7 +21329,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -22557,7 +22617,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23088,7 +23149,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23229,7 +23291,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23351,7 +23414,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23520,7 +23584,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23578,7 +23643,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23735,7 +23801,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -23815,7 +23882,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -24114,7 +24182,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -24203,7 +24272,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",
@@ -24319,7 +24389,8 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "maxLength": 24,
+              "pattern": "^[a-z0-9-]+$"
             },
             "required": true,
             "name": "tenantId",

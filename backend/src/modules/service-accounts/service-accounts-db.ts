@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { index, jsonb, snakeCase, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, jsonb, snakeCase, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
@@ -43,6 +43,8 @@ export const serviceAccountsTable = snakeCase.table(
   },
   (table) => [
     index('service_accounts_tenant_id_idx').on(table.tenantId),
+    // The target of the composite tenant keys that name an account.
+    unique('service_accounts_tenant_id_unique').on(table.tenantId, table.id),
     uniqueIndex('service_accounts_oauth_client_idx').on(table.tenantId, table.oauthClientId),
     uniqueIndex('service_accounts_connection_id_idx').on(table.connectionId),
   ],

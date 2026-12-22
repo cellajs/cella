@@ -18,33 +18,27 @@ DECLARE
 BEGIN
   FOR filtered IN
     SELECT relname FROM pg_class
-    WHERE relnamespace = 'public'::regnamespace AND relname = ANY ('{attachments}'::text[]) AND relreplident <> 'f'
+    WHERE relnamespace = 'public'::regnamespace AND relname = ANY (ARRAY['attachments']::text[])
+      AND relreplident <> 'f'
   LOOP
     EXECUTE format('ALTER TABLE public.%I REPLICA IDENTITY FULL', filtered);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'cdc_pub') THEN
-    ALTER PUBLICATION cdc_pub SET TABLE users, organizations, attachments WHERE (published_at IS NOT NULL), bundles, submissions, memberships, invitations, tenants, system_roles, service_accounts, api_keys, oauth_clients, sync_bulk_writes;
+    ALTER PUBLICATION "cdc_pub" SET TABLE public."users", public."organizations", public."attachments" WHERE (published_at IS NOT NULL), public."bundles", public."submissions", public."memberships", public."invitations", public."tenants", public."system_roles", public."service_accounts", public."api_keys", public."oauth_clients", public."sync_bulk_writes";
   ELSE
-    CREATE PUBLICATION cdc_pub FOR TABLE users, organizations, attachments WHERE (published_at IS NOT NULL), bundles, submissions, memberships, invitations, tenants, system_roles, service_accounts, api_keys, oauth_clients, sync_bulk_writes;
+    CREATE PUBLICATION "cdc_pub" FOR TABLE public."users", public."organizations", public."attachments" WHERE (published_at IS NOT NULL), public."bundles", public."submissions", public."memberships", public."invitations", public."tenants", public."system_roles", public."service_accounts", public."api_keys", public."oauth_clients", public."sync_bulk_writes";
   END IF;
 END $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [counter_functions] Counter functions, apply_flush_deltas
 -- ══════════════════════════════════════════════════════════════════════════
--- Counter Functions Setup
--- PL/pgSQL helper for JSONB counter delta merging.
--- Used by CDC for prepared-statement-compatible counter upserts.
-
--- The function it replaces took a frontier as a sequence value: a CDC that still sends one fails its flush until it restarts.
-DROP FUNCTION IF EXISTS apply_count_deltas(jsonb, jsonb);
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION apply_flush_deltas(existing jsonb, deltas jsonb)
-RETURNS jsonb
+-- JSONB counter delta merging, for CDC's prepared-statement-compatible counter upserts.
+CREATE OR REPLACE FUNCTION public."apply_flush_deltas"(existing jsonb, deltas jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE
 AS $$
 DECLARE
-  result jsonb := COALESCE(existing, '{}'::jsonb);
+  result jsonb := existing;
   -- The sequence the deltas reserve their range from
   reserved_from bigint := COALESCE((existing->>'sequence')::bigint, 0);
   k text;
@@ -71,6 +65,8 @@ BEGIN
   RETURN result;
 END;
 $$;
+ALTER FUNCTION public."apply_flush_deltas"(existing jsonb, deltas jsonb) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."apply_flush_deltas"(existing jsonb, deltas jsonb) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [deletion_queue] Delete and replace triggers feeding deleted_storage
@@ -78,56 +74,62 @@ $$;
 -- Deletion queue: every entity table records what a deleted row stored outside it
 -- (files, collaborative documents) in deleted_storage, for the deleted-storage-cleanup job. A file table whose rows
 -- take a replace also records the files a row gave up.
--- The queue belongs to admin_role, the owner of its definer triggers, whichever login migrates: a delete later in this
--- migration fires them.
-ALTER TABLE public.deleted_storage OWNER TO admin_role;
 
-CREATE OR REPLACE FUNCTION public.queue_deleted_storage_users() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+CREATE OR REPLACE FUNCTION public."queue_deleted_storage_users"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
   SELECT 'user', gone.id, NULL, NULL, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
   RETURN NULL;
-END $fn$;
-ALTER FUNCTION public.queue_deleted_storage_users() OWNER TO admin_role;
-CREATE OR REPLACE TRIGGER users_queue_deleted_storage AFTER DELETE ON public.users
-  REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_users();
+END;
+$$;
+ALTER FUNCTION public."queue_deleted_storage_users"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."queue_deleted_storage_users"() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER "users_queue_deleted_storage" AFTER DELETE ON public."users" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION public."queue_deleted_storage_users"();
 
-CREATE OR REPLACE FUNCTION public.queue_deleted_storage_organizations() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+CREATE OR REPLACE FUNCTION public."queue_deleted_storage_organizations"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
   SELECT 'organization', gone.id, gone.tenant_id, gone.id, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
   RETURN NULL;
-END $fn$;
-ALTER FUNCTION public.queue_deleted_storage_organizations() OWNER TO admin_role;
-CREATE OR REPLACE TRIGGER organizations_queue_deleted_storage AFTER DELETE ON public.organizations
-  REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_organizations();
+END;
+$$;
+ALTER FUNCTION public."queue_deleted_storage_organizations"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."queue_deleted_storage_organizations"() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER "organizations_queue_deleted_storage" AFTER DELETE ON public."organizations" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION public."queue_deleted_storage_organizations"();
 
-CREATE OR REPLACE FUNCTION public.queue_deleted_storage_attachments() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+CREATE OR REPLACE FUNCTION public."queue_deleted_storage_attachments"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
   SELECT 'attachment', gone.id, gone.tenant_id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
   RETURN NULL;
-END $fn$;
-ALTER FUNCTION public.queue_deleted_storage_attachments() OWNER TO admin_role;
-CREATE OR REPLACE TRIGGER attachments_queue_deleted_storage AFTER DELETE ON public.attachments
-  REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_attachments();
+END;
+$$;
+ALTER FUNCTION public."queue_deleted_storage_attachments"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."queue_deleted_storage_attachments"() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER "attachments_queue_deleted_storage" AFTER DELETE ON public."attachments" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION public."queue_deleted_storage_attachments"();
 
-CREATE OR REPLACE FUNCTION public.queue_deleted_storage_bundles() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+CREATE OR REPLACE FUNCTION public."queue_deleted_storage_bundles"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
   SELECT 'bundle', gone.id, gone.tenant_id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
   RETURN NULL;
-END $fn$;
-ALTER FUNCTION public.queue_deleted_storage_bundles() OWNER TO admin_role;
-CREATE OR REPLACE TRIGGER bundles_queue_deleted_storage AFTER DELETE ON public.bundles
-  REFERENCING OLD TABLE AS gone FOR EACH STATEMENT EXECUTE FUNCTION public.queue_deleted_storage_bundles();
+END;
+$$;
+ALTER FUNCTION public."queue_deleted_storage_bundles"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."queue_deleted_storage_bundles"() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER "bundles_queue_deleted_storage" AFTER DELETE ON public."bundles" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION public."queue_deleted_storage_bundles"();
 
-CREATE OR REPLACE FUNCTION public.queue_replaced_storage_attachments() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $fn$
+CREATE OR REPLACE FUNCTION public."queue_replaced_storage_attachments"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   IF NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) THEN
@@ -135,10 +137,11 @@ BEGIN
     VALUES ('attachment', OLD.id, OLD.tenant_id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
   END IF;
   RETURN NULL;
-END $fn$;
-ALTER FUNCTION public.queue_replaced_storage_attachments() OWNER TO admin_role;
-CREATE OR REPLACE TRIGGER attachments_queue_replaced_storage AFTER UPDATE OF keys ON public.attachments
-  FOR EACH ROW WHEN (OLD.keys IS DISTINCT FROM NEW.keys) EXECUTE FUNCTION public.queue_replaced_storage_attachments();
+END;
+$$;
+ALTER FUNCTION public."queue_replaced_storage_attachments"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."queue_replaced_storage_attachments"() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER "attachments_queue_replaced_storage" AFTER UPDATE OF keys ON public."attachments" FOR EACH ROW WHEN (OLD.keys IS DISTINCT FROM NEW.keys) EXECUTE FUNCTION public."queue_replaced_storage_attachments"();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [search_functions] Search folding, fold_search
@@ -146,93 +149,107 @@ CREATE OR REPLACE TRIGGER attachments_queue_replaced_storage AFTER UPDATE OF key
 -- Search folding
 -- fold_search(text): case- and accent-insensitive comparison for text search filters.
 
-CREATE OR REPLACE FUNCTION fold_search(text)
-RETURNS text
+CREATE OR REPLACE FUNCTION public."fold_search"(text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
 RETURN regexp_replace(normalize(lower($1), NFD), '[\u0300-\u036f]', '', 'g');
+ALTER FUNCTION public."fold_search"(text) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."fold_search"(text) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [immutability_setup] Immutability triggers, identity columns, write guards
 -- ══════════════════════════════════════════════════════════════════════════
 -- Identity columns stay fixed after a row's insert, and only the owner writes the admin-only tables.
-
-CREATE OR REPLACE FUNCTION base_entity_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."base_entity_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
-       OR NEW.created_by IS DISTINCT FROM OLD.created_by THEN
+       OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by) THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."base_entity_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."base_entity_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION product_entity_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."product_entity_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
-       OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.link_code IS DISTINCT FROM OLD.link_code
+       OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by)
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, deleted_at', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, created_by, deleted_at', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."product_entity_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."product_entity_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION product_file_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."product_file_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
-       OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.link_code IS DISTINCT FROM OLD.link_code
        OR NEW.bucket_name IS DISTINCT FROM OLD.bucket_name
+       OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by)
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, keys', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."product_file_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."product_file_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION product_replaceable_file_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."product_replaceable_file_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
-       OR NEW.created_by IS DISTINCT FROM OLD.created_by
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.link_code IS DISTINCT FROM OLD.link_code
        OR NEW.bucket_name IS DISTINCT FROM OLD.bucket_name
+       OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by)
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
        OR (OLD.file_replaced_at IS NOT NULL AND (NEW.file_replaced_at IS NULL OR NEW.file_replaced_at < OLD.file_replaced_at))
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) AND NEW.file_replaced_at IS NOT DISTINCT FROM OLD.file_replaced_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by, organization_id, link_code, bucket_name, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."product_replaceable_file_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."product_replaceable_file_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION membership_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."membership_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
@@ -244,10 +261,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."membership_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."membership_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION invitation_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."invitation_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
@@ -259,10 +279,27 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."invitation_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."invitation_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION tenants_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."tenant_row_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
+      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION public."tenant_row_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."tenant_row_immutable_keys"() FROM PUBLIC;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public."tenants_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.kind IS DISTINCT FROM OLD.kind THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'kind', TG_TABLE_NAME
@@ -270,10 +307,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."tenants_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."tenants_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION actors_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."actors_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.kind IS DISTINCT FROM OLD.kind THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'kind', TG_TABLE_NAME
@@ -281,10 +321,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."actors_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."actors_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION sessions_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."sessions_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.kind IS DISTINCT FROM OLD.kind
@@ -300,10 +343,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."sessions_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."sessions_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION tokens_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."tokens_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.kind IS DISTINCT FROM OLD.kind
        OR NEW.email IS DISTINCT FROM OLD.email
@@ -318,10 +364,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."tokens_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."tokens_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION identities_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."identities_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.kind IS DISTINCT FROM OLD.kind
@@ -333,10 +382,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."identities_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."identities_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION emails_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."emails_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.email IS DISTINCT FROM OLD.email THEN
@@ -345,10 +397,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."emails_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."emails_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION passkeys_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."passkeys_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.credential_id IS DISTINCT FROM OLD.credential_id
@@ -358,10 +413,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."passkeys_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."passkeys_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION totps_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."totps_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.secret IS DISTINCT FROM OLD.secret THEN
@@ -370,10 +428,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."totps_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."totps_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION api_keys_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."api_keys_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.actor_id IS DISTINCT FROM OLD.actor_id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
@@ -386,10 +447,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."api_keys_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."api_keys_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION service_accounts_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."service_accounts_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
@@ -397,10 +461,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."service_accounts_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."service_accounts_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION connections_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."connections_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.kind IS DISTINCT FROM OLD.kind
@@ -412,10 +479,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."connections_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."connections_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION lti_contexts_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."lti_contexts_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
@@ -428,10 +498,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."lti_contexts_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."lti_contexts_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION lti_context_memberships_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."lti_context_memberships_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.context_id IS DISTINCT FROM OLD.context_id
        OR NEW.membership_id IS DISTINCT FROM OLD.membership_id THEN
@@ -440,10 +513,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."lti_context_memberships_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."lti_context_memberships_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION lti_installations_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."lti_installations_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.service_account_id IS DISTINCT FROM OLD.service_account_id
        OR (OLD.approved_at IS NOT NULL AND NEW.approved_at IS DISTINCT FROM OLD.approved_at) THEN
@@ -452,10 +528,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."lti_installations_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."lti_installations_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION lti_resource_links_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."lti_resource_links_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
        OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
@@ -468,10 +547,30 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."lti_resource_links_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."lti_resource_links_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION oauth_clients_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."notifications_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+       OR NEW.user_id IS DISTINCT FROM OLD.user_id
+       OR NEW.subject_id IS DISTINCT FROM OLD.subject_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, organization_id, user_id, subject_id', TG_TABLE_NAME
+      USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION public."notifications_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."notifications_immutable_keys"() FROM PUBLIC;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public."oauth_clients_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
     RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
@@ -479,10 +578,13 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."oauth_clients_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."oauth_clients_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION signing_keys_immutable_keys() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."signing_keys_immutable_keys"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NEW.alg IS DISTINCT FROM OLD.alg
        OR NEW.private_jwk IS DISTINCT FROM OLD.private_jwk THEN
@@ -491,18 +593,24 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."signing_keys_immutable_keys"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."signing_keys_immutable_keys"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION append_only_immutable_row() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."append_only_immutable_row"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   RAISE EXCEPTION 'Table % is append-only: updates are not allowed', TG_TABLE_NAME
     USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."append_only_immutable_row"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."append_only_immutable_row"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE FUNCTION admin_only_write_row() RETURNS TRIGGER AS $$
+CREATE OR REPLACE FUNCTION public."admin_only_write_row"() RETURNS trigger
+LANGUAGE plpgsql
+AS $$
 BEGIN
   IF NOT pg_catalog.pg_has_role(current_user, (SELECT relowner FROM pg_catalog.pg_class
     WHERE oid = COALESCE(pg_catalog.pg_partition_root(TG_RELID), TG_RELID)), 'USAGE') THEN
@@ -511,41 +619,47 @@ BEGIN
   END IF;
   RETURN COALESCE(NEW, OLD);
 END;
-$$ LANGUAGE plpgsql;
+$$;
+ALTER FUNCTION public."admin_only_write_row"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."admin_only_write_row"() FROM PUBLIC;
 --> statement-breakpoint
-CREATE OR REPLACE TRIGGER organizations_immutable_keys_trigger BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION base_entity_immutable_keys();
-CREATE OR REPLACE TRIGGER attachments_immutable_keys_trigger BEFORE UPDATE ON attachments FOR EACH ROW EXECUTE FUNCTION product_replaceable_file_immutable_keys();
-CREATE OR REPLACE TRIGGER bundles_immutable_keys_trigger BEFORE UPDATE ON bundles FOR EACH ROW EXECUTE FUNCTION product_file_immutable_keys();
-CREATE OR REPLACE TRIGGER memberships_immutable_keys_trigger BEFORE UPDATE ON memberships FOR EACH ROW EXECUTE FUNCTION membership_immutable_keys();
-CREATE OR REPLACE TRIGGER invitations_immutable_keys_trigger BEFORE UPDATE ON invitations FOR EACH ROW EXECUTE FUNCTION invitation_immutable_keys();
-CREATE OR REPLACE TRIGGER tenants_immutable_keys_trigger BEFORE UPDATE ON tenants FOR EACH ROW EXECUTE FUNCTION tenants_immutable_keys();
-CREATE OR REPLACE TRIGGER actors_immutable_keys_trigger BEFORE UPDATE ON actors FOR EACH ROW EXECUTE FUNCTION actors_immutable_keys();
-CREATE OR REPLACE TRIGGER sessions_immutable_keys_trigger BEFORE UPDATE ON sessions FOR EACH ROW EXECUTE FUNCTION sessions_immutable_keys();
-CREATE OR REPLACE TRIGGER tokens_immutable_keys_trigger BEFORE UPDATE ON tokens FOR EACH ROW EXECUTE FUNCTION tokens_immutable_keys();
-CREATE OR REPLACE TRIGGER identities_immutable_keys_trigger BEFORE UPDATE ON identities FOR EACH ROW EXECUTE FUNCTION identities_immutable_keys();
-CREATE OR REPLACE TRIGGER emails_immutable_keys_trigger BEFORE UPDATE ON emails FOR EACH ROW EXECUTE FUNCTION emails_immutable_keys();
-CREATE OR REPLACE TRIGGER passkeys_immutable_keys_trigger BEFORE UPDATE ON passkeys FOR EACH ROW EXECUTE FUNCTION passkeys_immutable_keys();
-CREATE OR REPLACE TRIGGER totps_immutable_keys_trigger BEFORE UPDATE ON totps FOR EACH ROW EXECUTE FUNCTION totps_immutable_keys();
-CREATE OR REPLACE TRIGGER api_keys_immutable_keys_trigger BEFORE UPDATE ON api_keys FOR EACH ROW EXECUTE FUNCTION api_keys_immutable_keys();
-CREATE OR REPLACE TRIGGER service_accounts_immutable_keys_trigger BEFORE UPDATE ON service_accounts FOR EACH ROW EXECUTE FUNCTION service_accounts_immutable_keys();
-CREATE OR REPLACE TRIGGER connections_immutable_keys_trigger BEFORE UPDATE ON connections FOR EACH ROW EXECUTE FUNCTION connections_immutable_keys();
-CREATE OR REPLACE TRIGGER lti_contexts_immutable_keys_trigger BEFORE UPDATE ON lti_contexts FOR EACH ROW EXECUTE FUNCTION lti_contexts_immutable_keys();
-CREATE OR REPLACE TRIGGER lti_context_memberships_immutable_keys_trigger BEFORE UPDATE ON lti_context_memberships FOR EACH ROW EXECUTE FUNCTION lti_context_memberships_immutable_keys();
-CREATE OR REPLACE TRIGGER lti_installations_immutable_keys_trigger BEFORE UPDATE ON lti_installations FOR EACH ROW EXECUTE FUNCTION lti_installations_immutable_keys();
-CREATE OR REPLACE TRIGGER lti_resource_links_immutable_keys_trigger BEFORE UPDATE ON lti_resource_links FOR EACH ROW EXECUTE FUNCTION lti_resource_links_immutable_keys();
-CREATE OR REPLACE TRIGGER oauth_clients_immutable_keys_trigger BEFORE UPDATE ON oauth_clients FOR EACH ROW EXECUTE FUNCTION oauth_clients_immutable_keys();
-CREATE OR REPLACE TRIGGER signing_keys_immutable_keys_trigger BEFORE UPDATE ON signing_keys FOR EACH ROW EXECUTE FUNCTION signing_keys_immutable_keys();
-CREATE OR REPLACE TRIGGER activities_immutable_keys_trigger BEFORE UPDATE ON activities FOR EACH ROW EXECUTE FUNCTION append_only_immutable_row();
-CREATE OR REPLACE TRIGGER system_roles_admin_only_write_trigger BEFORE INSERT OR UPDATE OR DELETE ON system_roles FOR EACH ROW EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER system_roles_admin_only_truncate_trigger BEFORE TRUNCATE ON system_roles FOR EACH STATEMENT EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER activities_admin_only_write_trigger BEFORE INSERT OR UPDATE OR DELETE ON activities FOR EACH ROW EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER activities_admin_only_truncate_trigger BEFORE TRUNCATE ON activities FOR EACH STATEMENT EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_state_admin_only_write_trigger BEFORE INSERT OR UPDATE OR DELETE ON sync_state FOR EACH ROW EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_state_admin_only_truncate_trigger BEFORE TRUNCATE ON sync_state FOR EACH STATEMENT EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_incidents_admin_only_write_trigger BEFORE INSERT OR UPDATE OR DELETE ON sync_incidents FOR EACH ROW EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_incidents_admin_only_truncate_trigger BEFORE TRUNCATE ON sync_incidents FOR EACH STATEMENT EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_bulk_writes_admin_only_write_trigger BEFORE INSERT OR UPDATE OR DELETE ON sync_bulk_writes FOR EACH ROW EXECUTE FUNCTION admin_only_write_row();
-CREATE OR REPLACE TRIGGER sync_bulk_writes_admin_only_truncate_trigger BEFORE TRUNCATE ON sync_bulk_writes FOR EACH STATEMENT EXECUTE FUNCTION admin_only_write_row();
+CREATE OR REPLACE TRIGGER "organizations_immutable_keys_trigger" BEFORE UPDATE ON public."organizations" FOR EACH ROW EXECUTE FUNCTION public."base_entity_immutable_keys"();
+CREATE OR REPLACE TRIGGER "attachments_immutable_keys_trigger" BEFORE UPDATE ON public."attachments" FOR EACH ROW EXECUTE FUNCTION public."product_replaceable_file_immutable_keys"();
+CREATE OR REPLACE TRIGGER "bundles_immutable_keys_trigger" BEFORE UPDATE ON public."bundles" FOR EACH ROW EXECUTE FUNCTION public."product_file_immutable_keys"();
+CREATE OR REPLACE TRIGGER "memberships_immutable_keys_trigger" BEFORE UPDATE ON public."memberships" FOR EACH ROW EXECUTE FUNCTION public."membership_immutable_keys"();
+CREATE OR REPLACE TRIGGER "invitations_immutable_keys_trigger" BEFORE UPDATE ON public."invitations" FOR EACH ROW EXECUTE FUNCTION public."invitation_immutable_keys"();
+CREATE OR REPLACE TRIGGER "tenants_immutable_keys_trigger" BEFORE UPDATE ON public."tenants" FOR EACH ROW EXECUTE FUNCTION public."tenants_immutable_keys"();
+CREATE OR REPLACE TRIGGER "actors_immutable_keys_trigger" BEFORE UPDATE ON public."actors" FOR EACH ROW EXECUTE FUNCTION public."actors_immutable_keys"();
+CREATE OR REPLACE TRIGGER "sessions_immutable_keys_trigger" BEFORE UPDATE ON public."sessions" FOR EACH ROW EXECUTE FUNCTION public."sessions_immutable_keys"();
+CREATE OR REPLACE TRIGGER "tokens_immutable_keys_trigger" BEFORE UPDATE ON public."tokens" FOR EACH ROW EXECUTE FUNCTION public."tokens_immutable_keys"();
+CREATE OR REPLACE TRIGGER "identities_immutable_keys_trigger" BEFORE UPDATE ON public."identities" FOR EACH ROW EXECUTE FUNCTION public."identities_immutable_keys"();
+CREATE OR REPLACE TRIGGER "emails_immutable_keys_trigger" BEFORE UPDATE ON public."emails" FOR EACH ROW EXECUTE FUNCTION public."emails_immutable_keys"();
+CREATE OR REPLACE TRIGGER "passkeys_immutable_keys_trigger" BEFORE UPDATE ON public."passkeys" FOR EACH ROW EXECUTE FUNCTION public."passkeys_immutable_keys"();
+CREATE OR REPLACE TRIGGER "totps_immutable_keys_trigger" BEFORE UPDATE ON public."totps" FOR EACH ROW EXECUTE FUNCTION public."totps_immutable_keys"();
+CREATE OR REPLACE TRIGGER "api_keys_immutable_keys_trigger" BEFORE UPDATE ON public."api_keys" FOR EACH ROW EXECUTE FUNCTION public."api_keys_immutable_keys"();
+CREATE OR REPLACE TRIGGER "service_accounts_immutable_keys_trigger" BEFORE UPDATE ON public."service_accounts" FOR EACH ROW EXECUTE FUNCTION public."service_accounts_immutable_keys"();
+CREATE OR REPLACE TRIGGER "connections_immutable_keys_trigger" BEFORE UPDATE ON public."connections" FOR EACH ROW EXECUTE FUNCTION public."connections_immutable_keys"();
+CREATE OR REPLACE TRIGGER "lti_contexts_immutable_keys_trigger" BEFORE UPDATE ON public."lti_contexts" FOR EACH ROW EXECUTE FUNCTION public."lti_contexts_immutable_keys"();
+CREATE OR REPLACE TRIGGER "lti_context_memberships_immutable_keys_trigger" BEFORE UPDATE ON public."lti_context_memberships" FOR EACH ROW EXECUTE FUNCTION public."lti_context_memberships_immutable_keys"();
+CREATE OR REPLACE TRIGGER "lti_installations_immutable_keys_trigger" BEFORE UPDATE ON public."lti_installations" FOR EACH ROW EXECUTE FUNCTION public."lti_installations_immutable_keys"();
+CREATE OR REPLACE TRIGGER "lti_resource_links_immutable_keys_trigger" BEFORE UPDATE ON public."lti_resource_links" FOR EACH ROW EXECUTE FUNCTION public."lti_resource_links_immutable_keys"();
+CREATE OR REPLACE TRIGGER "notifications_immutable_keys_trigger" BEFORE UPDATE ON public."notifications" FOR EACH ROW EXECUTE FUNCTION public."notifications_immutable_keys"();
+CREATE OR REPLACE TRIGGER "oauth_clients_immutable_keys_trigger" BEFORE UPDATE ON public."oauth_clients" FOR EACH ROW EXECUTE FUNCTION public."oauth_clients_immutable_keys"();
+CREATE OR REPLACE TRIGGER "signing_keys_immutable_keys_trigger" BEFORE UPDATE ON public."signing_keys" FOR EACH ROW EXECUTE FUNCTION public."signing_keys_immutable_keys"();
+CREATE OR REPLACE TRIGGER "activities_immutable_keys_trigger" BEFORE UPDATE ON public."activities" FOR EACH ROW EXECUTE FUNCTION public."append_only_immutable_row"();
+CREATE OR REPLACE TRIGGER "deleted_storage_immutable_keys_trigger" BEFORE UPDATE ON public."deleted_storage" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
+CREATE OR REPLACE TRIGGER "yjs_documents_immutable_keys_trigger" BEFORE UPDATE ON public."yjs_documents" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
+CREATE OR REPLACE TRIGGER "yjs_updates_immutable_keys_trigger" BEFORE UPDATE ON public."yjs_updates" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
+CREATE OR REPLACE TRIGGER "system_roles_admin_only_write_trigger" BEFORE INSERT OR UPDATE OR DELETE ON public."system_roles" FOR EACH ROW EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "system_roles_admin_only_truncate_trigger" BEFORE TRUNCATE ON public."system_roles" FOR EACH STATEMENT EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "activities_admin_only_write_trigger" BEFORE INSERT OR UPDATE OR DELETE ON public."activities" FOR EACH ROW EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "activities_admin_only_truncate_trigger" BEFORE TRUNCATE ON public."activities" FOR EACH STATEMENT EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_state_admin_only_write_trigger" BEFORE INSERT OR UPDATE OR DELETE ON public."sync_state" FOR EACH ROW EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_state_admin_only_truncate_trigger" BEFORE TRUNCATE ON public."sync_state" FOR EACH STATEMENT EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_incidents_admin_only_write_trigger" BEFORE INSERT OR UPDATE OR DELETE ON public."sync_incidents" FOR EACH ROW EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_incidents_admin_only_truncate_trigger" BEFORE TRUNCATE ON public."sync_incidents" FOR EACH STATEMENT EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_bulk_writes_admin_only_write_trigger" BEFORE INSERT OR UPDATE OR DELETE ON public."sync_bulk_writes" FOR EACH ROW EXECUTE FUNCTION public."admin_only_write_row"();
+CREATE OR REPLACE TRIGGER "sync_bulk_writes_admin_only_truncate_trigger" BEFORE TRUNCATE ON public."sync_bulk_writes" FOR EACH STATEMENT EXECUTE FUNCTION public."admin_only_write_row"();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [membership_rules] Membership rules, an organization keeps an admin, bindings versions
@@ -553,8 +667,7 @@ CREATE OR REPLACE TRIGGER sync_bulk_writes_admin_only_truncate_trigger BEFORE TR
 -- Membership rules
 -- An organization keeps at least one 'admin' membership.
 
-CREATE OR REPLACE FUNCTION memberships_keep_org_admin()
-RETURNS trigger
+CREATE OR REPLACE FUNCTION public."memberships_keep_org_admin"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
@@ -566,14 +679,14 @@ BEGIN
   END IF;
   -- The organization is gone with its memberships, or deleted on its way out: there is nothing left to manage.
   IF NOT EXISTS (
-    SELECT 1 FROM organizations o JOIN tenants t ON t.id = o.tenant_id
+    SELECT 1 FROM public.organizations o JOIN public.tenants t ON t.id = o.tenant_id
     WHERE o.id = OLD.channel_id AND t.status <> 'deleted'
   ) THEN
     RETURN NULL;
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('memberships_keep_org_admin:' || OLD.channel_id::text, 0));
   IF NOT EXISTS (
-    SELECT 1 FROM memberships
+    SELECT 1 FROM public.memberships
     WHERE channel_type = 'organization' AND organization_id = OLD.channel_id AND channel_id = OLD.channel_id
       AND role = 'admin'
   ) THEN
@@ -583,23 +696,16 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+ALTER FUNCTION public."memberships_keep_org_admin"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."memberships_keep_org_admin"() FROM PUBLIC;
 --> statement-breakpoint
-
--- PostgreSQL replaces no constraint trigger in place.
-DROP TRIGGER IF EXISTS memberships_keep_org_admin ON memberships;
---> statement-breakpoint
-
-CREATE CONSTRAINT TRIGGER memberships_keep_org_admin
-  AFTER UPDATE OF role, channel_id OR DELETE ON memberships
-  DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW EXECUTE FUNCTION memberships_keep_org_admin();
-
+DROP TRIGGER IF EXISTS "memberships_keep_org_admin" ON public."memberships";
+CREATE CONSTRAINT TRIGGER "memberships_keep_org_admin" AFTER UPDATE OF role, channel_id OR DELETE ON public."memberships" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public."memberships_keep_org_admin"();
 --> statement-breakpoint
 
 -- Every membership write gives its user's actors.bindings_version a new value (the membership cache key).
 
-CREATE OR REPLACE FUNCTION memberships_bump_bindings_version()
-RETURNS trigger
+CREATE OR REPLACE FUNCTION public."memberships_bump_bindings_version"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
@@ -607,27 +713,37 @@ BEGIN
   RETURN NULL;
 END;
 $$;
+ALTER FUNCTION public."memberships_bump_bindings_version"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."memberships_bump_bindings_version"() FROM PUBLIC;
 --> statement-breakpoint
-
-CREATE OR REPLACE TRIGGER memberships_bump_bindings_version
-  AFTER INSERT OR UPDATE OR DELETE ON memberships
-  FOR EACH ROW EXECUTE FUNCTION memberships_bump_bindings_version();
+CREATE OR REPLACE TRIGGER "memberships_bump_bindings_version" AFTER INSERT OR UPDATE OR DELETE ON public."memberships" FOR EACH ROW EXECUTE FUNCTION public."memberships_bump_bindings_version"();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [planner_statistics] Planner statistics, tenant and organization
 -- ══════════════════════════════════════════════════════════════════════════
 -- An organization belongs to one tenant; a table's statistics hold it once ANALYZE ran.
-CREATE STATISTICS IF NOT EXISTS attachments_tenant_organization_stats (dependencies) ON tenant_id, organization_id FROM attachments;
-ANALYZE attachments (tenant_id, organization_id);
-CREATE STATISTICS IF NOT EXISTS bundles_tenant_organization_stats (dependencies) ON tenant_id, organization_id FROM bundles;
-ANALYZE bundles (tenant_id, organization_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxnamespace = 'public'::regnamespace AND stxname = 'attachments_tenant_organization_stats') THEN
+    CREATE STATISTICS public."attachments_tenant_organization_stats" (dependencies) ON tenant_id, organization_id FROM public."attachments";
+    ANALYZE public."attachments" (tenant_id, organization_id);
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxnamespace = 'public'::regnamespace AND stxname = 'bundles_tenant_organization_stats') THEN
+    CREATE STATISTICS public."bundles_tenant_organization_stats" (dependencies) ON tenant_id, organization_id FROM public."bundles";
+    ANALYZE public."bundles" (tenant_id, organization_id);
+  END IF;
+END $$;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [tenant_removal] Tenant removal, remove_due_tenant
 -- ══════════════════════════════════════════════════════════════════════════
 -- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-CREATE OR REPLACE FUNCTION public.remove_due_tenant(p_tenant_id varchar) RETURNS boolean
-LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+CREATE OR REPLACE FUNCTION public."remove_due_tenant"(p_tenant_id varchar) RETURNS boolean
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
+AS $$
 BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id
@@ -641,19 +757,31 @@ BEGIN
   RETURN true;
 END;
 $$;
---> statement-breakpoint
-ALTER FUNCTION public.remove_due_tenant(varchar) OWNER TO admin_role;
+ALTER FUNCTION public."remove_due_tenant"(p_tenant_id varchar) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."remove_due_tenant"(p_tenant_id varchar) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [product_numbering] Product numbering, assign_product_number trigger per numbered table
 -- ══════════════════════════════════════════════════════════════════════════
-DROP TRIGGER IF EXISTS bundles_number_trigger ON bundles;
---> statement-breakpoint
-DROP TRIGGER IF EXISTS bundles_number_update_trigger ON bundles;
---> statement-breakpoint
 -- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
-CREATE OR REPLACE FUNCTION public.assign_product_number() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DO $$
+DECLARE
+  stale record;
+BEGIN
+  FOR stale IN
+    SELECT t.tgname, c.relname FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'assign_product_number'
+      AND c.relname <> ALL (ARRAY['attachments']::text[])
+  LOOP
+    EXECUTE format('DROP TRIGGER %I ON public.%I', stale.tgname, stale.relname);
+  END LOOP;
+END $$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public."assign_product_number"() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
 #variable_conflict use_variable
 DECLARE
   draft boolean := false;
@@ -690,54 +818,55 @@ BEGIN
   -- Held to the commit: the next write of this home reads the highest number after this one is in.
   PERFORM pg_advisory_xact_lock(hashtextextended('product_number:' || TG_TABLE_NAME || ':' || home::text, 0));
   IF TG_TABLE_NAME = 'attachments' THEN
-    SELECT coalesce(max(r.number), 0) + 1 INTO NEW.number FROM public.attachments r WHERE r.organization_id = home AND r.number > 0;
+    SELECT coalesce(max(r.number), 0) + 1 INTO NEW.number FROM public."attachments" r WHERE r.organization_id = home AND r.number > 0;
   ELSE
     RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;
   END IF;
   RETURN NEW;
 END;
 $$;
+ALTER FUNCTION public."assign_product_number"() OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."assign_product_number"() FROM PUBLIC;
 --> statement-breakpoint
-ALTER FUNCTION public.assign_product_number() OWNER TO admin_role;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public."attachments"'::regclass AND tgname = 'attachments_number_update_trigger') THEN
+    WITH numbered AS (
+      SELECT r.id, r.organization_id AS home,
+        row_number() OVER (PARTITION BY r.organization_id ORDER BY r.created_at, r.id) AS rank
+      FROM public."attachments" r
+      WHERE r.number = 0 AND r.published_at IS NOT NULL
+    ), highest AS (
+      SELECT r.organization_id AS home, max(r.number) AS number FROM public."attachments" r WHERE r.number > 0 GROUP BY 1
+    )
+    UPDATE public."attachments" AS target SET number = coalesce(highest.number, 0) + numbered.rank
+    FROM numbered
+    LEFT JOIN highest ON highest.home = numbered.home
+    WHERE target.id = numbered.id;
+  END IF;
+END $$;
 --> statement-breakpoint
-DROP TRIGGER IF EXISTS attachments_number_trigger ON attachments;
+CREATE OR REPLACE TRIGGER "attachments_number_trigger" BEFORE INSERT ON public."attachments" FOR EACH ROW EXECUTE FUNCTION public."assign_product_number"('drafts');
 --> statement-breakpoint
-DROP TRIGGER IF EXISTS attachments_number_update_trigger ON attachments;
---> statement-breakpoint
-WITH numbered AS (
-  SELECT r.id, r.organization_id AS home,
-    row_number() OVER (PARTITION BY r.organization_id ORDER BY r.created_at, r.id) AS rank
-  FROM attachments r
-  WHERE r.number = 0 AND r.published_at IS NOT NULL
-), highest AS (
-  SELECT r.organization_id AS home, max(r.number) AS number FROM attachments r WHERE r.number > 0 GROUP BY 1
-)
-UPDATE attachments SET number = coalesce(highest.number, 0) + numbered.rank
-FROM numbered
-LEFT JOIN highest ON highest.home = numbered.home
-WHERE attachments.id = numbered.id;
---> statement-breakpoint
-CREATE TRIGGER attachments_number_trigger BEFORE INSERT ON attachments FOR EACH ROW EXECUTE FUNCTION assign_product_number('drafts');
---> statement-breakpoint
-CREATE TRIGGER attachments_number_update_trigger BEFORE UPDATE ON attachments FOR EACH ROW WHEN (NEW.number IS DISTINCT FROM OLD.number OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR (OLD.published_at IS NULL AND NEW.published_at IS NOT NULL)) EXECUTE FUNCTION assign_product_number('drafts');
+CREATE OR REPLACE TRIGGER "attachments_number_update_trigger" BEFORE UPDATE ON public."attachments" FOR EACH ROW WHEN (NEW.number IS DISTINCT FROM OLD.number OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR (OLD.published_at IS NULL AND NEW.published_at IS NOT NULL)) EXECUTE FUNCTION public."assign_product_number"('drafts');
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [share_lookup] Code lookups, find_shared_row and find_linked_row
 -- ══════════════════════════════════════════════════════════════════════════
 -- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
-CREATE OR REPLACE FUNCTION public.find_shared_row(p_code varchar)
-RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code AND shared;
+CREATE OR REPLACE FUNCTION public."find_shared_row"(p_code varchar) RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public."attachments" WHERE link_code = p_code AND shared;
 $$;
+ALTER FUNCTION public."find_shared_row"(p_code varchar) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."find_shared_row"(p_code varchar) FROM PUBLIC;
 --> statement-breakpoint
-ALTER FUNCTION public.find_shared_row(varchar) OWNER TO admin_role;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.find_linked_row(p_code varchar)
-RETURNS TABLE (organization_id uuid, entity_type varchar, id uuid)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT organization_id::uuid, 'attachment'::varchar, id::uuid FROM public.attachments WHERE link_code = p_code
-  UNION ALL SELECT organization_id::uuid, 'bundle'::varchar, id::uuid FROM public.bundles WHERE link_code = p_code;
+CREATE OR REPLACE FUNCTION public."find_linked_row"(p_code varchar) RETURNS TABLE (organization_id uuid, entity_type varchar, id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT organization_id::uuid, 'attachment'::varchar, id::uuid FROM public."attachments" WHERE link_code = p_code
+  UNION ALL SELECT organization_id::uuid, 'bundle'::varchar, id::uuid FROM public."bundles" WHERE link_code = p_code;
 $$;
---> statement-breakpoint
-ALTER FUNCTION public.find_linked_row(varchar) OWNER TO admin_role;
+ALTER FUNCTION public."find_linked_row"(p_code varchar) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."find_linked_row"(p_code varchar) FROM PUBLIC;

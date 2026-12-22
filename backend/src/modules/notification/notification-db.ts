@@ -7,6 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { ActorId, UserId } from '#/db/utils/ids';
+import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { notificationKinds } from '#/modules/notification/notification-kinds';
 import type { preferencesSchema } from '#/modules/notification/notification-schema';
@@ -53,6 +54,9 @@ export const notificationsTable = snakeCase.table(
     index('notifications_user_created_index').on(table.userId, table.createdAt.desc()),
     uniqueIndex('notifications_user_subject_index').on(table.userId, table.subjectId),
     foreignKey({ columns: [table.userId], foreignColumns: [usersTable.id] }).onDelete('cascade'),
+    // The tenant removal takes the rows with their organization.
+    index('notifications_organization_id_index').on(table.organizationId),
+    organizationForeignKey(table),
   ],
 );
 

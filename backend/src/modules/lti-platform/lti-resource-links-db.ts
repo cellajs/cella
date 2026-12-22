@@ -7,9 +7,8 @@ import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
 import type { ServiceAccountId } from '#/db/utils/ids';
-import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
+import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** Whom a tab opens for: `members` hold a membership in its channel; `editors` may update the channel. */
 export const ltiAudiences = ['members', 'editors'] as const;
@@ -21,17 +20,12 @@ export const ltiResourceLinksTable = snakeCase.table(
   'lti_resource_links',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength })
-      .notNull()
-      .references(() => tenantsTable.id),
+    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
     ...membershipChannelColumns(),
-    installationId: uuid()
-      .notNull()
-      .references(() => serviceAccountsTable.id, { onDelete: 'cascade' })
-      .$type<ServiceAccountId>(),
+    installationId: uuid().notNull().$type<ServiceAccountId>(),
     /** A tab switched off keeps its id, shows nowhere, launches nothing and lets the installation read no one. */
     enabled: boolean().notNull().default(true),
     audience: varchar({ enum: ltiAudiences }).notNull().default('members'),
@@ -40,7 +34,8 @@ export const ltiResourceLinksTable = snakeCase.table(
   (table) => [
     uniqueIndex('lti_resource_links_channel_id_installation_id_idx').on(table.channelId, table.installationId),
     index('lti_resource_links_installation_id_idx').on(table.installationId),
-    organizationForeignKey(table),
+    // The installation is of the link's own tenant: a launch never sends a channel's members to another tenant's tool.
+    tenantForeignKey(table, table.installationId, serviceAccountsTable),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('lti_resource_links', table),
   ],

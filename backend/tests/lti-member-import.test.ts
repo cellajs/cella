@@ -47,7 +47,7 @@ import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 import type { TimeSpan } from '#/utils/time-span';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { expectRefusal } from './helpers';
+import { expectRefusal, maintenanceDb } from './helpers';
 import {
   approveLtiTool,
   fetchApp,
@@ -237,7 +237,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
         [1, 2].map(() => createFactorOrgUser(call, platformSide.org.tenantId, platformSide.org.id, `lti-${nanoid(8)}`, memberRole)),
       );
       // The LTI tool's key set lives on the API's listener.
-      await db
+      await maintenanceDb
         .update(oauthClientsTable)
         .set({ jwksUri: `${apiOrigin}${new URL(ltiKeySetUrl(connection.id)).pathname}` })
         .where(eq(oauthClientsTable.id, connection.clientId));

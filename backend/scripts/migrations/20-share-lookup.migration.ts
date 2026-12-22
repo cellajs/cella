@@ -2,6 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import { appConfig, type ProductEntityType, visitorViews } from 'shared';
+import { functionSql, inPublic, literal } from '#/db/sql-objects';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
@@ -15,22 +16,24 @@ type Answers = Record<string, 'varchar' | 'uuid'>;
  * A read without a tenant, as the owner of the product tables: it answers ids for an exact code and nothing else.
  * It probes every table of `types` by the unique index of `link_code`: a hit and a miss do the same work.
  */
-const lookupFunctionSql = (functionName: string, where: string, types: readonly ProductEntityType[], answers: Answers) => {
+const lookupFunctionSql = (name: string, where: string, types: readonly ProductEntityType[], answers: Answers) => {
   const fields = Object.entries(answers);
   const probes = types.map((type) => {
-    const selected = fields.map(([field, sqlType]) => (field === 'entity_type' ? `'${type}'::varchar` : `${field}::${sqlType}`));
-    return `SELECT ${selected.join(', ')} FROM public.${getTableName(entityTables[type])} WHERE ${where}`;
+    const selected = fields.map(([field, sqlType]) => (field === 'entity_type' ? `${literal(type)}::varchar` : `${field}::${sqlType}`));
+    return `SELECT ${selected.join(', ')} FROM ${inPublic(getTableName(entityTables[type]))} WHERE ${where}`;
   });
   // An app without such a type keeps a function that finds nothing: its GRANT statement and the verify name it.
   const nothing = `SELECT ${fields.map(([, sqlType]) => `NULL::${sqlType}`).join(', ')} WHERE false`;
 
-  return `CREATE OR REPLACE FUNCTION public.${functionName}(p_code varchar)
-RETURNS TABLE (${fields.map(([field, sqlType]) => `${field} ${sqlType}`).join(', ')})
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  ${probes.length > 0 ? probes.join('\n  UNION ALL ') : nothing};
-$$;
---> statement-breakpoint
-ALTER FUNCTION public.${functionName}(varchar) OWNER TO admin_role;`;
+  return functionSql({
+    name,
+    params: 'p_code varchar',
+    returns: `TABLE (${fields.map(([field, sqlType]) => `${field} ${sqlType}`).join(', ')})`,
+    language: 'sql',
+    attributes: 'STABLE',
+    security: 'definer',
+    body: `  ${probes.length > 0 ? probes.join('\n  UNION ALL ') : nothing};`,
+  });
 };
 
 /**

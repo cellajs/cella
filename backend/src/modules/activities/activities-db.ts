@@ -15,8 +15,8 @@ export const activityKinds = ['content', 'access', 'admin', 'auth'] as const;
 
 export const activityOutcomes = ['success', 'denied', 'failed'] as const;
 
-/** `none`: written outside the API and the jobs service; `legacy`: recorded before activities carried their provenance. */
-export const activitySources = ['request', 'job', 'none', 'legacy'] as const;
+/** `none`: written outside the API and the jobs service. */
+export const activitySources = ['request', 'job', 'none'] as const;
 
 /** The proof a request acted with. */
 export const proofTypes = ['session', 'api_key', 'access_token'] as const;
@@ -44,10 +44,9 @@ export const activitiesTable = snakeCase.table(
     createdAt: isoTimestamp().defaultNow().notNull(),
     changedFields: jsonb().$type<string[]>(),
     stx: jsonb().$type<StxBase>(),
-    // The defaults mark rows recorded before these columns: CDC sets each of the three.
-    kind: varchar({ enum: activityKinds }).notNull().default('content'),
-    outcome: varchar({ enum: activityOutcomes }).notNull().default('success'),
-    source: varchar({ enum: activitySources }).notNull().default('legacy'),
+    kind: varchar({ enum: activityKinds }).notNull(),
+    outcome: varchar({ enum: activityOutcomes }).notNull(),
+    source: varchar({ enum: activitySources }).notNull(),
     proofType: varchar({ enum: proofTypes }),
     /** A session id, an API key id, or an access token's consent id (a user's token) or key id (a service account's). */
     proofId: varchar({ length: maxLength.id }),

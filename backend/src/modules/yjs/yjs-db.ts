@@ -7,7 +7,6 @@ import { tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** Compacted base state, one row per document, kept across collab sessions until the entity's deletion retires it. */
 export const yjsDocumentsTable = snakeCase.table(
@@ -15,9 +14,7 @@ export const yjsDocumentsTable = snakeCase.table(
   {
     entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
     entityId: uuid().notNull(),
-    tenantId: varchar({ length: tenantIdLength })
-      .notNull()
-      .references(() => tenantsTable.id),
+    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     state: bytea().notNull(),
     /** Identifies a specific document seed; clients with a different seed id rebuild from server state. */
@@ -41,9 +38,7 @@ export const yjsUpdatesTable = snakeCase.table(
     id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
     entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
     entityId: uuid().notNull(),
-    tenantId: varchar({ length: tenantIdLength })
-      .notNull()
-      .references(() => tenantsTable.id),
+    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     /** The update's sender, credited with the materialized write; null for an outside write. */
     userId: uuid().$type<UserId>(),

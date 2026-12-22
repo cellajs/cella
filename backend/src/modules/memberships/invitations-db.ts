@@ -4,12 +4,15 @@ import { index, snakeCase, unique, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, roles } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
+import {
+  channelRoleCheck,
+  membershipChannelColumns,
+  membershipChannelForeignKeys,
+  membershipChannelIdCheck,
+} from '#/db/utils/channel-relation-columns';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
 import type { UserId } from '#/db/utils/ids';
-import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /** `draft` waits unsent for its channel's publish; `declined` bars re-inviting the address until swept. */
@@ -22,9 +25,7 @@ export const invitationsTable = snakeCase.table(
   {
     ...auditColumns(),
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength })
-      .notNull()
-      .references(() => tenantsTable.id),
+    tenantId: varchar({ length: tenantIdLength }).notNull(),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
     email: varchar({ length: maxLength.field }).notNull(),
@@ -56,9 +57,9 @@ export const invitationsTable = snakeCase.table(
     index('invitations_email_idx').on(table.email),
     index('invitations_org_status_idx').on(table.organizationId, table.status),
     unique('invitations_tenant_email_ctx').on(table.tenantId, table.email, table.channelId),
-    organizationForeignKey(table),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('invitations', table),
+    channelRoleCheck('invitations', table),
   ],
 );
 

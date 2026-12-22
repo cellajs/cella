@@ -146,7 +146,7 @@ async function prepareDatabase(url: string, { runMigrations, grantAndVerify }: A
     await pool.query('GRANT USAGE ON SCHEMA public TO runtime_role, yjs_role; GRANT ALL ON SCHEMA public TO admin_role;');
     const db = drizzle({ client: pool });
     await runMigrations(db, migrationsFolder);
-    await grantAndVerify(db);
+    await grantAndVerify(db, migrationsFolder);
   } finally {
     await pool.end();
   }

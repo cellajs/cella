@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core';
 import { tenantKindValues } from 'shared';
-import { nanoidTenant } from 'shared/utils/nanoid';
+import { nanoidTenant, tenantIdPattern } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { tenantIdLength } from '#/db/utils/constraints';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -38,6 +38,8 @@ export const tenantsTable = snakeCase.table(
     index('tenants_created_at_index').on(table.createdAt.desc()),
     index('tenants_created_by_index').on(table.createdBy),
     check('tenants_demo_expires_check', sql`${table.kind} <> 'demo' OR ${table.expiresAt} IS NOT NULL`),
+    // Every other `tenant_id` keys to this one, through its organization: the tenant policy's one comparison rests on it.
+    check('tenants_id_check', sql`${table.id} ~ ${sql.raw(`'${tenantIdPattern.source}'`)}`),
   ],
 );
 

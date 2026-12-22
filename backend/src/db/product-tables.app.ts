@@ -14,7 +14,10 @@ export const productTables = { attachment: () => attachmentsTable, bundle: () =>
   () => ResolvableTable
 >;
 
-/** Extra `runtime_role` privileges on non-RLS app tables, merged over template defaults; release verify rejects undeclared privileges. */
+/**
+ * `runtime_role` privileges on app tables, merged over template defaults; release verify rejects undeclared privileges.
+ * An RLS app table gets full CRUD unless an entry here narrows it.
+ */
 export const appRuntimePrivileges: Record<string, RuntimePrivilege[]> = {};
 
 /** App tables with `tenant_id` outside RLS, mapped to their reason; any other table with `tenant_id` needs its tenant policy. */

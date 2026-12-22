@@ -1,9 +1,11 @@
 // review:unreviewed
 
-import { boolean, index, jsonb, snakeCase, unique, varchar } from 'drizzle-orm/pg-core';
+import { boolean, foreignKey, jsonb, snakeCase, unique, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
-import { channelColumns, channelSlugConstraints } from '#/db/utils/channel-columns';
+import { channelColumns } from '#/db/utils/channel-columns';
+import { channelConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
+import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** The channel entity every other channel nests under; its tenant holds no other organization. */
 export const organizationsTable = snakeCase.table(
@@ -28,11 +30,9 @@ export const organizationsTable = snakeCase.table(
   (table) => [
     // One organization per tenant, created with it; serves tenant_id lookups.
     unique('organizations_tenant_id_key').on(table.tenantId),
-    index('organizations_created_by_index').on(table.createdBy),
-    index('organizations_updated_by_index').on(table.updatedBy),
-    // Compound unique for composite FK targets (memberships, products reference this)
-    unique('organizations_tenant_id_unique').on(table.tenantId, table.id),
-    ...channelSlugConstraints('organizations', table),
+    // The one key to `tenants`, with no action: the tenant removal deletes the organization first, which takes every other tenant row.
+    foreignKey({ columns: [table.tenantId], foreignColumns: [tenantsTable.id] }),
+    ...channelConstraints('organizations', table, 'organization'),
   ],
 );
 

@@ -1,48 +1,43 @@
 // review:unreviewed
 
 import { getTableName, type SQL, sql } from 'drizzle-orm';
-import { appConfig, toColumnName, visitorViews } from 'shared';
+import { appConfig, entityIdColumnName, hierarchy, toColumnName, visitorViews } from 'shared';
 import type { DbOrTx } from '#/db/db';
-import {
-  adminOnlyTruncateTriggerName,
-  adminOnlyWriteTriggerName,
-  allAdminOnlyWriteTables,
-  allImmutabilityTables,
-  immutableKeysTriggerName,
-} from '#/db/immutability-triggers';
-import { membershipRuleTriggers } from '#/db/membership-rules';
 import { appUnloggedTables } from '#/db/product-tables.app';
 import { tenantPolicyName } from '#/db/rls-helpers';
+import { createdObjects } from '#/db/sql-objects';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { shareColumns } from '#/db/utils/share-columns';
 import { jobsSchema } from '#/lib/pg-boss';
+import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
-import { deletionQueueTriggers, replacedStorageTriggers } from '../migrations/10-deletion-queue.migration';
-import { assignNumberFunctionName } from '../migrations/20-product-numbering.migration';
+import { readSideEffects } from '../migrations/side-effects-file';
 import { classifyRlsTables, quotedTable, runtimeFunctions } from './runtime-privileges';
 
 type TableClasses = Awaited<ReturnType<typeof classifyRlsTables>>;
+type SideEffectObjects = ReturnType<typeof createdObjects>;
 
 const dmlPrivileges: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
-/** The `search_path` setting of every definer function and owner session, as the catalog stores it. */
-const pinnedSearchPath = 'search_path=public, pg_temp';
+/** The `search_path` of every definer function, as `proconfig` stores it: a definer body names its tables as `public.`. */
+const definerSearchPath = 'search_path=pg_catalog, pg_temp';
+
+/** The `search_path` of every owner session, as `pg_db_role_setting` stores it. */
+const ownerSearchPath = 'search_path=public, pg_temp';
+
+// TODO(orchestrator): confirm on a scratch database as `pg_get_expr(polqual, polrelid)` of a tenant policy.
+/** The expression of `tenantPolicy` over a varchar `tenant_id`, as `pg_get_expr` deparses it. */
+const tenantPolicyExpression = "((tenant_id)::text = ( SELECT NULLIF(current_setting('app.tenant_id'::text, true), ''::text) AS \"nullif\"))";
+
+/** Tables with a tenant_id and an organization_id and no key to that organization, each with its reason. */
+const tablesWithoutOrganizationKey: Record<string, string> = {
+  [getTableName(deletedStorageTable)]: "queues what a deleted organization stored, after the organization's row is gone",
+  activities: 'history CDC writes, which outlives the organization it names',
+};
 
 const runtimeDefinerFunctions = runtimeFunctions.filter(({ definer }) => definer).map(({ name }) => name);
-
-/**
- * Definer trigger functions: each writes or reads rows `runtime_role` may not.
- * A trigger fires its function without EXECUTE, and PostgreSQL calls a trigger function only as a trigger.
- */
-const definerTriggerFunctions = [
-  // Queues what a deleted entity row stored outside it: the hourly purge deletes the files a queued row names.
-  ...deletionQueueTriggers.map(({ functionName }) => functionName),
-  ...replacedStorageTriggers.map(({ functionName }) => functionName),
-  // Reads the highest number of a row's home channel, tombstones included.
-  assignNumberFunctionName,
-];
 
 /** The entity and resource tables, whose changes CDC streams. */
 const cdcCapturedTables = [...Object.values(entityTables), ...Object.values(resourceTables)].map((table) => getTableName(table));
@@ -58,7 +53,7 @@ const relationFixes: Record<string, (table: string) => string> = {
   'replica-identity': (table) => `ALTER TABLE public.${quotedTable(table)} REPLICA IDENTITY FULL`,
 };
 
-/** The statements that set right the findings a release repairs itself: owner, persistence and replica identity of a table. */
+/** The statements that set right the findings a release repairs itself: owner, persistence and replica identity of a relation. */
 export const relationFixSql = (findings: readonly string[]): string[] =>
   findings.flatMap((finding) => {
     const [kind, table] = finding.split(':');
@@ -67,6 +62,10 @@ export const relationFixSql = (findings: readonly string[]): string[] =>
 
 /** A JS array as one `text[]` parameter. */
 const textArray = (items: readonly string[]) => sql`${sql.param(items)}::text[]`;
+
+/** Whether the object `oid` of `catalog` belongs to an extension, whose install script made it. */
+const extensionMember = (catalog: 'pg_proc' | 'pg_class', oid: string) =>
+  sql`EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = ${catalog}::regclass AND d.objid = ${sql.raw(oid)} AND d.deptype = 'e')`;
 
 /** The `name` column of each row. */
 async function namesOf(db: DbOrTx, query: SQL): Promise<string[]> {
@@ -82,23 +81,39 @@ async function holds(db: DbOrTx, query: SQL): Promise<boolean> {
 const missingFrom = (expected: readonly string[], present: readonly string[]) => expected.filter((item) => !present.includes(item));
 
 /**
- * Reads the catalog against the end state the side-effect blocks, the job store install and the release's GRANT statements leave.
- * @returns One finding per broken rule, as `<rule>:<object>`; empty when every rule holds.
+ * The functions and triggers the side effects of `migrationsFolder` create.
+ * @throws When the folder holds no side effects.
  */
-export async function verifyDatabase(db: DbOrTx): Promise<string[]> {
+function sideEffectObjects(migrationsFolder: string): SideEffectObjects {
+  const sideEffects = readSideEffects(migrationsFolder);
+  if (!sideEffects) throw new Error(`${migrationsFolder} holds no side effects: the verify reads the functions and triggers they create`);
+  return createdObjects(sideEffects.sql.join('\n'));
+}
+
+/**
+ * Reads the catalog against the end state the side-effect blocks, the job store install and the release's GRANT statements leave.
+ * @param migrationsFolder - Holds the side effects, from which the expected functions and triggers come.
+ * @returns One finding per broken rule, as `<rule>:<object>`; empty when every rule holds.
+ * @throws When the folder holds no side effects.
+ */
+export async function verifyDatabase(db: DbOrTx, migrationsFolder: string): Promise<string[]> {
+  const expectedObjects = sideEffectObjects(migrationsFolder);
   const tables = await classifyRlsTables(db);
-  const groups = await Promise.all([
+  // One at a time: inside the migrations' transaction every query shares one connection.
+  const groups = [
     // `runtime_role` and the relay's login hold no attribute, membership or object that a release cannot take back,
     // and no privilege beyond them: a widening by an app or the provider fails the release by name.
-    loginFindings(db, 'runtime_role', runtimeDefinerFunctions),
-    loginFindings(db, 'yjs_role', []),
-    privilegeFindings(db, tables),
-    relationFindings(db, tables),
-    tenantFindings(db, tables),
-    shareFindings(db),
-    objectFindings(db),
-    publicationFindings(db),
-  ]);
+    await loginFindings(db, 'runtime_role', runtimeDefinerFunctions),
+    await loginFindings(db, 'yjs_role', []),
+    await definerFindings(db),
+    await privilegeFindings(db, tables),
+    await relationFindings(db, tables),
+    await tenantFindings(db, tables),
+    await ancestorKeyFindings(db),
+    await shareFindings(db),
+    await objectFindings(db, expectedObjects),
+    await publicationFindings(db),
+  ];
   return groups.flat();
 }
 
@@ -153,20 +168,22 @@ async function loginFindings(db: DbOrTx, login: string, definers: readonly strin
     ...(createsSchemas ? [`database-create:${login}`] : []),
     ...tablePrivileges.map((privilege) => `table-privilege:${login}:${privilege}`),
     ...callableDefiners.map((fn) => `definer-execute:${login}:${fn}`),
-    ...(await definerFindings(db, definers)),
   ];
 }
 
-/** Each of `functions` in public runs as `admin_role` with `search_path` pinned, and PUBLIC may not execute it. */
-async function definerFindings(db: DbOrTx, functions: readonly string[]): Promise<string[]> {
-  const pinned = await namesOf(
+/**
+ * Every definer function in public, trigger functions included, runs as `admin_role` with `definerSearchPath`, and
+ * PUBLIC may not execute it: an object planted in a schema on a wider path would run as the owner.
+ */
+async function definerFindings(db: DbOrTx): Promise<string[]> {
+  const unpinned = await namesOf(
     db,
     sql`SELECT p.proname::text AS name FROM pg_proc p
-    WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY (${textArray(functions)}) AND p.prosecdef
-      AND p.proowner = 'admin_role'::regrole AND ${pinnedSearchPath} = ANY (p.proconfig)
-      AND NOT has_function_privilege('public', p.oid, 'EXECUTE')`,
+    WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef AND NOT ${extensionMember('pg_proc', 'p.oid')}
+      AND (p.proowner = 'admin_role'::regrole AND ${definerSearchPath} = ANY (p.proconfig)
+        AND NOT has_function_privilege('public', p.oid, 'EXECUTE')) IS NOT TRUE`,
   );
-  return missingFrom(functions, pinned).map((fn) => `definer:${fn}`);
+  return unpinned.map((fn) => `definer:${fn}`);
 }
 
 /** Privileges beyond the privilege maps: definer-fed writes, relay row locks, function calls and owner name resolution. */
@@ -208,17 +225,16 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
     db,
     sql`SELECT n.nspname::text AS name FROM pg_namespace n JOIN pg_roles r ON r.rolname = n.nspname WHERE r.rolcanlogin`,
   );
-  const ownerSearchPath = await holds(
+  const ownerPathPinned = await holds(
     db,
     sql`SELECT EXISTS (
       SELECT 1 FROM pg_db_role_setting
-      WHERE setrole = 'admin_role'::regrole AND ${pinnedSearchPath} = ANY (setconfig)
+      WHERE setrole = 'admin_role'::regrole AND ${ownerSearchPath} = ANY (setconfig)
         AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())
     ) AS held`,
   );
 
   return [
-    ...(await definerFindings(db, definerTriggerFunctions)),
     ...definerFedWrites.map((write) => `definer-fed-write:${write}`),
     ...columnPrivileges
       .filter((column) => column.held !== lockedColumn(column))
@@ -228,7 +244,7 @@ async function privilegeFindings(db: DbOrTx, { definerFedTables, relayLockedTabl
       .map(({ signature, runtime }) => `${runtime ? 'function-execute-excess' : 'function-execute'}:${signature}`),
     ...functions.filter(({ relay }) => relay).map(({ signature }) => `relay-function-execute-excess:${signature}`),
     ...loginSchemas.map((schema) => `schema-named-after-login:${schema}`),
-    ...(ownerSearchPath ? [] : ['role-setting:admin_role:search_path']),
+    ...(ownerPathPinned ? [] : ['role-setting:admin_role:search_path']),
   ];
 }
 
@@ -245,7 +261,7 @@ interface Relation {
 }
 
 /** Ownership, RLS, the DML privileges, persistence, partitioning and replica identity of the relations in public. */
-async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, relayPrivileges, definerFedTables }: TableClasses): Promise<string[]> {
+async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, relayPrivileges }: TableClasses): Promise<string[]> {
   const relations = await db.execute<Relation>(
     sql`SELECT c.relname::text, c.relkind, pg_get_userbyid(c.relowner)::text AS owner, c.relrowsecurity AND NOT c.relforcerowsecurity AS rls,
       c.relpersistence, c.relreplident,
@@ -270,12 +286,10 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, rela
       .map((table) => `${finding}-table:${table}`),
   ];
 
-  // The owner (admin_role) bypasses the policies of a table whose RLS is enabled, not forced: the only bypass a managed
-  // provider can give CDC and the maintenance connection.
-  const ownedTables = [...rlsTables, ...allAdminOnlyWriteTables.map(({ tableName }) => tableName), ...definerFedTables];
-
   return [
-    ...ownedTables.filter((table) => byName.get(table)?.owner !== 'admin_role').map((table) => `owner:${table}`),
+    // The owner (admin_role) bypasses the policies of a table whose RLS is enabled, not forced: the only bypass a managed
+    // provider can give CDC and the maintenance connection. Any other owner could disable a table's triggers.
+    ...relations.filter(({ owner }) => owner !== 'admin_role').map(({ relname }) => `owner:${relname}`),
     ...rlsTables.filter((table) => !byName.get(table)?.rls).map((table) => `rls-enabled-not-forced:${table}`),
     ...privilegeMapFindings('runtime', runtimePrivileges, 'grant'),
     ...privilegeMapFindings('relay', relayPrivileges, 'relay-grant'),
@@ -299,14 +313,24 @@ function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[])
 
 /** The tenant policy, the tables that carry a tenant_id and the keys that hold one organization and its slugs to a tenant. */
 async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: TableClasses): Promise<string[]> {
-  // Each RLS table holds exactly one policy, for every command, permissive, on PUBLIC, with the tenant match as its
-  // expression. Without a check of its own, a written row is checked against that expression.
+  // Each RLS table holds exactly one policy, for every command, permissive, on PUBLIC, with the tenant match as its whole
+  // expression: an OR appended to it fails. Without a check of its own, a written row is checked against that expression.
   const policies = await db.execute<{ relname: string; polname: string; tenant: boolean }>(
     sql`SELECT c.relname::text, p.polname::text,
       p.polcmd = '*' AND p.polpermissive AND p.polroles = '{0}'::oid[] AND p.polwithcheck IS NULL
-        AND pg_get_expr(p.polqual, p.polrelid) LIKE ${"%tenant_id)::text = ( SELECT current_setting('app.tenant_id'%"} AS tenant
+        AND pg_get_expr(p.polqual, p.polrelid) = ${tenantPolicyExpression} AS tenant
     FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid WHERE c.relnamespace = 'public'::regnamespace`,
     'objects',
+  );
+
+  // The policy matches no row while `app.tenant_id` is unset (null or ''): a CHECK on the tenant id keeps '' out of every tenant_id.
+  const tenantTable = getTableName(resourceTables.tenant);
+  const tenantIdChecked = await holds(
+    db,
+    sql`SELECT EXISTS (
+      SELECT 1 FROM pg_constraint con JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attname = 'id'
+      WHERE con.conrelid = ${`public.${tenantTable}`}::regclass AND con.contype = 'c' AND con.conkey = ARRAY[a.attnum]
+    ) AS held`,
   );
 
   // A partition goes with its parent.
@@ -343,6 +367,7 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
       .filter((table) => !policies.some((policy) => policy.relname === table && policy.polname === tenantPolicyName(table) && policy.tenant))
       .map((table) => `policy:${tenantPolicyName(table)}`),
     ...rlsTables.filter((table) => policies.filter(({ relname }) => relname === table).length !== 1).map((table) => `policy-count:${table}`),
+    ...(tenantIdChecked ? [] : [`tenant-id-check:${tenantTable}`]),
     // A table without a tenant_id that has an organization_id or a foreign key to a table with a tenant_id is exempt by name.
     ...tables
       .filter(({ relname, tenant, linked }) => !tenant && linked && !tablesWithoutTenant.includes(relname))
@@ -351,6 +376,51 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
     ...missingFrom(channelTables, tenantSlugKeys).map((table) => `unique-tenant-slug:${table}`),
     ...[...new Set(slugKeys.map(({ relname }) => relname))].map((table) => `unique-slug:${table}`),
   ];
+}
+
+/**
+ * Every table with a tenant_id and an organization_id keys the pair to its organization, and every ancestor id column of an
+ * entity table keys `(tenant_id, <column>)` to `(tenant_id, id)` of that ancestor's table: a row names no channel of another tenant.
+ */
+async function ancestorKeyFindings(db: DbOrTx): Promise<string[]> {
+  const organizationTable = getTableName(entityTables.organization);
+  const organizationColumn = entityIdColumnName('organization');
+  const tenantOrganizationTables = await namesOf(
+    db,
+    sql`SELECT c.relname::text AS name FROM pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = ${organizationColumn} AND NOT a.attisdropped)`,
+  );
+  const references = [
+    ...tenantOrganizationTables
+      .filter((table) => !Object.hasOwn(tablesWithoutOrganizationKey, table))
+      .map((table) => ({ table, column: organizationColumn, target: organizationTable })),
+    ...Object.entries(entityTables).flatMap(([entityType, table]) =>
+      hierarchy.getOrderedAncestors(entityType).map((ancestor) => ({
+        table: getTableName(table),
+        column: entityIdColumnName(ancestor),
+        target: getTableName(entityTables[ancestor]),
+      })),
+    ),
+  ];
+
+  // Each foreign key in public as its column pairs, `<column>=<referenced column>`.
+  const keys = await db.execute<{ relname: string; target: string; pairs: string[] }>(
+    sql`SELECT c.relname::text, f.relname::text AS target,
+      ARRAY(SELECT l.attname::text || '=' || r.attname::text FROM unnest(con.conkey, con.confkey) AS k(own, referenced)
+        JOIN pg_attribute l ON l.attrelid = con.conrelid AND l.attnum = k.own
+        JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attnum = k.referenced) AS pairs
+    FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class f ON f.oid = con.confrelid
+    WHERE con.contype = 'f' AND c.relnamespace = 'public'::regnamespace AND f.relnamespace = 'public'::regnamespace`,
+    'objects',
+  );
+  const keyed = ({ table, column, target }: (typeof references)[number]) => {
+    const pairs = [`${column}=id`, 'tenant_id=tenant_id'].sort().join();
+    return keys.some((key) => key.relname === table && key.target === target && [...key.pairs].sort().join() === pairs);
+  };
+
+  return [...new Set(references.filter((reference) => !keyed(reference)).map(({ table, column }) => `ancestor-key:${table}.${column}`))];
 }
 
 /**
@@ -381,40 +451,44 @@ async function shareFindings(db: DbOrTx): Promise<string[]> {
   ];
 }
 
-/** The functions and triggers the side-effect blocks create. */
-async function objectFindings(db: DbOrTx): Promise<string[]> {
-  const functionNames = [
-    ...new Set([...allImmutabilityTables, ...allAdminOnlyWriteTables].map((t) => t.functionName)),
-    ...membershipRuleTriggers.map((t) => t.functionName),
-    ...deletionQueueTriggers.map((t) => t.functionName),
-    ...replacedStorageTriggers.map((t) => t.functionName),
-    'apply_flush_deltas',
-  ];
-  const expectedTriggers = [
-    ...allImmutabilityTables.map(({ tableName }) => ({ tableName, triggerName: immutableKeysTriggerName(tableName) })),
-    ...allAdminOnlyWriteTables.flatMap(({ tableName }) => [
-      { tableName, triggerName: adminOnlyWriteTriggerName(tableName) },
-      { tableName, triggerName: adminOnlyTruncateTriggerName(tableName) },
-    ]),
-    ...membershipRuleTriggers,
-    ...deletionQueueTriggers,
-    ...replacedStorageTriggers,
-  ];
-
-  const functions = await namesOf(db, sql`SELECT DISTINCT proname::text AS name FROM pg_proc WHERE proname = ANY (${textArray(functionNames)})`);
-  const triggers = new Set(
-    await namesOf(
-      db,
-      sql`SELECT c.relname::text || '.' || t.tgname::text AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-      WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal`,
-    ),
+/**
+ * The functions and triggers in public against those the side effects create: one missing, disabled, running another
+ * function or made by no side effect is a finding. An extension's own objects are left to its install script.
+ */
+async function objectFindings(db: DbOrTx, expected: SideEffectObjects): Promise<string[]> {
+  const functions = await db.execute<{ name: string; signature: string }>(
+    sql`SELECT p.proname::text AS name, p.oid::regprocedure::text AS signature FROM pg_proc p
+    WHERE p.pronamespace = 'public'::regnamespace AND NOT ${extensionMember('pg_proc', 'p.oid')}`,
+    'objects',
+  );
+  // A trigger fires in an ordinary session only when enabled (`O`) or always (`A`): `R` fires on a replica alone.
+  const triggers = await db.execute<{ tableName: string; triggerName: string; functionName: string | null; fires: boolean }>(
+    sql`SELECT c.relname::text AS "tableName", t.tgname::text AS "triggerName", t.tgenabled IN ('O', 'A') AS fires,
+      CASE WHEN p.pronamespace = 'public'::regnamespace THEN p.proname::text END AS "functionName"
+    FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal
+      AND NOT ${extensionMember('pg_class', 'c.oid')} AND NOT ${extensionMember('pg_proc', 'p.oid')}`,
+    'objects',
   );
 
+  const expectedFunctions = new Set(expected.functions);
+  const presentFunctions = new Set(functions.map(({ name }) => name));
+  const triggerKey = ({ tableName, triggerName }: { tableName: string; triggerName: string }) => `${tableName}.${triggerName}`;
+  const triggerByKey = new Map(triggers.map((trigger) => [triggerKey(trigger), trigger]));
+  const expectedTriggers = new Set(expected.triggers.map(triggerKey));
+
   return [
-    ...missingFrom(functionNames, functions).map((fn) => `function:${fn}`),
-    ...expectedTriggers
-      .filter(({ tableName, triggerName }) => !triggers.has(`${tableName}.${triggerName}`))
-      .map(({ triggerName }) => `trigger:${triggerName}`),
+    ...[...expectedFunctions].filter((name) => !presentFunctions.has(name)).map((name) => `function:${name}`),
+    ...functions.filter(({ name }) => !expectedFunctions.has(name)).map(({ signature }) => `function-unexpected:${signature}`),
+    ...expected.triggers.flatMap((trigger) => {
+      const found = triggerByKey.get(triggerKey(trigger));
+      if (!found) return [`trigger:${trigger.triggerName}`];
+      return [
+        ...(found.fires ? [] : [`trigger-disabled:${triggerKey(trigger)}`]),
+        ...(found.functionName === trigger.functionName ? [] : [`trigger-function:${triggerKey(trigger)}`]),
+      ];
+    }),
+    ...triggers.filter((trigger) => !expectedTriggers.has(triggerKey(trigger))).map((trigger) => `trigger-unexpected:${triggerKey(trigger)}`),
   ];
 }
 

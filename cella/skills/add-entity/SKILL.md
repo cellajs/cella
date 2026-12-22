@@ -75,9 +75,9 @@ and the renderers.
 
 - `<name>-db.ts` from `attachment-db.ts`: `...productColumns('<name>')`, the product's own columns,
   `...channelRelationColumns('<name>')`. Its index list starts with `...productIndexes('<name>s', table)`
-  and `...channelRelationConstraints('<name>s', table, '<name>')` (an index and a composite tenant key per
-  ancestor column), adds an index for the list's default order, and ends with `organizationForeignKey(table)` and
-  `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
+  and `...channelRelationConstraints('<name>s', table, '<name>')` (a composite tenant key per ancestor
+  column, the organization's included, and an index per ancestor below it), adds an index for the list's default
+  order, and ends with `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
   the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
@@ -254,12 +254,11 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 
 - `<name>-db.ts`: `...channelColumns('<name>')`, then `organizationId: uuid().notNull()` and a
   non-null `uuid()` id column for each channel between it and the organization, with no `.references()`.
-  The generated `path` column reads these. Indexes on `createdBy` and `updatedBy` as
-  `organization-db.ts` has them, plus `organizationId`; `...channelRelationConstraints('<name>s', table, '<name>')`
-  (an index and a composite tenant key per ancestor column, cascading with it);
-  `unique('<name>s_tenant_id_unique').on(table.tenantId, table.id)` (the target of the composite tenant keys
-  of the tables below it and the membership tables), `...channelSlugConstraints('<name>s', table)` (the slug's
-  unique key inside the tenant, which migrating rejects a channel table without) and `organizationForeignKey(table)`.
+  The generated `path` column reads these. Its constraints are `...channelConstraints('<name>s', table, '<name>')`,
+  as `organization-db.ts` has them: `UNIQUE (tenant_id, id)` (the target of the composite tenant keys of the
+  tables below it and the membership tables), the slug's unique key inside the tenant (which migrating rejects a
+  channel table without), the writer indexes, and per ancestor column an index and a composite tenant key,
+  cascading with it.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: plain body schemas, as `organization-schema.ts` has them: the create items
   (`z.object({ … }).array().min(1).max(…)` with `noDuplicateSlugsRefine`) and the update body
@@ -405,9 +404,12 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveFieldOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id` and the tenant policy
-  (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under that policy. Only a table that holds no
-  tenant's rows goes in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts`, with the privileges the code of `runtime_role` uses. A table with an `organization_id` or
+- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id`, an `organization_id`
+  with `organizationForeignKey(table)` (its rows go with their organization, and the tenant policy's one comparison
+  rests on that key) and the tenant policy (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under
+  that policy with every privilege. An entry in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts` narrows
+  them, as an append-only or read-only table needs. A table that holds no tenant's rows goes in that map too, with the
+  privileges the code of `runtime_role` uses. A table with an `organization_id` or
   a key to a tenant table always takes a `tenant_id`: the release verify rejects one without it. Either kind may also take
   `appSweepRules` for rows the retention sweep deletes once they age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
   crash may empty.

@@ -4,7 +4,6 @@ import { bigint, integer, jsonb, snakeCase, varchar } from 'drizzle-orm/pg-core'
 import { tenantPolicy } from '#/db/rls-helpers';
 import { channelRelationColumns, channelRelationConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
-import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
 import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-schema';
@@ -56,12 +55,7 @@ export const bundlesTable = snakeCase.table(
     expiresAt: isoTimestamp(),
     ...channelRelationColumns('bundle'),
   },
-  (table) => [
-    ...productIndexes('bundles', table),
-    ...channelRelationConstraints('bundles', table, 'bundle'),
-    organizationForeignKey(table),
-    tenantPolicy('bundles', table),
-  ],
+  (table) => [...productIndexes('bundles', table), ...channelRelationConstraints('bundles', table, 'bundle'), tenantPolicy('bundles', table)],
 );
 
 export type BundleModel = typeof bundlesTable.$inferSelect;

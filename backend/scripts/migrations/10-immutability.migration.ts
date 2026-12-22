@@ -1,45 +1,36 @@
 // review:unreviewed
 
-import {
-  adminOnlyTruncateTriggerName,
-  adminOnlyWriteTriggerName,
-  allAdminOnlyWriteTables,
-  allImmutabilityFunctionsSQL,
-  allImmutabilityTables,
-  immutableKeysTriggerName,
-} from '#/db/immutability-triggers';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { getColumns, getTableName, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { adminOnlyWriteTables, immutabilitySql } from '#/db/immutability-triggers';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
+/** Every table with a `tenant_id` column in the `*-db.ts` files that `drizzle.config.ts` reads. An app table needs no entry. */
+async function findTenantTables(): Promise<string[]> {
+  const srcDir = join(import.meta.dirname, '..', '..', 'src');
+  const files = ['modules', 'middlewares'].flatMap((dir) =>
+    readdirSync(join(srcDir, dir), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('-db.ts'))
+      .map((file) => join(srcDir, dir, file)),
+  );
+  const modules: Record<string, unknown>[] = await Promise.all(files.map((file) => import(file)));
+  const tables = modules.flatMap((mod) => Object.values(mod).filter((value) => is(value, PgTable)));
+  const names = tables.filter((table) => Object.values(getColumns(table)).some(({ name }) => name === 'tenant_id')).map(getTableName);
+  return [...new Set(names)].sort();
+}
+
 async function run(): Promise<SideEffectBlock> {
-  const functionsSql = allImmutabilityFunctionsSQL.join('\n--> statement-breakpoint\n');
-
-  const immutableKeysTriggers = allImmutabilityTables.map(({ tableName, functionName }) => {
-    const triggerName = immutableKeysTriggerName(tableName);
-    return `CREATE OR REPLACE TRIGGER ${triggerName} BEFORE UPDATE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${functionName}();`;
-  });
-
-  // A TRUNCATE fires no row trigger, so a statement trigger runs the same check.
-  const adminOnlyWriteTriggers = allAdminOnlyWriteTables.map(({ tableName, functionName }) => {
-    const triggerName = adminOnlyWriteTriggerName(tableName);
-    const truncateTriggerName = adminOnlyTruncateTriggerName(tableName);
-    return `CREATE OR REPLACE TRIGGER ${triggerName} BEFORE INSERT OR UPDATE OR DELETE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${functionName}();
-CREATE OR REPLACE TRIGGER ${truncateTriggerName} BEFORE TRUNCATE ON ${tableName} FOR EACH STATEMENT EXECUTE FUNCTION ${functionName}();`;
-  });
-
-  const migrationSql = `-- Identity columns stay fixed after a row's insert, and only the owner writes the admin-only tables.
-${functionsSql}
---> statement-breakpoint
-${[...immutableKeysTriggers, ...adminOnlyWriteTriggers].join('\n')}
-`;
+  const { sql, tenantOnlyTables } = immutabilitySql(await findTenantTables());
 
   return {
     tag: 'immutability_setup',
     title: 'Immutability triggers, identity columns, write guards',
-    sql: migrationSql,
-    notes: [
-      `Protected tables: ${allImmutabilityTables.map((t) => t.tableName).join(', ')}`,
-      `Admin-only writes: ${allAdminOnlyWriteTables.map((t) => t.tableName).join(', ')}`,
-    ],
+    sql: `-- Identity columns stay fixed after a row's insert, and only the owner writes the admin-only tables.
+${sql}
+`,
+    notes: [`Tenant id fixed, no other rule: ${tenantOnlyTables.join(', ') || 'none'}`, `Admin-only writes: ${adminOnlyWriteTables.join(', ')}`],
   };
 }
 
