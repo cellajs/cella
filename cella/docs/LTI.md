@@ -28,6 +28,7 @@ Both roles connect via LTI Dynamic Registration using a single pasted URL, scope
 Organization admins generate a short-lived, single-use registration link for the platform admin to paste. The app fetches the platform's configuration, registers itself (requesting user name, plus email only when `ltiAsksEmail` is set), and stores a per-connection signing key pair rotated on schedule by the jobs service without re-registration.
 
 - **Deployments & contexts:** A connection accepts any deployment signed by its platform so one context stays one channel. A context belongs to the connection that launched it first; re-registering the same platform only takes over contexts after the old connection is deleted.
+- **Launch link label:** [lti-link-label.app.ts](../../backend/src/modules/auth/flows/lti/lti-link-label.app.ts) returns the label registered with the launch link, which platforms show on its tab or navigation link (default: the app's name).
 - **Canvas requirement:** Register from Canvas's user-facing domain (not its issuer/sign-in host) and add that same host to `ltiFrameAncestors`.
 - **Retries:** Registration links rejected locally (quota, invalid URL) can be retried; once the external platform has been called, a fresh link is required.
 

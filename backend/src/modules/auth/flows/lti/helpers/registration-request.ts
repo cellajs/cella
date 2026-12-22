@@ -2,6 +2,7 @@
 
 import { appConfig } from 'shared';
 import { canvasMembers, ltiNrps, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
+import { ltiLinkLabel } from '#/modules/auth/flows/lti/lti-link-label.app';
 
 const ltiLoginUrl = () => `${appConfig.apiAuthUrl}/lti/login`;
 
@@ -36,7 +37,7 @@ export const ltiRegistrationRequest = (connectionId: string, productFamilyCode: 
       messages: [
         {
           type: 'LtiResourceLinkRequest',
-          label: appConfig.name,
+          label: ltiLinkLabel(),
           ...(isCanvas && {
             placements: ['course_navigation'],
             [canvasMembers.courseTabDefaultEnabled]: false,
