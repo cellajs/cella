@@ -70,8 +70,8 @@ importers:
         specifier: ^2.6.10
         version: 2.6.10
       '@cellajs/cli':
-        specifier: ^0.21.0
-        version: 0.21.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.22.0
+        version: 0.22.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(@vitest/ui@5.1.2)(vitest@5.1.2)
@@ -420,8 +420,8 @@ importers:
         specifier: ^3.1193.0
         version: 3.1193.0
       '@cellajs/cli':
-        specifier: ^0.21.0
-        version: 0.21.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumi/pulumi@3.281.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.22.0
+        version: 0.22.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumi/pulumi@3.281.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@pulumi/pulumi':
         specifier: ^3.281.0
         version: 3.281.0(@typescript/typescript6@6.0.2)
@@ -656,8 +656,8 @@ importers:
         version: 5.1.0(@types/react@19.3.4)(immer@11.2.15)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
       '@cellajs/cli':
-        specifier: ^0.21.0
-        version: 0.21.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.22.0
+        version: 0.22.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@mdx-js/mdx':
         specifier: ^3.1.1
         version: 3.1.1
@@ -1284,8 +1284,8 @@ packages:
       react-dom: ^18.0 || ^19.0 || >= 19.0.0-rc
       tailwindcss: ^4.1.12
 
-  '@cellajs/cli@0.21.0':
-    resolution: {integrity: sha512-opwdZZbULh6yDX1zroP0+vdPSRPxPJAQFlR3yHHXVnEAMJiv61NifteC4ghX5DTJb7t4LDofLv5SLX+T0unuXg==}
+  '@cellajs/cli@0.22.0':
+    resolution: {integrity: sha512-lsWgAbbKxBmVt8G4B3BM9fl4pcFUa9PT+0GRoUjEcumaDe3qdRY0UT7iZLxdL1fXNtqIR1YjHouIO5SICiaReA==}
     engines: {node: '>=26'}
     os: [darwin, linux]
     hasBin: true
@@ -1641,50 +1641,6 @@ packages:
       yup:
         optional: true
       zod:
-        optional: true
-
-  '@inquirer/ansi@3.0.0':
-    resolution: {integrity: sha512-8pNussqb3nGqsQsCVy88QFufzJ6rd+S0oVbyGgAEnADlUgUGK2pmZa+jTKGLKLeaklgybN9e28ADhccrT/TAgQ==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  '@inquirer/checkbox@7.0.0':
-    resolution: {integrity: sha512-IKRiU+rUwFMoKG2joZrWVsQRSqKJ5JfRWfPpRl7GMgvvcqZCn1KHswE0rGDTMYzSSp8jOsCAo4lYZTL/8MtzTg==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
-  '@inquirer/core@14.0.0':
-    resolution: {integrity: sha512-bEX+PO/A65rycDAUr63SNejxncGGhEpF8DaVlkGe8xovBlQp+mPYM+P+e+0Y3ikShZ38oP2IadZubmrpkjrOeA==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
-  '@inquirer/figures@3.0.0':
-    resolution: {integrity: sha512-ky0IXEptzTbT/z8OhIbk2L/jl3VMHMsdROXZPgMgsrdZQrMaTumKVA9hydmSt9nJnhBTdDKY3yF5u1/0sBJQ4A==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  '@inquirer/select@7.0.0':
-    resolution: {integrity: sha512-5OQuDgTvh1lCZUPOxr1btalGkEoNqwYYgYXq1Z/OHzY6521K7XdgaxDghWD8Zg1cHeOZoaBSlfW701xA1rB4Cg==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
-        optional: true
-
-  '@inquirer/type@5.1.0':
-    resolution: {integrity: sha512-6GiRugio+hNwfI5Y+qWSh0zYASS1lIHk375187xFJOQO6YDWOXaJH6ZlG+tVCGeRXL0OdGVpGy1UaG+jqKhVzQ==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-    peerDependencies:
-      '@types/node': '>=18'
-    peerDependenciesMeta:
-      '@types/node':
         optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
@@ -3098,9 +3054,6 @@ packages:
   '@transloadit/types@4.5.0':
     resolution: {integrity: sha512-88ORTnR2q/oysKkbvCLVy4QBEGgHRPulY09sv96eXSEK4M3tbEFbAe80P9U1dVHVB0gcUOBPi8aDOC3kGjRqPg==}
 
-  '@ts-morph/common@0.29.0':
-    resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
-
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -3720,10 +3673,6 @@ packages:
     resolution: {integrity: sha512-bXfOC4QcT1tKXGorxL3wbJm6XJPDqEnij2gQ2m7ESQuE+/z9YFIWnl/5RpTiKWbMq3EVKR4fRLJGn6DVfu0mpw==}
     engines: {node: '>=18.20'}
 
-  cli-width@4.1.0:
-    resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
-    engines: {node: '>= 12'}
-
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
@@ -3733,9 +3682,6 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  code-block-writer@13.0.3:
-    resolution: {integrity: sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==}
-
   collapse-white-space@2.1.0:
     resolution: {integrity: sha512-loKTxY1zCOuG4j9f6EPnuyyYkf58RnhhWTvRoZEokgB+WbdXehfjFviyOVYkqzEWz1Q5kRiZdBYS5SwxbQYwzw==}
 
@@ -3744,10 +3690,6 @@ packages:
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
-
-  commander@15.1.0:
-    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
-    engines: {node: '>=22.12.0'}
 
   common-tags@1.8.2:
     resolution: {integrity: sha512-gk/Z852D2Wtb//0I+kRFNKKE9dIIVirjoqPoA1wJU+XePVXZfGeBpk45+A1rKO4Q43prqWBNY/MiIeRLbPWUaA==}
@@ -4276,15 +4218,6 @@ packages:
 
   fast-safe-stringify@2.1.1:
     resolution: {integrity: sha512-W+KJc2dmILlPplD/H4K9l9LcAHAfPtP6BY84uVLXQ6Evcz9Lcg33Y2z1IVblT6xdY54PXYVHEv+0Wpq8Io6zkA==}
-
-  fast-string-truncated-width@3.0.3:
-    resolution: {integrity: sha512-0jjjIEL6+0jag3l2XWWizO64/aZVtpiGE3t0Zgqxv0DPuxiMjvB3M24fCyhZUO4KomJQPj3LTSUnDP3GpdwC0g==}
-
-  fast-string-width@3.0.2:
-    resolution: {integrity: sha512-gX8LrtNEI5hq8DVUfRQMbr5lpaS4nMIWV+7XEbXk2b8kiQIizgnlr12B4dA3ZEx3308ze0O4Q1R+cHts8kyUJg==}
-
-  fast-wrap-ansi@0.2.2:
-    resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
 
   fault@2.0.1:
     resolution: {integrity: sha512-WtySTkS4OKev5JtpHXnib4Gxiurzh5NCGvWrFaZ34m6JehfTUhKZvn9njTfw48t6JumVQOmrKqpmGcdwxnhqBQ==}
@@ -5129,10 +5062,6 @@ packages:
   murmurhash-js@1.0.0:
     resolution: {integrity: sha512-TvmkNhkv8yct0SVBSy+o8wYzXjE4Zz3PCesbfs8HiCXXdcTuocApFv11UWlNFWKYsP2okqrhb7JNlSm9InBhIw==}
 
-  mute-stream@4.0.0:
-    resolution: {integrity: sha512-gSrprq0fJ3EiOErzjdIZrjysVVmJ4uu1QWfCDss5LypA5OXvrMje5Ym5z6V6RLyJ2eF87lasX7t6a0AnFvZblg==}
-    engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
@@ -5271,9 +5200,6 @@ packages:
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
-
-  path-browserify@1.0.1:
-    resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
 
   path-key@3.1.1:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
@@ -6085,9 +6011,6 @@ packages:
 
   trough@2.2.0:
     resolution: {integrity: sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw==}
-
-  ts-morph@28.0.0:
-    resolution: {integrity: sha512-Wp3tnZ2bzwxyTZMtgWVzXDfm7lB1Drz+y9DmmYH/L702PQhPyVrp3pkou3yIz4qjS14GY9kcpmLiOOMvl8oG1g==}
 
   tslib@1.14.1:
     resolution: {integrity: sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==}
@@ -6967,17 +6890,13 @@ snapshots:
       - y-protocols
       - yjs
 
-  '@cellajs/cli@0.21.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumi/pulumi@3.281.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@cellajs/cli@0.22.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumi/pulumi@3.281.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
-      '@inquirer/checkbox': 7.0.0(@types/node@26.6.12)
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
-      '@inquirer/select': 7.0.0(@types/node@26.6.12)
       '@pierre/diffs': 1.7.3(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/mdast': 4.0.4
+      '@typescript/typescript6': 6.0.2
       axe-core: 4.14.1
-      commander: 15.1.0
       semver: 7.8.6
-      ts-morph: 28.0.0
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
@@ -6988,21 +6907,16 @@ snapshots:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@shikijs/themes'
-      - '@types/node'
       - react
       - react-dom
 
-  '@cellajs/cli@0.21.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@cellajs/cli@0.22.0(@aws-sdk/client-s3@3.1193.0)(@aws-sdk/s3-request-presigner@3.1193.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
-      '@inquirer/checkbox': 7.0.0(@types/node@26.6.12)
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
-      '@inquirer/select': 7.0.0(@types/node@26.6.12)
       '@pierre/diffs': 1.7.3(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/mdast': 4.0.4
+      '@typescript/typescript6': 6.0.2
       axe-core: 4.14.1
-      commander: 15.1.0
       semver: 7.8.6
-      ts-morph: 28.0.0
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
@@ -7012,7 +6926,6 @@ snapshots:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@shikijs/themes'
-      - '@types/node'
       - react
       - react-dom
 
@@ -7235,45 +7148,6 @@ snapshots:
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
-
-  '@inquirer/ansi@3.0.0': {}
-
-  '@inquirer/checkbox@7.0.0(@types/node@26.6.12)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.1.0(@types/node@26.6.12)
-    optionalDependencies:
-      '@types/node': 26.6.12
-
-  '@inquirer/core@14.0.0(@types/node@26.6.12)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.1.0(@types/node@26.6.12)
-      cli-width: 4.1.0
-      fast-string-width: 3.0.2
-      fast-wrap-ansi: 0.2.2
-      mute-stream: 4.0.0
-      signal-exit: 4.1.0
-    optionalDependencies:
-      '@types/node': 26.6.12
-
-  '@inquirer/figures@3.0.0': {}
-
-  '@inquirer/select@7.0.0(@types/node@26.6.12)':
-    dependencies:
-      '@inquirer/ansi': 3.0.0
-      '@inquirer/core': 14.0.0(@types/node@26.6.12)
-      '@inquirer/figures': 3.0.0
-      '@inquirer/type': 5.1.0(@types/node@26.6.12)
-    optionalDependencies:
-      '@types/node': 26.6.12
-
-  '@inquirer/type@5.1.0(@types/node@26.6.12)':
-    optionalDependencies:
-      '@types/node': 26.6.12
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -8666,12 +8540,6 @@ snapshots:
 
   '@transloadit/types@4.5.0': {}
 
-  '@ts-morph/common@0.29.0':
-    dependencies:
-      minimatch: 11.0.12
-      path-browserify: 1.0.1
-      tinyglobby: 0.2.17
-
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -9355,21 +9223,15 @@ snapshots:
 
   cli-spinners@3.4.0: {}
 
-  cli-width@4.1.0: {}
-
   clsx@2.1.1: {}
 
   cnfast@0.2.0: {}
-
-  code-block-writer@13.0.3: {}
 
   collapse-white-space@2.1.0: {}
 
   colorette@2.0.20: {}
 
   comma-separated-tokens@2.0.3: {}
-
-  commander@15.1.0: {}
 
   common-tags@1.8.2: {}
 
@@ -9727,16 +9589,6 @@ snapshots:
   fast-equals@5.4.5: {}
 
   fast-safe-stringify@2.1.1: {}
-
-  fast-string-truncated-width@3.0.3: {}
-
-  fast-string-width@3.0.2:
-    dependencies:
-      fast-string-truncated-width: 3.0.3
-
-  fast-wrap-ansi@0.2.2:
-    dependencies:
-      fast-string-width: 3.0.2
 
   fault@2.0.1:
     dependencies:
@@ -10845,8 +10697,6 @@ snapshots:
 
   murmurhash-js@1.0.0: {}
 
-  mute-stream@4.0.0: {}
-
   nanoid@3.3.20: {}
 
   nanoid@6.0.2: {}
@@ -11059,8 +10909,6 @@ snapshots:
       entities: 9.0.0
 
   parseurl@1.3.3: {}
-
-  path-browserify@1.0.1: {}
 
   path-key@3.1.1: {}
 
@@ -11870,11 +11718,6 @@ snapshots:
   trim-lines@3.0.1: {}
 
   trough@2.2.0: {}
-
-  ts-morph@28.0.0:
-    dependencies:
-      '@ts-morph/common': 0.29.0
-      code-block-writer: 13.0.3
 
   tslib@1.14.1: {}
 

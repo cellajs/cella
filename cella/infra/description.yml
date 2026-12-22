@@ -114,7 +114,7 @@ runtimeSecrets:
     description: 'Cookie signing secret. A comma-separated list rotates it: the first signs, any verifies'
     generation: random
     rotatable: true
-    services: [backend, mcp, oauth, jobs]
+    images: [backend]
   UNSUBSCRIBE_SECRET:
     secretName: unsubscribe-token-secret
     description: Email unsubscribe token secret
@@ -155,14 +155,14 @@ runtimeSecrets:
     secretName: data-encryption-key
     description: Root key for reversible encryption of sensitive database fields
     generation: random
-    services: [backend, mcp, oauth, jobs]
+    images: [backend]
   ADMIN_EMAIL: { description: Primary administrative contact email, required: true, services: [backend], group: Admin email, secret: false }
   BREVO_API_KEY: { description: Brevo transactional email API key, services: [backend, mcp, jobs], group: Brevo email }
   SCW_AI_API_KEY: { description: "Scaleway AI API key for the app's own AI features; the MCP endpoint never needs it", services: [backend, mcp], group: Scaleway AI }
   OTEL_EXPORTER_OTLP_HEADERS:
     secretName: otlp-headers
     description: "Headers every OTLP export to the mode's monitoring.otlpEndpoint sends, as `name=value` pairs joined by commas: the destination's key; unset, nothing is exported"
-    services: [backend, cdc, yjs, mcp, oauth, jobs]
+    images: [backend, cdc, yjs]
     group: Telemetry export
   # One pair per key in appConfig.federations, matching backend/src/env.ts naming.
   SSO_SURFCONEXT_CLIENT_ID: { description: SURFconext federation client ID, services: [backend], group: SURFconext sign-in, secret: false }
