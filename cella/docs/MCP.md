@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # MCP
 
-This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization exposing opted-in routes as AI tools.
+This page covers the MCP service: one [Model Context Protocol](https://modelcontextprotocol.io) endpoint per organization.
 
 ### TL;DR
 

@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Authentication
 
-How passwordless sign-in, account sign-up, single-use tokens, [WebAuthn passkeys](https://www.w3.org/TR/webauthn/), MFA, step-up verification, and rate limits work.
+How the authentication methods work.
 
 ### TL;DR
 

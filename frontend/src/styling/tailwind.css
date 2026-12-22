@@ -582,9 +582,9 @@
   margin-block: 0.25em;
 }
 
-/* A docs intro: a scope sentence, then `### TL;DR` and one paragraph up to the first h2, keyed on the heading's slug.
-   A margin inside the block breaks its line, and `--border` is too faint for that line in dark mode. */
-.prose > p:has(+ #spy-tldr) {
+/* A docs intro: a scope sentence (marked by `remarkRepoDocIntro`), then an optional `### TL;DR` and one paragraph up to the first h2,
+   keyed on the heading's slug. A margin inside the block breaks its line, and `--border` is too faint for that line in dark mode. */
+.prose > .docs-scope {
   color: var(--muted-foreground);
 }
 

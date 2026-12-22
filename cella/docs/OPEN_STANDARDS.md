@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Open standards
 
-This page summarizes the open standards and RFCs Cella implements.
+This page lists the open standards a Cella app implements and how much of each it covers.
 
 ## Identity & auth
 

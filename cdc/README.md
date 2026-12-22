@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # CDC
 
-This page covers the pipeline, failure handling, and counter rebuilds of CDC, the service that reads committed Postgres changes via [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and feeds the sync engine.
+This page covers CDC: a service that reads committed Postgres changes via [logical replication](https://www.postgresql.org/docs/current/logical-replication.html) and feeds the sync engine.
 
 ### TL;DR
 

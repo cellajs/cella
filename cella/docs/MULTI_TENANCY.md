@@ -1,7 +1,7 @@
 <!-- review:unreviewed -->
 # Multi-tenancy
 
-How tenant data stays isolated: application authorization, [row-level security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), database logins, tenant kinds, and lifecycle.
+This page explains how tenant data stays isolated.
 
 ### TL;DR
 

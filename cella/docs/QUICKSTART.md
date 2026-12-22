@@ -1,7 +1,7 @@
 <!-- review:reviewed by:flipvanhaaren (2026-12-17, c008fe83) -->
 # Quickstart
 
-This page explains how to create, run, test, and customize a new Cella web app.
+This page explains how to create and operate a new Cella web app.
 
 ## Create
 

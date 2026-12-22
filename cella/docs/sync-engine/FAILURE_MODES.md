@@ -5,17 +5,13 @@ Engineering reference mapping sync failure modes to their recovery tier, owning 
 
 ### TL;DR
 
-Every failure between a Postgres commit and a client cache is handled at one tier:
-
-- **Normal path:** Absorbed automatically by the regular flow.
-- **Recovery:** Repairs missed state (client catchup or CDC replay).
-- **Full reset:** Starts clean (one-time client refetch or CDC counter rebuild).
-
-Client behavior depends on what became uncertain (unsent writes survive every case): retry uncertain writes until accepted or 4xx-rejected; refetch uncertain rows/lists; reset one org on access changes or all caches on counter rebuilds; reload only on version mismatch (never merely for data).
-
-Duplicate handlers at one tier or unhandled gaps are marked **`Open finding`**. Update this table, [CDC failure and recovery](../../../cdc/README.md#failure-and-recovery), or [Notification failure modes](../../../backend/src/modules/notification/README.md#failure-modes) whenever failure handling changes.
+Every failure between a Postgres commit and a client cache is handled at one of three tiers. The normal path absorbs it, recovery repairs missed state, and a full reset starts clean. Unsent writes survive every case.
 
 ## Failure matrix
+
+**Recovery** is a client catchup or a CDC replay, and **Full reset** is a one-time client refetch or a CDC counter rebuild. Client behavior depends on what became uncertain: uncertain writes retry until accepted or 4xx-rejected, and uncertain rows and lists refetch. An access change resets one org, a counter rebuild resets all caches, and the browser tab reloads only on a version mismatch (never for data alone).
+
+A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**. Update this matrix, [CDC failure and recovery](../../../cdc/README.md#failure-and-recovery), or [Notification failure modes](../../../backend/src/modules/notification/README.md#failure-modes) whenever failure handling changes.
 
 ### Changes and fetches
 
