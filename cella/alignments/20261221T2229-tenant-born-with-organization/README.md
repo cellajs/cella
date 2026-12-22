@@ -1,6 +1,6 @@
 ---
 breaking: true
-clientCacheBump: false
+clientCacheBump: true
 caughtBy: compiler
 grep: createTenant, useSelfCreateTenantMutation, selfCreateTenantOp, findOrphanTenant, holdsUnboundFoothold, organizationListHandlers, organizations:batch-create
 ---
@@ -25,7 +25,7 @@ creator through a branch in `tenantGuard`. One request in one transaction leaves
 
 Apps that create a tenant or an organization in their own code, or test a tenant's creator without a membership.
 raak, tracy and projectcampus call none of the removed names in app-owned code; projectcampus's
-`cella/docs/ANONYMOUS_SESSIONS.md` names `createTenant`. No database change, no `clientCacheVersion` bump.
+`cella/docs/ANONYMOUS_SESSIONS.md` names `createTenant`. No database change. `clientCacheVersion` goes from 85 to 86 for the removed and the moved route.
 
 ## Run
 
