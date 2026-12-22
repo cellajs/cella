@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { onlineManager } from '@tanstack/react-query';
-import { BirdIcon, MailIcon, ServerCrashIcon, XIcon } from 'lucide-react';
+import { BirdIcon, MailIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 // biome-ignore lint/style/noRestrictedImports: colocated mutation for a single-button resend flow.
 import { resendInvitation } from 'sdk';
 import { lowercaseLabel } from 'shared/i18n-text';
-import { ContentPlaceholder } from '~/modules/common/content-placeholder';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { ExpandableTile, ExpandableTileDetail, TileListHeading } from '~/modules/common/expandable-tile';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
@@ -107,7 +107,7 @@ export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }
   const { isLoading, error, hasNextPage, fetchMore, isFetching } = paging;
   const total = useListQueryTotal(queryOptions.queryKey) ?? rows?.length ?? 0;
 
-  if (!rows && error) return <ContentPlaceholder icon={ServerCrashIcon} title="error:request_failed" />;
+  if (!rows && error) return <ErrorPlaceholder error={error} />;
   if (!isLoading && !rows?.length)
     return <ContentPlaceholder icon={BirdIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:invites') }} />;
 

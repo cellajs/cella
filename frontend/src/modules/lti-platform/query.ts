@@ -44,6 +44,7 @@ import type { LtiTab } from '~/modules/lti-platform/types';
 import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
+import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListPage, MutationData, QueryOrgContext } from '~/query/types';
 
 export interface ResourceLinkChannel {
@@ -75,6 +76,7 @@ export const ltiInstallationsQueryOptions = (path: QueryOrgContext) =>
   queryOptions({
     queryKey: ltiPlatformKeys.installations(path),
     queryFn: () => fetchAllPages((page) => listLtiInstallations({ path, query: page })),
+    meta: inPlaceErrorMeta(),
   });
 
 const channelPath = (channel: ResourceLinkChannel) => ({ tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) });
