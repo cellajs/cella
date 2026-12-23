@@ -9,7 +9,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import type { PageSlice } from '#/utils/list-page';
 
 /** A page of the organization's service accounts, for a caller who may update the organization. */
-export async function getServiceAccountsOp(ctx: UserContext & OrgContext, { q }: ServiceAccountListQuery, { offset, limit }: PageSlice) {
+export async function listServiceAccountsOp(ctx: UserContext & OrgContext, { q }: ServiceAccountListQuery, { offset, limit }: PageSlice) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const { items, total } = await findServiceAccountsPage(ctx, { q, offset, limit, organizationId: ctx.var.organizationId });
   return { items: (await withActorRefs(ctx, items)).map((item) => ({ ...item, role: organizationRole(item) })), total };

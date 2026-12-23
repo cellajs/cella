@@ -45,7 +45,7 @@ export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys
  * Fetches each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
  * @returns Readable counts keyed by channel id.
  */
-export const readChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
+export const findChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
   const rows = channels.length ? await findChannelCountersByKeys(ctx, { keys: channels.map(({ id }) => id) }) : [];
   const stored = new Map(rows.map(({ channelKey, counts }) => [channelKey, counts]));
   const access = accessFrom(ctx);

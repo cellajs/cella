@@ -15,7 +15,7 @@ import type { PageSlice } from '#/utils/list-page';
 import { projectTombstones, seqRangeOf } from '#/utils/seq-range';
 
 /** The attachments the caller may read in the organization; a range fetch also returns deleted rows, as tombstones. */
-export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof attachmentListQuerySchema>, { offset, limit }: PageSlice) {
+export async function listAttachmentsOp(ctx: OrgContext, input: z.infer<typeof attachmentListQuerySchema>, { offset, limit }: PageSlice) {
   const organizationId = ctx.var.organization.id;
   const { q, orderBy, channelId, shared, kinds } = input;
   const range = seqRangeOf(input);

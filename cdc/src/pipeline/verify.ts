@@ -233,7 +233,7 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
 }
 
 /** Loads sync counter generation and open fence state at startup. */
-export async function readSyncState(): Promise<void> {
+export async function loadSyncState(): Promise<void> {
   const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   replicationState.generation = state?.generation ?? 1;
   fenceLeftOpen = Boolean(state?.fence);
@@ -241,8 +241,8 @@ export async function readSyncState(): Promise<void> {
 }
 
 /** Ensures `sync_state` is loaded if startup read failed, to detect interrupted rebuilds. */
-export async function readSyncStateIfMissing(): Promise<void> {
-  if (!syncStateRead) await readSyncState();
+export async function loadSyncStateIfMissing(): Promise<void> {
+  if (!syncStateRead) await loadSyncState();
 }
 
 /** True if the previous CDC process exited before its rebuild fence closed. */
@@ -251,7 +251,7 @@ export function rebuildWasInterrupted(): boolean {
 }
 
 /** Reads full-reset preconditions; `lastActivityAt` is null on an empty database. */
-export async function readResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
+export async function findResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
   const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
     sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
                (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,

@@ -4,7 +4,7 @@ import { appConfig } from 'shared';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
-import { readStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
+import { findStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { issueCodeToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { log } from '#/utils/logger';
 import { stepUpEmail } from '../../../../../../emails';
@@ -17,7 +17,7 @@ import { stepUpEmail } from '../../../../../../emails';
 export const sendStepUpCodeOp = async (ctx: UserContext) => {
   const { user, session } = ctx.var;
 
-  const { methods } = await readStepUp(ctx, 'enroll');
+  const { methods } = await findStepUp(ctx, 'enroll');
   if (!methods.includes('email')) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'email_not_offered' } });
 
   const { token, code } = await issueCodeToken({ kind: 'step-up', userId: user.id, email: user.email, sessionId: session.id });

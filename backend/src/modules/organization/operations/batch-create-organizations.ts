@@ -21,7 +21,7 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
  * @throws AppError 409 `slug_exists` when an organization in any tenant holds the slug (a concurrent create meets the unique key).
  * @throws AppError 403 `restrict_by_app` when a non-admin reaches `selfServiceTenantsPerUser`.
  */
-export async function createOrganizationsOp(ctx: UserContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
+export async function batchCreateOrganizationsOp(ctx: UserContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
   const { user, isSystemAdmin } = ctx.var;
 
   if (!(await slugIsFree(ctx, item.slug, { entityType: 'organization' }))) {

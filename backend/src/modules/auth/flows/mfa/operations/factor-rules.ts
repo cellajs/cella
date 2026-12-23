@@ -25,7 +25,7 @@ export const mfaFactorRules = {
   /** Rejects enabling MFA unless both methods are enabled for the app and enrolled by the user. */
   async requireCanEnable(ctx: DbContext, userId: string) {
     const missing = (['passkey', 'totp'] as const).find((method) => !isAuthMethodEnabled(method));
-    if (missing) throw new AppError(400, 'forbidden_auth_method', 'warn', { meta: { authMethod: missing } });
+    if (missing) throw new AppError(400, 'invalid_auth_method', 'warn', { meta: { authMethod: missing } });
 
     const { passkey, totp } = await findHeldFactors(ctx, { userId });
     if (!passkey || !totp) throw new AppError(400, 'mfa_factors_required', 'warn');

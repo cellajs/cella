@@ -25,7 +25,7 @@ interface StepUpContext {
  * Read fresh from the database on every call: a stamp set in another process counts at once.
  * For a system-role account an SSO sign-in never counts, and an emailed code never replaces a factor it holds.
  */
-export const readStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
+export const findStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
   const { session, stepUpCookie } = ctx.var;
   const row = await findStepUpFacts(dbCtx, {
     sessionId: session.id,
@@ -96,7 +96,7 @@ export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'st
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
 export const requireStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {
-  const state = await readStepUp(ctx, kind);
+  const state = await findStepUp(ctx, kind);
   if (!state.steppedUp) throw stepUpRequired(state.methods);
   return state;
 };

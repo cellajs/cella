@@ -11,7 +11,7 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRejection } from '#/modules/tenants/tenant-serving';
 
 /** Re-sends the invitation an expired link's token identifies; the response never shows whether an email went out. */
-export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
+export async function resendInvitationWithTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
   const token = await findInvitationToken(ctx, { id: tokenId });
   if (!token?.invitationId) return;
 

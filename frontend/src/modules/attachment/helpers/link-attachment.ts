@@ -22,7 +22,7 @@ export const isLinkAttachment = (attachment: Attachment): attachment is LinkAtta
  * Its `name` is the page's title, empty when the page gave none worth showing: the Link tab then asks for one.
  * @returns null when the address is no page the API reads: a file, a page that fails, or anything but https. Offline too: the read would wait for the connection.
  */
-export const readLinkAttachment = async (
+export const fetchLinkAttachment = async (
   url: string,
   { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
 ): Promise<LinkAttachment | null> => {

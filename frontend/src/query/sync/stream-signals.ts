@@ -2,7 +2,7 @@
 
 import type { StreamSignal } from 'sdk';
 import type { StreamSignalType } from 'shared/sync/stream-signal-types';
-import { recordProcessedSignal } from '~/query/sync/sync-store';
+import { noteProcessedSignal } from '~/query/sync/sync-store';
 
 /** `missed` is true when catchup detects an unseen durable signal counter (frame contains only type and org). */
 export type StreamSignalHandler = (frame: StreamSignal, context: { missed: boolean }) => void;
@@ -30,6 +30,6 @@ export function handleStreamSignal(frame: StreamSignal, missed = false): void {
     }
   }
   if (!missed && !failed && frame.organizationId && frame.counter !== undefined) {
-    recordProcessedSignal(frame.organizationId, frame.type, frame.counter);
+    noteProcessedSignal(frame.organizationId, frame.type, frame.counter);
   }
 }

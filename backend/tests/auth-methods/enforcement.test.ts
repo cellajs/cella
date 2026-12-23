@@ -21,12 +21,12 @@ describe('passkey method disabled', async () => {
 
   it('should reject passkey generation', async () => {
     const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'registration' }, headers: defaultHeaders });
-    await expectRejection({ response: res, error }, 400, 'forbidden_auth_method');
+    await expectRejection({ response: res, error }, 400, 'invalid_auth_method');
   });
 
   it('should reject passkey authentication', async () => {
     const rejected = await passkeySignIn(softwarePasskey().assert('a-challenge'), '');
-    await expectRejection(rejected, 400, 'forbidden_auth_method');
+    await expectRejection(rejected, 400, 'invalid_auth_method');
   });
 });
 
@@ -42,22 +42,22 @@ describe('totp method disabled', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     const generated = await call(generateTotpKey, { headers });
-    await expectRejection(generated, 400, 'forbidden_auth_method');
+    await expectRejection(generated, 400, 'invalid_auth_method');
 
     const created = await call(createTotp, { body: { code: '123456' }, headers });
-    await expectRejection(created, 400, 'forbidden_auth_method');
+    await expectRejection(created, 400, 'invalid_auth_method');
   });
 
   it('must not turn on MFA while TOTP is off', async () => {
     const user = await createTotpUser('totp-off-mfa@example.com');
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
     const { response: res, error } = await call(toggleMfa, { body: { mfaRequired: true }, headers });
-    await expectRejection({ response: res, error }, 400, 'forbidden_auth_method');
+    await expectRejection({ response: res, error }, 400, 'invalid_auth_method');
   });
 
   it('should reject TOTP verification', async () => {
     const { response: res, error } = await call(signInWithTotp, { body: { code: '123456' }, headers: defaultHeaders });
-    await expectRejection({ response: res, error }, 400, 'forbidden_auth_method');
+    await expectRejection({ response: res, error }, 400, 'invalid_auth_method');
   });
 });
 
@@ -69,12 +69,12 @@ describe('all methods disabled', async () => {
 
   it('should reject an institution sign-in start', async () => {
     const rejected = await call(startSsoFederation, { path: { federation: 'surfconext' }, query: {}, headers: defaultHeaders });
-    await expectRejection(rejected, 400, 'forbidden_auth_method');
+    await expectRejection(rejected, 400, 'invalid_auth_method');
   });
 
   it('should reject passkey attempts', async () => {
     const rejected = await passkeySignIn(softwarePasskey().assert('a-challenge'), '');
-    await expectRejection(rejected, 400, 'forbidden_auth_method');
+    await expectRejection(rejected, 400, 'invalid_auth_method');
   });
 });
 
@@ -87,7 +87,7 @@ describe('passkey method disabled as a second factor', () => {
     const user = await createTestUser('passkey-off-mfa@example.com');
     const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
     const rejected = await passkeySignIn(softwarePasskey().assert('a-challenge'), mfaCookie, 'mfa');
-    await expectRejection(rejected, 400, 'forbidden_auth_method');
+    await expectRejection(rejected, 400, 'invalid_auth_method');
   });
 });
 
@@ -100,12 +100,12 @@ describe('magic method disabled', async () => {
   // The invoke route serves every link kind, so only a magic link checks the magic switch.
   it('must not open a magic link while magic links are off', async () => {
     const rejected = await call(openLinkToken, { path: { kind: 'magic', token: 'any' }, headers: defaultHeaders });
-    await expectRejection(rejected, 400, 'forbidden_auth_method');
+    await expectRejection(rejected, 400, 'invalid_auth_method');
   });
 
   it('opens other link kinds while magic links are off (positive control)', async () => {
     const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: 'any' }, headers: defaultHeaders });
-    expect(error?.type).not.toBe('forbidden_auth_method');
+    expect(error?.type).not.toBe('invalid_auth_method');
     expect(response.status).not.toBe(400);
   });
 });

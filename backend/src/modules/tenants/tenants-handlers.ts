@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { createDemoOp } from '#/modules/tenants/operations/create-demo';
-import { getTenantsOp } from '#/modules/tenants/operations/get-tenants';
+import { listTenantsOp } from '#/modules/tenants/operations/list-tenants';
 import { updateTenantOp } from '#/modules/tenants/operations/update-tenant';
 import { demoRoutes, tenantRoutes } from '#/modules/tenants/tenants-routes';
 import { readListPage } from '#/utils/list-page';
@@ -12,7 +12,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(tenantRoutes.listTenants, async (ctx) => {
   const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => getTenantsOp(ctx, query, page)), 200);
+  return ctx.json(await readListPage(ctx, query, (page) => listTenantsOp(ctx, query, page)), 200);
 });
 
 app.openapi(tenantRoutes.updateTenant, async (ctx) => {

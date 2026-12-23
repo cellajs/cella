@@ -16,7 +16,7 @@ const confirmSignInPath = '/auth/confirm-sign-in';
  * Returns the unredeemed, unexpired magic link identified by a raw token.
  * @throws AppError 401 `magic_not_found` without a link, else what `requireRedeemable` throws.
  */
-export const readOpenableMagicLink = async (rawToken: string) => {
+export const requireOpenableMagicLink = async (rawToken: string) => {
   const token = await findLinkToken(dbCtx, { kind: 'magic', rawToken });
   if (!token) throw new AppError(401, 'magic_not_found', 'warn');
   requireRedeemable('magic', token);
@@ -27,7 +27,7 @@ export const readOpenableMagicLink = async (rawToken: string) => {
  * The raw value of the magic link this browser holds for confirmation.
  * @throws AppError 401 `magic_expired` when it holds none.
  */
-export const readPendingMagicLink = (ctx: RequestContext) => {
+export const requirePendingMagicLink = (ctx: RequestContext) => {
   const rawToken = getAuthCookie(ctx, 'magic-held');
   if (!rawToken) throw new AppError(401, 'magic_expired', 'warn');
   return rawToken;

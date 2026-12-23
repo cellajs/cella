@@ -7,7 +7,7 @@ import { channelBaseSchema } from '#/schemas/entity-base';
 import { pick } from '#/utils/pick';
 
 /** The user's open invitations with channels and inviters. */
-export async function getMyInvitationsOp(ctx: UserContext) {
+export async function listMyInvitationsOp(ctx: UserContext) {
   const rawItems = await findPendingInvitationsByUser(ctx, { userId: ctx.var.user.id });
   const invitations = await withActorRefs(
     ctx,

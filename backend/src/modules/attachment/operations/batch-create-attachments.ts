@@ -29,7 +29,7 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
  * @throws AppError 400 `missing_object` for a key that identifies no stored object.
  */
-export async function createAttachmentsOp(
+export async function batchCreateAttachmentsOp(
   ctx: OrgContext,
   rawInput: z.infer<typeof attachmentCreateManyStxBodySchema>,
 ): Promise<{ results: AttachmentResponse[]; rejectedIds: string[]; created: boolean }> {

@@ -55,7 +55,7 @@ async function getUpdatableLtiResourceLink(ctx: UserContext & OrgContext, id: st
 }
 
 /** Lists a channel's active LTI tabs accessible to the caller using launch eligibility rules. */
-export async function getLtiResourceLinksOp(
+export async function listLtiResourceLinksOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
 ) {
@@ -73,7 +73,7 @@ export async function getLtiResourceLinksOp(
 }
 
 /** Lists all available and placed LTI tabs for a channel; requires channel `update` permission and rejects archived channels. */
-export async function getLtiTabsOp(
+export async function listLtiTabsOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
 ) {
@@ -106,7 +106,7 @@ export async function getLtiTabsOp(
 }
 
 /** Lists all tabs for an LTI installation across the organization; requires organization `update` permission. */
-export async function getLtiInstallationTabsOp(
+export async function listLtiInstallationTabsOp(
   ctx: UserContext & OrgContext,
   installationId: string,
   { orderBy }: z.infer<typeof listLtiInstallationTabsQuerySchema>,

@@ -64,7 +64,7 @@ export const setSignalCounter = (organizationId: string, type: string, counter: 
 export const setRoles = (organizationId: string, roles: string[]): void => updateOrg(organizationId, () => ({ roles }));
 
 /** Advances a durable signal counter only on consecutive live steps; gaps defer to catchup. */
-export function recordProcessedSignal(organizationId: string, type: string, counter: number): void {
+export function noteProcessedSignal(organizationId: string, type: string, counter: number): void {
   if (syncStore.getState().orgs[organizationId] && signalCounterOf(organizationId, type) + 1 === counter)
     setSignalCounter(organizationId, type, counter);
 }

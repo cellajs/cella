@@ -9,7 +9,7 @@ import { type OAuthClientKind, oauthClientKinds } from 'shared/oauth-consent';
 import { isUuid } from 'shared/utils/entity-id';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { readLtiKeySet } from '#/lib/lti-key-set';
+import { loadLtiKeySet } from '#/lib/lti-key-set';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { findLtiInstallationByClient } from '#/modules/lti-platform/lti-platform-queries';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
@@ -65,14 +65,14 @@ function kidOf(assertion: string): string | undefined {
   }
 }
 
-/** Loads an LTI client with inline JWKS via `readLtiKeySet`; oidc-provider never fetches tool URLs directly. */
+/** Loads an LTI client with inline JWKS via `loadLtiKeySet`; oidc-provider never fetches tool URLs directly. */
 async function findLtiTokenClient(id: string, assertion: string): Promise<ProviderClientMetadata | undefined> {
   if (!isSwitchOn({ feature: 'ltiPlatform' })) return undefined;
   const found = await findLtiInstallationByClient({ var: { db: baseDb } }, { clientId: id });
   if (found?.account.status !== 'active' || !found.client.requestedScopes?.length) return undefined;
 
   const signer = { id, jwksUri: found.client.jwksUri, meta: { clientId: id } };
-  const jwks: JSONWebKeySet = await readLtiKeySet(signer, kidOf(assertion)).catch((err) => {
+  const jwks: JSONWebKeySet = await loadLtiKeySet(signer, kidOf(assertion)).catch((err) => {
     if (!(err instanceof AppError)) throw err;
     log.info('LTI key set unreadable at the token endpoint', { clientId: id, reason: err.meta?.reason });
     return { keys: [] };

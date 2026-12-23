@@ -17,7 +17,7 @@ import {
 } from 'sdk';
 import { appConfig } from 'shared';
 import type { ApiError } from '~/lib/api';
-import type { ChannelReadParams } from '~/lib/entity-modules';
+import type { ChannelFetchParams } from '~/lib/entity-modules';
 import { channelCreateOptions, channelUpdateOptions } from '~/modules/entities/channel-mutations';
 import { organizationsSearchDefaults } from '~/modules/organization/search-params-schemas';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -40,7 +40,7 @@ registerEntityQueryKeys(keys);
 export const findOrganizationByIdOrSlug = (idOrSlug: string) =>
   findInCache<Organization>('organization', (org) => org.id === idOrSlug || org.slug === idOrSlug);
 
-export const readOrganization = ({ id }: ChannelReadParams) => getOrganization({ path: { organizationId: id } });
+export const fetchOrganization = ({ id }: ChannelFetchParams) => getOrganization({ path: { organizationId: id } });
 
 /** Keyed by id: the route resolves a slug on page load only. */
 export const organizationQueryOptions = (id: string) =>

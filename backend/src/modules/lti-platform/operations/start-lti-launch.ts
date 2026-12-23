@@ -4,8 +4,8 @@ import { appConfig } from 'shared';
 import type { OrgContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { readMemberships } from '#/middlewares/guard/membership-cache';
-import { issueHandoffToken, readHandoffToken } from '#/modules/auth/core';
+import { findMemberships } from '#/middlewares/guard/membership-cache';
+import { issueHandoffToken, requireHandoffToken } from '#/modules/auth/core';
 import { requireLtiTabOpens } from '#/modules/lti-platform/helpers/context-channel';
 import { launchOrigins, launchTargetLinkUri, loginInitiationUrl } from '#/modules/lti-platform/helpers/launch-message';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
@@ -28,7 +28,7 @@ type LaunchedLink = Pick<LtiResourceLinkModel, 'organizationId' | 'channelType' 
 export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
   const tenant = await loadTenant(link.organizationId);
   if (!tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
-  const { memberships } = await readMemberships(personId);
+  const { memberships } = await findMemberships(personId);
   const launcherCtx = {
     var: {
       db: baseDb,
@@ -79,7 +79,7 @@ const storageTarget = '_parent';
  *   `lti-launch_expired`.
  */
 export async function initiateLtiLoginOp(rawToken: string) {
-  const record = await readHandoffToken({ kind: 'lti-launch', rawToken });
+  const record = await requireHandoffToken({ kind: 'lti-launch', rawToken });
   const target = record.ltiResourceLinkId
     ? await findLtiLaunchTarget({ var: { db: baseDb } }, { resourceLinkId: record.ltiResourceLinkId })
     : undefined;

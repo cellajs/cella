@@ -11,7 +11,7 @@ import { log } from '#/utils/logger';
  * Deletes these users except the acting admin, other system admins and an organization's last admin; each id not
  * deleted comes back in `rejectedIds`. Targets that are together an organization's only admins are all rejected.
  */
-export async function deleteUsersOp(ctx: UserContext, ids: string[]) {
+export async function batchDeleteUsersOp(ctx: UserContext, ids: string[]) {
   const targets = await findExistingUserIds(ctx, { ids });
   const admins = targets.length ? await findSystemRoleHolders(ctx, { userIds: targets.map(({ id }) => id), role: 'admin' }) : [];
   const rejected = new Set([ctx.var.user.id, ...admins.map(({ userId }) => userId)]);

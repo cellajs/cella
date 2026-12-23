@@ -9,7 +9,7 @@ import type { tenantListQuerySchema } from '#/modules/tenants/tenants-schema';
 import type { PageSlice } from '#/utils/list-page';
 
 /** A page of tenants and the total; without a `kind` filter, only the listed kinds. */
-export async function getTenantsOp(ctx: UserContext, input: z.infer<typeof tenantListQuerySchema>, { offset, limit }: PageSlice) {
+export async function listTenantsOp(ctx: UserContext, input: z.infer<typeof tenantListQuerySchema>, { offset, limit }: PageSlice) {
   const { q, status, kind, orderBy } = input;
   const kinds = kind.length ? kind : listedTenantKinds();
   const { items, total } = await findTenantsPage(ctx, { q, status, kinds, ...orderBy, limit, offset });

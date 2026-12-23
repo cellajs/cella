@@ -29,7 +29,7 @@ async function clearBundleStorage(removed: BundleModel[]) {
 }
 
 /** Soft-deletes the bundles the caller may delete, which only their creator may, then clears their storage. */
-export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
+export async function batchDeleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
   const {
     results,
     rejectedIds,

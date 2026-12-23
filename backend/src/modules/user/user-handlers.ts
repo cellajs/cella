@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { getUserOp } from '#/modules/user/operations/get-user';
-import { getUsersOp } from '#/modules/user/operations/list-users';
+import { listUsersOp } from '#/modules/user/operations/list-users';
 import { userRoutes } from '#/modules/user/user-routes';
 import { readListPage } from '#/utils/list-page';
 
@@ -11,7 +11,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(userRoutes.listUsers, async (ctx) => {
   const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => getUsersOp(ctx, query, page)), 200);
+  return ctx.json(await readListPage(ctx, query, (page) => listUsersOp(ctx, query, page)), 200);
 });
 
 app.openapi(userRoutes.getUser, async (ctx) => {

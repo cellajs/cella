@@ -10,8 +10,8 @@ import { forgetMagicLinkRequest, redeemToken } from '#/modules/auth/core/tokens/
 import { authMagicLinkRoutes } from '#/modules/auth/flows/magic/magic-routes';
 import {
   holdMagicLinkOutsideItsBrowser,
-  readOpenableMagicLink,
-  readPendingMagicLink,
+  requireOpenableMagicLink,
+  requirePendingMagicLink,
 } from '#/modules/auth/flows/magic/operations/magic-link-browser';
 import { resolveMagicLinkAccount } from '#/modules/auth/flows/magic/operations/magic-sign-up';
 import { sendMagicLinkOp } from '#/modules/auth/flows/magic/operations/send-magic-link';
@@ -39,13 +39,13 @@ app.openapi(authMagicLinkRoutes.sendMagicLink, async (ctx) => {
 });
 
 app.openapi(authMagicLinkRoutes.getPendingMagicLink, async (ctx) => {
-  const token = await readOpenableMagicLink(readPendingMagicLink(ctx));
+  const token = await requireOpenableMagicLink(requirePendingMagicLink(ctx));
   // The full address: a masked one looks alike for two accounts on one domain, and a planted link would pass unnoticed.
   return ctx.json({ email: token.email }, 200, { 'Cache-Control': 'no-store' });
 });
 
 app.openapi(authMagicLinkRoutes.confirmMagicLink, async (ctx) => {
-  const rawToken = readPendingMagicLink(ctx);
+  const rawToken = requirePendingMagicLink(ctx);
 
   const followed = await findFollowedInvitation(ctx);
   // Redeemed like opening the link in its own browser, including rejection while signed in as someone else.

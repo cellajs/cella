@@ -4,7 +4,7 @@ import type { ChannelEntityType, ChannelTypeBelowOrganization } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
 import type { ActorBinding, ActorContext, UserContext } from '#/core/context';
 import { userActorRef, type WithActorRefs, withActorRef, withActorRefs } from '#/modules/actors/actor-refs';
-import { readChannelCounts } from '#/modules/entities/entities-queries';
+import { findChannelCounts } from '#/modules/entities/entities-queries';
 import { buildZeroCounts } from '#/modules/entities/helpers/build-zero-counts';
 import type { ChannelCounts, ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
@@ -51,7 +51,7 @@ export async function toChannelResponse<R extends ResponseRow>(
   include: ResponseInclude,
 ): Promise<WithActorRefs<R> & { included: ResponseIncluded & { inheritedToolsConfig?: ToolsConfig } }> {
   const [counts, withRefs, inherited] = await Promise.all([
-    include.counts ? readChannelCounts(ctx, channelType, [row]).then((byId) => byId.get(row.id)) : undefined,
+    include.counts ? findChannelCounts(ctx, channelType, [row]).then((byId) => byId.get(row.id)) : undefined,
     withActorRef(ctx, row),
     channelType === 'organization' ? undefined : getInheritedToolsConfigs(ctx, channelType, [row]),
   ]);

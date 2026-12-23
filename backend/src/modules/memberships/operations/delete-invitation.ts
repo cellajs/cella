@@ -11,7 +11,7 @@ import { log } from '#/utils/logger';
  * Withdraws an invitation and its links. A missing, foreign or declined row is 404; a decline is the invitee's decision.
  * @throws AppError 409 `write_conflict` when the invitation went or changed role after the check read it.
  */
-export async function withdrawPendingInvitationOp(ctx: UserContext & OrgContext, id: string) {
+export async function deleteInvitationOp(ctx: UserContext & OrgContext, id: string) {
   const invitation = await findInvitationInOrg(ctx, { id });
   if (!invitation || invitation.status === 'declined') throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation' } });
 

@@ -5,7 +5,7 @@ import type { ToolsConfig } from 'shared/tools-config';
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type ChannelListNarrowing, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
-import { readChannelCounts } from '#/modules/entities/entities-queries';
+import { findChannelCounts } from '#/modules/entities/entities-queries';
 import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';
 import { getInheritedToolsConfigs } from '#/modules/entities/inherited-tools-config';
 import { type MembershipBase, toMembershipBase } from '#/modules/memberships/helpers/select';
@@ -66,22 +66,22 @@ interface ListedIncluded {
 }
 
 /** Loads requested `included` data (`membership`, `counts`, up to 3 admin `members`, plus `inheritedToolsConfig` below organization), aligned with `rows`. */
-export function readChannelListIncluded(
+export function findChannelListIncluded(
   ctx: UserContext,
   channelType: 'organization',
   rows: ChannelRow[],
   include: string[],
 ): Promise<ListedIncluded[]>;
-export function readChannelListIncluded(
+export function findChannelListIncluded(
   ctx: UserContext,
   channelType: ChannelTypeBelowOrganization,
   rows: ChannelRow[],
   include: string[],
 ): Promise<(ListedIncluded & { inheritedToolsConfig: ToolsConfig })[]>;
-export async function readChannelListIncluded(ctx: UserContext, channelType: ChannelEntityType, rows: ChannelRow[], include: string[]) {
+export async function findChannelListIncluded(ctx: UserContext, channelType: ChannelEntityType, rows: ChannelRow[], include: string[]) {
   const access = accessFrom(ctx);
   const [counts, members, inherited] = await Promise.all([
-    include.includes('counts') ? readChannelCounts(ctx, channelType, rows) : undefined,
+    include.includes('counts') ? findChannelCounts(ctx, channelType, rows) : undefined,
     include.includes('members')
       ? findMemberPreviewsByChannels(ctx, {
           channelType,

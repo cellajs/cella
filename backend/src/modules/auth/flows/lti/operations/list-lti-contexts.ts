@@ -8,7 +8,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import type { PageSlice } from '#/utils/list-page';
 
 /** A page of the organization's LTI contexts with how their last member import ran. */
-export async function getLtiContextsOp(
+export async function listLtiContextsOp(
   ctx: UserContext & OrgContext,
   { connectionId, channelId, orderBy }: z.infer<typeof listLtiContextsQuerySchema>,
   page: PageSlice,

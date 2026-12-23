@@ -9,7 +9,7 @@ vi.mock('#/permissions/split-by-permission', () => ({ partitionByPermission: (..
 const getSignedUrlFromKey = vi.fn();
 vi.mock('#/modules/attachment/helpers/signed-url', () => ({ getSignedUrlFromKey: (...args: unknown[]) => getSignedUrlFromKey(...args) }));
 
-const { getPresignedUrlsOp } = await import('./get-presigned-urls');
+const { presignAttachmentUrlsOp } = await import('./presigned-urls');
 
 // A test mock: the op hands the context only to the mocked `partitionByPermission`.
 const ctx = { var: { memberships: [] } } as unknown as ActorContext;
@@ -45,11 +45,11 @@ beforeEach(() => {
   getSignedUrlFromKey.mockImplementation(async (key: string) => `https://signed.example/${key}`);
 });
 
-describe('getPresignedUrlsOp: fail-closed batch signing', () => {
+describe('presignAttachmentUrlsOp: fail-closed batch signing', () => {
   it('falls back to the original key when the requested variant is missing', async () => {
     allow([attachmentA]);
 
-    const res = await getPresignedUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'converted' }] });
+    const res = await presignAttachmentUrlsOp(ctx, { items: [{ attachmentId: 'att-a', variant: 'converted' }] });
 
     // A fallback to the original serves the original's declared type and name.
     expect(getSignedUrlFromKey).toHaveBeenCalledWith(attachmentA.keys.original, {
@@ -65,7 +65,7 @@ describe('getPresignedUrlsOp: fail-closed batch signing', () => {
     const foreignBucket = { ...attachmentA, id: 'att-c', bucketName: 'another-apps-bucket' };
     allow([attachmentA, planted, foreignBucket]);
 
-    const res = await getPresignedUrlsOp(ctx, {
+    const res = await presignAttachmentUrlsOp(ctx, {
       items: [
         { attachmentId: 'att-a', variant: 'original' },
         { attachmentId: 'att-b', variant: 'original' },

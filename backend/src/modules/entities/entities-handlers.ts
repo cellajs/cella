@@ -13,8 +13,8 @@ import { entityRoutes } from '#/modules/entities/entities-routes';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
+import { catchUpMyStreamOp } from '#/modules/entities/operations/catch-up-my-stream';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
-import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
 import { membershipsChangedSince, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
 import { organizationTopic, streamSubscriberManager, userTopic } from '#/modules/entities/stream/subscriber-manager';
@@ -126,6 +126,6 @@ app.openapi(entityRoutes.getMyStream, async (ctx) => {
   });
 });
 
-app.openapi(entityRoutes.catchUpMyStream, async (ctx) => ctx.json(await streamCatchupOp(ctx, ctx.req.valid('json')), 200));
+app.openapi(entityRoutes.catchUpMyStream, async (ctx) => ctx.json(await catchUpMyStreamOp(ctx, ctx.req.valid('json')), 200));
 
 export const entityHandlers = app;

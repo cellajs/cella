@@ -12,7 +12,7 @@ import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { reportRejectedResponse, setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
-import { isReadRejection, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
+import { isReadRejection, noteRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
 import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
@@ -102,7 +102,7 @@ const send = async (request: Request): Promise<Response> => {
   // Gateway statuses do not prove the API itself is reachable.
   if (!gatewayStatuses.has(response.status)) reportReachable();
   if (response.status < 500) serverDownStore.getState().setDown(false);
-  recordRateLimit(response);
+  noteRateLimit(response);
   if (takesUpdates()) noteApiRelease(response.headers.get(releaseHeader));
   return response;
 };

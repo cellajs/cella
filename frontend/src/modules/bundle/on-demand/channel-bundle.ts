@@ -10,7 +10,7 @@ import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';
 import { getChannelListQuery, getChannelModule } from '~/lib/entity-modules';
-import { readAllRows } from '~/modules/bundle/on-demand/read-all-rows';
+import { fetchAllRows } from '~/modules/bundle/on-demand/fetch-all-rows';
 import { defaultBundleSection, defaultChannelBundleSection, fileIdsOf, getBundleSection, getChannelBundleSection } from '~/modules/bundle/sections';
 import type {
   BundleManifestChannel,
@@ -23,7 +23,7 @@ import type {
 } from '~/modules/bundle/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { getEntityRangeFetch } from '~/query/lists/entity-query-registry';
-import { readRequest } from '~/query/lists/read-whole-list';
+import { fetchWithinRateLimit } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import type { ChannelListQuery, ListPage, PageParam } from '~/query/types';
@@ -86,7 +86,7 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
   const pageParams: PageParam[] = [];
   for (let pageParam: PageParam | null | undefined = initialPageParam; pageParam !== undefined && pageParam !== null; ) {
     const request = { client: queryClient, queryKey, meta, signal, pageParam, direction: 'forward' as const };
-    const page = await readRequest(async () => queryFn(request), signal);
+    const page = await fetchWithinRateLimit(async () => queryFn(request), signal);
     pages.push(page);
     pageParams.push(pageParam);
     pageParam = getNextPageParam(page, pages, pageParam, pageParams);
@@ -99,10 +99,10 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
  * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
  */
 async function readChannelRow(entityType: ChannelEntityType, { organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
-  const readOne = getChannelModule(entityType)?.readOne;
-  if (!readOne) return null;
+  const fetchOne = getChannelModule(entityType)?.fetchOne;
+  if (!fetchOne) return null;
   try {
-    return await readRequest(() => readOne({ organizationId, id }), signal);
+    return await fetchWithinRateLimit(() => fetchOne({ organizationId, id }), signal);
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
     throw error;
@@ -162,7 +162,7 @@ async function manifestChannels(
 /** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization; one that is not there counts as left out. */
 async function readAttachmentRows({ organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
-  const rows = await readAllRows('attachment', { organizationId }, { signal }).catch((error) => {
+  const rows = await fetchAllRows('attachment', { organizationId }, { signal }).catch((error) => {
     if (isForbidden(error)) return [];
     throw error;
   });
@@ -190,7 +190,7 @@ export async function* channelBundleEntries(
       continue;
     }
     try {
-      const rows = await readAllRows(entityType, { organizationId, channelId }, { signal, onProgress: (rows) => onProgress({ entityType, rows }) });
+      const rows = await fetchAllRows(entityType, { organizationId, channelId }, { signal, onProgress: (rows) => onProgress({ entityType, rows }) });
       rowsByType.set(entityType, rows);
     } catch (error) {
       if (!isForbidden(error)) throw error;

@@ -114,7 +114,7 @@ and the renderers.
     policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateResponse` and `dispatchUpdated` in its own
     operation. `fieldOps` never specifies an ancestor id column, which the contract rejects at boot: a type whose
     rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
-  - **List** (`get-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
+  - **List** (`list-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageSlice` (`offset`, `limit`) that the handler's
     `readListPage` passes it, which also opens and issues the page tokens.
@@ -278,12 +278,12 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - **One row** (`to-organization-response.ts`): every operation that returns one channel calls
   `toChannelResponse(ctx, '<name>', row, binding, include)`, which fills its writers, the counts the caller
   may read, the caller's membership and `inheritedToolsConfig`; a module with counts of its own merges them in.
-- **List** (`get-organizations.ts`, `findListedOrganizations`): `resolveChannelListFilters(ctx, '<name>', input)`
+- **List** (`list-organizations.ts`, `findListedOrganizations`): `resolveChannelListFilters(ctx, '<name>', input)`
   decides which rows the list narrows to (the caller's memberships, another user's with `memberUserId` in the
   organizations where the caller sees them, every readable row of one organization with `scope=organization`) and
   rejects the filters that do not fit, among them `scope=organization` without `organizationId`: pass the list's
   `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the exact total and the sort
-  columns, to which the module adds its own; `readChannelListIncluded(ctx, '<name>', rows, include)` gives each
+  columns, to which the module adds its own; `findChannelListIncluded(ctx, '<name>', rows, include)` gives each
   row's `included`.
 - **Create** (`create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
   read the parents in one query with `resolveEntities` and reject one from another organization;

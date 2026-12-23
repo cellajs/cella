@@ -21,9 +21,9 @@ vi.mock('~/utils/waits', async (importOriginal) => {
   return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 vi.mock('~/query/query-client', async () => ({ queryClient: new (await import('@tanstack/react-query')).QueryClient() }));
-vi.mock('~/modules/bundle/on-demand/read-all-rows', async (importOriginal) => ({
+vi.mock('~/modules/bundle/on-demand/fetch-all-rows', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  readAllRows: async (entityType: string) => (rows[entityType] ?? []).map((row) => ({ ...row })),
+  fetchAllRows: async (entityType: string) => (rows[entityType] ?? []).map((row) => ({ ...row })),
 }));
 vi.mock('~/query/lists/entity-query-registry', async (importOriginal) => {
   const actual: object = await importOriginal();
@@ -38,7 +38,7 @@ vi.mock('~/lib/entity-modules', () => ({
   getChannelListQuery: () => undefined,
   getChannelModule: (entityType: string) => ({
     bundleSection: declaredChannels[entityType],
-    readOne:
+    fetchOne:
       entityType === 'organization'
         ? async () => {
             const { ApiError } = await import('~/lib/api');

@@ -28,7 +28,7 @@ export type { SessionFacts, SessionRevocationReason } from '#/modules/auth/core/
 export { findSessionStates, type SessionState } from '#/modules/auth/core/sessions/sessions-queries';
 export { sessionBaseSchema } from '#/modules/auth/core/sessions/sessions-schema';
 export { type StepUpKind, type StepUpMethod, stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';
-export { readStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
-export { issueHandoffToken, issueTokens, readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+export { findStepUp, requireStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/find-step-up';
+export { issueHandoffToken, issueTokens, requireHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 export { type LinkTokenKind, tokenLinkUrl, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 export { deleteInvitationTokens } from '#/modules/auth/core/tokens/tokens-queries';

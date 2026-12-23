@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { requireSystemAdminAddress, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { issueCookieToken, readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueCookieToken, requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
 import type { WebAuthnAssertion } from '#/modules/auth/flows/passkeys/passkeys-schema';
@@ -28,8 +28,8 @@ export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, au
  * @throws AppError 400 `invalid_request` for a challenge no sign-in issued.
  * @throws AppError 404 `not_found` when the challenge's user is gone.
  */
-export const readMfaChallenge = async (ctx: RequestContext): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> => {
-  const token = await readCookieToken(ctx, 'mfa-challenge');
+export const requireMfaChallenge = async (ctx: RequestContext): Promise<{ user: UserModel; token: TokenModel; authMethod: AuthMethod }> => {
+  const token = await requireCookieToken(ctx, 'mfa-challenge');
 
   // `startMfaChallenge` records both: a challenge without them comes from no sign-in.
   const { userId, authMethod } = token;
@@ -50,7 +50,7 @@ export type MfaProof = { factor: 'totp'; code: string } | { factor: 'passkey'; a
  * @throws what the factor's verification throws (`verifyTotp`, `verifyPasskeyAssertion`).
  */
 export const completeMfaChallenge = async (ctx: RequestContext, proof: MfaProof) => {
-  const { user, token, authMethod } = await readMfaChallenge(ctx);
+  const { user, token, authMethod } = await requireMfaChallenge(ctx);
   // This request's address may differ from the one that got the challenge.
   await requireSystemAdminAddress(ctx, user);
 

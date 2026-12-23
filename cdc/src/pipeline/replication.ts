@@ -16,7 +16,7 @@ import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
-import { readResetState, readSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './verify';
+import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './verify';
 
 /** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
 function replicationConnection() {
@@ -121,8 +121,8 @@ interface SubscriptionSteps {
 
 /** Rebuilds sync counters between subscriptions for unrecoverable states the WAL cannot repair. */
 export async function runFullResets(slotCreated: boolean): Promise<void> {
-  await readSyncStateIfMissing();
-  const { lastActivityAt, countersAreLost } = await readResetState();
+  await loadSyncStateIfMissing();
+  const { lastActivityAt, countersAreLost } = await findResetState();
   if (slotCreated) {
     const { failure } = replicationState;
     return rebuildSyncCounters('lost_slot', {

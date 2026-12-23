@@ -166,6 +166,6 @@ describe('connections, managed per tenant by system admins', async () => {
     setTestConfig({ enabledAuthMethods: ['passkey'] });
     onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] }));
     const headers = await adminHeaders();
-    await expectRejection(await call(listConnections, { path: { tenantId: organization.id }, headers }), 400, 'forbidden_auth_method');
+    await expectRejection(await call(listConnections, { path: { tenantId: organization.id }, headers }), 400, 'invalid_auth_method');
   });
 });

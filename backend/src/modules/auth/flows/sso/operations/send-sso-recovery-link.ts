@@ -31,7 +31,7 @@ const ssoAddIdentityPath = (connectionId: string) => `/account?addIdentity=${con
 
 /**
  * Emails a magic link to the remembered collision's address once: another link takes another sign-in at the institution.
- * @throws AppError 400 `forbidden_auth_method` while magic links are off, 401 `sso_recovery_expired` without an active offer.
+ * @throws AppError 400 `invalid_auth_method` while magic links are off, 401 `sso_recovery_expired` without an active offer.
  */
 export const sendSsoRecoveryLinkOp = async (ctx: RequestContext) => {
   requireSwitchOn({ authMethod: 'magic' });

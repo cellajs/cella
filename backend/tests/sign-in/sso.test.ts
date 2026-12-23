@@ -685,7 +685,7 @@ describe('SSO sign-in through an institution', async () => {
       await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
 
       setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
-      await expectRejection(await recover(), 400, 'forbidden_auth_method');
+      await expectRejection(await recover(), 400, 'invalid_auth_method');
       setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
       expect((await recover()).response.status).toBe(200);

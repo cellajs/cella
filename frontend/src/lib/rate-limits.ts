@@ -12,7 +12,7 @@ const readReport = ({ headers }: Response) => {
   return left && seconds ? { left: Number(left), resetsAt: Date.now() + Number(seconds) * 1000 } : null;
 };
 
-export const recordRateLimit = (response: Response) => {
+export const noteRateLimit = (response: Response) => {
   lastReport = readReport(response) ?? lastReport;
 };
 

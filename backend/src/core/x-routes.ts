@@ -19,10 +19,10 @@ import {
 } from '#/core/openapi-extensions';
 import {
   checksAuthoringRules,
-  recordCustomVerb,
-  recordDocumentedErrors,
-  recordPatchBody,
-  recordResponseSchemas,
+  noteCustomVerb,
+  noteDocumentedErrors,
+  notePatchBody,
+  noteResponseSchemas,
   requireNoAncestorColumns,
   undeclaredResponseMembers,
 } from '#/core/openapi-validation';
@@ -221,9 +221,9 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const route = `${config.operationId} (${config.method} ${config.path})`;
   validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
-  if (verb) recordCustomVerb(verb);
+  if (verb) noteCustomVerb(verb);
   const patchMedia = config.method === 'patch' ? config.request?.body?.content['application/json'] : undefined;
-  if (patchMedia && 'schema' in patchMedia) recordPatchBody(config.operationId, patchMedia.schema);
+  if (patchMedia && 'schema' in patchMedia) notePatchBody(config.operationId, patchMedia.schema);
   // A read declares a limiter only where its own budget differs from the read pace.
   const limited = config.method === 'get' && !config.xRateLimiter?.length ? { ...config, xRateLimiter: [readLimiter] } : config;
   const [authGuard, ...listed] = collectExtensionMiddleware(limited);
@@ -290,8 +290,8 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };
-  recordResponseSchemas(config.operationId, responses);
-  recordDocumentedErrors(
+  noteResponseSchemas(config.operationId, responses);
+  noteDocumentedErrors(
     config.operationId,
     Object.keys(responses)
       .map(Number)

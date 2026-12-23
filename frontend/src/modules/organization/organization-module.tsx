@@ -3,7 +3,7 @@
 import { defineFrontendModule } from '~/lib/module';
 import { dangerToolBase, detailsToolBase, generalToolBase, tabsToolBase } from '~/modules/entities/channel-settings-tools';
 import { openCreateOrganizationDialog } from '~/modules/organization/create-organization-form';
-import { organizationsListQueryOptions, readOrganization } from '~/modules/organization/query';
+import { fetchOrganization, organizationsListQueryOptions } from '~/modules/organization/query';
 import { getRouter } from '~/routes/-router-instance';
 import { lazyNamed } from '~/utils/lazy-named';
 
@@ -32,7 +32,7 @@ defineFrontendModule({
       label: 'c:organization_other',
     },
     listQuery: (params) => organizationsListQueryOptions(params),
-    readOne: (params) => readOrganization(params),
+    fetchOne: (params) => fetchOrganization(params),
   },
   tools: [
     {

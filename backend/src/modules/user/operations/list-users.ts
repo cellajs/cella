@@ -15,7 +15,7 @@ import type { PageSlice } from '#/utils/list-page';
  * @throws AppError 403 `forbidden` (`meta.reason: 'system_role'`) for anyone else filtering or sorting by role, or
  * asking for anonymous accounts.
  */
-export async function getUsersOp(ctx: UserContext, input: z.infer<typeof userListQuerySchema>, { offset, limit }: PageSlice) {
+export async function listUsersOp(ctx: UserContext, input: z.infer<typeof userListQuerySchema>, { offset, limit }: PageSlice) {
   const { isSystemAdmin } = ctx.var;
   const { q, orderBy, role, includeAnonymous, sharedFirst } = input;
   const { field, direction } = orderBy;

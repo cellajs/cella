@@ -26,7 +26,7 @@ interface JobsHealthSnapshot {
 }
 
 /** Reads the job store without the jobs service; a schema absent before the first migrate reads as not installed. */
-export async function readJobsHealth(): Promise<JobsHealthSnapshot> {
+export async function findJobsHealth(): Promise<JobsHealthSnapshot> {
   const schema = sql.raw(jobsSchema);
   const empty: JobsHealthSnapshot = { installed: false, cronAgeMs: null, queues: [] };
 

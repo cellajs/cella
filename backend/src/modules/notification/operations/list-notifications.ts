@@ -24,7 +24,7 @@ type GetNotificationsInput = Omit<FindNotificationsOpts, keyof InboxReader>;
  * The inbox page and its unread count in one response: the badge never disagrees with the list.
  * A row whose subject the user may no longer read comes with no actor, no channel and an empty subject name.
  */
-export async function getNotificationsOp(ctx: UserContext, input: GetNotificationsInput) {
+export async function listNotificationsOp(ctx: UserContext, input: GetNotificationsInput) {
   const reader = {
     userId: ctx.var.user.id,
     organizationIds: [...new Set(ctx.var.memberships.map(({ organizationId }) => organizationId))],

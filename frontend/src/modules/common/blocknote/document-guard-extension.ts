@@ -272,7 +272,7 @@ const holdsBlock = (doc: PMNode, id: unknown) => {
 };
 
 // BlockNote's drag sets every editor's `dragging` to the dragged blocks; a drop from another app sets none
-const recordRejectedDrop = (target: EditorView) => {
+const noteRejectedDrop = (target: EditorView) => {
   const ids = target.dragging ? blockIds(target.dragging.slice) : [];
   const source = ids.length ? [...views].find((other) => other !== target && holdsBlock(other.state.doc, ids[0])) : undefined;
   rejectedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
@@ -360,7 +360,7 @@ export const documentGuardExtension = createExtension(() => {
   };
 
   const report = (rejection: Rejection, tr: Transaction, state: EditorState) => {
-    if (view && tr.getMeta('uiEvent') === 'drop') recordRejectedDrop(view);
+    if (view && tr.getMeta('uiEvent') === 'drop') noteRejectedDrop(view);
     queueMicrotask(() => {
       if (rejection === 'nesting') toaster(i18n.t('c:nesting_limit.text', { count: maxNestingLevels }));
       else if (isPaste(tr)) toaster.warning(i18n.t('c:paste_too_large'), { description: i18n.t('c:paste_too_large.text') });

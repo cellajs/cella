@@ -10,7 +10,7 @@ vi.mock('~/utils/waits', async (importOriginal) => {
   return { ...actual, pause: (_ms: number, signal?: AbortSignal) => actual.pause(0, signal) };
 });
 
-const { readAllRows } = await import('~/modules/bundle/on-demand/read-all-rows');
+const { fetchAllRows } = await import('~/modules/bundle/on-demand/fetch-all-rows');
 
 interface Row {
   id: string;
@@ -55,15 +55,15 @@ const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
 const liveIds = () => ids(server.rows.filter((row) => row.deletedAt === null));
 
 // An export holds every row the board shows, also a row CDC has not sequenced yet, whose `seq` is below 0.
-describe('readAllRows and rows CDC has not sequenced', () => {
+describe('fetchAllRows and rows CDC has not sequenced', () => {
   it('reads a row whose seq is below 0 through the range fetch', async () => {
     reset([unsequenced(1), unsequenced(2), existing(3, 7)]);
-    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(2), id(3)]);
+    expect(ids(await fetchAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(2), id(3)]);
   });
 
   it('reads every row when more rows are unsequenced than one chunk holds, and sequenced ones follow', async () => {
     reset([...Array.from({ length: rangeChunkSize + 3 }, (_, n) => unsequenced(n)), existing(9000, 4), existing(9001, 9)]);
-    const read = await readAllRows('attachment', scope, { signal: new AbortController().signal });
+    const read = await fetchAllRows('attachment', scope, { signal: new AbortController().signal });
     expect(read).toHaveLength(rangeChunkSize + 5);
     expect(ids(read)).toEqual(liveIds());
   });
@@ -76,17 +76,17 @@ describe('readAllRows and rows CDC has not sequenced', () => {
       existing(8002, 0),
       existing(9000, 4),
     ]);
-    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
+    expect(ids(await fetchAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
   });
 
   it('leaves out a draft and an unsequenced tombstone', async () => {
     reset([unsequenced(1), { ...unsequenced(2), publishedAt: null }, { ...unsequenced(3), deletedAt: '2026-12-01T00:00:00.000Z' }, existing(4, 4)]);
-    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(4)]);
+    expect(ids(await fetchAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual([id(1), id(4)]);
   });
 });
 
 // A read of several chunks meets writes between them: each moves its row past the read's position
-describe('readAllRows and writes during the read', () => {
+describe('fetchAllRows and writes during the read', () => {
   it('reads a row CDC sequences after the read passed the unsequenced rows, and one it sequences before', async () => {
     reset([...Array.from({ length: rangeChunkSize + 2 }, (_, n) => unsequenced(n)), existing(9000, 5)]);
     server.beforeChunk = (served) => {
@@ -94,13 +94,13 @@ describe('readAllRows and writes during the read', () => {
       touch(server.rows[1]);
       touch(server.rows[rangeChunkSize + 1]);
     };
-    expect(ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
+    expect(ids(await fetchAllRows('attachment', scope, { signal: new AbortController().signal }))).toEqual(liveIds());
   });
 
   it('drops a row deleted after the read passed it', async () => {
     reset([...Array.from({ length: rangeChunkSize }, (_, n) => existing(n, n + 1)), unsequenced(9000)]);
     server.beforeChunk = (served) => served === 1 && touch(server.rows[3], true);
-    const read = ids(await readAllRows('attachment', scope, { signal: new AbortController().signal }));
+    const read = ids(await fetchAllRows('attachment', scope, { signal: new AbortController().signal }));
     expect(read).toEqual(liveIds());
     expect(read).not.toContain(id(3));
     expect(read).toContain(id(9000));

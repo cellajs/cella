@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
-import { issueToken, readCookieToken, redeemToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { issueToken, redeemToken, requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { type AddressedTokenKind, isTokenKind, type LinkTokenKind, tokenPolicies } from '#/modules/auth/core/tokens/token-policies';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { hashToken } from '#/utils/hash-token';
@@ -31,7 +31,7 @@ const app = new Hono<Env>()
   .get('/read/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
     if (!isAddressedKind(kind)) return ctx.body(null, 404);
-    return ctx.json(await readCookieToken(ctx, kind));
+    return ctx.json(await requireCookieToken(ctx, kind));
   })
   .post('/spend/:kind', async (ctx) => {
     const kind = ctx.req.param('kind');
@@ -203,7 +203,7 @@ describe('redeemToken', () => {
   });
 });
 
-describe('readCookieToken', () => {
+describe('requireCookieToken', () => {
   it('reads the redeemed link its cookie identifies, and spends nothing', async () => {
     const { token, rawToken } = await invitationLink();
     const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');

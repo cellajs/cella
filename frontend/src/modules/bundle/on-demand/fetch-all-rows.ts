@@ -3,7 +3,7 @@
 import type { ProductEntityType } from 'shared';
 import { isUnpublishedDraft } from 'shared/published-rows';
 import { getEntityRangeFetch, rangeChunkSize, rowOutsideRange, seqOf } from '~/query/lists/entity-query-registry';
-import { readRequest } from '~/query/lists/read-whole-list';
+import { fetchWithinRateLimit } from '~/query/lists/read-whole-list';
 import type { RowBase } from '~/query/lists/types';
 import { isTombstone } from '~/query/lists/write-rows';
 import type { QueryOrgContext } from '~/query/types';
@@ -13,7 +13,7 @@ interface RowScope extends QueryOrgContext {
   channelId?: string;
 }
 
-interface ReadAllRowsOptions {
+interface FetchAllRowsOptions {
   signal: AbortSignal;
   /** Called after each chunk with the number of existing rows read so far. */
   onProgress?: (rows: number) => void;
@@ -32,7 +32,7 @@ const beforeEveryRow = Number.MIN_SAFE_INTEGER;
 const isGone = (row: RowBase) => isTombstone(row) || isUnpublishedDraft(row);
 
 /** Reads every existing row of `entityType` the caller can read in `scope`, without touching the query cache. */
-export async function readAllRows(entityType: ProductEntityType, scope: RowScope, { signal, onProgress }: ReadAllRowsOptions): Promise<RowBase[]> {
+export async function fetchAllRows(entityType: ProductEntityType, scope: RowScope, { signal, onProgress }: FetchAllRowsOptions): Promise<RowBase[]> {
   const rangeFetch = getEntityRangeFetch(entityType);
   if (!rangeFetch) throw new Error(`${entityType} registers no range fetch`);
 
@@ -41,7 +41,7 @@ export async function readAllRows(entityType: ProductEntityType, scope: RowScope
   for (let chunks = 0; ; chunks++) {
     if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${rangeChunkSize} rows`);
     const query = { afterSeq, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
-    const { results } = await readRequest(() => rangeFetch({ ...scope, query }), signal);
+    const { results } = await fetchWithinRateLimit(() => rangeFetch({ ...scope, query }), signal);
     if (rowOutsideRange(results, query)) throw new Error(`A range fetch of ${entityType} returned rows outside its range`);
 
     // A row changed during the read comes again later: the last read wins, and a deletion or draft drops it

@@ -12,11 +12,11 @@ import { authGeneralRoutes } from '#/modules/auth/core/general/general-routes';
 import { acceptInvitationTokenOp } from '#/modules/auth/core/invitations/operations/accept-invitation-token';
 import { confirmInvitationAddressOp } from '#/modules/auth/core/invitations/operations/confirm-invitation-address';
 import { getRedeemedLinkOp } from '#/modules/auth/core/invitations/operations/get-redeemed-link';
-import { resendInvitationByTokenOp } from '#/modules/auth/core/invitations/operations/resend-invitation-with-token';
+import { resendInvitationWithTokenOp } from '#/modules/auth/core/invitations/operations/resend-invitation-with-token';
 import { signOutOp } from '#/modules/auth/core/sessions/operations/sign-out';
 import '#/modules/auth/core/sessions/session-listeners';
 import { confirmHeldLink, openLinkToken } from '#/modules/auth/core/tokens/operations/open-link-token';
-import { readCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireCookieToken, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { getIp } from '#/utils/get-ip';
 
 const app = new OpenAPIHono<Env>();
@@ -37,7 +37,7 @@ app.openapi(authGeneralRoutes.checkEmail, async (ctx) => {
 });
 
 app.openapi(authGeneralRoutes.getMfaChallenge, async (ctx) => {
-  const { email } = await readCookieToken(ctx, 'mfa-challenge');
+  const { email } = await requireCookieToken(ctx, 'mfa-challenge');
   return ctx.json({ email }, 200, { 'Cache-Control': 'no-store' });
 });
 
@@ -56,7 +56,7 @@ app.openapi(authGeneralRoutes.redeemLinkToken, async (ctx) => {
 app.openapi(authGeneralRoutes.getRedeemedLink, async (ctx) => {
   const { kind, id: tokenId } = ctx.req.valid('param');
 
-  const token = await readCookieToken(ctx, kind);
+  const token = await requireCookieToken(ctx, kind);
   // Return 401 not_found when the cookie token id differs from the path param.
   if (token.id !== tokenId) throw new AppError(401, `${kind}_not_found`, 'warn');
 
@@ -64,7 +64,7 @@ app.openapi(authGeneralRoutes.getRedeemedLink, async (ctx) => {
 });
 
 app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
-  const token = await readCookieToken(ctx, 'invitation');
+  const token = await requireCookieToken(ctx, 'invitation');
 
   // Clear the browser's invitation cookie after acceptance deletes the DB tokens.
   const entity = await acceptInvitationTokenOp(ctx, token);
@@ -74,7 +74,7 @@ app.openapi(authGeneralRoutes.acceptInvitationToken, async (ctx) => {
 });
 
 app.openapi(authGeneralRoutes.confirmInvitationAddress, async (ctx) => {
-  const token = await readCookieToken(ctx, 'invitation');
+  const token = await requireCookieToken(ctx, 'invitation');
 
   await confirmInvitationAddressOp(ctx, token);
 
@@ -85,7 +85,7 @@ app.openapi(authGeneralRoutes.resendInvitationWithToken, async (ctx) => {
   const { tokenId } = ctx.req.valid('json');
 
   // Always return 204 to avoid disclosing whether an invitation id exists.
-  await resendInvitationByTokenOp(ctx, tokenId);
+  await resendInvitationWithTokenOp(ctx, tokenId);
 
   return ctx.body(null, 204);
 });

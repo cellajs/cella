@@ -9,7 +9,7 @@ import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { deleteReplacedImages } from '#/modules/entities/operations/delete-replaced-images';
 import type { updateMeBodySchema } from '#/modules/me/me-schema';
 import { nameAfterUpdate } from '#/modules/user/helpers/name-after-update';
-import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
+import { requireSignedInUser } from '#/modules/user/operations/require-signed-in-user';
 import { updateUser } from '#/modules/user/user-queries';
 
 /**
@@ -31,5 +31,5 @@ export async function updateMeOp(ctx: UserContext, input: z.infer<typeof updateM
   invalidateCache.user(user.id);
   await deleteReplacedImages({ holder: { userId: user.id }, before: user, after: input });
 
-  return readSignedInUser(ctx);
+  return requireSignedInUser(ctx);
 }

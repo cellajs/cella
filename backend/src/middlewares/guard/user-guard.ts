@@ -10,8 +10,8 @@ import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import {
   asksForEmbeddedSession,
   deleteAuthCookie,
+  findStepUp,
   getAuthCookie,
-  readStepUp,
   resolveSession,
   type SessionFacts,
   type StepUpMethod,
@@ -24,7 +24,7 @@ import { isSystemAdminAddress } from '#/utils/system-admin-address';
  */
 const systemRoleStepUpMethods = async (ctx: RequestContext, session: SessionFacts): Promise<StepUpMethod[] | null> => {
   const kind = ctx.req.method === 'GET' ? 'system' : 'factor';
-  const { steppedUp, methods } = await readStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
+  const { steppedUp, methods } = await findStepUp({ var: { session, stepUpCookie: ctx.var.stepUpCookie } }, kind);
   return steppedUp ? null : methods;
 };
 

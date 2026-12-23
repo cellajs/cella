@@ -4,7 +4,7 @@ import { PgBoss } from 'pg-boss';
 import { testDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scheduleJobs } from '#/lib/jobs';
-import { gradeJobs, readJobsHealth } from '#/lib/jobs-health';
+import { findJobsHealth, gradeJobs } from '#/lib/jobs-health';
 import { getBackendJobs } from '#/lib/module';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import { installJobsSchema } from '../../scripts/db/install-jobs-schema';
@@ -86,7 +86,7 @@ describe('job store as runtime_role', () => {
       const workerId = await boss.work(testQueue, { pollingIntervalSeconds: 0.5 }, run);
       await expect.poll(async () => (await boss.findJobs(testQueue, { id: id as string }))[0]?.state, { timeout: 10_000 }).toBe(state);
       await boss.offWork(testQueue, { id: workerId, wait: true });
-      const snapshot = await readJobsHealth();
+      const snapshot = await findJobsHealth();
       return gradeJobs({ ...snapshot, queues: snapshot.queues.filter((queue) => queue.name === testQueue) }, [testQueue]).reason ?? '';
     };
 
@@ -100,7 +100,7 @@ describe('job store as runtime_role', () => {
   });
 
   it('reports the store in health', async () => {
-    const snapshot = await readJobsHealth();
+    const snapshot = await findJobsHealth();
     expect(snapshot.installed).toBe(true);
     expect(snapshot.queues.map((queue) => queue.name)).toEqual(expect.arrayContaining(getBackendJobs().map((job) => job.name)));
     const component = gradeJobs(

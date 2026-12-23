@@ -34,7 +34,7 @@ type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { ou
  * An earlier invitation at a role the inviter may not hand out is left out as rejected.
  * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
  */
-export async function createMembershipsOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
+export async function inviteMembersOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
   const { db, user, organization } = ctx.var;
 
   const { entity, stored } = await requireMemberManagement(ctx, { channelId, channelType }, [role], 'update');

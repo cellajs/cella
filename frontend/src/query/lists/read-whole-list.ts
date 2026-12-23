@@ -44,7 +44,7 @@ const retryAfterMs = (error: unknown) => {
 };
 
 /** Waits for the user's share of the read rate limit before each try, and retries a transient failure. */
-export async function readRequest<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+export async function fetchWithinRateLimit<T>(send: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let failures = 0; ; ) {
     await pause(rateLimitWaitMs(userReadFraction), signal);
     try {
@@ -70,7 +70,7 @@ async function* listPages<T>(fetchPage: FetchPage<T>, signal?: AbortSignal): Asy
   let read = 0;
   for (let pages = 0; ; pages++) {
     if (pages >= maxPages) throw new Error(`A list kept growing: its read found no end in ${maxPages} pages`);
-    const page = await readRequest(() => fetchPage(request, signal), signal);
+    const page = await fetchWithinRateLimit(() => fetchPage(request, signal), signal);
     yield page;
     read += page.results.length;
     if (pages === 0) fullPage = page.results.length;

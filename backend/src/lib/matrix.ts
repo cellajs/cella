@@ -74,7 +74,7 @@ export const joinedRooms = (bot: MatrixBot) => call(bot, 'GET', '/joined_rooms',
 export const join = (bot: MatrixBot, roomId: string) => call(bot, 'POST', `${roomPath(roomId)}/join`, z.unknown(), {});
 
 /** Whether encryption is on in a room the bot is a member of. */
-export async function readEncryption(bot: MatrixBot, roomId: string): Promise<MatrixResult<boolean>> {
+export async function fetchEncryption(bot: MatrixBot, roomId: string): Promise<MatrixResult<boolean>> {
   const state = await call(bot, 'GET', `${roomPath(roomId)}/state/m.room.encryption`, z.unknown());
   if (state.ok) return { ok: true, data: true };
   // A room without the state event never had encryption switched on.

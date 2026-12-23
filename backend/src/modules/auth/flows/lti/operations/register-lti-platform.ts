@@ -10,7 +10,7 @@ import { baseDb } from '#/db/db';
 import { constraintErrorType } from '#/lib/error';
 import { guardedFetch, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
@@ -138,7 +138,7 @@ const takenClientIdRejection = async (
  */
 export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) => {
   const kind = 'lti-registration';
-  const link = await readHandoffToken({ kind, rawToken: query.link });
+  const link = await requireHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
   await requireTenantRoom(dbCtx, link.organizationId);
   const configurationUrl = await vetConfigurationUrl(query.openid_configuration, options);

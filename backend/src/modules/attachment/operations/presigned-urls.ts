@@ -88,7 +88,7 @@ async function signFiles(
 }
 
 /** Signs private-bucket download URLs for up to 50 attachments the caller may read. */
-export async function getPresignedUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
+export async function presignAttachmentUrlsOp(ctx: ActorContext, { items }: PresignedUrlsBody): Promise<PresignedUrlsResult> {
   const { allowed } = await partitionByPermission(ctx, 'read', 'attachment', idsOf(items));
   return signFiles(allowed, items);
 }
@@ -113,7 +113,7 @@ const isFileOf = (entityType: ProductEntityType, row: Record<string, unknown> & 
  * Signs only the files of the shared row whose link code a visitor presents; no URL outlives the share's end.
  * @returns Undefined when the code opens no row of `entityType` in the tenant, or the share ends within a second.
  */
-export async function presignSharedFilesOp(
+export async function presignAttachmentShareUrlsOp(
   readCtx: TenantDbContext,
   entityType: ProductEntityType,
   access: Access,

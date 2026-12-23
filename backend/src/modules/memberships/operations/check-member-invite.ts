@@ -11,7 +11,7 @@ import type { channelRefSchema } from '#/schemas';
 type CheckMemberInviteInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
 
 /** What an invite would do with each address; nothing is written or sent. */
-export async function checkInvitesOp(ctx: UserContext & OrgContext, { emails, channelId, channelType }: CheckMemberInviteInput) {
+export async function checkMemberInviteOp(ctx: UserContext & OrgContext, { emails, channelId, channelType }: CheckMemberInviteInput) {
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
   requirePeopleRead(ctx, channelType, entity);
 

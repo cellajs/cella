@@ -25,7 +25,7 @@ import type { SessionRevocationReason } from '#/modules/auth/core/sessions/sessi
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { DrizzleAdapter } from '#/modules/oauth-server/adapter';
-import { readSigningJwks } from '#/modules/oauth-server/keystore';
+import { findSigningJwks } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
 import { type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
@@ -548,7 +548,7 @@ describe('OAuth grants', async () => {
       const accountId = created.serviceAccount.id;
 
       // Signed with the server's own key and otherwise well-formed: only the grant and key ids are missing.
-      const [signingJwk] = (await readSigningJwks()).keys;
+      const [signingJwk] = (await findSigningJwks()).keys;
       const key = await importJWK(signingJwk, 'RS256');
       const sign = (claims: Record<string, unknown>, sub: string) =>
         new SignJWT({ organization_id: ctx.org.id, scope: 'attachment:read', ...claims })

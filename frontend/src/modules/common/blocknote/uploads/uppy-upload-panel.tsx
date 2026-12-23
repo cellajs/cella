@@ -6,7 +6,7 @@ import { appConfig, type UploadTemplateId } from 'shared';
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { isSystemUploadTemplate } from 'shared/upload-visibility';
-import { readLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
+import { fetchLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import {
   type CustomBlockMediaTypes,
@@ -147,7 +147,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
   const linkMedia = appConfig.has.linkCards && target.adds && target.look === 'tile' && isAttachmentMedia(media) ? media : undefined;
   // The link becomes a tile with no upload, once its row exists.
   const link: LinkSource | undefined = linkMedia && {
-    read: (url) => readLinkAttachment(url, linkMedia),
+    read: (url) => fetchLinkAttachment(url, linkMedia),
     add: async (attachment) => {
       await linkMedia.upload.persist([attachment]);
       addAtRef.current = addLinkBlock(editor, attachment, addAtRef.current);

@@ -25,12 +25,12 @@ export interface ChannelModuleConfig {
   /** Hides the member-count column in the members table until a user shows it. */
   hideMemberCount?: boolean;
   /** Reads a channel by id, including a channel no list holds. */
-  readOne?: (params: ChannelReadParams) => Promise<{ id: string; name: string }>;
+  fetchOne?: (params: ChannelFetchParams) => Promise<{ id: string; name: string }>;
   /** How an export writes these rows; without one they take `defaultChannelBundleSection`. */
   bundleSection?: BundleSection;
 }
 
-export interface ChannelReadParams extends QueryOrgContext {
+export interface ChannelFetchParams extends QueryOrgContext {
   id: string;
 }
 

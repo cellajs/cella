@@ -30,7 +30,7 @@ export const afterMembershipsRemoved = (removed: { id: string; userId: string }[
  * @throws AppError 403 `role_exceeds_actor` when one outranks the actor: nobody is removed.
  * @throws AppError 409 `write_conflict` when one changed role or left after the checks read them: nobody is removed.
  */
-export async function deleteMembershipsOp(ctx: UserContext & OrgContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
+export async function batchDeleteMembersOp(ctx: UserContext & OrgContext, { userIds, channelId, channelType }: DeleteMembershipsInput) {
   // Read first for their roles: no detail about them is returned before the checks pass.
   const targets = await findMembershipsByUserIdsAndChannel(ctx, { userIds, channelId });
   const rejectedIds = userIds.filter((id) => !targets.some((target) => target.userId === id));

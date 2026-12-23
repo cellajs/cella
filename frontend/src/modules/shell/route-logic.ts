@@ -10,7 +10,7 @@ import { keepEmbeddedSessionSecret, takeEmbeddedHandoffCode } from '~/lib/embedd
 import { memoryBoot } from '~/lib/memory-boot';
 import { requireSession } from '~/modules/auth/route-logic';
 import { getEmbeddedChannelRoute } from '~/modules/entities/channel-route';
-import { myMembershipsQueryOptions, readMe } from '~/modules/me/query';
+import { loadMe, myMembershipsQueryOptions } from '~/modules/me/query';
 import { getMenuData } from '~/modules/navigation/menu-sheet/helpers/get-menu-data';
 import { unseenCountsQueryOptions } from '~/modules/seen/query';
 import { userStore } from '~/modules/user/user-store';
@@ -25,7 +25,7 @@ export async function appLayoutBeforeLoad({ location, cause }: { location: Parse
     if (!userStore.getState().lastUser) throw redirect({ to: '/about', replace: true });
     // Probes /me first: after a backend-driven sign-in the store is empty while the cookie is valid.
     try {
-      await readMe();
+      await loadMe();
     } catch {
       throw redirect({ to: '/auth/authenticate', replace: true });
     }
@@ -43,7 +43,7 @@ async function startSignedInApp(): Promise<void> {
   // Start stream early so catchup runs in parallel with route loaders
   void streamManager.connect();
   // Only a 401 disconnects: `disconnect()` also drops the stream's reconnect handlers for good.
-  readMe().catch((error) => {
+  loadMe().catch((error) => {
     if (error instanceof ApiError && error.status === 401) streamManager.disconnect();
   });
 }
@@ -58,7 +58,7 @@ export async function appLayoutLoader(cause: RouteCause): Promise<void> {
 /** Hydrates the user without blocking paint on `/me`; the query cache reports a failure. */
 export function publicLayoutBeforeLoad({ location, cause }: { location: ParsedLocation; cause: RouteCause }): void {
   if (cause !== 'enter' || location.pathname === '/auth/sign-out') return;
-  readMe().catch(() => {});
+  loadMe().catch(() => {});
 }
 
 /**
@@ -77,7 +77,7 @@ export async function embedLayoutBeforeLoad(cause: RouteCause): Promise<void> {
           if (!event.persisted) void apiFetch(`${appConfig.apiUrl}/auth/sign-out`, { method: 'POST', keepalive: true }).catch(() => {});
         });
       }
-      await readMe();
+      await loadMe();
     } catch (error) {
       if (code && isNetworkError(error)) throw Object.assign(new Error(), { name: 'embedded_handoff_failed' });
       if (!(error instanceof ApiError) || error.status !== 401) throw error;

@@ -12,7 +12,7 @@ import { findSession } from '#/modules/auth/core/sessions/operations/resolve-ses
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { completeMfaChallenge, readMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
+import { completeMfaChallenge, requireMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import {
   issuePasskeyChallenge,
   verifyPasskeyAssertion,
@@ -74,7 +74,7 @@ app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { purpose } = ctx.req.valid('json');
 
   // A sign-in passkey challenge has no account: the account comes from the passkey the browser picks.
-  const user = purpose === 'mfa' ? (await readMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
+  const user = purpose === 'mfa' ? (await requireMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
 
   return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user?.id }), 200);
 });

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { compactVerify, createLocalJWKSet, decodeJwt, decodeProtectedHeader } from 'jose';
-import { readLtiKeySet } from '#/lib/lti-key-set';
+import { loadLtiKeySet } from '#/lib/lti-key-set';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 
 /**
@@ -10,9 +10,9 @@ import type { LtiConnection } from '#/modules/connections/connections-db';
  * @returns Undefined for a signature, algorithm or key that fails.
  * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
  */
-export const readPlatformSignedToken = async (token: string, connection: LtiConnection) => {
+export const verifyPlatformSignedToken = async (token: string, connection: LtiConnection) => {
   const signer = { id: connection.id, jwksUri: connection.config.jwksUri, meta: { connectionId: connection.id } };
-  const keySet = await readLtiKeySet(signer, decodeProtectedHeader(token).kid);
+  const keySet = await loadLtiKeySet(signer, decodeProtectedHeader(token).kid);
   try {
     const { protectedHeader } = await compactVerify(token, createLocalJWKSet(keySet), { algorithms: ['RS256'] });
     return { header: protectedHeader, claims: decodeJwt(token) };

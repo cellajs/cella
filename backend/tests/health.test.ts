@@ -9,7 +9,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 // Keeps the real job store read; a test can make it fail once.
 vi.mock('#/lib/jobs-health', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/jobs-health')>();
-  return { ...actual, readJobsHealth: vi.fn(actual.readJobsHealth) };
+  return { ...actual, findJobsHealth: vi.fn(actual.findJobsHealth) };
 });
 
 async function fetchHealth(query = '') {
@@ -48,10 +48,10 @@ describe('Health endpoint', () => {
   });
 
   it("must not show a failed job store read's own message in the unauthenticated diagnostics", async () => {
-    const { readJobsHealth } = await import('#/lib/jobs-health');
+    const { findJobsHealth } = await import('#/lib/jobs-health');
     const { clearJobsHealthCache } = await import('#/lib/health');
     clearJobsHealthCache();
-    vi.mocked(readJobsHealth).mockRejectedValueOnce(new Error('failed query: select state from pgboss.job_marker'));
+    vi.mocked(findJobsHealth).mockRejectedValueOnce(new Error('failed query: select state from pgboss.job_marker'));
 
     const res = await fetchHealth('?depth=full');
     const text = await res.text();

@@ -10,13 +10,13 @@ import { startHealthReporter, stopHealthReporter } from '../network/health-repor
 import { wsClient } from '../network/websocket-client';
 import { drainBuffers } from './collect-message';
 import { subscribeWithReconnect } from './replication';
-import { readSyncState, startCounterVerifySchedule, stopCounterVerifySchedule } from './verify';
+import { loadSyncState, startCounterVerifySchedule, stopCounterVerifySchedule } from './verify';
 
 /** Starts the CDC service; pipeline stages are documented in `cdc/README.md`. */
 export async function startCdc(): Promise<void> {
   log.info('CDC starting...', { publicationName: cdcPublicationName, slotName: env.CDC_SLOT_NAME });
 
-  await readSyncState().catch((error) => log.warn('Could not read the sync state', { err: error }));
+  await loadSyncState().catch((error) => log.warn('Could not read the sync state', { err: error }));
 
   // Enable logical messages for provenance, security events, and recount fences.
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });

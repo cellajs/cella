@@ -33,10 +33,10 @@ vi.mock('#/modules/entities/sync-requests', () => ({ requestSyncCounters: vi.fn(
 
 // The lost cases have their own tests: here each test passes the loop its own `settle`.
 vi.mock('../pipeline/verify', () => ({
-  readResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
+  findResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildSyncCounters: vi.fn(),
   rebuildWasInterrupted: vi.fn(),
-  readSyncStateIfMissing: vi.fn(),
+  loadSyncStateIfMissing: vi.fn(),
 }));
 
 import { resourceLimits } from '../constants';

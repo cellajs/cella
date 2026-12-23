@@ -21,8 +21,8 @@ import { walLevelProblem } from '../../lib/setup-check';
 import { gradeHealth } from '../../network/health';
 import { createReplicationSlot, findReplicationSlot, runFullResets } from '../../pipeline/replication';
 import {
+  loadSyncState,
   processSyncCounterRequests,
-  readSyncState,
   rebuildSyncCounters,
   startCounterVerifySchedule,
   stopCounterVerifySchedule,
@@ -384,7 +384,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       fence.close();
       expect((await syncState()).fence).not.toBeNull();
 
-      await readSyncState();
+      await loadSyncState();
       await runFullResets(false);
       // The second call stands for the subscription after the first.
       await runFullResets(false);
@@ -405,7 +405,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await stopReading();
       const since = await dbNow();
 
-      await readSyncState();
+      await loadSyncState();
       await runFullResets(false);
 
       expect(await rebuildsSince(since)).toEqual([]);

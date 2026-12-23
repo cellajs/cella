@@ -3,7 +3,7 @@
 import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants } from 'shared';
 import type { OrganizationIdContext } from '#/core/context';
-import { recordReadableRows } from '#/core/list-read-check';
+import { noteReadableRows } from '#/core/list-read-check';
 import { requestOrganizationId, requestOrganizationWhere } from '#/db/utils/request-organization';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
@@ -31,7 +31,7 @@ const typeOfTable = <T extends ProductEntityType | ChannelEntityType>(types: rea
 /** The rows of a product table the caller's read grants reach, inside the request's organization. */
 const grantedProductsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL => {
   const productType = typeOfTable(hierarchy.productTypes, table);
-  recordReadableRows(productType);
+  noteReadableRows(productType);
   const grants = readGrants(accessFrom(ctx), productType, requestOrganizationId(ctx, productType));
   return and(requestOrganizationWhere(ctx, table, productType), grantsWhere(grants, table, productType, ctx.var.actor?.id)) ?? sql`false`;
 };
@@ -65,7 +65,7 @@ export const ownDraftsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL
  */
 export const readableChannelsWhere = (ctx: ReadContext, table: ChannelEntityTable): SQL => {
   const channelType = typeOfTable(hierarchy.channelTypes, table);
-  recordReadableRows(channelType);
+  noteReadableRows(channelType);
   const { organizationId } = ctx.var;
   // A route in an organization reads only its rows, like `getValidChannel`; a list across organizations has none.
   const inOrganization = organizationId ? eq(organizationColumnOf(channelType), organizationId) : undefined;

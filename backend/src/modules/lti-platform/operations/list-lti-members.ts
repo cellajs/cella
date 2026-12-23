@@ -31,7 +31,7 @@ const maxReads = 10;
  *   (`entityType: 'user'`) when the binding or the token's scopes read no people there; 400 `lti_rlid_unsupported` for
  *   `rlid`; 500 on a route without `ltiToolGuard`, which sets no installation.
  */
-export async function getLtiMembersOp(
+export async function listLtiMembersOp(
   ctx: LtiToolContext,
   path: z.infer<typeof ltiMembershipsParamSchema>,
   { role, limit, after, rlid }: z.infer<typeof listLtiMembersQuerySchema>,

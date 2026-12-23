@@ -14,7 +14,7 @@ import { amrOf, cookieSecrets, knownAuthMethods, stepUpProofs } from '#/modules/
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
-import { readSigningJwks } from '#/modules/oauth-server/keystore';
+import { findSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
@@ -143,7 +143,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
 
 /** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */
 export async function createProvider(): Promise<Provider> {
-  const jwks = await readSigningJwks();
+  const jwks = await findSigningJwks();
 
   const configuration: Configuration = {
     adapter: DrizzleAdapter,

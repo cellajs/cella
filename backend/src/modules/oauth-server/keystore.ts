@@ -76,7 +76,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
 }
 
 /** Returns decrypted private JWKs ordered `current`, `next`, `previous`; only `current` signs. */
-export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
+export async function findSigningJwks(): Promise<{ keys: JWK[] }> {
   const rows = await baseDb.select().from(signingKeysTable);
   const order: Record<SigningKeyModel['status'], number> = { current: 0, next: 1, previous: 2 };
   const keys = rows
@@ -90,7 +90,7 @@ export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
  * @throws Error if the keystore has no current signing key.
  */
 export async function currentSigningKey() {
-  const [current] = (await readSigningJwks()).keys;
+  const [current] = (await findSigningJwks()).keys;
   if (!current?.kid) throw new Error('currentSigningKey: the keystore holds no current signing key');
   return { kid: current.kid, key: await importJWK(current, alg) };
 }
@@ -106,7 +106,7 @@ function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
 }
 
 async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
-  const { keys } = await readSigningJwks();
+  const { keys } = await findSigningJwks();
   // Deduplicate by `kid`; duplicate `kid` entries fail JWK verification.
   const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
   verifyCache = { at: Date.now(), keySet };
