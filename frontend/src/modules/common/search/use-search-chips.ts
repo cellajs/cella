@@ -50,8 +50,11 @@ export function useSearchChips({ value, onSearch, onReset, onSearchEnd, chips, g
 
   const apply = (selection: SearchSelection) => {
     if (selection.type === 'text') search.commitTyped();
-    else if (selection.type === 'recent') selection.recent.onPick();
-    else if (selection.type === 'result') selection.onPick();
+    else if (selection.type === 'recent') {
+      // A pick that writes the `value` sent last changes no `value`, which would keep the field's own words
+      search.takeQuery(selection.recent.text);
+      selection.recent.onPick();
+    } else if (selection.type === 'result') selection.onPick();
     else {
       const { group, option } = selection;
       if (group.onReplace && pickingChip?.value) group.onReplace(pickingChip.value, option.value);
