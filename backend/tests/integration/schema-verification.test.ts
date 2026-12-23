@@ -132,10 +132,15 @@ describe('Schema verification', () => {
         'unique-tenant-slug:organizations',
       ],
       [
-        'a channel slug unique across tenants',
-        'ALTER TABLE organizations ADD CONSTRAINT verify_probe_slug UNIQUE (slug)',
+        'an organization slug unique only per tenant',
+        'ALTER TABLE organizations DROP CONSTRAINT organizations_slug_key',
         'unique-slug:organizations',
       ],
+      ...subOrganizationTypes.map((type): [string, string, string] => [
+        `a ${type} slug unique across tenants`,
+        `ALTER TABLE ${tableOf(type)} ADD CONSTRAINT verify_probe_slug UNIQUE (slug)`,
+        `unique-slug-excess:${tableOf(type)}`,
+      ]),
       ['a shareable type without its share columns', 'ALTER TABLE attachments DROP COLUMN share_ends_at', 'share-column:attachments.share_ends_at'],
       ['a share column on a type without a visitor view', 'ALTER TABLE bundles ADD COLUMN shared boolean', 'share-undeclared:bundles'],
       ['a runtime privilege beyond its map', 'GRANT DELETE ON organizations TO runtime_role', 'grant-excess:organizations:DELETE'],

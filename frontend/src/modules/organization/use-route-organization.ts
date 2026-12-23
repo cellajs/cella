@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { organizationQueryOptions } from '~/modules/organization/query';
 
-const orgRouteApi = getRouteApi('/_app/$tenantId/$organizationSlug/organization');
+const orgRouteApi = getRouteApi('/_app/@{$organizationSlug}/organization');
 
 /** Reads the organization the layout's `beforeLoad` cached. */
 export function useRouteOrganization() {

@@ -19,7 +19,7 @@ import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
 export function AttachmentDialogHandler() {
   const navigate = useNavigate();
   const isOpen = useSearch({ strict: false, select: (s) => !!s[attachmentDialogParam] });
-  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organizationId });
+  const organizationId = useMatch({ from: '/_app/@{$organizationSlug}', shouldThrow: false, select: (m) => m.context.organizationId });
 
   useEffect(() => {
     if (!isOpen) return;

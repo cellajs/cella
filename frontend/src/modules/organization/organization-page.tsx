@@ -87,7 +87,7 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
       {isUnpublishedDraft(organization) && canUpdate && (
         <DraftBanner channel={organization} publishForm={<PublishOrganizationForm organization={organization} />} />
       )}
-      <ChannelPageTabs header={header} parentRouteId="/_app/$tenantId/$organizationSlug/organization" />
+      <ChannelPageTabs header={header} parentRouteId="/_app/@{$organizationSlug}/organization" />
     </>
   );
 }

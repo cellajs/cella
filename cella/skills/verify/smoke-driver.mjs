@@ -216,7 +216,7 @@ try {
   check('the home page renders', landed === '/home', { landed });
 
   if (organization) {
-    const orgPath = `/${organization.tenantId}/${organization.slug}`;
+    const orgPath = `/@${organization.slug}`;
     await open(`${orgPath}/organization/attachments`);
     const rows = page.locator('.dg-row');
     await rows

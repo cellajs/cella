@@ -121,6 +121,13 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
   description: 'Registrations for each user.',
 });
 
+/** Organization slug checks per user, every answer counted: a check tells whether any tenant holds the slug. */
+export const organizationSlugCheckLimiter = rateLimiter('limit', 'organizationSlugCheck', ['actorId'], {
+  limits: { points: 200, duration: 60 * 60 },
+  name: 'Organization slug checks',
+  description: 'Organization slug checks for each user, whatever the answer.',
+});
+
 /** Rate limit for link cards and image imports (each fetches a user-supplied host; cache hits also count). */
 export const linkCardsLimiter = rateLimiter('limit', 'linkCards', ['actorId'], {
   limits: { points: 30, duration: 60 },

@@ -10,16 +10,17 @@ import type { organizationListQuerySchema } from '#/modules/organization/organiz
 import type { PageSlice } from '#/utils/list-page';
 
 /**
- * A page of readable organizations, the caller's or `memberUserId`'s, each with the `included` parts `include` asks for.
+ * A page of readable organizations, the caller's or `memberUserId`'s, narrowed to an exact `slug` when set,
+ * each with the `included` parts `include` asks for.
  * @throws The refusals of `resolveChannelListFilters`.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, page: PageSlice) {
-  const { q, orderBy, include } = input;
+  const { q, slug, orderBy, include } = input;
 
   const filters = await resolveChannelListFilters(ctx, 'organization', input);
   const { items: organizations, total } = await findListedOrganizations(
     ctx,
-    { ...filters, q, field: orderBy.field, direction: orderBy.direction },
+    { ...filters, q, slug, field: orderBy.field, direction: orderBy.direction },
     page,
   );
 

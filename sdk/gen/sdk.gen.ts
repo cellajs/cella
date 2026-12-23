@@ -62,6 +62,9 @@ import type {
   CheckMemberInviteData,
   CheckMemberInviteErrors,
   CheckMemberInviteResponses,
+  CheckOrganizationSlugData,
+  CheckOrganizationSlugErrors,
+  CheckOrganizationSlugResponses,
   CheckSlugData,
   CheckSlugErrors,
   CheckSlugResponses,
@@ -513,6 +516,7 @@ import {
   zCatchUpMyStreamResponse,
   zCheckEmailResponse,
   zCheckMemberInviteResponse,
+  zCheckOrganizationSlugResponse,
   zCheckSlugResponse,
   zConfirmInvitationAddressResponse,
   zCreateApiKeyResponse,
@@ -2326,7 +2330,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug
  *
- * Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.
+ * Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique per tenant and may be reused in other tenants; an organization slug is unique across tenants.
  *
  * **POST /tenants/{tenantId}:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}:check-slug) ·· _entities · cella_
  *
@@ -2532,7 +2536,7 @@ export const locateLink = <ThrowOnError extends boolean = true>(
 /**
  * Open short link
  *
- * Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
+ * Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
  *
  * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
  *
@@ -2552,7 +2556,7 @@ export const openShortLink = <ThrowOnError extends boolean = true>(
 /**
  * Open labeled short link
  *
- * Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
+ * Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
  *
  * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
  *
@@ -3694,7 +3698,7 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
  * **POST /tenants/-/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/-/organizations:batch-create) ·· _organizations · cella · channel_
  *
  * @param {batchCreateOrganizationsData} options
- * @returns Possible status codes: 201, 400, 401, 403, 413, 415, 429
+ * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
  */
 export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
   options: Options<BatchCreateOrganizationsData, ThrowOnError>,
@@ -3711,9 +3715,34 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
   });
 
 /**
+ * Check organization slug
+ *
+ * Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.
+ *
+ * **POST /tenants/-/organizations:check-slug** ·· [checkOrganizationSlug](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/-/organizations:check-slug) ·· _organizations · cella · channel_
+ *
+ * @param {checkOrganizationSlugData} options
+ * @param {string} options.body.slug - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
+ */
+export const checkOrganizationSlug = <ThrowOnError extends boolean = true>(
+  options: Options<CheckOrganizationSlugData, ThrowOnError>,
+): RequestResult<CheckOrganizationSlugResponses, CheckOrganizationSlugErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CheckOrganizationSlugResponses, CheckOrganizationSlugErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCheckOrganizationSlugResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/tenants/-/organizations:check-slug',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
  * Get list of organizations
  *
- * Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.
+ * Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.
  *
  * **GET /tenants/-/organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/-/organizations) ·· _organizations · cella · channel_
  *
@@ -3727,6 +3756,7 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
+ * @param {string=} options.query.slug - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listOrganizations = <ThrowOnError extends boolean = true>(
@@ -3742,14 +3772,13 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get organization
  *
- * Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.
+ * Retrieves an organization within a tenant by ID. Scoped API keys and access tokens do not receive `counts`.
  *
  * **GET /tenants/{tenantId}/organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
  *
  * @param {getOrganizationData} options
  * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
- * @param {enum | boolean=} options.query.slug - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
  * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
  */
@@ -3790,7 +3819,7 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
  * @param {object=} options.body.organizationFlags - `object` (optional)
  * @param {object=} options.body.setupConfig - `object` (optional)
  * @param {object=} options.body.toolsConfig - `object` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */
 export const updateOrganization = <ThrowOnError extends boolean = true>(
   options: Options<UpdateOrganizationData, ThrowOnError>,

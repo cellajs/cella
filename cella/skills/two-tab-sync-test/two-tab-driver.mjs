@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, 5e55a866)
 
 // Two-tab sync diagnosis for attachments and descriptions: two tabs of one session, with a real tab coordinator.
-// Usage, from the repo root: [EMAIL=<user email>] [ORG_PATH=<tenantId>/<orgSlug>] [OUT_DIR=...] node cella/skills/two-tab-sync-test/two-tab-driver.mjs
+// Usage, from the repo root: [EMAIL=<user email>] [ORG_PATH=@<orgSlug>] [OUT_DIR=...] node cella/skills/two-tab-sync-test/two-tab-driver.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -13,7 +13,7 @@ const shotsDir = join(outDir, 'shots');
 mkdirSync(shotsDir, { recursive: true });
 
 const email = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
-const orgPath = process.env.ORG_PATH ?? 'xbench/xbench-org';
+const orgPath = process.env.ORG_PATH ?? '@xbench-org';
 
 const { chromium } = await loadPlaywright();
 const session = mintSession(email);

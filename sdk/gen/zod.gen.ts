@@ -2270,15 +2270,15 @@ export const zLocateLinkResponse = z.object({
 export const zOpenShortLinkPath = z.object({
   code: z
     .string()
-    .max(14)
-    .regex(/^[0-9][a-z0-9]*$/),
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
 });
 
 export const zOpenLabeledShortLinkPath = z.object({
   code: z
     .string()
-    .max(14)
-    .regex(/^[0-9][a-z0-9]*$/),
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
   label: z
     .string()
     .max(11)
@@ -3313,6 +3313,21 @@ export const zBatchCreateOrganizationsResponse = z.object({
   refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
+export const zCheckOrganizationSlugBody = z.object({
+  slug: z
+    .string()
+    .min(2)
+    .max(255)
+    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
+});
+
+/**
+ * Slug availability
+ */
+export const zCheckOrganizationSlugResponse = z.object({
+  available: z.boolean(),
+});
+
 export const zListOrganizationsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
@@ -3342,6 +3357,12 @@ export const zListOrganizationsQuery = z.object({
     .optional()
     .default('false'),
   include: z.string().max(2048).optional(),
+  slug: z
+    .string()
+    .min(2)
+    .max(255)
+    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/)
+    .optional(),
 });
 
 /**
@@ -3364,14 +3385,10 @@ export const zGetOrganizationPath = z.object({
     .string()
     .max(24)
     .regex(/^[a-z0-9-]+$/),
-  organizationId: z.string().max(255),
+  organizationId: z.string().max(50),
 });
 
 export const zGetOrganizationQuery = z.object({
-  slug: z
-    .union([z.enum(['true', 'false']), z.boolean()])
-    .optional()
-    .default('false'),
   include: z.string().max(2048).optional(),
 });
 

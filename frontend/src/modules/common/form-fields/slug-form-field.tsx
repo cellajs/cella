@@ -6,12 +6,11 @@ import { UndoIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { type UseFormSetError, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import type { ChannelEntityType } from 'shared';
 import slugify from 'slugify';
 import { useDebounce } from '~/hooks/use-debounce';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { ApiError } from '~/lib/api';
-import { slugAvailabilityQueryOptions } from '~/modules/common/form-fields/query';
+import { type SlugCheckIn, slugAvailabilityQueryOptions } from '~/modules/common/form-fields/query';
 import { typingPause } from '~/modules/common/search/search-field';
 import { Button } from '~/modules/ui/button';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
@@ -39,7 +38,7 @@ interface SlugFormFieldProps {
   disabled?: boolean;
   description?: string;
   /** Checks the slug's availability while it is typed; without it the submit's answer names a taken slug. */
-  checkIn?: { tenantId: string; entityType: ChannelEntityType };
+  checkIn?: SlugCheckIn;
   nameValue?: string;
   prefix?: string;
 }

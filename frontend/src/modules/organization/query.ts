@@ -37,8 +37,8 @@ const keys = createEntityKeys<OrganizationFilters>('organization');
 
 registerEntityQueryKeys(keys);
 
-export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
-  findInCache<Organization>('organization', (org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
+export const findOrganizationByIdOrSlug = (idOrSlug: string) =>
+  findInCache<Organization>('organization', (org) => org.id === idOrSlug || org.slug === idOrSlug);
 
 export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
 

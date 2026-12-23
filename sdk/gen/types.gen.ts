@@ -8546,6 +8546,10 @@ export type BatchCreateOrganizationsErrors = {
    */
   403: ForbiddenError;
   /**
+   * Conflict
+   */
+  409: ConflictError;
+  /**
    * Payload too large
    */
   413: PayloadTooLargeError;
@@ -8618,6 +8622,55 @@ export type BatchCreateOrganizationsResponses = {
 
 export type BatchCreateOrganizationsResponse = BatchCreateOrganizationsResponses[keyof BatchCreateOrganizationsResponses];
 
+export type CheckOrganizationSlugData = {
+  body: {
+    slug: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/tenants/-/organizations:check-slug';
+};
+
+export type CheckOrganizationSlugErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CheckOrganizationSlugError = CheckOrganizationSlugErrors[keyof CheckOrganizationSlugErrors];
+
+export type CheckOrganizationSlugResponses = {
+  /**
+   * Slug availability
+   */
+  200: {
+    available: boolean;
+  };
+};
+
+export type CheckOrganizationSlugResponse = CheckOrganizationSlugResponses[keyof CheckOrganizationSlugResponses];
+
 export type ListOrganizationsData = {
   body?: never;
   path?: never;
@@ -8664,6 +8717,10 @@ export type ListOrganizationsData = {
      * Comma-separated list of values.
      */
     include?: string;
+    /**
+     * Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.
+     */
+    slug?: string;
   };
   url: '/tenants/-/organizations';
 };
@@ -8729,7 +8786,6 @@ export type GetOrganizationData = {
     organizationId: string;
   };
   query?: {
-    slug?: 'true' | 'false' | boolean;
     /**
      * Comma-separated list of values.
      */
@@ -8858,6 +8914,10 @@ export type UpdateOrganizationErrors = {
    * Not found
    */
   404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
   /**
    * Precondition failed
    */

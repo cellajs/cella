@@ -90,11 +90,12 @@ export const insertOrganization = async (ctx: DbContext, organization: InsertOrg
   return inserted;
 };
 
-type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema>;
+type ListedOrganizationsOpts = ChannelListFilters & OrderBy<typeof organizationListQuerySchema> & { slug?: string };
 
-/** A page of the existing organizations the caller reads among `filters`, in the list's order, and their total. */
-export const findListedOrganizations = async (ctx: UserContext, { field, direction, ...filters }: ListedOrganizationsOpts, page: PageSlice) => {
-  const { where, sortColumns, total } = channelListQuery(ctx, 'organization', filters);
+/** A page of the existing organizations the caller reads among `filters` and an exact `slug`, in the list's order, and their total. */
+export const findListedOrganizations = async (ctx: UserContext, { field, direction, slug, ...filters }: ListedOrganizationsOpts, page: PageSlice) => {
+  const narrowedBy = [slug ? eq(organizationsTable.slug, slug) : undefined];
+  const { where, sortColumns, total } = channelListQuery(ctx, 'organization', { ...filters, narrowedBy });
   const itemsQuery = ctx.var.db
     .select(servedColumns(organizationsTable))
     .from(organizationsTable)

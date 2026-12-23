@@ -8,7 +8,7 @@ import { useCan } from '~/modules/entities/use-can';
 import { MembersTable } from '~/modules/memberships/members-table/members-table';
 import { organizationQueryOptions } from '~/modules/organization/query';
 
-const embeddedOrgApi = getRouteApi('/embed/$tenantId/$organizationSlug');
+const embeddedOrgApi = getRouteApi('/embed/@{$organizationSlug}');
 
 /** The members table of the organization's first tab, to a role that reads members, without the page around it. */
 export function EmbeddedOrganizationComponent() {

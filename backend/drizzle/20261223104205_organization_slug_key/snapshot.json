@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f9723280-3a3b-4ded-8397-1e8ca493509d",
+  "prevIds": [
+    "da5af5c3-5554-4d27-9f50-a0a518a88388"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|uq|public.organizations.organizations_slug_key",
+        "n|uq|public.organizations.organizations_slug_key",
+        "e|uq|public.organizations.organizations_slug_key",
+        "n|con|public.organizations.organizations_slug_key",
+        "n|rel|public.organizations_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.organizations.slug"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|ck|public.organizations.organizations_slug_check",
+        "n|ck|public.organizations.organizations_slug_check",
+        "e|ck|public.organizations.organizations_slug_check",
+        "n|con|public.organizations.organizations_slug_check"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.organizations.slug"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organizations",
+        "name": "organizations_slug_key",
+        "nameExplicit": true,
+        "columns": [
+          "slug"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organizations",
+        "name": "organizations_slug_check",
+        "value": "\"slug\" = lower(\"slug\")",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

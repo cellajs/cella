@@ -311,7 +311,10 @@ function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[])
   );
 }
 
-/** The tenant policy, the tables that carry a tenant_id and the keys that hold one organization and its slugs to a tenant. */
+/**
+ * The tenant policy, the tables that carry a tenant_id, the keys that hold one organization and its channel slugs to a
+ * tenant, and the organization slug key.
+ */
 async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: TableClasses): Promise<string[]> {
   // Each RLS table holds exactly one policy, for every command, permissive, on PUBLIC, with the tenant match as its whole
   // expression: an OR appended to it fails. Without a check of its own, a written row is checked against that expression.
@@ -349,8 +352,9 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
   const organizationsTable = getTableName(entityTables.organization);
   const tenantKeys = await singleColumnKeys(db, 'tenant_id', [organizationsTable]);
 
-  // Every channel table makes its slug unique inside the tenant (channelConstraints). A unique key on slug alone would let a
-  // create or a slug check in one tenant tell another tenant's channel names.
+  // Every channel table makes its slug unique inside the tenant (channelConstraints). An organization's slug is its name in the
+  // URL (`/@slug`), so organizations also key the slug alone. Any other channel table with that key would let a create or a slug
+  // check in one tenant tell another tenant's channel names.
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
   const tenantSlugKeys = await namesOf(
     db,
@@ -374,7 +378,10 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
       .map(({ relname }) => `tenant-column-missing:${relname}`),
     ...(tenantKeys.some(({ partial }) => !partial) ? [] : [`unique-tenant:${organizationsTable}`]),
     ...missingFrom(channelTables, tenantSlugKeys).map((table) => `unique-tenant-slug:${table}`),
-    ...[...new Set(slugKeys.map(({ relname }) => relname))].map((table) => `unique-slug:${table}`),
+    ...(slugKeys.some(({ relname, partial }) => relname === organizationsTable && !partial) ? [] : [`unique-slug:${organizationsTable}`]),
+    ...[...new Set(slugKeys.map(({ relname }) => relname))]
+      .filter((table) => table !== organizationsTable)
+      .map((table) => `unique-slug-excess:${table}`),
   ];
 }
 

@@ -2,6 +2,7 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
+import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { createOrganizationsOp } from '#/modules/organization/operations/create-organizations';
 import { deleteOrganizationsOp } from '#/modules/organization/operations/delete-organizations';
 import { getOrganizationOp } from '#/modules/organization/operations/get-organization';
@@ -14,8 +15,8 @@ import { readListPage } from '#/utils/list-page';
 const app = new OpenAPIHono<Env>();
 
 app.openapi(organizationRoutes.getOrganization, async (ctx) => {
-  const { slug: bySlug, include } = ctx.req.valid('query');
-  return ctx.json(await getOrganizationOp(ctx, ctx.req.valid('param').organizationId, { bySlug, include }), 200);
+  const { include } = ctx.req.valid('query');
+  return ctx.json(await getOrganizationOp(ctx, ctx.req.valid('param').organizationId, include), 200);
 });
 
 app.openapi(organizationRoutes.updateOrganization, async (ctx) => {
@@ -39,10 +40,14 @@ wildcardApp.openapi(organizationRoutes.batchCreateOrganizations, async (ctx) =>
   ctx.json(await createOrganizationsOp(ctx, ctx.req.valid('json')), 201),
 );
 
+wildcardApp.openapi(organizationRoutes.checkOrganizationSlug, async (ctx) =>
+  ctx.json(await checkSlugOp(ctx, ctx.req.valid('json').slug, { entityType: 'organization' }), 200),
+);
+
 wildcardApp.openapi(organizationRoutes.listOrganizations, async (ctx) => {
   const query = ctx.req.valid('query');
   return ctx.json(await readListPage(ctx, query, (page) => getOrganizationsOp(ctx, query, page)), 200);
 });
 
-/** Mounted at the `-` wildcard tenant: the list across tenants, and the create, which mints its own tenant. */
+/** Mounted at the `-` wildcard tenant: the list and the slug check across tenants, and the create, which mints its own tenant. */
 export const organizationWildcardHandlers = wildcardApp;

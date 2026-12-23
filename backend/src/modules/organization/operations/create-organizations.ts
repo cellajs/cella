@@ -6,6 +6,7 @@ import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendSecurityInboxEmail } from '#/modules/auth/core';
+import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { toCreatedChannelResponses } from '#/modules/entities/operations/to-channel-response';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import type { organizationCreateBodySchema } from '#/modules/organization/organization-schema';
@@ -17,10 +18,15 @@ import { defaultWelcomeText } from '#json/text-blocks.app.json';
 
 /**
  * Creates an organization in a `live` tenant of its own with its creator as admin, all in one tenant transaction.
+ * @throws AppError 409 `slug_exists` when an organization in any tenant holds the slug (a concurrent create meets the unique key).
  * @throws AppError 403 `restrict_by_app` when a non-admin reaches `selfServiceTenantsPerUser`.
  */
 export async function createOrganizationsOp(ctx: UserContext, [item]: z.infer<typeof organizationCreateBodySchema>) {
   const { user, isSystemAdmin } = ctx.var;
+
+  if (!(await slugIsFree(ctx, item.slug, { entityType: 'organization' }))) {
+    throw new AppError(409, 'slug_exists', 'warn', { entityType: 'organization', meta: { slug: item.slug } });
+  }
 
   const { tenant, organization, membership } = await createTenant({
     tenant: { kind: 'live', restrictions: kindRestrictionsPatch('live') },

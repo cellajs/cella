@@ -239,7 +239,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
 - `frontend/src/background-fill.app.ts`: import the canonical options and add them to the parent
   channel's entry.
 - A route that shows it, usually a tab of the parent channel's page: a thin file in that channel's
-  route folder, like `frontend/src/routes/_app/$tenantId.$organizationSlug/organization/attachments.tsx`,
+  route folder, like `frontend/src/routes/_app/@{$organizationSlug}/organization/attachments.tsx`,
   with its `staticData.navTab` and a `head` through `tabHead`, which reads the tab's label from it.
   A product shown inside another page (a panel, a sheet) needs no
   route: its `deepLinkParam` (step 6) opens it.
@@ -334,13 +334,13 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   specifies another page, for an app that shows the channel inside another channel's page. Augment the
   slot context with
   `declare module '~/lib/placements' { interface ChannelEntityByType { <name>: Enriched<Name> } }`.
-- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/$tenantId/$organizationSlug/<name>/$slug' }`.
+- `frontend/src/routes-config.app.tsx`: `<name>: { path: '/@{$organizationSlug}/<name>/$slug' }`.
   The params keep these names: every link to the channel fills `organizationSlug` and `slug`. A channel an
   LTI context becomes also takes an entry in `embeddedChannelRouteConfig` there, with its route under
   `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, or a template tab is `hidden`.
-- Routes under `frontend/src/routes/_app/$tenantId.$organizationSlug/<name>.$slug/`, built like the
+- Routes under `frontend/src/routes/_app/@{$organizationSlug}/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`
   reads the name with `cachedChannelName('<name>', id)`, a component the row from the query cache) and calls

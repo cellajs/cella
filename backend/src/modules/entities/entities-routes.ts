@@ -6,7 +6,7 @@ import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, streamConnectLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockCatchupResponse } from '#/modules/entities/entities-mocks';
-import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entities/entities-schema';
+import { channelArchiveBodySchema, checkSlugBodySchema, slugAvailabilitySchema } from '#/modules/entities/entities-schema';
 import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
@@ -21,9 +21,9 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug',
     description:
-      'Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.',
+      'Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique per tenant and may be reused in other tenants; an organization slug is unique across tenants.',
     request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 200: json('Slug availability', z.object({ available: z.boolean() })) },
+    responses: { 200: json('Slug availability', slugAvailabilitySchema) },
   }),
 
   archiveChannel: xRoute({

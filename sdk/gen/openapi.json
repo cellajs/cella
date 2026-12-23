@@ -248,6 +248,15 @@
               "duration": 300
             }
           },
+          "organizationSlugCheckLimiter": {
+            "name": "Organization slug checks",
+            "description": "Organization slug checks for each user, whatever the answer.",
+            "policy": {
+              "mode": "limit",
+              "points": 200,
+              "duration": 3600
+            }
+          },
           "passkeyChallengeLimiter": {
             "name": "Passkey challenges",
             "description": "Challenges for each IP address.",
@@ -485,7 +494,7 @@
     },
     {
       "name": "short-links",
-      "description": "Short-link endpoints (`/{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/{code}/a7` are human-readable only and ignored during resolution.",
+      "description": "Short-link endpoints (`/+{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/+{code}/a7` are human-readable only and ignored during resolution.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -12313,7 +12322,7 @@
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
         "summary": "Check slug",
-        "description": "Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.",
+        "description": "Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique per tenant and may be reused in other tenants; an organization slug is unique across tenants.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -13223,15 +13232,15 @@
         "operationId": "openShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open short link",
-        "description": "Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
+        "description": "Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 14,
-              "pattern": "^[0-9][a-z0-9]*$"
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13257,15 +13266,15 @@
         "operationId": "openLabeledShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open labeled short link",
-        "description": "Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
+        "description": "Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 14,
-              "pattern": "^[0-9][a-z0-9]*$"
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -18985,6 +18994,79 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/tenants/-/organizations:check-slug": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "checkOrganizationSlug",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Check organization slug",
+        "description": "Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["organizationSlugCheckLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 255,
+                    "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
+                  }
+                },
+                "required": ["slug"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Slug availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["available"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
           },
@@ -19007,7 +19089,7 @@
         "operationId": "listOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get list of organizations",
-        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.",
+        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -19129,6 +19211,19 @@
             "required": false,
             "description": "Comma-separated list of values.",
             "name": "include",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 255,
+              "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$",
+              "description": "Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing."
+            },
+            "required": false,
+            "description": "Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.",
+            "name": "slug",
             "in": "query"
           }
         ],
@@ -19342,7 +19437,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.",
+        "description": "Retrieves an organization within a tenant by ID. Scoped API keys and access tokens do not receive `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -19375,28 +19470,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 255
+              "maxLength": 50
             },
             "required": true,
             "name": "organizationId",
             "in": "path"
-          },
-          {
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": ["true", "false"]
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "default": "false"
-            },
-            "required": false,
-            "name": "slug",
-            "in": "query"
           },
           {
             "schema": {
@@ -19845,6 +19923,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"

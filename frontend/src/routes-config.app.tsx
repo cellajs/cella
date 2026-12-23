@@ -5,7 +5,7 @@ import type { ChannelRouteEntry } from '~/modules/entities/channel-route';
 
 /** Route config per channel entity type; `ChannelRouteEntry` describes an entry. */
 export const channelRouteConfig = {
-  organization: { path: '/$tenantId/$organizationSlug/organization' },
+  organization: { path: '/@{$organizationSlug}/organization' },
 } as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;
 
 /**
@@ -14,5 +14,5 @@ export const channelRouteConfig = {
  * organization's page.
  */
 export const embeddedChannelRouteConfig = {
-  organization: { path: '/embed/$tenantId/$organizationSlug/organization' },
+  organization: { path: '/embed/@{$organizationSlug}/organization' },
 } as const satisfies Partial<Record<ChannelEntityType, ChannelRouteEntry>> & { organization: ChannelRouteEntry };

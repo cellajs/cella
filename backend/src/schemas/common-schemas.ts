@@ -5,6 +5,7 @@ import { type TOptions, t } from 'i18next';
 import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
+import { isUuid } from 'shared/utils/entity-id';
 import { tenantIdPattern } from 'shared/utils/nanoid';
 import type { TemplateErrorKey } from '#/core/error';
 import { maxLength, tenantIdLength } from '#/db/utils/constraints';
@@ -347,12 +348,13 @@ export const validDomainSchema = z
 
 // Explicit character ranges satisfy flagless OpenAPI patterns; dash-prefixed groups prevent catastrophic backtracking.
 const slugPattern = /^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/;
-/** Slug of 2 to 255 characters, lowercased after validation. */
+/** Slug of 2 to 255 characters, lowercased after validation; never UUID-shaped, since a URL reads a UUID in a slug position as an id. */
 export const validSlugSchema = z
   .string()
   .min(2, lengthError('Slug', 2))
   .max(maxLength.field, lengthError('Slug', 2))
   .regex(slugPattern, translatedError('error:invalid_slug'))
+  .refine((str) => !isUuid(str), translatedError('error:invalid_slug'))
   .transform((str) => str.toLowerCase().trim());
 
 /** Trimmed URL validated against allowed CDN hosts from runtime config. */

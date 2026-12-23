@@ -6,7 +6,7 @@ import { membersRouteSearchParamsSchema, membersSearchDefaults } from '~/modules
 import { OrganizationMembersComponent } from '~/modules/organization/route-components/members';
 import { tabHead } from '~/utils/app-title';
 
-export const Route = createFileRoute('/_app/$tenantId/$organizationSlug/organization/members')({
+export const Route = createFileRoute('/_app/@{$organizationSlug}/organization/members')({
   staticData: { navTab: { id: 'members', label: 'c:member_other', description: 'c:tab_members.text', requires: 'people' } },
   validateSearch: membersRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(membersSearchDefaults)] },

@@ -8,6 +8,12 @@ import { channelEntityTypeSchema, productEntityTypeSchema, validIdSchema } from 
 
 // A shorter code passes and names no row; a longer one fails validation
 const linkCodeSchema = z.string().max(linkCodeLength).toLowerCase().regex(linkCodePattern);
+// The short link's path segment: a `+`, then a link code in any case; the handler reads the lowercased code alone
+const markedLinkCodeSchema = z
+  .string()
+  .max(linkCodeLength + 1)
+  .regex(/^\+[0-9][a-zA-Z0-9]*$/)
+  .overwrite((segment) => segment.slice(1).toLowerCase());
 // A letter and a number up to the int column's ten digits
 const labelSchema = z
   .string()
@@ -15,7 +21,7 @@ const labelSchema = z
   .toLowerCase()
   .regex(new RegExp(`^${linkLabelPattern}$`));
 
-const linkPage = `Returns the landing page for a ${linkCodeLength}-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view.`;
+const linkPage = `Returns the landing page for a short link \`+{code}\`, a ${linkCodeLength}-character link code after a \`+\`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view.`;
 
 export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
   locateLink: xRoute({
@@ -48,7 +54,7 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Open short link',
     description: `${linkPage} Codes are case-insensitive.`,
-    request: { params: z.object({ code: linkCodeSchema }) },
+    request: { params: z.object({ code: markedLinkCodeSchema }) },
     responses: { 200: { description: 'Success' } },
   }),
   openLabeledShortLink: xRoute({
@@ -57,8 +63,8 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     xGuard: [publicGuard],
     summary: 'Open labeled short link',
     description:
-      'Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.',
-    request: { params: z.object({ code: linkCodeSchema, label: labelSchema }) },
+      'Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.',
+    request: { params: z.object({ code: markedLinkCodeSchema, label: labelSchema }) },
     responses: { 200: { description: 'Success' } },
   }),
 });

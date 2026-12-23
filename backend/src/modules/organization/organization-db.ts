@@ -1,12 +1,16 @@
 // review:unreviewed
 
-import { boolean, foreignKey, jsonb, unique, varchar } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, foreignKey, jsonb, unique, varchar } from 'drizzle-orm/pg-core';
 import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
 import { channelColumns } from '#/db/utils/channel-columns';
 import { channelConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
+
+/** The unique key of an organization's slug, across tenants; `pgConstraintMap` maps a violation to `slug_exists`. */
+export const organizationSlugKey = 'organizations_slug_key';
 
 /** The channel entity every other channel nests under; its tenant holds no other organization. */
 export const organizationsTable = defineTable(
@@ -31,6 +35,9 @@ export const organizationsTable = defineTable(
   (table) => [
     // One organization per tenant, created with it; serves tenant_id lookups.
     unique('organizations_tenant_id_key').on(table.tenantId),
+    // The organization's name in the URL (`/@slug`): lowercase and unique across tenants; a deleted tenant keeps it until removal.
+    unique(organizationSlugKey).on(table.slug),
+    check('organizations_slug_check', sql`${table.slug} = lower(${table.slug})`),
     // The one key to `tenants`, with no action: the tenant removal deletes the organization first, which takes every other tenant row.
     foreignKey({ columns: [table.tenantId], foreignColumns: [tenantsTable.id] }),
     ...channelConstraints('organizations', table, 'organization'),

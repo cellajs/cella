@@ -12,12 +12,12 @@ export const menuOrganizations = (menu: UserMenu): UserMenuItem[] =>
   Object.values(menu).flatMap((items) => items.filter((item) => item.entityType === 'organization'));
 
 /** On another organization's page or the organizations page, opens the lobby of `organization` to match the menu. */
-export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 'slug' | 'tenantId'>) {
+export function openOrganizationLobby(organization: Pick<UserMenuItem, 'id' | 'slug'>) {
   const routeOrganizationId = getRouteOrganizationId();
   if (routeOrganizationId === organization.id) return;
   const isOrganizationsPage = getRouter().state.matches.some((match) => match.routeId === '/_app/organizations');
   if (!routeOrganizationId && !isOrganizationsPage) return;
-  getRouter().navigate({ to: '/$tenantId/$organizationSlug', params: { tenantId: organization.tenantId, organizationSlug: organization.slug } });
+  getRouter().navigate({ to: '/@{$organizationSlug}', params: { organizationSlug: organization.slug } });
 }
 
 /** The id of the organization whose pages are open; its route param may be a slug or an id. */
@@ -26,7 +26,7 @@ export function useRouteOrganizationId(organizations: UserMenuItem[]): string | 
   const idOrSlug = params.organizationSlug;
   if (!idOrSlug) return undefined;
 
-  return organizations.find((item) => item.tenantId === params.tenantId && (item.slug === idOrSlug || item.id === idOrSlug))?.id;
+  return organizations.find((item) => item.slug === idOrSlug || item.id === idOrSlug)?.id;
 }
 
 /** A nav bar button's pick only; without buttons, the switcher's pick, the page's, the last opened, or the first. */

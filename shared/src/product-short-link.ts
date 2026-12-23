@@ -12,12 +12,9 @@ const frontendOrigin = new URL(appConfig.frontendUrl).origin;
  */
 export const productShortLink = (code: string, entityType: ProductEntityType, number = 0): string => {
   const letter = productLinkLetter(entityType);
-  return `${frontendOrigin}/${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
+  return `${frontendOrigin}/+${code}${letter && number > 0 ? `/${letter}${number}` : ''}`;
 };
 
-/**
- * The app page of a shared row's visitor view: the link code is in the fragment, which no `Referer` carries.
- * `share` cannot be a tenant id: a tenant id has six characters.
- */
+/** The app page of a shared row's visitor view: the link code is in the fragment, which no `Referer` carries. */
 export const sharedRowUrl = (tenantId: string, entityType: ProductEntityType, code: string): string =>
   `${frontendOrigin}/share/${tenantId}/${entityType}#code=${code}`;

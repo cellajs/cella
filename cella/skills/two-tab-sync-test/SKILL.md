@@ -22,9 +22,9 @@ Use when a live-sync symptom needs runtime evidence ("create doesn't show up in 
 
 The driver mints a session for each user and signs it out when it ends ([verify, Drive](../verify/SKILL.md#drive-browser)).
 
-- **Default, the bench user** (needs `pnpm --filter backend bench:seed` once): `xbench-user-0000@xbench.local` is admin of `xbench/xbench-org`. The seed sets that tenant's attachment quota to unlimited; every experiment runs there, creates included.
+- **Default, the bench user** (needs `pnpm --filter backend bench:seed` once): `xbench-user-0000@xbench.local` is admin of `@xbench-org`. The seed sets that tenant's attachment quota to unlimited; every experiment runs there, creates included.
 - **Any other seeded org**: pick an admin and pass `EMAIL` and `ORG_PATH`.
-  `SELECT o.tenant_id, o.slug, m.role, e.email FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN emails e ON e.user_id = m.user_id WHERE o.slug <> 'xbench-org' ORDER BY o.slug, m.role LIMIT 20;`
+  `SELECT o.slug, m.role, e.email FROM organizations o JOIN memberships m ON m.organization_id = o.id JOIN emails e ON e.user_id = m.user_id WHERE o.slug <> 'xbench-org' ORDER BY o.slug, m.role LIMIT 20;`
   An org at its tenant's attachment quota (`appConfig.defaultRestrictions.quotas`) responds to creates with **403 `restrict_by_app`**.
 - **The description driver's users**: `EMAIL` and `EMAIL_B` both edit (bench users 0000 and 0001 by default), `EMAIL_VIEWER` may read the row and not update it. With the template's permissions that is a `member` who did not create the row; every bench member is an admin. The read-only experiment needs another org and is skipped without `EMAIL_VIEWER`.
 
@@ -33,14 +33,14 @@ The driver mints a session for each user and signs it out when it ends ([verify,
 From the repo root:
 
 ```
-[EMAIL=<email>] [ORG_PATH=<tenantId>/<orgSlug>] OUT_DIR=<scratch> \
+[EMAIL=<email>] [ORG_PATH=@<orgSlug>] OUT_DIR=<scratch> \
   node cella/skills/two-tab-sync-test/two-tab-driver.mjs
 ```
 
 Writes `evidence.json` (every console line / range fetch / assert, ms timestamps) and `shots/*.png`. Tab A acts, tab B observes. Asserts print PASS/FAIL live. The first line, `target`, specifies the URL and cookie in use: check it against the stack you mean to test.
 
 ```
-[EMAIL=<editor>] [EMAIL_B=<editor>] [EMAIL_VIEWER=<member>] [ORG_PATH=<tenantId>/<orgSlug>] \
+[EMAIL=<editor>] [EMAIL_B=<editor>] [EMAIL_VIEWER=<member>] [ORG_PATH=@<orgSlug>] \
   [ROW=<name>] [DELETE_ROW=<name>] [ONLY=live,typing,outside,viewer,offline,outage,signout,tabs,delete] \
   [RELAY=ws://localhost:<port>] OUT_DIR=<scratch> \
   node cella/skills/two-tab-sync-test/description-driver.mjs

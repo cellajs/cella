@@ -25,7 +25,7 @@ const pickUniqueSlug = async (ctx: DbContext, baseSlug: string, lookup: SlugLook
 /**
  * Generates unique valid slugs for `names`, appending a random suffix when too short or already taken.
  * Concurrent requests may still race on the unique index at insert time.
- * @param lookup - Scope for uniqueness (channel type + tenant, or `user`).
+ * @param lookup - Scope for uniqueness (a channel type below the organization with its tenant, or `organization` or `user` across tenants).
  * @returns Slugs aligned with `names`.
  */
 export const generateUniqueSlugs = async (ctx: DbContext, names: string[], lookup: SlugLookup): Promise<string[]> => {

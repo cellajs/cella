@@ -66,7 +66,7 @@ describe('Short links', async () => {
     const stored = await storedOf(sharedId);
     code = stored.linkCode;
     label = `a${stored.number}`;
-    expect(dataOf(shared).link.endsWith(`/${code}/${label}`)).toBe(true);
+    expect(dataOf(shared).link.endsWith(`/+${code}/${label}`)).toBe(true);
     otherLabels = [`a${stored.number + 1}`, `z${stored.number}`];
 
     plainId = await insert({ filename: 'budget.pdf', name: 'Budget', contentType: 'application/pdf' });
@@ -100,8 +100,8 @@ describe('Short links', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('opens the shared row, whatever its label says or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
-    const labeled = [label, label.toUpperCase(), ...otherLabels].map((tail) => `/links/${code}/${tail}`);
-    for (const path of [`/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`, ...labeled]) {
+    const labeled = [label, label.toUpperCase(), ...otherLabels].map((tail) => `/links/+${code}/${tail}`);
+    for (const path of [`/links/+${code}`, `/links/+${code.toUpperCase()}/${label.toUpperCase()}`, ...labeled]) {
       const response = await visitor(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
@@ -111,20 +111,20 @@ describe('Short links', async () => {
       expect(page).toContain('<title>Plan</title>');
       expect(page).toContain(`/share/${live.tenantId}/attachment#code=${code}`);
       // The unfurl states the link with the row's own label, whatever label the request carried.
-      expect(page).toContain(`<meta property="og:url" content="${new URL(appConfig.frontendUrl).origin}/${code}/${label}" />`);
+      expect(page).toContain(`<meta property="og:url" content="${new URL(appConfig.frontendUrl).origin}/+${code}/${label}" />`);
       expect(page).not.toContain(sharedId);
     }
   });
 
   it("must not tell a code that opens nothing to a visitor from a code no row holds, with or without a row's label", async () => {
     const never = newCode();
-    const response = await visitor(`/links/${never}`);
+    const response = await visitor(`/links/+${never}`);
     expect(response.status).toBe(200);
     const reference = await response.text();
     expect(reference).toContain(`/link/${never}`);
 
     for (const [reason, refusedCode] of Object.entries(refused)) {
-      for (const path of [`/links/${refusedCode}`, `/links/${refusedCode}/${label}`]) {
+      for (const path of [`/links/+${refusedCode}`, `/links/+${refusedCode}/${label}`]) {
         const answer = await visitor(path);
         expect(answer.status, reason).toBe(200);
         expect(answer.headers.get('Referrer-Policy'), reason).toBe('no-referrer');

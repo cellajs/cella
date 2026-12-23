@@ -5,6 +5,7 @@ import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { requireSlugFree } from '#/modules/entities/operations/check-slug';
 import { deleteReplacedImages } from '#/modules/entities/operations/delete-replaced-images';
 import { writeChannelUpdate } from '#/modules/entities/operations/write-channel-update';
 import { type OrganizationResponse, toOrganizationResponse } from '#/modules/organization/operations/to-organization-response';
@@ -18,6 +19,7 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
  * Updates an organization; `organizationFlags`, `setupConfig` and `toolsConfig` are merge patches (RFC 7396).
  * @throws The refusals of `getValidChannel` for `update`.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
+ * @throws 409 `slug_exists` when an organization in any tenant holds the new slug.
  */
 export async function updateOrganizationOp(
   ctx: ActorContext,
@@ -39,6 +41,8 @@ export async function updateOrganizationOp(
 
     // Media in the welcome text may reference only this organization's uploads.
     if (input.welcomeText) requireBlockMediaUrls(input.welcomeText, before.id, 'organization', 'welcomeText');
+
+    await requireSlugFree(txCtx, before, input.slug);
 
     const { row: organization, written } = await writeChannelUpdate(txCtx, 'organization', before, {
       ...input,

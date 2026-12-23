@@ -243,7 +243,7 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
   {
     file: 'frontend/src/routes-config.app.tsx',
     from: '\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;',
-    to: "\n  project: { path: '/$tenantId/$organizationSlug/organization' },\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;\n\ndeclare module '~/lib/placements' {\n  interface ChannelEntityByType {\n    project: { entityType: 'project' };\n  }\n}",
+    to: "\n  project: { path: '/@{$organizationSlug}/organization' },\n} as const satisfies Record<ChannelEntityType, ChannelRouteEntry>;\n\ndeclare module '~/lib/placements' {\n  interface ChannelEntityByType {\n    project: { entityType: 'project' };\n  }\n}",
   },
 ];
 

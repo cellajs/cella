@@ -6,7 +6,7 @@ import { cachedChannelName } from '~/modules/entities/channel-route';
 import { OrganizationAttachmentsComponent } from '~/modules/organization/route-components/attachments';
 import { tabHead } from '~/utils/app-title';
 
-export const Route = createFileRoute('/_app/$tenantId/$organizationSlug/organization/attachments')({
+export const Route = createFileRoute('/_app/@{$organizationSlug}/organization/attachments')({
   staticData: { navTab: { id: 'attachments', label: 'c:attachment_other', description: 'c:tab_attachments.text' } },
   validateSearch: attachmentsRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(attachmentsSearchDefaults)] },

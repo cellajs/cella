@@ -5,6 +5,7 @@ import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   appConfig,
   type ChannelEntityType,
+  type ChannelTypeBelowOrganization,
   type EntityType,
   entityIdColumnName,
   isProduct,
@@ -191,8 +192,8 @@ export const resolveEntities = async <T extends ChannelEntityType | ProductEntit
   return entities as EntityModel<T>[];
 };
 
-/** Scope for slug uniqueness: within a tenant for channels, or global for users. */
-export type SlugLookup = { entityType: ChannelEntityType; tenantId: string } | { entityType: 'user' };
+/** Scope for slug uniqueness: within a tenant for channels below the organization, across tenants for organizations and users. */
+export type SlugLookup = { entityType: ChannelTypeBelowOrganization; tenantId: string } | { entityType: 'organization' | 'user' };
 
 /**
  * Returns true if an existing row in the lookup scope already uses `slug`.

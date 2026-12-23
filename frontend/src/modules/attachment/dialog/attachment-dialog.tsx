@@ -20,8 +20,8 @@ export function AttachmentDialog() {
   const navigate = useNavigate();
   const overlay = useOverlayClose();
   // Primitive selects: the match object is rebuilt on every carousel URL write.
-  const tenantId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.params.tenantId });
-  const organizationId = useMatch({ from: '/_app/$tenantId/$organizationSlug', shouldThrow: false, select: (m) => m.context.organizationId });
+  const tenantId = useMatch({ from: '/_app/@{$organizationSlug}', shouldThrow: false, select: (m) => m.context.tenantId });
+  const organizationId = useMatch({ from: '/_app/@{$organizationSlug}', shouldThrow: false, select: (m) => m.context.organizationId });
 
   const groupId = useSearch({ strict: false, select: (s) => s[attachmentGroupParam] });
 

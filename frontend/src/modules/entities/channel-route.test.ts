@@ -14,8 +14,8 @@ const { getProductDeepLink, getChannelModule, getProductModule, findInCache } = 
 
 vi.mock('~/routes-config.app', () => ({
   channelRouteConfig: {
-    organization: { path: '/$tenantId/$organizationSlug/organization' },
-    project: { path: '/$tenantId/$organizationSlug/project/$slug' },
+    organization: { path: '/@{$organizationSlug}/organization' },
+    project: { path: '/@{$organizationSlug}/project/$slug' },
   },
 }));
 vi.mock('~/lib/entity-modules', () => ({ getProductDeepLink, getChannelModule, getProductModule }));
@@ -61,8 +61,8 @@ describe('getProductRoute', () => {
     findInCache.mockReturnValue(cachedProject);
     getProductDeepLink.mockReturnValue({ param: 'attachmentDialogId' });
     expect(getProductRoute(location)).toEqual({
-      to: '/$tenantId/$organizationSlug/project/$slug',
-      params: { tenantId: 'tenant1', organizationSlug: 'acme', slug: 'alpha' },
+      to: '/@{$organizationSlug}/project/$slug',
+      params: { organizationSlug: 'acme', slug: 'alpha' },
       search: { attachmentDialogId: 'subject-1' },
     });
     expect(findInCache).toHaveBeenCalledWith('project', 'project-1');
@@ -70,8 +70,8 @@ describe('getProductRoute', () => {
 
   it("opens the page the channel's module names, its search kept beside the subject's", () => {
     const pageRoute = {
-      to: '/$tenantId/$organizationSlug/organization',
-      params: { tenantId: 'tenant1', organizationSlug: 'acme' },
+      to: '/@{$organizationSlug}/organization',
+      params: { organizationSlug: 'acme' },
       search: { projectSlug: 'alpha' },
     } satisfies ChannelRoute;
     getChannelModule.mockReturnValue({ productRoute: () => pageRoute });
@@ -82,13 +82,13 @@ describe('getProductRoute', () => {
 
   it("opens the product's own page before its channel's, with the section its hash names", () => {
     const ownPage = {
-      to: '/$tenantId/$organizationSlug/organization/settings',
-      params: { tenantId: 'tenant1', organizationSlug: 'acme' },
+      to: '/@{$organizationSlug}/organization/settings',
+      params: { organizationSlug: 'acme' },
       search: {},
       hash: 'exports',
     } satisfies ChannelRoute & { hash: string };
     getProductModule.mockReturnValue({ pageRoute: () => ownPage });
-    getChannelModule.mockReturnValue({ productRoute: () => ({ to: '/$tenantId/$organizationSlug/organization', params: {}, search: {} }) });
+    getChannelModule.mockReturnValue({ productRoute: () => ({ to: '/@{$organizationSlug}/organization', params: {}, search: {} }) });
     expect(getProductRoute(location)).toEqual(ownPage);
     expect(getProductModule).toHaveBeenCalledWith('attachment');
   });

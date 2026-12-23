@@ -128,7 +128,7 @@ export const useColumns = () => {
               variant="outline"
               size="xs"
               tabIndex={tabIndex}
-              render={<Link to="/$tenantId/$organizationSlug/organization" params={{ tenantId: row.id, organizationSlug: org.slug }} />}
+              render={<Link to="/@{$organizationSlug}/organization" params={{ organizationSlug: org.slug }} />}
             >
               <ArrowUpRightIcon className="size-4" />
               <span className="max-sm:sr-only">{t('c:open')}</span>

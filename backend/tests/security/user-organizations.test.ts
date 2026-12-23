@@ -21,8 +21,8 @@ const [previewedRole] = hierarchy.getRoles('organization');
 /** Another user's profile lists only the organizations where the reader sees that user. */
 describe("Another user's organizations, where the caller sees them (memberUserId)", async () => {
   const call = await createAppClient();
-  let shared: { id: string; tenantId: string };
-  let foreign: { id: string; tenantId: string };
+  let shared: { id: string; tenantId: string; slug: string };
+  let foreign: { id: string; tenantId: string; slug: string };
   let target: { id: string; sessionCookie: string };
   let reader: { id: string; email: string; sessionCookie: string };
 
@@ -75,6 +75,18 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     await insertOrgMembership(sysAdmin.id, shared, { role: memberRole, displayOrder: 1 });
     invalidateCache.user(sysAdmin.id);
     expect(dataOf(await listAs(adminSession, target.id)).results.map((o) => o.id)).toEqual([shared.id]);
+  });
+
+  // The URL `/@slug` resolves through this filter: a slug of an organization the caller does not read must look unused.
+  it("must not tell another tenant's organization slug apart from an unused one via the slug filter", async () => {
+    const listBySlug = async (slug: string) =>
+      dataOf(await call(listOrganizations, { query: { slug }, headers: { ...defaultHeaders, Cookie: reader.sessionCookie } }));
+
+    const unused = await listBySlug('user-organizations-unused-slug');
+    expect(unused.results).toEqual([]);
+    expect(await listBySlug(foreign.slug)).toEqual(unused);
+    // The caller's own organization, by its slug in any case (positive control).
+    expect((await listBySlug(shared.slug.toUpperCase())).results.map((org) => org.id)).toEqual([shared.id]);
   });
 
   it('must not pass a malformed memberUserId to the database', async () => {

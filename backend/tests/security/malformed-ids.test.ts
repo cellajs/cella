@@ -47,7 +47,7 @@ describe('Malformed ids in a path', async () => {
       `/tenants/${organization.tenantId}/organizations/${nul}/attachments`,
       `/tenants/${organization.tenantId}/organizations/${organization.id}/attachments/${nul}`,
       `/tenants/${nul}/organizations/${organization.id}/attachments`,
-      `/tenants/${organization.tenantId}/organizations/${nul}?slug=true`,
+      `/tenants/-/organizations?slug=${nul}`,
     ];
     for (const path of paths) {
       const { status, text } = await get(path);
@@ -71,16 +71,16 @@ describe('Malformed ids in a path', async () => {
     expect(written.status).toBe(400);
   });
 
-  // A slug can exceed an id's length, up to its column's; a read by slug takes the whole slug.
-  it('reads an organization by a slug longer than an id', async () => {
+  // A slug can exceed an id's length, up to its column's; the list's slug filter takes the whole slug.
+  it('finds an organization by a slug longer than an id', async () => {
     const slug = `long-slug-${'x'.repeat(50)}`;
     const named = await createTestOrganization({ slug });
     const reader = await createOrgUser(call, named.tenantId, named.id, 'long-slug-reader', adminRole);
-    const response = await baseApp.request(`/tenants/${named.tenantId}/organizations/${slug}?slug=true`, {
+    const response = await baseApp.request(`/tenants/-/organizations?slug=${slug}`, {
       headers: { ...defaultHeaders, Cookie: reader.sessionCookie },
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ id: named.id, slug });
+    expect(await response.json()).toMatchObject({ results: [{ id: named.id, slug }] });
   });
 
   it('answers a well-formed id that names nothing with 404 (positive control)', async () => {
