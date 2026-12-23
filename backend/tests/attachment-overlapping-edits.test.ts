@@ -25,7 +25,7 @@ describe('Overlapping edits of one attachment', async () => {
   const removals: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'overlapping-edits');
+    tenant = await createTestTenant('overlapping-edits');
   });
 
   afterAll(async () => {

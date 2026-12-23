@@ -16,7 +16,7 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import type { PageSlice } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 
-/** An organization by id in whichever tenant holds it, for a system route; undefined when none does. */
+/** An organization by id, for a caller outside the guards; undefined when none has that id. */
 export const findOrganizationById = async (ctx: DbContext, { id }: { id: string }) => {
   const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
   return rows.at(0);

@@ -448,7 +448,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it('reads the embedded session only with its token beside the browser key it recorded, never the normal one for it, and ends it with its connection', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
-    const member = await createFactorOrgUser(call, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
 
     const me = (headers: Record<string, string>) => fetchApp('/me', { headers });
@@ -589,7 +589,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await redeemHandoff(fetchApp, handoffCodeOf(here), hereKey)).status).toBe(401);
 
     const unredeemed = (await launch(connected, {}, connected.platform, { Cookie: hereKey })).response;
-    const admin = await createFactorOrgUser(call, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const deleted = await call(deleteLtiConnection, {
       path: { organizationId: connected.org.id, connectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
@@ -692,7 +692,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected, { sub })).response);
-    const member = await createFactorOrgUser(call, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
     const asEmbedded = { [embeddedSessionHeader]: embedded.token };
     const meStatus = async (headers: Record<string, string> = {}) => (await fetchApp('/me', { headers: { Cookie: both, ...headers } })).status;
@@ -795,7 +795,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // Attack: a person the member limit keeps out of an invitation does not walk in by launching; a member always does.
   it('refuses a launch that needs a seat when the member limit leaves none, and lets a member in', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const member = await createFactorOrgUser(call, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
       .insert(identitiesTable)
       .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
@@ -809,7 +809,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // Attack: an archive refuses joining a channel, and a launch is no way around it; a member is never locked out.
   it('refuses a launch that would add a person to an archived course, and lets a member in with the role they hold', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const member = await createFactorOrgUser(call, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
       .insert(identitiesTable)
       .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
@@ -866,7 +866,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it('lets in one of an invitation and a launch racing for the last seat', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const { org } = connected;
-    const admin = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, adminRole);
     await limitMembers(connected, 1);
 
     // The quota lock is held until both wait for it: neither counts before the other could.
@@ -929,7 +929,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it('lets a new registration of the same platform take over a course, its channel and its people', async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
-    const admin = await createFactorOrgUser(call, first.org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(first.org.id, `lti-${nanoid(8)}`, adminRole);
     const teacher = { sub: 'lms-teacher', [ltiClaims.roles]: [lisContextRoles.instructor] };
     const membershipsUrl = 'https://platform-a.example.com/api/lti/courses/course-1/names_and_roles';
     await launch(first, { ...teacher, [ltiClaims.namesRoleService]: { context_memberships_url: membershipsUrl, service_versions: ['2.0'] } });
@@ -997,7 +997,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     onTestFinished(overrideConfig(appConfig, { ltiAsksEmail: true }));
     const connected = await connect(await fakePlatform('platform-a'));
     const elsewhere = await createTestOrganization();
-    const holder = await createFactorOrgUser(call, elsewhere.id, `lti-${nanoid(8)}`, adminRole);
+    const holder = await createFactorOrgUser(elsewhere.id, `lti-${nanoid(8)}`, adminRole);
     const launched = await launch(connected, { email: holder.email });
     expect(launched.response.status).toBe(303);
     const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));

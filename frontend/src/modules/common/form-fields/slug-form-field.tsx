@@ -6,6 +6,7 @@ import { UndoIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { type UseFormSetError, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { isUuid } from 'shared/utils/entity-id';
 import slugify from 'slugify';
 import { useDebounce } from '~/hooks/use-debounce';
 import { useOnlineManager } from '~/hooks/use-online-manager';
@@ -61,7 +62,8 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const typedSlug = useDebounce(slug, typingPause);
   const isSettled = slug === typedSlug;
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
-  const isWellFormed = slugPattern.test(typedSlug);
+  // The API refuses a UUID-shaped slug: a URL reads a UUID in a slug position as an id.
+  const isWellFormed = slugPattern.test(typedSlug) && !isUuid(typedSlug);
   const check = checkIn && isOnline && isCheckable && isWellFormed ? { slug: typedSlug, ...checkIn } : undefined;
   const { data: available } = useQuery(slugAvailabilityQueryOptions(check));
 

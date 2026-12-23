@@ -47,7 +47,7 @@ describe('signing key rotation', async () => {
   /** A well-formed access token for an active API key, signed with `key` as the holder of a leaked key would. */
   async function forgedAccessToken(key: SigningKey) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId: accountId, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
     const jwt = await new SignJWT({
       organization_id: org.id,

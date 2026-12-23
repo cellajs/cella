@@ -206,9 +206,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   };
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'yjs-http-owner');
-    other = await createTestTenant(call, 'yjs-http-other');
-    member = await createOrgUser(call, owner.organization.id, 'yjs-http-member');
+    owner = await createTestTenant('yjs-http-owner');
+    other = await createTestTenant('yjs-http-other');
+    member = await createOrgUser(owner.organization.id, 'yjs-http-member');
     listener = new pg.Client({ connectionString: testDatabaseUrl });
     await listener.connect();
     listener.on('notification', ({ channel, payload }) => {
@@ -457,7 +457,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     });
 
     it('must not serve a user past the shared hourly budget: 429', async () => {
-      const limited = await createOrgUser(call, owner.organization.id, 'yjs-http-limited');
+      const limited = await createOrgUser(owner.organization.id, 'yjs-http-limited');
       const own = await arrange(paragraph('theirs'), { createdBy: limited.id });
       expect((await pull(limited.sessionCookie, own.id)).response.status).toBe(200);
 

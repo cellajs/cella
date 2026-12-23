@@ -36,7 +36,7 @@ describe('API key scopes at the token endpoint', async () => {
   /** An admin service account whose one key carries `scopes` (`'all'`: unscoped). */
   async function adminAccountWithKey(scopes: KeyScopes) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     return { org, client: await serviceAccountWithKey(org, admin.sessionCookie, { scopes }) };
   }
 

@@ -45,8 +45,8 @@ describe('Product existence (getValidProduct)', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createFactorOrgUser(call, organization.id, 'existence-admin', adminRole);
-    member = await createFactorOrgUser(call, organization.id, 'existence-member', memberRole);
+    admin = await createFactorOrgUser(organization.id, 'existence-admin', adminRole);
+    member = await createFactorOrgUser(organization.id, 'existence-member', memberRole);
     readOnlyKey = await issueKey(['attachment:read']);
 
     const home = await seedAttachmentHome(organization, admin.id);

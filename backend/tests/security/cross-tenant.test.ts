@@ -24,8 +24,8 @@ describe('Cross-tenant API isolation', async () => {
   let homeB: TestEntityHierarchyPlan;
 
   beforeAll(async () => {
-    tenantA = await createTestTenant(call, 'tenant-a');
-    tenantB = await createTestTenant(call, 'tenant-b');
+    tenantA = await createTestTenant('tenant-a');
+    tenantB = await createTestTenant('tenant-b');
     homeA = await seedAttachmentHome({ id: tenantA.organization.id }, tenantA.user.id);
     homeB = await seedAttachmentHome({ id: tenantB.organization.id }, tenantB.user.id);
   });

@@ -1,7 +1,8 @@
 // review:unreviewed
 
-import { type ParsedLocation, redirect } from '@tanstack/react-router';
+import { notFound, type ParsedLocation, redirect } from '@tanstack/react-router';
 import { listOrganizations } from 'sdk';
+import { isLinkCode } from 'shared/short-link';
 import { guardChannelTabs } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
@@ -18,6 +19,9 @@ interface OrganizationLayoutBeforeLoadArgs {
 }
 
 export const organizationLayoutBeforeLoad = async ({ params, cause }: OrganizationLayoutBeforeLoadArgs): Promise<OrganizationRouteContext> => {
+  // A bare `/@` matches the layout with an empty slug.
+  if (!params.organizationSlug) throw notFound();
+
   const organization = await resolveChannelBySlug({
     params,
     slugParam: 'organizationSlug',
@@ -50,6 +54,8 @@ const slugStart = /^[a-z0-9]/i;
 export function bareOrganizationPathBeforeLoad(location: ParsedLocation): void {
   const first = location.pathname.split('/')[1].toLowerCase();
   if (!slugStart.test(first)) return;
+  // A link code without its `+` is no slug: sent on as one, it would reach the organization lookup and its log.
+  if (isLinkCode(first)) return;
   if (Object.keys(getRouter().routesByPath).some((path) => path.split('/')[1] === first)) return;
   throw redirect({ href: `/@${location.href.slice(1)}`, replace: true });
 }

@@ -111,7 +111,7 @@ describe('LTI registration', async () => {
 
   async function mintLink(role = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, role);
+    const user = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, role);
     const answer = await call(createLtiRegistrationLink, {
       path: { organizationId: org.id },
       headers: { ...defaultHeaders, Cookie: user.sessionCookie },

@@ -67,7 +67,7 @@ describe('Input exhaustion', async () => {
   beforeAll(async () => {
     oauth = await startTestOauthServer();
     org = await createTestOrganization();
-    user = await createFactorOrgUser(call, org.id, `exhaustion-${nanoid(8)}`, adminRole);
+    user = await createFactorOrgUser(org.id, `exhaustion-${nanoid(8)}`, adminRole);
     plan = await seedAttachmentHome(org, user.id);
   });
 
@@ -204,8 +204,8 @@ describe('Input exhaustion', async () => {
   it("must not let one tenant's members take every stream slot of the process", async () => {
     const crowded = await createTestOrganization();
     const neighbour = await createTestOrganization();
-    const crowders = await Promise.all(['a', 'b'].map((label) => createFactorOrgUser(call, crowded.id, `crowder-${label}-${nanoid(8)}`)));
-    const neighbourUser = await createFactorOrgUser(call, neighbour.id, `neighbour-${nanoid(8)}`);
+    const crowders = await Promise.all(['a', 'b'].map((label) => createFactorOrgUser(crowded.id, `crowder-${label}-${nanoid(8)}`)));
+    const neighbourUser = await createFactorOrgUser(neighbour.id, `neighbour-${nanoid(8)}`);
     const connect = (sessionCookie: string) => app.request('/me/stream', { headers: { ...defaultHeaders, Cookie: sessionCookie } });
 
     // Two members share the part: neither reaches the per-user cap.

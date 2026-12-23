@@ -42,16 +42,16 @@ describe('Product shares', async () => {
   };
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'shares-live');
+    live = await createTestTenant('shares-live');
     const org = live.organization;
-    member = await createOrgUser(call, live.organization.id, 'shares-member', memberRole);
-    uploader = await createOrgUser(call, live.organization.id, 'shares-uploader', memberRole);
+    member = await createOrgUser(live.organization.id, 'shares-member', memberRole);
+    uploader = await createOrgUser(live.organization.id, 'shares-uploader', memberRole);
     const home = await seedAttachmentHome(org, live.user.id);
     await joinAttachmentHome(org, home, member.id);
     await joinAttachmentHome(org, home, uploader.id);
     await insertAttachmentIn(home, { id: othersRowId, createdBy: uploader.id, publishedAt: getIsoDate() });
 
-    demo = await createTestTenant(call, 'shares-demo', 'demo');
+    demo = await createTestTenant('shares-demo', 'demo');
     const demoOrg = demo.organization;
     const demoHome = await seedAttachmentHome(demoOrg, demo.user.id);
     await insertAttachmentIn(demoHome, { id: demoRowId, createdBy: demo.user.id, publishedAt: getIsoDate() });

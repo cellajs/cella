@@ -64,11 +64,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   const stored = async () => attachment.read();
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'materialize-owner');
-    other = await createTestTenant(call, 'materialize-other');
+    owner = await createTestTenant('materialize-owner');
+    other = await createTestTenant('materialize-other');
     // Members update only their own attachments ('own' in the permission config); `attachment` is the owner's.
-    member = await createOrgUser(call, owner.organization.id, 'materialize-member');
-    admin = await createOrgUser(call, owner.organization.id, 'materialize-admin', adminRole);
+    member = await createOrgUser(owner.organization.id, 'materialize-member');
+    admin = await createOrgUser(owner.organization.id, 'materialize-admin', adminRole);
     attachment = await seedAttachment(owner, { description: original });
   });
 

@@ -9,6 +9,7 @@ import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
 import { findSsoConnectionByTenant } from '#/modules/connections/connections-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { findUserById } from '#/modules/user/user-queries';
 
@@ -32,7 +33,7 @@ export async function getRedeemedLinkOp(ctx: DbContext, token: TokenModel): Prom
     const { channelType, channelId, organizationId } = invitation;
     const [entity, organization, connection] = await Promise.all([
       resolveEntity(ctx, { entityType: channelType, identifier: channelId, organizationId }),
-      channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, organizationId }),
+      channelType === 'organization' ? null : findOrganizationById(ctx, { id: organizationId }),
       findSsoConnectionByTenant(ctx, { organizationId }),
     ]);
     // The invitee is offered the sign-in of the invited organization's institution first.

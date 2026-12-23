@@ -6,6 +6,9 @@ export const linkCodeLength = 14;
 /** The characters of a link code. */
 export const linkCodePattern = /^[0-9][a-z0-9]*$/;
 
+/** True for a lowercase string with the length and characters of a link code. */
+export const isLinkCode = (value: string): boolean => value.length === linkCodeLength && linkCodePattern.test(value);
+
 /** Optional label after a link code (case-insensitive): product type letter plus row number, e.g. `a7`. */
 export const linkLabelPattern = '[a-zA-Z][1-9][0-9]*';
 

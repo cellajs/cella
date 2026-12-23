@@ -167,9 +167,9 @@ describe('Attachment mentions (template notification source)', async () => {
   };
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'attachment-mentions');
+    tenant = await createTestTenant('attachment-mentions');
     // The organization admin role reads every attachment under any app's permission matrix.
-    member = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-member', adminRole);
+    member = await createOrgUser(tenant.organization.id, 'attachment-mentions-member', adminRole);
     stranger = await createTestUser('attachment-mentions-stranger@security-test.com');
 
     plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
@@ -302,7 +302,7 @@ describe('Attachment mentions (template notification source)', async () => {
   });
 
   it('lists the newest rows on the first page of an inbox longer than one page', async () => {
-    const reader = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-reader', adminRole);
+    const reader = await createOrgUser(tenant.organization.id, 'attachment-mentions-reader', adminRole);
     const rowAt = (createdAt: Date) => ({
       createdAt: createdAt.toISOString(),
       userId: reader.id,
@@ -367,7 +367,7 @@ describe('Attachment mentions (template notification source)', async () => {
     let other: { id: string; email: string };
 
     beforeAll(async () => {
-      other = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-other', adminRole);
+      other = await createOrgUser(tenant.organization.id, 'attachment-mentions-other', adminRole);
     });
 
     it('adds no mention on an update that leaves the description alone', async () => {

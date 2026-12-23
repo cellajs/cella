@@ -2,7 +2,6 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { batchCreateOrganizations, checkOrganizationSlug, updateOrganization } from 'sdk';
-import { zCheckSlugResponse } from 'sdk/zod.gen';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -24,19 +23,11 @@ describe('Tenant access', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
 
-  /** The route sits behind `tenantGuard` alone: the guard is its only barrier. */
-  const checkSlug = async (organizationId: string, sessionCookie: string, slug = 'tenant-access-free-slug') => {
-    const response = await baseApp.request(`/organizations/${organizationId}/channels:check-slug`, {
-      method: 'POST',
-      headers: { ...defaultHeaders, Cookie: sessionCookie },
-      body: JSON.stringify({ slug, entityType: 'organization' }),
-    });
+  /** `getOrganization` sits behind `tenantGuard` alone: the guard is its only barrier. */
+  const openOrganization = async (organizationId: string, sessionCookie: string) => {
+    const response = await baseApp.request(`/organizations/${organizationId}`, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
     const body: unknown = await response.json();
-    return {
-      status: response.status,
-      available: response.ok ? zCheckSlugResponse.parse(body).available : null,
-      error: response.ok ? null : (body as ErrorResponse),
-    };
+    return { status: response.status, error: response.ok ? null : (body as ErrorResponse) };
   };
 
   const setStatus = async (organizationId: string, status: 'active' | 'suspended') => {
@@ -47,7 +38,7 @@ describe('Tenant access', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('must not tell a missing, an inactive and a foreign tenant apart via tenantGuard', async () => {
-    const outsider = await createTestTenant(call, 'tenant-access-outsider');
+    const outsider = await createTestTenant('tenant-access-outsider');
     const foreign = await createTestOrganization();
     const inactive = await createTestOrganization();
     await setStatus(inactive.id, 'suspended');
@@ -55,7 +46,7 @@ describe('Tenant access', async () => {
     const notUuidId = nanoid().slice(0, 6);
 
     const answers = await Promise.all(
-      [generateId(), notUuidId, inactive.id, foreign.id].map((organizationId) => checkSlug(organizationId, outsider.sessionCookie)),
+      [generateId(), notUuidId, inactive.id, foreign.id].map((organizationId) => openOrganization(organizationId, outsider.sessionCookie)),
     );
     for (const { status, error } of answers) await expectRefusal({ status, body: error }, 403, 'forbidden');
     const [missing, notUuid, inactiveTenant, foreignTenant] = answers.map(({ error }) => refusalOf(error as ErrorResponse));
@@ -66,11 +57,11 @@ describe('Tenant access', async () => {
 
   it('refuses a member of an inactive tenant as it refuses an outsider, and admits them while it is active (positive control)', async () => {
     const organization = await createTestOrganization();
-    const member = await createOrgUser(call, organization.id, 'tenant-access-member', memberRole);
-    expect(await checkSlug(organization.id, member.sessionCookie)).toMatchObject({ status: 200, available: true });
+    const member = await createOrgUser(organization.id, 'tenant-access-member', memberRole);
+    expect(await openOrganization(organization.id, member.sessionCookie)).toMatchObject({ status: 200 });
 
     await setStatus(organization.id, 'suspended');
-    const { status, error } = await checkSlug(organization.id, member.sessionCookie);
+    const { status, error } = await openOrganization(organization.id, member.sessionCookie);
     expect(status).toBe(403);
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
@@ -83,7 +74,7 @@ describe('Tenant access', async () => {
     await db.insert(tenantsTable).values({ id, createdBy: creator.id });
     await db.insert(organizationsTable).values({ ...mockOrganization(), id });
 
-    const { status, error } = await checkSlug(id, sessionCookie);
+    const { status, error } = await openOrganization(id, sessionCookie);
     await expectRefusal({ status, body: error }, 403, 'forbidden');
   });
 
@@ -104,6 +95,17 @@ describe('Tenant access', async () => {
       headers,
     });
     await expectRefusal(rename, 409, 'slug_exists');
+  });
+
+  it("must not tell whether another tenant's organization holds a slug via the channel slug check", async () => {
+    const acme = await createTestOrganization();
+    const prober = await createTestTenant('tenant-access-channel-check');
+    const response = await baseApp.request(`/organizations/${prober.organization.id}/channels:check-slug`, {
+      method: 'POST',
+      headers: { ...defaultHeaders, Cookie: prober.sessionCookie },
+      body: JSON.stringify({ slug: acme.slug, entityType: 'organization' }),
+    });
+    expect(response.status).toBe(400);
   });
 
   it('must not leave a tenant or an organization behind when the create fails halfway', async () => {

@@ -63,8 +63,8 @@ describe('Share visitor read', async () => {
   };
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'share-read-live');
-    other = await createTestTenant(call, 'share-read-other');
+    live = await createTestTenant('share-read-live');
+    other = await createTestTenant('share-read-other');
     const home = await seedAttachmentHome({ id: live.organization.id }, live.user.id);
     const insert = async (columns: Record<string, unknown> = {}) => {
       const id = generateId();
@@ -90,7 +90,7 @@ describe('Share visitor read', async () => {
     const deleted = await insertShared(null, { deletedAt: getIsoDate() });
     const draft = await insertShared(null, { publishedAt: null });
 
-    const demo = await createTestTenant(call, 'share-read-demo', 'demo');
+    const demo = await createTestTenant('share-read-demo', 'demo');
     const demoHome = await seedAttachmentHome({ id: demo.organization.id }, demo.user.id);
     const demoId = generateId();
     await insertAttachmentIn(demoHome, { id: demoId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });

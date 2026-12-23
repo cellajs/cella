@@ -58,7 +58,7 @@ describe('LTI platform', async () => {
 
   async function orgWithUser(role = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, role);
+    const user = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, role);
     return { org, user, path: { organizationId: org.id }, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
@@ -218,7 +218,7 @@ describe('LTI platform', async () => {
   it('refuses a member starting, approving or rejecting', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);
-    const member = await createFactorOrgUser(call, admin.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(admin.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...admin, headers: { ...defaultHeaders, Cookie: member.sessionCookie } };
 
     await expectRefusal((await startRegistration(asMember)).answer, 403, 'forbidden', 'start');

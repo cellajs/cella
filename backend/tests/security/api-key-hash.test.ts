@@ -20,7 +20,7 @@ describe('API key planted in the database', async () => {
 
   it('must not authenticate a key whose row stores its plain SHA-256', async () => {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId } = await serviceAccountWithKey(org, admin.sessionCookie);
 
     const { key, parsed } = mintApiKey();

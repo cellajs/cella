@@ -45,7 +45,6 @@ export const bundlesCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
       queryKey: keys.list.home(organizationId),
       queryFn: async () => fetchAllPages((page) => listBundles({ path: { organizationId }, query: page }).then(existingRows)),
     }),
-    { organizationId },
   );
 
 const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);

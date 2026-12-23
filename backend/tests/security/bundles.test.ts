@@ -182,9 +182,9 @@ describe('Bundles', async () => {
   beforeAll(async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
     organization = await createTestOrganization();
-    creator = await createOrgUser(call, organization.id, 'bundle-creator', adminRole);
-    otherAdmin = await createOrgUser(call, organization.id, 'bundle-other-admin', adminRole);
-    member = await createOrgUser(call, organization.id, 'bundle-member', memberRole);
+    creator = await createOrgUser(organization.id, 'bundle-creator', adminRole);
+    otherAdmin = await createOrgUser(organization.id, 'bundle-other-admin', adminRole);
+    member = await createOrgUser(organization.id, 'bundle-member', memberRole);
     home = await seedAttachmentHome(organization, creator.id);
     await joinAttachmentHome(organization, home, creator.id);
     await joinAttachmentHome(organization, home, member.id);
@@ -559,7 +559,7 @@ describe('Bundles', async () => {
   });
 
   it('must not answer a replayed create with a bundle its creator no longer reads', async () => {
-    const demoted = await createOrgUser(call, organization.id, 'bundle-demoted', adminRole);
+    const demoted = await createOrgUser(organization.id, 'bundle-demoted', adminRole);
     const { id, response } = await create(demoted);
     expect(response.status).toBe(201);
     // Positive control: while its creator reads it, a replay of the create returns the bundle.
@@ -579,7 +579,7 @@ describe('Bundles', async () => {
   });
 
   it('must not let one person hold more active bundles than their cap', async () => {
-    const capped = await createOrgUser(call, organization.id, 'bundle-capped', adminRole);
+    const capped = await createOrgUser(organization.id, 'bundle-capped', adminRole);
     for (let index = 0; index < activeBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
     await expectRefusal(await create(capped), 403, 'bundle_limit_reached');
     // Another person of the tenant still creates one.

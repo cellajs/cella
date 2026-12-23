@@ -336,7 +336,7 @@ describe('a request span', async () => {
     const organization = await createTestOrganization({ timeZone: 'UTC' });
     const path = { organizationId: organization.id };
     const key = await unrecorded(async () => {
-      const admin = await createFactorOrgUser(call, organization.id, 'key-admin', adminRole);
+      const admin = await createFactorOrgUser(organization.id, 'key-admin', adminRole);
       return serviceAccountWithKey(organization, admin.sessionCookie);
     });
 

@@ -9,7 +9,7 @@ import { baseDb } from '#/db/db';
 import { admissionRefusal, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
-import { routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/middlewares/guard/token-grant-cache';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
@@ -156,7 +156,7 @@ export const machineGuard = xMiddleware(
       'Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted.',
   },
   async (ctx, next) => {
-    const { organizationId } = routeTarget(ctx);
+    const organizationId = routeOrganizationId(ctx);
     const ref: ResourceRef = { type: 'api', organizationId };
     const jwt = bearerJwtFrom(ctx);
     if (jwt) {

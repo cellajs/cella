@@ -2308,7 +2308,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug
  *
- * Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique within its organization and may be reused in other organizations; an organization slug is unique across tenants.
+ * Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.
  *
  * **POST /organizations/{organizationId}/channels:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/organizations/{organizationId}/channels:check-slug) ·· _entities · cella_
  *

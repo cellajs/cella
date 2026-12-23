@@ -5,7 +5,7 @@ import { dropArchivedChannelIds } from '#/middlewares/guard/archived-channels-ca
 import { dropCachedOrganization } from '#/middlewares/guard/org-cache';
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';
 import { dropCachedTenant } from '#/middlewares/guard/tenant-cache';
-import { dropCachedTokenGrant, dropCachedTokenGrantsInTenant, dropCachedTokenGrantsOfUser } from '#/middlewares/guard/token-grant-cache';
+import { dropCachedTokenGrant, dropCachedTokenGrantsInOrganization, dropCachedTokenGrantsOfUser } from '#/middlewares/guard/token-grant-cache';
 import { dropCachedActorRef } from '#/modules/actors/actor-refs';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
@@ -26,7 +26,7 @@ const org = (organizationId: string): void => {
 const tenant = (organizationId: string): void => {
   dropCachedTenant(organizationId);
   dropCachedOrganization(organizationId);
-  dropCachedTokenGrantsInTenant(organizationId);
+  dropCachedTokenGrantsInOrganization(organizationId);
 };
 
 /** After a service account's status or API keys change. */
@@ -34,7 +34,7 @@ const serviceAccount = ({ id, organizationId, oauthClientId }: Pick<ServiceAccou
   dropCachedApiKeys(id);
   dropCachedActorRef(id);
   // An installed app: its users' grants in the tenant rest on the installation (`grantRefusal`).
-  if (oauthClientId) dropCachedTokenGrantsInTenant(organizationId, oauthClientId);
+  if (oauthClientId) dropCachedTokenGrantsInOrganization(organizationId, oauthClientId);
 };
 
 /** After a grant is deleted: the verdicts on the tokens of the user who consented. */

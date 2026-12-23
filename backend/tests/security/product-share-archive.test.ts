@@ -53,9 +53,9 @@ describe('Product shares in an archived home', async () => {
   };
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'share-archive');
+    live = await createTestTenant('share-archive');
     const org = live.organization;
-    uploader = await createOrgUser(call, live.organization.id, 'share-archive-uploader', memberRole);
+    uploader = await createOrgUser(live.organization.id, 'share-archive-uploader', memberRole);
     const home = await seedAttachmentHome(org, live.user.id);
     await joinAttachmentHome(org, home, uploader.id);
     archivedHome = new Set([org.id, ...Object.values(home.channelIdColumns)]);

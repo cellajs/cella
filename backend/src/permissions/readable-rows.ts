@@ -2,9 +2,9 @@
 
 import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import { type ChannelEntityType, channelReadGrants, hierarchy, type ProductEntityType, readGrants } from 'shared';
-import type { TenantOrgIdsContext } from '#/core/context';
+import type { OrganizationIdContext } from '#/core/context';
 import { recordReadableRows } from '#/core/list-read-check';
-import { requestOrganization, requestOrganizationWhere } from '#/db/utils/request-organization';
+import { requestOrganizationId, requestOrganizationWhere } from '#/db/utils/request-organization';
 import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { channelGrantsWhere, grantsWhere, listedWhere, ownDraftsAmongWhere } from '#/permissions/read-grants';
@@ -16,7 +16,7 @@ export type ProductEntityTable = (typeof entityTables)[ProductEntityType];
 /** A channel type's table. */
 export type ChannelEntityTable = (typeof entityTables)[ChannelEntityType];
 
-type ReadContext = TenantOrgIdsContext & AccessContext;
+type ReadContext = OrganizationIdContext & AccessContext;
 
 /**
  * The entity type a table registers under, read off the table: grants and table never disagree.
@@ -32,7 +32,7 @@ const typeOfTable = <T extends ProductEntityType | ChannelEntityType>(types: rea
 const grantedProductsWhere = (ctx: ReadContext, table: ProductEntityTable): SQL => {
   const productType = typeOfTable(hierarchy.productTypes, table);
   recordReadableRows(productType);
-  const grants = readGrants(accessFrom(ctx), productType, requestOrganization(ctx, productType).organizationId);
+  const grants = readGrants(accessFrom(ctx), productType, requestOrganizationId(ctx, productType));
   return and(requestOrganizationWhere(ctx, table, productType), grantsWhere(grants, table, productType, ctx.var.actor?.id)) ?? sql`false`;
 };
 

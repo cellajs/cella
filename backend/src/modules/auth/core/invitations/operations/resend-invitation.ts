@@ -6,6 +6,7 @@ import { findInvitationToken } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 
@@ -19,7 +20,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
 
   const [tenant, organization, channel] = await Promise.all([
     loadTenant(invitation.organizationId),
-    resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, organizationId: invitation.organizationId }),
+    findOrganizationById(ctx, { id: invitation.organizationId }),
     resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, organizationId: invitation.organizationId }),
   ]);
   if (!tenant || tenantRefusal(tenant) || !organization || !channel) return;

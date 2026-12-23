@@ -11,7 +11,6 @@ import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
 import { readProductRangeFetches } from '../product-range-fetches';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
@@ -32,7 +31,6 @@ const placingKeys = (entityType: string) =>
 
 /** A range fetch gives a reader who joined after a delete only a tombstone of the deleted row, never its content. */
 describe('Deleted rows in range fetches', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const rangeFetches = await readProductRangeFetches();
 
@@ -43,7 +41,7 @@ describe('Deleted rows in range fetches', async () => {
     const maintenanceDb = getMaintenanceDb('test setup');
     const label = `deleted-${entityType}-range`;
 
-    const writer = await createTestTenant(call, label);
+    const writer = await createTestTenant(label);
     const organization = { id: writer.organization.id };
     const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }));
     await seedEntityHierarchy(maintenanceDb, plan, { createdBy: writer.user.id, slugPrefix: label });
@@ -71,7 +69,7 @@ describe('Deleted rows in range fetches', async () => {
     await maintenanceDb.insert(table).values([row(liveId, 1, null), row(deletedId, 2, now)] as (typeof table.$inferInsert)[]);
 
     // The most privileged role at every level: the reader reads both rows unless the product is creator-only.
-    const reader = await createOrgUser(call, organization.id, `${label}-late`, adminRole);
+    const reader = await createOrgUser(organization.id, `${label}-late`, adminRole);
     await joinAttachmentHome(organization, plan, reader.id, (channelType) => hierarchy.getMostPrivilegedRole(channelType));
 
     const listPath = read.path.replace('{organizationId}', organization.id);

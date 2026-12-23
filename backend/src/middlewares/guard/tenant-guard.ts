@@ -3,7 +3,7 @@
 import type { Actor, DbContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
-import { routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
@@ -27,7 +27,7 @@ export const tenantGuard = xMiddleware(
     description: 'Requires membership in this organization or in a channel inside it.',
   },
   async (ctx, next) => {
-    const { organizationId } = routeTarget(ctx);
+    const organizationId = routeOrganizationId(ctx);
 
     const actor = ctx.var.actor;
 

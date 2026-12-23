@@ -14,7 +14,7 @@ import {
   readsWholeChannel,
   recordFromKeys,
 } from 'shared';
-import type { ActorBinding, TenantOrgIdsContext } from '#/core/context';
+import type { ActorBinding, OrganizationIdContext } from '#/core/context';
 import { rowsBelowWhere } from '#/db/utils/rows-below';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -44,7 +44,7 @@ export type MemberCountReads = Record<MemberCountProductType, SQL>;
  * List filters per counted product type: a member count takes only rows the caller may list.
  * @throws AppError 500 on a route without `tenantGuard` and `orgGuard`.
  */
-export const memberCountReads = (ctx: TenantOrgIdsContext & AccessContext): MemberCountReads =>
+export const memberCountReads = (ctx: OrganizationIdContext & AccessContext): MemberCountReads =>
   recordFromKeys(appConfig.memberCountProductTypes, (type) => listedProductsWhere(ctx, getEntityTable(type)));
 
 const existingAuthoredWhere = (productType: MemberCountProductType, channelType: ChannelEntityType, channelId: string, readable: SQL) => {

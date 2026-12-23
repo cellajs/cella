@@ -3,7 +3,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminRole, defaultHeaders } from '../fixtures';
 import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -19,7 +18,6 @@ const sqlLeak = /select|invalid input syntax|invalid byte sequence|from "/;
 
 /** An id Postgres cannot read as its column type answers 4xx, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   let member: { sessionCookie: string };
   let organization: { id: string };
@@ -31,7 +29,7 @@ describe('Malformed ids in a path', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    member = await createOrgUser(call, organization.id, 'malformed-id-member', adminRole);
+    member = await createOrgUser(organization.id, 'malformed-id-member', adminRole);
   });
 
   afterAll(async () => await clearSecurityTestData());
@@ -93,7 +91,7 @@ describe('Malformed ids in a path', async () => {
   it('finds an organization by a slug longer than an id', async () => {
     const slug = `long-slug-${'x'.repeat(50)}`;
     const named = await createTestOrganization({ slug });
-    const reader = await createOrgUser(call, named.id, 'long-slug-reader', adminRole);
+    const reader = await createOrgUser(named.id, 'long-slug-reader', adminRole);
     const response = await baseApp.request(`/organizations?slug=${slug}`, {
       headers: { ...defaultHeaders, Cookie: reader.sessionCookie },
     });

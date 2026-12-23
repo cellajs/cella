@@ -25,8 +25,8 @@ describe('member counts (include=counts)', async () => {
 
   beforeAll(async () => {
     const label = `member-counts-${nanoid(6)}`;
-    tenant = await createTestTenant(call, label);
-    const member = await createOrgUser(call, tenant.organization.id, `${label}-member`, memberRole);
+    tenant = await createTestTenant(label);
+    const member = await createOrgUser(tenant.organization.id, `${label}-member`, memberRole);
     memberId = member.id;
 
     const maintenanceDb = getMaintenanceDb('test setup');

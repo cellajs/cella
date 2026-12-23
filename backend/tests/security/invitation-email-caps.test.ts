@@ -52,8 +52,8 @@ describe('Invitation email caps', async () => {
 
   async function tenantWithAdmins(label: string) {
     const organization = await createTestOrganization();
-    const first = await createOrgUser(call, organization.id, `${label}-first`, adminRole);
-    const second = await createOrgUser(call, organization.id, `${label}-second`, adminRole);
+    const first = await createOrgUser(organization.id, `${label}-first`, adminRole);
+    const second = await createOrgUser(organization.id, `${label}-second`, adminRole);
     return { organization, first, second };
   }
 

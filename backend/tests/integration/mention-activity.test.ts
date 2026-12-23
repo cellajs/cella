@@ -55,8 +55,8 @@ describe('Mention edit activity', async () => {
 
   beforeAll(async () => {
     cdcHarness = await startInProcessCdcWorker();
-    tenant = await createTestTenant(call, 'mention-activity');
-    member = await createOrgUser(call, tenant.organization.id, 'mention-activity-member', adminRole);
+    tenant = await createTestTenant('mention-activity');
+    member = await createOrgUser(tenant.organization.id, 'mention-activity-member', adminRole);
     plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
 
     const row = buildInsertableProduct(

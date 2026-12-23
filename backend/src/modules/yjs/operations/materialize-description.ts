@@ -8,6 +8,7 @@ import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
@@ -49,7 +50,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   const [users, tenant, organization] = await Promise.all([
     findUserModelsByIds(dbCtx, { ids: input.editors }),
     loadTenant(row.organizationId),
-    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, organizationId: row.organizationId }),
+    findOrganizationById(dbCtx, { id: row.organizationId }),
   ]);
   // The entity row's foreign keys reference both: a miss means the tenant was removed after the row was read.
   if (!tenant || !organization) throw gone();

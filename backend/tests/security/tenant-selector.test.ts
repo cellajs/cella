@@ -7,7 +7,6 @@ import { baseDb, type DbOrTx } from '#/db/db';
 import { tenantRead } from '#/db/tenant-transaction';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { membershipActorVars } from '#/permissions/access';
-import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createTestTenant } from './helpers';
 
 const organizationOfTransaction = async (db: DbOrTx) => {
@@ -17,7 +16,6 @@ const organizationOfTransaction = async (db: DbOrTx) => {
 
 /** A client's organization id only selects among the tenants its actor is admitted to. */
 describe('the organization selector of the tenant helpers', async () => {
-  const call = await createAppClient();
   let acmeOrganizationId: string;
   let ada: ActorContext;
   let mallory: ActorContext;
@@ -33,8 +31,8 @@ describe('the organization selector of the tenant helpers', async () => {
     }) as unknown as ActorContext;
 
   beforeAll(async () => {
-    const acme = await createTestTenant(call, 'selector-acme');
-    const globex = await createTestTenant(call, 'selector-globex');
+    const acme = await createTestTenant('selector-acme');
+    const globex = await createTestTenant('selector-globex');
     acmeOrganizationId = acme.organization.id;
     ada = await contextOf(acme.user.id, acme.organization.id);
     mallory = await contextOf(globex.user.id, globex.organization.id);

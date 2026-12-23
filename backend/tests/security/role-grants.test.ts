@@ -95,9 +95,9 @@ describe('Role grants above the actor', async () => {
     // Lowercase: an invite stores its address in lowercase.
     const label = `${name}-${nanoid(6)}`.toLowerCase();
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `${label}-admin`, adminRole);
-    const otherAdmin = await createFactorOrgUser(call, org.id, `${label}-other-admin`, adminRole);
-    const member = await createFactorOrgUser(call, org.id, `${label}-member`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `${label}-admin`, adminRole);
+    const otherAdmin = await createFactorOrgUser(org.id, `${label}-other-admin`, adminRole);
+    const member = await createFactorOrgUser(org.id, `${label}-member`, memberRole);
     const invitee = `${label}-invitee@security-test.com`;
     await createInvitation({ organization: org, email: invitee, createdBy: admin.id });
     const topInvitee = `${label}-top-invitee@security-test.com`;
@@ -274,7 +274,7 @@ describe('Role grants above the actor', async () => {
       const shared = await fixture('mutual');
       const { org, admin, otherAdmin } = shared;
       // A third admin keeps the rule that protects the organization's last admin from answering first.
-      await createFactorOrgUser(call, org.id, `mutual-third-${nanoid(6)}`, adminRole);
+      await createFactorOrgUser(org.id, `mutual-third-${nanoid(6)}`, adminRole);
       const commit = await inFlight(await demotion(otherAdmin, org));
 
       const attempt = setRole(shared, otherAdmin, admin, memberRole);

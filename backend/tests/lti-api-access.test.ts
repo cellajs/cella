@@ -244,7 +244,7 @@ describe('LTI installation API access', async () => {
   // Contract: ltijs and pylti1.3 read the membership container (spec section 2.1) and page it by the `Link` header.
   it('names the members in the NRPS claim, and a token for the registered key pages them as an NRPS membership container', async () => {
     const org = await orgWithAdmin();
-    const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const ltiTool = await installLtiTool(org);
 
     const claim = (await launch(ltiTool))[ltiClaims.namesRoleService];
@@ -374,7 +374,7 @@ describe('LTI installation API access', async () => {
   // Attack and contract: an app whose organization is no LTI context still holds organization tabs.
   it('launches an organization tab without a context where the organization is none, and lets the LTI tool read no one there', async () => {
     const org = await orgWithAdmin();
-    const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     vi.mocked(ltiContextTypes).mockImplementation(() => null);
     try {
       const ltiTool = await installLtiTool(org);
@@ -677,7 +677,7 @@ describe('LTI installation API access', async () => {
       const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
 
-      const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+      const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
       await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember }), 403, 'forbidden');
       const other = await orgWithAdmin();
@@ -706,7 +706,7 @@ describe('LTI installation API access', async () => {
     it('refuses a member who may not update the channel', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+      const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
       const channel = { channelType: 'organization' as const, channelId: org.org.id };
 

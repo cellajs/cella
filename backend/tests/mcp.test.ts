@@ -67,7 +67,7 @@ describe('MCP on the substrate (Phase E)', async () => {
   /** An organization, its admin, and `plan`: the channels down to an attachment's home. */
   async function orgWithAdmin() {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const user = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const plan = await seedAttachmentHome(org, user.id);
     return { org, user, plan, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }

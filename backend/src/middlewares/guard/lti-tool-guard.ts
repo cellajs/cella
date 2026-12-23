@@ -7,7 +7,7 @@ import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
-import { routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
 import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
@@ -61,7 +61,7 @@ export const ltiToolGuard = xMiddleware(
       'Works only with an access token of an installed LTI tool. The request acts as its installation in the LTI contexts where it has a tab that opens, within the scopes an admin granted.',
   },
   async (ctx, next) => {
-    const { organizationId } = routeTarget(ctx);
+    const organizationId = routeOrganizationId(ctx);
     const ref: ResourceRef = { type: 'api', organizationId };
     const jwt = bearerJwtFrom(ctx);
     if (!jwt) {

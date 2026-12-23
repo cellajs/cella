@@ -117,8 +117,8 @@ describe('OAuth grants', async () => {
 
   async function tenantWithApp({ installed = true } = {}) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createFactorOrgUser(call, org.id, `member-${nanoid(8)}`);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(org.id, `member-${nanoid(8)}`);
     const adminHeaders = { ...defaultHeaders, Cookie: admin.sessionCookie };
     await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri], logoUri: appLogoUrl });
     const installationId = installed ? await installApp(org, admin.sessionCookie, appId) : '';
@@ -415,7 +415,7 @@ describe('OAuth grants', async () => {
     /** An admin service account with one active key, and what the key does at the token endpoint and at the API. */
     async function botWithKey() {
       const org = await createTestOrganization();
-      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
       const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
       const orgPath = { organizationId: org.id };
       const { clientId: accountId, clientSecret, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
@@ -617,7 +617,7 @@ describe('OAuth grants', async () => {
 
     it('must not issue a code for the previous person via a browser now signed in as someone else', async () => {
       const ctx = await tenantWithApp();
-      const other = await createFactorOrgUser(call, ctx.org.id, `other-${nanoid(8)}`);
+      const other = await createFactorOrgUser(ctx.org.id, `other-${nanoid(8)}`);
       const browser = new CookieJar([ctx.member.sessionCookie]);
       const memberTokens = await consentIn(ctx, browser);
 
@@ -644,7 +644,7 @@ describe('OAuth grants', async () => {
       // Positive control: with the member signed in here, a silent request gets a code.
       expect((await startAuthorization(oauth.issuer, { ...authorization(ctx), browser, prompt: 'none' })).code).toBeTruthy();
 
-      const other = await createFactorOrgUser(call, ctx.org.id, `other-${nanoid(8)}`);
+      const other = await createFactorOrgUser(ctx.org.id, `other-${nanoid(8)}`);
       browser.add(other.sessionCookie);
       const silent = await startAuthorization(oauth.issuer, { ...authorization(ctx), browser, prompt: 'none' });
       expect(silent.code).toBeNull();
@@ -821,7 +821,7 @@ describe('OAuth grants', async () => {
       expect(refused.body.error).toBe('unauthorized_client');
 
       // Positive control: a service account's key still mints a service token.
-      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
       const minted = await clientCredentialsToken(oauth.issuer, client, { scope: 'organization:write', resource });
       expect(minted.status).toBe(200);
@@ -830,7 +830,7 @@ describe('OAuth grants', async () => {
     it("must not mint a service token via client_credentials for another organization's resource", async () => {
       const org = await createTestOrganization();
       const other = await createTestOrganization();
-      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
       const mint = (resource: string) => clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
 
@@ -968,7 +968,7 @@ describe('OAuth grants', async () => {
     it("must not act as a system admin via a system admin's access token", async () => {
       const ctx = await tenantWithApp();
       // A system admin who is an ordinary member of the organization: only an admin's role would let them rename it.
-      const admin = await createFactorOrgUser(call, ctx.org.id, `sysadmin-${nanoid(8)}`);
+      const admin = await createFactorOrgUser(ctx.org.id, `sysadmin-${nanoid(8)}`);
       await getMaintenanceDb('test arrange')
         .insert(systemRolesTable)
         .values({ id: admin.id, userId: admin.id, role: 'admin', createdAt: new Date().toISOString() });

@@ -250,7 +250,7 @@
           },
           "organizationSlugCheckLimiter": {
             "name": "Organization slug checks",
-            "description": "Organization slug checks for each user, whatever the answer.",
+            "description": "Organization slug checks, creates and renames for each user or service account, whatever the response.",
             "policy": {
               "mode": "limit",
               "points": 200,
@@ -12037,7 +12037,7 @@
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
         "summary": "Check slug",
-        "description": "Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique within its organization and may be reused in other organizations; an organization slug is unique across tenants.",
+        "description": "Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -12066,7 +12066,7 @@
                   },
                   "entityType": {
                     "type": "string",
-                    "enum": ["organization"]
+                    "enum": []
                   }
                 },
                 "required": ["slug", "entityType"]
@@ -18075,7 +18075,7 @@
         "summary": "Create organization",
         "description": "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
         "x-guard": ["userGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-rate-limiter": ["pointsLimiter", "organizationSlugCheckLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -18972,7 +18972,7 @@
           }
         ],
         "x-guard": ["actorGuard", "tenantGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter", "organizationSlugCheckLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -21900,7 +21900,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22431,7 +22431,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22572,7 +22572,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22694,7 +22694,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22863,7 +22863,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 50
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",

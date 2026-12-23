@@ -3,7 +3,7 @@
 import { and, count, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { type AttachmentKind, fileKindMatches, fileKindNames, fileKindOf, linkContentType, textFileTypes } from 'shared/file-kind';
-import type { ActorContext, DbContext, OrgContext, TenantOrgIdsContext } from '#/core/context';
+import type { ActorContext, DbContext, OrganizationIdContext, OrgContext } from '#/core/context';
 import { type ListTotalSource, resolveListTotal } from '#/db/utils/list-total';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -38,7 +38,7 @@ export const updateAttachment = async (ctx: ActorContext, { id, values }: { id: 
 };
 
 /** The existing attachments among `ids` in the context's organization; any other id is absent from the result. */
-export const findAttachmentsByIds = async (ctx: DbContext & TenantOrgIdsContext, { ids }: { ids: string[] }) =>
+export const findAttachmentsByIds = async (ctx: DbContext & OrganizationIdContext, { ids }: { ids: string[] }) =>
   ctx.var.db
     .select()
     .from(attachmentsTable)

@@ -16,7 +16,6 @@ import { getIsoDate } from '#/utils/iso-date';
 import { maintenanceDb as db } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -29,11 +28,12 @@ const deletedPrefixes = () => vi.mocked(deleteStoredPrefix).mock.calls.map(([buc
  * It takes only keys that row alone named under its organization's prefix.
  */
 describe('Deleted storage', async () => {
-  const call = await createAppClient();
+  // The routes register the product modules the operations below read.
+  await import('#/routes');
   const plans: TestEntityHierarchyPlan[] = [];
 
   const seed = async (label: string) => {
-    const tenant = await createTestTenant(call, label);
+    const tenant = await createTestTenant(label);
     const plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     plans.push(plan);
     const keyOf = (name: string) => `${tenant.organization.id}/${tenant.user.id}/${name}`;

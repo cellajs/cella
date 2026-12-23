@@ -60,8 +60,8 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.id, 'seen-admin', adminRole);
-    member = await createOrgUser(call, organization.id, 'seen-member', memberRole);
+    admin = await createOrgUser(organization.id, 'seen-admin', adminRole);
+    member = await createOrgUser(organization.id, 'seen-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
   });
 

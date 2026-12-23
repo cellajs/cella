@@ -38,9 +38,9 @@ describe('Weekly digest by default', async () => {
     (await db.select().from(notificationPreferencesTable).where(eq(notificationPreferencesTable.userId, userId)))[0];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'digest-default');
-    member = await createOrgUser(call, tenant.organization.id, 'digest-default-member', adminRole);
-    idle = await createOrgUser(call, tenant.organization.id, 'digest-default-idle', adminRole);
+    tenant = await createTestTenant('digest-default');
+    member = await createOrgUser(tenant.organization.id, 'digest-default-member', adminRole);
+    idle = await createOrgUser(tenant.organization.id, 'digest-default-idle', adminRole);
 
     const home = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     const { response } = await call(batchCreateAttachments, {
@@ -122,8 +122,8 @@ describe('Digest window', async () => {
   const sectionsTo = (email: string) => emailsTo(email).map(({ recipient }) => ('sectionsHtml' in recipient ? String(recipient.sectionsHtml) : ''));
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'digest-window');
-    member = await createOrgUser(call, tenant.organization.id, 'digest-window-member', adminRole);
+    tenant = await createTestTenant('digest-window');
+    member = await createOrgUser(tenant.organization.id, 'digest-window-member', adminRole);
 
     const home = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     const { response } = await call(batchCreateAttachments, {

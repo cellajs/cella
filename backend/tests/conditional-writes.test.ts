@@ -31,7 +31,7 @@ describe('Conditional writes', async () => {
   const removals: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'conditional-writes');
+    tenant = await createTestTenant('conditional-writes');
   });
 
   afterAll(async () => {
@@ -160,7 +160,6 @@ const entityTypeOfIdParam = new Map<string, string>(Object.entries(appConfig.ent
 
 /** Each route the app's OpenAPI document gives `If-Match` answers a stale tag with 412 and writes nothing. */
 describe('Stale If-Match on every conditional route', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'preconditions', version: '0' } });
 
@@ -194,7 +193,7 @@ describe('Stale If-Match on every conditional route', async () => {
   const rowIds = new Map<string, string>();
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'stale-if-match');
+    tenant = await createTestTenant('stale-if-match');
   });
 
   afterAll(async () => await clearSecurityTestData());

@@ -66,8 +66,8 @@ describe('Pending invitations list', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    inviter = await createOrgUser(call, organization.id, 'pending-inviter', adminRole);
-    member = await createOrgUser(call, organization.id, 'pending-member', memberRole);
+    inviter = await createOrgUser(organization.id, 'pending-inviter', adminRole);
+    member = await createOrgUser(organization.id, 'pending-member', memberRole);
 
     const account = await createTestUser(accountPrimary);
     await db.update(usersTable).set({ thumbnailUrl: accountAvatar }).where(eq(usersTable.id, account.id));

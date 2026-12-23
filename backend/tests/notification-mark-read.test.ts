@@ -17,7 +17,7 @@ describe('Marking notifications read', async () => {
   let notificationId: string;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'notification-mark-read');
+    tenant = await createTestTenant('notification-mark-read');
     const subjectId = generateId();
     const [row] = await maintenanceDb
       .insert(notificationsTable)

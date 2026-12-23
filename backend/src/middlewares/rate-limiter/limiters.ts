@@ -3,6 +3,8 @@
 import { appConfig } from 'shared';
 import { yjsTokenTtlMs } from 'shared/documents/yjs-protocol';
 import { readRateLimit } from 'shared/sync/sync-pace';
+import { isRecord } from 'shared/utils/as-record';
+import type { RequestContext } from '#/core/context';
 import { bulkBodyLength } from '#/middlewares/rate-limiter/buckets';
 import { rateLimiter } from '#/middlewares/rate-limiter/core';
 import { isRecognizedBrowser } from '#/modules/auth/core';
@@ -121,11 +123,26 @@ export const pushSubscriptionLimiter = rateLimiter('limit', 'pushSubscription', 
   description: 'Registrations for each user.',
 });
 
-/** Organization slug checks per user, every answer counted: a check tells whether any tenant holds the slug. */
+/** True when a JSON body, or an item of a batch body, holds a slug. */
+const bodyHoldsSlug = async (ctx: RequestContext): Promise<boolean> => {
+  try {
+    const body: unknown = await ctx.req.json();
+    const items: unknown[] = Array.isArray(body) ? body : [body];
+    return items.some((item) => isRecord(item) && typeof item.slug === 'string');
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * One budget per actor for every response that tells whether any tenant holds an organization slug: the check, and the
+ * 409 `slug_exists` of a create or a rename. Every such request counts, whatever the response; one without a slug is exempt.
+ */
 export const organizationSlugCheckLimiter = rateLimiter('limit', 'organizationSlugCheck', ['actorId'], {
   limits: { points: 200, duration: 60 * 60 },
   name: 'Organization slug checks',
-  description: 'Organization slug checks for each user, whatever the answer.',
+  description: 'Organization slug checks, creates and renames for each user or service account, whatever the response.',
+  exempt: async (ctx) => !(await bodyHoldsSlug(ctx)),
 });
 
 /** Rate limit for link cards and image imports (each fetches a user-supplied host; cache hits also count). */

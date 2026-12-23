@@ -27,7 +27,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     method: 'post',
     path: '/~batch-create',
     xGuard: [userGuard],
-    xRateLimiter: [singlePointsLimiter],
+    xRateLimiter: [singlePointsLimiter, organizationSlugCheckLimiter],
     summary: 'Create organization',
     description:
       "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
@@ -74,7 +74,7 @@ export const organizationRoutes = createXRoutes(['organizations', 'cella', 'chan
     path: '/{organizationId}',
     xGuard: [actorGuard, tenantGuard],
     xScope: 'organization:write',
-    xRateLimiter: [singlePointsLimiter],
+    xRateLimiter: [singlePointsLimiter, organizationSlugCheckLimiter],
     summary: 'Update organization',
     description: 'Updates an organization.',
     request: { params: organizationParamSchema, body: jsonBody(organizationUpdateBodySchema, mockUpdateOrganizationBody()) },

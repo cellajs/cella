@@ -90,9 +90,9 @@ describe('Notification access', async () => {
   };
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'notification-access');
-    leaver = await createOrgUser(call, tenant.organization.id, 'notification-leaver', memberRole);
-    stayer = await createOrgUser(call, tenant.organization.id, 'notification-stayer', memberRole);
+    tenant = await createTestTenant('notification-access');
+    leaver = await createOrgUser(tenant.organization.id, 'notification-leaver', memberRole);
+    stayer = await createOrgUser(tenant.organization.id, 'notification-stayer', memberRole);
 
     const home = await seedAttachmentHome(tenant.organization, tenant.user.id);
     for (const user of [leaver, stayer]) await joinAttachmentHome(tenant.organization, home, user.id);

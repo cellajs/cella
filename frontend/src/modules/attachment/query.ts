@@ -126,7 +126,6 @@ export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext)
       queryKey: canonicalListKey(organizationId),
       queryFn: async () => fetchAllPages((page) => listAttachments({ path: { organizationId }, query: page }).then(existingRows)),
     }),
-    { organizationId },
   );
 
 export const attachmentQueryOptions = (organizationId: string, id: string) =>

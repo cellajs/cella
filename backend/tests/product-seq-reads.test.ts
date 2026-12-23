@@ -13,7 +13,6 @@ import { defaultHeaders } from './fixtures';
 import { seedEntityHierarchy } from './hierarchy-helpers';
 import { type ProductRangeFetch, readProductRangeFetches } from './product-range-fetches';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -61,7 +60,6 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
 
 /** The seq-read contract each product list composes itself, held for every range fetch. */
 describe('Product range fetches', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const rangeFetches = await readProductRangeFetches();
 
@@ -80,7 +78,7 @@ describe('Product range fetches', async () => {
 
     beforeAll(async () => {
       const label = `${read.entityType}-seq-reads`;
-      home = await seedProductHome(read.entityType, await createTestTenant(call, label), label);
+      home = await seedProductHome(read.entityType, await createTestTenant(label), label);
 
       // Insert order is descending seq, so a createdAt sort would not match seq order.
       await insertRow(home, { id: ids.seq50, seq: 50 });
@@ -170,7 +168,7 @@ describe('Product range fetches', async () => {
 
     beforeAll(async () => {
       const label = `${read.entityType}-unsequenced-reads`;
-      tenant = await createTestTenant(call, label);
+      tenant = await createTestTenant(label);
       const home = await seedProductHome(read.entityType, tenant, label);
       for (const id of unsequenced) await insertRow(home, { id });
       await insertRow(home, { id: unsequencedDeleted, deletedAt: daysAgo(1) });

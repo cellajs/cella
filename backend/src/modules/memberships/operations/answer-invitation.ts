@@ -18,6 +18,7 @@ import {
 } from '#/modules/memberships/invitations-queries';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
@@ -80,11 +81,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
 
 /** The invitee may have declined and is no member: the answer names the organization, never its settings or writers. */
 const answeredOrganization = async (ctx: DbContext, invitation: InvitationModel) => {
-  const organization = await resolveEntity(ctx, {
-    entityType: 'organization',
-    identifier: invitation.organizationId,
-    organizationId: invitation.organizationId,
-  });
+  const organization = await findOrganizationById(ctx, { id: invitation.organizationId });
   if (!organization) throw new AppError(404, 'not_found', 'error', { entityType: 'organization' });
   return pick(organization, channelBaseSchema.keyof().options);
 };

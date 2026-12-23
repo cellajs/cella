@@ -32,8 +32,8 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   beforeAll(async () => {
     shared = await createTestOrganization();
     foreign = await createTestOrganization();
-    target = await createOrgUser(call, shared.id, 'relatable-target', memberRole);
-    reader = await createOrgUser(call, shared.id, 'relatable-reader', previewedRole);
+    target = await createOrgUser(shared.id, 'relatable-target', memberRole);
+    reader = await createOrgUser(shared.id, 'relatable-reader', previewedRole);
     // The target is also a member of an organization in another tenant, which the reader has no part in.
     await insertOrgMembership(target.id, foreign, { role: memberRole, displayOrder: 2 });
   });
@@ -142,7 +142,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   });
 
   it('must not list anything for a user who shares no organization', async () => {
-    const stranger = await createOrgUser(call, foreign.id, 'relatable-stranger', memberRole);
+    const stranger = await createOrgUser(foreign.id, 'relatable-stranger', memberRole);
     const { error, response } = await listAs(stranger, reader.id);
     await expectRefusal({ response, error }, 403, 'forbidden');
   });

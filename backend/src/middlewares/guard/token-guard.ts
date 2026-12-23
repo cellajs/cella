@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
-import { routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 
@@ -25,7 +25,7 @@ export const tokenGuard = xMiddleware(
     description: 'Works only with an access token. The request acts as the service account, or the user who gave consent, within the scopes granted.',
   },
   async (ctx, next) => {
-    const { organizationId } = routeTarget(ctx);
+    const organizationId = routeOrganizationId(ctx);
     const ref: ResourceRef = { type: 'mcp', organizationId };
 
     const jwt = bearerJwtFrom(ctx);

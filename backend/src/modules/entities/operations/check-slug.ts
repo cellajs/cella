@@ -7,7 +7,7 @@ import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries'
 import type { RefusalState } from '#/utils/batch-refusals';
 
 /** The slug scope of a channel type: an organization's slug is its name in the URL, a channel below it stays private to the organization. */
-export const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>
+const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>
   entityType === 'organization' ? { entityType } : { entityType, organizationId };
 
 /** Returns true if `slug` is unused within the lookup scope. */

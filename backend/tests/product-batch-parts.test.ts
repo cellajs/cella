@@ -16,7 +16,6 @@ import { getIsoDate } from '#/utils/iso-date';
 import { maintenanceDb } from './helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -33,7 +32,8 @@ const dispatched: { updated: MutationRows<'attachment.updated'>[]; deleted: Muta
 
 /** Apps run their own row writers and deletes through the parts of `updateProductsOp` and `deleteProductsOp`. */
 describe('Product batch parts', async () => {
-  const call = await createAppClient();
+  // The routes register the product modules the operations below read.
+  await import('#/routes');
   let tenant: TestTenant;
   let plan: TestEntityHierarchyPlan;
 
@@ -62,7 +62,7 @@ describe('Product batch parts', async () => {
     updateProductsOp(await actorContext(), { entityType: 'attachment', items: ids.map((id) => ({ id, name: 'After' })), writeRow });
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'product-batch-parts');
+    tenant = await createTestTenant('product-batch-parts');
     const org = { id: tenant.organization.id };
     plan = await seedAttachmentHome(org, tenant.user.id);
     await joinAttachmentHome(org, plan, tenant.user.id);

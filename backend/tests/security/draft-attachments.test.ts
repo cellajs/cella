@@ -42,8 +42,8 @@ describe('Draft attachments', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    uploader = await createFactorOrgUser(call, organization.id, 'draft-uploader', adminRole);
-    member = await createFactorOrgUser(call, organization.id, 'draft-member', memberRole);
+    uploader = await createFactorOrgUser(organization.id, 'draft-uploader', adminRole);
+    member = await createFactorOrgUser(organization.id, 'draft-member', memberRole);
     const home = await seedAttachmentHome(organization, uploader.id);
     await joinAttachmentHome(organization, home, member.id);
 

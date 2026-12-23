@@ -41,7 +41,7 @@ describe('Unused uploads', async () => {
   const plans: TestEntityHierarchyPlan[] = [];
 
   const seed = async (label: string) => {
-    const tenant = await createTestTenant(call, label);
+    const tenant = await createTestTenant(label);
     const plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     plans.push(plan);
     const sub = `${tenant.organization.id}/${tenant.user.id}`;

@@ -64,11 +64,11 @@ describe('The MFA setting of other users', async () => {
     organization = await createTestOrganization();
     const { id: organizationId } = organization;
 
-    target = await createOrgUser(call, organizationId, 'mfa-target');
+    target = await createOrgUser(organizationId, 'mfa-target');
     await enableMFAForUser(target.id);
-    withoutMfa = await createOrgUser(call, organizationId, 'mfa-off');
-    coMember = await createOrgUser(call, organizationId, 'mfa-co-member');
-    admin = await createOrgUser(call, organizationId, 'mfa-admin', adminRole);
+    withoutMfa = await createOrgUser(organizationId, 'mfa-off');
+    coMember = await createOrgUser(organizationId, 'mfa-co-member');
+    admin = await createOrgUser(organizationId, 'mfa-admin', adminRole);
 
     // A member here who administers another organization, which the target is not in.
     const other = await createTestOrganization();
@@ -76,7 +76,7 @@ describe('The MFA setting of other users', async () => {
     await insertOrgMembership(user.id, organization, { role: memberRole, displayOrder: 2, createdAt: mockPastIsoDate() });
     adminElsewhere = { sessionCookie: await createTestSession(user) };
 
-    const sysAdminUser = await createOrgUser(call, organizationId, 'mfa-sysadmin');
+    const sysAdminUser = await createOrgUser(organizationId, 'mfa-sysadmin');
     await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId: sysAdminUser.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.
     await insertPasskey(sysAdminUser);

@@ -186,10 +186,10 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     query and ends in `.then(existingRows)`, which types its rows.
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
-    leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
-    canonical one passes its home, `{ organizationId }`: its read merges the changes it
-    overlapped, and it stays fresh for as long as sync does. The other list passes
-    `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame.
+    leaves. Its second argument says how the list stays fresh. The canonical one passes none: its
+    read merges the changes it overlapped, and it stays fresh for as long as sync does. The other
+    list passes `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change
+    frame; the type check asks a paged list for it.
     Neither sets `staleTime` inside its own options.
   - Create, update and delete options are constants, and a callback that needs the query client reads
     `context.client`. Variables are typed `CreateVariables`, `UpdateVariables` and `DeleteVariables`

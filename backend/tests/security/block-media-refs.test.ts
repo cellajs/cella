@@ -96,8 +96,8 @@ describe('Block media references', async () => {
     });
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'media-owner');
-    victim = await createTestTenant(call, 'media-victim');
+    owner = await createTestTenant('media-owner');
+    victim = await createTestTenant('media-victim');
     plan = await seedAttachmentHome({ id: owner.organization.id }, owner.user.id);
     await insertAttachmentIn(plan, { id: attachmentId, description: original, createdBy: owner.user.id });
   });

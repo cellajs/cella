@@ -63,7 +63,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   const removals: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'yjs-outside-write');
+    tenant = await createTestTenant('yjs-outside-write');
     listener = new pg.Client({ connectionString: testDatabaseUrl });
     await listener.connect();
     listener.on('notification', ({ channel, payload }) => {

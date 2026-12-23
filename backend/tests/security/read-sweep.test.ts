@@ -14,7 +14,6 @@ import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { type ErrorResponse, insertOrgMembership, refusalOf } from '../helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, createTestTenant } from './helpers';
 
@@ -81,7 +80,6 @@ const tableOf = new Map(Object.entries(entityTables));
 
 /** A row the caller may not read answers as missing on every route that names it, and appears in no response. */
 describe('Read sweep of every route that names a row', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const maintenanceDb = getMaintenanceDb('test setup');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
@@ -173,7 +171,7 @@ describe('Read sweep of every route that names a row', async () => {
     );
 
   beforeAll(async () => {
-    const acme = await createTestTenant(call, 'sweep-acme');
+    const acme = await createTestTenant('sweep-acme');
     const organization = { id: acme.organization.id };
     const acmeOwn = { organizationId: organization.id };
     ada = { name: "Acme's admin", headers: { ...defaultHeaders, Cookie: acme.sessionCookie }, ...acmeOwn, unreadable: [] };
@@ -211,7 +209,7 @@ describe('Read sweep of every route that names a row', async () => {
     }
     const belowOrganization = targets.filter(({ entityType }) => entityType !== 'organization');
 
-    const globex = await createTestTenant(call, 'sweep-globex');
+    const globex = await createTestTenant('sweep-globex');
     const globexOwn = { organizationId: globex.organization.id };
     callers.push({
       kind: callerKinds[0],
@@ -221,7 +219,7 @@ describe('Read sweep of every route that names a row', async () => {
       unreadable: targets,
     });
 
-    const insider = await createOrgUser(call, globex.organization.id, 'sweep-insider', memberRole);
+    const insider = await createOrgUser(globex.organization.id, 'sweep-insider', memberRole);
     await insertOrgMembership(insider.id, organization, { role: adminRole, displayOrder: 2 });
     for (const plan of plans.values()) await joinAttachmentHome(organization, plan, insider.id, (type) => hierarchy.getMostPrivilegedRole(type));
     // A path naming Acme's organization is Acme's own path, which Ian reads as its admin.
@@ -244,7 +242,7 @@ describe('Read sweep of every route that names a row', async () => {
         );
         if (unreadable.length === 0) continue;
         const organizationRole = home === 'organization' ? role : hierarchy.getLeastPrivilegedRole('organization');
-        const holder = await createOrgUser(call, organization.id, `sweep-${home}-${role}`, organizationRole);
+        const holder = await createOrgUser(organization.id, `sweep-${home}-${role}`, organizationRole);
         await joinAttachmentHome(organization, plan, holder.id, (type) => (type === home ? role : hierarchy.getLeastPrivilegedRole(type)));
         callers.push({
           kind: callerKinds[2],
@@ -256,7 +254,7 @@ describe('Read sweep of every route that names a row', async () => {
       }
     }
 
-    const keyAdmin = await createFactorOrgUser(call, organization.id, 'sweep-key-admin', adminRole);
+    const keyAdmin = await createFactorOrgUser(organization.id, 'sweep-key-admin', adminRole);
     const { clientSecret } = await serviceAccountWithKey(organization, keyAdmin.sessionCookie, { scopes: ['organization:read'] });
     callers.push({ kind: callerKinds[3], name: 'the key', headers: bearerHeaders(clientSecret), ...acmeOwn, unreadable: belowOrganization });
 

@@ -80,8 +80,8 @@ describe('Member escalation over HTTP', async () => {
   /** An organization with an admin, a member, the admin's attachment and a pending invitation. */
   const fixture = async (label: string): Promise<Fixture> => {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `${label}-admin`, adminRole);
-    const member = await createOrgUser(call, org.id, `${label}-member`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `${label}-admin`, adminRole);
+    const member = await createOrgUser(org.id, `${label}-member`, memberRole);
     const plan = await seedAttachmentHome(org, admin.id);
     await joinAttachmentHome(org, plan, member.id);
     const attachmentOf = async (user: User) => {

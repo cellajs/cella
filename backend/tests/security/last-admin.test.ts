@@ -23,8 +23,8 @@ describe('last organization admin', async () => {
 
   async function orgWithOneAdmin() {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createOrgUser(call, org.id, `member-${nanoid(8)}`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createOrgUser(org.id, `member-${nanoid(8)}`, memberRole);
     const headers = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
     return { org, admin, member, headers, membershipOf };
@@ -99,7 +99,7 @@ describe('last organization admin', async () => {
 
   it('must not leave an organization without an admin via its two admins removed in concurrent transactions', async () => {
     const { org, admin, membershipOf } = await orgWithOneAdmin();
-    const second = await createOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const second = await createOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const [first, other] = [await membershipOf(admin.id), await membershipOf(second.id)];
     const unexpected: Error[] = [];
     const t1 = await openDedicatedConnection((err) => unexpected.push(err));

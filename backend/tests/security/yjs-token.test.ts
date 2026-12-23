@@ -37,9 +37,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   const ownScope = () => ({ organizationId: owner.organization.id });
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'yjs-token-owner');
-    other = await createTestTenant(call, 'yjs-token-other');
-    member = await createOrgUser(call, owner.organization.id, 'yjs-token-member');
+    owner = await createTestTenant('yjs-token-owner');
+    other = await createTestTenant('yjs-token-other');
+    member = await createOrgUser(owner.organization.id, 'yjs-token-member');
     const attachmentIn = (tenant: TestTenant, createdBy: string, members?: string[]) =>
       seedAttachment(tenant, { createdBy, description: paragraph('original'), members });
     ownersAttachment = await attachmentIn(owner, owner.user.id, [member.id]);

@@ -29,12 +29,12 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
+import { createTestOrganization, expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { setTestConfig } from '../test-utils';
-import { clearSecurityTestData, createOrgUser, createSecondOrg, createTestTenant, type TestTenant } from './helpers';
+import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 overrideConfig(appConfig.has, { userProfiles: true });
@@ -79,15 +79,15 @@ describe('Cross-organization API isolation', async () => {
   const membershipRow = async (id: string) => (await db.select().from(membershipsTable).where(eq(membershipsTable.id, id)))[0];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'org-isolation');
+    tenant = await createTestTenant('org-isolation');
     plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
 
-    const secondOrg = await createSecondOrg();
+    const secondOrg = await createTestOrganization();
     orgB = { id: secondOrg.id, name: secondOrg.name };
-    userB = await createOrgUser(call, orgB.id, 'org-b', adminRole);
+    userB = await createOrgUser(orgB.id, 'org-b', adminRole);
     planB = await seedAttachmentHome(orgB, userB.id);
 
-    insider = await createOrgUser(call, tenant.organization.id, 'org-both', memberRole);
+    insider = await createOrgUser(tenant.organization.id, 'org-both', memberRole);
     await joinAttachmentHome({ id: tenant.organization.id }, plan, insider.id);
     await insertOrgMembership(insider.id, orgB, { role: adminRole, displayOrder: 2 });
 

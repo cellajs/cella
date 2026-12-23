@@ -46,9 +46,8 @@ export const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
 
 /** Creates a new organization with an admin, one side of an LTI connection. */
 export async function orgWithAdmin() {
-  const call = await createAppClient();
   const org = await createTestOrganization();
-  const admin = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, adminRole);
+  const admin = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, adminRole);
   const path = { organizationId: org.id };
   return { org, admin, path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } };
 }

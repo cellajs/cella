@@ -109,7 +109,7 @@ describe('Demo tenants', async () => {
     expect(sentEmails()).toHaveLength(0);
 
     // The rightful user: an admin of a live tenant invites, and the invitation goes out.
-    const live = await createTestTenant(call, 'demo-live');
+    const live = await createTestTenant('demo-live');
     const liveInvite = await call(inviteMembers, {
       ...invite(live.organization.id),
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
@@ -145,7 +145,7 @@ describe('Demo tenants', async () => {
 
   it('must not let a demo account bind or accept an invitation, nor be emailed a step-up code', async () => {
     const demo = await takeDemo();
-    const live = await createTestTenant(call, 'demo-invited');
+    const live = await createTestTenant('demo-invited');
     const { rawToken } = await createInvitation({
       organization: { id: live.organization.id },
       email: `invited-${nanoid(6)}@security-test.com`,
@@ -188,7 +188,7 @@ describe('Demo tenants', async () => {
     expect(again.response.status).toBe(200);
     expect(dataOf(again).id).toBe(demo.tenant.id);
 
-    const live = await createTestTenant(call, 'demo-signed-in');
+    const live = await createTestTenant('demo-signed-in');
     const signedIn = await call(createDemo, { headers: { ...defaultHeaders, Cookie: live.sessionCookie } });
     await expectRefusal(signedIn, 409, 'demo_signed_in');
 
@@ -230,8 +230,8 @@ describe('Demo tenants', async () => {
   });
 
   it('keeps test and demo tenants out of the public counts and the admin lists until asked for', async () => {
-    const live = await createTestTenant(call, 'demo-counted');
-    const test = await createTestTenant(call, 'demo-test', 'test');
+    const live = await createTestTenant('demo-counted');
+    const test = await createTestTenant('demo-test', 'test');
     const demo = await takeDemo();
     const admin = await createSystemAdminUser(`demo-sysadmin-${nanoid(6)}@security-test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };

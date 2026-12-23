@@ -95,7 +95,7 @@ interface SubjectRef {
 /** Display names for the refs' ids, keyed by id. */
 export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  for (const { organizationId, productType, ids } of groupByTenantAndType(refs)) {
+  for (const { organizationId, productType, ids } of groupByOrganizationAndType(refs)) {
     const source = getNotificationSource(productType);
     if (!source) continue;
     const found = await tenantReadById(organizationId, (tx) => loadThreadNames(source, tx, ids));
@@ -104,8 +104,8 @@ export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, s
   return names;
 }
 
-/** Groups the refs' ids per tenant and entity type, for one tenant transaction and source read per group. */
-export function groupByTenantAndType(refs: SubjectRef[]) {
+/** Groups the refs' ids per organization and entity type, for one tenant transaction and source read per group. */
+export function groupByOrganizationAndType(refs: SubjectRef[]) {
   const groups = new Map<string, { organizationId: string; productType: ProductEntityType; ids: Set<string> }>();
   for (const { organizationId, productType, id } of refs) {
     if (!id) continue;

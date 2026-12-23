@@ -22,7 +22,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug',
     description:
-      'Checks whether a slug is available for the specified channel type. A slug of a channel below the organization is unique within its organization and may be reused in other organizations; an organization slug is unique across tenants.',
+      'Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.',
     request: { params: organizationParamSchema, body: jsonBody(checkSlugBodySchema) },
     responses: { 200: json('Slug availability', slugAvailabilitySchema) },
   }),

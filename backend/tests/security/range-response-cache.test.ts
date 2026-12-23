@@ -12,7 +12,6 @@ import { getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization, insertOrgMembership } from '../helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
@@ -28,7 +27,6 @@ interface SchemaNode {
 
 /** Verifies two readers with the same permission cache key receive byte-equal range responses on every `rangeResponseCache` route. */
 describe('Range response cache', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range cache', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
@@ -58,7 +56,7 @@ describe('Range response cache', async () => {
     const maintenanceDb = getMaintenanceDb('test setup');
     const label = `shared-${entityType}-range`;
 
-    const writer = await createTestTenant(call, label);
+    const writer = await createTestTenant(label);
     const organization = { id: writer.organization.id };
     const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }));
     await seedEntityHierarchy(maintenanceDb, plan, { createdBy: writer.user.id, slugPrefix: label });
@@ -82,7 +80,7 @@ describe('Range response cache', async () => {
     // buildInsertableProduct returns a config-derived Record; cast to Drizzle insert shape.
     await maintenanceDb.insert(table).values([row(1), row(2)] as (typeof table.$inferInsert)[]);
 
-    const reader = await createOrgUser(call, organization.id, `${label}-reader`, adminRole);
+    const reader = await createOrgUser(organization.id, `${label}-reader`, adminRole);
     await insertOrgMembership(reader.id, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
     for (const userId of [writer.user.id, reader.id]) {
       await joinAttachmentHome(organization, plan, userId, (channelType) => hierarchy.getMostPrivilegedRole(channelType));

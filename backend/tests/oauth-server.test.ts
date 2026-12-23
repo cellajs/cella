@@ -39,7 +39,7 @@ describe('OAuth authorization server', async () => {
 
   async function orgWithAdmin() {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const user = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     return { org, user, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 

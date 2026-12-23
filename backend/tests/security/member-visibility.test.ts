@@ -84,7 +84,7 @@ describe('who sees whom', async () => {
 
   beforeAll(async () => {
     org = await createTestOrganization();
-    target = await createOrgUser(call, org.id, 'visibility-target', memberRole);
+    target = await createOrgUser(org.id, 'visibility-target', memberRole);
   });
 
   afterAll(async () => await clearSecurityTestData());
@@ -93,7 +93,7 @@ describe('who sees whom', async () => {
   const orgPath = () => ({ organizationId: org.id });
   const channel = () => ({ channelId: org.id, channelType: 'organization' as const });
   /** A fresh member for a surface that changes or removes a member. */
-  const newMember = () => createOrgUser(call, org.id, `visibility-member-${++created}`, memberRole);
+  const newMember = () => createOrgUser(org.id, `visibility-member-${++created}`, memberRole);
 
   /** A channel list narrowed to the target's memberships, requested by path since its operation differs per channel type. */
   const listTargetChannels = (path: string, asker: Session) => {
@@ -182,8 +182,8 @@ describe('who sees whom', async () => {
 
     beforeAll(async () => {
       askers = {
-        reader: await createOrgUser(call, org.id, `visibility-reader-${read}`, memberRole),
-        manager: await createFactorOrgUser(call, org.id, `visibility-manager-${read}`, adminRole),
+        reader: await createOrgUser(org.id, `visibility-reader-${read}`, memberRole),
+        manager: await createFactorOrgUser(org.id, `visibility-manager-${read}`, adminRole),
       };
     });
 
@@ -230,7 +230,6 @@ describe('who sees whom', async () => {
 
 /** An instant join reveals a membership: a member the inviter cannot see gets an outsider's invite plan. */
 describe('the invite plan of a member the inviter does not see', async () => {
-  const call = await createAppClient();
   const db = getSeedDb();
   let org: { id: string };
   let inviter: Session & { email: string };
@@ -240,9 +239,9 @@ describe('the invite plan of a member the inviter does not see', async () => {
   beforeAll(async () => {
     org = await createTestOrganization();
     const elsewhere = await createTestOrganization();
-    inviter = await createOrgUser(call, org.id, 'plan-inviter', memberRole);
-    member = await createOrgUser(call, org.id, 'plan-member', memberRole);
-    outsider = await createOrgUser(call, elsewhere.id, 'plan-outsider', memberRole);
+    inviter = await createOrgUser(org.id, 'plan-inviter', memberRole);
+    member = await createOrgUser(org.id, 'plan-member', memberRole);
+    outsider = await createOrgUser(elsewhere.id, 'plan-outsider', memberRole);
   });
 
   afterAll(async () => await clearSecurityTestData());

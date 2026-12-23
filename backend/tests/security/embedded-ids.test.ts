@@ -53,8 +53,8 @@ describe('Embedded ids and create homes', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.id, 'embedded-admin', adminRole);
-    member = await createOrgUser(call, organization.id, 'embedded-member', memberRole);
+    admin = await createOrgUser(organization.id, 'embedded-admin', adminRole);
+    member = await createOrgUser(organization.id, 'embedded-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
     plans.push(plan);
     await joinAttachmentHome(organization, plan, member.id);

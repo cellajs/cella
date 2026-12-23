@@ -53,7 +53,7 @@ export const dropCachedTokenGrant = (userId: string, grantId: string): void => {
 };
 
 /** After a change to a tenant's status or sign-in methods, or with `clientId` to one installation in the tenant. */
-export const dropCachedTokenGrantsInTenant = (organizationId: string, clientId?: string): void => {
+export const dropCachedTokenGrantsInOrganization = (organizationId: string, clientId?: string): void => {
   tokenGrantCache.invalidateWhere(
     (verdict) => verdict.organizationId === organizationId && (clientId === undefined || verdict.clientId === clientId),
   );

@@ -84,8 +84,8 @@ describe('Idempotent attachment creates and deletes', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    owner = await createOrgUser(call, organization.id, 'idempotency-owner');
-    other = await createOrgUser(call, organization.id, 'idempotency-other');
+    owner = await createOrgUser(organization.id, 'idempotency-owner');
+    other = await createOrgUser(organization.id, 'idempotency-other');
     plan = await seedAttachmentHome(organization, owner.id);
     for (const user of [owner, other]) await joinAttachmentHome(organization, plan, user.id);
 

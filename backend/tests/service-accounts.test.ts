@@ -41,7 +41,7 @@ describe('Service accounts and API keys', async () => {
   // Organization roles: the role registry can also span channel-only roles.
   async function orgWithAdmin(role: OrganizationRole = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.id, `${role}-${nanoid(8)}`, role);
+    const user = await createFactorOrgUser(org.id, `${role}-${nanoid(8)}`, role);
     return { org, user, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
@@ -253,7 +253,7 @@ describe('Service accounts and API keys', async () => {
     expect((await rename(ada.key)).response.status).toBe(200);
 
     // The organization keeps an admin through Ada's demotion.
-    const ben = await createFactorOrgUser(call, ada.org.id, `admin-${nanoid(8)}`, adminRole);
+    const ben = await createFactorOrgUser(ada.org.id, `admin-${nanoid(8)}`, adminRole);
     const { id } = await orgMembershipOf(ada.user.id, ada.org.id);
     await db.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
     // Stands in for the 10 seconds another process caches a key.

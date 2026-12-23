@@ -3,7 +3,7 @@
 import { checkAccess } from 'shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveEntity } from '#/modules/entities/entities-queries';
-import { getValidChannel, resolveChannelInTenant } from '#/permissions/get-valid-channel';
+import { getValidChannel, resolveChannelInOrganization } from '#/permissions/get-valid-channel';
 
 type ChannelContext = Parameters<typeof getValidChannel>[0];
 
@@ -63,9 +63,9 @@ describe('getValidChannel refusals', () => {
     await expect(getValidChannel(member, org, 'organization', 'read')).resolves.toEqual({ entity: draft, membership: null });
   });
 
-  it('resolveChannelInTenant returns the row in scope without consulting the engine', async () => {
+  it('resolveChannelInOrganization returns the row in scope without consulting the engine', async () => {
     vi.mocked(resolveEntity, { partial: true }).mockResolvedValue(organization);
-    await expect(resolveChannelInTenant(ctx({ organizationId: org }), org, 'organization')).resolves.toEqual(organization);
+    await expect(resolveChannelInOrganization(ctx({ organizationId: org }), org, 'organization')).resolves.toEqual(organization);
     expect(checkAccess).not.toHaveBeenCalled();
   });
 });

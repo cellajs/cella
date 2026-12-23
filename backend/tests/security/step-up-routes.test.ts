@@ -202,8 +202,8 @@ describe('account-security routes need a step-up', async () => {
 
   it('must not hand out a role that administers via a stolen session, neither by an invite nor by raising a member', async () => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.id, 'stolen-admin', adminRole);
-    const member = await createOrgUser(call, org.id, 'accomplice', memberRole);
+    const admin = await createOrgUser(org.id, 'stolen-admin', adminRole);
+    const member = await createOrgUser(org.id, 'accomplice', memberRole);
     const session = await insertSession(admin);
     const membershipId = (await orgMembershipOf(member.id, org.id)).id;
 
@@ -259,7 +259,7 @@ describe('account-security routes need a step-up', async () => {
   /** An organization whose admin has no second factor. */
   const keyMinting = async (label: string) => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.id, label, adminRole);
+    const admin = await createOrgUser(org.id, label, adminRole);
     const path = { organizationId: org.id };
     return {
       admin,

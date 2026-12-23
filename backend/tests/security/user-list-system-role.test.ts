@@ -14,7 +14,6 @@ import {
   rawJsonRequest,
 } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -29,7 +28,6 @@ interface UserRow {
 
 /** Only a system admin sees who holds a system role: a role field, filter or sort would list the system admins. */
 describe('System roles in the user list', async () => {
-  const call = await createAppClient();
   let member: { id: string; sessionCookie: string };
   let sysAdmin: { id: string; sessionCookie: string };
 
@@ -42,9 +40,9 @@ describe('System roles in the user list', async () => {
     // A system admin lists every user: a user left by an earlier file in this worker would join the lists below.
     await clearSecurityTestData();
     const organization = await createTestOrganization();
-    member = await createOrgUser(call, organization.id, 'role-list-member');
+    member = await createOrgUser(organization.id, 'role-list-member');
     // The system admin is also a member here: the member's list includes them.
-    sysAdmin = await createOrgUser(call, organization.id, 'role-list-sysadmin');
+    sysAdmin = await createOrgUser(organization.id, 'role-list-sysadmin');
     await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId: sysAdmin.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.
     await insertPasskey(sysAdmin);

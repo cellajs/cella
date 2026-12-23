@@ -10,7 +10,6 @@ import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { computeChannelCounters, recountChannelCounters } from '#/modules/entities/counters-queries';
 import { getEntityTable } from '#/tables';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 const seedDb = getSeedDb();
@@ -22,7 +21,6 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
  * seq per type, `e:c:{type}` the count of existing published rows.
  */
 describe('recountChannelCounters (sequence + frontier)', async () => {
-  const call = await createAppClient();
   let tenant: TestTenant;
 
   // All rows share ancestor ids: they roll into one home node to assert on.
@@ -43,7 +41,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
     );
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'recalc-sequence');
+    tenant = await createTestTenant('recalc-sequence');
 
     // The FKs need a channel row per strict deeper ancestor, inserted root-first (none in the template).
     for (const type of [...ANCESTORS].reverse().filter((type) => type in deeperAncestorIds)) {

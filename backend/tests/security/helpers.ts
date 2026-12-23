@@ -23,10 +23,8 @@ export interface TestTenant {
   sessionCookie: string;
 }
 
-type Call = Awaited<ReturnType<typeof createAppClient>>;
-
 /** Each call creates a new tenant. */
-export async function createTestTenant(_call: Call, label: string, kind: TenantKind = 'live'): Promise<TestTenant> {
+export async function createTestTenant(label: string, kind: TenantKind = 'live'): Promise<TestTenant> {
   const email = `${label}-user@security-test.com`;
 
   // Seeded via the DB as superuser, which bypasses RLS.
@@ -43,18 +41,13 @@ export async function createTestTenant(_call: Call, label: string, kind: TenantK
   };
 }
 
-/** One organization per tenant, so a cross-org test needs a fresh tenant with its own org. */
-export async function createSecondOrg() {
-  return createTestOrganization();
-}
-
 export interface TestOrgUser {
   id: string;
   email: string;
   sessionCookie: string;
 }
 
-export async function createOrgUser(_call: Call, organizationId: string, label: string, role: EntityRole = memberRole): Promise<TestOrgUser> {
+export async function createOrgUser(organizationId: string, label: string, role: EntityRole = memberRole): Promise<TestOrgUser> {
   const email = `${label}-user@security-test.com`;
 
   const user = await createOrganizationAdminUser(email, organizationId, role);

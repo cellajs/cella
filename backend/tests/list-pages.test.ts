@@ -136,7 +136,7 @@ describe('List pages', async () => {
 
   // A counter total above the real rows made a paged list loop on one offset until the rate limiter blocked the user.
   it('ends where the rows end, whatever the counter total claims', async () => {
-    const tenant = await createTestTenant(call, 'list-pages-counter');
+    const tenant = await createTestTenant('list-pages-counter');
     const organization = tenant.organization;
     const plan = await seedAttachmentHome({ id: organization.id }, tenant.user.id);
     const ids = [generateId(), generateId(), generateId()];

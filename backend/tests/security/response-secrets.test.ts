@@ -12,7 +12,6 @@ import { type SecretColumnTable, secretColumnsByTable } from '#/db/secret-column
 import { adminRole, memberRole } from '../fixtures';
 import { createTestOrganization, createTestUser, rawJsonRequest } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
@@ -62,7 +61,6 @@ interface Case {
 
 /** These routes answer secret material by design, yet none may send a value stored in a secret column. */
 describe('Secret columns in responses', async () => {
-  const call = await createAppClient();
   let organization: { id: string };
   let admin: { id: string; sessionCookie: string };
   let invitee: { userId: string; tokenId: string; invitationCookie: string };
@@ -81,7 +79,7 @@ describe('Secret columns in responses', async () => {
   beforeAll(async () => {
     secretTables = await findSecretTables();
     organization = await createTestOrganization();
-    admin = await createFactorOrgUser(call, organization.id, 'secrets-admin', adminRole);
+    admin = await createFactorOrgUser(organization.id, 'secrets-admin', adminRole);
 
     const inviteeUser = await createTestUser('secrets-invitee@security-test.com');
     const invited = await createInvitation({

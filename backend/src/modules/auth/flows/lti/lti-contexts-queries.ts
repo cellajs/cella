@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
-import type { DbContext, TenantOrgIdsContext } from '#/core/context';
+import type { DbContext, OrganizationIdContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -213,7 +213,7 @@ interface FindOrganizationLtiContextsOpts {
 
 /** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
-  ctx: DbContext & TenantOrgIdsContext & AccessContext,
+  ctx: DbContext & OrganizationIdContext & AccessContext,
   { organizationId, connectionId, channelId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(

@@ -21,8 +21,8 @@ describe('Membership updates', async () => {
 
   async function orgWithAdminAndMember() {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createOrgUser(call, org.id, `member-${nanoid(8)}`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createOrgUser(org.id, `member-${nanoid(8)}`, memberRole);
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
     const update = (as: { sessionCookie: string }, membershipId: string, body: Record<string, unknown>) =>
       call(updateMembership, {

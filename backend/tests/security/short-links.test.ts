@@ -48,7 +48,7 @@ describe('Short links', async () => {
   const codeOf = async (id: string) => (await storedOf(id)).linkCode;
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'share-links-live');
+    live = await createTestTenant('share-links-live');
     const home = await seedAttachmentHome({ id: live.organization.id }, live.user.id);
     const insert = async (columns: Record<string, unknown>) => {
       const id = generateId();
@@ -80,7 +80,7 @@ describe('Short links', async () => {
     const deleted = await insertShared({ deletedAt: getIsoDate() });
     const draft = await insertShared({ publishedAt: null });
 
-    demo = await createTestTenant(call, 'share-links-demo', 'demo');
+    demo = await createTestTenant('share-links-demo', 'demo');
     const demoHome = await seedAttachmentHome({ id: demo.organization.id }, demo.user.id);
     const demoId = generateId();
     await insertAttachmentIn(demoHome, { id: demoId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });

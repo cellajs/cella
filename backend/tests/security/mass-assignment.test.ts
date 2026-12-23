@@ -38,7 +38,7 @@ describe('Columns outside the body pick', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.id, 'mass-assignment-admin', adminRole);
+    admin = await createOrgUser(organization.id, 'mass-assignment-admin', adminRole);
     otherOrganizationId = (await createTestOrganization()).id;
   });
 
@@ -83,7 +83,7 @@ describe('Columns outside the body pick', async () => {
   it('must not let updateServiceAccount move to or set bindings in another organization', async () => {
     const path = { organizationId: organization.id };
     // Creating a service account asks a step-up: the admin needs a passkey.
-    const factorAdmin = await createFactorOrgUser(call, organization.id, 'mass-assignment-factor', adminRole);
+    const factorAdmin = await createFactorOrgUser(organization.id, 'mass-assignment-factor', adminRole);
     const factorHeaders = { ...defaultHeaders, Cookie: factorAdmin.sessionCookie };
     const created = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers: factorHeaders });
     expect(created.response.status).toBe(201);

@@ -14,18 +14,19 @@ const dbCtx = { var: { db: baseDb } };
  */
 export const getSsoEntryOp = async (connectionId: string) => {
   const entry = await findConnectionWithOrganization(dbCtx, { id: connectionId });
-  const connection = entry?.connection;
-  if (!entry || !connection || connection.kind !== 'sso' || !isFederationKey(connection.federation)) {
+  const federation = entry?.connection.federation ?? null;
+  if (entry?.connection.kind !== 'sso' || !isFederationKey(federation)) {
     throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
   }
+  const { connection, organization } = entry;
 
   // A connection of a tenant that serves no one shows as disabled: its sign-in rejects too.
   const status = connection.status === 'active' && !(await connectionServes(connection)) ? 'disabled' : connection.status;
   return {
     id: connection.id,
     status,
-    federation: { key: connection.federation, name: appConfig.federations[connection.federation].name },
+    federation: { key: federation, name: appConfig.federations[federation].name },
     institution: { name: connection.name },
-    organization: entry.organization,
+    organization,
   };
 };

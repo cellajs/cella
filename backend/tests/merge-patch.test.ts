@@ -8,19 +8,17 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders } from './fixtures';
 import { createSystemAdminUser, createTestSession, maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /** A `merge-patch+json` update merges per RFC 7396 and refuses a `null` for a field the resource cannot lack. */
 describe('Merge patch updates', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   let tenant: TestTenant;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'merge-patch');
+    tenant = await createTestTenant('merge-patch');
   });
 
   afterAll(async () => await clearSecurityTestData());

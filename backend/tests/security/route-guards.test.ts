@@ -147,7 +147,7 @@ describe('Route guards', async () => {
   });
 
   it('must not take an API key on any route its scopes leave out', async () => {
-    const admin = await createFactorOrgUser(call, organization.id, 'route-guards-key-admin', adminRole);
+    const admin = await createFactorOrgUser(organization.id, 'route-guards-key-admin', adminRole);
     const keys = await Promise.all(
       (['attachment:read', 'bundle:read'] as const).map(async (scope) => {
         const { clientSecret } = await serviceAccountWithKey(organization, admin.sessionCookie, {
@@ -191,7 +191,7 @@ describe('Route guards', async () => {
     let reached = 0;
     for (const [index, operation] of swept.entries()) {
       // A member per route: one route deletes the account that calls it.
-      const member = await createOrgUser(call, organization.id, `route-guards-member-${index}`);
+      const member = await createOrgUser(organization.id, `route-guards-member-${index}`);
       const { status } = await request(operation, member.sessionCookie);
       expect(status, nameOf(operation)).toBeLessThan(500);
       if (status !== 401) reached++;
@@ -203,7 +203,7 @@ describe('Route guards', async () => {
   it('must not answer a server error for a NUL character in any parameter of a path', async () => {
     // Postgres refuses a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
     // No such id names a row: one member serves every route.
-    const member = await createOrgUser(call, organization.id, 'route-guards-nul-member');
+    const member = await createOrgUser(organization.id, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');
     const withParameters = nonPublic.filter(({ path, streams }) => !streams && path.includes('{'));
     expect(withParameters.length).toBeGreaterThan(20);

@@ -63,7 +63,7 @@ export const useCreateDemoMutation = () =>
     mutationKey: tenantQueryKeys.createDemo,
     mutationFn: () => createDemo(),
     onSuccess: (tenant) => {
-      if (tenant.organization) window.location.assign(`/${tenant.id}/${tenant.organization.slug}/organization`);
+      if (tenant.organization) window.location.assign(`/@${tenant.organization.slug}/organization`);
     },
   });
 

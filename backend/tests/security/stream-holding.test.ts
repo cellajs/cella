@@ -81,7 +81,7 @@ describe('The stream lets go of what its client cannot hold', async () => {
 
   it('must not let a stalled stream hold more than the pending-bytes ceiling', async () => {
     const org = await createTestOrganization();
-    const [stalled, reader] = [await createOrgUser(call, org.id, 'stalled'), await createOrgUser(call, org.id, 'reader')];
+    const [stalled, reader] = [await createOrgUser(org.id, 'stalled'), await createOrgUser(org.id, 'reader')];
     // An app may home attachments below the organization: a frame reaches only the readers of that home
     const plan = await seedAttachmentHome(org, reader.id);
     await joinAttachmentHome(org, plan, stalled.id);
@@ -102,8 +102,8 @@ describe('The stream lets go of what its client cannot hold', async () => {
 
   it("must not keep a removed member's stream that connected across the removal", async () => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.id, 'race-admin', adminRole);
-    const removed = await createOrgUser(call, org.id, 'race-removed');
+    const admin = await createOrgUser(org.id, 'race-admin', adminRole);
+    const removed = await createOrgUser(org.id, 'race-removed');
     const plan = await seedAttachmentHome(org, admin.id);
     const adminStream = await openStream(admin.id, await insertSession(admin));
 
@@ -158,7 +158,7 @@ describe('The stream lets go of what its client cannot hold', async () => {
 
   it('must not keep the stream of a client that left before it opened', async () => {
     const org = await createTestOrganization();
-    const leaver = await createOrgUser(call, org.id, 'leaver');
+    const leaver = await createOrgUser(org.id, 'leaver');
     const session = await insertSession(leaver);
 
     // The client leaves while the connect holds: node-server cancels the body of a closed socket.

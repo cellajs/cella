@@ -31,7 +31,7 @@ describe('Replaced images', async () => {
   const orgKey = (name: string) => `${tenant.organization.id}/${tenant.user.id}/${name}`;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'replaced-images');
+    tenant = await createTestTenant('replaced-images');
     headers = { ...defaultHeaders, Cookie: tenant.sessionCookie };
     plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     await insertAttachmentRow(

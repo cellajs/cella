@@ -49,7 +49,7 @@ export interface TenantDbContext {
 }
 
 /** The organization id `tenantGuard` sets, without an actor; a route across organizations sets none. */
-export interface TenantOrgIdsContext {
+export interface OrganizationIdContext {
   var: Partial<Pick<GuardVariables, 'organizationId'>>;
 }
 

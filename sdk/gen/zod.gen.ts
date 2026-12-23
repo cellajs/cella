@@ -1985,7 +1985,7 @@ export const zCheckSlugBody = z.object({
     .min(2)
     .max(255)
     .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
-  entityType: z.enum(['organization']),
+  entityType: z.unknown(),
 });
 
 export const zCheckSlugPath = z.object({
@@ -3707,7 +3707,7 @@ export const zUpdateTenantBody = z.object({
 });
 
 export const zUpdateTenantPath = z.object({
-  tenantId: z.string().max(50),
+  tenantId: z.uuid(),
 });
 
 /**
@@ -3721,7 +3721,7 @@ export const zUpdateTenantResponse = zTenant;
 export const zCreateDemoResponse = zTenant;
 
 export const zListConnectionsPath = z.object({
-  tenantId: z.string().max(50),
+  tenantId: z.uuid(),
 });
 
 export const zListConnectionsQuery = z.object({
@@ -3763,7 +3763,7 @@ export const zCreateConnectionBody = z.object({
 });
 
 export const zCreateConnectionPath = z.object({
-  tenantId: z.string().max(50),
+  tenantId: z.uuid(),
 });
 
 /**
@@ -3772,7 +3772,7 @@ export const zCreateConnectionPath = z.object({
 export const zCreateConnectionResponse = zConnection;
 
 export const zDeleteConnectionPath = z.object({
-  tenantId: z.string().max(50),
+  tenantId: z.uuid(),
   connectionId: z.string().max(50),
 });
 
@@ -3805,7 +3805,7 @@ export const zUpdateConnectionBody = z.object({
 });
 
 export const zUpdateConnectionPath = z.object({
-  tenantId: z.string().max(50),
+  tenantId: z.uuid(),
   connectionId: z.string().max(50),
 });
 

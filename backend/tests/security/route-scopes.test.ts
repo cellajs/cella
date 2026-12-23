@@ -17,7 +17,7 @@ describe('Route scopes', async () => {
   /** An organization, its admin, and one key per scope list, each on an admin service account of its own. */
   const keysIn = async (...scopeLists: KeyScopes[]) => {
     const organization = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, organization.id, `route-scopes-admin-${generateId()}`, adminRole);
+    const admin = await createFactorOrgUser(organization.id, `route-scopes-admin-${generateId()}`, adminRole);
     const keys = await Promise.all(scopeLists.map((scopes) => serviceAccountWithKey(organization, admin.sessionCookie, { scopes })));
     return { organization, admin, headers: keys.map(({ clientSecret }) => bearerHeaders(clientSecret)) };
   };

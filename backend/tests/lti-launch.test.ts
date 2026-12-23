@@ -175,7 +175,7 @@ describe('LTI launch', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
-    const otherPerson = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const otherPerson = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const started = await startLaunch(org, resourceLinkId);
 
     // All three get one answer: the LTI tool never learns whether a visitor is signed in.
@@ -240,7 +240,7 @@ describe('LTI launch', async () => {
     expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'lti-launch'))).toHaveLength(0);
 
     // A member who may only read the context launches as a Learner, with no institution role.
-    const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const learner = await authorize(await startLaunch(org, resourceLinkId, member.sessionCookie), tool.redirectUri);
     expect(decodeJwt(learner.fields.id_token)[ltiClaims.roles]).toEqual([lisContextRoles.learner]);
 
@@ -268,7 +268,7 @@ describe('LTI launch', async () => {
     await expectRefusal(await call(listLtiResourceLinks, { path: org.path, query, headers: asSystemAdmin }), 403, 'forbidden');
     await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: asSystemAdmin }), 403, 'forbidden');
 
-    const member = await createFactorOrgUser(call, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
     expect(await listed(asMember)).toEqual([resourceLinkId]);
     const started = await startLaunch(org, resourceLinkId, member.sessionCookie);

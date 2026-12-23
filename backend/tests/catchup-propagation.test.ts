@@ -67,8 +67,8 @@ describe('Catchup propagation hints', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.id, 'hints-admin', adminRole);
-    member = await createOrgUser(call, organization.id, 'hints-member', memberRole);
+    admin = await createOrgUser(organization.id, 'hints-admin', adminRole);
+    member = await createOrgUser(organization.id, 'hints-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
     await joinAttachmentHome(organization, plan, member.id);
 
@@ -110,7 +110,7 @@ describe('Catchup propagation hints', async () => {
 
   it('names no row of an organization where more changed than one hint names, and says so: the client refetches the host lists', async () => {
     const bulk = await createTestOrganization();
-    const bulkAdmin = await createOrgUser(call, bulk.id, 'hints-bulk-admin', adminRole);
+    const bulkAdmin = await createOrgUser(bulk.id, 'hints-bulk-admin', adminRole);
     const bulkPlan = await seedAttachmentHome(bulk, bulkAdmin.id);
     onTestFinished(async () => {
       await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, bulk.id));

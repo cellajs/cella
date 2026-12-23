@@ -15,7 +15,6 @@ const { applyRange, invalidateLane, rangeOf, startOver } = await import('~/query
 const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, syncStore } = await import('~/query/sync/sync-store');
 
 const lane = { organizationId: 'org-1', productType: 'attachment' as const };
-const home = { organizationId: 'org-1' };
 const keys = createEntityKeys<Record<string, never>>('attachment');
 const homeKey = keys.list.home('org-1');
 const row = (id: string, name: string, seq: number, deletedAt: string | null = null) => ({ id, name, seq, deletedAt, organizationId: 'org-1' });
@@ -32,16 +31,13 @@ const rangeTo = (untilSeq: number, afterSeq = 1) => rangeOf('org-1', 'attachment
 /** Reads the home list, which answers `answer` after `meanwhile` ran. */
 async function readDuring(meanwhile: () => void, answer = list(row('a', 'old', 1), row('b', 'b', 1))) {
   await queryClient.query({
-    ...syncedListOptions(
-      {
-        queryKey: homeKey,
-        queryFn: async () => {
-          meanwhile();
-          return answer;
-        },
+    ...syncedListOptions({
+      queryKey: homeKey,
+      queryFn: async () => {
+        meanwhile();
+        return answer;
       },
-      home,
-    ),
+    }),
     staleTime: 0,
   });
 }

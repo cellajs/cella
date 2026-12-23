@@ -7,7 +7,6 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, memberRole } from '../fixtures';
 import { createTestOrganization, rawJsonRequest } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -23,7 +22,6 @@ interface MemberRow {
 
 /** A members list shows hide, mute and menu order on the caller's row only: each member's settings are private. */
 describe("A member's settings in the members list", async () => {
-  const call = await createAppClient();
   let organization: { id: string };
   let reader: { id: string; sessionCookie: string };
   let other: { id: string; sessionCookie: string };
@@ -38,8 +36,8 @@ describe("A member's settings in the members list", async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    reader = await createOrgUser(call, organization.id, 'member-settings-reader', adminRole);
-    other = await createOrgUser(call, organization.id, 'member-settings-other', memberRole);
+    reader = await createOrgUser(organization.id, 'member-settings-reader', adminRole);
+    other = await createOrgUser(organization.id, 'member-settings-other', memberRole);
     await db
       .update(membershipsTable)
       .set({ hidden: true, muted: true, displayOrder: 42 })

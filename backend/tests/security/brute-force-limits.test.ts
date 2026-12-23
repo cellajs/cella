@@ -2,7 +2,19 @@
 
 import { eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { checkEmail, confirmMagicLink, getLtiKeySet, openLinkToken, sendMagicLink, signInWithTotp, signOut, stepUp } from 'sdk';
+import {
+  batchCreateOrganizations,
+  checkEmail,
+  checkOrganizationSlug,
+  confirmMagicLink,
+  getLtiKeySet,
+  openLinkToken,
+  sendMagicLink,
+  signInWithTotp,
+  signOut,
+  stepUp,
+  updateOrganization,
+} from 'sdk';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -17,6 +29,7 @@ import {
   CookieJar,
   cookieChange,
   createMfaToken,
+  createTestOrganization,
   createTestUser,
   createTotpUser,
   emailedLink,
@@ -30,7 +43,7 @@ import {
   wrongTotpCode,
 } from '../helpers';
 import { createAppClient } from '../test-client';
-import { clearSecurityTestData } from './helpers';
+import { clearSecurityTestData, createTestTenant } from './helpers';
 import { insertSession } from './session-helpers';
 
 vi.unmock('#/middlewares/rate-limiter/core');
@@ -202,6 +215,25 @@ describe('brute-force budgets', async () => {
     // Another client is unaffected (positive control).
     const other = await call(checkEmail, { body: { email: known.email }, headers: fromIp(randomIp()) });
     expect(other.response.status).toBe(200);
+  });
+
+  it('must not keep looking up organization slugs of other tenants via the check, a create or a rename', async () => {
+    const acme = await createTestOrganization();
+    const prober = await createTestTenant(`slug-budget-${nanoid(6)}`.toLowerCase());
+    const headers = { ...defaultHeaders, Cookie: prober.sessionCookie };
+    const path = { organizationId: prober.organization.id };
+    const check = () => call(checkOrganizationSlug, { body: { slug: acme.slug }, headers });
+
+    // Every lookup counts, whatever its response.
+    for (let attempt = 0; attempt < 200; attempt++) expect((await check()).response.status).toBe(200);
+    await expectRefusal(await check(), 429, 'too_many_requests');
+    // A create and a rename tell the same with their 409: they spend the same budget.
+    const create = await call(batchCreateOrganizations, { body: [{ id: `temp-${generateId()}`, name: 'Globex', slug: acme.slug }], headers });
+    await expectRefusal(create, 429, 'too_many_requests');
+    await expectRefusal(await call(updateOrganization, { path, body: { slug: acme.slug }, headers }), 429, 'too_many_requests');
+
+    // An update without a slug looks up nothing and spends nothing (positive control).
+    expect((await call(updateOrganization, { path, body: { name: 'Renamed' }, headers })).response.status).toBe(200);
   });
 
   it('must not resume looking up addresses via check-email inside the hour, when a block shorter than it would end', async () => {

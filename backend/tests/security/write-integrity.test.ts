@@ -70,9 +70,9 @@ describe('Write integrity', async () => {
   const nameTimestampMillis = async (id: string) => parseHLC((await storedRow(id)).stx.fieldTimestamps.name)?.timestamp;
 
   beforeAll(async () => {
-    victim = await createTestTenant(call, 'write-integrity-victim');
-    attacker = await createTestTenant(call, 'write-integrity-attacker');
-    deleter = await createOrgUser(call, victim.organization.id, 'write-integrity-deleter', adminRole);
+    victim = await createTestTenant('write-integrity-victim');
+    attacker = await createTestTenant('write-integrity-attacker');
+    deleter = await createOrgUser(victim.organization.id, 'write-integrity-deleter', adminRole);
     for (const tenant of [victim, attacker]) plans.push(await seedAttachmentHome(tenant.organization, tenant.user.id));
   });
 

@@ -13,7 +13,7 @@ import { entityRoutes } from '#/modules/entities/entities-routes';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { archiveChannelOp } from '#/modules/entities/operations/archive-channel';
-import { channelSlugLookup, checkSlugOp } from '#/modules/entities/operations/check-slug';
+import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { streamCatchupOp } from '#/modules/entities/operations/stream-catchup';
 import { membershipsChangedSince, startStreamSessionRecheck } from '#/modules/entities/operations/stream-session-recheck';
 import { keepAlive, writeOffset } from '#/modules/entities/stream/frames';
@@ -24,7 +24,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(entityRoutes.checkSlug, async (ctx) => {
   const { slug, entityType } = ctx.req.valid('json');
-  return ctx.json(await checkSlugOp(ctx, slug, channelSlugLookup(entityType, ctx.var.organizationId)), 200);
+  return ctx.json(await checkSlugOp(ctx, slug, { entityType, organizationId: ctx.var.organizationId }), 200);
 });
 
 app.openapi(entityRoutes.archiveChannel, async (ctx) => {

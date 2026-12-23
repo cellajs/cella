@@ -31,14 +31,14 @@ interface Row {
 
 // 'attachment' exists in every app's config.
 const keys = createEntityKeys<{ q: string; orderBy?: string }>('attachment');
-const home = { organizationId: 'org-1' };
-const homeKey = keys.list.home(home.organizationId);
+const organizationId = 'org-1';
+const homeKey = keys.list.home(organizationId);
 const row = (id: string, name: string, seq = 1, deletedAt: string | null = null): Row => ({
   id,
   name,
   seq,
   deletedAt,
-  organizationId: home.organizationId,
+  organizationId,
 });
 const list = (...results: Row[]): ListPage<Row> => ({ results, totalSize: results.length });
 const names = (data: unknown) => (data as { results: Row[] } | undefined)?.results.map(({ id, name }) => `${id}:${name}`).sort();
@@ -251,7 +251,6 @@ describe('an invalidated list', () => {
           return list(row('a', 'fresh'));
         },
       }),
-      home,
     );
     client.setQueryData(homeKey, list(row('a', 'stale')));
     client.getQueryCache().find({ queryKey: homeKey, exact: true })?.invalidate();
@@ -270,7 +269,7 @@ describe('an invalidated list', () => {
     client.setQueryData(homeKey, list(row('a', 'stale')));
     client.getQueryCache().find({ queryKey: homeKey, exact: true })?.invalidate();
 
-    const observer = new QueryObserver(client, syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), home));
+    const observer = new QueryObserver(client, syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read })));
     const unsubscribe = observer.subscribe(() => {});
     expect(observer.getCurrentResult()).toMatchObject({ fetchStatus: 'idle', error: null });
     expect(read).not.toHaveBeenCalled();

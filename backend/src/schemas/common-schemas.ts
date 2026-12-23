@@ -72,11 +72,11 @@ export const timeZoneSchema = z
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
   .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
 
-/** The organization param of every route inside an organization; the guards read it lowercased. */
-export const organizationParamSchema = z.object({ organizationId: validIdSchema });
+/** The organization param of every route inside an organization, lowercased like the stored id; the guards read the raw param and lowercase it too. */
+export const organizationParamSchema = z.object({ organizationId: validIdSchema.toLowerCase() });
 
 /** The tenant param of the system admin routes `/tenants/{tenantId}`: the id of the tenant's organization. */
-export const tenantParamSchema = z.object({ tenantId: validIdSchema });
+export const tenantParamSchema = z.object({ tenantId: validUuidSchema.toLowerCase() });
 
 /** Cross-tenant user path param; visibility is enforced by caller access or system admin role. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });

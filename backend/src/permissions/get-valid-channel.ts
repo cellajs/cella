@@ -26,7 +26,7 @@ interface ChannelLookup {
  * Looks a channel entity up in the context's organization; throws 404 when it is missing or belongs to another organization.
  * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
  */
-export const resolveChannelInTenant = async <T extends ChannelEntityType>(
+export const resolveChannelInOrganization = async <T extends ChannelEntityType>(
   ctx: TenantDbContext,
   entityId: string,
   entityType: T,
@@ -59,7 +59,7 @@ export const getValidChannel = async <T extends ChannelEntityType>(
 ): Promise<ValidChannelResult<T>> => {
   const locked = lookup.forUpdate === true;
   if (locked && '$client' in ctx.var.db) throw new Error('getValidChannel: forUpdate needs the transaction of the write it guards');
-  const entity = await resolveChannelInTenant(ctx, entityId, entityType, lookup);
+  const entity = await resolveChannelInOrganization(ctx, entityId, entityType, lookup);
 
   const row = rowToCheck(entityType, entity);
   const access = accessFrom(ctx);

@@ -26,8 +26,8 @@ describe('Deleted organizations', async () => {
   const call = await createAppClient();
 
   it('must not show or serve a deleted organization to its members, until a system admin restores it', async () => {
-    const tenant = await createTestTenant(call, 'deleted-org');
-    const member = await createOrgUser(call, tenant.organization.id, 'deleted-member');
+    const tenant = await createTestTenant('deleted-org');
+    const member = await createOrgUser(tenant.organization.id, 'deleted-member');
     const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
     const organizationIds = async () => {
       const memberships = dataOf(await call(listMyMemberships, { headers }));
@@ -59,8 +59,8 @@ describe('Deleted organizations', async () => {
   });
 
   it("must not keep a deleted tenant's stream open", async () => {
-    const [tenant, other] = [await createTestTenant(call, 'deleted-stream'), await createTestTenant(call, 'deleted-stream-other')];
-    const member = await createOrgUser(call, tenant.organization.id, 'deleted-stream-member');
+    const [tenant, other] = [await createTestTenant('deleted-stream'), await createTestTenant('deleted-stream-other')];
+    const member = await createOrgUser(tenant.organization.id, 'deleted-stream-member');
     const session = await insertSession(member);
     const memberStream = await openStream(member.id, session);
     const otherStream = await openStream(other.user.id, await insertSession(other.user));
@@ -80,7 +80,7 @@ describe('Deleted organizations', async () => {
   });
 
   it('marks the tenant deleted also when the URL spells its id in capitals', async () => {
-    const tenant = await createTestTenant(call, 'deleted-capitals');
+    const tenant = await createTestTenant('deleted-capitals');
 
     const deleted = await call(deleteOrganization, {
       path: { organizationId: tenant.organization.id.toUpperCase() },

@@ -5148,7 +5148,7 @@ export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof Batch
 export type CheckSlugData = {
   body: {
     slug: string;
-    entityType: 'organization';
+    entityType: never;
   };
   path: {
     organizationId: string;

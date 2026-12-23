@@ -14,7 +14,6 @@ import { overrideConfig, transloaditTestKeys } from './fixtures';
 import { keysNamed, maintenanceDb, rawJsonRequest } from './helpers';
 import { attachmentBody, seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -37,7 +36,6 @@ interface Case {
 
 /** Schemas omit `serverOnlyColumns`, but no answer is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
@@ -75,7 +73,7 @@ describe('Server-only columns in responses', async () => {
 
   beforeAll(async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
-    tenant = await createTestTenant(call, 'server-only-columns');
+    tenant = await createTestTenant('server-only-columns');
 
     // An existing row and a tombstone per product; `seq` stands in for the CDC stamp.
     for (const { entityType } of productLists) {

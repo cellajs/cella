@@ -5,7 +5,7 @@ import type { GuardVariables, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { tenantRead } from '#/db/tenant-transaction';
-import { requestOrganization } from '#/db/utils/request-organization';
+import { requestOrganizationId } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
@@ -27,7 +27,7 @@ export const getValidProduct = async <K extends ProductEntityType>(
   action: Exclude<EntityActionType, 'create'>,
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
-  const { organizationId } = requestOrganization(ctx, entityType);
+  const organizationId = requestOrganizationId(ctx, entityType);
 
   // Row locks require an active write transaction; `tenantRead` would otherwise open a short-lived read transaction.
   if (forUpdate && '$client' in ctx.var.db) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
