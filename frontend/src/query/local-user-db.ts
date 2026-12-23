@@ -166,6 +166,15 @@ export class LocalUserDatabase extends Dexie {
           delete entry.generation;
         }),
     );
+    // Version 4 stored the fourth park reason under another word: a reason outside the other three is that one.
+    this.version(5).upgrade((tx) =>
+      tx
+        .table('unsaveableYDocs')
+        .toCollection()
+        .modify((entry: Record<string, unknown>) => {
+          if (entry.reason !== 'deleted' && entry.reason !== 'denied' && entry.reason !== 'replaced') entry.reason = 'rejected';
+        }),
+    );
 
     // Unbind on cross-tab database deletion (hard sign-out) to prevent late writes recreating it; keep Dexie default on version upgrades.
     this.on('versionchange', (event) => {
