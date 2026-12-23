@@ -48,6 +48,7 @@ No script: manual.
 11. Not caught by the compiler. Raw SQL of the app (a migration producer, a retention rule, a report) reads `organization_id`, and `current_setting('app.organization_id', true)` where it read `app.tenant_id`.
 12. Not caught by the compiler. Where the app sets its own `clientCacheVersion`, raise it.
 13. Outside the repo. Tell API and MCP users the new base path, and LTI tool owners that `tool_platform.guid` and the memberships URL changed. Users consent again to each OAuth client.
+14. Outside the repo. Request spans, named events and log records hold no `tenant.id`: a monitor that counted by it counts by `organization.id`. `tenant.kind` stays.
 
 ## Verify
 
