@@ -152,6 +152,9 @@ export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy 
 /** Channel types below the organization, a parent before its children. */
 export const channelTypesBelowOrganization = hierarchy.getOrderedDescendants('organization').filter(hierarchy.isChannel);
 
+/** Channel types below the organization the job archives when quiet: a type nothing sits below shows no sign of use. */
+export const quietChannelTypes = channelTypesBelowOrganization.filter((channelType) => hierarchy.getChildren(channelType).length > 0);
+
 /**
  * Nightly retention statements in execution order (each repeated until 0 rows affected):
  * unreferenced owned embeddings, expired rows, tombstones, sweeps, then quiet channels parent-first.
@@ -161,5 +164,5 @@ export const retentionBatches: string[] = [
   ...expiryRules.map(expiryBatchSql),
   ...tombstoneTables.map(tombstoneBatchSql),
   ...sweepRules.map(sweepBatchSql),
-  ...channelTypesBelowOrganization.map((channelType) => quietChannelBatchSql(channelType)),
+  ...quietChannelTypes.map((channelType) => quietChannelBatchSql(channelType)),
 ];
