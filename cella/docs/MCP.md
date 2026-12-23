@@ -5,7 +5,7 @@ This page covers the MCP service: one [Model Context Protocol](https://modelcont
 
 ### TL;DR
 
-AI clients connect to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with an [OAuth 2.1](./OAUTH.md) access token. Any organization route opted in with `xMcpTool` becomes an MCP tool that executes in-process under the caller's permissions and scopes.
+AI clients connect to `<mcpUrl>/organizations/<org>/mcp` with an [OAuth 2.1](./OAUTH.md) access token. Any organization route opted in with `xMcpTool` becomes an MCP tool that executes in-process under the caller's permissions and scopes.
 
 ## How it fits
 
@@ -13,7 +13,7 @@ AI clients connect to `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` with a
 AI client (Claude Desktop, VS Code, CI job)
         │  JSON-RPC over HTTP, Bearer access token
         ▼
-MCP endpoint  /tenants/<tenant>/organizations/<org>/mcp
+MCP endpoint  /organizations/<org>/mcp
   ├─ tokenGuard → tenantGuard → orgGuard
   ├─ tools/list: all routes carrying xMcpTool
   └─ tools/call: in-process route execution (scope check, validation)
@@ -52,7 +52,7 @@ Guards must accept access tokens (cookie-only routes fail at module load). Tool 
 | --- | --- |
 | `name` | Route `operationId` (its key in `createXRoutes` unless overridden) |
 | `title`, `description` | Route `summary` and `xMcpTool.description ?? route.description` (English only, read by models) |
-| `inputSchema` | Path params (minus `tenantId`/`organizationId`), query (minus sync cursors `afterSeq`/`untilSeq`), and JSON body (minus `stx`), preserving both `.describe()` and `.openapi({ description, example })` |
+| `inputSchema` | Path params (minus `organizationId`), query (minus sync cursors `afterSeq`/`untilSeq`), and JSON body (minus `stx`), preserving both `.describe()` and `.openapi({ description, example })` |
 | `outputSchema` | Derived from the 200 or 201 JSON response when it is an object schema |
 | Scope (`_meta.scope`) | `GET` → `<entity>:read`; any other method → `<entity>:write` |
 | `annotations` | `GET` marked read-only; writes default to `destructiveHint: true` (override with `xMcpTool.destructive: false` for non-destructive creates) |

@@ -36,8 +36,8 @@ Routes declare middleware guards in `xGuard`, executed in order before the handl
 | `tokenGuard` | Non-LTI access token, for the MCP endpoint | 401 |
 | `ltiToolGuard` | Installed LTI tool access token with its dynamic tab channel binding ([LTI](../LTI.md#serving-members)) | 401 |
 | `actorGuard` | Any of session, API key, or access token | 401, 403 |
-| `tenantGuard` | Actor bound in the URL's tenant (service accounts only in their own); enforces tenant sign-in rules | 403 `forbidden`, `sso_required` |
-| `orgGuard` | URL's organization inside the admitted tenant, for actors bound to it or a nested channel | 404 |
+| `tenantGuard` | Actor bound in the URL's organization (service accounts only in their own); enforces tenant sign-in rules | 403 `forbidden`, `sso_required` |
+| `orgGuard` | The organization of the admitted tenant, loaded with its archived channels | 404 |
 | `stepUpGuard`, `stepUpCodeGuard`, `stepUpEnrollGuard`, `stepUpFactorGuard` | Session with recent proof of presence matching required strength | 403 `step_up_required` |
 | `sysAdminGuard` | System admin from allowlisted IP with verified second factor (recent for writes) | 403 `no_sysadmin`, `step_up_required` |
 
@@ -65,6 +65,6 @@ Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is r
 | Assigning a higher role, or acting on a higher-ranked member or service account | `403` `forbidden`, `reason: 'role_exceeds_actor'`, `role` | Identifies the disallowed role |
 | Disallowed list option (such as filtering by another user's role) | `403` `forbidden`, `reason` | Rejected rather than silently dropped |
 | Another user the caller cannot see (missing or unseen) | `403` `forbidden`, `entityType: 'user'` | Hides whether the account exists |
-| Channel slug already used by the same channel type in the tenant | `slug_exists` on create/rename; slug check returns `200 { available }` | Slugs are unique per tenant only, avoiding cross-tenant disclosure |
+| Slug already used: an organization slug by any organization, a channel slug by the same channel type in the organization | `slug_exists` on create/rename; slug check returns `200 { available }` | An organization slug is unique across tenants: it is the organization's name in the URL. Channel slugs below it are unique per organization only, avoiding cross-tenant disclosure |
 
 For sign-in, token, quota, and step-up errors, see [Authentication](../AUTHENTICATION.md#error-responses).
