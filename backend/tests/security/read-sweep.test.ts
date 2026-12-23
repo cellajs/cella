@@ -25,11 +25,14 @@ interface Parameter {
   in: string;
   required?: boolean;
   example?: unknown;
-  schema?: { enum?: unknown[]; pattern?: string; example?: unknown };
+  schema?: { enum?: unknown[]; pattern?: string; minLength?: number; example?: unknown };
 }
 
-/** The documented example of a parameter with a pattern, which a made-up value would fail. */
-const patternExampleOf = ({ example, schema }: Parameter): unknown => (schema?.pattern === undefined ? undefined : (example ?? schema.example));
+/** The documented example of a parameter its fallback value fails: one with a pattern, or a query one with a minimum length. */
+const exampleOf = ({ in: location, example, schema }: Parameter): unknown => {
+  const fallbackFails = schema?.pattern !== undefined || (location === 'query' && (schema?.minLength ?? 0) > 0);
+  return fallbackFails ? (example ?? schema?.example) : undefined;
+};
 interface BodySchema {
   properties?: { ops?: { properties?: Record<string, { type?: string | string[]; enum?: unknown[] }> } };
 }
@@ -118,7 +121,7 @@ describe('Read sweep of every route that names a row', async () => {
           query: new URLSearchParams(
             parameters
               .filter((parameter) => parameter.in === 'query' && parameter.required)
-              .map((parameter) => [parameter.name, String(patternExampleOf(parameter) ?? parameter.schema?.enum?.[0] ?? '')]),
+              .map((parameter) => [parameter.name, String(exampleOf(parameter) ?? parameter.schema?.enum?.[0] ?? '')]),
           ).toString(),
         },
       ];
@@ -139,7 +142,7 @@ describe('Read sweep of every route that names a row', async () => {
     const filled = pathParameters.reduce((url, parameter) => {
       const { name, schema } = parameter;
       const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
-      const sample = String(patternExampleOf(parameter) ?? schema?.enum?.[0] ?? generateId());
+      const sample = String(exampleOf(parameter) ?? schema?.enum?.[0] ?? generateId());
       const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? sample);
       return url.replace(`{${name}}`, value);
     }, path);
