@@ -112,18 +112,18 @@ describe('Second-factor challenge', async () => {
     const mfaToken = await createMfaToken(user);
     const mfaCookie = authCookie('mfa-challenge', mfaToken);
 
-    const answer = async (sign: (challenge: string) => PasskeyAssertion) => {
+    const attempt = async (sign: (challenge: string) => PasskeyAssertion) => {
       const issued = await passkeyChallenge('mfa', mfaCookie);
       return passkeySignIn(sign(issued.challenge), `${mfaCookie}; ${issued.cookie}`, 'mfa');
     };
 
     // Signed by another key under this passkey's id.
-    const failed = await answer((challenge) => ({ ...softwarePasskey().assert(challenge), id: passkey.credentialId, rawId: passkey.credentialId }));
+    const failed = await attempt((challenge) => ({ ...softwarePasskey().assert(challenge), id: passkey.credentialId, rawId: passkey.credentialId }));
     await expectRejection(failed, 401, 'passkey_verification_failed');
     expect(cookieChange(failed.response, 'session')).toBeUndefined();
     expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeDefined();
 
-    const completed = await answer((challenge) => passkey.assert(challenge));
+    const completed = await attempt((challenge) => passkey.assert(challenge));
     expect(completed.response.status).toBe(204);
     expect(cookieChange(completed.response, 'session')).toBe('set');
     expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();

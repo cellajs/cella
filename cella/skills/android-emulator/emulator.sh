@@ -55,7 +55,7 @@ install() {
 
 dismiss_chrome_prompt() {
   local node
-  # Chrome's first-run notification prompt swallows every tap until it is answered
+  # Chrome's first-run notification prompt swallows every tap until it is dismissed
   node="$(adb -e exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE 'text="No thanks"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' || true)"
   [ -n "$node" ] || return 1
   # shellcheck disable=SC2046

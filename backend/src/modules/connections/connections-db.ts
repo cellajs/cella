@@ -52,7 +52,7 @@ export const connectionsTable = defineTable(
     uniqueIndex('connections_organization_id_kind_idx').on(table.organizationId, table.kind).where(sql`${table.kind} = 'sso'`),
     // A launch finds its connection by issuer and client id across all tenants.
     uniqueIndex(ltiClientIdIndex).on(table.issuer, table.clientId),
-    // A `pending` LTI connection holds its key but no client id until the platform answers its registration.
+    // A `pending` LTI connection holds its key but no client id until the platform responds to its registration.
     check(
       'connections_kind_check',
       sql`(${table.kind} = 'sso' AND ${table.federation} IS NOT NULL) OR (${table.kind} = 'lti' AND ${table.issuer} IS NOT NULL AND ${table.privateJwk} IS NOT NULL AND (${table.clientId} IS NOT NULL OR ${table.status} = 'pending'))`,

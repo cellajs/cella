@@ -47,13 +47,13 @@ describe('Service accounts and API keys', async () => {
 
   async function issueKey(opts: { role?: OrganizationRole; scopes?: Scope[]; expiresAt?: string } = {}) {
     const ctx = await orgWithAdmin();
-    const answer = await call(createServiceAccount, {
+    const result = await call(createServiceAccount, {
       path: { organizationId: ctx.org.id },
       body: { name: 'CI bot', role: opts.role ?? memberRole, apiKey: { name: 'deploy', scopes: opts.scopes ?? 'all', expiresAt: opts.expiresAt } },
       headers: ctx.headers,
     });
-    expect(answer.response.status).toBe(201);
-    const created = dataOf(answer);
+    expect(result.response.status).toBe(201);
+    const created = dataOf(result);
     return { ...ctx, account: created.serviceAccount, apiKey: created.apiKey!, key: created.apiKey!.secret };
   }
 

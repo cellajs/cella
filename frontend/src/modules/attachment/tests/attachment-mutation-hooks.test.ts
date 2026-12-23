@@ -83,11 +83,11 @@ describe('attachment mutation hooks', () => {
   it('fetches the row of a rejected edit again in its detail and its lists, once the write queued behind it has settled', async () => {
     const fetched = attachment(att1, { name: 'Remote' });
     const fetches = vi.fn();
-    const observe = <T>(queryKey: readonly unknown[], data: T, answer: T) => {
+    const observe = <T>(queryKey: readonly unknown[], data: T, response: T) => {
       queryClient.setQueryData(queryKey, data);
       const queryFn = async () => {
         fetches(mutationsOf('attachment', 'update').map(({ state }) => state.status));
-        return answer;
+        return response;
       };
       return new QueryObserver(queryClient, { queryKey, queryFn, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
     };

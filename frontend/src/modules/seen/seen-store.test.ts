@@ -3,8 +3,8 @@
 import { appConfig, type ProductEntityType, seenBatchMax } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 
-const answers = vi.hoisted((): (() => void)[] => []);
-vi.mock('sdk', () => ({ markSeen: vi.fn(() => new Promise<void>((resolve) => answers.push(resolve))) }));
+const resolvers = vi.hoisted((): (() => void)[] => []);
+vi.mock('sdk', () => ({ markSeen: vi.fn(() => new Promise<void>((resolve) => resolvers.push(resolve))) }));
 vi.mock('~/modules/seen/unseen-delta', () => ({ applyUnseenDelta: vi.fn() }));
 
 const { markSeen } = await import('sdk');
@@ -17,7 +17,7 @@ vi.stubGlobal('document', { visibilityState: 'visible' });
 const tracked: readonly ProductEntityType[] = appConfig.seenTrackedProductTypes;
 const meta = { organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
 const resolveAll = () => {
-  for (const resolve of answers.splice(0)) resolve();
+  for (const resolve of resolvers.splice(0)) resolve();
 };
 
 // An id in flight read as unseen: a synced row or a second sighting counted the badge down again.

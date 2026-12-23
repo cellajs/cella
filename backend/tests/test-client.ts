@@ -21,7 +21,7 @@ export function createTestClient(app: AppLike): Client {
 // A generic SDK function fits only a parameter typed any.
 type SdkFn = (opts: any) => Promise<unknown>;
 
-/** The 2xx body an SDK function answers: `ThrowOnError` takes its constraint, which adds `undefined`. */
+/** The 2xx body an SDK function returns: `ThrowOnError` takes its constraint, which adds `undefined`. */
 type SdkData<F extends SdkFn> = NonNullable<Awaited<ReturnType<F>>>;
 
 /** Calls an SDK function through the test client, with throwOnError: false and responseStyle: 'fields'. */
@@ -33,7 +33,7 @@ export function sdk(client: Client) {
     fn({ ...opts, client, throwOnError: false, responseStyle: 'fields' }) as Promise<TestResult<SdkData<F>, ApiError>>;
 }
 
-/** The 2xx body of a call. A rejection, or an answer without a body, fails the test with its status and error body. */
+/** The 2xx body of a call. A rejection, or a response without a body, fails the test with its status and error body. */
 export function dataOf<T>(result: TestResult<T>): T {
   if (result.data === undefined) throw new Error(`${result.response.status} ${JSON.stringify(result.error)}`);
   return result.data;

@@ -47,7 +47,7 @@ export const countActiveBundlesOf = async (ctx: ActorContext, createdBy: string)
 
 /**
  * Writes `values` to the bundle the enclosing transaction holds locked; undefined when no row has `id`.
- * The row comes back whole, secret column included: pass it through `servedRow` before it answers.
+ * The row comes back whole, secret column included: pass it through `servedRow` before it goes into a response.
  */
 export const updateBundle = async (ctx: DbContext, { id, values }: { id: string; values: PgUpdateSetSource<typeof bundlesTable> }) => {
   const rows = await ctx.var.db.update(bundlesTable).set(values).where(eq(bundlesTable.id, id)).returning();

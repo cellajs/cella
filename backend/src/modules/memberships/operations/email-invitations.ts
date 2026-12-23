@@ -36,8 +36,8 @@ interface EmailInvitationsOpts {
 }
 
 /**
- * Emails pending invitations, with a fresh link only for an address no account holds: an account holder answers in-app.
- * Rows are locked while links are issued: an earlier answer leaves its row out, a later answer deletes the link.
+ * Emails pending invitations, with a fresh link only for an address no account holds: an account holder decides in-app.
+ * Rows are locked while links are issued: an earlier decision leaves its row out, a later decision deletes the link.
  * @returns The invitations emailed; a failed email stamps nothing, and its invitation can be sent again.
  */
 async function emailInvitations(ctx: DbContext, { ids, organization, by }: EmailInvitationsOpts) {

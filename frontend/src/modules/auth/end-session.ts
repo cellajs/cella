@@ -58,7 +58,7 @@ export const sweepForgottenUserDbs = async (): Promise<void> => {
 
 /**
  * Seen marks go first: they need the session. The browser drops its push subscription itself: the session may be gone already.
- * @throws when the request failed or went unanswered: the session may still work.
+ * @throws when the request failed or got no response: the session may still work.
  */
 async function endOnServer(): Promise<void> {
   await settleOrReport('sign_out.last_requests', shortWaitMs, Promise.allSettled([seenStore.getState().flush(), dropPushSubscription()]));
@@ -100,7 +100,7 @@ let running: Promise<void> | null = null;
 
 /**
  * With no stored user only a sign-out runs: the server may hold a session the store never named.
- * @throws when a sign-out's request failed or went unanswered: the session may still work, and nothing was cleared.
+ * @throws when a sign-out's request failed or got no response: the session may still work, and nothing was cleared.
  */
 export function endSession(reason: SessionEnd, { redirect }: { redirect?: string } = {}): Promise<void> {
   const { user } = userStore.getState();

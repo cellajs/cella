@@ -43,7 +43,7 @@ export interface SyncClientOptions {
   onSignal?: (signal: StreamSignal, at: number) => void;
 }
 
-/** One catchup's answer for the client's lane. */
+/** One catchup's result for the client's lane. */
 export interface CatchupResult {
   status: 'ok' | 'opaque' | 'forbidden' | 'failed';
   frontier: number | null;
@@ -185,7 +185,7 @@ export function createSyncClient(options: SyncClientOptions) {
     }
   }
 
-  /** Asks where the lane stands: the first answer sets the cursor to the frontier, a later answer queues the gap. */
+  /** Asks where the lane stands: the first response sets the cursor to the frontier, a later response queues the gap. */
   async function catchup(): Promise<CatchupResult> {
     const started = performance.now();
     try {
@@ -196,12 +196,12 @@ export function createSyncClient(options: SyncClientOptions) {
       });
       const ms = performance.now() - started;
       if (!res.ok) return { status: 'failed', frontier: null, ms };
-      const answer = res.json() as StreamCatchupResponse;
-      const lane = answer.lanes[0];
+      const body = res.json() as StreamCatchupResponse;
+      const lane = body.lanes[0];
       if (lane?.status !== 'ok' || lane.frontier === undefined) return { status: lane?.status ?? 'failed', frontier: null, ms };
-      jitterWindow = answer.organizations[organizationId]?.jitterWindow ?? null;
-      const changedGeneration = generation !== null && answer.generation !== generation;
-      generation = answer.generation;
+      jitterWindow = body.organizations[organizationId]?.jitterWindow ?? null;
+      const changedGeneration = generation !== null && body.generation !== generation;
+      generation = body.generation;
       if (changedGeneration) await readAll();
       if (cursor === null || changedGeneration) cursor = lane.frontier;
       announce(lane.frontier, jitterWindow);
@@ -212,7 +212,7 @@ export function createSyncClient(options: SyncClientOptions) {
     }
   }
 
-  /** Opens the stream, then catches up; resolves on the catchup's answer, with its gap possibly still unread. */
+  /** Opens the stream, then catches up; resolves on the catchup's response, with its gap possibly still unread. */
   async function connect(): Promise<CatchupResult> {
     const controller = new AbortController();
     stream = controller;
@@ -254,7 +254,7 @@ export function createSyncClient(options: SyncClientOptions) {
         headers,
         name: `${listName} (page)`,
       });
-      if (!res.ok) throw new Error(`${listName} answered ${res.status}`);
+      if (!res.ok) throw new Error(`${listName} returned ${res.status}`);
       return res.json() as { results: Row[]; nextPageToken?: string; totalSize: number };
     };
     const first = await read({});

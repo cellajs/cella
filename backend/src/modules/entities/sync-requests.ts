@@ -11,7 +11,7 @@ export type SyncCounterRequest = NonNullable<typeof syncStateTable.$inferSelect.
 /** CDC response to a sync counter command. */
 export interface SyncCounterResult {
   /** False when CDC did not respond within the timeout. */
-  answered: boolean;
+  responded: boolean;
   /** Counter discrepancies detected and rebuilt during `verify`; empty on clean verify or `rebuild`. */
   differences: SyncCorrection[];
   /** Sync counter generation after the response. */
@@ -74,19 +74,19 @@ export const awaitSyncCounterResult = async (
 
   while (true) {
     const [state] = await db
-      .select({ generation: syncStateTable.generation, answered: sql<boolean>`coalesce(${gt(syncStateTable.respondedAt, since)}, false)` })
+      .select({ generation: syncStateTable.generation, responded: sql<boolean>`coalesce(${gt(syncStateTable.respondedAt, since)}, false)` })
       .from(syncStateTable)
       .where(eq(syncStateTable.id, syncStateId));
     generation = state?.generation ?? generation;
 
-    if (state?.answered) {
-      if (request === 'rebuild') return { answered: true, differences: [], generation };
+    if (state?.responded) {
+      if (request === 'rebuild') return { responded: true, differences: [], generation };
       const incidents = await db
         .select({ corrections: syncIncidentsTable.corrections })
         .from(syncIncidentsTable)
         .where(and(gt(syncIncidentsTable.createdAt, since), eq(syncIncidentsTable.reason, 'wrong_books')))
         .orderBy(syncIncidentsTable.createdAt);
-      return { answered: true, differences: incidents.flatMap((incident) => incident.corrections), generation };
+      return { responded: true, differences: incidents.flatMap((incident) => incident.corrections), generation };
     }
 
     if (Date.now() >= deadline) break;
@@ -94,5 +94,5 @@ export const awaitSyncCounterResult = async (
   }
 
   await clearSyncCounterRequest(db, request);
-  return { answered: false, differences: [], generation };
+  return { responded: false, differences: [], generation };
 };

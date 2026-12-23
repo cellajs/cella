@@ -186,9 +186,9 @@ describe('LTI installation API access', async () => {
   }
 
   const tokenOf = async (ltiTool: LtiTool, request?: TokenRequest) => {
-    const answer = await requestToken(ltiTool, request);
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    return String(answer.body.access_token);
+    const tokenResponse = await requestToken(ltiTool, request);
+    expect(tokenResponse.status, JSON.stringify(tokenResponse.body)).toBe(200);
+    return String(tokenResponse.body.access_token);
   };
 
   const readMembersAt = async (address: string, accessToken: string) => {
@@ -251,9 +251,9 @@ describe('LTI installation API access', async () => {
     const membershipsUrl = ltiMembershipsUrl(org.path, { channelType: 'organization', channelId: org.org.id });
     expect(claim).toEqual({ context_memberships_url: membershipsUrl, service_versions: ['2.0'] });
 
-    const answer = await requestToken(ltiTool);
-    expect(answer).toMatchObject({ status: 200, body: { token_type: 'Bearer', scope: ltiNrps.scope } });
-    const accessToken = String(answer.body.access_token);
+    const tokenResponse = await requestToken(ltiTool);
+    expect(tokenResponse).toMatchObject({ status: 200, body: { token_type: 'Bearer', scope: ltiNrps.scope } });
+    const accessToken = String(tokenResponse.body.access_token);
     expect(decodeJwt(accessToken)).toMatchObject({
       scope: 'member:read',
       aud: resourceUri({ type: 'api', organizationId: org.org.id }),
@@ -288,9 +288,9 @@ describe('LTI installation API access', async () => {
     });
   });
 
-  // A page reads at most ten batches of people, in id order: a filter on a rare role answers short pages.
+  // A page reads at most ten batches of people, in id order: a filter on a rare role returns short pages.
   // Random ids put the one Instructor on either page: the test reads both.
-  it('answers a page a role filter thins below its limit with a next link, until the course is read', async () => {
+  it('returns a page a role filter thins below its limit with a next link, until the course is read', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
     await addLearners(org, 10 * minLtiMembersPage + 5);
@@ -306,20 +306,20 @@ describe('LTI installation API access', async () => {
     expect(instructors).toEqual([org.admin.id]);
   });
 
-  // NRPS section 3 messages are not built: a read by `rlid` is rejected, never answered with the course's members.
+  // NRPS section 3 messages are not built: a read by `rlid` is rejected and never returns the course's members.
   it("rejects a request for one resource link's members", async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
-    const answer = await call(listLtiMembers, {
+    const result = await call(listLtiMembers, {
       path: { ...org.path, channelType: 'organization', channelId: org.org.id },
       query: { rlid: ltiTool.resourceLinkId },
       headers: bearerHeaders(await tokenOf(ltiTool)),
     });
-    await expectRejection(answer, 400, 'lti_rlid_unsupported');
+    await expectRejection(result, 400, 'lti_rlid_unsupported');
   });
 
   // Contract: ltijs 7 registers asking for the NRPS scope beside scopes the platform does not serve.
-  it('records an NRPS scope asked for at registration as `member:read`, answers it by its NRPS name, and offers it', async () => {
+  it('records an NRPS scope asked for at registration as `member:read`, returns it by its NRPS name, and offers it', async () => {
     const org = await orgWithAdmin();
     const asked = `${ltiNrps.scope} https://purl.imsglobal.org/spec/lti-ags/scope/score`;
     const response = await registerFakeLtiTool(oauth.issuer, org, fakeLtiToolRegistration({ host: ltiToolHost, jwksUri, scope: asked }));
@@ -358,7 +358,7 @@ describe('LTI installation API access', async () => {
   });
 
   // Privacy: a row carries the personal fields the installation releases, and nothing else about the person.
-  it('answers rows without name, email or picture unless released, and only the name when the name is released', async () => {
+  it('returns rows without name, email or picture unless released, and only the name when the name is released', async () => {
     const org = await orgWithAdmin();
     const silent = await installLtiTool(org);
     const named = await installLtiTool(org, { approval: { releasedFields: ['name'], grantedScopes: ['member:read'] } });
@@ -545,7 +545,7 @@ describe('LTI installation API access', async () => {
   });
 
   describe("a channel's tabs of LTI tools", () => {
-    // Contract: a channel's Tabs card and the LTI tools card show the fields these lists answer.
+    // Contract: a channel's Tabs card and the LTI tools card show the fields these lists return.
     // A channel holds one tab of an LTI tool; a disabled one is placed nowhere and listed only where it has a tab.
     it('lists the LTI tabs of a channel and those of an LTI tool, and rejects a second tab and a disabled LTI tool', async () => {
       const org = await orgWithAdmin();
@@ -667,7 +667,7 @@ describe('LTI installation API access', async () => {
       expect((await readMembers(org, token)).response.status).toBe(200);
     });
 
-    // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there answer like a missing tab.
+    // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there get the response of a missing tab.
     it('deletes an LTI tool with its tabs, launches and tokens for an admin, and rejects anyone else', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);

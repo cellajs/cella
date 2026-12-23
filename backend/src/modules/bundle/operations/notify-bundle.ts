@@ -17,7 +17,7 @@ const rejected = (reason: 'signature' | 'token' | 'assembly') =>
   new AppError(401, 'unauthorized', 'warn', { entityType: 'bundle', meta: { reason } });
 
 /**
- * A deleted bundle or a volume settled before changes nothing and answers as done: Transloadit retries a rejection.
+ * A deleted bundle or a volume settled before changes nothing and responds as done: Transloadit retries a rejection.
  * @throws AppError 401 `unauthorized` for a signature, token or Assembly id that does not match, or a missing bundle.
  * @throws AppError 400 `invalid_request` for a `transloadit` field that is no Assembly status.
  */

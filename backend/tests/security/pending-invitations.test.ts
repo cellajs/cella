@@ -53,7 +53,7 @@ describe('Pending invitations list', async () => {
     });
 
   /** The response minus each outcome's address, which is the inviter's own input. */
-  const answer = (result: TestResult<{ outcomes: { email: string }[] }>) => {
+  const withoutAddresses = (result: TestResult<{ outcomes: { email: string }[] }>) => {
     const { outcomes, ...rest } = dataOf(result);
     return { ...rest, outcomes: outcomes.map(({ email: _, ...outcome }) => outcome) };
   };
@@ -120,7 +120,7 @@ describe('Pending invitations list', async () => {
     const toAccount = await invite([accountPrimary]);
     const toNewcomer = await invite(['pending-newcomer-2@security-test.com']);
     expect(toAccount.response.status).toBe(200);
-    expect(answer(toAccount)).toEqual(answer(toNewcomer));
+    expect(withoutAddresses(toAccount)).toEqual(withoutAddresses(toNewcomer));
   });
 
   it('must not tell an account from a new address via the invite check', async () => {
@@ -129,20 +129,20 @@ describe('Pending invitations list', async () => {
     const forAccountHeld = await check(['pending-account-checked@security-test.com']);
     const forNewcomer = await check(['pending-newcomer-checked@security-test.com']);
     expect(forAccountHeld.response.status).toBe(200);
-    expect(answer(forAccountHeld)).toEqual(answer(forNewcomer));
-    expect(answer(forAccountHeld)).toEqual(answer(forAccount));
+    expect(withoutAddresses(forAccountHeld)).toEqual(withoutAddresses(forNewcomer));
+    expect(withoutAddresses(forAccountHeld)).toEqual(withoutAddresses(forAccount));
   });
 
   it('must not link another address to a member via the inviteMembers response', async () => {
     // A second address the member proved: the inviter knows members only by their listed address.
     const memberAlternate = 'pending-member-alternate@security-test.com';
     await db.insert(emailsTable).values({ email: memberAlternate, userId: member.id, provenAt: mockPastIsoDate() });
-    expect(answer(await check([memberAlternate]))).toEqual(answer(await check(['pending-newcomer-4@security-test.com'])));
+    expect(withoutAddresses(await check([memberAlternate]))).toEqual(withoutAddresses(await check(['pending-newcomer-4@security-test.com'])));
 
     const toMemberAlternate = await invite([memberAlternate]);
     const toNewcomer = await invite(['pending-newcomer-3@security-test.com']);
     expect(toMemberAlternate.response.status).toBe(200);
-    expect(answer(toMemberAlternate)).toEqual(answer(toNewcomer));
+    expect(withoutAddresses(toMemberAlternate)).toEqual(withoutAddresses(toNewcomer));
 
     // A member named by their listed address is left out, which the members list shows anyway (positive control).
     const toMember = await invite([member.email]);

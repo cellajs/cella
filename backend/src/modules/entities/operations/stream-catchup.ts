@@ -11,7 +11,7 @@ import { accessFrom } from '#/permissions/access';
 import { laneStatus } from '#/permissions/lane-status';
 import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 
-/** Answers each declared lane from its organization's counter row; only an `ok` lane carries the frontier. */
+/** Returns each declared lane from its organization's counter row; only an `ok` lane carries the frontier. */
 export async function streamCatchupOp(ctx: UserContext, { lanes = [] }: z.infer<typeof streamCatchupBodySchema>): Promise<StreamCatchupResponse> {
   const access = accessFrom(ctx);
   // A tenant that rejects the session now gets no organization entry.

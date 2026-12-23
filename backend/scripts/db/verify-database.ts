@@ -138,7 +138,7 @@ async function loginFindings(db: DbOrTx, login: string, definers: readonly strin
     UNION ALL SELECT oid::regtype::text FROM pg_type WHERE typowner = ${login}::regrole AND typrelid = 0
     UNION ALL SELECT nspname::text FROM pg_namespace WHERE nspowner = ${login}::regrole`,
   );
-  // This session's temporary schema answers CREATE for any role with TEMP on the database.
+  // `has_schema_privilege` returns true for CREATE on this session's temporary schema for any role with TEMP on the database.
   const creatableSchemas = await namesOf(
     db,
     sql`SELECT nspname::text AS name FROM pg_namespace WHERE has_schema_privilege(${login}, oid, 'CREATE') AND oid <> pg_my_temp_schema()`,

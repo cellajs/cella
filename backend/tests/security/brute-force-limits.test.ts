@@ -75,7 +75,7 @@ describe('brute-force budgets', async () => {
     expect(blocked.response.status).toBe(429);
     // The sign-in page points at the links already sent by this type.
     expect(blocked.error?.type).toBe('magic_link_recently_sent');
-    // Each link goes out after its answer.
+    // Each link goes out after its response.
     await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(3));
 
     // Another address is unaffected (positive control).
@@ -90,7 +90,7 @@ describe('brute-force budgets', async () => {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await request(account);
-      // Each link goes out after its answer and deletes the address's previous link: the newest is the last emailed.
+      // Each link goes out after its response and deletes the address's previous link: the newest is the last emailed.
       await waitForEmail(() => expect(magicLinkEmailsTo(account)).toHaveLength(attempt + 1));
       await request(nobody);
     }
@@ -369,7 +369,7 @@ describe('brute-force budgets', async () => {
     expect(lockoutEmailsTo(user.email)).toHaveLength(1);
   });
 
-  it('answers a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
+  it('responds to a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
     const ip = randomIp();
     /** A token link opened with a guessed token: a failure the link's budget counts. */
     const open = async () => (await call(openLinkToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;

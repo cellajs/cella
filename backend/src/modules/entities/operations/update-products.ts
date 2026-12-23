@@ -107,18 +107,18 @@ export async function updateProductsOp<K extends ProductEntityType, I extends { 
   { entityType, items, writeRow }: UpdateProductsInput<K, I>,
 ): Promise<{ results: EntityModel<K>[]; rejectedIds: string[] }> {
   const ids = items.map(({ id }) => id);
-  const { answer, outcomes } = await tenantWrite(ctx, async (txCtx) => {
+  const { response, outcomes } = await tenantWrite(ctx, async (txCtx) => {
     const rows = await lockUpdatableRows(txCtx, entityType, ids);
     const outcomes = await writeEachRow(txCtx, items, rows, writeRow);
-    const answer = batchUpdateResponse(entityType, outcomes);
+    const response = batchUpdateResponse(entityType, outcomes);
     await dispatchUpdated(txCtx, entityType, outcomes);
-    return { answer, outcomes };
+    return { response, outcomes };
   });
 
   const writtenIds = outcomes.flatMap((outcome) => (outcome.outcome === 'written' ? [outcome.row.id] : []));
   if (writtenIds.length) log.info('Products updated', { entityType, ids: writtenIds });
 
-  return answer;
+  return response;
 }
 
 /** Product table columns required for server-driven updates. */

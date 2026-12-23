@@ -108,7 +108,7 @@ export const undocumentedErrorStatus = (operationId: string | undefined, status:
   if (!operationId || status >= 500 || type === 'write_conflict') return undefined;
   const documented = documentedErrorStatuses.get(operationId);
   if (!documented || documented.has(status)) return undefined;
-  return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that rejects with it declare it in errors.`;
+  return `${operationId} returned ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that rejects with it declare it in errors.`;
 };
 
 /** Per `operationId`, declared schemas for 2xx JSON responses. */
@@ -162,7 +162,7 @@ export const undeclaredResponseMembers = (operationId: string, status: number, b
   const schema = responseSchemas.get(operationId)?.get(status);
   const members = [...new Set(schema ? undeclaredMembers(schema, body, 'body') : [])];
   if (!members.length) return undefined;
-  return `${operationId} answered ${status} with ${members.slice(0, 5).join(', ')}, which its response schema does not declare: select the served columns (servedColumns, servedRow), or declare the field.`;
+  return `${operationId} returned ${status} with ${members.slice(0, 5).join(', ')}, which its response schema does not declare: select the served columns (servedColumns, servedRow), or declare the field.`;
 };
 
 interface SchemaNode {
@@ -205,7 +205,7 @@ export const validateOpenApiDocument = (doc: OpenApiDocument) => {
     const undeclared = undeclaredExampleFields(schema, schemas);
     if (undeclared.length) {
       throw new Error(
-        `Schema "${name}" has an example with ${undeclared.join(', ')}, which the schema does not declare. Keep the field off the answer and the mock, or declare it; a writer id is declared as a reference (auditShape), never as a raw id.`,
+        `Schema "${name}" has an example with ${undeclared.join(', ')}, which the schema does not declare. Keep the field off the response and the mock, or declare it; a writer id is declared as a reference (auditShape), never as a raw id.`,
       );
     }
 

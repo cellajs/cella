@@ -87,7 +87,7 @@
       {
         "key": "x-cache",
         "id": "xCache",
-        "description": "Answers the endpoint may give from memory, after its guards and ahead of its rate limiter",
+        "description": "Responses the endpoint may serve from memory, after its guards and ahead of its rate limiter",
         "required": false,
         "kind": "middleware",
         "values": {
@@ -106,7 +106,7 @@
         "values": {
           "appCountsAskLimiter": {
             "name": "Asks for app counts",
-            "description": "Asks for each IP address, whatever the answer.",
+            "description": "Asks for each IP address, whatever the response.",
             "policy": {
               "mode": "limit",
               "points": 30,
@@ -124,7 +124,7 @@
           },
           "bundleNotifyLimiter": {
             "name": "Export notifications",
-            "description": "Notifications for each IP address, whatever the answer.",
+            "description": "Notifications for each IP address, whatever the response.",
             "policy": {
               "mode": "limit",
               "points": 600,
@@ -160,7 +160,7 @@
           },
           "emailEnumLimiter": {
             "name": "Email lookups",
-            "description": "Lookups for each IP address. Every lookup counts, whatever the answer; past the budget, sign-in goes on without lookups.",
+            "description": "Lookups for each IP address. Every lookup counts, whatever the response; past the budget, sign-in goes on without lookups.",
             "policy": {
               "mode": "limit",
               "points": 30,
@@ -178,7 +178,7 @@
           },
           "ltiKeySetLimiter": {
             "name": "LTI key sets",
-            "description": "Key set reads for each IP address, answered or not.",
+            "description": "Key set reads for each IP address, whatever the response.",
             "policy": {
               "mode": "limit",
               "points": 600,
@@ -241,7 +241,7 @@
           },
           "oneClickUnsubscribeLimiter": {
             "name": "One-click unsubscribes",
-            "description": "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
+            "description": "Requests for each IP address, whatever the response: an email provider posts many recipients' unsubscribes from one address.",
             "policy": {
               "mode": "limit",
               "points": 1000,
@@ -295,7 +295,7 @@
           },
           "readLimiter": {
             "name": "Reads",
-            "description": "Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `\"read\"`.",
+            "description": "Reads for each user or service account, or for each IP address when not signed in. Each read responds with what is left, in `RateLimit` and `RateLimit-Policy` under `\"read\"`.",
             "policy": {
               "mode": "limit",
               "points": 1000,
@@ -5373,7 +5373,7 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.",
+            "description": "Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -5382,7 +5382,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -5487,7 +5487,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -6330,7 +6330,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -6474,7 +6474,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -6781,7 +6781,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -6921,7 +6921,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -11185,7 +11185,7 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.",
+            "description": "Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -11194,7 +11194,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -11296,7 +11296,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -11466,7 +11466,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -11549,7 +11549,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -18576,7 +18576,7 @@
           {
             "name": "If-None-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.",
+            "description": "Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -18585,7 +18585,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -18684,7 +18684,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -19069,7 +19069,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255
@@ -19127,7 +19127,7 @@
           {
             "name": "If-Match",
             "in": "header",
-            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.",
             "schema": {
               "type": "string",
               "maxLength": 255

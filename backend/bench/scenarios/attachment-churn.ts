@@ -7,7 +7,7 @@ import { churnBatch, churnBatchSize } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 import { benchOrgPath } from '../seeds/ids';
 
-/** What a create answers; a delete answers the same shape without rows. */
+/** What a create returns; a delete returns the same shape without rows. */
 type BatchResponse = z.output<typeof attachmentBatchResponseSchema>;
 
 export default defineScenario({

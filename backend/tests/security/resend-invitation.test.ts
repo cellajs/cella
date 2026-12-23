@@ -158,7 +158,7 @@ describe('Resend an invitation', async () => {
     expect((await resend({ tokenId: first.token.id })).response.status).toBe(204);
     expect(sentEmails()).toEqual([expect.objectContaining({ recipient: expect.objectContaining({ email: invitedEmail, lng: language }) })]);
 
-    // The address had its daily email and the tenant its one email: both resends answer like an unknown id.
+    // The address had its daily email and the tenant its one email: both resends get the response of an unknown id.
     const [fresh] = await invitationTokensOf(invitedEmail);
     expect((await resend({ tokenId: fresh.id })).response.status).toBe(204);
     expect((await resend({ tokenId: second.token.id })).response.status).toBe(204);
@@ -166,12 +166,12 @@ describe('Resend an invitation', async () => {
     expect(await invitationTokensOf('second-invitee@example.com')).toEqual([second.token]);
   });
 
-  it('must not leave an active link to an invitation answered while it is emailed again', async () => {
+  it('must not leave an active link to an invitation decided while it is emailed again', async () => {
     const organization = await createTestOrganization();
     const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole);
     const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
 
-    // `answer` deletes the row and holds its transaction open until the reminder waits on the row's lock.
+    // `decision` deletes the row and holds its transaction open until the reminder waits on the row's lock.
     let release = () => {};
     const released = new Promise<void>((resolve) => {
       release = resolve;
@@ -180,7 +180,7 @@ describe('Resend an invitation', async () => {
     const deleted = new Promise<void>((resolve) => {
       rowDeleted = resolve;
     });
-    const answer = db.transaction(async (tx) => {
+    const decision = db.transaction(async (tx) => {
       await tx.delete(invitationsTable).where(eq(invitationsTable.id, invitation.id));
       rowDeleted();
       await released;
@@ -188,11 +188,11 @@ describe('Resend an invitation', async () => {
     // A failed wait below must still release the lock, or the open transaction blocks every later file.
     onTestFinished(async () => {
       release();
-      await answer.catch(() => undefined);
+      await decision.catch(() => undefined);
     });
     await deleted;
 
-    // Inviting the address again still reads the row: `answer` has not committed its delete.
+    // Inviting the address again still reads the row: `decision` has not committed its delete.
     const reminder = call(inviteMembers, {
       path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
@@ -206,7 +206,7 @@ describe('Resend an invitation', async () => {
       expect(rows[0].waiting).toBe(1);
     });
     release();
-    await answer;
+    await decision;
 
     await expectRejection(await reminder, 409, 'write_conflict');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
@@ -225,7 +225,7 @@ describe('Resend an invitation', async () => {
     await expectRejection(invited, 400, 'form.invalid_type');
     await expectRejection(unknown, 400, 'form.invalid_type');
 
-    // An id that names no invitation also answers 204.
+    // An id that names no invitation also returns 204.
     const { response } = await resend({ tokenId: generateId() });
     expect(response.status).toBe(204);
 
@@ -282,7 +282,7 @@ describe('Resend a pending invitation from the pending list', async () => {
 
     const { response, error } = await call(resendInvitation, { path, headers });
 
-    // A declined invitation is no longer pending: the resend answers 404 like a missing invitation.
+    // A declined invitation is no longer pending: the resend returns 404 like a missing invitation.
     await expectRejection({ response, error }, 404, 'not_found');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toEqual([token]);

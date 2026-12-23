@@ -150,7 +150,7 @@ export async function fetchRange({ organizationId, productType, afterSeq, untilS
       return failedRange('unsupported');
     }
 
-    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} answered ${rows.length} entities`);
+    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} returned ${rows.length} entities`);
     return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);

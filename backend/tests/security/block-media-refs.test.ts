@@ -144,7 +144,7 @@ describe('Block media references', async () => {
     });
 
     // The walkers over a document recurse once per level: 400,000 levels exceed the stack.
-    it('must not answer a server error to a description nested past the depth cap', async () => {
+    it('must not return a server error for a description nested past the depth cap', async () => {
       const { error, response } = await putDescription(`${'['.repeat(400_000)}${']'.repeat(400_000)}`);
       await expectRejection({ response, error }, 400, 'nested_too_deep');
       expect(await storedDescription()).toBe(original);
@@ -206,7 +206,7 @@ describe('Block media references', async () => {
       });
 
       expect(result).toEqual({ sanitized: true });
-      // Rejected references are blanked in place, so the document keeps its shape; valid ones survive unchanged.
+      // The document keeps its shape: rejected references are blanked in place, valid ones survive unchanged.
       expect(urlsIn(await storedDescription())).toEqual([...rejected.map(() => ''), ...valid]);
       await resetDescription();
     });

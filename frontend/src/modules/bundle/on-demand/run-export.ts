@@ -136,7 +136,7 @@ async function handOver(
   } catch (error) {
     const rejection = serverRejectionOf(error);
     if (rejection) return { kind: 'rejected', rejection };
-    // The server may have stored the bundle before the answer was lost
+    // The server may have stored the bundle before the response was lost
     void discardBundle(context, bundleId).catch(() => undefined);
     throw error;
   }

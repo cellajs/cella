@@ -170,9 +170,9 @@ describe('step-up', async () => {
     const session = await insertStaleSession(user);
 
     // Ten at once: requests whose deletes all run before the others' inserts each try to store a code.
-    const answers = await Promise.all(Array.from({ length: 10 }, () => call(sendStepUpCode, { headers: session.headers })));
-    const sent = answers.filter(({ response }) => response.status === 204);
-    for (const rejected of answers.filter(({ response }) => response.status !== 204)) await expectRejection(rejected, 409, 'resource_already_exists');
+    const results = await Promise.all(Array.from({ length: 10 }, () => call(sendStepUpCode, { headers: session.headers })));
+    const sent = results.filter(({ response }) => response.status === 204);
+    for (const rejected of results.filter(({ response }) => response.status !== 204)) await expectRejection(rejected, 409, 'resource_already_exists');
 
     const codes = await db
       .select()

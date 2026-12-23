@@ -311,7 +311,7 @@ describe('magic-link sign-up', async () => {
     const emailed = emailsTo(email).length;
     const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
     expect(response.status).toBe(204);
-    // The link goes out after the answer.
+    // The link goes out after the response.
     await vi.waitFor(() => expect(emailsTo(email)).toHaveLength(emailed + 1));
     const { url, token: rawToken } = emailedLink('magicLinkUrl');
     expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/magic/${rawToken}`);

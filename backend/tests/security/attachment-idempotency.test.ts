@@ -129,7 +129,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect((await storedRow(ownersId))?.createdBy).toBe(owner.id);
   });
 
-  it("must not answer a replay on another tenant's path with the caller's rows from this one", async () => {
+  it("must not respond to a replay on another tenant's path with the caller's rows from this one", async () => {
     const mutationId = generateId();
     const hereId = generateId();
     expect((await create(owner, bodyFor(hereId, mutationId))).status).toBe(201);
@@ -140,7 +140,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect(await storedRow(hereId)).toMatchObject({ organizationId: organization.id });
   });
 
-  it("answers a replay of the caller's own create with its rows before the CDC worker saw them (positive control)", async () => {
+  it("responds to a replay of the caller's own create with its rows before the CDC worker saw them (positive control)", async () => {
     const id = generateId();
     const body = bodyFor(id, generateId());
     expect((await create(owner, body)).status).toBe(201);
@@ -162,15 +162,15 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect((await storedRow(second))?.createdBy).toBe(owner.id);
   });
 
-  it('answers two attempts of one create sent at the same time with its row', async () => {
+  it('responds to two attempts of one create sent at the same time with its row', async () => {
     const id = generateId();
     const body = bodyFor(id, generateId());
 
-    const answers = await Promise.all([create(owner, body), create(owner, body)]);
-    for (const { data } of answers) expect(data.map((row) => row.id)).toEqual([id]);
+    const results = await Promise.all([create(owner, body), create(owner, body)]);
+    for (const { data } of results) expect(data.map((row) => row.id)).toEqual([id]);
   });
 
-  it('answers a replay of an edited row with its current state', async () => {
+  it('responds to a replay of an edited row with its current state', async () => {
     const id = generateId();
     const body = bodyFor(id, generateId());
     expect((await create(owner, body)).status).toBe(201);
@@ -198,7 +198,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect((await storedRow(id))?.deletedAt).not.toBeNull();
   });
 
-  it('rejects a create past the tenant quota with 403 restrict_by_app, and still answers a replay of rows it wrote', async () => {
+  it('rejects a create past the tenant quota with 403 restrict_by_app, and still responds to a replay of rows it wrote', async () => {
     const body = bodyFor(generateId(), generateId());
     expect((await create(owner, body)).status).toBe(201);
     // The stored row counts though CDC (absent here) never counted it: 1 stored and 2 more exceed a quota of 2.
@@ -220,22 +220,22 @@ describe('Idempotent attachment creates and deletes', async () => {
     await limitAttachments(held + 1);
 
     // One member's ten creates race for the one free slot: each counts the rows the others committed.
-    const answers = await Promise.all(Array.from({ length: 10 }, () => create(owner, bodyFor(generateId(), generateId()))));
-    expect(answers.filter(({ status }) => status === 201)).toHaveLength(1);
-    for (const answer of answers.filter(({ status }) => status !== 201)) await expectRejection(answer, 403, 'restrict_by_app');
+    const results = await Promise.all(Array.from({ length: 10 }, () => create(owner, bodyFor(generateId(), generateId()))));
+    expect(results.filter(({ status }) => status === 201)).toHaveLength(1);
+    for (const result of results.filter(({ status }) => status !== 201)) await expectRejection(result, 403, 'restrict_by_app');
     expect(await existingAttachments()).toBe(held + 1);
   });
 
-  it('answers two attempts of one create at the last free slot with its row (positive control)', async () => {
+  it('responds to two attempts of one create at the last free slot with its row (positive control)', async () => {
     await limitAttachments((await existingAttachments()) + 1);
     const id = generateId();
     const body = bodyFor(id, generateId());
 
-    const answers = await Promise.all([create(owner, body), create(owner, body)]);
-    for (const { data } of answers) expect(data.map((row) => row.id)).toEqual([id]);
+    const results = await Promise.all([create(owner, body), create(owner, body)]);
+    for (const { data } of results) expect(data.map((row) => row.id)).toEqual([id]);
   });
 
-  it('answers a replay of a batch larger than the tenant quota with its rows', async () => {
+  it('responds to a replay of a batch larger than the tenant quota with its rows', async () => {
     const batch = [bodyFor(generateId(), generateId()), bodyFor(generateId(), generateId())];
     expect((await create(owner, batch)).status).toBe(201);
     await limitAttachments(1);
@@ -246,8 +246,8 @@ describe('Idempotent attachment creates and deletes', async () => {
     expect(data.map((row) => row.id).sort()).toEqual(batch.map((item) => item.id).sort());
   });
 
-  // A resent delete must not answer 403 for rows its first attempt deleted: the client would put them back.
-  it('answers a delete sent again as its first attempt, and counts a row an earlier delete removed as deleted', async () => {
+  // A resent delete must not return 403 for rows its first attempt deleted: the client would put them back.
+  it('responds to a delete sent again as to its first attempt, and counts a row an earlier delete removed as deleted', async () => {
     const [removedBefore, removedNow] = [generateId(), generateId()];
     for (const id of [removedBefore, removedNow]) expect((await create(owner, bodyFor(id, generateId()))).status).toBe(201);
     expect((await remove(owner, [removedBefore], generateId())).status).toBe(200);

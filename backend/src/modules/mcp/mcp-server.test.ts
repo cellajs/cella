@@ -42,17 +42,17 @@ describe('mcp-server', () => {
     ['2026-07-28', protocolVersions[0]],
     ['2099-01-01', protocolVersions[0]],
     [undefined, protocolVersions[0]],
-  ])('answers initialize asking for %s with %s', async (requested, answered) => {
+  ])('responds to initialize asking for %s with %s', async (requested, chosen) => {
     const res = await handle(null, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: requested } });
-    expect(res?.result).toMatchObject({ protocolVersion: answered });
+    expect(res?.result).toMatchObject({ protocolVersion: chosen });
   });
 
-  it('answers a request with a null id as invalid, never as a notification', async () => {
+  it('treats a request with a null id as invalid, never as a notification', async () => {
     const res = await handle(null, { jsonrpc: '2.0', id: null, method: 'tools/list' });
     expect(res).toEqual({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } });
   });
 
-  it('answers GET and DELETE with 405 and the method it allows, so a client opens no stream and ends no session', async () => {
+  it('responds to GET and DELETE with 405 and the method it allows, so a client opens no stream and ends no session', async () => {
     // An MCP client sends its token on both, and a DELETE carries no body.
     const headers = { Authorization: 'Bearer header.payload.signature' };
     for (const method of ['GET', 'DELETE']) {
@@ -79,7 +79,7 @@ describe('mcp-server', () => {
   });
 
   // A product in `switchedOffProductTypes` is out of reach for every token and system role.
-  it('serves no tool of a product that is switched off, and its routes answer 404 ahead of their guards', async () => {
+  it('serves no tool of a product that is switched off, and its routes return 404 ahead of their guards', async () => {
     const switchedOff = appConfig.switchedOffProductTypes;
     appConfig.switchedOffProductTypes = ['attachment'];
     try {
@@ -90,7 +90,7 @@ describe('mcp-server', () => {
       const call = await handle(null, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'listAttachments' } });
       expect(call?.error).toMatchObject({ code: -32602, message: 'Unknown tool: listAttachments' });
 
-      // Switched on, the same request without a session answers 401: a 404 shows no guard ran.
+      // Switched on, the same request without a session gets a 401: a 404 shows no guard ran.
       const response = await baseApp.request('/organizations/org-1/attachments');
       expect(response.status).toBe(404);
     } finally {
@@ -98,7 +98,7 @@ describe('mcp-server', () => {
     }
   });
 
-  it('answers ping with an empty result', async () => {
+  it('responds to ping with an empty result', async () => {
     const res = await handle(null, { jsonrpc: '2.0', id: 3, method: 'ping' });
     expect(res?.result).toEqual({});
   });
@@ -156,7 +156,7 @@ describe('mcp-server', () => {
     const call = (name: string, args = {}) =>
       handleMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, failingTools);
 
-    it('answers an argument the route rejects as a result the model can act on', async () => {
+    it('turns an argument the route rejects into a result the model can act on', async () => {
       const rejected = await call('numberedThingTool', { number: 'seven' });
       expect(rejected?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('number: ') }] });
       expect((await call('numberedThingTool', { number: '7' }))?.result).toMatchObject({ structuredContent: { number: 7 } });
@@ -168,7 +168,7 @@ describe('mcp-server', () => {
       expect(JSON.stringify(res)).not.toMatch(/select|mcp_missing_table|param-secret-value/i);
     });
 
-    it('answers a domain failure with its type and message (positive control)', async () => {
+    it('returns a domain failure with its type and message (positive control)', async () => {
       const { message } = new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
       expect(message).not.toBe('');
 

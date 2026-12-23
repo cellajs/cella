@@ -27,7 +27,7 @@ describe('mergeReturnedRow', () => {
     updatedAt: '2026-01-01',
     updatedBy: 'u1',
   };
-  const answered = {
+  const returned = {
     id: 'e1',
     entityType: task,
     name: 'Server name',
@@ -39,10 +39,10 @@ describe('mergeReturnedRow', () => {
     updatedAt: '2026-01-02',
     updatedBy: 'u2',
   };
-  const merge = (server = answered) =>
+  const merge = (server = returned) =>
     mergeReturnedRow({
       cached,
-      answered: server,
+      returned: server,
       mutatedKeys: ['description', 'labels'],
       derivedKeys: { name: ['slug'] },
       skipKeys: ['labels'],
@@ -52,10 +52,10 @@ describe('mergeReturnedRow', () => {
 
   it('takes every field of the stored row once no other edit of the row is queued, but the skipped keys and a description the server did not write', () => {
     // `labels` is skipped like the stubbed relations of a lite response.
-    expect(merge()).toEqual({ ...answered, labels: ['mine'] });
+    expect(merge()).toEqual({ ...returned, labels: ['mine'] });
 
     // A response that carries the cached copy's description HLC timestamp did not write it: a collaborative patch survives.
-    expect(merge({ ...answered, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
+    expect(merge({ ...returned, description: 'lagging', stx })).toMatchObject({ status: 'done elsewhere', description: 'old' });
   });
 
   it('takes from the response only what this mutation changed, the columns the server derived from it and the HLC timestamps while another edit of the row is queued, so its optimistic value survives', () => {

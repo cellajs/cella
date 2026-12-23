@@ -135,7 +135,7 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext): Pro
   // A row that is gone or denied renders nothing, like an invalid reference; a failed request stays an error.
   return getPresignedUrlBatched(media.id, variant, organizationId).catch(async (error) => {
     if (!(error instanceof PresignRejectedError)) throw error;
-    // Signed out, no row is readable: the read would answer 401.
+    // Signed out, no row is readable: the read would return 401.
     if (!userStore.getState().user) return '';
     // The permission-checked read tells a row not uploaded yet apart from a row gone or denied.
     const row = await fetchAttachment(organizationId, media.id);

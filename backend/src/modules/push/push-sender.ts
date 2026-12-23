@@ -105,7 +105,7 @@ const defaultDeps: PushSendDeps = {
 
 /**
  * Pushes one payload to every subscriber among `userIds` without an open stream; never throws: the inbox row is the durable copy.
- * A subscription answered 403 stays stored: a VAPID key deployed by mistake answers 403 for every subscription.
+ * A subscription rejected with 403 stays stored: a VAPID key deployed by mistake gets a 403 for every subscription.
  */
 export async function sendNotificationPush(userIds: string[], payload: NotificationPushPayload, deps: PushSendDeps = defaultDeps): Promise<void> {
   try {
@@ -125,7 +125,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     const topic = topicOf(payload.channelId);
     const gone: string[] = [];
     let rejected = 0;
-    // Services that answered 429 in this pass, and per service the pushes dropped, the rejected one included.
+    // Services that returned 429 in this pass, and per service the pushes dropped, the rejected one included.
     const throttled = new Set<string>();
     const dropped = new Map<string, number>();
     const drop = (service: string) => dropped.set(service, (dropped.get(service) ?? 0) + 1);

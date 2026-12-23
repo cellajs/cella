@@ -18,7 +18,7 @@ interface Case {
   name: string;
   url?: string;
   addresses?: ResolvedAddress[];
-  answer?: () => Response;
+  respond?: () => Response;
   mode?: ConfigMode;
   rejection: 'outbound_request_rejected' | 'outbound_request_failed';
 }
@@ -35,12 +35,12 @@ const cases: Case[] = [
   { name: 'a host with one public and one private address', addresses: [publicAddress, ipv4('10.0.0.5')], rejection: 'outbound_request_rejected' },
   {
     name: 'a redirect',
-    answer: () => new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }),
+    respond: () => new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }),
     rejection: 'outbound_request_rejected',
   },
   {
     name: 'an oversized body behind a small Content-Length',
-    answer: () => new Response('x'.repeat(300 * 1024), { headers: { 'Content-Length': '10' } }),
+    respond: () => new Response('x'.repeat(300 * 1024), { headers: { 'Content-Length': '10' } }),
     rejection: 'outbound_request_failed',
   },
   {
@@ -54,13 +54,13 @@ const cases: Case[] = [
 describe('guardedFetch', () => {
   it.each(cases)(
     'rejects $name',
-    async ({ url = 'https://platform.example.edu/configuration', addresses = [publicAddress], answer, mode, rejection }) => {
+    async ({ url = 'https://platform.example.edu/configuration', addresses = [publicAddress], respond, mode, rejection }) => {
       if (mode) Reflect.set(appConfig, 'mode', mode);
-      const transport = vi.fn<GuardedTransport>(async () => (answer ? answer() : new Response('{}')));
+      const transport = vi.fn<GuardedTransport>(async () => (respond ? respond() : new Response('{}')));
 
       await expect(guardedFetch(url, { resolve: async () => addresses, transport })).rejects.toMatchObject({ type: rejection });
       // A rejected address is never connected to.
-      if (!answer) expect(transport).not.toHaveBeenCalled();
+      if (!respond) expect(transport).not.toHaveBeenCalled();
     },
   );
 
@@ -132,7 +132,7 @@ describe('guardedFetch over sockets', () => {
     server.close();
   });
 
-  it('connects to the address it vetted when the host answers a private one next', async () => {
+  it('connects to the address it vetted when the host resolves to a private one next', async () => {
     const resolve = vi
       .fn<HostResolver>()
       .mockResolvedValueOnce([loopback])

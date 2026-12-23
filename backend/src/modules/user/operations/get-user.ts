@@ -17,7 +17,7 @@ export async function getUserOp(ctx: UserContext, identifier: string, opts: { by
 
   const targetUser = await findMemberUser(ctx, { identifier, bySlug, reader: peopleReaderOf(ctx) });
 
-  // One answer for a missing user and an unseen one: it never tells whether a user exists.
+  // One response for a missing user and an unseen one: it never tells whether a user exists.
   if (!targetUser) throw new AppError(403, 'forbidden', 'warn', { entityType: 'user' });
 
   if (!include?.includes('mfa')) return targetUser;

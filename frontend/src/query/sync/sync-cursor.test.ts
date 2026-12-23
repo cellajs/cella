@@ -28,14 +28,14 @@ const names = () =>
     .sort();
 const rangeTo = (untilSeq: number, afterSeq = 1) => rangeOf('org-1', 'attachment', { afterSeq, untilSeq });
 
-/** Reads the home list, which answers `answer` after `meanwhile` ran. */
-async function readDuring(meanwhile: () => void, answer = list(row('a', 'old', 1), row('b', 'b', 1))) {
+/** Reads the home list, which returns `page` after `meanwhile` ran. */
+async function readDuring(meanwhile: () => void, page = list(row('a', 'old', 1), row('b', 'b', 1))) {
   await queryClient.query({
     ...syncedListOptions({
       queryKey: homeKey,
       queryFn: async () => {
         meanwhile();
-        return answer;
+        return page;
       },
     }),
     staleTime: 0,
@@ -71,7 +71,7 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     expect(isInvalidated()).toBe(true);
   });
 
-  it('drops a range of the old books that answers after they were rebuilt', () => {
+  it('drops a range of the old sync counters that returns after they were rebuilt', () => {
     const range = rangeTo(24, 20);
     queryClient.setQueryData(homeKey, list(row('a', 'old', 1)));
     startOver(0);

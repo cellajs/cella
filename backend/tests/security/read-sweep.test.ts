@@ -76,7 +76,7 @@ interface Caller {
   unreadable: Target[];
 }
 
-/** Operations that may answer an id the caller cannot read, each with the reason it reads no row. */
+/** Operations that may return an id the caller cannot read, each with the reason it reads no row. */
 const routesWithForeignIds: Record<string, string> = {
   getApiProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
   getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
@@ -85,7 +85,7 @@ const routesWithForeignIds: Record<string, string> = {
 const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;
 const tableOf = new Map(Object.entries(entityTables));
 
-/** A row the caller may not read answers as missing on every route that names it, and appears in no response. */
+/** A row the caller may not read gets the response of a missing row on every route that names it, and appears in no response. */
 describe('Read sweep of every route that names a row', async () => {
   const { baseApp } = await import('#/routes');
   const maintenanceDb = getMaintenanceDb('test setup');
@@ -166,7 +166,7 @@ describe('Read sweep of every route that names a row', async () => {
       .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => queryUrlOf(operation, caller, target, id) })),
   ];
 
-  /** A channel update of no field answers the stored row: a read. A product update names one field. */
+  /** A channel update of no field returns the stored row: a read. A product update names one field. */
   const updateBody = ({ ops }: Operation) => {
     if (!ops) return {};
     const field = Object.keys(ops).find((name) => [ops[name]?.type].flat().includes('string'));
@@ -293,7 +293,7 @@ describe('Read sweep of every route that names a row', async () => {
     }
   });
 
-  it.each(callerKinds)('answers %s as if each row it may not read did not exist', async (kind) => {
+  it.each(callerKinds)('responds to %s as if each row it may not read did not exist', async (kind) => {
     const failures: string[] = [];
     for (const caller of callers.filter((caller) => caller.kind === kind)) {
       const reachable = swept.filter(({ isPublic }) => kind !== 'a visitor' || isPublic);
@@ -304,7 +304,7 @@ describe('Read sweep of every route that names a row', async () => {
       for (const target of caller.unreadable) {
         for (const { operation, urlFor } of probesOf(target, reachable)) {
           const label = `${caller.name}: ${operation.method.toUpperCase()} ${operation.operationId} on ${target.entityType}`;
-          const answer = async (id: string) => {
+          const resultFor = async (id: string) => {
             const url = urlFor(caller, id);
             const response = await request(caller, operation.method, url, operation.method === 'patch' ? updateBody(operation) : undefined);
             const text = await response.text();
@@ -318,9 +318,9 @@ describe('Read sweep of every route that names a row', async () => {
               leaked: leaks(text, url),
             };
           };
-          const [probe, missing] = [await answer(target.id), await answer(generateId())];
-          if (probe.status !== 404 && !probe.beforeAnyRow) failures.push(`${label} answers ${probe.status}`);
-          else if (probe.rejection !== missing.rejection) failures.push(`${label} answers otherwise than for a missing id`);
+          const [probe, missing] = [await resultFor(target.id), await resultFor(generateId())];
+          if (probe.status !== 404 && !probe.beforeAnyRow) failures.push(`${label} returns ${probe.status}`);
+          else if (probe.rejection !== missing.rejection) failures.push(`${label} responds otherwise than for a missing id`);
           if (probe.leaked.length) failures.push(`${label} names ${probe.leaked.join(', ')}`);
         }
       }
@@ -335,7 +335,7 @@ describe('Read sweep of every route that names a row', async () => {
         const url = ownUrlOf(operation, caller);
         const response = await request(caller, 'get', url);
         const leaked = leaks(await response.text(), url);
-        if (response.status >= 500) failures.push(`${caller.name}: GET ${operation.operationId} answers ${response.status}`);
+        if (response.status >= 500) failures.push(`${caller.name}: GET ${operation.operationId} returns ${response.status}`);
         if (leaked.length) failures.push(`${caller.name}: GET ${operation.operationId} names ${leaked.join(', ')}`);
       }
     }

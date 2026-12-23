@@ -230,18 +230,18 @@ const rejectionReasonOf = (named: string | undefined, { type, entityType, meta }
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // Redact secret path segments before logging or responding: Pino key redaction cannot inspect `path`.
   const safePath = redactUrl(clientPath(ctx.req.path));
-  const answered = toClientError(
+  const mapped = toClientError(
     err,
     { path: safePath, method: ctx.req.method, userId: ctx.get('user')?.id, organizationId: ctx.get('organization')?.id },
     { spanRecordsCrash: activeSpanIsSampled() },
   );
 
   // Undocumented error statuses fail in tests (500 with fix hint) and warn in development.
-  const undocumented = checksAuthoringRules ? undocumentedErrorStatus(ctx.var.operationId, answered.status, answered.type) : undefined;
+  const undocumented = checksAuthoringRules ? undocumentedErrorStatus(ctx.var.operationId, mapped.status, mapped.type) : undefined;
   const undocumentedInTest = undocumented && appConfig.mode === 'test';
   if (undocumentedInTest) console.error(undocumented);
   else if (undocumented) log.warn(undocumented);
-  const clientError = undocumentedInTest ? { ...answered, ...jsonClientError('server_error', 500, undocumented, 'error') } : answered;
+  const clientError = undocumentedInTest ? { ...mapped, ...jsonClientError('server_error', 500, undocumented, 'error') } : mapped;
 
   // Rate limiters read this status because redirects below return 302 for any error.
   ctx.set('errorStatus', clientError.status);

@@ -45,7 +45,7 @@ async function beforeAll(): Promise<void> {
   if (status === 200) return;
   throw new Error(
     [
-      `bench user 0 could not sign in: ${baseUrl}/me answered ${status ?? 'nothing'}`,
+      `bench user 0 could not sign in: ${baseUrl}/me returned ${status ?? 'no response'}`,
       `  The cookie is named ${authCookieName('session')}, after config mode "${appConfig.mode}" (APP_MODE or NODE_ENV): the stack must run in that mode.`,
       '  It is signed with COOKIE_SECRET from .env: the stack must use the same one.',
     ].join('\n'),

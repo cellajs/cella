@@ -99,7 +99,7 @@ export const soleTimeZone = (country: string, language: string) => {
   return zones.length === 1 ? zones[0].zone : undefined;
 };
 
-/** The device's zone as `countries.json` spells it: an older ICU answers Europe/Kiev for Europe/Kyiv. */
+/** The device's zone as `countries.json` spells it: an older ICU returns Europe/Kiev for Europe/Kyiv. */
 export const deviceTimeZone = () => {
   const device = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (device === 'UTC' || zoneCountries.has(device)) return device;

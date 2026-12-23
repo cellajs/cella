@@ -33,7 +33,7 @@ const flushedIdsMax = 10_000;
 const batchKey = (organizationId: string, productType: ProductEntityType) => `${organizationId}:${productType}`;
 
 const pending = new Map<string, SeenBatch>();
-/** Ids of a flush whose request has not answered: in neither `pending` nor `flushedIds`, yet seen on this client. */
+/** Ids of a flush whose request has no response yet: in neither `pending` nor `flushedIds`, yet seen on this client. */
 const inFlight = new Set<string>();
 let flushIntervalId: ReturnType<typeof setInterval> | null = null;
 

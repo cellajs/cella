@@ -63,7 +63,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
   const getInactiveRows = async (channelId: string) => await db.select().from(invitationsTable).where(eq(invitationsTable.channelId, channelId));
 
-  /** One link token while the invitation goes by link, none once an account answers it in-app. */
+  /** One link token while the invitation goes by link, none once an account decides on it in-app. */
   const linksOf = (invitationId: string) => db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitationId));
 
   it('defers member invites against a draft context (row created, no dispatch, no membership)', async () => {
@@ -98,7 +98,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(mailer.sendEmails).toHaveBeenCalledOnce();
   });
 
-  it('lists a prepare-role invitation to an account while the context is a draft, so the emailed invitee can answer it', async () => {
+  it('lists a prepare-role invitation to an account while the context is a draft, so the emailed invitee can decide on it', async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     const coAdmin = await createTestUser('co-admin@example.com');
 
@@ -277,12 +277,12 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(links).toHaveLength(1);
     expect(links[0].id).not.toBe(dispatchedLink.id);
 
-    const answer = await call(listInvitations, {
+    const result = await call(listInvitations, {
       path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
-    const listed = dataOf(answer).results;
+    const listed = dataOf(result).results;
     expect(listed.filter((item) => item.id === draftRow.id)).toEqual([expect.objectContaining({ email: 'deferred@example.com' })]);
   });
 
@@ -341,7 +341,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const dispatched = await emailDrafts(organization);
     expect(dispatched).toBe(1);
 
-    // An account answers in-app: the email links the channel's page.
+    // An account decides in-app: the email links the channel's page.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.email, newcomer))).toHaveLength(0);
     const [email] = emailsTo(newcomer);
     expect(email.recipient).toHaveProperty('memberInviteLink');

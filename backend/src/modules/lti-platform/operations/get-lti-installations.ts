@@ -10,7 +10,7 @@ import { findLtiInstallations, type LtiInstallationRecord } from '#/modules/lti-
 import type { listLtiInstallationsQuerySchema } from '#/modules/lti-platform/lti-platform-schema';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
-/** An installation as the routes answer it, with its writers still ids. */
+/** An installation as the routes return it, with its writers still ids. */
 export const toLtiInstallation = ({ account, installation, client }: LtiInstallationRecord) => ({
   id: account.id,
   clientId: client.id,

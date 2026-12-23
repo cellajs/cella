@@ -149,7 +149,7 @@ describe('connections, managed per tenant by system admins', async () => {
     await expectRejection(await call(deleteConnection, { path, headers }), 404, 'not_found');
   });
 
-  it('answers 404 for a tenant that does not exist', async () => {
+  it('returns 404 for a tenant that does not exist', async () => {
     const headers = await adminHeaders();
     const path = { tenantId: generateId() };
 

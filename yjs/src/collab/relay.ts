@@ -344,7 +344,7 @@ async function respondToStep1(ctx: SocketContext, collab: CollabSession, ws: Col
         send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
         send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
       } catch (err) {
-        log.error(`The stored state of ${docKey(collab.doc)} does not encode: answering with all of it`, { err });
+        log.error(`The stored state of ${docKey(collab.doc)} does not encode: responding with all of it`, { err });
         send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
         ctx.awaitingReply = false;
       }

@@ -72,8 +72,8 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
     meta: { suppressGlobalErrorToast: true },
     onMutate: ({ organizationId, rows }) => removeDeletedRows(entityType, organizationId, rows),
     onError: (error) => handleError('delete', error),
-    onSuccess: (answer, { organizationId, rows }) => {
-      const rejected = new Set(answer.rejectedIds);
+    onSuccess: (result, { organizationId, rows }) => {
+      const rejected = new Set(result.rejectedIds);
       // A replayed create or a list fetch may put a row back while the delete waits; the delete's echo fetches nothing.
       removeDeletedRows(
         entityType,
@@ -83,17 +83,17 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
       if (!rejected.size) return;
       // Show specific toast messages for known rejection reasons, then summarize remaining rejected rows.
       const told = new Set<string>();
-      for (const [reason, ids] of Object.entries(answer.rejectionReasons)) {
+      for (const [reason, ids] of Object.entries(result.rejectionReasons)) {
         const key = `error:${reason}.text`;
         if (!isTKey(key)) continue;
         toaster.info(i18n.t(key, { resource: i18n.t(`c:${entityType}`) }));
         for (const id of ids) told.add(id);
       }
-      const untold = answer.rejectedIds.filter((id) => !told.has(id)).length;
+      const untold = result.rejectedIds.filter((id) => !told.has(id)).length;
       if (untold) toaster.info(i18n.t('c:resources_delete_denied', { count: untold, total: rows.length }));
     },
-    onSettled: (answer, error, { organizationId }) => {
-      if (!error && !answer?.rejectedIds.length) return;
+    onSettled: (result, error, { organizationId }) => {
+      if (!error && !result?.rejectedIds.length) return;
       // Refetch to restore any rejected rows from the server.
       invalidateEmbeddingHosts(entityType, organizationId);
       invalidateIfLastMutation(keys.all, keys.list.org(organizationId));

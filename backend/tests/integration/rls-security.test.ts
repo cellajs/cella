@@ -984,7 +984,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A short link names no tenant: `find_shared_row` is the one read of shared rows across tenants, and it answers an exact code only.
+  // A short link holds no tenant: `find_shared_row` is the one read of shared rows across tenants, and it returns rows for an exact code only.
   describe('Share lookup', () => {
     let code: string;
     const setShared = (shared: boolean) => maintenanceDb.execute(sql`UPDATE attachments SET shared = ${shared} WHERE id = ${attachmentAId}`);
@@ -1000,7 +1000,7 @@ const rlsSuiteReady = await (async () => {
       await setShared(false);
     });
 
-    it('answers organization, type and id alone for the exact code of a shared row, outside any tenant', async () => {
+    it('returns organization, type and id alone for the exact code of a shared row, outside any tenant', async () => {
       expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE link_code = ${code}`))).toEqual([]);
       expect(await found(code)).toEqual([{ organization_id: organizationAId, entity_type: 'attachment', id: attachmentAId }]);
     });
@@ -1011,11 +1011,11 @@ const rlsSuiteReady = await (async () => {
       ['a pattern of its length', () => `${code.slice(0, -1)}_`],
       ['another case', () => code.toUpperCase()],
       ['no code', () => ''],
-    ])('must not answer %s', async (_case, presented) => {
+    ])('must not return a row for %s', async (_case, presented) => {
       expect(await found(presented())).toEqual([]);
     });
 
-    it('must not answer the code of a row that is not shared', async () => {
+    it('must not return a row for the code of a row that is not shared', async () => {
       await setShared(false);
       expect(await found(code)).toEqual([]);
     });

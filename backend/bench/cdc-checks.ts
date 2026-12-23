@@ -99,8 +99,8 @@ export const costPerRow = (before: PipelineSnapshot, after: PipelineSnapshot, wr
 });
 
 /**
- * Asks CDC to verify its books against the tables, like `pnpm sync verify` does, and waits for the answer.
- * @returns Findings for the run, empty when the books were right; a missing answer is a finding too.
+ * Asks CDC to verify its sync counters against the tables, like `pnpm sync verify` does, and waits for its response.
+ * @returns Findings for the run, empty when the sync counters were right; no response is a finding too.
  */
 export async function booksFindings(waitSeconds = 60): Promise<string[]> {
   if (!cdcEnabled) return [];
@@ -108,8 +108,8 @@ export async function booksFindings(waitSeconds = 60): Promise<string[]> {
   const db = createPgConnection(dbUrl, { max: 1 });
   try {
     const since = await requestSyncCounters(db, 'verify');
-    const { answered, differences } = await awaitSyncCounterResult(db, 'verify', since, waitSeconds);
-    if (!answered) return [`CDC did not verify its books within ${waitSeconds} s`];
+    const { responded, differences } = await awaitSyncCounterResult(db, 'verify', since, waitSeconds);
+    if (!responded) return [`CDC did not verify its books within ${waitSeconds} s`];
     if (differences.length === 0) return [];
     return [
       `${differences.length} counter(s) differed from the tables, and CDC rebuilt its books`,

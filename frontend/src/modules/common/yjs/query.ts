@@ -45,8 +45,8 @@ export const yjsTokenQueryOptions = ({ entityType, entityId, organizationId }: Y
 /** Pulls server updates newer than `stateVector`. */
 export const pullYjsDiff = async ({ entityType, entityId, organizationId }: YjsDocKey, stateVector: Uint8Array) => {
   const body = { entityType, entityId, stateVector: toBase64UrlEncoded(stateVector) };
-  const answer = await pullYjsDocument({ path: { organizationId }, body });
-  return { seedId: answer.seedId, update: fromBase64UrlEncoded(answer.update), stateVector: fromBase64UrlEncoded(answer.stateVector) };
+  const response = await pullYjsDocument({ path: { organizationId }, body });
+  return { seedId: response.seedId, update: fromBase64UrlEncoded(response.update), stateVector: fromBase64UrlEncoded(response.stateVector) };
 };
 
 /** Pushes a single update (max 512 KB) for `seedId`. */

@@ -10,19 +10,19 @@ const seedDb = getSeedDb();
 // A stand-in for the guards' context: a user in no organization, on the API's connection.
 const ctx = { var: { db: baseDb, memberships: [], actor: { kind: 'user', bindings: [] } } } as unknown as UserContext;
 
-/** Every catchup answer carries the generation of the sync books: a client that holds another generation refetches. */
-describe('catchup: the generation of the sync books', () => {
+/** Every catchup response carries the generation of the sync counters: a client that holds another generation refetches. */
+describe('catchup: the generation of the sync counters', () => {
   afterAll(async () => {
     await seedDb.execute(sql`DELETE FROM sync_state`);
   });
 
-  it('answers 1 on a database whose books CDC never had to rebuild', async () => {
+  it('returns 1 on a database whose sync counters CDC never had to rebuild', async () => {
     await seedDb.execute(sql`DELETE FROM sync_state`);
 
     expect(await streamCatchupOp(ctx, {})).toMatchObject({ organizations: {}, generation: 1 });
   });
 
-  it('answers the generation CDC wrote, read with the API role', async () => {
+  it('returns the generation CDC wrote, read with the API role', async () => {
     // CDC writes the row; the API role only reads it.
     await seedDb.execute(sql`INSERT INTO sync_state (id, generation) VALUES ('sync', 7) ON CONFLICT (id) DO UPDATE SET generation = 7`);
 

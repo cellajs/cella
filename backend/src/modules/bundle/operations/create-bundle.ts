@@ -71,7 +71,7 @@ export async function createBundleOp(
   });
 
   if (!inserted) {
-    // A concurrent attempt committed it first, or the id names a row that is not the caller's to answer with.
+    // A concurrent attempt committed it first, or the id identifies a row that is not the caller's to return.
     const [committed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
     if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });

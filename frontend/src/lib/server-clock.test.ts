@@ -10,11 +10,11 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** The error of `serverNow()` after a minute of answers, on a device whose clock is `offMs` off the server's. */
-async function errorAfterResponses(offMs: number, answers = 60) {
+/** The error of `serverNow()` after a minute of responses, on a device whose clock is `offMs` off the server's. */
+async function errorAfterResponses(offMs: number, responses = 60) {
   const { noteServerDate, serverNow } = await import('~/lib/server-clock');
   vi.setSystemTime(trueTime + offMs);
-  for (let sent = 0; sent < answers; sent++) {
+  for (let sent = 0; sent < responses; sent++) {
     const sentAt = Date.now();
     vi.advanceTimersByTime(40);
     // Whole seconds, as the header is written.
@@ -36,7 +36,7 @@ describe('serverNow', () => {
     expect(await errorAfterResponses(0)).toBe(0);
   });
 
-  it.each([5 * 60_000, -5 * 60_000, 86_400_000])('corrects a clock %i ms off to within the time an answer takes', async (offMs) => {
+  it.each([5 * 60_000, -5 * 60_000, 86_400_000])('corrects a clock %i ms off to within the time a response takes', async (offMs) => {
     expect(Math.abs(await errorAfterResponses(offMs))).toBeLessThanOrEqual(100);
   });
 

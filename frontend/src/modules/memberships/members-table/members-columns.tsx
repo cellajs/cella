@@ -59,7 +59,7 @@ export const useColumns = ({ canUpdate, canRemove, ownsPage, entityType }: Membe
         ),
       }),
     },
-    // The API answers `include=mfa` only for the organization's admins; the column stays empty for anyone else
+    // The API returns `include=mfa` only for the organization's admins; the column stays empty for anyone else
     ...(canUpdate
       ? [
           {

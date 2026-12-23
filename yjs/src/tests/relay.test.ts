@@ -92,7 +92,7 @@ describe('applyFrame: gating and validation', () => {
 });
 
 describe('applyFrame: sync step 1', () => {
-  it('first connection without entity content: seeds one empty paragraph and answers with it plus a Step1', async () => {
+  it('first connection without entity content: seeds one empty paragraph and responds with it plus a Step1', async () => {
     const { ctx: c, doc, ws } = session();
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
@@ -129,13 +129,13 @@ describe('applyFrame: sync step 1', () => {
   it('must not load and send the document again via a second Step1 on one socket: it closes with 4400 and gets nothing', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
-    const answered = ws.sent.length;
+    const sentCount = ws.sent.length;
     storage.findDocument.mockClear();
 
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
 
     expect(storage.findDocument).not.toHaveBeenCalled();
-    expect(ws.sent).toHaveLength(answered);
+    expect(ws.sent).toHaveLength(sentCount);
     expect(ws.closed).toEqual({ code: 4400, reason: 'Second handshake' });
   });
 
@@ -226,7 +226,7 @@ describe('applyFrame: sync step 1', () => {
     leaveCollab(collab.doc, ws2);
   });
 
-  it("must not lose a peer's update committed after a joining socket's read: it follows the handshake answer", async () => {
+  it("must not lose a peer's update committed after a joining socket's read: it follows the handshake response", async () => {
     const { ctx: typist, doc, ws: typistWs } = seededSession();
     await applyFrame(typist, typistWs, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     await applyFrame(typist, typistWs, buildSyncStep2());
@@ -247,7 +247,7 @@ describe('applyFrame: sync step 1', () => {
     committing.release();
     await handshake;
 
-    // A client drops every sync frame before the `SeedId`: the update follows the answer, which lacks the update.
+    // A client drops every sync frame before the `SeedId`: the update follows the response, which lacks the update.
     expect(joiner.sent.map(peekMessageType)).toEqual([4, 6, 0, 0, 0]);
     expect(joiner.sent.slice(2).map((frame) => frame[1])).toEqual([1, 0, 2]);
     expect(readMap(decodeSyncStep2(joiner.sent[2]))).toEqual({});
@@ -255,7 +255,7 @@ describe('applyFrame: sync step 1', () => {
     leaveCollab(doc, joiner);
   });
 
-  it('existing base plus log: answers with the diff of the merged document and asks for the rest', async () => {
+  it('existing base plus log: responds with the diff of the merged document and asks for the rest', async () => {
     const { ctx: c, doc, key, ws } = session();
     storage.bases.set(key, mapUpdate('base', true));
     await storage.appendUpdate(doc, 'user-1', mapUpdate('logged', 1));
@@ -365,7 +365,7 @@ describe('applyFrame: sync update', () => {
     const { ctx: c, doc, ws, collab } = session();
     const peer = mockWebSocket();
     joinCollab(doc, peer);
-    // The fake log keeps no byte count: the mocked append answers like the real append at the cap.
+    // The fake log keeps no byte count: the mocked append returns what the real append returns at the cap.
     storage.appendUpdate.mockResolvedValueOnce({ status: 'too-large' });
 
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('k', 1)));
@@ -401,7 +401,7 @@ describe('applyFrame: sync update', () => {
     await applyFrame(c, ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
     expect(c.awaitingReply).toBe(true);
 
-    // Typed before the client read the relay's answer, which may tell it to drop its document.
+    // Typed before the client read the relay's response, which may tell it to drop its document.
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('early', 1)));
     expect(storage.appendUpdate).not.toHaveBeenCalled();
 
@@ -474,14 +474,14 @@ describe('applyFrame: Saved', () => {
     leaveCollab(collab.doc, peer);
   });
 
-  it('answers a Step2 that carries nothing, which logs nothing', async () => {
+  it('responds to a Step2 that carries nothing, which logs nothing', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, buildSyncStep2());
     expect(storage.appendUpdate).not.toHaveBeenCalled();
     expect(ws.sent).toEqual([savedFrame]);
   });
 
-  it('answers an update dropped while the reply that carries it is pending, and the reply after it', async () => {
+  it('responds to an update dropped while the reply that carries it is pending, and the reply after it', async () => {
     const { ctx: c, key, ws } = session();
     await applyFrame(c, ws, step1());
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('early', 1)));
@@ -493,13 +493,13 @@ describe('applyFrame: Saved', () => {
     expect(ws.sent.slice(4)).toEqual([savedFrame, savedFrame]);
   });
 
-  it('must not answer a Step1: the handshake answer is the seed id, the rejection, a Step2 and a Step1', async () => {
+  it('must not respond to a Step1: the handshake response is the seed id, the rejection, a Step2 and a Step1', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, step1());
     expect(ws.sent.map(peekMessageType)).toEqual([4, 6, 0, 0]);
   });
 
-  it('must not answer a frame it rejects: the socket closes with 4400 and is told nothing', async () => {
+  it('must not respond to a frame it rejects: the socket closes with 4400 and is told nothing', async () => {
     // An update and a reply Yjs cannot decode, a sync payload cut short, a state vector cut short.
     const rejected = [
       buildSyncUpdate(undecodableUpdate),
@@ -515,7 +515,7 @@ describe('applyFrame: Saved', () => {
     }
   });
 
-  it('must not answer an update a retired document took no part of: the session ends with 1013 and its socket is told nothing', async () => {
+  it('must not respond to an update a retired document took no part of: the session ends with 1013 and its socket is told nothing', async () => {
     const { ctx: c, doc, key, ws, collab } = session();
     const peer = mockWebSocket();
     joinCollab(doc, peer);
@@ -535,7 +535,7 @@ describe('applyFrame: Saved', () => {
     expect(getCollab(collab.doc)).toBeUndefined();
   });
 
-  it('must not answer an update logged while its session ended: that seed id is void', async () => {
+  it('must not respond to an update logged while its session ended: that seed id is void', async () => {
     const { ctx: c, key, ws, collab } = session();
     await applyFrame(c, ws, step1());
     await applyFrame(c, ws, buildSyncStep2());
@@ -553,7 +553,7 @@ describe('applyFrame: Saved', () => {
     expect(ws.sent).toEqual([]);
   });
 
-  it('must not answer an update whose append failed', async () => {
+  it('must not respond to an update whose append failed', async () => {
     const { ctx: c, ws } = session();
     storage.appendUpdate.mockRejectedValueOnce(new Error('db down'));
     await expect(applyFrame(c, ws, buildSyncUpdate(mapUpdate('k', 1)))).rejects.toThrow('db down');
@@ -1241,7 +1241,7 @@ describe('catch-up: log rows the session has not relayed', () => {
 
     expect(storage.findLog).not.toHaveBeenCalled();
     expect(ws.sent).toEqual([]);
-    // Positive control: the handshake answers with the row.
+    // Positive control: the handshake responds with the row.
     await applyFrame(mockSocketContext({ doc }), ws, step1());
     expect(readMap(decodeSyncStep2(ws.sent[2]))).toEqual({ outside: 1 });
   });
@@ -1338,7 +1338,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     expect(storage.logs.get(key)).toHaveLength(1);
   });
 
-  it('catches up a missed notice at the next handshake: the other sockets get the row, the handshaking one its answer', async () => {
+  it('catches up a missed notice at the next handshake: the other sockets get the row, the handshaking one its response', async () => {
     const { doc, key, ws, peer } = await openSession();
     await outsideWrite(doc, key, 2);
 

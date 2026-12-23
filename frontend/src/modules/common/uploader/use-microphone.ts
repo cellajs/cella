@@ -27,7 +27,7 @@ const release = (stream: MediaStream) => {
   for (const track of stream.getTracks()) track.stop();
 };
 
-// Chrome answers an `ideal` input with the default one. A picked input that is gone or will not open gives way to the default
+// Chrome returns the default input for an `ideal` one. A picked input that is gone or will not open gives way to the default
 const openInput = (microphoneId: string | null) => {
   const openDefault = () => navigator.mediaDevices.getUserMedia({ audio: true });
   if (!microphoneId) return openDefault();

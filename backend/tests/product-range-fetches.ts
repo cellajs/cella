@@ -15,7 +15,7 @@ export interface ProductRangeFetch {
   operationId: string;
   entityType: ProductEntityType;
   path: string;
-  /** The product answers one row at `<path>/{<entity>Id}`. */
+  /** The product serves one row at `<path>/{<entity>Id}`. */
   hasDetail: boolean;
   /** The keys the spec declares on a tombstone item. */
   declaredKeys: string[];

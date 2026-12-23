@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const memberRole = hierarchy.getLeastPrivilegedRole('organization');
 
-// The list endpoints answer an empty page; each case reads the request the fetcher sent.
+// The list endpoints return an empty page; each case reads the request the fetcher sent.
 vi.mock('sdk', async (importOriginal) => {
   const page = () => vi.fn(async () => ({ results: [], totalSize: 0 }));
   return { ...(await importOriginal<typeof import('sdk')>()), listMembers: page() };

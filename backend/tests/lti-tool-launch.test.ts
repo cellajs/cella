@@ -65,7 +65,7 @@ import { expectClosedWith, expectStillOpen, readStream } from './security/sessio
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// The context mapping answers as the template's until a test gives contexts a channel below the organization.
+// The context mapping behaves as the template's until a test gives contexts a channel below the organization.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
   const template = (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal());
   return {
@@ -74,7 +74,7 @@ vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOrigina
     createLtiContextChannel: vi.fn(template.createLtiContextChannel),
   };
 });
-// `ltiContextTypes` answers as the template's until a test makes the organization no context.
+// `ltiContextTypes` behaves as the template's until a test makes the organization no context.
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
   const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
@@ -527,7 +527,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await recheckStreamSessions();
     expectStillOpen(userId, stream);
 
-    // Attack: an open stream of a disabled connection's session would keep delivering while requests answer 401.
+    // Attack: an open stream of a disabled connection's session would keep delivering while requests are rejected with 401.
     await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
     await recheckStreamSessions();
     await expectClosedWith(stream, 'access_changed');
@@ -1086,7 +1086,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
     await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['member:read'] });
     const resourceLinkId = await placeLtiTool(platformSide, installationId);
-    const { initiation, loginPage, put, answer, get, idToken, finished } = await launchLtiTab(
+    const { initiation, loginPage, put, authResponse, get, idToken, finished } = await launchLtiTab(
       oauth.issuer,
       { platformSide, resourceLinkId },
       platformSide.admin.sessionCookie,
@@ -1095,7 +1095,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(initiation.action).toBe(`${appConfig.apiAuthUrl}/lti/login?lti_storage_target=_parent`);
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
-    expect(answer.action).toBe(ltiLaunchUrl());
+    expect(authResponse.action).toBe(ltiLaunchUrl());
     expect(get).toMatchObject({ subject: 'lti.get_data', key: put.key });
     return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished };
   }

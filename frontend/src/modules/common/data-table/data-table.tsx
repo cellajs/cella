@@ -124,7 +124,7 @@ export function DataTable<TData>({
   const [loadedRows, setLoadedRows] = useState(rows);
   if (rows && !isLoading && loadedRows !== rows) setLoadedRows(rows);
 
-  // A new search, filter or sort keeps the last rows until its answer: pending rows would drop the current cell and keyboard focus.
+  // A new search, filter or sort keeps the last rows until its response: pending rows would drop the current cell and keyboard focus.
   const isLoadingRows = isLoading || !rows;
   const keepsRows = isLoadingRows && !error && !!loadedRows?.length;
   const shownRows = keepsRows ? loadedRows : rows;

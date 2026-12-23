@@ -5,7 +5,7 @@ import { isLisContextRole, isLisContextType, lisContextRoles, lisContextTypes, l
 import type * as LtiContextChannel from '#/modules/auth/flows/lti/lti-context-channel.app';
 import type * as LaunchContext from '#/modules/lti-platform/launch-context.app';
 
-/** The template's answers in `lti-context-channel.app.ts`, mocked in LTI tests: an app's own answers break no test. */
+/** The template's version of `lti-context-channel.app.ts`, mocked in LTI tests: an app's own version breaks no test. */
 export const templateLtiContextChannel = (actual: typeof LtiContextChannel): typeof LtiContextChannel => ({
   ...actual,
   ltiContextChannelType: ({ types }) => (!types.length || types.some(isLisContextType) ? 'organization' : null),
@@ -20,7 +20,7 @@ export const templateLtiContextChannel = (actual: typeof LtiContextChannel): typ
         : null,
 });
 
-/** The template's answers in `launch-context.app.ts`. */
+/** The template's version of `launch-context.app.ts`. */
 export const templateLaunchContext = (actual: typeof LaunchContext): typeof LaunchContext => ({
   ...actual,
   ltiContextTypes: () => [lisContextTypes.group],

@@ -81,8 +81,8 @@ const channelStatics = ({ sender, channel, organization }: ChannelEmailOpts) => 
 });
 
 /**
- * Emails each address its invitation to a channel; answers whether every email went out.
- * An address without an account gets a link, an account's email links home, where the account answers its invitation.
+ * Emails each address its invitation to a channel; returns whether every email went out.
+ * An address without an account gets a link, an account's email links home, where the account decides its invitation.
  */
 export async function sendChannelInviteEmails(ctx: DbContext, opts: ChannelEmailOpts & { invited: InvitedAddress[] }) {
   const { sender, organization, invited } = opts;
@@ -95,7 +95,7 @@ export async function sendChannelInviteEmails(ctx: DbContext, opts: ChannelEmail
   return linksSent && homesSent;
 }
 
-/** Emails each account it was made a member of a channel, with a link to the channel's page; answers whether every email went out. */
+/** Emails each account it was made a member of a channel, with a link to the channel's page; returns whether every email went out. */
 export async function sendMemberAddedEmails(ctx: DbContext, opts: ChannelEmailOpts & { added: InvitedAddress[] }) {
   const { sender, channel, organization, added } = opts;
   const { accountHolder } = await readRecipients(ctx, added, organization.defaultLanguageCode);

@@ -63,7 +63,7 @@ interface Row {
 
 /**
  * An actor assigns no role above their own. The suite gives `memberRole` `update` and `delete` on the
- * organization: the role rank, not the action check before it, then answers each attempt.
+ * organization: the role rank, not the action check before it, then decides each attempt.
  */
 describe('Role grants above the actor', async () => {
   const call = await createAppClient();
@@ -273,7 +273,7 @@ describe('Role grants above the actor', async () => {
     it('must not demote a holder of the top role who demotes them at the same moment', async () => {
       const shared = await fixture('mutual');
       const { org, admin, otherAdmin } = shared;
-      // A third admin keeps the rule that protects the organization's last admin from answering first.
+      // A third admin keeps the rule that protects the organization's last admin from deciding first.
       await createFactorOrgUser(org.id, `mutual-third-${nanoid(6)}`, adminRole);
       const commit = await inFlight(await demotion(otherAdmin, org));
 

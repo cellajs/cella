@@ -161,7 +161,7 @@ export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
-  // The function answers organization, type and id for an exact code; the read under that tenant decides.
+  // The function returns organization, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
   // The same for a link code, which names a row of any product type and opens none.
   { name: 'find_linked_row', definer: true },

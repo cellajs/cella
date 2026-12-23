@@ -82,7 +82,7 @@ describe('session model', async () => {
     expect(response.status).toBe(503);
     expect(cookieChange(response, 'session')).toBeUndefined();
 
-    // Once the database answers again, the same cookie signs in (positive control).
+    // Once the database responds again, the same cookie signs in (positive control).
     expect((await me(session.cookie)).response.status).toBe(200);
   });
 });

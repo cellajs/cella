@@ -99,9 +99,9 @@ describe('readWholeList', () => {
       let mostInFlight = 0;
       const fetchPage = async (page: PageRequest) => {
         mostInFlight = Math.max(mostInFlight, ++inFlight);
-        const answer = await endpoint(page);
+        const response = await endpoint(page);
         inFlight--;
-        return answer;
+        return response;
       };
       expect(await read(fetchPage)).toEqual(all);
       expect(endpoint.mock.calls.every(([{ maxPageSize, skip }]) => maxPageSize <= 1000 && !skip)).toBe(true);
@@ -348,7 +348,7 @@ async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, 
     }
   };
   let served = 0;
-  // A plain counter: a spy keeps every answer, which a few hundred reads make heavy
+  // A plain counter: a spy keeps every result, which a few hundred reads make heavy
   const fetchPage = async (request: PageRequest) => {
     if (served++ > 0) for (let budget = rate; budget > 0; budget--) if (random() < budget) write();
     return servePage(list, request, 50);

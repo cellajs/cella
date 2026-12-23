@@ -124,7 +124,7 @@ describe('catchup processor (lane-driven)', () => {
     vi.clearAllMocks();
   });
 
-  it('fetches the gap of the tab that processes the answer: a follower behind the leader reads from its own cursor', async () => {
+  it('fetches the gap of the tab that processes the response: a follower behind the leader reads from its own cursor', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({
       results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'fresh', seq: 6 }],
@@ -132,18 +132,18 @@ describe('catchup processor (lane-driven)', () => {
     }));
     registerEntityQueryKeys(keys, rangeFetch);
     const staleList = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 };
-    const answer = okLaneResponse(6);
+    const response = okLaneResponse(6);
 
-    // The leader was at 5 when it sent the request this answers.
+    // The leader was at 5 when it sent the request this responds to.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(5, 6));
 
-    // A follower's store and cache: it missed more than the leader did, and the same answer is all it gets.
+    // A follower's store and cache: it missed more than the leader did, and the same response is all it gets.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 2);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
 
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(2, 6));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(6);
@@ -206,7 +206,7 @@ describe('catchup processor (lane-driven)', () => {
 
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: keys.list.org('org-1') }));
-    // Cursor untouched: opaque answers carry no frontier to advance to.
+    // Cursor untouched: opaque responses carry no frontier to advance to.
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
@@ -288,13 +288,13 @@ describe('catchup after the server rebuilt its sync books', () => {
 
   it('refetches once: the next catchup of the same books repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldCounters();
-    const answer = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
+    const response = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
 
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
 
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
     unsubscribe();
@@ -517,7 +517,7 @@ describe('catchup processor: a new generation', () => {
     other.unsubscribe();
   });
 
-  it('is due within the window the answer carries, never the moment it arrives', async () => {
+  it('is due within the window the response carries, never the moment it arrives', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     syncStore.setState({ generation: 1 });

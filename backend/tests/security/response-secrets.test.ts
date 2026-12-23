@@ -59,7 +59,7 @@ interface Case {
   shows: () => string[];
 }
 
-/** These routes answer secret material by design, yet none may send a value stored in a secret column. */
+/** These routes return secret material by design, yet none may send a value stored in a secret column. */
 describe('Secret columns in responses', async () => {
   let organization: { id: string };
   let admin: { id: string; sessionCookie: string };

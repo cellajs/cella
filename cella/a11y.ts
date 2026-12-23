@@ -8,7 +8,7 @@ import { getMe, listMyMemberships, listOrganizations, updateMe } from '../sdk/ge
 export const apiClient = ({ apiUrl, header }: Session) => {
   const client = createClient(createConfig({ baseUrl: apiUrl, headers: { cookie: header }, throwOnError: true }));
   client.interceptors.error.use((error, response, _request, options) =>
-    response && !response.ok ? new Error(`${options.method} ${options.url} answered ${response.status}`) : error,
+    response && !response.ok ? new Error(`${options.method} ${options.url} returned ${response.status}`) : error,
   );
   return client;
 };

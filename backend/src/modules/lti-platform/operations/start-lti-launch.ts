@@ -69,7 +69,7 @@ export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string
   return { url: url.href, expiresAt };
 }
 
-/** The frame that answers platform storage messages: the frame host. */
+/** The frame that replies to platform storage messages: the frame host. */
 const storageTarget = '_parent';
 
 /**

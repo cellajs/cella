@@ -29,7 +29,7 @@ const failures = [
   { name: 'a deadlock', error: () => Object.assign(new Error('deadlock detected'), { code: '40P01' }), status: 409, type: 'write_conflict' },
 ];
 
-/** A database failure in a second-factor check answers a retryable status, never `invalid_proof`. */
+/** A database failure in a second-factor check returns a retryable status, never `invalid_proof`. */
 describe('a database failure while a second factor is checked', async () => {
   const call = await createAppClient();
 
@@ -38,7 +38,7 @@ describe('a database failure while a second factor is checked', async () => {
     await clearSecurityTestData();
   });
 
-  it.each(failures)('answers a step-up with $status on $name', async ({ error, status, type }) => {
+  it.each(failures)('responds to a step-up with $status on $name', async ({ error, status, type }) => {
     const user = await createTotpUser(`step-up-${nanoid(8)}@security-test.com`);
     const session = await insertStaleSession(user);
 
@@ -47,7 +47,7 @@ describe('a database failure while a second factor is checked', async () => {
     await expectRejection(failed, status, type);
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
 
-    // Positive control: the same proof steps the session up once the database answers.
+    // Positive control: the same proof steps the session up once the database responds.
     const retried = await call(stepUp, { body: { totpCode: totpCode() }, headers: session.headers });
     expect(retried.response.status).toBe(204);
   });

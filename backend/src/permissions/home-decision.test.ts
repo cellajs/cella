@@ -68,7 +68,7 @@ describe('the home a create and a move take', () => {
     await expect(resolveRowHome(cleo, task, { projectId: p2 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403, type: 'forbidden' });
   });
 
-  it('answers a project the caller cannot read as a home that does not exist', async () => {
+  it('treats a project the caller cannot read as a home that does not exist', async () => {
     await expect(resolveRowHome(cleo, task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404, type: 'not_found' });
   });
 

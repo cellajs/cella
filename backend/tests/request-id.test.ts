@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';
 
-interface Answer {
+interface CapturedResponse {
   status: number;
   header: string | null;
   body: Record<string, unknown>;
@@ -17,7 +17,7 @@ interface Answer {
 /** A user quotes one id for a failed request: the server makes it, and the header, error body and span carry it. */
 describe('request id', () => {
   const exported: ExportedSpan[] = [];
-  const answers: Answer[] = [];
+  const responses: CapturedResponse[] = [];
 
   beforeAll(async () => {
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
@@ -27,10 +27,10 @@ describe('request id', () => {
     // The HTTP instrumentation suppresses tracing on a port of `tracedPorts`; the middleware lifts the suppression.
     const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
 
-    // Without a session `/me` answers 401 with an error body; the second request brings an id of its own.
+    // Without a session `/me` returns 401 with an error body; the second request brings an id of its own.
     for (const headers of [defaultHeaders, { ...defaultHeaders, 'X-Request-Id': 'caller-chosen-id' }]) {
       const response = await asTracedPort(() => baseApp.request('/me', { headers }));
-      answers.push({
+      responses.push({
         status: response.status,
         header: response.headers.get('X-Request-Id'),
         body: (await response.json()) as Record<string, unknown>,
@@ -46,8 +46,8 @@ describe('request id', () => {
     await otel.shutdown();
   });
 
-  it('answers an error with the request id of its header', () => {
-    for (const { status, header, body } of answers) {
+  it('returns an error with the request id of its header', () => {
+    for (const { status, header, body } of responses) {
       expect(status).toBe(401);
       expect(header).toMatch(/^[0-9a-f-]{36}$/);
       expect(body.instance).toBe(header);
@@ -56,14 +56,14 @@ describe('request id', () => {
   });
 
   it('must not take the request id from the caller', () => {
-    const [first, second] = answers;
+    const [first, second] = responses;
     expect(second.header).not.toBe('caller-chosen-id');
     expect(second.header).not.toBe(first.header);
   });
 
   it('records the request id on the request span', () => {
     const recorded = exported.map((span) => span.attributes['http.response.header.x-request-id']);
-    expect(recorded).toEqual(expect.arrayContaining(answers.map(({ header }) => header)));
+    expect(recorded).toEqual(expect.arrayContaining(responses.map(({ header }) => header)));
   });
 
   it('gives a dispatch from inside a request span an internal span, and no second server span', () => {

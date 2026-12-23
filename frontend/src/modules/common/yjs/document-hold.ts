@@ -64,8 +64,8 @@ function whenSaved(conn: YjsConnection, run: () => void) {
 }
 
 function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
-  const answer = () => (!isOpen(conn) ? null : stateOf(conn).phase === 'ready' ? conn.parts.fragment : undefined);
-  const now = answer();
+  const readFragment = () => (!isOpen(conn) ? null : stateOf(conn).phase === 'ready' ? conn.parts.fragment : undefined);
+  const now = readFragment();
   if (now !== undefined) return Promise.resolve(now);
   return new Promise((resolve) => {
     let unsubscribe = () => {};
@@ -76,7 +76,7 @@ function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
     };
     const timer = setTimeout(() => done(null), editableWaitMs);
     unsubscribe = useConnectionStore.subscribe(() => {
-      const next = answer();
+      const next = readFragment();
       if (next !== undefined) done(next);
     });
   });

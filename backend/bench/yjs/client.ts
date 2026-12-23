@@ -58,7 +58,7 @@ export interface YjsClient {
   docIndex: number;
   doc: Y.Doc;
   provider: WebsocketProvider;
-  /** Send times of the Step2 and Update frames the open socket sent that no `Saved` answered yet. */
+  /** Send times of the Step2 and Update frames the open socket sent that no `Saved` has acknowledged yet. */
   unsaved: number[];
   /** Ends token renewal and closes the socket. */
   stop: () => void;
@@ -73,7 +73,7 @@ async function mintToken({ vu, product }: TypingRun, docIndex: number, userIndex
     headers: { cookie: benchCookie(userIndex) },
     name: 'GET /yjs/token',
   });
-  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} answered ${res.status}: ${res.text().slice(0, 200)}`);
+  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} returned ${res.status}: ${res.text().slice(0, 200)}`);
   return (res.json() as z.output<typeof yjsTokenResponseSchema>).token;
 }
 
@@ -97,7 +97,7 @@ interface Ledger {
   opened: boolean;
 }
 
-/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay answers with `Saved` in order. */
+/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay responds to with `Saved` in order. */
 function ledgerSocket(run: TypingRun, ledger: Ledger) {
   // @types/ws does not declare the WHATWG socket ws implements. ws stays for handshake errors with the HTTP status.
   const Base = WebSocket as unknown as typeof globalThis.WebSocket;

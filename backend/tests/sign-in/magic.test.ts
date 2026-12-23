@@ -33,7 +33,7 @@ async function createMagicToken(user: { id: string; email: string }, redirectPat
   return { rawToken: raw, requestedHere: authCookie('magic-requested', row.id) };
 }
 
-/** Waits for the user's magic token row: the request stores the row after answering. */
+/** Waits for the user's magic token row: the request stores the row after responding. */
 const getMagicToken = (userId: string) =>
   vi.waitFor(async () => {
     const [token] = await db
@@ -197,7 +197,7 @@ describe('Magic link authentication', async () => {
         .select()
         .from(tokensTable)
         .where(and(eq(tokensTable.email, email), eq(tokensTable.kind, 'magic')));
-    /** Requests a link for an address that gets none, and waits for the work that runs after the answer. */
+    /** Requests a link for an address that gets none, and waits for the work that runs after the response. */
     const requestNoLink = async (email: string) => {
       const logged = vi.spyOn(log, 'info');
       const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });

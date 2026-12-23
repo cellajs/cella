@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** What `/me` answers: the user this browser's cookies name. */
+/** What `/me` returns: the user this browser's cookies identify. */
 const server = vi.hoisted(() => ({ me: null as unknown }));
 const endSession = vi.hoisted(() => vi.fn(async () => {}));
 const dropPushSubscription = vi.hoisted(() => vi.fn(async () => {}));
@@ -24,7 +24,7 @@ const second = person('user-2', 'Uma Second');
 const state = () => userStore.getState();
 const lastUserOf = ({ id, email }: typeof first) => ({ id, email });
 
-describe('who this browser is, as /me answers it', () => {
+describe('who this browser is, as /me returns it', () => {
   beforeEach(() => {
     state().reset();
     endSession.mockClear();

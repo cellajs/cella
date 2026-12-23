@@ -39,7 +39,7 @@ describe('replyToStorageMessage', () => {
     expect(send(storage, get('state'), 'https://stranger.example.com')?.message).toMatchObject({ error: { code: 'key_not_found' } });
   });
 
-  it('clears a key on a put with an omitted or empty value, answered without a value', () => {
+  it('clears a key on a put with an omitted or empty value, and responds without a value', () => {
     const storage: PlatformStorage = new Map();
     send(storage, put('a', 'one'));
     send(storage, put('b', 'two'));
@@ -54,7 +54,7 @@ describe('replyToStorageMessage', () => {
     expect(send(storage, put('large', 'x'.repeat(4096 - 'large'.length)), 'https://other.example.com')?.message).not.toHaveProperty('error');
   });
 
-  it('answers storage_exhaustion beyond the limits and drops no other key', () => {
+  it('responds with storage_exhaustion beyond the limits and drops no other key', () => {
     const storage: PlatformStorage = new Map();
     // The draft's minimum is 500 keys: each of them is accepted, and the first key past the capacity is rejected.
     for (let index = 0; index < Math.max(500, storageCapacity.keys); index++) {

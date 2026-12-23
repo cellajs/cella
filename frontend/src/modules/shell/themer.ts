@@ -22,7 +22,7 @@ function setThemeColor() {
   meta.content = `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** `system` sets no attribute: tailwind.css answers `prefers-contrast: more` itself, even when this never runs. */
+/** `system` sets no attribute: tailwind.css handles `prefers-contrast: more` itself, even when this never runs. */
 function setContrastAttribute(contrast: Contrast) {
   if (contrast === 'more') root.dataset.contrast = 'more';
   else delete root.dataset.contrast;

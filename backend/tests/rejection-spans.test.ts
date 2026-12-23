@@ -18,7 +18,7 @@ import { authCookie, createTestOrganization, createTestUser, insertTestSession }
 import { bearerHeaders, serviceAccountWithKey } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 
-interface Answer {
+interface CapturedResponse {
   status: number;
   headers: Headers;
   body: Record<string, unknown> | null;
@@ -120,10 +120,14 @@ describe('rejections on request spans', async () => {
   const errorLines = vi.spyOn(log, 'error');
   // Read before the first test: every test starts with cleared mocks.
   let errorLineMetas: Parameters<typeof log.error>[1][] = [];
-  const answers: Record<string, Answer> = {};
+  const responses: Record<string, CapturedResponse> = {};
   let cookie = '';
   const read = async (name: string, response: Response) => {
-    answers[name] = { status: response.status, headers: response.headers, body: (await response.json().catch(() => null)) as Answer['body'] };
+    responses[name] = {
+      status: response.status,
+      headers: response.headers,
+      body: (await response.json().catch(() => null)) as CapturedResponse['body'],
+    };
   };
   const formPost = (sessionCookie: string, origin: string) => ({
     method: 'POST',
@@ -131,7 +135,7 @@ describe('rejections on request spans', async () => {
     body: '',
   });
   const spanOf = (name: string) => {
-    const id = answers[name]?.headers.get('X-Request-Id');
+    const id = responses[name]?.headers.get('X-Request-Id');
     return exported.find((span) => span.kind === SpanKind.SERVER && [span.attributes['http.response.header.x-request-id']].flat().includes(id));
   };
   const probeSpan = (name: string) => exported.find((span) => span.name === name);
@@ -190,9 +194,9 @@ describe('rejections on request spans', async () => {
   });
 
   it('records a CSRF rejection as csrf, and must not take a 403 further down the chain for one', () => {
-    expect(answers.csrf.status).toBe(403);
+    expect(responses.csrf.status).toBe(403);
     expect(rejectionOf(spanOf('csrf'))).toEqual({ status: 403, type: 'forbidden', rejectionStatus: 403, reason: 'csrf' });
-    expect(answers.downstream.status).toBe(403);
+    expect(responses.downstream.status).toBe(403);
     expect(rejectionOf(probeSpan('POST /form'))).toEqual({ status: 403, type: 'forbidden', rejectionStatus: 403, reason: undefined });
   });
 
@@ -205,14 +209,14 @@ describe('rejections on request spans', async () => {
     expect(rejectionOf(spanOf('expired'))).toEqual({ status: 401, type: 'unauthorized', rejectionStatus: 401, reason: 'expired_api_key' });
     expect(rejectionOf(spanOf('unknown'))).toEqual({ status: 401, type: 'unauthorized', rejectionStatus: 401, reason: 'invalid_api_key' });
 
-    const seen = ({ status, headers, body }: Answer) => {
+    const seen = ({ status, headers, body }: CapturedResponse) => {
       const { instance: _instance, timestamp: _timestamp, ...rest } = body ?? {};
       return { status, challenge: headers.get('WWW-Authenticate'), body: rest };
     };
-    expect(seen(answers.unknown)).toMatchObject({ status: 401, body: { type: 'unauthorized', reason: 'invalid_api_key' } });
-    expect(seen(answers.unknown).challenge).toContain('invalid_api_key');
-    expect(seen(answers.revoked)).toEqual(seen(answers.unknown));
-    expect(seen(answers.expired)).toEqual(seen(answers.unknown));
+    expect(seen(responses.unknown)).toMatchObject({ status: 401, body: { type: 'unauthorized', reason: 'invalid_api_key' } });
+    expect(seen(responses.unknown).challenge).toContain('invalid_api_key');
+    expect(seen(responses.revoked)).toEqual(seen(responses.unknown));
+    expect(seen(responses.expired)).toEqual(seen(responses.unknown));
   });
 
   it('records the kind of proof a request presented that failed, and none beside a verified proof', () => {
@@ -223,20 +227,20 @@ describe('rejections on request spans', async () => {
 
   it('records no proof a scanner made up: a key whose checksum fails, a token of no issuer of this app', () => {
     for (const name of ['made-up key', 'made-up token']) {
-      expect(answers[name]?.status, name).toBe(401);
+      expect(responses[name]?.status, name).toBe(401);
       expect(callerAttributesOf(spanOf(name)), name).toEqual({ proof: undefined, presented: undefined, knownBrowser: undefined });
     }
   });
 
   it('records a browser with the sealed device cookie of an earlier sign-in as known, and nothing of the cookie', () => {
-    expect(answers['signed out'].status).toBe(401);
+    expect(responses['signed out'].status).toBe(401);
     const span = probeSpan('GET /signed-out');
     expect(callerAttributesOf(span)).toEqual({ proof: undefined, presented: undefined, knownBrowser: true });
     expect(JSON.stringify(span?.attributes)).not.toContain('device-rejection-spans');
   });
 
   it("records a 429 by its limiter's key in lower snake case", () => {
-    expect([answers['limited first'].status, answers.limited.status]).toEqual([204, 429]);
+    expect([responses['limited first'].status, responses.limited.status]).toEqual([204, 429]);
     expect(exported.filter((span) => span.name === 'POST /limited').map(rejectionOf)).toEqual([
       { status: 204, type: undefined, rejectionStatus: undefined, reason: undefined },
       { status: 429, type: 'too_many_requests', rejectionStatus: 429, reason: 'rejection_probe' },
@@ -244,12 +248,12 @@ describe('rejections on request spans', async () => {
   });
 
   it("records the error's own status for a rejected navigation behind a redirect", () => {
-    expect(answers.navigate.status).toBe(302);
+    expect(responses.navigate.status).toBe(302);
     expect(rejectionOf(probeSpan('GET /navigate'))).toEqual({ status: 302, type: 'forbidden', rejectionStatus: 403, reason: 'people' });
   });
 
   it('records no rejection for a response below 400 or for a crash, which records its exception', () => {
-    expect([answers.fine.status, answers.broken.status, answers['server error'].status]).toEqual([204, 500, 500]);
+    expect([responses.fine.status, responses.broken.status, responses['server error'].status]).toEqual([204, 500, 500]);
     for (const name of ['GET /fine', 'GET /broken', 'GET /server-error']) {
       const attributes = Object.keys(probeSpan(name)?.attributes ?? {});
       expect(
@@ -265,7 +269,7 @@ describe('rejections on request spans', async () => {
   });
 
   it('records the exception of a crash behind a redirect, as of one with a 500', () => {
-    expect(answers['redirected crash'].status).toBe(302);
+    expect(responses['redirected crash'].status).toBe(302);
     const span = probeSpan('GET /crash');
     expect(span?.events.map((event) => event.name)).toEqual(['exception']);
     expect(span?.status.code).toBe(SpanStatusCode.ERROR);
@@ -274,13 +278,13 @@ describe('rejections on request spans', async () => {
   it('marks the log line of a crash its span records, and never that of a rejection logged at error, which opens an issue of its own', () => {
     const lineOf = (path: string) => errorLineMetas.find((meta) => meta?.path === path);
     expect(lineOf('/broken')).toMatchObject({ spanHoldsException: true });
-    expect(answers['rejected at error'].status).toBe(409);
+    expect(responses['rejected at error'].status).toBe(409);
     expect(lineOf('/rejected-at-error')).toMatchObject({ type: 'resource_already_exists' });
     expect(lineOf('/rejected-at-error')).not.toHaveProperty('spanHoldsException');
   });
 
   it('records a 5xx of a type the code chose as a rejection, which records no exception', () => {
-    expect(answers.unavailable.status).toBe(503);
+    expect(responses.unavailable.status).toBe(503);
     const span = probeSpan('GET /unavailable');
     expect(rejectionOf(span)).toEqual({ status: 503, type: 'service_unavailable', rejectionStatus: 503, reason: undefined });
     expect(span?.events).toEqual([]);

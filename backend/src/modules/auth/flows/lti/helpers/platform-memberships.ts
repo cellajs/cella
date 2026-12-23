@@ -109,11 +109,11 @@ const platformToken = async (connection: LtiConnection, signingKey: SigningKey, 
     headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
   });
-  const answer = parseJson(response.text);
+  const responseBody = parseJson(response.text);
 
-  const rejection = response.status >= 400 && response.status < 500 && oauthErrorSchema.safeParse(answer).data;
+  const rejection = response.status >= 400 && response.status < 500 && oauthErrorSchema.safeParse(responseBody).data;
   if (rejection) return { rejection: rejection.error === 'invalid_scope' ? 'scope_not_granted' : 'token_rejected' };
-  const token = response.status === 200 && tokenResponseSchema.safeParse(answer).data;
+  const token = response.status === 200 && tokenResponseSchema.safeParse(responseBody).data;
   if (!token) throw readFailed('token_response', connection);
   return { accessToken: token.access_token };
 };

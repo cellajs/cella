@@ -18,12 +18,12 @@ const { appErrorHandler } = await import('#/lib/error');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-type Answer = 200 | 204 | 302 | 400 | 401;
+type HandlerStatus = 200 | 204 | 302 | 400 | 401;
 
 /** A route behind a fresh limiter; after `hold`, a request waits in the handler until `release`. */
 function guardedRoute(
   mode: RateLimitMode,
-  status: Answer,
+  status: HandlerStatus,
   limits: typeof budget = budget,
   opts: Pick<BudgetOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsRateLimit'> = {},
 ) {
@@ -65,16 +65,16 @@ const randomIp = () => `203.0.${Math.floor(Math.random() * 256)}.${1 + Math.floo
 /** Sends `size` requests at once, held in the handler until the whole burst is in flight, however slow the database. */
 async function burst(route: ReturnType<typeof guardedRoute>, ip: string, size: number) {
   const reachedBefore = route.reached();
-  let answered = 0;
+  let responded = 0;
   route.hold();
   const statuses = Array.from({ length: size }, () =>
     route.attempt(ip).then((response) => {
-      answered++;
+      responded++;
       return response.status;
     }),
   );
   try {
-    await vi.waitFor(() => expect(answered + route.reached() - reachedBefore).toBe(size), { timeout: 10_000 });
+    await vi.waitFor(() => expect(responded + route.reached() - reachedBefore).toBe(size), { timeout: 10_000 });
   } finally {
     route.release();
   }
@@ -300,7 +300,7 @@ describe('a points budget at the static ceiling', () => {
   });
 });
 
-/** A client paces background reads by what the budget reports, so the report must match what the limiter rejects. */
+/** The budget's report must match what the limiter rejects: a client paces background reads by it. */
 describe('a reported budget', () => {
   const left = (response: Response) => {
     const [, remaining, seconds] = response.headers.get('ratelimit')?.match(/^"[\w-]+";r=(\d+);t=(\d+)$/) ?? [];
@@ -355,25 +355,25 @@ describe('a reported budget', () => {
 
 /**
  * An attempt counted before the handler runs must never lock anyone out by itself: a burst past the budget is rejected
- * while it is in flight, and once it is answered only the outcomes the bucket counts remain.
+ * while it is in flight, and once its responses are in, only the outcomes the bucket counts remain.
  */
 describe('a parallel burst past the budget', () => {
   it('must not lock a client out via a parallel burst of successes past a failure budget', async () => {
     // An OAuth callback's success is a 302 and a passkey sign-in's a 204: a series neither counts nor resets on them.
-    for (const [mode, answer] of [
+    for (const [mode, status] of [
       ['failseries', 302],
       ['failseries', 204],
       ['fail', 200],
     ] as const) {
-      const route = guardedRoute(mode, answer);
+      const route = guardedRoute(mode, status);
       const ip = randomIp();
 
       const statuses = await burst(route, ip, budget.points + 5);
-      expect(statuses, `${mode} ${answer}`).toContain(429);
-      expect(route.reached(), `${mode} ${answer}`).toBeLessThanOrEqual(budget.points);
+      expect(statuses, `${mode} ${status}`).toContain(429);
+      expect(route.reached(), `${mode} ${status}`).toBeLessThanOrEqual(budget.points);
 
-      expect((await route.attempt(ip)).status, `${mode} ${answer}`).toBe(answer);
-      expect((await bucketOf(route.limiter, ip))?.points ?? 0, `${mode} ${answer}`).toBe(0);
+      expect((await route.attempt(ip)).status, `${mode} ${status}`).toBe(status);
+      expect((await bucketOf(route.limiter, ip))?.points ?? 0, `${mode} ${status}`).toBe(0);
     }
   });
 
@@ -389,11 +389,11 @@ describe('a parallel burst past the budget', () => {
     expect((await bucketOf(route.limiter, ip))?.points ?? 0).toBe(0);
   });
 
-  it('must not block a key via one failure answered while successes fill the budget', async () => {
+  it('must not block a key via one failure returned while successes fill the budget', async () => {
     const route = guardedRoute('fail', 200);
     const ip = randomIp();
 
-    // One quick failure among slower successes that hold the rest of the budget until after it is answered.
+    // One quick failure among slower successes that hold the rest of the budget until after it returns.
     const statuses = await Promise.all([
       route.attempt(ip, { failFast: true }).then((response) => response.status),
       ...Array.from({ length: budget.points - 1 }, () => route.attempt(ip).then((response) => response.status)),

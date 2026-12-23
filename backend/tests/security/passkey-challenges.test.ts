@@ -48,7 +48,7 @@ afterEach(async () => {
   await clearSecurityTestData();
 });
 
-/** A challenge answers one ceremony of the kind it was issued for, once; a signature counter only moves forward. */
+/** A challenge serves one ceremony of the kind it was issued for, once; a signature counter only moves forward. */
 describe('Passkey challenges', async () => {
   const call = await createAppClient();
 
@@ -79,7 +79,7 @@ describe('Passkey challenges', async () => {
     expect(await sessionsOf(user.id)).toHaveLength(2);
   });
 
-  it('must not answer an MFA challenge via a passkey challenge issued for signing in', async () => {
+  it('must not complete an MFA challenge via a passkey challenge issued for signing in', async () => {
     const { user, passkey } = await userWithPasskey({ mfaRequired: true });
     const mfaToken = await createMfaToken(user);
     const mfaCookie = authCookie('mfa-challenge', mfaToken);
@@ -101,20 +101,20 @@ describe('Passkey challenges', async () => {
     expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
   });
 
-  it("must not answer an MFA challenge via another account's passkey", async () => {
+  it("must not complete an MFA challenge via another account's passkey", async () => {
     const { user } = await userWithPasskey({ mfaRequired: true });
     const { passkey: attackerPasskey } = await userWithPasskey();
     const mfaCookie = authCookie('mfa-challenge', await createMfaToken(user));
 
-    // The first factor is taken; the passkey that answers is registered to the attacker's own account.
+    // The first factor is taken; the passkey that signs is registered to the attacker's own account.
     const mfaChallenge = await passkeyChallenge('mfa', mfaCookie);
-    const answered = await passkeySignIn(
+    const attempt = await passkeySignIn(
       attackerPasskey.assert(mfaChallenge.challenge, { counter: 1 }),
       `${mfaCookie}; ${mfaChallenge.cookie}`,
       'mfa',
     );
-    await expectRejection(answered, 404, 'passkey_not_found');
-    expect(cookieChange(answered.response, 'session')).toBeUndefined();
+    await expectRejection(attempt, 404, 'passkey_not_found');
+    expect(cookieChange(attempt.response, 'session')).toBeUndefined();
     expect(await sessionsOf(user.id)).toHaveLength(0);
   });
 

@@ -28,7 +28,7 @@ export const spamLimiter = rateLimiter('success', 'spam', [['actorId', 'ip']], {
 export const emailEnumLimiter = rateLimiter('limit', 'emailEnum', ['ip'], {
   limits: { points: 30, duration: 60 * 60 },
   name: 'Email lookups',
-  description: 'Lookups for each IP address. Every lookup counts, whatever the answer; past the budget, sign-in goes on without lookups.',
+  description: 'Lookups for each IP address. Every lookup counts, whatever the response; past the budget, sign-in goes on without lookups.',
 });
 
 /** Demos taken per IP a day: each one is a tenant with an account, built on the spot. */
@@ -69,7 +69,7 @@ export const oneClickUnsubscribeLimiter = rateLimiter('limit', 'oneClickUnsubscr
   limits: { points: 1000, duration: 60 * 5 },
   countsInProcess: true,
   name: 'One-click unsubscribes',
-  description: "Requests for each IP address, whatever the answer: an email provider posts many recipients' unsubscribes from one address.",
+  description: "Requests for each IP address, whatever the response: an email provider posts many recipients' unsubscribes from one address.",
 });
 
 /** Rate limit for app counts requests per IP; requests within 10 minutes of a count return 429 without querying Postgres. */
@@ -77,7 +77,7 @@ export const appCountsAskLimiter = rateLimiter('limit', 'appCountsAsk', ['ip'], 
   limits: { points: 30, duration: 60 * 60 },
   countsInProcess: true,
   name: 'Asks for app counts',
-  description: 'Asks for each IP address, whatever the answer.',
+  description: 'Asks for each IP address, whatever the response.',
 });
 
 /** A budget that holds for the hour, like API points: the client keeps the links it got. */
@@ -106,7 +106,7 @@ export const bundleNotifyLimiter = rateLimiter('limit', 'bundleNotify', ['ip'], 
   limits: { points: 600, duration: 60 },
   countsInProcess: true,
   name: 'Export notifications',
-  description: 'Notifications for each IP address, whatever the answer.',
+  description: 'Notifications for each IP address, whatever the response.',
 });
 
 /** A budget: each token signs one assembly of up to `appConfig.uploads.maxFilesPerUpload` files; offline uploads take one per file. */
@@ -243,7 +243,7 @@ export const ltiLoginLimiter = rateLimiter('limit', 'ltiLogin', ['ip'], {
 export const ltiKeySetLimiter = rateLimiter('limit', 'ltiKeySet', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI key sets',
-  description: 'Key set reads for each IP address, answered or not.',
+  description: 'Key set reads for each IP address, whatever the response.',
 });
 
 /** LTI launch steps per IP, two per launch in either role, the second checking a signature or signing an ID token. */
@@ -277,7 +277,7 @@ export const readLimiter = rateLimiter('limit', 'read', [['actorId', 'ip']], {
   reportsRateLimit: true,
   name: 'Reads',
   description:
-    'Reads for each user or service account, or for each IP address when not signed in. Each read answers with what is left, in `RateLimit` and `RateLimit-Policy` under `"read"`.',
+    'Reads for each user or service account, or for each IP address when not signed in. Each read responds with what is left, in `RateLimit` and `RateLimit-Policy` under `"read"`.',
 });
 
 /** A pace: a browser with a dropping stream reconnects about 20 times in 5 minutes, and a user may have several. */

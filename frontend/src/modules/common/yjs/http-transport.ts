@@ -203,14 +203,14 @@ export class HttpLink {
   private async requestPull(count: number): Promise<boolean> {
     this.lastPullAt = Date.now();
     try {
-      const answer = await pullYjsDiff(this.port.docRef, Y.encodeStateVector(this.doc));
+      const diff = await pullYjsDiff(this.port.docRef, Y.encodeStateVector(this.doc));
       if (!this.isCurrent(count)) return false;
-      if (!this.port.adoptSeedId(answer.seedId)) {
+      if (!this.port.adoptSeedId(diff.seedId)) {
         this.finish('replaced');
         return false;
       }
-      this.port.applyRemote(answer.update);
-      this.serverVector = answer.stateVector;
+      this.port.applyRemote(diff.update);
+      this.serverVector = diff.stateVector;
       return true;
     } catch (error) {
       if (!this.isCurrent(count)) return false;

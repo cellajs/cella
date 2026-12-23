@@ -101,7 +101,7 @@ export function useInviteCheck(
     } else if (isFetching || settled !== emails) {
       add(email, { group: 'new', variant: 'muted', word: t('c:invite_state_checking'), note: '', checking: true });
     } else {
-      // The check failed: the send still goes and answers for this address. Nothing here claims it is new.
+      // The check failed: the send still goes and its response covers this address. Nothing here claims it is new.
       add(email, { group: 'unchecked', variant: 'warning', word: t('c:invite_state_unchecked'), note: '' });
     }
   }

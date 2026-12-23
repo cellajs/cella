@@ -122,7 +122,7 @@ describe('Share visitor read', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it('opens the shared row as its visitor view, with no id but its own, in an answer kept out of sight', async () => {
+  it('opens the shared row as its visitor view, with no id but its own, in a response kept out of sight', async () => {
     const opened = await open(code);
     expect(opened.status).toBe(200);
     expect(opened.headers.get('Referrer-Policy')).toBe('no-referrer');
@@ -152,7 +152,7 @@ describe('Share visitor read', async () => {
     const reference = await bodyOf(await open(newCode()));
     expect(await bodyOf(await presign(newCode(), [sharedId]))).toBe(reference);
 
-    // No presign route without a link code exists: a signed-out request to such a path answers 404.
+    // No presign route without a link code exists: a signed-out request to such a path gets a 404.
     for (const path of ['/share/attachments:presign-urls', `/share/organizations/${live.organization.id}/attachments:presign-urls`]) {
       const visitor = await baseApp.request(path, {
         method: 'POST',

@@ -69,12 +69,12 @@ describe('Demo tenants', async () => {
 
   /** Takes a demo from a browser of its own. */
   const takeDemo = async () => {
-    const answer = await call(createDemo, {
+    const result = await call(createDemo, {
       headers: { ...defaultHeaders, 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${nanoid(2).length}` },
     });
-    expect(answer.response.status).toBe(201);
-    const tenant = dataOf(answer);
-    const cookie = setCookiePair(answer.response, 'session');
+    expect(result.response.status).toBe(201);
+    const tenant = dataOf(result);
+    const cookie = setCookiePair(result.response, 'session');
     const [demoUser] = await db
       .select({ id: usersTable.id, email: usersTable.email })
       .from(tenantsTable)

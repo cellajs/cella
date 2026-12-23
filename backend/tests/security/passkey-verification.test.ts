@@ -9,7 +9,7 @@ import { clearSecurityTestData, passkeyChallenge, passkeySignIn, passkeysOf } fr
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A passkey response that fails verification answers 401: the sign-in limiter counts only 401, 403 and 404. */
+/** A passkey response that fails verification gets a 401: the sign-in limiter counts only 401, 403 and 404. */
 describe('Passkey verification', () => {
   afterEach(async () => await clearSecurityTestData());
 

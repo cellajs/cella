@@ -105,7 +105,7 @@ describe('Product batch parts', async () => {
     expect(after.map(({ id }) => id)).toEqual([first, last]);
   });
 
-  it('answers 403 and writes nothing when the writer rejects every row', async () => {
+  it('fails with 403 and writes nothing when the writer rejects every row', async () => {
     const ids = await insert(2);
     dispatched.updated.length = 0;
 
@@ -124,17 +124,17 @@ describe('Product batch parts', async () => {
   it('hands back what onDelete returned', async () => {
     const ids = await insert(2);
 
-    const answer = await deleteProductsOp(await actorContext(), {
+    const result = await deleteProductsOp(await actorContext(), {
       entityType: 'attachment',
       table: attachmentsTable,
       ids,
       onDelete: async (_txCtx, deleted) => deleted.map(({ id }) => id).sort(),
     });
 
-    expect(answer).toMatchObject({ results: [], rejectedIds: [], onDeleteResult: [...ids].sort() });
+    expect(result).toMatchObject({ results: [], rejectedIds: [], onDeleteResult: [...ids].sort() });
   });
 
-  it('answers a delete as one sent again when another delete of its row commits while it waits for the row lock', async () => {
+  it('responds to a delete as to one sent again when another delete of its row commits while it waits for the row lock', async () => {
     const [id] = await insert(1);
     const holderPid = Promise.withResolvers<number>();
     const secondWaits = Promise.withResolvers<void>();

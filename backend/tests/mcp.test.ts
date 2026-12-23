@@ -164,7 +164,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     expect(write.rpc.error).toMatchObject({ code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } });
   });
 
-  it('answers each call of a batch, one outside the token scopes with its own error', async () => {
+  it('responds to each call of a batch, one outside the token scopes with its own error', async () => {
     const ctx = await serviceToken('attachment:read');
     const write = { name: 'updateAttachment', arguments: { attachmentId: '00000000-0000-4000-8000-000000000000', ops: { name: 'x' } } };
     const { response, data } = await call(receiveMcpMessage, {
@@ -184,7 +184,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const [read, rejected, invalid, ...rest] = data as Rpc[];
     expect(read).toMatchObject({ id: 1, result: { structuredContent: { results: [], totalSize: 0 } } });
     expect(rejected).toMatchObject({ id: 2, error: { code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } } });
-    // A message without a method keeps its id; a response the client posts back gets no answer.
+    // A message without a method keeps its id; a response the client posts back gets nothing in return.
     expect(invalid).toMatchObject({ id: 3, error: { code: -32600 } });
     expect(rest).toEqual([]);
   });

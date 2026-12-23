@@ -25,7 +25,7 @@ interface SlugForm {
   setError: UseFormSetError<{ slug: string }>;
 }
 
-// A manual error: the next available answer of the check clears it.
+// A manual error: the next check that finds the slug available clears it.
 const setSlugTaken = (form: SlugForm) => form.setError('slug', { type: 'manual', message: i18n.t('error:slug_exists') });
 
 /** A mutation's `onError` for a form with a `SlugFormField`: a slug the save rejects as taken shows on the field. */
@@ -38,7 +38,7 @@ interface SlugFormFieldProps {
   required?: boolean;
   disabled?: boolean;
   description?: string;
-  /** Checks the slug's availability while it is typed; without it the submit's answer names a taken slug. */
+  /** Checks the slug's availability while it is typed; without it the submit's response reports a taken slug. */
   checkIn?: SlugCheckIn;
   nameValue?: string;
   prefix?: string;

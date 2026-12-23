@@ -89,12 +89,12 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   context: MutationFunctionContext,
   { single, many, batchable }: UpdateSenders<TOps, TRow>,
 ): Promise<TRow> {
-  const answer = handed.get(variables);
-  if (answer) {
+  const result = handed.get(variables);
+  if (result) {
     handed.delete(variables);
-    if ('error' in answer) throw answer.error;
+    if ('error' in result) throw result.error;
     // Cast: stored by a request sent under this mutation key, which returns `TRow`.
-    return answer.row as TRow;
+    return result.row as TRow;
   }
 
   const sendSingle = async (): Promise<TRow> => {
@@ -117,9 +117,9 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
       rows.set(row.id, row);
     } else {
-      const answered = await many({ organizationId, items: run.map(({ item }) => item) });
-      for (const row of answered.results) rows.set(row.id, row);
-      rejected = new Set(answered.rejectedIds);
+      const response = await many({ organizationId, items: run.map(({ item }) => item) });
+      for (const row of response.results) rows.set(row.id, row);
+      rejected = new Set(response.rejectedIds);
     }
   } catch (error) {
     // Retryable failure: rethrow so TanStack Query retries and rebuilds the run.

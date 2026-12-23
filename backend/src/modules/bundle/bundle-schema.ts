@@ -64,7 +64,7 @@ export const bundleSchema = z.object({ ...bundleSelectSchema.shape, ...auditShap
 /** A bundle row less the columns no response carries. */
 export type ServedBundle = Omit<BundleModel, UnservedColumnsOf<typeof bundlesTable>>;
 
-/** A bundle as a write or a single read answers it: its writers as references. */
+/** A bundle as a write or a single read returns it: its writers as references. */
 export type BundleResponse = WithActorRefs<ServedBundle>;
 
 const bundleCreateBodySchema = z.object({

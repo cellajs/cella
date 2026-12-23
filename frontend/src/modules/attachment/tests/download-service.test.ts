@@ -174,7 +174,7 @@ describe('download service', () => {
     ['converted', ['original'], 'original'],
     ['preview', ['converted', 'raw'], 'raw'],
     ['raw', ['converted', 'original'], null],
-  ] as const)('answers a request for %s on a device holding %j with %s, never another file', async (asked, stored, answered) => {
+  ] as const)('responds to a request for %s on a device holding %j with %s, never another file', async (asked, stored, returned) => {
     for (const variant of stored) {
       await attachmentsDb.blobs.add({
         id: `att-chain:${variant}`,
@@ -190,7 +190,7 @@ describe('download service', () => {
       });
     }
     const found = await attachmentStorage.createBlobUrlWithVariant('att-chain', asked, true);
-    expect(found?.actualVariant ?? null).toBe(answered);
+    expect(found?.actualVariant ?? null).toBe(returned);
     if (found) URL.revokeObjectURL(found.url);
   });
 });

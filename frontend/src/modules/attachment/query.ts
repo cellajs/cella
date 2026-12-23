@@ -176,7 +176,7 @@ export const waveformQueryOptions = (attachmentId: string, signedUrl?: string) =
       const url = signedUrl ?? (row?.keys.waveform ? await getCloudUrl(row, 'waveform') : null);
       if (!url) return null;
       const response = await fetch(url, { signal });
-      if (!response.ok) throw new Error(`Waveform of ${attachmentId} answered ${response.status}`);
+      if (!response.ok) throw new Error(`Waveform of ${attachmentId} returned ${response.status}`);
       const parsed = waveformSchema.safeParse(parseJson(await response.text()));
       if (!parsed.success) throw new Error(`Waveform of ${attachmentId} is no list of amplitudes`);
       const amplitudes = parsed.data.length > waveformLevelCount ? poolLevels(parsed.data, waveformLevelCount) : parsed.data;
@@ -271,7 +271,7 @@ export const useAttachmentUpdateMutation = (organizationId: string) => {
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ organizationId }, id, ops));
 };
 
-/** The answer's link is the caller's to keep. */
+/** The link in the response is the caller's to keep. */
 export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,

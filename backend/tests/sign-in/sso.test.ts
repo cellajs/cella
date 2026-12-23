@@ -53,7 +53,7 @@ vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   discoverFederation: vi.fn(),
   forgetFederation: vi.fn(),
 }));
-// The deployment under test holds no federation client; the registry answers as if it did.
+// The deployment under test holds no federation client; the registry behaves as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/auth/core/federations/federations')>();
   return {
@@ -610,7 +610,7 @@ describe('SSO sign-in through an institution', async () => {
           headers: defaultHeaders,
         });
 
-      // In test mode the rejection answers JSON, like every other error.
+      // In test mode the rejection is JSON, like every other error.
       await expectRejection(await denied(), 400, 'sso_failed');
 
       const testMode = appConfig.mode;
@@ -665,7 +665,7 @@ describe('SSO sign-in through an institution', async () => {
         expect((await recover()).response.status).toBe(200);
       };
 
-      // Registration is closed and nothing admits the address: the answer is the same, and no link goes out.
+      // Registration is closed and nothing admits the address: the response is the same, and no link goes out.
       await askForLink();
       expect(await db.select().from(tokensTable).where(eq(tokensTable.email, personal))).toHaveLength(0);
 

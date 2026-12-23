@@ -20,7 +20,7 @@ export const readUnsaved = (db: LocalUserDatabase) =>
 
 const nothingStored: Awaited<ReturnType<typeof readUnsaved>> = { documentIds: [], parked: 0, writes: 0, files: 0 };
 
-/** The documents, writes and files a sign-out would discard, live while they are saved; undefined until both watchers answer. */
+/** The documents, writes and files a sign-out would discard, live while they are saved; undefined until both watchers report. */
 export function useUnsavedCount(): number | undefined {
   const [stored, setStored] = useState<typeof nothingStored>();
   const [unstoredIds, setUnstoredIds] = useState<string[]>();

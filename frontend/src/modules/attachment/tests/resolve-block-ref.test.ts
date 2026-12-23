@@ -104,7 +104,7 @@ describe('resolveBlockNoteFileRef', () => {
       expect(getPendingUpload(goneId)).toBeUndefined();
     });
 
-    it('must not read a rejected row signed out: the read answers a visitor 401, which the app shows as a sign-in toast', async () => {
+    it('must not read a rejected row signed out: the read returns 401 to a visitor, which the app shows as a sign-in toast', async () => {
       signedIn = false;
       const pendingId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b04';
       fetchedRows.set(pendingId, localRow(pendingId));

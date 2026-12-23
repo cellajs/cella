@@ -23,7 +23,7 @@ vi.mock('@hono/node-server', async (importOriginal) => ({
 describe('MCP service folded into the API process', () => {
   afterAll(async () => (await import('#/modules/mcp/mcp-service')).stopMcpService());
 
-  it('serves the MCP routes after the API has answered a request', async () => {
+  it('serves the MCP routes after the API has responded to a request', async () => {
     const { baseApp } = await import('#/routes');
     await baseApp.request('/health', { headers: defaultHeaders });
 

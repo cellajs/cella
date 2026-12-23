@@ -222,7 +222,7 @@ class AttachmentUploadService {
 
   /** Gives up a replacement the server will never take: this device shows the stored file again, and says so. */
   private async dropReplacement(blob: AttachmentBlob, changedSince = false): Promise<void> {
-    // A replacement stored since gets an answer of its own.
+    // A replacement stored since gets a response of its own.
     if (!(await attachmentStorage.holdsFile(blob))) return;
     await attachmentStorage.dropReplacement(blob.attachmentId);
     toaster.error(i18n.t(changedSince ? 'c:file_replaced_elsewhere.text' : 'c:file_not_replaced.text'));

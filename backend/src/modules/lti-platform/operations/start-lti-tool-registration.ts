@@ -9,7 +9,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /**
- * Starts an LTI tool's Dynamic Registration; its one-use token is answered once and stored only as a hash.
+ * Starts an LTI tool's Dynamic Registration; its one-use token is returned once and stored only as a hash.
  * The registration it admits is private to the organization and waits for an admin's approval.
  */
 export async function startLtiToolRegistrationOp(

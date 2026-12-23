@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => queryClient.clear());
 
 describe('membership.changed', () => {
-  it("refetches nothing on the echo of this tab's own write whose answer the cache holds", () => {
+  it("refetches nothing on the echo of this tab's own write whose response the cache holds", () => {
     noteReturnedMembership('membership-1');
     handleStreamSignal(membershipChanged('request-own'));
     expect(membershipsInvalidated()).toBe(false);
@@ -43,8 +43,8 @@ describe('membership.changed', () => {
     expect(membershipsInvalidated()).toBe(true);
   });
 
-  // A join or a leave stores no answer: its flow, an app's own included, relies on the echo.
-  it("invalidates the memberships on the echo of this tab's own write that stored no answer", () => {
+  // A join or a leave stores no response: its flow, an app's own included, relies on the echo.
+  it("invalidates the memberships on the echo of this tab's own write that stored no response", () => {
     handleStreamSignal(membershipChanged('request-own'));
     expect(membershipsInvalidated()).toBe(true);
   });

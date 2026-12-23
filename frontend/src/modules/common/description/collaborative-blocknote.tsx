@@ -62,7 +62,7 @@ const connectingNoticeMs = 1_000;
 const togglingChecklist = checklistExtension({ toggles: true });
 
 /**
- * A token unanswered this long opens the editor on the offline seed: the API's own limit for a late response.
+ * A token still pending this long opens the editor on the offline seed: the API's own limit for a late response.
  * A seed built online can carry another seed id than the relay's, which rebuilds the editor once a token lands.
  */
 const tokenLateMs = 3_000;
@@ -134,7 +134,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
   const isOnline = useOnlineManager();
   const [userColor] = useState(getRandomColor);
 
-  // A token asked for while the entity's create is pending would answer 404, which reads as a deletion.
+  // A token asked for while the entity's create is pending would get a 404, which reads as a deletion.
   const createWaiting = useCreatePending(entityId);
   const tokenQuery = useQuery({ ...yjsTokenQueryOptions(docRef), enabled: isOnline && !createWaiting });
   const token = usableToken(tokenQuery.data, tokenQuery.error);
@@ -142,7 +142,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
 
   // A stored document opens without a token, offline too: its editor mounts from storage.
   const stored = useIsStoredYDoc(docRef);
-  // Online with an API that never answers, as behind a captive portal, the probe takes seconds more to call it offline.
+  // Online with an API that never responds, as behind a captive portal, the probe takes seconds more to call it offline.
   const tokenLate = useDelayedFlag(isOnline && !token && !stored && !createWaiting && !tokenRejection, tokenLateMs);
   // Once ready, the connection stays for the mount even after a token rejection: a stopped editor shows what was typed.
   const [joinedId, setJoinedId] = useState<string | null>(null);

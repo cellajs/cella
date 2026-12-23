@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { compressResponse } from './compress';
 
-// Preconditions answer an entity with `no-transform` to keep its tag strong; the change stream is `text/event-stream`.
+// Preconditions send an entity with `no-transform` to keep its tag strong; the change stream is `text/event-stream`.
 const small = { id: 1 };
 const large = { items: Array.from({ length: 200 }, (_, index) => ({ id: index, name: `row ${index}` })) };
 const decoders = { zstd: zstdDecompressSync, gzip: gunzipSync };
@@ -33,7 +33,7 @@ const cases: { path: string; accept: string; encoding?: keyof typeof decoders }[
 ];
 
 describe('compressResponse', () => {
-  it.each(cases)('GET $path with Accept-Encoding "$accept" answers $encoding', async ({ path, accept, encoding }) => {
+  it.each(cases)('GET $path with Accept-Encoding "$accept" responds with $encoding', async ({ path, accept, encoding }) => {
     const res = await app.request(path, { headers: { 'Accept-Encoding': accept } });
     expect(res.headers.get('Content-Encoding') ?? undefined).toBe(encoding);
     if (path === '/stream') return res.body?.cancel();

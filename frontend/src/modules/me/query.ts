@@ -99,7 +99,7 @@ export const myMembershipsQueryOptions = () =>
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-/** `invitationId` is `null` for a token accept, whose answer names no invitation: the invitation list refetches. */
+/** `invitationId` is `null` for a token accept, whose response identifies no invitation: the invitation list refetches. */
 const applySettledInvitation = async (invitationId: string | null, action: 'accept' | 'decline') => {
   // An accept can add an organization, and home's create prompt reads that list
   if (action === 'accept') void queryClient.invalidateQueries({ queryKey: getEntityQueryKeys('organization').list.base });
@@ -118,7 +118,7 @@ const applySettledInvitation = async (invitationId: string | null, action: 'acce
   toaster.success(t(action === 'accept' ? 'c:success.accept_invitation' : 'c:success.decline_invitation'));
 };
 
-/** Answers an invitation listed in-app, by its id. */
+/** Accepts or declines an invitation listed in-app, by its id. */
 export const useHandleInvitationMutation = () =>
   useMutation<AcceptInvitationResponse, ApiError, { invitationId: string; action: 'accept' | 'decline' }>({
     mutationKey: meKeys.handleInvitation,

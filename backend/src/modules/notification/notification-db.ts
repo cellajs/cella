@@ -18,7 +18,7 @@ import { usersTable } from '#/modules/user/user-db';
 export const digestFrequencies = ['off', 'daily', 'weekly'] as const;
 export type DigestFrequency = (typeof digestFrequencies)[number];
 
-/** Column defaults; every reader answers these for a user without a row. */
+/** Column defaults; every reader returns these for a user without a row. */
 export const defaultPreferences = { mentionEmails: true, commentEmails: false, digest: 'weekly' } as const satisfies z.infer<
   typeof preferencesSchema
 >;

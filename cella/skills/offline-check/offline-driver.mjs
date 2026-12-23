@@ -76,7 +76,7 @@ function watch(page) {
   page.on('requestfailed', (request) => keep(`failed ${request.url().replace(baseUrl, '')} ${request.failure()?.errorText}`));
 }
 
-/** `offline` is flight mode; any other mode leaves the network up with the API and the relay never answering. */
+/** `offline` is flight mode; any other mode leaves the network up with the API and the relay never responding. */
 async function cut(context, mode) {
   if (mode === 'offline') return context.setOffline(true);
   await context.route('**/api/**', () => {});
@@ -138,7 +138,7 @@ await experiment('reload', async () => {
   }
 });
 
-// The API stops answering while the network stays up: the app counts as offline within a probe, not three.
+// The API stops responding while the network stays up: the app counts as offline within a probe, not three.
 await experiment('detect', async () => {
   const { context, page } = await device({ warm: [pagePaths[0]] });
   await cut(context, 'unreachable');
@@ -147,7 +147,7 @@ await experiment('detect', async () => {
   await page.reload({ waitUntil: 'commit' });
   await offline.catch(() => null);
   const ms = Date.now() - started;
-  check('an API that never answers counts as offline within 10s', ms < 10_000, { ms });
+  check('an API that never responds counts as offline within 10s', ms < 10_000, { ms });
   await context.close();
 });
 
@@ -311,10 +311,10 @@ await experiment('description', async () => {
   let saved = false;
   while (!saved && Date.now() - started < 30_000) {
     await page.waitForTimeout(1000);
-    const answer = await page.request.get(row, { headers: { origin: baseUrl } }).catch(() => null);
-    const body = answer ? await answer.text() : '';
-    saved = !!answer?.ok() && body.includes(offline);
-    if (!saved) log('server row', { status: answer?.status() ?? null, body: body.slice(0, 160) });
+    const response = await page.request.get(row, { headers: { origin: baseUrl } }).catch(() => null);
+    const body = response ? await response.text() : '';
+    saved = !!response?.ok() && body.includes(offline);
+    if (!saved) log('server row', { status: response?.status() ?? null, body: body.slice(0, 160) });
   }
   const toasts = (await page.locator('[data-slot="toast"]').allTextContents()).join(' | ');
   check('offline edit of a row edited elsewhere reaches the server', saved, { ms: Date.now() - started, row: name });

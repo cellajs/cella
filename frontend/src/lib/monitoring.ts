@@ -208,8 +208,8 @@ export const captureHandledError = (name: string, error: unknown, attributes: Cl
 };
 
 export const reportNoResponse = (step: string, ms: number): void => {
-  console.warn(`[${step}] No answer within ${ms} ms`);
-  captureHandledError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
+  console.warn(`[${step}] No response within ${ms} ms`);
+  captureHandledError('no_response', new Error(`${step} did not respond within ${ms} ms`), { step });
 };
 
 /** Never rejects: resolves true only when the step succeeds within `ms`. */

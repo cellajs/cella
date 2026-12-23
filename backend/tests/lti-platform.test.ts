@@ -65,10 +65,10 @@ describe('LTI platform', async () => {
   type OrgUser = Awaited<ReturnType<typeof orgWithUser>>;
 
   async function startRegistration({ path, headers }: OrgUser, registrationUrl = toolRegistrationUrl) {
-    const answer = await call(startLtiToolRegistration, { path, body: { registrationUrl }, headers });
-    const started = answer.data;
+    const result = await call(startLtiToolRegistration, { path, body: { registrationUrl }, headers });
+    const started = result.data;
     const url = started ? new URL(started.url) : null;
-    return { answer, url, token: url?.searchParams.get('registration_token') ?? '' };
+    return { result, url, token: url?.searchParams.get('registration_token') ?? '' };
   }
 
   const register = (token: string, body: object = ltiRegistrationRequest(generateId(), appConfig.slug)) =>
@@ -95,7 +95,7 @@ describe('LTI platform', async () => {
     const { url } = await startRegistration(platformAdmin, link.data?.url);
     expect(url?.searchParams.get('openid_configuration')).toBe(`${appConfig.oauthUrl}/lti/openid-configuration`);
 
-    // `oauth` answers in-process, on its own listener, at the addresses the configuration names.
+    // `oauth` responds in-process, on its own listener, at the addresses the configuration lists.
     const transport: GuardedTransport = ({ url: target, method, headers, body }) =>
       fetch(new URL(`${target.pathname}${target.search}`, oauth.issuer), { method, headers, body, redirect: 'manual' });
     const connection = await registerLtiPlatformOp(
@@ -146,7 +146,7 @@ describe('LTI platform', async () => {
     const { messages: _messages, ...withoutMessages } = config;
     expect((await registered({ ...request, [ltiToolConfigurationMember]: withoutMessages }))[ltiToolConfigurationMember].messages).toEqual([]);
 
-    // Extra response and grant types are accepted; the answer names only the ones the platform records.
+    // Extra response and grant types are accepted; the response lists only the ones the platform records.
     const moreTypes = await registered({
       ...request,
       response_types: ['code', 'id_token'],
@@ -221,7 +221,7 @@ describe('LTI platform', async () => {
     const member = await createFactorOrgUser(admin.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...admin, headers: { ...defaultHeaders, Cookie: member.sessionCookie } };
 
-    await expectRejection((await startRegistration(asMember)).answer, 403, 'forbidden', 'start');
+    await expectRejection((await startRegistration(asMember)).result, 403, 'forbidden', 'start');
     const path = installationPath(asMember, installationId);
     await expectRejection(await call(approveLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'approve');
     await expectRejection(await call(deleteLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'delete');

@@ -137,8 +137,8 @@ function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
 async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const headers = Object.fromEntries(new Headers(init.headers));
-  const { status, headers: answered, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
-  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
+  const { status, headers: responseHeaders, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
+  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: responseHeaders });
 }
 
 /** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */

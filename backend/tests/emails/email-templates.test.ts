@@ -54,7 +54,7 @@ describe('email template rendering', () => {
       it(`${name} contains no raw translation keys in ${lng}`, async () => {
         const translated = def.translate(lng, statics);
         const html = await render(def.component({ ...translated, ...recipient, frame: emailFrame(def, statics, lng, previewRequestDetails) }));
-        // i18next answers a key it cannot resolve with the key minus its namespace.
+        // i18next returns the key minus its namespace for a key it cannot resolve.
         const rawKeyPattern = /\bemail\.[a-z0-9_]+(?:\.[a-z0-9_]+)+\b/;
         expect(html).not.toMatch(rawKeyPattern);
       });

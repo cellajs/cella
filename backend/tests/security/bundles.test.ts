@@ -209,7 +209,7 @@ describe('Bundles', async () => {
     });
   });
 
-  // No test reaches Transloadit: these are the default answers, which a test may override.
+  // No test reaches Transloadit: these are the default responses, which a test may override.
   beforeEach(() => {
     vi.mocked(guardedFetch).mockImplementation(async (_url, init) =>
       statusResponse(init?.method === 'DELETE' ? '{"ok":"ASSEMBLY_CANCELED"}' : '{"ok":"ASSEMBLY_UPLOADING"}'),
@@ -232,9 +232,9 @@ describe('Bundles', async () => {
   it('must not start a volume that names a file the caller may not read, of another organization or none at all', async () => {
     const { id } = await create();
     for (const attachmentId of [draftId, foreignId, generateId()]) {
-      const answer = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(attachmentId)], textCount: 0, textBytes: 0 });
-      await expectRejection(answer, 404, 'not_found', attachmentId);
-      expect(JSON.stringify(answer.error)).not.toContain(attachmentId);
+      const result = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(attachmentId)], textCount: 0, textBytes: 0 });
+      await expectRejection(result, 404, 'not_found', attachmentId);
+      expect(JSON.stringify(result.error)).not.toContain(attachmentId);
     }
     expect(sentAssemblies()).toEqual([]);
     expect((await rowOf(id))?.volumes[0]?.status).toBe('pending');
@@ -242,13 +242,13 @@ describe('Bundles', async () => {
 
   it('must not start a volume that names a file the caller may not read, though another of its files is only unsignable', async () => {
     const { id } = await create();
-    const answer = await start(id, {
+    const result = await start(id, {
       volume: 1,
       files: [fileOf(seedFileId, 'a/seed.pdf'), fileOf(draftId, 'a/draft.pdf')],
       textCount: 1,
       textBytes: 1,
     });
-    await expectRejection(answer, 404, 'not_found');
+    await expectRejection(result, 404, 'not_found');
     expect(sentAssemblies()).toEqual([]);
   });
 
@@ -256,12 +256,12 @@ describe('Bundles', async () => {
     const { id } = await create();
     const assemblyId = buildCreateResponse();
     const files = [fileOf(readableId, 'a/kept.pdf'), fileOf(seedFileId, 'a/seed.pdf')];
-    const answer = await start(id, { volume: 1, files, textCount: 1, textBytes: 10 });
-    expect(answer.response.status).toBe(200);
+    const result = await start(id, { volume: 1, files, textCount: 1, textBytes: 10 });
+    expect(result.response.status).toBe(200);
     const [sent] = sentAssemblies();
     expect(sent?.params).toContain('a/kept.pdf');
     expect(sent?.params).not.toContain('a/seed.pdf');
-    expect(dataOf(answer).bundle.volumes[0]).toMatchObject({ fileCount: 2, filesMissing: 1 });
+    expect(dataOf(result).bundle.volumes[0]).toMatchObject({ fileCount: 2, filesMissing: 1 });
 
     // A file the packer cannot fetch adds one to the `filesMissing` the start counted
     expect((await notify(id, 1, sent?.token ?? '', completed(assemblyId, ['f0001']))).status).toBe(204);
@@ -274,12 +274,12 @@ describe('Bundles', async () => {
     expect(sentAssemblies()).toEqual([]);
   });
 
-  it('answers a start Transloadit rejects as the packer being unavailable, not the API, and gives the volume back', async () => {
+  it('responds to a start Transloadit rejects with the packer being unavailable, not the API, and gives the volume back', async () => {
     const { id } = await create();
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'INTERNAL_ERROR' }), { status: 500 }));
-    const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 10 });
-    await expectRejection(answer, 503, 'bundle_unavailable');
-    expect(answer.error).toMatchObject({ reason: 'packer_rejected' });
+    const result = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 10 });
+    await expectRejection(result, 503, 'bundle_unavailable');
+    expect(result.error).toMatchObject({ reason: 'packer_rejected' });
     expect((await rowOf(id))?.volumes[0]).toMatchObject({ status: 'pending', startedAt: null });
   });
 
@@ -328,19 +328,19 @@ describe('Bundles', async () => {
     expect(sentAssemblies()).toEqual([]);
   });
 
-  it('answers a start with its upload target and the bundle it moved on, and a repeat with the same target', async () => {
+  it('responds to a start with its upload target and the bundle it moved on, and to a repeat with the same target', async () => {
     const { id } = await create();
     const assemblyId = buildCreateResponse();
     const body = { volume: 1, files: [fileOf(readableId, 'Group A/essay.pdf')], textCount: 2, textBytes: 300 };
     const first = await start(id, body);
     const again = await start(id, body);
 
-    const answer = dataOf(first);
-    expect(answer.assemblyUrl).toContain(assemblyId);
-    expect(answer.bundle).toMatchObject({ id, status: 'building', keys: { '1': keyOf(id) } });
-    expect(answer.bundle.volumes[0]).toMatchObject({ status: 'uploading', fileCount: 1, textCount: 2, bytes: 1300, failure: null });
-    expect(answer.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
-    expect(again.data).toMatchObject({ tusUrl: answer.tusUrl, assemblyUrl: answer.assemblyUrl });
+    const data = dataOf(first);
+    expect(data.assemblyUrl).toContain(assemblyId);
+    expect(data.bundle).toMatchObject({ id, status: 'building', keys: { '1': keyOf(id) } });
+    expect(data.bundle.volumes[0]).toMatchObject({ status: 'uploading', fileCount: 1, textCount: 2, bytes: 1300, failure: null });
+    expect(data.bundle.volumes[0]?.startedAt).toEqual(expect.any(String));
+    expect(again.data).toMatchObject({ tusUrl: data.tusUrl, assemblyUrl: data.assemblyUrl });
     expect(sentAssemblies()).toHaveLength(1);
     // The start writes fields only the server writes: the stored `stx` stays the create's.
     expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'test' });
@@ -365,8 +365,8 @@ describe('Bundles', async () => {
         WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION test_reject_bundle();`),
     );
     try {
-      const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
-      expect(answer.response.status).toBeGreaterThanOrEqual(500);
+      const result = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
+      expect(result.response.status).toBeGreaterThanOrEqual(500);
     } finally {
       await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS test_reject_bundle ON bundles; DROP FUNCTION IF EXISTS test_reject_bundle();'));
     }
@@ -410,7 +410,7 @@ describe('Bundles', async () => {
     expect(days).toBe(appConfig.retention.bundleDaysAfterReady);
   });
 
-  it('answers a callback for a deleted bundle as done, and changes nothing', async () => {
+  it('accepts a callback for a deleted bundle as done, and changes nothing', async () => {
     const { id, volume } = await started();
     expect((await call(batchDeleteBundles, { path: path(), body: { ids: [id] }, headers: as(creator) })).response.status).toBe(200);
     const deleted = await rowOf(id);
@@ -549,7 +549,7 @@ describe('Bundles', async () => {
       }
     }
 
-    // Positive control: once the member's role reads every bundle, both answers count them.
+    // Positive control: once the member's role reads every bundle, both responses count them.
     Object.assign(buildPolicyIndex(policyMatrix, 'bundle').get(`organization:${memberRole}`) ?? {}, { read: 1 });
     for (const seen of await counts(member)) expect(seen?.entities).toHaveProperty('bundle');
   });
@@ -558,7 +558,7 @@ describe('Bundles', async () => {
     await expectRejection(await create(member), 403, 'forbidden');
   });
 
-  it('must not answer a replayed create with a bundle its creator no longer reads', async () => {
+  it('must not respond to a replayed create with a bundle its creator no longer reads', async () => {
     const demoted = await createOrgUser(organization.id, 'bundle-demoted', adminRole);
     const { id, response } = await create(demoted);
     expect(response.status).toBe(201);
@@ -641,12 +641,12 @@ describe('Bundles', async () => {
       expect(storage).toEqual({ bucket_name: appConfig.s3.privateBucketName, keys: { '1': keyOf(entityId) } });
   });
 
-  it('must not answer the Assembly details of a bundle in any response', async () => {
+  it('must not return the Assembly details of a bundle in any response', async () => {
     const created = await create();
     const assemblyId = buildCreateResponse();
     const target = await start(created.id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 1 });
     const bundlePath = { ...path(), bundleId: created.id };
-    const answers = [
+    const bodies = [
       created.data,
       target.data,
       (await call(getBundle, { path: bundlePath, headers: as(creator) })).data,
@@ -654,8 +654,8 @@ describe('Bundles', async () => {
       (await call(refreshBundle, { path: bundlePath, headers: as(creator) })).data,
     ];
     const { token } = sentAssemblies().at(-1) ?? { token: '' };
-    for (const answer of answers) {
-      const text = JSON.stringify(answer);
+    for (const body of bodies) {
+      const text = JSON.stringify(body);
       expect(text).not.toContain('"assemblies"');
       expect(text).not.toContain('tokenHash');
       expect(text).not.toContain(token);

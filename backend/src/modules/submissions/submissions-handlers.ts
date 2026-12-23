@@ -17,7 +17,7 @@ app.openapi(submissionRoutes.createSubmission, async (ctx) => {
   const input = ctx.req.valid('json');
   if (input.kind === 'waitlist') requireSwitchOn({ feature: 'waitlist' });
   const stored = createSubmissionOp(ctx, input);
-  // Waitlist and info answers never wait: their timing would reveal whether an address has an account or is listed.
+  // Waitlist and info responses never wait: their timing would reveal whether an address has an account or is listed.
   if (input.kind === 'contact') await stored;
   else stored.catch((err) => log.error('Failed to store a submission', { err }));
   return ctx.body(null, 204);

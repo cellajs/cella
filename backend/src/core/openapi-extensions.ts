@@ -39,7 +39,7 @@ const extensionMap = {
   },
   'x-cache': {
     id: 'xCache',
-    description: 'Answers the endpoint may give from memory, after its guards and ahead of its rate limiter',
+    description: 'Responses the endpoint may serve from memory, after its guards and ahead of its rate limiter',
     required: false,
     kind: 'middleware',
   },

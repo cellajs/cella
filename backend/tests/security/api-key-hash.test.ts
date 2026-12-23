@@ -34,8 +34,8 @@ describe('API key planted in the database', async () => {
       last4: parsed.last4,
     });
 
-    const answer = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(key) });
-    await expectRejection(answer, 401, 'unauthorized');
-    expect(answer.error?.reason).toBe('invalid_api_key');
+    const result = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(key) });
+    await expectRejection(result, 401, 'unauthorized');
+    expect(result.error?.reason).toBe('invalid_api_key');
   });
 });

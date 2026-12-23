@@ -90,7 +90,7 @@ describe('System admin writes', async () => {
     const update = () => call(updateOrganization, { path, body: { name: 'Support fix' }, headers });
     const list = () => call(listAttachments, { path, headers });
 
-    // `tenantGuard` answers before `orgGuard`: the tenant rejects an admin who holds no membership in it.
+    // `tenantGuard` decides before `orgGuard`: the tenant rejects an admin who holds no membership in it.
     await expectRejection(await update(), 403, 'forbidden');
     await expectRejection(await list(), 403, 'forbidden');
 

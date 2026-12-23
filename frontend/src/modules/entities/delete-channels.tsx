@@ -29,13 +29,13 @@ export function DeleteChannels<TRow extends DeletableChannel>({ channels, send, 
   const mutation = useMutation<BatchRejections, ApiError, TRow[]>({
     mutationKey: keys.delete,
     mutationFn: (rows) => deleteInBatches(rows, send),
-    onSuccess: (answer, rows) => {
+    onSuccess: (result, rows) => {
       cacheRemove(keys.list.base, rows);
       removeDetailQueriesOnceUnobserved(
         keys.detail.base,
         rows.map(({ id }) => id),
       );
-      toastDeleteResult(resource, rows.length, answer.rejectedIds.length);
+      toastDeleteResult(resource, rows.length, result.rejectedIds.length);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   });

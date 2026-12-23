@@ -2,7 +2,7 @@
 
 // Boot smoke for a checkout or a new app: starts the dev stack, signs in as the seeded admin and opens the first pages.
 // Usage, from the app's repo root: [START='pnpm dev'] [EMAIL=<admin email>] [OUT_DIR=<dir>] node <cella>/cella/skills/verify/smoke-driver.mjs
-// START= (empty) attaches to a stack that already answers at the app's URLs.
+// START= (empty) attaches to a stack that already responds at the app's URLs.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -53,7 +53,7 @@ const fail = (message) => {
   throw new Error(message);
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const answers = (url, accept) =>
+const responds = (url, accept) =>
   fetch(url).then(
     (response) => accept(response.status),
     () => false,
@@ -136,7 +136,8 @@ const signInWithPrintedLink = async () => {
 let browser = null;
 try {
   if (startCommand) {
-    if (await answers(base, (status) => status < 500)) fail(`Something already answers at ${base}. Stop it, or run with START= to smoke that stack.`);
+    if (await responds(base, (status) => status < 500))
+      fail(`Something already responds at ${base}. Stop it, or run with START= to smoke that stack.`);
     const [command, ...args] = startCommand.split(/\s+/);
     const out = openSync(logPath, 'w');
     stack = spawn(command, args, { detached: true, stdio: ['ignore', out, out] });
@@ -144,12 +145,12 @@ try {
   }
 
   const deadline = Date.now() + bootMs;
-  while (!((await answers(base, (status) => status < 500)) && (await answers(`${api}/health`, (status) => status < 300)))) {
+  while (!((await responds(base, (status) => status < 500)) && (await responds(`${api}/health`, (status) => status < 300)))) {
     if (stack && stack.exitCode !== null) fail(`The stack stopped while starting (exit ${stack.exitCode}): see ${logPath}`);
-    if (Date.now() > deadline) fail(`Nothing answered at ${base} and ${api}/health within ${bootMs / 60_000} minutes: see ${logPath}`);
+    if (Date.now() > deadline) fail(`Nothing responded at ${base} and ${api}/health within ${bootMs / 60_000} minutes: see ${logPath}`);
     await sleep(2000);
   }
-  check('the frontend and the API answer', true, { base, api, ms: Date.now() - t0 });
+  check('the frontend and the API respond', true, { base, api, ms: Date.now() - t0 });
 
   // The API reports the grade CDC gives itself; below healthy, no change reaches another tab.
   const cdcDeadline = Date.now() + 60_000;
@@ -163,7 +164,7 @@ try {
     await sleep(2000);
   }
   check('CDC is connected and reads the replication stream', cdc?.status === 'healthy', {
-    status: cdc?.status ?? 'no answer',
+    status: cdc?.status ?? 'no response',
     reason: cdc?.reason,
   });
 
@@ -171,7 +172,7 @@ try {
   const call = async (path, init) => {
     const headers = init ? { cookie, 'content-type': 'application/json' } : { cookie };
     const response = await fetch(`${api}${path}`, { method: init?.method, headers, body: init && JSON.stringify(init.body) });
-    if (!response.ok) fail(`${init?.method ?? 'GET'} ${path} answered ${response.status}`);
+    if (!response.ok) fail(`${init?.method ?? 'GET'} ${path} returned ${response.status}`);
     return response.json();
   };
   const { user } = await call('/me');

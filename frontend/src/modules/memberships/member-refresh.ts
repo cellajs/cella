@@ -5,9 +5,9 @@ import { memberQueryKeys } from '~/modules/memberships/query';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { queryClient } from '~/query/query-client';
 
-/** Membership ids this tab's own request answered with, each to the time its echo stops counting. */
+/** Membership ids in the response to this tab's own request, each to the time its echo stops counting. */
 const returnedMemberships = new Map<string, number>();
-// An echo follows its answer within a second or two: a note kept longer would skip a later write's echo.
+// An echo follows its response within a second or two: a note kept longer would skip a later write's echo.
 const echoMs = 10_000;
 
 /** Notes a membership this tab's own request put in the cache: that request's echo refetches nothing. */
@@ -19,7 +19,7 @@ export function noteReturnedMembership(id: string): void {
   returnedMemberships.set(id, now + echoMs);
 }
 
-/** Whether a signal about membership `id` echoes this tab's cached answer; each note matches one signal. */
+/** Whether a signal about membership `id` echoes this tab's cached response; each note matches one signal. */
 export function isReturnedEcho(id: string, requestId: string | undefined): boolean {
   const until = returnedMemberships.get(id);
   returnedMemberships.delete(id);

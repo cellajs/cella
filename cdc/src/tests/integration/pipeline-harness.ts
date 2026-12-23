@@ -14,7 +14,7 @@ import { wsClient } from '../../network/websocket-client';
 import { subscribeWithReconnect } from '../../pipeline/replication';
 import { stopCdc } from '../../pipeline/start';
 
-/** Poll `holds` until it answers true or the deadline passes. */
+/** Poll `holds` until it returns true or the deadline passes. */
 export async function waitFor(holds: () => boolean | Promise<boolean>, timeoutMs: number, label: string): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

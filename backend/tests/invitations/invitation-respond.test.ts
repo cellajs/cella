@@ -124,7 +124,7 @@ describe('Invitation response', async () => {
     expect(declinedInvitations[0].declinedAt).toBeDefined();
   });
 
-  it('answers a declining invitee with the organization as a channel base, without its settings or writers', async () => {
+  it('responds to a declining invitee with the organization as a channel base, without its settings or writers', async () => {
     const organization = await createOrg();
     const invitedUser = await createTestUser('invited@example.com');
     const { invitation } = await createInvitation({
@@ -178,7 +178,7 @@ describe('Invitation response', async () => {
     const attacker = await createTestUser('attacker@example.com');
     const attackerSession = await createTestSession(attacker);
 
-    // GHSA-fmh4-wcc4-5jm3: by id, only the bound user answers an invitation; an unbound one needs its emailed token.
+    // GHSA-fmh4-wcc4-5jm3: by id, only the bound user decides on an invitation; an unbound one needs its emailed token.
     const bound = await createInvitation({
       organization,
       email: invitedUser.email,

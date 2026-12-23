@@ -176,14 +176,14 @@ export const validateMountPath = (path: string, routePaths: string[]) => {
   };
   if (firstSegment(path).startsWith(':')) {
     rejectMount(
-      'it starts with a param, which would answer for the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
+      'it starts with a param, which would match the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
     );
   }
   if (firstSegment(path) === '') {
     const shadowing = routePaths.find((routePath) => firstSegment(routePath).startsWith(':'));
     if (shadowing) {
       rejectMount(
-        `its route ${shadowing} starts with a param, which would answer for the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
+        `its route ${shadowing} starts with a param, which would match the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
       );
     }
   }
@@ -241,7 +241,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
       existing.length > 0
         ? ['its own middleware', 'move that check into xGuard, which runs ahead of xCache, or drop xCache']
         : ['its precondition check (ETag and If-Match)', 'drop xCache from a route for one entity'];
-    throw new Error(`[routes] ${route}: xCache answers a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
+    throw new Error(`[routes] ${route}: xCache serves a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
   }
 
   if (!authGuard?.__provides?.some((key) => key === 'actor' || key === 'public')) {
@@ -286,7 +286,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const owners = chainErrors(config, xMiddlewares);
   for (const [code, owner] of owners) {
     if (config.responses[code] === sharedErrorResponses[code]) {
-      throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} answers with. Drop it.`);
+      throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} responds with. Drop it.`);
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };

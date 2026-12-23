@@ -140,7 +140,7 @@ export const preconditionHeaders = ({ writes }: PreconditionTarget): ParameterDo
         {
           name: 'If-None-Match',
           in: 'header' as const,
-          description: 'Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.',
+          description: 'Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.',
           schema: tagListSchema,
         },
       ]),
@@ -148,8 +148,8 @@ export const preconditionHeaders = ({ writes }: PreconditionTarget): ParameterDo
     name: 'If-Match',
     in: 'header',
     description: writes
-      ? 'Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.'
-      : 'Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.',
+      ? 'Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.'
+      : 'Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.',
     schema: tagListSchema,
   },
 ];
@@ -230,7 +230,7 @@ export const preconditionsMiddleware = ({ entityType, param, writes, returnsEnti
       entityType,
     );
     if (!version) {
-      if (checksAuthoringRules) authoringMistake(`${route} answers 200 with no ${entityType}: its entity tag needs entityType, id and updatedAt.`);
+      if (checksAuthoringRules) authoringMistake(`${route} returns 200 with no ${entityType}: its entity tag needs entityType, id and updatedAt.`);
       return;
     }
     const tag = entityTag(entityType, version.id, version.updatedAt);

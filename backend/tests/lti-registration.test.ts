@@ -53,7 +53,7 @@ const platformConfiguration = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A platform that reads the registration's key set before it answers, as Brightspace does. */
+/** A platform that reads the registration's key set before it responds, as Brightspace does. */
 const fakePlatform = (configuration = platformConfiguration(), { clientId = `client-${nanoid(8)}`, onConfiguration = async () => {} } = {}) => {
   const registrations: { authorization: string | undefined; body: Record<string, unknown>; keySetStatus: number }[] = [];
   const requests: string[] = [];
@@ -112,15 +112,15 @@ describe('LTI registration', async () => {
   async function mintLink(role = adminRole) {
     const org = await createTestOrganization();
     const user = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, role);
-    const answer = await call(createLtiRegistrationLink, {
+    const result = await call(createLtiRegistrationLink, {
       path: { organizationId: org.id },
       headers: { ...defaultHeaders, Cookie: user.sessionCookie },
     });
-    const created = answer.data;
-    return { org, user, answer, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
+    const created = result.data;
+    return { org, user, result, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
   }
 
-  // The launch builds on this connection; its key set already answers while the platform handles the registration.
+  // The launch builds on this connection; its key set is already served while the platform handles the registration.
   it("stores the platform's connection with the client id it returned, written by the admin who created the link", async () => {
     const { org, user, link } = await mintLink();
     const platform = fakePlatform();
@@ -198,7 +198,7 @@ describe('LTI registration', async () => {
   });
 
   // A rejected registration leaves nothing behind, and the admins' list hides its connection while it is pending.
-  it('deletes the pending connection of a registration the platform rejects, and its key set answers no more', async () => {
+  it('deletes the pending connection of a registration the platform rejects, and its key set is served no more', async () => {
     const { org, user, link } = await mintLink();
     const keySets: string[] = [];
     const listed: unknown[] = [];
@@ -362,7 +362,7 @@ describe('LTI registration', async () => {
   });
 
   it('rejects a member creating a registration link', async () => {
-    const { answer } = await mintLink(memberRole);
-    await expectRejection(answer, 403, 'forbidden');
+    const { result } = await mintLink(memberRole);
+    await expectRejection(result, 403, 'forbidden');
   });
 });

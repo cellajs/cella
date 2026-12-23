@@ -36,7 +36,7 @@ export function OAuthConsentPage() {
     void navigate({ to: '/auth/authenticate', search: { redirect }, replace: true });
   }, [unauthenticated, navigate, uid]);
 
-  // An expired or unknown interaction is an answer, not a wait.
+  // An expired or unknown interaction is a response, not a wait.
   if (error && !unauthenticated) return <ErrorNotice error={error} boundary="auth" />;
   if (isPending || !data) return <Spinner size="lg" />;
 

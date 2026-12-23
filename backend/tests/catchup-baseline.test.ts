@@ -59,7 +59,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
     expect(summary).not.toHaveProperty('entitySeqs');
   });
 
-  it('answers an org lane with its frontier (org member, unconditional read)', async () => {
+  it('returns an org lane with its frontier (org member, unconditional read)', async () => {
     const orgId = tenant.organization.id;
     const result = await call(catchUpMyStream, {
       body: { lanes: [{ organizationId: orgId, productType: 'attachment', cursor: 40 }] },
@@ -71,7 +71,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
     expect(lanes).toEqual([{ organizationId: orgId, productType: 'attachment', status: 'ok', frontier: 42 }]);
   });
 
-  it('answers a lane on an org the caller is no part of, without leaking numbers', async () => {
+  it('returns a lane on an org the caller is no part of, without leaking numbers', async () => {
     const orgId = tenant.organization.id;
     const result = await call(catchUpMyStream, {
       body: {

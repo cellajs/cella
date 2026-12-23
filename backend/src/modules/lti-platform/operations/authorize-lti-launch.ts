@@ -171,7 +171,7 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   }
 
   // Allow form-action CSP targets across all origins registered by the LTI tool.
-  const answer = (fields: Record<string, string>) => ({
+  const formResponse = (fields: Record<string, string>) => ({
     action: redirectUri,
     fields: { ...fields, ...(request.state && { state: request.state }) },
     formOrigins: launchOrigins(registration),
@@ -186,10 +186,10 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
     const { personId, target } = await spendLaunchRecord({ loginHint, messageHint, clientId: registration.id, sessionId });
     const idToken = await signLtiIdToken(await launchClaims({ nonce, target, personId }));
     log.info('LTI launch', { clientId: registration.id, resourceLinkId: target.resourceLink.id, installationId: target.account.id });
-    return answer({ id_token: idToken });
+    return formResponse({ id_token: idToken });
   } catch (err) {
     if (!(err instanceof LaunchError)) throw err;
     log.warn('LTI launch rejected', { clientId: registration.id, error: err.error, reason: err.reason });
-    return answer({ error: err.error, error_description: err.description });
+    return formResponse({ error: err.error, error_description: err.description });
   }
 }

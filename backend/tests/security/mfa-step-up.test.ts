@@ -48,7 +48,7 @@ describe('MFA toggle step-up', async () => {
     const { user, headers } = await totpUserWithSession(true);
     const disabledEmails = () => emailsTo(user.email).filter(({ statics }) => statics.type === 'mfa-disabled');
 
-    // The second request finds MFA already off and answers 200 too; only the first sends an email.
+    // The second request finds MFA already off and returns 200 too; only the first sends an email.
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
     expect((await call(toggleMfa, { body: { mfaRequired: false }, headers })).response.status).toBe(200);
     expect(disabledEmails()).toHaveLength(1);

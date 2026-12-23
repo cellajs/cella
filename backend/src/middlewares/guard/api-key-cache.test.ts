@@ -22,11 +22,11 @@ describe('api key cache', () => {
   });
 
   it('must not cache a key read before its revocation via a read still in flight at the drop', async () => {
-    let answer: (entry: ApiKeyCacheEntry) => void = () => {};
-    const pending = loadCachedApiKey('hash-3', () => new Promise<ApiKeyCacheEntry>((resolve) => (answer = resolve)));
+    let resolveRead: (entry: ApiKeyCacheEntry) => void = () => {};
+    const pending = loadCachedApiKey('hash-3', () => new Promise<ApiKeyCacheEntry>((resolve) => (resolveRead = resolve)));
 
     dropCachedApiKeys('account-2');
-    answer(keyOf('account-2'));
+    resolveRead(keyOf('account-2'));
     expect((await pending)?.apiKey.revokedAt).toBeNull();
 
     const revoked = await loadCachedApiKey('hash-3', async () => keyOf('account-2', '2026-01-01T00:00:00.000Z'));

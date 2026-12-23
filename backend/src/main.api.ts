@@ -39,7 +39,7 @@ const main = async () => {
   const { port, internalPort } = appConfig.services.backend;
   console.info(`${timestamp()} [boot] mode=${appConfig.mode} port=${port}`);
   if (appConfig.mode === 'development' && !checksAuthoringRules) {
-    console.info(`${timestamp()} [boot] SKIP_AUTHORING_CHECKS is set: answers go unchecked against route authoring rules`);
+    console.info(`${timestamp()} [boot] SKIP_AUTHORING_CHECKS is set: responses go unchecked against route authoring rules`);
   }
 
   // A deployed API never migrates: the migrate companion ran before it.

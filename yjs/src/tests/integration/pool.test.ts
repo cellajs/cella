@@ -43,7 +43,7 @@ describe('6.2 Pool behavior', () => {
     expect(results.sort((a, b) => a - b)).toEqual(Array.from({ length: concurrency }, (_, i) => i));
   });
 
-  it('must not let the tenant of a transaction outlive it: the same pooled connection answers a later query without it', async () => {
+  it('must not let the tenant of a transaction outlive it: the same pooled connection runs a later query without it', async () => {
     // `set_config(..., true)` scopes the settings to the transaction; session-wide, they reach the next query.
     const leakId = '00000000-0000-4000-a000-0000000000a7';
     const inside = await withRlsTx(leakId, async (tx) => {

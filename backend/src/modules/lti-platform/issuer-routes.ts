@@ -29,7 +29,7 @@ const authenticationParams = async (ctx: RequestContext): Promise<Record<string,
   ctx.req.method === 'POST' ? ctx.req.parseBody().catch(() => ({})) : ctx.req.query();
 
 /**
- * The platform's LTI routes under the issuer, beside the provider; each answers 404 while `has.ltiPlatform` is off.
+ * The platform's LTI routes under the issuer, beside the provider; each returns 404 while `has.ltiPlatform` is off.
  * The provider's dynamic client registration stays off: these routes admit an LTI tool only with a registration token.
  */
 export function createLtiIssuerApp(provider: Provider): Hono<Env> {

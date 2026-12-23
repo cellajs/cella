@@ -134,7 +134,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
       { id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text: 'x'.repeat(maxLength.html), styles: {} }], children: [] },
     ]);
     const tooLong = bodyFor(ownScope(), 'too long');
-    // Under the listener's body limit: the route's own cap on the description answers.
+    // Under the listener's body limit: the route's own cap on the description rejects it.
     expect(JSON.stringify({ ...tooLong, description: long }).length).toBeLessThan(appConfig.maxBodyBytes);
     await expectRejection(await materialize({ ...tooLong, description: long }), 413, 'body_too_large');
 
@@ -146,7 +146,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   });
 
   it("must not write through a body that names another tenant's organization", async () => {
-    // The entity is not in the named organization: the route answers 410, the status of a deleted entity.
+    // The entity is not in the named organization: the route returns 410, the status of a deleted entity.
     const forged = await materialize(bodyFor({ organizationId: other.organization.id }, 'forged organization'));
     await expectRejection(forged, 410, 'not_found');
     // A document always belongs to an organization: a body with a null `organizationId` fails validation.
@@ -190,7 +190,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     expect(row?.updatedBy).toBe(admin.id);
   });
 
-  it('answers 410 for an entity that no longer exists, so the relay can drop its rows', async () => {
+  it('returns 410 for an entity that no longer exists, so the relay can drop its rows', async () => {
     const { status, body } = await materialize(bodyFor(ownScope(), 'too late', [owner.user.id], generateId()));
     await expectRejection({ status, body }, 410, 'not_found');
   });

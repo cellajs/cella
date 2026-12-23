@@ -119,7 +119,7 @@ describe('OAuth authorization server', async () => {
     expect(otherOrganization.response.status).toBe(401);
   });
 
-  it('answers every machine 401 at the API with a challenge that names the organization metadata (RFC 9728 §5.1)', async () => {
+  it('gives every machine 401 at the API a challenge that points to the organization metadata (RFC 9728 §5.1)', async () => {
     const client = await serviceAccountClient();
     const { body } = await clientCredentials(client, {
       scope: 'attachment:read',
@@ -143,7 +143,7 @@ describe('OAuth authorization server', async () => {
     expect(await challenge(otherId, bearerHeaders(String(body.access_token)))).toBe(
       `Bearer error="invalid_token", error_description="invalid_token", resource_metadata="${metadata(otherId)}"`,
     );
-    // A hostile organization id goes percent-encoded into the header: the answer stays a 401 and gains no parameter.
+    // A hostile organization id goes percent-encoded into the header: the response stays a 401 and gains no parameter.
     for (const hostile of ['a\nb', 'a\r\nb', 'a", error="x', 'ä']) {
       expect(await challenge(hostile, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(hostile)}"`);
     }

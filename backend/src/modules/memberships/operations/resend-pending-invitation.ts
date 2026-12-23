@@ -8,7 +8,7 @@ import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
 import { requireMemberManagement } from '#/permissions/role-assignment';
 
 /**
- * Resends an invitation's email. Draft and pending ones answer 204 alike; a missing, foreign or declined row is 404.
+ * Resends an invitation's email. Draft and pending ones return 204 alike; a missing, foreign or declined row is 404.
  * @throws AppError 403 `restrict_by_tenant_kind` in a tenant whose kind invites no one.
  * @throws AppError 429 `invitation_limit_reached` past the tenant's daily emails, from {@link emailWithinCaps}.
  */

@@ -9,7 +9,7 @@ export interface ShareFields {
   shareEndsAt: string | null;
 }
 
-/** The fields `~share` and `~unshare` write, which their answer brings into a cached row. */
+/** The fields `~share` and `~unshare` write, which their response brings into a cached row. */
 export const shareFieldKeys = ['shared', 'shareEndsAt'] satisfies (keyof ShareFields)[];
 
 /** Shares need the server and never queue. */

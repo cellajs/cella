@@ -45,28 +45,28 @@ const names = (data: unknown) => (data as { results: Row[] } | undefined)?.resul
 
 registerEntityQueryKeys(keys);
 
-/** A read that answers when the test calls `answer`; `started` resolves once the query called it. */
+/** A read that resolves when the test calls `respond`; `started` resolves once the query called it. */
 function heldRead() {
-  let answer!: (data: ListPage<Row>) => void;
+  let resolveRead!: (data: ListPage<Row>) => void;
   let resolveStarted!: () => void;
   const started = new Promise<void>((resolve) => (resolveStarted = resolve));
   const read = () => {
     resolveStarted();
-    return new Promise<ListPage<Row>>((resolve) => (answer = resolve));
+    return new Promise<ListPage<Row>>((resolve) => (resolveRead = resolve));
   };
-  return { read, started, answer: (data: ListPage<Row>) => answer(data) };
+  return { read, started, respond: (data: ListPage<Row>) => resolveRead(data) };
 }
 
 /** A mutation that stays pending until the returned function settles it. */
 function pendingMutation(operation: string, variables: object) {
-  let answer = () => {};
-  const answered = new Promise<void>((resolve) => (answer = resolve));
+  let respond = () => {};
+  const response = new Promise<void>((resolve) => (respond = resolve));
   const done = queryClient
     .getMutationCache()
-    .build(queryClient, { mutationKey: ['attachment', operation], mutationFn: () => answered })
+    .build(queryClient, { mutationKey: ['attachment', operation], mutationFn: () => response })
     .execute(variables);
   return () => {
-    answer();
+    respond();
     return done;
   };
 }
@@ -93,13 +93,13 @@ describe('a list fetch that ends while rows have pending mutations', () => {
   it('keeps the stored row of a mutation that settled while the read ran', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'mine')));
     const settle = pendingMutation('update', { id: 'edited', ops: { name: 'mine' } });
-    const { read, started, answer } = heldRead();
+    const { read, started, respond } = heldRead();
     const result = queryClient.query(syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), { staleTime: 0 }));
     await started;
 
     await settle();
     queryClient.setQueryData(homeKey, list(row('edited', 'stored', 2)));
-    answer(list(row('edited', 'server')));
+    respond(list(row('edited', 'server')));
 
     expect(names(await result)).toEqual(['edited:stored']);
   });
@@ -107,7 +107,7 @@ describe('a list fetch that ends while rows have pending mutations', () => {
   // No write cancels a list fetch: a write that started and settled within one fetch was undone by it.
   it('keeps what an update, a create and a delete stored that started and settled while the read ran', async () => {
     queryClient.setQueryData(homeKey, list(row('edited', 'cached'), row('deleted', 'cached')));
-    const { read, started, answer } = heldRead();
+    const { read, started, respond } = heldRead();
     const result = queryClient.query(syncedListOptions(queryOptions({ queryKey: homeKey, queryFn: read }), { staleTime: 0 }));
     await started;
 
@@ -118,7 +118,7 @@ describe('a list fetch that ends while rows have pending mutations', () => {
     ];
     await Promise.all(settled.map((settle) => settle()));
     queryClient.setQueryData(homeKey, list(row('created', 'stored', 3), row('edited', 'stored', 2)));
-    answer(list(row('edited', 'server'), row('deleted', 'server')));
+    respond(list(row('edited', 'server'), row('deleted', 'server')));
 
     expect(names(await result)).toEqual(['created:stored', 'edited:stored']);
   });
@@ -190,7 +190,7 @@ async function twoPageList(queryKey: QueryKey, readPage: (pageToken: string) => 
 describe('a paged list fetch that started before an optimistic create', () => {
   it('keeps the created row at the head of the first page, where the cache holds it', async () => {
     const server = ['a', 'b', 'c', 'd'];
-    const { read, started, answer } = heldRead();
+    const { read, started, respond } = heldRead();
     let holding = false;
     const readPage = async (pageToken: string) => (holding && pageToken === '' ? read() : pageOf(server, pageToken));
     const { table, leave, pages } = await twoPageList(keys.list.filtered({ q: 'x' }), readPage);
@@ -200,7 +200,7 @@ describe('a paged list fetch that started before an optimistic create', () => {
     await started;
     pendingMutation('create', { data: [{ id: 'new' }] });
     cacheCreate(['attachment', 'list'], [row('new', 'mine')]);
-    answer(pageOf(server, ''));
+    respond(pageOf(server, ''));
     await refetched;
 
     expect(pages()).toEqual(['new:mine a:a b:b of 5', 'c:c d:d of 4']);
@@ -225,7 +225,7 @@ describe('a paged list fetch that started before an optimistic create', () => {
 // A read on the query's signal was cancelled when its last observer left: the list kept its last patch, as fresh.
 describe('a paged list whose last observer leaves while it reads', () => {
   it('caches its read', async () => {
-    const { read, started, answer } = heldRead();
+    const { read, started, respond } = heldRead();
     const options = syncedListOptions(infiniteQueryOptions({ queryKey: keys.list.filtered({ q: 'x' }), ...tokenPaging(2, () => read()) }), {
       staleTime: 0,
     });
@@ -233,7 +233,7 @@ describe('a paged list whose last observer leaves while it reads', () => {
     await started;
 
     leave();
-    answer(list(row('a', 'fresh')));
+    respond(list(row('a', 'fresh')));
 
     await vi.waitFor(() => expect(queryClient.getQueryData(options.queryKey)?.pages[0].results).toEqual([row('a', 'fresh')]));
   });

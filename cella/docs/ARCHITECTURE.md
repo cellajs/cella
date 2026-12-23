@@ -90,7 +90,7 @@ Channel entities stay conventional CRUD. Product entities get live changes and o
 | **Permission engine** | Decide whether the actor may create, read, update, or delete the row. |
 | **PostgreSQL row-level security** | Prevent a tenant's product reads from crossing the tenant boundary. |
 | **Foreign keys and triggers** | Keep tenant and channel relationships coherent and identity columns immutable. |
-| **Secret columns** | One registry, [secret-columns.ts](../../backend/src/db/secret-columns.ts), keeps secrets out of API responses, logs and CDC row images. In development and tests an answer with a field its response schema does not declare fails with a 500. |
+| **Secret columns** | One registry, [secret-columns.ts](../../backend/src/db/secret-columns.ts), keeps secrets out of API responses, logs and CDC row images. In development and tests a response with a field its schema does not declare fails with a 500. |
 
 The permission engine is in `shared/` so that different parts of the web app can use it.
 
@@ -118,7 +118,7 @@ Cella is built and tested to handle small and medium-sized projects. It scales u
 
 Every service is a singleton. CDC holds the one replication slot, the jobs service the one scheduler.
 
-The client carries work too. It keeps its own cache and fetches what the sync engine announces. The server spreads those fetches over time, and the readers of the same rows share one answer.
+The client carries work too. It keeps its own cache and fetches what the sync engine announces. The server spreads those fetches over time, and the readers of the same rows share one response.
 
 ## Repository map
 

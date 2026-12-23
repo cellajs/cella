@@ -54,10 +54,10 @@ describe('a tenant at its part of the pool', () => {
     held[0].resolve();
     await running[0];
     const next = vi.fn(async () => 'next');
-    const answered = withTenantConnection(db, 'tenant-a', next);
+    const result = withTenantConnection(db, 'tenant-a', next);
     await vi.advanceTimersByTimeAsync(0);
     expect(next).toHaveBeenCalled();
-    expect(await answered).toBe('next');
+    expect(await result).toBe('next');
 
     for (const { resolve } of held) resolve();
     await Promise.all(running);

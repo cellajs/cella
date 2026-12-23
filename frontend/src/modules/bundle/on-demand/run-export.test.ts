@@ -199,7 +199,7 @@ describe('runExport', () => {
     expect(deletes()).toEqual([]);
   });
 
-  it('sends a start again whose answer never came, and the run goes on', async () => {
+  it('sends a start again whose response never came, and the run goes on', async () => {
     sdk.startBundleVolume.mockImplementationOnce(async () => {
       events.push('start:1');
       throw new NetworkError('Failed to fetch: the API is unreachable');
@@ -211,11 +211,11 @@ describe('runExport', () => {
     expect(deletes()).toEqual([]);
   });
 
-  it('resumes an upload whose bytes all went out but whose answer never came, so the packer counts one upload per entry', async () => {
+  it('resumes an upload whose bytes all went out but whose response never came, so the packer counts one upload per entry', async () => {
     vi.useFakeTimers();
     silentPaths.add('manifest.json');
     const run = runExport(definition(oneVolume), options('files'));
-    // Waiting for an answer after the last byte does not count as a stall
+    // Waiting for a response after the last byte does not count as a stall
     await vi.advanceTimersByTimeAsync(60_000);
     expect(uploads.filter(({ path }) => path === 'manifest.json')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(90_000);
@@ -244,7 +244,7 @@ describe('runExport', () => {
     expect(deletes()).toHaveLength(1);
   });
 
-  it('deletes by id a bundle whose create answer was lost, which the server may hold', async () => {
+  it('deletes by id a bundle whose create response was lost, which the server may hold', async () => {
     sdk.createBundle.mockImplementationOnce(async ({ body }: { body: { id: string } }) => {
       events.push(`create:${body.id}`);
       throw new NetworkError('Failed to fetch: the API is unreachable');

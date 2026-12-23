@@ -161,10 +161,10 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       headers: headers(cookie),
     });
 
-  const pulled = async (answer: ReturnType<typeof pull>) => {
-    const { data, response } = await answer;
+  const pulled = async (pending: ReturnType<typeof pull>) => {
+    const { data, response } = await pending;
     expect(response.status).toBe(200);
-    if (!data) throw new Error('the pull must answer');
+    if (!data) throw new Error('the pull must return data');
     const { seedId, update, stateVector } = data;
     return { seedId, update: fromBase64url(update), stateVector: fromBase64url(stateVector) };
   };
@@ -224,19 +224,19 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   });
 
   describe('pull (30)', () => {
-    it('seeds a document never opened from its description, and answers all of it with its seed id and vector', async () => {
+    it('seeds a document never opened from its description, and returns all of it with its seed id and vector', async () => {
       const attachment = await arrange(paragraph('original'));
       expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
 
-      const answer = await pulled(pull(owner.sessionCookie, attachment.id));
+      const result = await pulled(pull(owner.sessionCookie, attachment.id));
       const after = await stored(attachment.id);
-      expect(answer.seedId).toBe(after.seedId);
+      expect(result.seedId).toBe(after.seedId);
       expect(after.rows).toEqual([]);
-      expect(textsOf(answer.update)).toEqual(['original']);
-      expect(Y.decodeStateVector(answer.stateVector)).toEqual(Y.decodeStateVector(Y.encodeStateVector(docOf(after.state!))));
+      expect(textsOf(result.update)).toEqual(['original']);
+      expect(Y.decodeStateVector(result.stateVector)).toEqual(Y.decodeStateVector(Y.encodeStateVector(docOf(after.state!))));
 
       // A second pull reads the same document: one seed, one seed id.
-      expect((await pulled(pull(owner.sessionCookie, attachment.id))).seedId).toBe(answer.seedId);
+      expect((await pulled(pull(owner.sessionCookie, attachment.id))).seedId).toBe(result.seedId);
       // A seed appends nothing, so nothing is announced.
       await barrier();
       expect(heardFor(attachment.id)).toEqual([]);
@@ -244,12 +244,12 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('seeds a document with no description as one empty paragraph', async () => {
       const attachment = await arrange(null);
-      const answer = await pulled(pull(owner.sessionCookie, attachment.id));
-      expect(blockGroups(answer.update)).toBe(1);
-      expect(JSON.parse(stateToBlocksJson(answer.update))).toMatchObject([{ type: 'paragraph', content: [] }]);
+      const result = await pulled(pull(owner.sessionCookie, attachment.id));
+      expect(blockGroups(result.update)).toBe(1);
+      expect(JSON.parse(stateToBlocksJson(result.update))).toMatchObject([{ type: 'paragraph', content: [] }]);
     });
 
-    it('answers only what the caller lacks: the structs it never saw, and the server vector', async () => {
+    it('returns only what the caller lacks: the structs it never saw, and the server vector', async () => {
       const attachment = await arrange(paragraph('original'));
       const first = await pulled(pull(owner.sessionCookie, attachment.id));
       const reader = docOf(first.update);
@@ -313,7 +313,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       await expectRejection(await push(adminCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
     });
 
-    it('answers 404, deleted, for a missing, a soft-deleted and an out-of-scope entity, and seeds nothing for them', async () => {
+    it('returns 404, deleted, for a missing, a soft-deleted and an out-of-scope entity, and seeds nothing for them', async () => {
       const deleted = await arrange(paragraph('gone'));
       await maintenanceDb
         .update(attachmentsTable)
@@ -333,7 +333,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect((await stored(theirs.id)).seedId).toBeNull();
     });
 
-    it("must not pull or push through another tenant's path: the tenant guard answers 403", async () => {
+    it("must not pull or push through another tenant's path: the tenant guard rejects with 403", async () => {
       const theirs = await arrange(paragraph('theirs'), { tenant: other });
       const theirScope = { organizationId: other.organization.id };
       await expectRejection(await pull(owner.sessionCookie, theirs.id, emptyVector, theirScope), 403, 'forbidden', 'pull');
@@ -343,7 +343,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   });
 
   describe('push (32)', () => {
-    it("appends under the caller and answers after the commit: the 200 is the client's Saved", async () => {
+    it("appends under the caller and responds after the commit: the 200 is the client's Saved", async () => {
       const attachment = await arrange(paragraph('original'));
       const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       const { data, response } = await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'typed '));
@@ -397,7 +397,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       expect(heardFor(attachment.id)).toEqual([]);
     });
 
-    it('answers an update that carries nothing with empty, and logs and announces nothing', async () => {
+    it('responds to an update that carries nothing with empty, and logs and announces nothing', async () => {
       const attachment = await arrange(paragraph('original'));
       const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       // The handshake post of a client that holds nothing the server lacks.
@@ -420,9 +420,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     it('must not log an update of another seed id: 409 with the current one', async () => {
       const attachment = await arrange(paragraph('original'));
       const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
-      const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), typeInto(docOf(update), 'stale '));
-      await expectRejection(answer, 409, 'document_reseeded');
-      expect(membersOf(answer.error)).toEqual({ seedId });
+      const result = await push(owner.sessionCookie, attachment.id, randomUUID(), typeInto(docOf(update), 'stale '));
+      await expectRejection(result, 409, 'document_reseeded');
+      expect(membersOf(result.error)).toEqual({ seedId });
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
 
@@ -430,9 +430,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const attachment = await arrange(paragraph('original'));
       const offline = docOf();
       offline.getXmlFragment(yjsFragmentName).insert(0, [new Y.XmlText('offline')]);
-      const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), Y.encodeStateAsUpdate(offline));
-      await expectRejection(answer, 409, 'document_reseeded');
-      expect(membersOf(answer.error)).toEqual({ seedId: null });
+      const result = await push(owner.sessionCookie, attachment.id, randomUUID(), Y.encodeStateAsUpdate(offline));
+      await expectRejection(result, 409, 'document_reseeded');
+      expect(membersOf(result.error)).toEqual({ seedId: null });
       expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
 
       const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));

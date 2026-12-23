@@ -85,7 +85,7 @@ describe('buildMcpTools', () => {
       ok: true,
       output: { params: { organizationId: 'org-1', id: 'a/b' }, query: { q: 'hi', limit: 5 }, ip: '203.0.113.7' },
     });
-    // A rejected argument answers with the route's own validation, which names it.
+    // A rejected argument gets the route's own validation error, which identifies it.
     expect(await list.call(ctx, { id: 'thing-1', limit: 'five' })).toMatchObject({ ok: false, detail: expect.stringMatching(/^limit: /) });
   });
 
@@ -110,7 +110,7 @@ describe('buildMcpTools', () => {
     expect(body[0].stx.mutationId).not.toBe('model');
   });
 
-  it("answers with the route's error type and message, and never with a server error's internals", async () => {
+  it("responds with the route's error type and message, and never with a server error's internals", async () => {
     const reject = named('rejectThing');
     expect(reject.descriptor.annotations.destructiveHint).toBe(true);
 

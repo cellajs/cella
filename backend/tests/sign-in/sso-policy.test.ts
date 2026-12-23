@@ -188,7 +188,7 @@ describe("the tenant's sign-in methods", async () => {
       return { registered, inCatchup: organization.id in data.organizations };
     };
 
-    // REST answers a passkey session `sso_required`: the stream must hand it nothing of the tenant either.
+    // REST rejects a passkey session with `sso_required`: the stream must hand it nothing of the tenant either.
     expect(await streamOn({ authMethod: 'passkey' })).toEqual({ registered: false, inCatchup: false });
     // Positive control: through the tenant's own connection.
     expect(await streamOn({ authMethod: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
@@ -262,7 +262,7 @@ describe("the tenant's sign-in methods", async () => {
     await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, email));
 
-    // Any browser gets the answer every address gets: the inbox learns where to sign in.
+    // Any browser gets the response every address gets: the inbox learns where to sign in.
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
     await vi.waitFor(() =>
       expect(emailsTo(email)).toMatchObject([

@@ -24,8 +24,8 @@ const queueUser = totalAttachments + Math.floor(Math.random() * (totalUsers - to
 const rivalUser = 1;
 const readerUser = 2;
 
-/** An update's answer: the stored row with its writer. */
-type Answer = Record<string, unknown> & { updatedBy?: { id: string } | null };
+/** An update's response: the stored row with its writer. */
+type UpdateResponse = Record<string, unknown> & { updatedBy?: { id: string } | null };
 
 interface Queued {
   row: number;
@@ -68,7 +68,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
         const res = await rivalClient.http.patch(edit.path, { json: edit.json, headers: { cookie: benchCookie(rivalUser) }, name: patchName });
         if (res.status !== 200) continue;
         vu.counter('bench.rows_written');
-        writerOf.set(row, (res.json() as Answer).updatedBy?.id);
+        writerOf.set(row, (res.json() as UpdateResponse).updatedBy?.id);
         expected.set(product.rowId(row), value);
       }
 
@@ -81,7 +81,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
           vu.counter('sync.replay_rejected');
           continue;
         }
-        const stored = res.json() as Answer;
+        const stored = res.json() as UpdateResponse;
         const writer = stored.updatedBy?.id;
         if (stored[product.field] === value || writer !== writerOf.get(row)) vu.counter('bench.rows_written');
         writerOf.set(row, writer);

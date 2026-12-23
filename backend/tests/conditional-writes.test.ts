@@ -24,7 +24,7 @@ import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A write with a stale `If-Match` answers 412: it never overwrites a write its caller did not see. */
+/** A write with a stale `If-Match` is rejected with 412: it never overwrites a write its caller did not see. */
 describe('Conditional writes', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
@@ -158,7 +158,7 @@ const httpMethods = ['get', 'post', 'patch', 'delete'] as const;
 
 const entityTypeOfIdParam = new Map<string, string>(Object.entries(appConfig.entityIdColumnKeys).map(([type, key]) => [key, type]));
 
-/** Each route the app's OpenAPI document gives `If-Match` answers a stale tag with 412 and writes nothing. */
+/** Each route the app's OpenAPI document gives `If-Match` rejects a stale tag with 412 and writes nothing. */
 describe('Stale If-Match on every conditional route', async () => {
   const { baseApp } = await import('#/routes');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'preconditions', version: '0' } });
@@ -270,7 +270,7 @@ describe('Stale If-Match on every conditional route', async () => {
     );
   });
 
-  it.each(routes)('must not answer $name with a stale If-Match other than 412', async (route) => {
+  it.each(routes)('must not respond to $name with a stale If-Match with a status other than 412', async (route) => {
     if (!route.entityType) throw new Error(`${route.name}: its path ends in no channel or product id param`);
     const id = await rowOf(route.entityType);
     const fill = (path: string) => path.replace('{organizationId}', tenant.organization.id).replace(/\{\w+\}/g, id);

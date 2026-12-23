@@ -43,7 +43,7 @@ export const submissionReceivedEmail = defineEmailTemplate<SubmissionReceivedSta
     return {
       headlineHtml: i18n.t(`backend:chat.submission.${kind}`, { email, lng }),
       quote: message,
-      // Only a contact submission holds a message to answer; the headline links the address for the other kinds.
+      // Only a contact submission holds a message to reply to; the headline links the address for the other kinds.
       links: kind === 'contact' ? [reply, open] : [open],
       note: sourceDetailsLine(lng, details),
     };

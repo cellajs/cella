@@ -60,7 +60,7 @@ export {
   streamCatchupResponseSchema,
 } from '#/schemas/stream-schemas';
 /**
- * An app's batch delete answers with it.
+ * An app's batch delete responds with it.
  * @public
  */
 export type { BatchResponseEmpty } from '#/schemas/success-response-schemas';

@@ -91,7 +91,7 @@ describe('Passkey Authentication', async () => {
 
   describe('Passkey Responses', () => {
     // The schema leaves out the credential id, public key and signature counter; nothing strips a body at runtime.
-    it('should answer a new passkey and the account page with the passkey schema fields only', async () => {
+    it('should return a new passkey and the account page with the passkey schema fields only', async () => {
       const user = await createTestUser(signUpUser.email);
       const sessionCookie = await createTestSession(user);
       const { challenge: value, cookie: challengeCookie } = await passkeyChallenge('registration', sessionCookie);

@@ -7,14 +7,14 @@ import { type ResponseIncluded, toChannelResponse } from '#/modules/entities/ope
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 
-/** What {@link toOrganizationResponse} answers. */
+/** What {@link toOrganizationResponse} returns. */
 export type OrganizationResponse = WithActorRefs<
   OrganizationModel & { organizationFlags: OrganizationFlags; setupConfig: OrganizationSetupConfig }
 > & {
   included: ResponseIncluded;
 };
 
-/** An organization as one response answers it (`toChannelResponse`), config defaults merged under its sparse flags and setup config. */
+/** An organization as one response returns it (`toChannelResponse`), config defaults merged under its sparse flags and setup config. */
 export const toOrganizationResponse = (
   ctx: ActorContext,
   organization: OrganizationModel,

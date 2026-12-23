@@ -178,7 +178,7 @@ describe('LTI launch', async () => {
     const otherPerson = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const started = await startLaunch(org, resourceLinkId);
 
-    // All three get one answer: the LTI tool never learns whether a visitor is signed in.
+    // All three get one response: the LTI tool never learns whether a visitor is signed in.
     for (const browser of [null, otherPerson.sessionCookie, await createTestSession(org.admin)]) {
       const launch = await authorize(started, tool.redirectUri, {}, browser);
       expect(launch.action).toBe(tool.redirectUri);
@@ -252,7 +252,7 @@ describe('LTI launch', async () => {
   });
 
   // Attack: a system admin, or a launch started before the audience narrowed, opens a tab outside its audience.
-  // The list and the start answer such a tab as one that does not exist. An unknown audience opens for nobody.
+  // The list and the start respond to such a tab as to one that does not exist. An unknown audience opens for nobody.
   it('lists, starts and launches a tab for its audience alone', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');

@@ -98,9 +98,9 @@ file.
 ## 4. Regenerate and gate
 
 1. If any `*-db.ts` changed, run the generate command `pnpm cella align` prints: it joins the
-   alignments' `hints.json` files, which answer every rename. Never script an answer to drizzle's
-   question. Without a terminal it rejects an unanswered rename and reports it: that answer goes
-   into `--hints`, as the [align skill](../align/SKILL.md) describes. `pnpm generate -- --explain`
+   alignments' `hints.json` files, which hold the input for every rename. Never script input to
+   drizzle's rename prompt. Without a terminal it rejects a rename prompt left without input and
+   reports it: that input goes into `--hints`, as the [align skill](../align/SKILL.md) describes. `pnpm generate -- --explain`
    prints each planned statement first.
 2. `pnpm sdk`, then `pnpm --filter frontend build`. The build imports the SDK, and it writes the
    app-owned `routeTree.gen.ts`, which the typecheck reads. Vite writes that tree before it bundles:

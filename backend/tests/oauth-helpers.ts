@@ -38,13 +38,13 @@ export async function serviceAccountWithKey(
   { role = adminRole, scopes = 'all' }: { role?: ServiceAccountBody['role']; scopes?: KeyScopes } = {},
 ) {
   const call = await createAppClient();
-  const answer = await call(createServiceAccount, {
+  const result = await call(createServiceAccount, {
     path: { organizationId: org.id },
     body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
-  expect(answer.response.status).toBe(201);
-  const created = dataOf(answer);
+  expect(result.response.status).toBe(201);
+  const created = dataOf(result);
   return { clientId: created.serviceAccount.id, clientSecret: created.apiKey!.secret, keyId: created.apiKey!.id };
 }
 
@@ -87,7 +87,7 @@ export const parseForm = (page: string) => {
 /**
  * Sends a launch's authentication request like a browser: a navigation without cookies, then the page's post.
  * @param cookie The app session this browser holds, sent with the post only.
- * @returns The page the launch endpoint answers last.
+ * @returns The page the launch endpoint returns last.
  */
 export async function sendLtiAuthenticationRequest(issuer: string, query: URLSearchParams, cookie?: string) {
   const first = await fetch(`${issuer}/lti/authorize?${query}`);
@@ -155,7 +155,7 @@ export async function startTestOauthServer(): Promise<TestOauthServer> {
 }
 
 /**
- * Answers the provider's fetch of a Client ID Metadata Document from memory, keyed by its `client_id` URL.
+ * Serves the provider's fetch of a Client ID Metadata Document from memory, keyed by its `client_id` URL.
  * @returns A function that restores the real guarded fetch.
  */
 export function serveClientMetadataDocuments(documents: Record<string, Record<string, unknown>>): () => void {
@@ -166,7 +166,7 @@ export function serveClientMetadataDocuments(documents: Record<string, Record<st
   return () => vi.mocked(guardedFetch).mockImplementation(realGuardedFetch);
 }
 
-/** A guarded fetch answer with a JSON body. */
+/** A guarded fetch response with a JSON body. */
 export const jsonResponse = (url: string, status: number, document: unknown): GuardedResponse => {
   const body = Buffer.from(JSON.stringify(document));
   return { url, status, headers: new Headers({ 'content-type': 'application/json' }), body, text: body.toString() };
@@ -239,7 +239,7 @@ export async function startAuthorization(issuer: string, input: AuthorizationInp
 
 /**
  * Runs the PKCE authorization request through the consent routes up to the redirect back to the client.
- * @returns `failure`: the details or decision answer when it is not 200, or the error the redirect carries.
+ * @returns `failure`: the details or decision response when it is not 200, or the error the redirect carries.
  */
 export async function authorizationCode(
   issuer: string,

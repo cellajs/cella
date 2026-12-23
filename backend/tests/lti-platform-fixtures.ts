@@ -2,7 +2,7 @@
 
 import { ltiNrps } from '#/lib/lti-vocabulary';
 
-/** A learning platform's answers to the LTI tool, after the platform's own source, which each builder cites. */
+/** A learning platform's responses to the LTI tool, after the platform's own source, which each builder cites. */
 export interface PlatformFixture {
   configurationUrl: string;
   configuration: Record<string, unknown> & { issuer: string; registration_endpoint: string; token_endpoint: string };
@@ -15,7 +15,7 @@ const nrpsHeaders = { 'Content-Type': ltiNrps.mediaType };
 
 /**
  * Instructure's hosted Canvas, after canvas-lms `SecurityController#openid_configuration` and `Lti::Oidc.auth_domain`.
- * Its registration answer follows `DynamicRegistrationController#render_registration`.
+ * Its registration response follows `DynamicRegistrationController#render_registration`.
  */
 export const canvasPlatform = (schoolHost: string, clientId: string): PlatformFixture => {
   const issuer = 'https://canvas.instructure.com';

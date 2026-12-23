@@ -23,7 +23,7 @@ interface SendCall {
   content: Record<string, unknown>;
 }
 
-/** A homeserver whose bot is in an unencrypted room and that answers every send with `sendResponse`. */
+/** A homeserver whose bot is in an unencrypted room and that responds to every send with `sendResponse`. */
 const homeserver = (sendResponse: () => Response) => {
   const sends: SendCall[] = [];
   vi.mocked(fetch).mockImplementation(async (input, init) => {

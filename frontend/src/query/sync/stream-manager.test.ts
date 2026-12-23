@@ -109,8 +109,8 @@ vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.f
 /** Flush pending microtasks so awaited catchup continuations run. */
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-const answer: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 3 };
-const answered = () => Promise.resolve(answer);
+const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 3 };
+const catchupAtOnce = () => Promise.resolve(catchupResponse);
 
 const changeFrame = (organizationId: string): StreamChange => ({
   action: 'update',
@@ -128,7 +128,7 @@ const posted = (type: LeaderMessage['type']) => tabs.postToFollowers.mock.calls.
 
 let current: { disconnect: () => void } | undefined;
 
-/** A new page's stream manager; each catchup request waits for `resolveCatchup` unless `catchup` answers it. */
+/** A new page's stream manager; each catchup request waits for `resolveCatchup` unless `catchup` resolves it. */
 async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
   vi.resetModules();
   const { streamManager: manager } = await import('~/query/sync/stream-manager');
@@ -143,7 +143,7 @@ async function createHarness(catchup?: () => Promise<CatchUpMyStreamResponse>) {
           order.push('catchup-start');
           resolveCatchup = () => {
             order.push('catchup-done');
-            resolve(answer);
+            resolve(catchupResponse);
           };
         })),
   );
@@ -198,7 +198,7 @@ describe('StreamManager subscribe-then-snapshot', () => {
       const h = await createHarness(() => {
         reads++;
         if (reads <= bursts) for (let i = 0; i < 501; i++) h.es.emit('change', JSON.stringify(changeFrame(`r${reads}-${i}`)));
-        return answered();
+        return catchupAtOnce();
       });
       await h.manager.connect();
       h.es.emit('offset');
@@ -290,7 +290,7 @@ describe('StreamManager silence watchdog', () => {
   const silenceMs = 75_000;
 
   const liveStream = async () => {
-    const h = await createHarness(answered);
+    const h = await createHarness(catchupAtOnce);
     await h.manager.connect();
     h.es.emit('offset');
     await vi.advanceTimersByTimeAsync(0);
@@ -325,16 +325,16 @@ describe('StreamManager silence watchdog', () => {
   });
 });
 
-describe('a catchup answer, from the leader to its follower tabs', () => {
-  it('is passed on by the leader before it processes the answer itself', async () => {
-    const h = await createHarness(answered);
+describe('a catchup response, from the leader to its follower tabs', () => {
+  it('is passed on by the leader before it processes the response itself', async () => {
+    const h = await createHarness(catchupAtOnce);
 
     await h.manager.connect();
     h.es.emit('offset');
     await tick();
 
-    expect(posted('catchup')).toEqual([{ type: 'catchup', response: answer }]);
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
+    expect(posted('catchup')).toEqual([{ type: 'catchup', response: catchupResponse }]);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
     const postedAt = tabs.postToFollowers.mock.calls.findIndex(([message]) => message.type === 'catchup');
     expect(tabs.postToFollowers.mock.invocationCallOrder[postedAt]).toBeLessThan(sink.handleStreamCatchup.mock.invocationCallOrder[0]);
     expect(h.manager.store.getState().status).toBe('live');
@@ -343,14 +343,14 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
   // A browser tab back from a public page while another led read what it missed only at a later frame of the same lane.
   it('is processed by a follower, which runs one catchup of its own when it connects', async () => {
     tabs.setLeader(false);
-    const h = await createHarness(answered);
+    const h = await createHarness(catchupAtOnce);
     await h.manager.connect();
     await tick();
 
     expect(sink.catchUpMyStream).toHaveBeenCalledOnce();
-    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(answer);
+    expect(sink.handleStreamCatchup).toHaveBeenCalledExactlyOnceWith(catchupResponse);
 
-    tabs.receive({ type: 'catchup', response: answer });
+    tabs.receive({ type: 'catchup', response: catchupResponse });
     await tick();
 
     expect(sink.handleStreamCatchup).toHaveBeenCalledTimes(2);
@@ -365,7 +365,7 @@ describe('a catchup answer, from the leader to its follower tabs', () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     tabs.setLeader(false);
-    const h = await createHarness(answered);
+    const h = await createHarness(catchupAtOnce);
     if (failing === 'request') sink.catchUpMyStream.mockRejectedValueOnce(new Error('Failed to fetch'));
     else sink.handleStreamCatchup.mockRejectedValueOnce(new Error('Failed to fetch'));
     await h.manager.connect();
@@ -383,7 +383,7 @@ describe('StreamManager changes and signals in follower tabs', () => {
   const change = changeFrame('org-1');
   const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
 
-  it('passes a change on when the leader applies it: one that arrived during catchup follows the catchup answer', async () => {
+  it('passes a change on when the leader applies it: one that arrived during catchup follows the catchup response', async () => {
     const h = await createHarness();
     await h.manager.connect();
     h.es.emit('offset');
@@ -412,11 +412,11 @@ describe('StreamManager changes and signals in follower tabs', () => {
     expect(sink.handleStreamChange).toHaveBeenCalledExactlyOnceWith(change);
     expect(sink.handleStreamSignal).toHaveBeenCalledExactlyOnceWith(signal);
 
-    // A public page disconnects the stream: the browser tab keeps its channel, and takes no frame or answer from it.
+    // A public page disconnects the stream: the browser tab keeps its channel, and takes no frame or response from it.
     h.manager.disconnect();
     tabs.receive({ type: 'stream-change', change });
     tabs.receive({ type: 'stream-signal', signal });
-    tabs.receive({ type: 'catchup', response: answer });
+    tabs.receive({ type: 'catchup', response: catchupResponse });
     await tick();
 
     expect(sink.handleStreamChange).toHaveBeenCalledOnce();
@@ -427,7 +427,7 @@ describe('StreamManager changes and signals in follower tabs', () => {
 
 describe('the health of live delivery', () => {
   const connectLive = async () => {
-    const h = await createHarness(answered);
+    const h = await createHarness(catchupAtOnce);
     await h.manager.connect();
     h.es.emit('offset');
     await tick();
@@ -473,7 +473,7 @@ describe('the health of live delivery', () => {
 
   it('says what its own stream shows once a follower leads, whatever it last heard', async () => {
     tabs.setLeader(false);
-    const h = await createHarness(answered);
+    const h = await createHarness(catchupAtOnce);
     await h.manager.connect();
     tabs.receive({ type: 'sync-health', health: { streamHealthy: false, cdcAway: true } });
 

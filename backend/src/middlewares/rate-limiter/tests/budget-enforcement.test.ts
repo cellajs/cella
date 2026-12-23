@@ -189,7 +189,7 @@ describe('points budget enforcement (end to end)', () => {
     const res = await small.request('http://localhost/t', { method: 'POST' });
     expect(res.status).toBe(429);
 
-    // 10 points are consumed (a rejected request takes none), so 10 remain of the new budget of 20
+    // 10 remain of the new budget of 20: 10 points are consumed, and a rejected request takes none
     budget = 20;
     const { allowed: smallAllowedAfterRaise } = await hammer(small, 20);
     expect(smallAllowedAfterRaise).toBe(10);

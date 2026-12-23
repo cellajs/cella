@@ -128,7 +128,7 @@ export async function failSubmissionInserts() {
 
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
-/** Reads the challenge, credentials and cookie pair from a passkey challenge route's answer. */
+/** Reads the challenge, credentials and cookie pair from a passkey challenge route's response. */
 export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeResponse>) {
   expect(result.response.status).toBe(200);
   const { challenge, credentials } = dataOf(result);
@@ -142,7 +142,7 @@ export async function passkeyChallenge(purpose: 'authentication' | 'mfa' | 'regi
   return issuedChallenge(await call(generatePasskeyChallenge, { body: { purpose }, headers }));
 }
 
-/** Answers a passkey challenge on the sign-in route from a browser holding `cookie`. */
+/** Sends the assertion for a passkey challenge to the sign-in route from a browser holding `cookie`. */
 export async function passkeySignIn(assertion: PasskeyAssertion, cookie: string, purpose: 'authentication' | 'mfa' = 'authentication') {
   const call = await createAppClient();
   const headers = cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders;

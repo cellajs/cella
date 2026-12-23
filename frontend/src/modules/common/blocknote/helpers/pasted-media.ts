@@ -53,7 +53,7 @@ export const mediaLine = (block: InsertedBlock) => {
   return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host: address.host }))] }]);
 };
 
-/** Replaces each media block the media grammar rejects with what `bringIn` answers, else with `mediaLine`. */
+/** Replaces each media block the media grammar rejects with what `bringIn` returns, else with `mediaLine`. */
 export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions): InsertedBlocks =>
   blocks.flatMap((block) => {
     const { bringIn, written, attachmentAt, ...ctx } = options;

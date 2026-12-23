@@ -24,7 +24,7 @@ export const findOrganizationById = async (ctx: DbContext, { id }: { id: string 
 
 /**
  * The organization by id, from the guard's cache or the database; undefined when none has that id.
- * The id reaches the query as sent: one that is no uuid answers 400, as on every other path.
+ * The id reaches the query as sent: one that is no uuid gets a 400, as on every other path.
  * @param organizationId - Lowercase, like the stored id.
  */
 export const loadOrganization = (ctx: DbContext, { organizationId }: { organizationId: string }) =>

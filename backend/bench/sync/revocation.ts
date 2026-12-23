@@ -47,8 +47,9 @@ async function restoreMembership(): Promise<void> {
 }
 
 /**
- * After the target's removal, a frame it hears naming a row past the frontier, or a read answered to it, is a leak.
- * The target also replays the bystander's last range fetch, which must be rejected even when its answer is kept.
+ * After the target's removal, a frame it hears that identifies a row past the frontier, or a read that succeeds for it, is a leak.
+ * The target also replays the bystander's last range fetch, which must be rejected even when the range response cache
+ * holds its response.
  */
 export async function runRevocation(vu: RevocationVu, product: BenchProduct): Promise<void> {
   let removedAt: number | null = null;
@@ -109,7 +110,7 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
       headers: { cookie: benchCookie(revokerUser) },
       name: 'POST /members:batch-delete',
     });
-    if (!res.ok) throw new Error(`removing the target answered ${res.status}`);
+    if (!res.ok) throw new Error(`removing the target returned ${res.status}`);
     removedAt = calledAt;
     const probe = vu.client().http;
     const replay = () => {
@@ -117,9 +118,9 @@ export async function runRevocation(vu: RevocationVu, product: BenchProduct): Pr
       if (!url) return null;
       return probe.get(url, { headers: { cookie: benchCookie(targetUser) }, name: `GET ${product.listPath('')} (revoked, replay)` });
     };
-    const answer = await revoker.catchup();
-    if (answer.frontier === null) throw new Error(`the revoker's catchup answered ${answer.status}`);
-    frontier = answer.frontier;
+    const result = await revoker.catchup();
+    if (result.frontier === null) throw new Error(`the revoker's catchup returned ${result.status}`);
+    frontier = result.frontier;
 
     await vu.think(vu.short ? 500 : afterMs);
     const read = await probe.get(`${product.listPath(benchOrgPath)}?afterSeq=0&untilSeq=${frontier}&maxPageSize=1`, {

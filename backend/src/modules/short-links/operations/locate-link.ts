@@ -26,7 +26,7 @@ const readLinkedRow = async (ctx: UserContext, { organizationId, entityType, id 
 
 /**
  * Where the row of a link code sits, for a caller who reads that row.
- * @throws AppError 404 `not_found` for a code no row holds and for a row the caller does not read: one answer for both.
+ * @throws AppError 404 `not_found` for a code no row holds and for a row the caller does not read: one response for both.
  */
 export const locateLinkOp = async (ctx: UserContext, code: string): Promise<ProductRowLocation> => {
   for (const linked of await findLinkedRows(ctx, code)) {

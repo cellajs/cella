@@ -95,7 +95,7 @@ export const useInviteMemberMutation = () =>
         withStepUp(() => inviteMembers({ body: { ...body, emails }, path, query })),
       );
       return {
-        results: results.flatMap((answer) => answer.results),
+        results: results.flatMap((response) => response.results),
         outcomes: results.flatMap(({ outcomes }) => outcomes),
         rejectedEmails: results.flatMap(({ rejectedEmails }) => rejectedEmails),
         draft: results.some(({ draft }) => draft),

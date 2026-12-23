@@ -48,7 +48,7 @@ function upgradeStatus(port: number, target: string, headers: Headers): Promise<
   });
 }
 
-/** A JSON POST with the request target unchanged; `body` is undefined when the answer is not JSON. */
+/** A JSON POST with the request target unchanged; `body` is undefined when the response is not JSON. */
 function post(port: number, target: string, body: unknown, headers: Headers): Promise<{ status: number; body?: unknown }> {
   return new Promise((resolve, reject) => {
     const req = request(
@@ -136,8 +136,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   it('must not write a document via the public listener, under any path', async () => {
     const headers = { 'x-yjs-relay-secret': serviceSecret('YJS_RELAY_SECRET'), Origin: appConfig.frontendUrl };
     for (const target of ['/internal/yjs/materialize', '/api/internal/yjs/materialize', '/yjs/materialize', '/api/yjs/materialize']) {
-      const answer = await post(publicPort, target, materializeBody('via the public listener'), headers);
-      await expectRejection(answer, 404, 'route_not_found', target);
+      const result = await post(publicPort, target, materializeBody('via the public listener'), headers);
+      await expectRejection(result, 404, 'route_not_found', target);
     }
     const encoded = await post(publicPort, '/api/%2e%2e/internal/yjs/materialize', materializeBody('via the public listener'), headers);
     expect(encoded.status).toBe(400);
@@ -222,7 +222,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     expect((await attachment.read())?.description).toBe(original);
   });
 
-  it('answers the health path to a loopback peer, the private side of the rejections above', async () => {
+  it('responds on the health path to a loopback peer, the private side of the rejections above', async () => {
     // A co-hosted service reaches the internal listener from loopback; the pool's check probes the public port.
     const response = await fetch(`http://127.0.0.1:${internalPort}/health`);
     expect(response.status).toBe(204);

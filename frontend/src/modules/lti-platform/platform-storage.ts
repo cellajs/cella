@@ -26,7 +26,7 @@ const byteLength = (text: string) => encoder.encode(text).length;
 const storedBytes = (values: Map<string, string>) => [...values].reduce((sum, [key, value]) => sum + byteLength(key) + byteLength(value), 0);
 
 /**
- * Answers the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
+ * Responds to the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
  * Only the frame's messages count, from any origin but `null`; each origin reads and writes its own values alone.
  */
 export function replyToStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {

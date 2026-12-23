@@ -22,7 +22,7 @@ const kindWords: Record<FileKindName, string> = {
   file: 'File',
 };
 
-/** A shared file's name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind; a shared link answers its card. */
+/** A shared file's name, type and size, the variants a visitor may sign, and an unfurl over a picture of its kind; a shared link returns its card. */
 export const attachmentVisitorView: VisitorView<AttachmentModel, typeof attachmentVisitorViewSchema> = {
   schema: attachmentVisitorViewSchema,
   view: (_ctx, attachment) => ({

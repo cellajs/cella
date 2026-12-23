@@ -432,7 +432,7 @@ describe('OAuth grants', async () => {
       return { accountId, path: { ...orgPath, serviceAccountId: accountId }, headers, key, mint, tokenFor, read };
     }
 
-    /** The token endpoint's answer to a key that no longer authenticates its account: no token. */
+    /** The token endpoint's response to a key that no longer authenticates its account: no token. */
     const noClient = { status: 401, body: { error: 'invalid_client' } };
 
     it('must not act or mint via a service token after its API key is revoked', async () => {
@@ -637,7 +637,7 @@ describe('OAuth grants', async () => {
       expect((await refresh(String(memberTokens.refresh_token))).status).toBe(200);
     });
 
-    it('answers a request that may ask nobody with login_required once the app session is someone else', async () => {
+    it('responds to a request that may ask nobody with login_required once the app session is someone else', async () => {
       const ctx = await tenantWithApp();
       const browser = new CookieJar([ctx.member.sessionCookie]);
       await consentIn(ctx, browser);
@@ -651,7 +651,7 @@ describe('OAuth grants', async () => {
       expect(silent.redirect?.get('error')).toBe('login_required');
     });
 
-    it('answers the consent details of an interaction this browser no longer holds as expired', async () => {
+    it('rejects a request for the consent details of an interaction this browser no longer holds as expired', async () => {
       const ctx = await tenantWithApp();
       const started = await startAuthorization(oauth.issuer, authorization(ctx));
       expect(started.uid).toBeTruthy();

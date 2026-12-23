@@ -63,11 +63,11 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
 }
 
 /** Merges a server-returned row over the cached copy and its embedded hosts (no-op if uncached). */
-export function writeReturnedRow(answered: ProductRow, fields: ReturnedRowOptions): void {
-  const cached = findInCache<ProductRow>(answered.entityType, answered.id);
+export function writeReturnedRow(returned: ProductRow, fields: ReturnedRowOptions): void {
+  const cached = findInCache<ProductRow>(returned.entityType, returned.id);
   if (!cached) return;
-  overwriteRows([mergeReturnedRow({ ...fields, cached, answered })]);
-  patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
+  overwriteRows([mergeReturnedRow({ ...fields, cached, returned })]);
+  patchEmbeddingHostsOf(returned.entityType, [returned.id], 'update');
 }
 
 /** Shared product update mutation options for hooks and offline-replay defaults. */

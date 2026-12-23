@@ -159,7 +159,7 @@ function rawUpgrade(target: string, { halfOpen = false } = {}): { client: Socket
       if (received.includes('\r\n\r\n')) resolve(received);
     });
     client.on('close', () => resolve(received));
-    // A server that never answers resolves as silence.
+    // A server that never responds resolves as silence.
     setTimeout(() => resolve(received), 2000);
   });
   const lines = [
@@ -307,7 +307,7 @@ describe('setupConnectionHandler: queued frames', () => {
     await until(() => heldBy('org-crowd') === undefined && heldBy('org-calm') === undefined);
   });
 
-  it("must not let one tenant's sockets take the relay: past its part the upgrade answers 429, another tenant's opens", async () => {
+  it("must not let one tenant's sockets take the relay: past its part the upgrade returns 429, another tenant's opens", async () => {
     lowerParts.set(resourceLimits.relay.maxSockets, 1);
     const open = (organizationId: string) => connect(`/entity-1?token=${createSignedToken({ userId: 'user-1', organizationId })}`);
     const first = await open('org-many');

@@ -17,7 +17,7 @@ import {
   storageKey,
 } from './helpers';
 
-// Real compaction, materialize, cleanup and sweep over in-memory storage; the backend answers through a stubbed fetch.
+// Real compaction, materialize, cleanup and sweep over in-memory storage; the backend responds through a stubbed fetch.
 const storage = fakeStorage();
 vi.mock('../data/storage', () => storage);
 
@@ -105,7 +105,7 @@ describe('a rejected materialize keeps the edits', () => {
   });
 });
 
-const answer = (status: number, type?: string) => ({ ok: status === 200, status, json: async () => ({ type }) });
+const response = (status: number, type?: string) => ({ ok: status === 200, status, json: async () => ({ type }) });
 
 const rejectionsSent = (ws: MockWebSocket) => ws.sent.map(decodeRejection).filter((code) => code !== null);
 
@@ -122,7 +122,7 @@ describe('a document the entity rejects as it stands', () => {
     const peer = mockWebSocket();
     joinCollab(ctx, peer);
 
-    fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
+    fetchMock.mockResolvedValue(response(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
     expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
     expect(rejectionsSent(peer)).toEqual([yjsRejections.TooLarge]);
@@ -131,21 +131,21 @@ describe('a document the entity rejects as it stands', () => {
 
     // A repeated rejection and a transient one send the sockets nothing new.
     expect(await runCompaction(collab)).toBe('too-large');
-    fetchMock.mockResolvedValue(answer(503));
+    fetchMock.mockResolvedValue(response(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
 
-    // A socket that joins while the rejection holds is told right after the seed id, before the handshake's answer.
+    // A socket that joins while the rejection holds is told right after the seed id, before the handshake response.
     const joiner = await joinWithHandshake(ctx);
     expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.SeedId, yjsMessageTypes.Rejection, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
     expect(rejectionsSent(joiner)).toEqual([yjsRejections.TooLarge]);
 
-    fetchMock.mockResolvedValue(answer(400, 'nested_too_deep'));
+    fetchMock.mockResolvedValue(response(400, 'nested_too_deep'));
     expect(await runCompaction(collab)).toBe('too-deep');
     for (const socket of [ws, peer, joiner]) expect(rejectionsSent(socket).at(-1)).toBe(yjsRejections.TooDeep);
     expect(storage.logs.get(key)).toHaveLength(2);
 
-    fetchMock.mockResolvedValue(answer(200));
+    fetchMock.mockResolvedValue(response(200));
     expect(await runCompaction(collab)).toBe('ok');
     for (const socket of [ws, peer, joiner]) expect(rejectionsSent(socket).at(-1)).toBe(yjsRejections.None);
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2 });
@@ -157,13 +157,13 @@ describe('a document the entity rejects as it stands', () => {
 
   it('must not keep a line on a document another relay wrote: a window the backend took clears it, and the overlapping fold stays a retry', async () => {
     const { ctx, key, ws, collab } = await sessionWithEdits();
-    fetchMock.mockResolvedValueOnce(answer(413, 'body_too_large'));
+    fetchMock.mockResolvedValueOnce(response(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
 
     // Another relay posts the same window and folds it first: this relay's post is taken, and its fold overlaps.
     fetchMock.mockImplementationOnce(async () => {
       storage.logs.set(key, []);
-      return answer(200);
+      return response(200);
     });
     expect(await runCompaction(collab)).toBe('retry');
     await expect(storage.foldLog.mock.results.at(-1)?.value).resolves.toBe('overlap');
@@ -177,7 +177,7 @@ describe('a document the entity rejects as it stands', () => {
     storage.bases.set(storageKey(ctx), mapUpdate('seed', true));
     // A session that ended on a rejected window left its rows.
     await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
-    fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
+    fetchMock.mockResolvedValue(response(413, 'body_too_large'));
 
     const ws = await joinWithHandshake(ctx);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -192,14 +192,14 @@ describe('a document the entity rejects as it stands', () => {
 describe('a window the backend could not take', () => {
   it('must not keep a stale "too large" after a transient failure on the window that fixes it: posted again while a socket stays', async () => {
     const { key, ws, collab } = await sessionWithEdits();
-    fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
+    fetchMock.mockResolvedValue(response(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
-    fetchMock.mockResolvedValue(answer(503));
+    fetchMock.mockResolvedValue(response(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
 
-    fetchMock.mockResolvedValue(answer(200));
+    fetchMock.mockResolvedValue(response(200));
     await vi.advanceTimersByTimeAsync(300_000);
     expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge, yjsRejections.None]);
     expect(storage.logs.get(key)).toHaveLength(0);
@@ -209,11 +209,11 @@ describe('a window the backend could not take', () => {
 
   it('must not hide a first rejection behind a transient failure: the retry tells it', async () => {
     const { ws, collab } = await sessionWithEdits();
-    fetchMock.mockResolvedValue(answer(503));
+    fetchMock.mockResolvedValue(response(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(rejectionsSent(ws)).toEqual([]);
 
-    fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
+    fetchMock.mockResolvedValue(response(413, 'body_too_large'));
     await vi.advanceTimersByTimeAsync(30_000);
     expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
     // A rejection only an edit can change: nothing more is posted
@@ -223,7 +223,7 @@ describe('a window the backend could not take', () => {
 
   it('must not post again for a session no socket holds: its finish posts once, as before', async () => {
     const { ctx, ws, collab } = await sessionWithEdits();
-    fetchMock.mockResolvedValue(answer(503));
+    fetchMock.mockResolvedValue(response(503));
     expect(await runCompaction(collab)).toBe('retry');
     leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);

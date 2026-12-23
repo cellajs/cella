@@ -30,11 +30,11 @@ interface Case {
   route: string;
   send: () => Promise<{ status: number; body: unknown }>;
   status: number;
-  /** Ids the body must contain: an answer that leaves the rows out fails. */
+  /** Ids the body must contain: a response that leaves the rows out fails. */
   shows: () => string[];
 }
 
-/** Schemas omit `serverOnlyColumns`, but no answer is checked against its schema at runtime. */
+/** Schemas omit `serverOnlyColumns`, but no response is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
   const { baseApp } = await import('#/routes');
   const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
@@ -169,7 +169,7 @@ describe('Server-only columns in responses', async () => {
       shows: () => [seededRows('attachment').liveId],
     },
     {
-      // The share answers the link; the attachment writes after the share answer a shared row.
+      // The share returns the link; the attachment writes after the share return a shared row.
       route: 'POST attachments/{attachmentId}:share',
       send: () => send(`${attachments()}/${created.attachmentId}:share`, { method: 'POST', body: {} }),
       status: 200,

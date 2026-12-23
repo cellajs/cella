@@ -16,7 +16,7 @@ const malformedIds = ['not-a-uuid', 'acme', 'test01', encodeURIComponent("o'rg")
 
 const sqlLeak = /select|invalid input syntax|invalid byte sequence|from "/;
 
-/** An id Postgres cannot read as its column type answers 4xx, never a server error carrying the failed SQL. */
+/** An id Postgres cannot read as its column type is rejected with a 4xx, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
   const { baseApp } = await import('#/routes');
   let member: { sessionCookie: string };
@@ -66,13 +66,13 @@ describe('Malformed ids in a path', async () => {
     }
   });
 
-  it('must not answer a server error for a NUL character in a slug filter', async () => {
+  it('must not return a server error for a NUL character in a slug filter', async () => {
     const { status, text } = await get(`/organizations?slug=${nul}`);
     expect(status).toBe(400);
     expect(text.toLowerCase()).not.toMatch(sqlLeak);
   });
 
-  it('must not answer a server error for a NUL character in an id of a delete batch or in a written value', async () => {
+  it('must not return a server error for a NUL character in an id of a delete batch or in a written value', async () => {
     const send = (method: string, path: string, body: unknown) =>
       baseApp.request(`/organizations/${organization.id}${path}`, {
         method,
@@ -99,7 +99,7 @@ describe('Malformed ids in a path', async () => {
     expect(await response.json()).toMatchObject({ results: [{ id: named.id, slug }] });
   });
 
-  it('answers a well-formed id that names nothing with 404 (positive control)', async () => {
+  it('returns 404 for a well-formed id that identifies nothing (positive control)', async () => {
     const { status } = await get(`/organizations/${organization.id}/attachments/00000000-0000-4000-8000-000000000000`);
     expect(status).toBe(404);
   });

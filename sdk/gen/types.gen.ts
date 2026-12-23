@@ -1265,11 +1265,11 @@ export type GetAttachmentData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1341,7 +1341,7 @@ export type UpdateAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1607,7 +1607,7 @@ export type LinkAttachmentKeysData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1695,7 +1695,7 @@ export type ReplaceAttachmentFileData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1857,7 +1857,7 @@ export type ShareAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1936,7 +1936,7 @@ export type UnshareAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4645,11 +4645,11 @@ export type GetBundleData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4711,7 +4711,7 @@ export type StartBundleVolumeData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4787,7 +4787,7 @@ export type RefreshBundleData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4843,7 +4843,7 @@ export type DownloadBundleData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8523,7 +8523,7 @@ export type DeleteOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8576,11 +8576,11 @@ export type GetOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8687,7 +8687,7 @@ export type UpdateOrganizationData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8752,7 +8752,7 @@ export type PublishOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };

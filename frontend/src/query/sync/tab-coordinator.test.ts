@@ -141,7 +141,7 @@ describe('tab coordinator leadership', () => {
 describe('what the leader tells the other tabs', () => {
   const down = { streamHealthy: false, cdcAway: true };
 
-  it('reaches the one handler of a follower tab as the leader posted it, and none while this tab leads: a change, a signal, a catchup answer and the health of its stream', async () => {
+  it('reaches the one handler of a follower tab as the leader posted it, and none while this tab leads: a change, a signal, a catchup response and the health of its stream', async () => {
     const change: StreamChange = {
       action: 'update',
       productType: 'attachment',
@@ -154,11 +154,11 @@ describe('what the leader tells the other tabs', () => {
       propagation: null,
     };
     const signal: StreamSignal = { type: 'notification.read', organizationId: null, subjectId: null };
-    const answer: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 7 };
+    const catchupResponse: CatchUpMyStreamResponse = { organizations: {}, lanes: [], generation: 7 };
     const messages: LeaderMessage[] = [
       { type: 'stream-change', change },
       { type: 'stream-signal', signal },
-      { type: 'catchup', response: answer },
+      { type: 'catchup', response: catchupResponse },
       { type: 'sync-health', health: down },
     ];
     const received: unknown[] = [];

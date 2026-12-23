@@ -20,7 +20,7 @@ export function DialogerDrawer({ dialog }: { dialog: InternalDialog }) {
   const handleOpenChange = (_nextOpen: boolean, eventDetails: OverlayCloseDetails) => {
     if (eventDetails.reason === 'escape-key' && isHoverContentOpen()) return;
     if (eventDetails.reason === 'outside-press' && isDropdownPress()) return;
-    // Cancelled, the drawer still answers Android's next back gesture
+    // Cancelled, the drawer still handles Android's next back gesture
     if (keepOpen?.()) return eventDetails.cancel();
     close();
   };

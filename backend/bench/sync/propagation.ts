@@ -56,7 +56,7 @@ async function backgroundLoad(vu: PropagationVu, product: BenchProduct, perSecon
   );
 }
 
-/** Times one row's edits from the writer's call to its answer, the reader's change frame and the reader's read. */
+/** Times one row's edits from the writer's call to its response, the reader's change frame and the reader's read. */
 export async function runPropagation(
   vu: PropagationVu,
   product: BenchProduct,

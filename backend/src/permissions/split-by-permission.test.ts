@@ -67,7 +67,7 @@ describe('splitByPermission', () => {
     expect(outcome(split)).toEqual({ allowedIds: [stored], rejectedIds: ['missing'], allowed: [stored] });
   });
 
-  it('must not act on a row the caller may not read, as the single read answers it as missing', async () => {
+  it('must not act on a row the caller may not read, as the single read reports it missing', async () => {
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable'), row('readable')]);
     engineDenies({ read: ['unreadable'] });
 

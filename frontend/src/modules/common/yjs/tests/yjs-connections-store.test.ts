@@ -248,7 +248,7 @@ async function mountConnection(entityId = `doc-${++counter}`) {
   return { entityId, provider, state: () => latest, conn: () => findConnection(`attachment:${entityId}`)! };
 }
 
-/** The relay announces the document's seed id, before every handshake answer. */
+/** The relay announces the document's seed id, before every handshake response. */
 const announce = (provider: MockProvider, seedId: string) =>
   act(async () => {
     const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, seedId)));
@@ -305,7 +305,7 @@ describe('yjs connection with the store: loading before connect', () => {
     expect(conn().seedId).toBe('gen-2');
   });
 
-  it('must not connect once a slow load answers when a token rejection stopped the connection meanwhile', async () => {
+  it('must not connect once a slow load resolves when a token rejection stopped the connection meanwhile', async () => {
     await seedStored('rejected-early', 'stored text');
     let open = () => {};
     loadGate = new Promise((resolve) => {
@@ -688,7 +688,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(fragmentText(provider.doc)).toBe('');
   });
 
-  it('must not seed while the entity’s create waits in the queue: its token would answer 404, read as a deletion', async () => {
+  it('must not seed while the entity’s create waits in the queue: its token request would get a 404, read as a deletion', async () => {
     online = false;
     queuedMutations = [{ state: { status: 'pending', variables: { data: [{ id: 'seed-3' }] } } }];
     const { state, conn } = await mountOffline('seed-3', paragraph('created offline'));

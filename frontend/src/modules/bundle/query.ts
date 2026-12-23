@@ -69,7 +69,7 @@ export const bundleRefreshOptions = ({ id, organizationId }: Pick<Bundle, 'id' |
   queryOptions({
     queryKey: ['bundle-refresh', id],
     queryFn: async () => {
-      // A rejection, such as the hourly cap, waits for the next turn like any answer
+      // A rejection, such as the hourly cap, waits for the next turn like any response
       await refreshBundle({ path: { organizationId, bundleId: id } }).then(writeBundleToCache, () => undefined);
       return null;
     },
@@ -98,7 +98,7 @@ const { onError: _reportsAndRestores, onSuccess: _restoresRejected, ...deleteSte
 const discardOptions: typeof deleteOptions = {
   ...deleteSteps,
   mutationKey: discardKey,
-  onSuccess: (_answer, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
+  onSuccess: (_response, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
 };
 
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
@@ -108,7 +108,7 @@ export const useBundleDeleteMutation = (context: QueryOrgContext) => {
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
-  // A create whose answer was lost left no row in the cache: the delete needs its id alone
+  // A create whose response was lost left no row in the cache: the delete needs its id alone
   const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
   const variables = productDeleteVariables(context, [row]);
   if (!variables) return Promise.resolve();

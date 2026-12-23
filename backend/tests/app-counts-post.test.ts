@@ -38,7 +38,7 @@ function expectMonitorShape({ roles, types, memberCounts, entityCounts, organiza
 }
 
 /**
- * The ask a monitor sends and the record it gets: the answers, the body's columns and order, the rule of which
+ * The ask a monitor sends and the record it gets: the responses, the body's columns and order, the rule of which
  * organizations leave the app, and the budget that keeps a large app's record within a monitor's limits. The counter
  * rows stand in for CDC, which does not run here.
  */
@@ -86,13 +86,13 @@ describe('app counts', async () => {
     await clearSecurityTestData();
   });
 
-  it('answers 409 while no counts exporter runs', async () => {
+  it('returns 409 while no counts exporter runs', async () => {
     const { response, error } = await call(sendAppCounts, { headers: defaultHeaders });
     expect(response.status).toBe(409);
     expect(error).toMatchObject({ type: 'telemetry_export_off' });
   });
 
-  it('answers 202 and emits one record whose body a monitor reads, without a demo tenant’s organization', async () => {
+  it('returns 202 and emits one record whose body a monitor reads, without a demo tenant’s organization', async () => {
     createOtelSDK({ service: { name: 'test-api' }, logRecordExporter: collectingLogExporter(records) }).start();
     const { response } = await call(sendAppCounts, { headers: defaultHeaders });
     expect(response.status).toBe(202);
@@ -122,7 +122,7 @@ describe('app counts', async () => {
     expectMonitorShape(sent);
   });
 
-  it('answers 429 with Retry-After to a second ask within 10 minutes', async () => {
+  it('returns 429 with Retry-After to a second ask within 10 minutes', async () => {
     const { response } = await call(sendAppCounts, { headers: defaultHeaders });
     expect(response.status).toBe(429);
     expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(500);

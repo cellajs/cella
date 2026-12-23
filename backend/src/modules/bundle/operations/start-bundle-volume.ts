@@ -70,7 +70,7 @@ interface Claim {
 
 /**
  * Claims the volume and records its zip key before any Assembly exists: a bundle's deletion always finds the zip.
- * A volume already uploading answers its upload target and claims nothing.
+ * A volume already uploading returns its upload target and claims nothing.
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantWrite(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
@@ -96,7 +96,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     const byId = new Map(allowed.map((attachment) => [attachment.id, attachment]));
     const readFiles = files.map((file) => {
       const attachment = byId.get(file.attachmentId);
-      // One answer for missing and unreadable files alike, naming neither
+      // One response for missing and unreadable files alike, identifying neither
       if (!attachment) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
       return { file, attachment };
     });

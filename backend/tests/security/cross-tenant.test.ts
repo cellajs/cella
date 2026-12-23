@@ -164,7 +164,7 @@ describe('Cross-tenant API isolation', async () => {
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      // A foreign id answers like a nonexistent one: no oracle.
+      // A foreign id gets the same response as a nonexistent one: no oracle.
       expect(signed.response.status).toBe(200);
       const result = dataOf(signed);
       expect(result.results).toEqual([]);

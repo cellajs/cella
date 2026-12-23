@@ -51,7 +51,7 @@ describe('Prefix mounts', () => {
     server.close();
   });
 
-  it.each(prefixes)('answers a read under "%s" from the route of the bare path, with its path, query and headers', async (prefix) => {
+  it.each(prefixes)('serves a read under "%s" from the route of the bare path, with its path, query and headers', async (prefix) => {
     const response = await fetch(`${origin}${prefix}/probe/a%20b?q=1`, { headers: { 'x-marker': 'kept' } });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ method: 'GET', name: 'a b', query: '1', marker: 'kept', body: '' });
@@ -81,7 +81,7 @@ describe('Prefix mounts', () => {
     }
   });
 
-  it.each(prefixes.slice(1))('answers a path no route serves under "%s" as not found', async (prefix) => {
+  it.each(prefixes.slice(1))('returns not found for a path no route serves under "%s"', async (prefix) => {
     const response = await fetch(`${origin}${prefix}/no-such-route`);
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ type: 'route_not_found' });
@@ -99,7 +99,7 @@ describe('Prefix mounts', () => {
   });
 
   // `fetch` will not send TRACE, so it goes out through `node:http`.
-  it.each(prefixes.slice(1))('must not answer TRACE under "%s" with a server error', async (prefix) => {
+  it.each(prefixes.slice(1))('must not respond to TRACE under "%s" with a server error', async (prefix) => {
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
       request(`${origin}${prefix}/probe/a`, { method: 'TRACE' }, resolve).on('error', reject).end();
     });

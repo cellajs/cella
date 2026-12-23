@@ -26,7 +26,7 @@ describe('Invitation token data', async () => {
       headers: { ...defaultHeaders, Cookie: held.invitationCookie },
     });
 
-    // The same answer as without a cookie: the browser holds no token by that id.
+    // The same response as without a cookie: the browser holds no token by that id.
     await expectRejection({ response, error }, 401, 'invitation_not_found');
   });
 });

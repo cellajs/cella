@@ -45,11 +45,11 @@ describe('Tenant access', async () => {
     // An id that is no UUID reads as a missing tenant.
     const notUuidId = nanoid().slice(0, 6);
 
-    const answers = await Promise.all(
+    const results = await Promise.all(
       [generateId(), notUuidId, inactive.id, foreign.id].map((organizationId) => openOrganization(organizationId, outsider.sessionCookie)),
     );
-    for (const { status, error } of answers) await expectRejection({ status, body: error }, 403, 'forbidden');
-    const [missing, notUuid, inactiveTenant, foreignTenant] = answers.map(({ error }) => rejectionOf(error as ErrorResponse));
+    for (const { status, error } of results) await expectRejection({ status, body: error }, 403, 'forbidden');
+    const [missing, notUuid, inactiveTenant, foreignTenant] = results.map(({ error }) => rejectionOf(error as ErrorResponse));
     expect(notUuid).toEqual(missing);
     expect(inactiveTenant).toEqual(missing);
     expect(foreignTenant).toEqual(missing);

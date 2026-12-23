@@ -44,12 +44,12 @@ describe('an optimistic write during a first read', () => {
   it('lets the read finish', async () => {
     // An organization of its own: the tests above leave data under org-1's list, which would make this read warm.
     const key = ['task', 'list', 'org-2', 'org-2'];
-    let answer: ((data: unknown) => void) | undefined;
-    const read = queryClient.query({ queryKey: key, queryFn: () => new Promise((resolve) => (answer = resolve)) });
-    await vi.waitFor(() => expect(answer).toBeDefined());
+    let resolveRead: ((data: unknown) => void) | undefined;
+    const read = queryClient.query({ queryKey: key, queryFn: () => new Promise((resolve) => (resolveRead = resolve)) });
+    await vi.waitFor(() => expect(resolveRead).toBeDefined());
 
     await cancelKeepingInvalidated(['task', 'list', 'org-2']);
-    answer?.({ results: [{ id: 'a' }], totalSize: 1 });
+    resolveRead?.({ results: [{ id: 'a' }], totalSize: 1 });
     await read.catch(() => {});
     expect(queryClient.getQueryState(key)).toMatchObject({ status: 'success', data: { results: [{ id: 'a' }] } });
   });

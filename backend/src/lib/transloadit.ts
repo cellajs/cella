@@ -182,7 +182,7 @@ export class TransloaditError extends Error {
   readonly code: string;
 
   constructor(code: string) {
-    super(`Transloadit rejected or did not answer: ${code}`);
+    super(`Transloadit rejected or did not respond: ${code}`);
     this.name = 'TransloaditError';
     this.code = code;
   }

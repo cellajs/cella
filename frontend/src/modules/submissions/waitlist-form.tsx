@@ -49,7 +49,7 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
   const onSubmit = (body: FormValues) => {
     if (!onlineManager.isOnline()) return toastOffline();
 
-    // Every submission gets the same answer; an address with an account gets an email that points to sign-in.
+    // Every submission gets the same response; an address with an account gets an email that points to sign-in.
     createSubmission(body, {
       onSuccess: () => {
         if (overlay) {

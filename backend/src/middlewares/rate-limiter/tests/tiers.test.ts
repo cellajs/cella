@@ -21,12 +21,12 @@ const { recordSecurityEvent } = await import('#/modules/activities/record-securi
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-function guardedRoute(mode: RateLimitMode, answer: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
+function guardedRoute(mode: RateLimitMode, handler: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
   const key = `tier_${nanoid(8)}`;
   const limiter = mode === 'limit' ? rateLimiter(mode, key, ['ip'], { limits }) : rateLimiter(mode, key, ['ip'], { limits, failureEvent });
   const app = new Hono<Env>();
   app.onError(appErrorHandler);
-  app.post('/attempt', limiter, answer);
+  app.post('/attempt', limiter, handler);
   const attempt = (ip: string) => app.request('http://localhost/attempt', { method: 'POST', headers: { 'x-forwarded-for': ip } });
   return { limiter, attempt };
 }
@@ -101,7 +101,7 @@ describe('the buckets a failure budget counts in', () => {
     expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([4, 100]);
   });
 
-  it('must not answer 500 via a bucket whose store fails; the attempt goes uncounted there', async () => {
+  it('must not return 500 via a bucket whose store fails; the attempt goes uncounted there', async () => {
     const route = guardedRoute('failseries', json(401));
     const ip = randomIp();
     const [hourly] = route.limiter.buckets;
@@ -112,9 +112,9 @@ describe('the buckets a failure budget counts in', () => {
   });
 });
 
-/** A failure answered with a redirect must still count, or a token link can be guessed without limit. */
+/** A failure returned as a redirect must still count, or a token link can be guessed without limit. */
 describe('rate limiter outcome behind a redirecting error', () => {
-  it('must not let token guesses go uncounted via an error answered with a redirect', async () => {
+  it('must not let token guesses go uncounted via an error returned as a redirect', async () => {
     const route = guardedRoute('failseries', () => {
       throw new AppError(401, 'invalid_token', 'warn', { willRedirect: true });
     });
@@ -126,7 +126,7 @@ describe('rate limiter outcome behind a redirecting error', () => {
     expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([1, 1]);
   });
 
-  it('counts a failure answered as JSON the same way (positive control)', async () => {
+  it('counts a failure returned as JSON the same way (positive control)', async () => {
     const route = guardedRoute('failseries', () => {
       throw new AppError(404, 'not_found', 'warn');
     });

@@ -34,7 +34,7 @@ describe('sendQueuedUpdates', () => {
       return { id, name: ops.name };
     });
     const rejected = new Set(['row-e']);
-    // Answers the rows out of request order: each update must still settle with its own.
+    // Returns the rows out of request order: each update must still settle with its own.
     const many = vi.fn(async ({ items }: { items: QueuedUpdateItem[] }) => ({
       results: items
         .filter(({ id }) => !rejected.has(id))
@@ -92,7 +92,7 @@ const editAt = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldO
   },
 });
 
-/** Queues `updates` behind a first update held in flight, then lets the queue run; answers what each settled with. */
+/** Queues `updates` behind a first update held in flight, then lets the queue run; returns what each settled with. */
 async function runQueue(
   updates: UpdateVariables<FoldOps>[],
   many: (run: { items: QueuedUpdateItem[] }) => Promise<{ results: FoldRow[]; rejectedIds: string[] }>,

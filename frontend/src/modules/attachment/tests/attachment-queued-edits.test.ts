@@ -72,7 +72,7 @@ const hooks = () => ({
   remove: callHook(() => useAttachmentDeleteMutation(ctx.organizationId)),
 });
 
-/** The server stores what a create sends and answers an update with the changed row. */
+/** The server stores what a create sends and responds to an update with the changed row. */
 const serverStores = () => {
   batchCreateAttachments.mockImplementation(async ({ body }) => ({
     results: (body as Attachment[]).map((row) => attachment(row.id, row)),
@@ -194,7 +194,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
 
     batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [att1] }));
-    // The list fetch answers the stored rows, existing ones only (`existingRows`).
+    // The list fetch returns the stored rows, existing ones only (`existingRows`).
     listAttachments.mockResolvedValue({ results: [renamed, attachment(att2, { deletedAt: null })], totalSize: 2 });
     await goOnline();
     await settled('delete');
@@ -215,7 +215,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
     expect(homeList()).toMatchObject([{ name: 'Renamed offline', contentType: 'image/png' }]);
 
-    // The server stores the edit over the remote edit and answers the stored row.
+    // The server stores the edit over the remote edit and returns the stored row.
     updateAttachment.mockImplementation(async ({ body }) =>
       attachment(att1, { contentType: 'application/pdf', ...(body as { ops: Partial<Attachment> }).ops }),
     );
@@ -239,8 +239,8 @@ describe('a remote change of a row with a pending mutation', () => {
 });
 
 describe('the echo of the tab’s own write', () => {
-  // An echo that writes the stored HLC timestamps into the cached row makes the answer's derived columns read as unwritten.
-  it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
+  // An echo that writes the stored HLC timestamps into the cached row makes the response's derived columns read as unwritten.
+  it('takes the columns the server derived from a new description when the echo arrives before the response', async () => {
     // The template's attachment derives no column from its description: `name` stands in for an app's title.
     registerDescriptionColumns('attachment', { columns: ['name'] });
     onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
@@ -248,12 +248,12 @@ describe('the echo of the tab’s own write', () => {
     primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
     userStore.setState({ user: { id: 'user-a' } as never });
     onTestFinished(() => userStore.getState().reset());
-    let answer = (_row: Attachment) => {};
-    updateAttachment.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    let respond = (_row: Attachment) => {};
+    updateAttachment.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the answer.
+    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the response.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',
@@ -270,7 +270,7 @@ describe('the echo of the tab’s own write', () => {
       jitterWindow: null,
       propagation: null,
     });
-    answer(stored);
+    respond(stored);
     await settled('update');
 
     expect(homeList()).toMatchObject([{ description: 'new', name: 'new' }]);

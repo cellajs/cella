@@ -173,7 +173,7 @@ describe('parseOpenApiSpec', () => {
             type: 'object',
             properties: {
               id: { type: 'string' },
-              parent: { allOf: [{ $ref: '#/components/schemas/Comment' }, { description: 'The comment this one answers.' }] },
+              parent: { allOf: [{ $ref: '#/components/schemas/Comment' }, { description: 'The comment this one replies to.' }] },
               pinned: { allOf: [{ $ref: '#/components/schemas/Comment' }, { type: 'object', properties: { pinnedAt: { type: 'string' } } }] },
             },
           },
@@ -186,8 +186,8 @@ describe('parseOpenApiSpec', () => {
     const ref = '#/components/schemas/Comment';
     expect(schemas.Comment.schema.properties?.parent).toMatchObject({
       ref,
-      description: 'The comment this one answers.',
-      properties: { id: { type: 'string' }, parent: { type: 'object', ref, description: 'The comment this one answers.' } },
+      description: 'The comment this one replies to.',
+      properties: { id: { type: 'string' }, parent: { type: 'object', ref, description: 'The comment this one replies to.' } },
     });
     expect(schemas.Comment.schema.properties?.pinned).toMatchObject({
       extendsRef: ref,

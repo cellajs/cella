@@ -219,13 +219,13 @@ async function admitUpgrade(
     };
     deadline = setTimeout(closeAtExpiry, Math.max(0, ctx.expiresAt - Date.now()));
     // Terminate sockets that fail to respond to periodic WebSocket pings.
-    let answered = true;
+    let alive = true;
     ws.on('pong', () => {
-      answered = true;
+      alive = true;
     });
     const heartbeat = setInterval(() => {
-      if (!answered) return ws.terminate();
-      answered = false;
+      if (!alive) return ws.terminate();
+      alive = false;
       ws.ping();
     }, resourceLimits.socket.pingIntervalMs);
     ws.once('close', () => {

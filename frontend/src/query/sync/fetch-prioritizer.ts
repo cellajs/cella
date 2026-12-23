@@ -194,20 +194,20 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
     return 'ok';
   }
 
-  const answer = await cacheOps.fetchRange(range);
-  if (answer.status === 'error' && pending.attempts + 1 < maxFlushAttempts) {
+  const result = await cacheOps.fetchRange(range);
+  if (result.status === 'error' && pending.attempts + 1 < maxFlushAttempts) {
     requeue({ ...range, attempts: pending.attempts + 1 }, retryBaseMs * 2 ** pending.attempts);
     return 'requeued';
   }
 
-  const written = applyRange(range, answer, refetchOf(range));
+  const written = applyRange(range, result, refetchOf(range));
   if (!written) return 'fallback';
 
-  if (answer.status === 'ok') emitSyncedRows({ productType, organizationId, rows: written });
-  if (!answer.complete && range.hasCreates) emitRowsMissed({ productTypes: [productType] });
+  if (result.status === 'ok') emitSyncedRows({ productType, organizationId, rows: written });
+  if (!result.complete && range.hasCreates) emitRowsMissed({ productTypes: [productType] });
 
   propagate();
-  return answer.complete ? 'ok' : 'fallback';
+  return result.complete ? 'ok' : 'fallback';
 }
 
 const refetchOf = ({ organizationId, paths }: { organizationId: string; paths: Iterable<string> }) =>

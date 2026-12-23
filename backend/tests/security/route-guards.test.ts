@@ -24,7 +24,7 @@ interface Operation {
   rateLimiters: string[];
   enabledBy?: ConfigSwitch;
   parameters: string[];
-  /** Answers with an event stream, which stays open. */
+  /** Responds with an event stream, which stays open. */
   streams: boolean;
   /** An API key passes with any one of these scopes; null where the route takes no API key. */
   keyScopes: AccessScope[] | null;
@@ -129,8 +129,8 @@ describe('Route guards', async () => {
     }
     // Positive control: the system role passes the guard on each route; a later guard or validation may still reject.
     for (const operation of sysAdminOnly) {
-      const answer = await request(operation, sysAdmin.sessionCookie);
-      const body = (await answer.json().catch(() => undefined)) as { type?: unknown } | undefined;
+      const response = await request(operation, sysAdmin.sessionCookie);
+      const body = (await response.json().catch(() => undefined)) as { type?: unknown } | undefined;
       expect(body?.type, nameOf(operation)).not.toBe('no_sysadmin');
     }
   });
@@ -161,13 +161,15 @@ describe('Route guards', async () => {
     for (const operation of keyed) {
       const key = keys.find(({ scope }) => !operation.keyScopes.some((needed) => accessScopes.covers([scope], needed)));
       if (!key) continue;
-      const answer = await baseApp.request(pathOf(operation), {
+      const response = await baseApp.request(pathOf(operation), {
         method: operation.method,
         headers: key.headers,
         body: operation.method === 'GET' ? undefined : '{}',
       });
-      const { type, reason } = (await answer.json()) as { type?: unknown; reason?: unknown };
-      expect({ status: answer.status, type, reason }, nameOf(operation)).toEqual({ status: 403, type: 'forbidden', reason: 'insufficient_scope' });
+      expect({ status: response.status, body: await response.json() }, nameOf(operation)).toMatchObject({
+        status: 403,
+        body: { type: 'forbidden', reason: 'insufficient_scope' },
+      });
     }
   });
 
@@ -184,7 +186,7 @@ describe('Route guards', async () => {
     expect(stale, 'these routesWithoutLimiter entries name a route that has a limiter now, or no route: drop them').toEqual([]);
   });
 
-  it('must not answer an organization member with a server error, whatever the ids name', async () => {
+  it('must not respond to an organization member with a server error, whatever the ids name', async () => {
     // A handler that reads a context value its guards never set fails here with a 500, before it reads a row.
     // A write that validates its body stops at 400 before its handler: the sweep reaches reads and bodiless writes.
     const swept = nonPublic.filter(({ streams }) => !streams);
@@ -200,7 +202,7 @@ describe('Route guards', async () => {
     expect(reached).toBeGreaterThan(swept.length / 2);
   });
 
-  it('must not answer a server error for a NUL character in any parameter of a path', async () => {
+  it('must not return a server error for a NUL character in any parameter of a path', async () => {
     // Postgres rejects a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
     // No such id names a row: one member serves every route.
     const member = await createOrgUser(organization.id, 'route-guards-nul-member');

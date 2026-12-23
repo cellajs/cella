@@ -13,7 +13,7 @@ import type { RowBase } from '~/query/lists/types';
 const rows: Record<string, Record<string, unknown>[]> = {};
 const declared: Record<string, BundleSection> = {};
 const declaredChannels: Record<string, BundleSection> = {};
-/** The organization read throws each status in `failures` in turn, then answers `row`, or a 404 when `row` is null. */
+/** The organization read throws each status in `failures` in turn, then returns `row`, or a 404 when `row` is null. */
 const organizationRead: { row: Record<string, unknown> | null; failures: (403 | 500)[] } = { row: null, failures: [] };
 
 vi.mock('~/utils/waits', async (importOriginal) => {

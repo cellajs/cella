@@ -9,15 +9,15 @@ export interface BatchRejections {
 }
 
 // Tracks completed batches per `items` array so retries resume where the previous attempt stopped.
-const answered = new WeakMap<object, BatchRejections & { count: number }>();
+const progressByItems = new WeakMap<object, BatchRejections & { count: number }>();
 
 /** Sends `items` sequentially in chunks of `batchDeleteMax` and aggregates rejections; retries resume mid-array. */
 export async function deleteInBatches<TItem>(
   items: TItem[],
   send: (batch: TItem[]) => Promise<Pick<BatchRejections, 'rejectedIds'> & Partial<BatchRejections>>,
 ): Promise<BatchRejections> {
-  const progress = answered.get(items) ?? { count: 0, rejectedIds: [], rejectionReasons: {} };
-  answered.set(items, progress);
+  const progress = progressByItems.get(items) ?? { count: 0, rejectedIds: [], rejectionReasons: {} };
+  progressByItems.set(items, progress);
 
   while (progress.count < items.length) {
     const { rejectedIds, rejectionReasons = {} } = await send(items.slice(progress.count, progress.count + batchDeleteMax));

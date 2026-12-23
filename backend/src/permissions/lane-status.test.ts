@@ -63,11 +63,11 @@ describe('laneStatus', () => {
     ],
     ['a conditional read', 'opaque', { read: everyRoleOf('organization', 'own'), memberships: [membership('organization', rootId, 'member')] }],
     ['no read route', 'forbidden', {}],
-  ])('%s answers %s', (_name, expected, opts) => {
+  ])('%s returns %s', (_name, expected, opts) => {
     expect(statusFor(opts)).toBe(expected);
   });
 
-  it("a non-elevated grant at the product's parent answers the organization", () => {
+  it("a non-elevated grant at the product's parent gets `ok` for the organization", () => {
     const flatHierarchy = createEntityHierarchy(deepRoles)
       .user()
       .organization({ roles: deepChannelRoles.organization, elevated: ['admin'] })

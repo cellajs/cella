@@ -41,9 +41,9 @@ const task = 'task' as ProductEntityType;
 
 /** Reads a range and writes its rows, as a flush does. */
 async function readRange(productType: ProductEntityType, organizationId: string, range: SeqRange) {
-  const answer = await fetchRange({ organizationId, productType, ...range });
-  writeServerRows(productType, answer.rows, organizationId);
-  return answer;
+  const result = await fetchRange({ organizationId, productType, ...range });
+  writeServerRows(productType, result.rows, organizationId);
+  return result;
 }
 
 interface TaskRow {
@@ -78,7 +78,7 @@ const detail = () => queryClient.getQueryData<TaskRow>(detailKey);
 const homeRow = () => queryClient.getQueryData<{ results: TaskRow[] }>(homeKey)?.results[0];
 const filteredRow = () => queryClient.getQueryData<{ results: TaskRow[] }>(filteredKey)?.results[0];
 
-/** The range fetch answers with these rows: the path a stream change or a catchup gap takes. */
+/** The range fetch returns these rows: the path a stream change or a catchup gap takes. */
 function serverReturns(...items: TaskRow[]) {
   registerEntityQueryKeys(keys, async () => ({ results: items, totalSize: items.length }));
 }

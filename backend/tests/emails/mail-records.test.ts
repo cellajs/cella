@@ -25,10 +25,10 @@ describe("the mailer's records", () => {
     const statics = { senderName: 'John', entityName: 'Acme', role: memberRole };
     const recipient = (email: string) => ({ email, lng: 'en', name: 'Someone', memberInviteLink: 'https://app.example.test/invite' });
     // Brevo accepts the first send's batch and rejects the second's.
-    const answers = [new Response(null, { status: 201 }), new Response('invalid sender', { status: 400 })];
+    const responses = [new Response(null, { status: 201 }), new Response('invalid sender', { status: 400 })];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => answers.shift() ?? new Response(null, { status: 201 })),
+      vi.fn(async () => responses.shift() ?? new Response(null, { status: 201 })),
     );
     await mailer.sendEmails(memberInviteEmail, statics, addresses.slice(0, 3).map(recipient));
     await expect(mailer.sendEmails(memberInviteEmail, statics, [recipient(addresses[3])])).rejects.toThrow(AggregateError);

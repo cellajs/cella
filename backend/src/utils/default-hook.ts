@@ -6,7 +6,7 @@ import { AppError, type ErrorKey } from '#/core/error';
 import { isFromAnotherRelease } from '#/middlewares/release-header';
 
 /**
- * A failed validation answers 400, never 403: it is a malformed request, not a permission verdict.
+ * A failed validation returns 400, never 403: it is a malformed request, not a permission verdict.
  * Only the first issue travels: a `ZodError`'s message and stack list every issue.
  */
 export const defaultHook: Hook<unknown, Env, '', unknown> = (result, ctx) => {

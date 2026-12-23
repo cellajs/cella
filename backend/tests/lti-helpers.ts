@@ -41,7 +41,7 @@ export const pageExchange = (page: string) => {
   };
 };
 
-/** Resolves every host to the loopback address, where the test listeners answer. */
+/** Resolves every host to the loopback address, where the test listeners respond. */
 export const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
 
 /** Creates a new organization with an admin, one side of an LTI connection. */
@@ -211,8 +211,8 @@ export async function launchLtiTab(
   const loginPage = await fetchApp('/auth/lti/login', formPost(initiation.fields, platformOrigin));
   expect(loginPage.status).toBe(200);
   const put = pageExchange(await loginPage.text());
-  const answer = await sendLtiAuthenticationRequest(issuer, new URL(put.next ?? '').searchParams, cookie);
-  const launchHtml = await (await fetchApp('/auth/lti/launch', formPost(answer.fields, platformOrigin))).text();
+  const authResponse = await sendLtiAuthenticationRequest(issuer, new URL(put.next ?? '').searchParams, cookie);
+  const launchHtml = await (await fetchApp('/auth/lti/launch', formPost(authResponse.fields, platformOrigin))).text();
   const get = pageExchange(launchHtml);
   const { id_token: idToken, state } = parseForm(launchHtml).fields;
   const storageValue = get.key === put.key ? (put.value ?? '') : '';
@@ -221,5 +221,5 @@ export async function launchLtiTab(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: appConfig.frontendUrl, 'Sec-Fetch-Site': 'same-origin' },
     body: new URLSearchParams({ id_token: idToken, state, storage_value: storageValue }),
   });
-  return { initiation, loginPage, put, answer, get, idToken, finished };
+  return { initiation, loginPage, put, authResponse, get, idToken, finished };
 }

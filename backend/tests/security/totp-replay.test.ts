@@ -33,7 +33,7 @@ afterEach(async () => await clearSecurityTestData());
 describe('TOTP replay', async () => {
   const call = await createAppClient();
 
-  /** Answers a new second-factor challenge with `code`: each sign-in gets its own challenge. */
+  /** Responds to a new second-factor challenge with `code`: each sign-in gets its own challenge. */
   const respondToChallenge = async (user: { id: string; email: string }, code: string) => {
     const mfaToken = await createMfaToken(user);
     const result = await call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', mfaToken) } });
@@ -53,7 +53,7 @@ describe('TOTP replay', async () => {
     expect(await tokenRowOf('mfa-challenge', replay.mfaToken)).toBeDefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
 
-    // Positive control: the next code, a later step, answers the same challenge.
+    // Positive control: the next code, a later step, completes the same challenge.
     const next = await call(signInWithTotp, {
       body: { code: totpCode(testTotpSecret, 1) },
       headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', replay.mfaToken) },
@@ -74,7 +74,7 @@ describe('TOTP replay', async () => {
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
   });
 
-  it('must not answer a second-factor challenge via the code that confirmed TOTP setup', async () => {
+  it('must not complete a second-factor challenge via the code that confirmed TOTP setup', async () => {
     const user = await createTestUser(`replay-setup-${nanoid(8)}@security-test.com`);
     const sessionCookie = await createTestSession(user);
 

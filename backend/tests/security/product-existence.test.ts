@@ -15,7 +15,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A 403 rejects an action on a readable product; an unreadable product answers as missing (read-sweep.test.ts). */
+/** A 403 rejects an action on a readable product; an unreadable product gets the response of a missing one (read-sweep.test.ts). */
 describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -61,7 +61,7 @@ describe('Product existence (getValidProduct)', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it('answers 403 for an action denied on a readable product (positive control)', async () => {
+  it('returns 403 for an action denied on a readable product (positive control)', async () => {
     // A member reads every attachment of the organization but updates only their own.
     expect((await read(attachmentId, { ...defaultHeaders, Cookie: member.sessionCookie })).status).toBe(200);
     const byMember = await rename(attachmentId, { ...defaultHeaders, Cookie: member.sessionCookie });

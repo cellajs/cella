@@ -30,7 +30,7 @@ const waitingWrites = async (table: string) => {
 
 /**
  * Sends `request` while every write to `table` waits on a lock this test holds; reads go on.
- * @returns The status answered before the request's write passed the lock, or undefined when the answer waited for it.
+ * @returns The status returned before the request's write passed the lock, or undefined when the response waited for it.
  */
 async function respondsWhileWriteWaits(table: 'tokens' | 'submissions', request: () => Response | Promise<Response>) {
   let release = () => {};
@@ -47,14 +47,14 @@ async function respondsWhileWriteWaits(table: 'tokens' | 'submissions', request:
     await released;
   });
 
-  let answered: number | undefined;
+  let returned: number | undefined;
   try {
     await Promise.race([isLocked, hold]);
     const sent = Promise.resolve(request()).then((response) => {
-      answered = response.status;
+      returned = response.status;
     });
     await vi.waitFor(async () => expect(await waitingWrites(table)).toBe(1));
-    const respondedFirst = answered;
+    const respondedFirst = returned;
     release();
     await sent;
     return respondedFirst;
@@ -66,7 +66,7 @@ async function respondsWhileWriteWaits(table: 'tokens' | 'submissions', request:
 
 afterEach(async () => await clearSecurityTestData());
 
-/** A visitor who types someone's address on any public page gets the same answer as for an address nobody holds. */
+/** A visitor who types someone's address on any public page gets the same response as for an address nobody holds. */
 describe('Account enumeration', async () => {
   const { baseApp: app } = await import('#/routes');
 
@@ -84,7 +84,7 @@ describe('Account enumeration', async () => {
     return { account, stranger: `nobody-${nanoid(8)}@security-test.com`.toLowerCase() };
   }
 
-  /** The answer without its challenge, which differs every time. */
+  /** The response without its challenge, which differs every time. */
   const challengeShape = async (res: Response) => {
     const { challenge: _challenge, ...rest } = (await res.json()) as { challenge: string };
     return { status: res.status, ...rest };
@@ -103,7 +103,7 @@ describe('Account enumeration', async () => {
   it('must not learn whether an address has an account via the passkey sign-in', async () => {
     const { account, stranger } = await accountAndStranger();
 
-    /** Answers a fresh challenge with a passkey no account holds, naming `email`. */
+    /** Signs a fresh challenge with a passkey no account holds and sends it with `email`. */
     const signInAs = async (email: string) => {
       const { challenge, cookie } = await passkeyChallenge('authentication');
       const res = await post(
@@ -168,7 +168,7 @@ describe('Account enumeration', async () => {
     expect(forRepeat).toEqual(forStranger);
     expect(forStranger).toEqual({ status: 204, body: '' });
 
-    // The difference reaches only the inboxes, after the answer.
+    // The difference reaches only the inboxes, after the response.
     await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([submissionResponseEmail]));
     await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([accountExistsEmail]));
     const waitlisted = await db
@@ -178,12 +178,12 @@ describe('Account enumeration', async () => {
     expect(waitlisted).toEqual([{ email: stranger }]);
   });
 
-  it('must not wait for the submission row before answering the waitlist form', async () => {
+  it('must not wait for the submission row before responding to the waitlist form', async () => {
     const stranger = `nobody-${nanoid(8)}@security-test.com`.toLowerCase();
 
-    // An address with an account stores no row, so an answer that waited for the row would come later for a stranger.
-    const answered = await respondsWhileWriteWaits('submissions', () => post('/submissions', { email: stranger, kind: 'waitlist', message: null }));
-    expect(answered).toBe(204);
+    // An address with an account stores no row. A response that waited for the row would come later for a stranger.
+    const status = await respondsWhileWriteWaits('submissions', () => post('/submissions', { email: stranger, kind: 'waitlist', message: null }));
+    expect(status).toBe(204);
 
     // Stored once the write gets through (positive control).
     await waitForEmail(() => expect(emailsTo(stranger).map(({ template }) => template)).toEqual([submissionResponseEmail]));
@@ -192,13 +192,13 @@ describe('Account enumeration', async () => {
     ]);
   });
 
-  it("must not wait for the account's token before answering a magic-link request", async () => {
-    // Closed registration: only an account's address gets a token, so an answer that waited for it would come later.
+  it("must not wait for the account's token before responding to a magic-link request", async () => {
+    // Closed registration: only an account's address gets a token. A response that waited for it would come later.
     setSelfRegistration(false);
     const { account } = await accountAndStranger();
 
-    const answered = await respondsWhileWriteWaits('tokens', () => post('/auth/send-magic-link', { email: account.email }));
-    expect(answered).toBe(204);
+    const status = await respondsWhileWriteWaits('tokens', () => post('/auth/send-magic-link', { email: account.email }));
+    expect(status).toBe(204);
 
     // The link goes out once the write gets through (positive control).
     await waitForEmail(() => expect(emailsTo(account.email).map(({ template }) => template)).toEqual([magicLinkEmail]));

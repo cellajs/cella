@@ -19,7 +19,7 @@ import { log } from '#/utils/logger';
 export async function updateUserOp(ctx: UserContext, id: string, input: z.infer<typeof systemUserUpdateBodySchema>) {
   const user = ctx.var.user;
 
-  // Also answers a user deleted while this request runs: the update or the last read then matches no row.
+  // Also covers a user deleted while this request runs: the update or the last read then matches no row.
   const missing = () => new AppError(404, 'not_found', 'warn', { entityType: 'user', meta: { user: id } });
 
   const targetUser = await findUserById(ctx, { id });

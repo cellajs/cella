@@ -32,7 +32,7 @@ export async function isServiceHealthy(url: string): Promise<boolean> {
   }
 }
 
-/** The status `/me` answers for bench user 0's seeded session cookie, or null when the request itself fails. */
+/** The status `/me` returns for bench user 0's seeded session cookie, or null when the request itself fails. */
 export async function benchSignInStatus(): Promise<number | null> {
   try {
     const res = await fetch(`${baseUrl}/me`, { headers: { cookie: benchCookie(0) } });

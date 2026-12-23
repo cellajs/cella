@@ -56,7 +56,7 @@ describe('API client error responses', () => {
   });
 
   // A sign-out during an outage failed without saying why: sign-out calls the SDK directly, past the query cache.
-  it('raises the down alert for a service that is down, on a call outside the query cache, and clears it once the API answers', async () => {
+  it('raises the down alert for a service that is down, on a call outside the query cache, and clears it once the API responds', async () => {
     setDown.mockClear();
     await failWith(new Response('Bad Gateway', { status: 504 }));
     expect(setDown).toHaveBeenLastCalledWith(true);
@@ -71,7 +71,7 @@ describe('API client error responses', () => {
     expect(setDown).toHaveBeenLastCalledWith(false);
   });
 
-  // The consent page sends a 401 to sign-in; the details route answers a 401 with a details object that has no type.
+  // The consent page sends a 401 to sign-in; the details route returns a 401 with a details object that has no type.
   it('reads a failed consent request the same way, keeping the status of a body without a type', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html><body>Bad Gateway</body></html>', { status: 502 })));
     await expect(getConsentDetails('uid-1')).rejects.toMatchObject({ status: 502, type: 'service_unavailable' });
@@ -85,7 +85,7 @@ describe('API client error responses', () => {
 describe('API client read rate limit', () => {
   afterEach(() => {
     onReadsRateLimited(() => {});
-    recordRateLimit(answer(999));
+    recordRateLimit(readResponse(999));
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -93,7 +93,7 @@ describe('API client read rate limit', () => {
   const policy = { 'RateLimit-Policy': '"read";q=1000;w=300' };
   const readRejection = (seconds: number) =>
     Response.json({ type: 'too_many_requests', status: 429 }, { status: 429, headers: { RateLimit: `"read";r=0;t=${seconds}`, ...policy } });
-  const answer = (left: number) => Response.json({}, { headers: { RateLimit: `"read";r=${left};t=300`, ...policy } });
+  const readResponse = (left: number) => Response.json({}, { headers: { RateLimit: `"read";r=${left};t=300`, ...policy } });
   const sent = (send: ReturnType<typeof vi.fn>) => send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`);
 
   it('sends a rejected GET again once the rate limit window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
@@ -104,7 +104,7 @@ describe('API client read rate limit', () => {
       .fn()
       .mockResolvedValueOnce(readRejection(10))
       // Only a read reports the read rate limit.
-      .mockImplementation(async (request: Request) => (request.method === 'GET' ? answer(999) : Response.json({})));
+      .mockImplementation(async (request: Request) => (request.method === 'GET' ? readResponse(999) : Response.json({})));
     vi.stubGlobal('fetch', send);
 
     const rejected = clientFetch?.('https://api.example/attachments');
@@ -120,13 +120,13 @@ describe('API client read rate limit', () => {
     expect(held).toHaveBeenCalledExactlyOnceWith(10_000);
   });
 
-  // The record may be another reader's or of a count the API lost: held reads bring no answer that corrects it.
-  it('lets one held GET ask again ahead of the window, and its answer frees the others', async () => {
+  // The record may be another reader's or of a count the API lost: held reads bring no response that corrects it.
+  it('lets one held GET ask again ahead of the window, and its response frees the others', async () => {
     vi.useFakeTimers();
     const send = vi
       .fn()
       .mockResolvedValueOnce(readRejection(300))
-      .mockImplementation(async () => answer(999));
+      .mockImplementation(async () => readResponse(999));
     vi.stubGlobal('fetch', send);
 
     const reads = [clientFetch?.('https://api.example/attachments')];
@@ -150,7 +150,7 @@ describe('API client read rate limit', () => {
     const send = vi
       .fn()
       .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveSearch = resolve)))
-      .mockResolvedValueOnce(answer(0));
+      .mockResolvedValueOnce(readResponse(0));
     vi.stubGlobal('fetch', send);
 
     const search = clientFetch?.('https://api.example/search');

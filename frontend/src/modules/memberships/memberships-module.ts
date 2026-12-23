@@ -18,7 +18,7 @@ defineFrontendModule({
     'membership.changed': ({ organizationId, subjectId, requestId }) => {
       // The stream has no registration for this organization yet: a reconnect adds it.
       if (subjectId && organizationId && !syncStore.getState().orgs[organizationId]) streamManager.reconnect();
-      // The echo of a write whose answer this tab put in the cache; the organization's signal refreshes the counts.
+      // The echo of a write whose response this tab put in the cache; the organization's signal refreshes the counts.
       if (subjectId && isReturnedEcho(subjectId, requestId)) return;
 
       // A signal without a subject covers the whole organization: its member lists and the counts on its channels.

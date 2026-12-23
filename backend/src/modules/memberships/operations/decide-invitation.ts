@@ -27,12 +27,12 @@ import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
-/** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
+/** The request fields an invitation decision reads; a sign-in builds it before the user has a session. */
 export interface InvitationDecisionContext {
   var: Pick<UserContext['var'], 'db' | 'user'> & Partial<Pick<UserContext['var'], 'session'>>;
 }
 
-/** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
+/** Reads the invitation a decision is for; `forUpdate` locks it until the enclosing transaction ends. */
 type InvitationLookup = (ctx: DbContext, forUpdate: boolean) => Promise<InvitationModel | undefined>;
 
 interface AcceptPath {
@@ -72,14 +72,14 @@ const acceptInvitation = async (ctx: InvitationDecisionContext, read: Invitation
       ? []
       : await insertMemberships(txCtx, { items: [{ entity, userId, role: invitation.role, createdBy: invitation.createdBy }] });
 
-    // The emailed links go with the row: they have no further use once the invitation is answered.
+    // The emailed links go with the row: they have no further use once the invitation is decided.
     await deleteInvitations(txCtx, { ids: [invitation.id] });
 
     log.info('Membership accepted', { ids: activatedMemberships.map((m) => m.id), alreadyMember });
   });
 };
 
-/** The invitee may have declined and is no member: the answer names the organization, never its settings or writers. */
+/** The invitee may have declined and is no member: the response carries the organization, never its settings or writers. */
 const returnedOrganization = async (ctx: DbContext, invitation: InvitationModel) => {
   const organization = await findOrganizationById(ctx, { id: invitation.organizationId });
   if (!organization) throw new AppError(404, 'not_found', 'error', { entityType: 'organization' });
@@ -121,7 +121,7 @@ export const acceptInvitationOp = (ctx: InvitationDecisionContext, invitationId:
 
 /**
  * Accepts an invitation through its emailed token, binding an unbound one to the signed-in user: only a caller who
- * proved the token may answer an unbound invitation (GHSA-fmh4-wcc4-5jm3).
+ * proved the token may decide an unbound invitation (GHSA-fmh4-wcc4-5jm3).
  * @throws what `acceptInvitationOp` throws, and AppError 409 `user_mismatch` when another account binds it first.
  */
 export const acceptInvitationByTokenOp = (ctx: InvitationDecisionContext, invitationId: string) => {

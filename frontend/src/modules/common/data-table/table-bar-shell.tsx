@@ -53,7 +53,7 @@ export interface TableBarShellProps<TRow extends object> {
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
-  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its answer. */
+  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its response. */
   queryKey?: QueryKey;
   /** The counted noun, pluralized by the total. */
   resource: TKey;

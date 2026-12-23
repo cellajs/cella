@@ -28,7 +28,7 @@ interface UserLevelOperation {
   switched: boolean;
 }
 
-/** Error types a route answers, before any guard, when the test config switches it off. */
+/** Error types a route returns, before any guard, when the test config switches it off. */
 const switchedOff = new Set(['route_not_found', 'forbidden_auth_method']);
 
 /** Operations that authenticate a session and bind it to no tenant, read from the app's OpenAPI document. */

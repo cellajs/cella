@@ -8,7 +8,7 @@ import type { Env } from '#/core/context';
 // The contract apps rely on: a list whose rows skip the readable-rows filter fails where routes are written and tested.
 const [productType, otherProductType] = hierarchy.productTypes;
 
-/** A list route answering one row of `:type`, after reading `?filtered` through its readable-rows filter when given. */
+/** A list route that returns one row of `:type`, after reading `?filtered` through its readable-rows filter when given. */
 const listApp = async () => {
   const { readListPage } = await import('#/utils/list-page');
   const { listedProductsWhere } = await import('#/permissions/readable-rows');
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe('a list page of entity rows', () => {
-  it('answers 500 naming the type when its request read the type through no readable-rows filter', async () => {
+  it('returns a 500 that identifies the type when its request read the type through no readable-rows filter', async () => {
     const app = await listApp();
     const response = await app.request(`/rows/${productType}`);
     expect(response.status).toBe(500);
@@ -40,7 +40,7 @@ describe('a list page of entity rows', () => {
     if (otherProductType) expect((await app.request(`/rows/${productType}?filtered=${otherProductType}`)).status).toBe(500);
   });
 
-  it('answers once the request read the type through its readable-rows filter', async () => {
+  it('returns 200 once the request read the type through its readable-rows filter', async () => {
     const app = await listApp();
     expect((await app.request(`/rows/${productType}?filtered=${productType}`)).status).toBe(200);
   });

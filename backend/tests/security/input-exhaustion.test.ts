@@ -120,7 +120,7 @@ describe('Input exhaustion', async () => {
     await expectRejection(response, 413, 'body_too_large');
   });
 
-  it('answers a JSON body within the cap before sign-in (positive control)', async () => {
+  it('accepts a JSON body within the cap before sign-in (positive control)', async () => {
     const response = await app.request('/auth/check-email', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email: 'a@b.co' }) });
     expect(response.status).toBe(200);
   });
@@ -197,7 +197,7 @@ describe('Input exhaustion', async () => {
 
     const parallel = await Promise.all(Array.from({ length: cap * 3 }, connect));
     expect(parallel.filter((response) => response.status === 200)).toHaveLength(cap);
-    for (const response of parallel.filter((answer) => answer.status !== 200)) await expectRejection(response, 429, 'too_many_requests');
+    for (const response of parallel.filter(({ status }) => status !== 200)) await expectRejection(response, 429, 'too_many_requests');
     await leave(parallel);
   });
 

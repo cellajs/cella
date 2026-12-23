@@ -57,7 +57,7 @@ A relay change in a worktree runs beside the main stack, with no stack of its ow
 | `[TabCoordinator] Acquired leader lock` in one tab, `[Stream] Not leader, listening to broadcasts only` in the other | election ran; only the leader opens SSE (`sse-connect` GET; the POST on the same path is catchup, which a follower also sends once when it connects) |
 | `[handleProductChange] attachment:<action> rows=<n>` in tab B console | the change crossed SSE + BroadcastChannel |
 | `Echo: skipped data fetch` in tab A | acting tab suppressed its own event (correct; `sourceId` is per-tab, uuidv7 at page load) |
-| `[CacheOps] Range fetch: <type> after a until b answered N entities` + network `GET …?afterSeq=a&untilSeq=b` | prioritizer flushed and fetched |
+| `[CacheOps] Range fetch: <type> after a until b returned N entities` + network `GET …?afterSeq=a&untilSeq=b` | prioritizer flushed and fetched |
 | range response `results` (id, name, `deletedAt`, seq) | payload truth; a range fetch includes soft-deleted rows, as tombstones without a name |
 | `[Catchup] Away longer than tombstones live → synced data refetched` | the device was away longer than `appConfig.retention.deletedDays` less 30 days (`caughtUpAt` in `syncStore`). To test it, move `sync.caughtUpAt` back in the `rq` row of the per-user database's `meta` table and reload |
 

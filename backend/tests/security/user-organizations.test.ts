@@ -98,7 +98,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     const ownSlug = await listRaw(reader, readerRow.slug);
     const sysAdmin = await createSystemAdminUser('relatable-malformed-sysadmin@security-test.com');
     const asAdmin = await listRaw({ sessionCookie: await createTestSession(sysAdmin) }, 'not-a-user-id');
-    for (const answer of [junk, ownSlug, asAdmin]) await expectRejection(answer, 400, 'form.invalid_format');
+    for (const result of [junk, ownSlug, asAdmin]) await expectRejection(result, 400, 'form.invalid_format');
   });
 
   it("must not filter another user's list by their hidden rows or role via memberUserId", async () => {

@@ -83,7 +83,7 @@ describe('route helpers', () => {
     expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
 
-  it('documents the error statuses the chain answers with beside the route’s own: validation for a request, the body limit and the media type gate for a body, the read limiter for a read', () => {
+  it('documents the error statuses the chain responds with beside the route’s own: validation for a request, the body limit and the media type gate for a body, the read limiter for a read', () => {
     expect(Object.keys(routes.getThing.responses)).toEqual(['200', '400', '429']);
     expect(routes.createThing.responses).toMatchObject({
       201: { description: 'Created' },
@@ -131,22 +131,22 @@ describe('route helpers', () => {
     expect(route.responses[401]).toBe(sharedErrorResponses[401]);
   });
 
-  it('rejects at boot errors() of a status the chain already answers with, naming what answers it', () => {
+  it('rejects at boot errors() of a status the chain already responds with, identifying what returns it', () => {
     const route =
       (xGuard: XMiddlewareHandler[], responses: Parameters<typeof createXRoute>[0]['responses'], request?: { params: typeof itemSchema }) => () =>
         createXRoute({ operationId: 'twice', method: 'get', path: '/{id}', xGuard, tags: ['things'], summary: 'Twice', request, responses });
 
     expect(route([userGuard], { 204: { description: 'Done' }, ...errors(401) })).toThrow(
-      /twice \(get \/\{id\}\): errors\(401\) repeats the 401 that userGuard answers with/,
+      /twice \(get \/\{id\}\): errors\(401\) repeats the 401 that userGuard responds with/,
     );
     expect(route([publicGuard], { 204: { description: 'Done' }, ...errors(400) }, { params: itemSchema })).toThrow(
-      /that request validation answers with/,
+      /that request validation responds with/,
     );
 
     expect(route([userGuard], { 204: { description: 'Done' }, ...errors(409) })).not.toThrow();
   });
 
-  it('answers an error status the route does not document as a 500 that names the fix, in tests', async () => {
+  it('turns an error status the route does not document into a 500 that states the fix, in tests', async () => {
     const app = new OpenAPIHono<Env>();
     app.openapi(
       createXRoute({
@@ -170,7 +170,7 @@ describe('route helpers', () => {
     expect(undocumented.status).toBe(500);
     expect(await undocumented.json()).toMatchObject({
       type: 'server_error',
-      detail: expect.stringMatching(/throwsUndocumented answered 404.*errors\(404\)/),
+      detail: expect.stringMatching(/throwsUndocumented returned 404.*errors\(404\)/),
     });
     expect(spy).toHaveBeenCalledOnce();
 
@@ -179,7 +179,7 @@ describe('route helpers', () => {
     expect((await app.request('/undocumented/other')).status).toBe(400);
   });
 
-  it('answers a 2xx JSON answer with a member its schema does not declare as a 500 that names it, in tests', async () => {
+  it('turns a 2xx JSON response with a member its schema does not declare into a 500 that identifies it, in tests', async () => {
     const rowSchema = z.object({ id: z.string(), tags: z.record(z.string(), z.unknown()), extra: z.object({}).catchall(z.unknown()) });
     const pageSchema = z.object({ results: z.array(z.union([rowSchema, z.object({ id: z.string(), deletedAt: z.string() })])) });
     const row = { id: 'a', tags: { any: 1 }, extra: { any: 2 } };
@@ -203,7 +203,7 @@ describe('route helpers', () => {
 
     const whole = await app.request('/rows/whole');
     expect(whole.status).toBe(500);
-    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/returnsRows answered 200 with body\.results\[\]\.secretHash/) });
+    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/returnsRows returned 200 with body\.results\[\]\.secretHash/) });
     // Positive control: a record, a catchall and a union option that names every member.
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
@@ -280,7 +280,7 @@ describe('route helpers', () => {
       });
 
     expect(cached('/attachments', ownCheck)).toThrow(
-      /getAttachment \(get \/attachments\): xCache answers a cache hit before its own middleware runs.*move that check into xGuard/,
+      /getAttachment \(get \/attachments\): xCache serves a cache hit before its own middleware runs.*move that check into xGuard/,
     );
     expect(cached('/attachments/{attachmentId}')).toThrow(/before its precondition check \(ETag and If-Match\) runs.*drop xCache/);
 

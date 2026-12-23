@@ -162,7 +162,7 @@ describe('Write integrity', async () => {
     expect((await send()).response.status).toBe(200);
     const stored = await storedRows();
 
-    // The first answer was lost: the client sends the same batch again.
+    // The first response was lost: the client sends the same batch again.
     const { response, data } = await send();
     expect(response.status).toBe(200);
     expect(data).toMatchObject({

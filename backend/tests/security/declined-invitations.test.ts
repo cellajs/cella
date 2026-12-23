@@ -20,7 +20,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A declined invitation is answered: nobody can accept it later, and it neither lists nor counts as pending. */
+/** A declined invitation is decided: nobody can accept it later, and it neither lists nor counts as pending. */
 describe('Rejected invitations', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');

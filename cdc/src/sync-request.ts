@@ -12,10 +12,10 @@ async function main(): Promise<void> {
   if (!Number.isFinite(waitSeconds) || waitSeconds <= 0) throw new Error('Usage: sync-request <verify|rebuild> [wait seconds, a positive number]');
 
   const since = await requestSyncCounters(cdcDb, request);
-  const { answered, differences, generation } = await awaitSyncCounterResult(cdcDb, request, since, waitSeconds);
+  const { responded, differences, generation } = await awaitSyncCounterResult(cdcDb, request, since, waitSeconds);
 
-  if (!answered) {
-    console.error(`No answer from CDC in ${waitSeconds} s. It answers while it reads the stream: is it running, and is the API reachable?`);
+  if (!responded) {
+    console.error(`No response from CDC in ${waitSeconds} s. It responds while it reads the stream: is it running, and is the API reachable?`);
     process.exitCode = 1;
   } else if (request === 'rebuild') {
     console.info(`Books rebuilt from the tables. Generation ${generation}: clients refetch.`);

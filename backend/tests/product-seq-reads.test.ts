@@ -178,7 +178,7 @@ describe('Product range fetches', async () => {
 
     afterAll(async () => await clearSecurityTestData());
 
-    it('B7: from the lowest safe integer a range fetch answers the unsequenced rows first, then the sequenced ones', async () => {
+    it('B7: from the lowest safe integer a range fetch returns the unsequenced rows first, then the sequenced ones', async () => {
       const rows = await readRange({ afterSeq: Number.MIN_SAFE_INTEGER, maxPageSize: 100 });
       const firstUnsequenced = rows.slice(0, 4);
       expect(firstUnsequenced.map(({ id }) => id).sort()).toEqual([...unsequenced, unsequencedDeleted].sort());
