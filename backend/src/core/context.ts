@@ -3,6 +3,7 @@
 import type { HttpBindings } from '@hono/node-server';
 import type { Context } from 'hono';
 import type { AccessScope, OrganizationFlags, OrganizationSetupConfig } from 'shared';
+import type { ErrorKey } from '#/core/error';
 import type { WritePreconditions } from '#/core/preconditions';
 import type { DbOrTx } from '#/db/db';
 import type { ServiceAccountId, UserId } from '#/db/utils/ids';
@@ -127,6 +128,8 @@ export interface Env {
     db: DbOrTx;
     /** HTTP status returned by `appErrorHandler`, including redirects. */
     errorStatus?: number;
+    /** The rejection `appErrorHandler` responded with, which the request span records: `status` also behind a redirect. */
+    refusal?: { type: ErrorKey; status: number; reason?: string };
     /** Redirect target when this request is rejected. */
     errorPagePath?: string;
     /** The `operationId` of the matched route, set before its first guard. */

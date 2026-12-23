@@ -21,6 +21,13 @@ const sourceDetailsSchema = z.object({
   os: z.string().max(maxLength.field).optional(),
   /** The name of the job that wrote. */
   job: z.string().max(maxLength.field).optional(),
+  /** The `operationId` of the route that wrote. */
+  operationId: z.string().max(maxLength.field).optional(),
+  /** W3C span id of the span the write ran in, in the trace of the activity's `traceId`. */
+  spanId: z
+    .string()
+    .regex(/^[0-9a-f]{16}$/)
+    .optional(),
 });
 
 export type SourceDetails = z.infer<typeof sourceDetailsSchema>;

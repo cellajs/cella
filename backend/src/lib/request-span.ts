@@ -23,7 +23,9 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
   tenant?: Pick<GuardVariables['tenant'], 'id' | 'kind'>;
-  organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'>;
+  organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'> & {
+    membership: Pick<NonNullable<GuardVariables['organization']['membership']>, 'role'> | null;
+  };
   user?: Pick<GuardVariables['user'], 'id'>;
   proof?: Pick<NonNullable<Env['Variables']['proof']>, 'type'>;
 }
@@ -56,30 +58,52 @@ const presentedProof = (ctx: RequestContext): ProofType | undefined => {
   return undefined;
 };
 
-/** Span attributes of who a request acts as and where, for a monitor's counts; a user appears by opaque id alone. */
+/**
+ * Span attributes of a request's id, who it acts as and where, and its rejection, for a monitor's counts; a user appears
+ * by opaque id, with the role they hold in the organization.
+ */
 export const requestSpanAttributes = ({
+  requestId,
   tenant,
   organization,
   user,
+  systemAdmin,
   proof,
   presented,
   fromKnownBrowser,
   background,
   userAgent,
   usage,
-}: ActingAs & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
+  refusal,
+}: ActingAs &
+  Presented & {
+    /** The id the response's `X-Request-Id` header holds. */
+    requestId: string;
+    /** The session's user holds the system role, also while a step-up withholds it. */
+    systemAdmin?: boolean;
+    background?: boolean;
+    userAgent?: string;
+    usage?: Omit<UsageDays, 'day'>;
+    refusal?: Env['Variables']['refusal'];
+  }): Attributes => ({
+  'request.id': requestId,
   ...(tenant && { 'tenant.id': tenant.id, 'tenant.kind': tenant.kind }),
   ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),
+  // OpenTelemetry's `user.roles` lists the roles a user holds: here the organization's alone.
+  ...(organization?.membership && { 'user.roles': [organization.membership.role] }),
+  ...(systemAdmin && { 'user.system_admin': true }),
   ...(proof && { 'proof.type': proof.type }),
   ...(presented && { 'proof.presented': presented }),
   ...(fromKnownBrowser && { 'request.known_browser': true }),
   ...(background && { 'request.background': true }),
   ...(userAgent && { 'user_agent.original': userAgent.slice(0, userAgentMaxLength) }),
-  ...(usage && { 'usage.day': usage.day }),
   ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
   ...(usage?.previousProjectDay && { 'usage.previous_project_day': usage.previousProjectDay }),
+  // A monitor counts a rejection by its type, whatever the span's status.
+  ...(refusal && { 'refusal.type': refusal.type, 'refusal.status': refusal.status }),
+  ...(refusal?.reason && { 'refusal.reason': refusal.reason }),
 });
 
 /**
@@ -93,9 +117,17 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
 
   const { tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
-  const usage = organization && tenant && usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at);
+  // A rejection behind a redirect counts by its own status: it is no usage and stamps no active day.
+  const { refusal, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
+  const status = refusal?.status ?? ctx.res.status;
+  const usage = organization && tenant && usageDays({ tenant, organization, user, proof, status, background }, at);
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), fromKnownBrowser: !!getAuthCookie(ctx, 'device-id') };
   const userAgent = ctx.req.header('user-agent');
-  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, background, userAgent, usage }));
+  // A system admin works in an organization as its member: the mark tells a support visit from a customer's admin.
+  const systemAdmin = isSystemAdmin || !!systemRoleStepUpMethods;
+  const { requestId } = ctx.var;
+  span.setAttributes(
+    requestSpanAttributes({ requestId, tenant, organization, user, systemAdmin, proof, ...presented, background, userAgent, usage, refusal }),
+  );
 };

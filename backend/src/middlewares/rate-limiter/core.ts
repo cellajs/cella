@@ -33,6 +33,8 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
   const { limits, functionName, name, description, refusalType, exempt } = opts ?? {};
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
+  // The request span records a rejection's limiter by its key in lower snake case.
+  const refusalReason = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   const fastPath = mode === 'limit' && opts?.countsInProcess === true;
   /** The limiter's window, at most the hour the in-process counter keeps an idle limiter key. */
   const windowMs = config.duration * 1000;
@@ -112,7 +114,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         if (!taken.allowed) {
           // Every rejection identifies its limiter to scope client waits to that budget.
           reportRateLimit(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
-          return refuseRateLimited(taken.state, refusalType);
+          return refuseRateLimited(taken.state, refusalType, refusalReason);
         }
 
         await next();
@@ -121,7 +123,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         return;
       }
 
-      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType).catch((error: unknown) => {
+      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType, refusalReason).catch((error: unknown) => {
         if (error instanceof AppError) reportRateLimit(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
         throw error;
       });

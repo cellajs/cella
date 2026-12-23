@@ -272,26 +272,19 @@ describe('a request span', async () => {
   const unsampled = trace.wrapSpanContext({ traceId: '1'.repeat(32), spanId: '2'.repeat(16), traceFlags: TraceFlags.NONE });
   const unrecorded = <T>(send: () => Promise<T>) => context.with(trace.setSpan(context.active(), unsampled), send);
 
-  /** The UTC days before and after `send`: the request's span names one of them. */
-  const daysAround = async (send: () => Promise<{ response: Response }>, status = 200) => {
-    const days = [calendarDay(new Date(), 'UTC')];
-    expect((await send()).response.status).toBe(status);
-    return [...days, calendarDay(new Date(), 'UTC')];
-  };
-
   const spansIn = async (organizationId: string) => {
     await otel.tracerProvider?.forceFlush();
     return exported.filter((span) => span.attributes['organization.id'] === organizationId);
   };
 
-  /** Sends until a span names `daysBefore`: a day's first request starts the stamp and names the day alone. */
+  /** Sends until a span records `daysBefore`: a day's first request starts the stamp and records no day before. */
   const sendUntilNamed = (send: () => Promise<unknown>, organizationId: string, daysBefore: Record<string, string>) =>
     vi.waitFor(async () => {
       await send();
       expect((await spansIn(organizationId)).at(-1)?.attributes).toMatchObject(daysBefore);
     });
 
-  it('stamps a day only where the span records, and names the days from the next request on', async () => {
+  it('stamps a day only where the span records, and records the days before from the next request on', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
@@ -300,10 +293,9 @@ describe('a request span', async () => {
     await unrecorded(() => call(listAttachments, { path, headers }));
     expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
 
-    const days = await daysAround(() => call(listAttachments, { path, headers }));
+    expect((await call(listAttachments, { path, headers })).response.status).toBe(200);
     const spans = await spansIn(organization.id);
     expect(spans).toHaveLength(1);
-    expect(days).toContain(spans[0].attributes['usage.day']);
     expect(spans[0].attributes['usage.previous_day']).toBeUndefined();
     await sendUntilNamed(() => call(listAttachments, { path, headers }), organization.id, {
       'usage.previous_day': '2020-01-02',
@@ -312,13 +304,13 @@ describe('a request span', async () => {
   });
 
   // The guards pass and the path's validation throws a 400, the lowest status a monitor counts as no usage.
-  it('names the day alone for a refused request and stamps none, and a later request names the day before', async () => {
+  it('records no day before for a rejected request and stamps none, and a later request records the day before', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
-    const refusedDays = await daysAround(() => call(getAttachment, { path: { ...path, attachmentId: 'not-an-id' }, headers }), 400);
+    expect((await call(getAttachment, { path: { ...path, attachmentId: 'not-an-id' }, headers })).response.status).toBe(400);
     expect(await storedPairs(user.id, organization.id)).toEqual({ organization: stored, user: stored });
 
     await sendUntilNamed(() => call(listAttachments, { path, headers }), organization.id, {
@@ -326,13 +318,13 @@ describe('a request span', async () => {
       'usage.previous_project_day': '2020-01-02',
     });
     const refused = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
-    expect(refusedDays).toContain(refused?.attributes['usage.day']);
+    expect(refused).toBeDefined();
     expect(refused?.attributes['usage.previous_day']).toBeUndefined();
     expect(refused?.attributes['usage.previous_project_day']).toBeUndefined();
   });
 
   // A monitor counts a user active through a person's proof alone.
-  it('names the day alone for a request by an API key, and stamps none', async () => {
+  it('records no day before for a request by an API key, and stamps none', async () => {
     const organization = await createTestOrganization({ timeZone: 'UTC' });
     const path = { tenantId: organization.tenantId, organizationId: organization.id };
     const key = await unrecorded(async () => {
@@ -340,11 +332,10 @@ describe('a request span', async () => {
       return serviceAccountWithKey(organization, admin.sessionCookie);
     });
 
-    const days = await daysAround(() => call(listAttachments, { path, headers: bearerHeaders(key.clientSecret) }));
+    expect((await call(listAttachments, { path, headers: bearerHeaders(key.clientSecret) })).response.status).toBe(200);
     const spans = await spansIn(organization.id);
     expect(spans).toHaveLength(1);
     expect(spans[0].attributes['proof.type']).toBe('api_key');
-    expect(days).toContain(spans[0].attributes['usage.day']);
     expect(spans[0].attributes['usage.previous_day']).toBeUndefined();
     expect(spans[0].attributes['usage.previous_project_day']).toBeUndefined();
 

@@ -25,9 +25,9 @@ export const runAsServer = <T>(fn: () => T): T => serverWrites.run(true, fn);
 /** One GeoIP lookup per request, however many transactions it writes. */
 const ipLookups = new WeakMap<Context<Env>, Promise<IpLookup>>();
 
-const activeTraceId = (): string | null => {
+const activeSpanContext = () => {
   const spanContext = trace.getActiveSpan()?.spanContext();
-  return spanContext && isSpanContextValid(spanContext) ? spanContext.traceId : null;
+  return spanContext && isSpanContextValid(spanContext) ? spanContext : undefined;
 };
 
 /** A request's source details in the shape its session stores: the IP only hashed, and only with an actor. */
@@ -60,26 +60,29 @@ export const currentWriteProvenance = async (actorOverride?: string): Promise<Wr
     const proof = serverWrite ? undefined : ctx.var.proof;
     // With no actor, e.g. on a route no guard proves, the activity takes the row's writer column.
     const actorId = serverWrite ? (actorOverride ?? null) : (actorOverride ?? actor?.id ?? null);
+    const span = activeSpanContext();
     return {
       source: 'request',
       actorId,
       proofType: proof?.type ?? null,
       proofId: proof?.id ?? null,
       requestId: requestId ?? null,
-      traceId: activeTraceId(),
-      sourceDetails: await requestSourceDetails(ctx, actorId),
+      traceId: span?.traceId ?? null,
+      // The named event CDC sends a monitor splits by the operation and links to the span.
+      sourceDetails: { ...(await requestSourceDetails(ctx, actorId)), operationId: ctx.var.operationId, spanId: span?.spanId },
     };
   }
   const job = jobStorage.getStore();
   if (!job) return null;
+  const span = activeSpanContext();
   return {
     source: 'job',
     actorId: actorOverride ?? null,
     proofType: null,
     proofId: null,
     requestId: null,
-    traceId: activeTraceId(),
-    sourceDetails: { job },
+    traceId: span?.traceId ?? null,
+    sourceDetails: { job, spanId: span?.spanId },
   };
 };
 
