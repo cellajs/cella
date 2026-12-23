@@ -3,8 +3,34 @@
 import { and, eq } from 'drizzle-orm';
 import { type Access, checkAccess, type ProductEntityType, rowToCheck } from 'shared';
 import { isSwitchOn } from 'shared/config-switch';
-import type { TenantDbContext } from '#/core/context';
+import type { DbContext, TenantDbContext } from '#/core/context';
+import { visitorTenantRead } from '#/db/tenant-transaction';
 import { shareTableOf } from '#/modules/entities/operations/share-product';
+import { findSharedRows } from '#/modules/short-links/short-links-queries';
+
+interface VisitorShareTarget {
+  /** The link code the visitor presents. */
+  code: string;
+  entityType: ProductEntityType;
+}
+
+/**
+ * Runs `read` in a visitor read of the organization whose shared `entityType` row holds `code`, which `find_shared_row`
+ * resolves before any row is read; a visitor route names no organization.
+ * @returns The first value `read` returns, or undefined when no shared row holds the code or every `read` returns undefined.
+ */
+export async function visitorShareRead<T>(
+  ctx: DbContext,
+  { code, entityType }: VisitorShareTarget,
+  read: (readCtx: TenantDbContext) => Promise<T | undefined>,
+): Promise<T | undefined> {
+  for (const shared of await findSharedRows(ctx, code)) {
+    if (shared.entityType !== entityType) continue;
+    const result = await visitorTenantRead(shared.organizationId, read);
+    if (result !== undefined) return result;
+  }
+  return undefined;
+}
 
 /**
  * The shared row holding the link code the visitor presents, or undefined unless the permission engine lets the visitor read the row.
@@ -22,7 +48,7 @@ export async function readSharedRow(
   const [row]: Record<string, unknown>[] = await readCtx.var.db
     .select()
     .from(table)
-    .where(and(eq(table.linkCode, code), eq(table.shared, true), eq(table.tenantId, readCtx.var.tenantId)))
+    .where(and(eq(table.linkCode, code), eq(table.shared, true), eq(table.organizationId, readCtx.var.organizationId)))
     .limit(1);
   const rowId = row?.id;
   if (typeof rowId !== 'string') return undefined;

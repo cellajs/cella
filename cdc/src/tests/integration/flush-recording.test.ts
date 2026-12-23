@@ -6,7 +6,6 @@ import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
 import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
-import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import type { WriteProvenance } from '#/modules/activities/activity-messages';
@@ -45,7 +44,6 @@ const ready = await probeReady();
 
 /** A flush records activity rows, sequence values, counters and sequenced rows in one transaction. */
 describe.skipIf(!ready)('Recording a flush (integration)', () => {
-  const tenantId = nanoidTenant();
   const organizationId = generateId();
   const attachmentIds: string[] = [];
   let home: AttachmentHome;
@@ -55,9 +53,9 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   let handedOver: { subjectIds: unknown[]; activityIds: string[]; seqs: (number | undefined)[] }[] = [];
 
   beforeAll(async () => {
-    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId})`);
-    await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), tenantId, slug: `flush-${tenantId}` });
-    home = await seedAttachmentHome({ id: organizationId, tenantId });
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId})`);
+    await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), slug: `flush-${organizationId}` });
+    home = await seedAttachmentHome(organizationId);
     // No API in this test: the socket counts as open, and what CDC sends is collected.
     vi.spyOn(wsClient, 'whenConnected').mockResolvedValue();
     vi.spyOn(wsClient, 'send');
@@ -85,7 +83,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     await home.remove();
     await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_key = ${organizationId}`);
     await cdcDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
-    await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${tenantId}`);
+    await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${organizationId}`);
   });
 
   /** Activity ids derive from the LSN: one LSN is one change. */
@@ -97,7 +95,6 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     return {
       ...mockAttachment(`flush:${id}`),
       id,
-      tenantId,
       organizationId,
       ...home.columns,
       createdBy: null,
@@ -294,7 +291,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   it('records a security event exactly once when it is read again, beside a commit that starts where the event ends', async () => {
     const at = new Date().toISOString();
     const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, sourceDetails: null };
-    const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, tenantId });
+    const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, organizationId });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
     // Any other WAL between the event and the commit moves the commit: the write is tried again until the two meet.
@@ -330,7 +327,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       // One row each, under two ids: the event's time comes from its body, the same on every delivery.
       expect(await recorded()).toEqual(ids.toSorted());
       const [eventRow] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.id, ids[0]));
-      expect(eventRow).toMatchObject({ type: 'auth.sign_in', kind: 'auth', outcome: 'failed', action: null, tenantId, createdAt: at });
+      expect(eventRow).toMatchObject({ type: 'auth.sign_in', kind: 'auth', outcome: 'failed', action: null, organizationId, createdAt: at });
     } finally {
       replicationState.reset();
       await cdcDb.delete(activitiesTable).where(inArray(activitiesTable.id, ids));
@@ -345,7 +342,6 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     // The user wrote the membership last, and another user removes it.
     await cdcDb.insert(membershipsTable).values({
       id: membershipId,
-      tenantId,
       channelType: 'organization',
       channelId: organizationId,
       userId,
@@ -422,7 +418,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   });
 
   it('hands rows that are no product to the API one at a time, in commit order', async () => {
-    const [firstTenant, secondTenant] = [nanoidTenant(), nanoidTenant()];
+    const [firstTenant, secondTenant] = [generateId(), generateId()];
     for (const id of [firstTenant, secondTenant]) await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${id})`);
     const tenantChange = async (tag: 'insert' | 'update', id: string): Promise<PendingChange> => {
       const row = (await cdcDb.execute<Record<string, unknown>>(sql`SELECT * FROM tenants WHERE id = ${id}`)).rows[0];

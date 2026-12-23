@@ -15,7 +15,6 @@ interface ReplayTable extends PgTable {
   id: PgColumn;
   createdBy: PgColumn;
   deletedAt: PgColumn;
-  tenantId: PgColumn;
   organizationId: PgColumn;
 }
 

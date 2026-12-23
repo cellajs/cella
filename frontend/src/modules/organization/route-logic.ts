@@ -4,14 +4,12 @@ import { type ParsedLocation, redirect } from '@tanstack/react-router';
 import { listOrganizations } from 'sdk';
 import { guardChannelTabs } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
-import { getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 import { queryClient } from '~/query/query-client';
 import { getRouter, type RouteCause } from '~/routes/-router-instance';
 
 interface OrganizationRouteContext {
   organizationId: string;
-  tenantId: string;
 }
 
 interface OrganizationLayoutBeforeLoadArgs {
@@ -25,14 +23,13 @@ export const organizationLayoutBeforeLoad = async ({ params, cause }: Organizati
     slugParam: 'organizationSlug',
     findInCache: findOrganizationByIdOrSlug,
     detailQueryOptions: organizationQueryOptions,
-    tenantIdOf: getTenantIdForOrg,
     // The list is filtered by read grants: the slug of an organization the user may not read resolves to nothing
     fetchBySlug: async (slug) => (await listOrganizations({ query: { slug, include: 'counts' } })).results.at(0),
     // Preloads and in-route param changes reuse a stale organization; a fresh entry revalidates it
     cause,
   });
 
-  return { organizationId: organization.id, tenantId: organization.tenantId };
+  return { organizationId: organization.id };
 };
 
 interface OrganizationTabsBeforeLoadArgs {
@@ -41,7 +38,7 @@ interface OrganizationTabsBeforeLoadArgs {
 }
 
 export const organizationTabsBeforeLoad = async ({ context, matches }: OrganizationTabsBeforeLoadArgs): Promise<void> => {
-  const options = organizationQueryOptions(context.organizationId, context.tenantId);
+  const options = organizationQueryOptions(context.organizationId);
   const organization = await queryClient.query({ ...options, staleTime: 'static' });
   await guardChannelTabs(matches, '/_app/@{$organizationSlug}/organization', organization);
 };

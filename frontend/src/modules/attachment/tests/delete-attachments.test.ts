@@ -28,7 +28,7 @@ vi.mock('~/modules/common/confirm/delete-form', () => ({
 const { DeleteAttachments } = await import('~/modules/attachment/delete-attachments');
 const { OverlayCloseContext } = await import('~/modules/common/overlay/overlay-close');
 
-const attachments = [{ id: 'att-1', tenantId: 'ten-1', organizationId: 'org-1' }] as Attachment[];
+const attachments = [{ id: 'att-1', organizationId: 'org-1' }] as Attachment[];
 
 describe('DeleteAttachments', () => {
   it('deletes offline as its hook does: the form lets the press through, and the dialog closes without waiting for the server', async () => {

@@ -41,7 +41,6 @@ export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volu
   await recordSecurityEvent('bundle.downloaded', {
     outcome: 'success',
     subject: { entityType: 'bundle', id: entity.id },
-    tenantId: entity.tenantId,
     organizationId: entity.organizationId,
     details: { volume },
   });

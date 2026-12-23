@@ -9,7 +9,7 @@ import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complet
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
 import { rememberSsoCollision } from '#/modules/auth/flows/sso/operations/sso-recovery';
 import { findOpenOrganizationInvitation } from '#/modules/memberships/invitations-queries';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import { insertIdentity } from '#/modules/user/identities-queries';
 import { createAccount } from '#/modules/user/operations/create-account';
@@ -49,7 +49,7 @@ export const createSsoAccount = async (
     throw new AppError(403, 'sign_up_restricted', 'info', { meta: { authMethod: federation.key } });
   }
 
-  const organization = await findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId });
+  const organization = await findOrganizationById(dbCtx, { id: connection.organizationId });
 
   const created = await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };

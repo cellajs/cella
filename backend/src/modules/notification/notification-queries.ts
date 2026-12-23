@@ -38,15 +38,15 @@ const recipientStillBelongs = () => sql`exists (
     and ${membershipsTable.organizationId} = ${notificationsTable.organizationId}
 )`;
 
-/** Whose inbox a request reads, and the tenants whose rows it shows. */
+/** Whose inbox a request reads, and the organizations whose rows it shows. */
 export interface InboxReader {
   userId: string;
-  /** The tenants the session may act in now (`ctx.var.memberships`). */
-  tenantIds: string[];
+  /** The organizations the session may act in now (`ctx.var.memberships`). */
+  organizationIds: string[];
 }
 
-const inboxRows = ({ userId, tenantIds }: InboxReader) =>
-  and(eq(notificationsTable.userId, userId), recipientStillBelongs(), inArray(notificationsTable.tenantId, tenantIds));
+const inboxRows = ({ userId, organizationIds }: InboxReader) =>
+  and(eq(notificationsTable.userId, userId), recipientStillBelongs(), inArray(notificationsTable.organizationId, organizationIds));
 
 export interface FindNotificationsOpts extends InboxReader {
   unreadOnly: boolean;
@@ -128,17 +128,7 @@ export async function updatePreferences(ctx: DbContext, { userId, values }: Upda
 export type NotificationInsert = Required<
   Pick<
     InsertNotificationModel,
-    | 'userId'
-    | 'kind'
-    | 'productType'
-    | 'subjectId'
-    | 'threadId'
-    | 'channelId'
-    | 'channelType'
-    | 'organizationId'
-    | 'tenantId'
-    | 'activityId'
-    | 'actorId'
+    'userId' | 'kind' | 'productType' | 'subjectId' | 'threadId' | 'channelId' | 'channelType' | 'organizationId' | 'activityId' | 'actorId'
   >
 >;
 
@@ -264,7 +254,7 @@ const undigestedRows = (since: SQL | string, before: string) => sql`${notificati
   and ${notificationsTable.createdAt} >= ${since}
   and ${notificationsTable.createdAt} < ${before}
   and ${recipientStillBelongs()}
-  and ${servingTenantWhere(notificationsTable.tenantId)}`;
+  and ${servingTenantWhere(notificationsTable.organizationId)}`;
 
 interface FindDueDigestRecipientsOpts {
   /** The run's start: every digest window ends there. */
@@ -330,7 +320,7 @@ export interface FindUndigestedNotificationsOpts {
 /** The rows of a user's digest window, oldest first. */
 export async function findUndigestedNotifications(ctx: DbContext, { userId, since, before, limit }: FindUndigestedNotificationsOpts) {
   return ctx.var.db
-    .select(pick(notificationsTable, ['kind', 'productType', 'subjectId', 'channelId', 'threadId', 'tenantId']))
+    .select(pick(notificationsTable, ['kind', 'productType', 'subjectId', 'channelId', 'threadId', 'organizationId']))
     .from(notificationsTable)
     .where(and(eq(notificationsTable.userId, userId), undigestedRows(since, before)))
     .orderBy(asc(notificationsTable.createdAt))

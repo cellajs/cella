@@ -39,11 +39,11 @@ export const launchCustom = ({ ltiToolConfig }: LaunchClient): Record<string, st
 });
 
 /** The NRPS URL of an LTI context's members (`listLtiMembers`), with no query: a reader appends its own params. */
-export const ltiMembershipsUrl = ({ tenantId, organizationId }: Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId'>, context: ChannelRef) =>
-  `${resourceUri({ type: 'api', tenantId })}/organizations/${organizationId}/lti-members/${context.channelType}/${context.channelId}`;
+export const ltiMembershipsUrl = ({ organizationId }: Pick<LtiResourceLinkModel, 'organizationId'>, context: ChannelRef) =>
+  `${resourceUri({ type: 'api', organizationId })}/lti-members/${context.channelType}/${context.channelId}`;
 
 /** The NRPS claim (`ltiClaims.namesRoleService`) of a resource link's launch in `context`, the link's own channel. */
-export const launchNamesRoleService = (link: Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId'>, context: ChannelRef) => ({
+export const launchNamesRoleService = (link: Pick<LtiResourceLinkModel, 'organizationId'>, context: ChannelRef) => ({
   context_memberships_url: ltiMembershipsUrl(link, context),
   service_versions: [ltiNrps.version],
 });

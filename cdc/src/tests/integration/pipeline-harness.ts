@@ -42,8 +42,8 @@ export interface AttachmentHome {
  * Seeds the channels an attachment's foreign key needs, from an organization down to its parent: none in the template.
  * Call it before the counters are recalculated and the pipeline starts: both then start from these channels.
  */
-export async function seedAttachmentHome(organization: { id: string; tenantId: string }): Promise<AttachmentHome> {
-  const plan = buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: organization.id, makeChannelId: () => generateId() });
+export async function seedAttachmentHome(organizationId: string): Promise<AttachmentHome> {
+  const plan = buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: () => generateId() });
   const channelIds = sql.join(
     plan.seedChannelRows.map((row) => sql`${row.id}`),
     sql`, `,
@@ -59,8 +59,8 @@ export async function seedAttachmentHome(organization: { id: string; tenantId: s
       sql`, `,
     );
     await cdcDb.execute(sql`
-      INSERT INTO ${sql.identifier(row.tableName)} (id, tenant_id, entity_type, name, slug, ${ancestorNames})
-      VALUES (${row.id}, ${organization.tenantId}, ${row.channelType}, ${`home ${row.channelType}`}, ${`home-${row.id}`}, ${ancestorValues})
+      INSERT INTO ${sql.identifier(row.tableName)} (id, entity_type, name, slug, ${ancestorNames})
+      VALUES (${row.id}, ${row.channelType}, ${`home ${row.channelType}`}, ${`home-${row.id}`}, ${ancestorValues})
     `);
   }
 

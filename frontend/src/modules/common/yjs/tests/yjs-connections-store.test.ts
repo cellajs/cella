@@ -193,7 +193,7 @@ let counter = 0;
 let owner = '';
 let db: Db;
 let root: Root | undefined;
-const scope = { tenantId: 'tenant-1', organizationId: 'org-1' };
+const scope = { organizationId: 'org-1' };
 
 beforeEach(() => {
   owner = `user-${++counter}`;

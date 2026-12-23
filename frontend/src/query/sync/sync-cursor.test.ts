@@ -5,7 +5,7 @@ import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/query/on-error', () => ({ onError: vi.fn() }));
-vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1', getRouteOrganizationId: () => 'org-1' }));
+vi.mock('~/query/lists/route-organization', () => ({ getRouteOrganizationId: () => 'org-1' }));
 
 const { createEntityKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
@@ -15,7 +15,7 @@ const { applyRange, invalidateLane, rangeOf, startOver } = await import('~/query
 const { keepOrgs, cursorOf, resetSyncCheckpoint, setCursor, syncStore } = await import('~/query/sync/sync-store');
 
 const lane = { organizationId: 'org-1', productType: 'attachment' as const };
-const home = { organizationId: 'org-1', tenantId: 'tenant-1' };
+const home = { organizationId: 'org-1' };
 const keys = createEntityKeys<Record<string, never>>('attachment');
 const homeKey = keys.list.home('org-1');
 const row = (id: string, name: string, seq: number, deletedAt: string | null = null) => ({ id, name, seq, deletedAt, organizationId: 'org-1' });

@@ -22,7 +22,7 @@ interface ResolvedUrl {
 }
 
 /** Fields that build a URL without a cache lookup. */
-export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId' | 'tenantId'> &
+export type AttachmentMeta = Pick<Attachment, 'keys' | 'publicBucket' | 'organizationId'> &
   Partial<Pick<Attachment, 'createdBy' | 'convertedContentType'>>;
 
 /**
@@ -62,16 +62,12 @@ export async function resolveAttachmentUrl(
 
 /** Org context a block reference falls back to when the attachment isn't in cache. */
 export interface RefContext {
-  tenantId?: string;
   /** The document's media prefix: an organization id, or `systemUploadPrefix`, which names no organization. */
   organizationId?: string;
 }
 
-const signingScope = (cached: AttachmentMeta | undefined, ctx: RefContext) => {
-  const tenantId = cached?.tenantId ?? ctx.tenantId;
-  const organizationId = cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
-  return tenantId && organizationId ? { tenantId, organizationId } : null;
-};
+const signingOrganizationId = (cached: AttachmentMeta | undefined, ctx: RefContext) =>
+  cached?.organizationId ?? (ctx.organizationId === systemUploadPrefix ? undefined : ctx.organizationId);
 
 /** The type a signed URL pins for its file; null for a URL without one, and for a type the server signs as a download only. */
 export const signedTypeOf = (url: string): string | null => {
@@ -88,8 +84,8 @@ export async function resolvePreviewImageUrl(attachmentId: string, ctx: RefConte
   if (local) return local;
   if (row) return getCloudUrl(row, 'preview').catch(() => null);
   // An uncached row is not read: a visitor may not, and a file group would read one row per file.
-  const scope = signingScope(undefined, ctx);
-  const signed = scope && (await getPresignedUrlBatched(attachmentId, 'preview', scope.tenantId, scope.organizationId).catch(() => null));
+  const organizationId = signingOrganizationId(undefined, ctx);
+  const signed = organizationId && (await getPresignedUrlBatched(attachmentId, 'preview', organizationId).catch(() => null));
   // A row without a preview is signed as its original, with the original's type.
   return signed && signedTypeOf(signed)?.startsWith('image/') ? signed : null;
 }
@@ -103,8 +99,8 @@ export async function resolveOriginalFileUrl(props: { url: string; attachmentId?
   if (local) return local;
   const resolved = await resolveAttachmentUrl(attachmentId, null, 'original').catch(() => null);
   if (resolved || findAttachmentInCache(attachmentId)) return resolved?.url ?? '';
-  const scope = signingScope(undefined, ctx);
-  return scope ? getPresignedUrlBatched(attachmentId, 'original', scope.tenantId, scope.organizationId).catch(() => '') : '';
+  const organizationId = signingOrganizationId(undefined, ctx);
+  return organizationId ? getPresignedUrlBatched(attachmentId, 'original', organizationId).catch(() => '') : '';
 }
 
 /** '' when the ref renders nothing; the storage service caches one blob URL per ref and alone revokes it. */
@@ -130,20 +126,19 @@ export async function resolveBlockNoteFileRef(ref: string, ctx: RefContext): Pro
     return '';
   }
 
-  const scope = signingScope(cached, ctx);
-  if (!scope) {
-    console.error('[BlockNote] Cannot resolve private file URL: no tenantId/organizationId for id:', media.id);
+  const organizationId = signingOrganizationId(cached, ctx);
+  if (!organizationId) {
+    console.error('[BlockNote] Cannot resolve private file URL: no organizationId for id:', media.id);
     return '';
   }
-  const { tenantId, organizationId } = scope;
 
   // A row that is gone or denied renders nothing, like an invalid reference; a failed request stays an error.
-  return getPresignedUrlBatched(media.id, variant, tenantId, organizationId).catch(async (error) => {
+  return getPresignedUrlBatched(media.id, variant, organizationId).catch(async (error) => {
     if (!(error instanceof PresignRejectedError)) throw error;
     // Signed out, no row is readable: the read would answer 401.
     if (!userStore.getState().user) return '';
     // The permission-checked read tells a row not uploaded yet apart from a row gone or denied.
-    const row = await fetchAttachment(tenantId, organizationId, media.id);
+    const row = await fetchAttachment(organizationId, media.id);
     if (row && isPendingUpload(row)) addPendingUpload(media.id, row.createdBy);
     return '';
   });

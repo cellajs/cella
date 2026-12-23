@@ -95,7 +95,7 @@ function LtiTabAudience({ channel, row, tabIndex }: LtiTabCellProps) {
   if (!link) return null;
 
   const audience = (isPending && variables?.body.audience) || link.audience;
-  const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id };
+  const path = { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id };
   const id = `lti-tab-audience-${link.id}`;
   const choose = (next: LtiAudience) => next !== audience && update({ path, body: { audience: next } });
   const open = () =>
@@ -149,7 +149,7 @@ export function useLtiTabOn(channel: EnrichedChannel) {
   const { mutateAsync: update, isPending: switching } = useUpdateLtiResourceLinkMutation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const isMember = !!myMemberships?.results.some((membership) => membership.channelId === channel.id);
-  const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+  const path = { organizationId: channelOrganizationId(channel) };
 
   const switchOn = ({ tab }: LtiTabRow, audience: LtiAudience, onOn?: (link: LtiResourceLink) => void) => {
     const link = tab.resourceLink;
@@ -194,7 +194,7 @@ export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
   const switchOff = () => {
     if (!link) return;
     update({
-      path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id },
+      path: { organizationId: channelOrganizationId(channel), ltiResourceLinkId: link.id },
       body: { enabled: false },
     });
   };

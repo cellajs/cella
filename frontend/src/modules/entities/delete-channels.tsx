@@ -18,7 +18,7 @@ interface DeletableChannel {
 interface DeleteChannelsProps<TRow extends DeletableChannel> extends Pick<DeleteItemsProps<TRow, TRow[]>, 'onDeleted'> {
   /** Channels of one type, at least one. */
   channels: TRow[];
-  /** Deletes rows that share one organization, or one tenant when they are organizations: one request of at most `batchDeleteMax` rows. */
+  /** Deletes rows that share one organization: one request of at most `batchDeleteMax` rows. */
   send: (channels: TRow[]) => Promise<{ refusedIds: string[] }>;
 }
 

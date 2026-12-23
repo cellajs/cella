@@ -6,15 +6,15 @@ import { tenantReadById } from '#/db/tenant-transaction';
 import type { NotificationModel } from '#/modules/notification/notification-db';
 import { findSubjectRows, getNotificationSource, groupByTenantAndType } from '#/modules/notification/notification-sources';
 
-type NotificationRef = Pick<NotificationModel, 'tenantId' | 'productType' | 'subjectId'>;
+type NotificationRef = Pick<NotificationModel, 'organizationId' | 'productType' | 'subjectId'>;
 
 /** The subject ids among `refs` that `access` may read now: access can end after a notification went out. */
 export async function findReadableSubjectIds(access: Access, refs: NotificationRef[]): Promise<Set<string>> {
   const readable = new Set<string>();
-  for (const { tenantId, productType, ids } of groupByTenantAndType(refs.map((ref) => ({ ...ref, id: ref.subjectId })))) {
+  for (const { organizationId, productType, ids } of groupByTenantAndType(refs.map((ref) => ({ ...ref, id: ref.subjectId })))) {
     const source = getNotificationSource(productType);
     if (!source) continue;
-    const rows = await tenantReadById(tenantId, (tx) => findSubjectRows(source, tx, ids));
+    const rows = await tenantReadById(organizationId, (tx) => findSubjectRows(source, tx, ids));
     const results = checkAccessPerRow(
       access,
       'read',

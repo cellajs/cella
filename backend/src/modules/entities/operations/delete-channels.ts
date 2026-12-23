@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { type ChannelEntityType, entityIdColumnName } from 'shared';
 import type { OrgContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
@@ -13,11 +13,11 @@ import { log } from '#/utils/logger';
 
 /**
  * Deletes deletable channels of `channelType` below organization and dispatches `<type>.deleted`; non-deletable ids are returned in `refusedIds`.
- * Organizations are deleted via `deleteOrganizationsOp`.
+ * Organizations are deleted via `deleteOrganizationOp`.
  * @throws AppError 403 from `splitByPermission` when no channel can be deleted.
  */
 export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEntityType, ids: string[]) {
-  const { tenantId, organizationId, actor } = ctx.var;
+  const { organizationId, actor } = ctx.var;
   const { allowedIds, refusedIds } = await splitByPermission(ctx, 'delete', channelType, ids);
 
   const table = channelTables[channelType]();
@@ -26,7 +26,7 @@ export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEnti
   await tenantWrite(ctx, async (txCtx) => {
     const deleted = await txCtx.var.db
       .delete(table)
-      .where(and(inArray(table.id, allowedIds), eq(table.tenantId, tenantId), inOrganization))
+      .where(and(inArray(table.id, allowedIds), inOrganization))
       .returning();
     // Narrow return type because Drizzle cannot correlate generic `table` with `channelType`.
     await dispatchMutation(txCtx, `${channelType}.deleted`, { before: deleted as CapturedModel<ChannelEntityType>[] });

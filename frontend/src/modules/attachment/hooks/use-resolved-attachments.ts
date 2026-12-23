@@ -31,7 +31,7 @@ function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemDa
   return {
     id: item.id,
     ...file,
-    original: { url: item.id, attachmentId: item.id, context: { tenantId: row?.tenantId, organizationId: row?.organizationId } },
+    original: { url: item.id, attachmentId: item.id, context: { organizationId: row?.organizationId } },
     name: item.name ?? cached?.name ?? item.filename ?? i18n.t('c:attachment'),
     filename: item.filename ?? cached?.filename,
     contentType: item.contentType ?? cached?.contentType,

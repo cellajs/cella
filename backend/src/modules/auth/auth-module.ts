@@ -34,7 +34,7 @@ defineBackendModule({
     { path: '/auth/', app: authSsoHandlers },
     { path: '/auth/', app: authLtiHandlers },
     { path: '/auth/', app: authStepUpHandlers },
-    { path: '/tenants/:tenantId/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
+    { path: '/organizations/:organizationId/lti-contexts', app: ltiContextHandlers },
   ],
   queues: [ltiMemberImportQueue],
   // A failed sign-in or step-up records `limiter`, `status` and `lockedOut` from its rate limiter (`failureEvent`).

@@ -59,9 +59,9 @@ describe('Range response cache', async () => {
     const label = `shared-${entityType}-range`;
 
     const writer = await createTestTenant(call, label);
-    const organization = { id: writer.organization.id, tenantId: writer.tenantId };
+    const organization = { id: writer.organization.id };
     const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }));
-    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: organization.tenantId, createdBy: writer.user.id, slugPrefix: label });
+    await seedEntityHierarchy(maintenanceDb, plan, { createdBy: writer.user.id, slugPrefix: label });
 
     const table = getEntityTable(entityType);
     const now = new Date().toISOString();
@@ -70,7 +70,6 @@ describe('Range response cache', async () => {
         entityType,
         {
           id: generateId(),
-          tenantId: organization.tenantId,
           ...plan.channelIdColumns,
           createdBy: writer.user.id,
           updatedBy: null,
@@ -83,13 +82,13 @@ describe('Range response cache', async () => {
     // buildInsertableProduct returns a config-derived Record; cast to Drizzle insert shape.
     await maintenanceDb.insert(table).values([row(1), row(2)] as (typeof table.$inferInsert)[]);
 
-    const reader = await createOrgUser(call, organization.tenantId, organization.id, `${label}-reader`, adminRole);
+    const reader = await createOrgUser(call, organization.id, `${label}-reader`, adminRole);
     await insertOrgMembership(reader.id, await createTestOrganization(), { role: memberRole, displayOrder: 2 });
     for (const userId of [writer.user.id, reader.id]) {
       await joinAttachmentHome(organization, plan, userId, (channelType) => hierarchy.getMostPrivilegedRole(channelType));
     }
 
-    const listPath = route.path.replace('{tenantId}', organization.tenantId).replace('{organizationId}', organization.id);
+    const listPath = route.path.replace('{organizationId}', organization.id);
     const fetchRange = (cookie: string) =>
       baseApp.request(`${listPath}?afterSeq=0&untilSeq=2&maxPageSize=100`, { headers: { ...defaultHeaders, Cookie: cookie } });
 

@@ -27,7 +27,7 @@ type GetNotificationsInput = Omit<FindNotificationsOpts, keyof InboxReader>;
 export async function getNotificationsOp(ctx: UserContext, input: GetNotificationsInput) {
   const reader = {
     userId: ctx.var.user.id,
-    tenantIds: [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))],
+    organizationIds: [...new Set(ctx.var.memberships.map(({ organizationId }) => organizationId))],
   };
 
   const [{ items: rows, total }, unreadCount] = await Promise.all([

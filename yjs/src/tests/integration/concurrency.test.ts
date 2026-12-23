@@ -2,7 +2,7 @@
 
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -23,7 +23,7 @@ vi.mock('../../collab/materialize', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../collab/materialize')>();
   return {
     ...actual,
-    postMaterialize: vi.fn(async (doc: YjsDocRef, editors: string[], description: string) => {
+    postMaterialize: vi.fn(async (doc: YjsDocKey, editors: string[], description: string) => {
       materialized.push({ entityId: doc.entityId, editedBy: editors[0], description });
       return 'ok';
     }),
@@ -56,10 +56,9 @@ const { buildYjsSeed } = await import('shared/documents/yjs-seed');
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-const baseOf = async (doc: YjsDocRef) => (await findDocument(doc))!.base;
-const readLog = async (doc: YjsDocRef) => (await findDocument(doc))?.rows ?? [];
+const baseOf = async (doc: YjsDocKey) => (await findDocument(doc))!.base;
+const readLog = async (doc: YjsDocKey) => (await findDocument(doc))?.rows ?? [];
 
-const tenantId = 'yjs-e2e-tenant';
 const organizationId = '00000000-0000-4000-a000-000000000031';
 const userId = '00000000-0000-4000-a000-0000000000e2';
 const entityType = appConfig.productEntityTypes[0];
@@ -78,8 +77,8 @@ const ids = {
 /** Another user's client, which reaches the API but not the relay. */
 const pusherId = '00000000-0000-4000-a000-0000000000e3';
 
-function ctx(entityId: string): YjsDocRef {
-  return { entityType, entityId, tenantId, organizationId };
+function ctx(entityId: string): YjsDocKey {
+  return { entityType, entityId, organizationId };
 }
 
 /** Block 0's text runs joined untrimmed: an edit's leading space stays in the assertion. */
@@ -94,20 +93,20 @@ const relay = await startRelayServer();
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: testDatabaseUrl });
   await admin.connect();
-  await seedOrg(admin, tenantId, organizationId, 'yjs-e2e-org');
+  await seedOrg(admin, organizationId, 'yjs-e2e-org');
 });
 
 afterAll(async () => {
   await relay.close(Object.values(ids).map(ctx));
-  await cleanupSeed(admin, { tenantIds: [tenantId] });
+  await cleanupSeed(admin, { organizationIds: [organizationId] });
   await admin.end();
 });
 
 /** A synced client that, like the app's, leaves a document of another seed id without merging or uploading. */
 async function connectClient(entityId: string, doc = new Y.Doc()) {
-  const token = createSignedToken({ userId, entityType, entityId, tenantId, organizationId });
+  const token = createSignedToken({ userId, entityType, entityId, organizationId });
   const provider = new WebsocketProvider(relay.baseUrl, entityId, doc, {
-    params: { token, entityType, tenantId },
+    params: { token, entityType },
     WebSocketPolyfill: WsWebSocket as never,
     disableBc: true,
   });
@@ -165,23 +164,23 @@ async function seedOrphan(entityId: string, edit: string) {
   const before = Y.encodeStateVector(doc);
   firstText(doc).insert(0, edit);
   await admin.query(
-    `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state, updated_at)
-     VALUES ($1, $2, $3, $4, $5, now() - interval '1 day')`,
-    [entityType, entityId, tenantId, organizationId, Buffer.from(base)],
+    `INSERT INTO yjs_documents (entity_type, entity_id, organization_id, state, updated_at)
+     VALUES ($1, $2, $3, $4, now() - interval '1 day')`,
+    [entityType, entityId, organizationId, Buffer.from(base)],
   );
   await admin.query(
-    `INSERT INTO yjs_updates (entity_type, entity_id, tenant_id, organization_id, user_id, payload, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, now() - interval '1 day')`,
-    [entityType, entityId, tenantId, organizationId, userId, Buffer.from(Y.encodeStateAsUpdate(doc, before))],
+    `INSERT INTO yjs_updates (entity_type, entity_id, organization_id, user_id, payload, created_at)
+     VALUES ($1, $2, $3, $4, $5, now() - interval '1 day')`,
+    [entityType, entityId, organizationId, userId, Buffer.from(Y.encodeStateAsUpdate(doc, before))],
   );
 }
 
 /** A document whose document seed was stored a day ago, with nothing logged since and no session on any relay. */
 async function seedAtRest(entityId: string): Promise<string> {
   const { rows } = await admin.query<{ seed_id: string }>(
-    `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state, updated_at)
-     VALUES ($1, $2, $3, $4, $5, now() - interval '1 day') RETURNING seed_id`,
-    [entityType, entityId, tenantId, organizationId, Buffer.from(seedState(seedDescription))],
+    `INSERT INTO yjs_documents (entity_type, entity_id, organization_id, state, updated_at)
+     VALUES ($1, $2, $3, $4, now() - interval '1 day') RETURNING seed_id`,
+    [entityType, entityId, organizationId, Buffer.from(seedState(seedDescription))],
   );
   return rows[0].seed_id;
 }

@@ -56,12 +56,12 @@ describe('Mention edit activity', async () => {
   beforeAll(async () => {
     cdcHarness = await startInProcessCdcWorker();
     tenant = await createTestTenant(call, 'mention-activity');
-    member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'mention-activity-member', adminRole);
-    plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    member = await createOrgUser(call, tenant.organization.id, 'mention-activity-member', adminRole);
+    plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
 
     const row = buildInsertableProduct(
       'attachment',
-      { id: attachmentId, tenantId: tenant.tenantId, ...plan.channelIdColumns, createdBy: tenant.user.id, updatedBy: null },
+      { id: attachmentId, ...plan.channelIdColumns, createdBy: tenant.user.id, updatedBy: null },
       attachmentId,
     );
     await insertAttachmentRow({ ...row, deletedBy: null });
@@ -87,7 +87,7 @@ describe('Mention edit activity', async () => {
 
   it('stores an edit that adds a mention as one updated activity and mentions the member', async () => {
     const result = await call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId },
+      path: { organizationId: tenant.organization.id, attachmentId },
       body: {
         ops: { description: mentionDocument(member.id) },
         stx: mockStxFor('description'),

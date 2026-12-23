@@ -32,8 +32,7 @@ describe('Merge patch updates', async () => {
   };
 
   it("merges an organization's tool arrangement slot by slot and key by key", async () => {
-    const patch = (toolsConfig: object | null) =>
-      patchAt(`/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`, tenant.sessionCookie, { toolsConfig });
+    const patch = (toolsConfig: object | null) => patchAt(`/organizations/${tenant.organization.id}`, tenant.sessionCookie, { toolsConfig });
     const stored = async () => {
       const [row] = await maintenanceDb
         .select({ toolsConfig: organizationsTable.toolsConfig })
@@ -56,12 +55,12 @@ describe('Merge patch updates', async () => {
   it("merges a tenant's restrictions member by member, and null gives a member its default again", async () => {
     const admin = await createSystemAdminUser(`merge-patch-${nanoid(8)}@security-test.com`);
     const cookie = await createTestSession(admin);
-    const patch = (restrictions: object) => patchAt(`/tenants/${tenant.tenantId}`, cookie, { restrictions });
+    const patch = (restrictions: object) => patchAt(`/tenants/${tenant.organization.id}`, cookie, { restrictions });
     const stored = async () => {
       const [row] = await maintenanceDb
         .select({ restrictions: tenantsTable.restrictions })
         .from(tenantsTable)
-        .where(eq(tenantsTable.id, tenant.tenantId));
+        .where(eq(tenantsTable.id, tenant.organization.id));
       return row.restrictions;
     };
 

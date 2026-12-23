@@ -54,7 +54,7 @@ describe('route helpers', () => {
       createXRoute({
         operationId: 'scoped',
         method: 'get',
-        path: '/{tenantId}/scoped',
+        path: '/organizations/{organizationId}/scoped',
         xGuard: [actorGuard],
         xScope,
         ...(security && { security }),
@@ -76,7 +76,9 @@ describe('route helpers', () => {
       ],
     });
     // An API key or access token reaches the route: without a scope, any key would pass.
-    expect(() => scoped(undefined)).toThrow(/scoped \(get \/\{tenantId\}\/scoped\): an API key or access token reaches it, but it declares no scope/);
+    expect(() => scoped(undefined)).toThrow(
+      /scoped \(get \/organizations\/\{organizationId\}\/scoped\): an API key or access token reaches it, but it declares no scope/,
+    );
     // The guard decides who reaches the route: a `security` that lists the session alone still lets an API key or access token in.
     expect(() => scoped(undefined, [{ cookieAuth: [] }])).toThrow(/an API key or access token reaches it, but it declares no scope/);
   });
@@ -99,7 +101,15 @@ describe('route helpers', () => {
 
   it('documents what the guards, limiters and errors() declare, and nothing for a public route without a request', () => {
     const route = (xGuard: XMiddlewareHandler[], responses: Parameters<typeof createXRoute>[0]['responses']) =>
-      createXRoute({ operationId: 'single', method: 'delete', path: '/{tenantId}/single', xGuard, tags: ['things'], summary: 'Single', responses });
+      createXRoute({
+        operationId: 'single',
+        method: 'delete',
+        path: '/organizations/{organizationId}/single',
+        xGuard,
+        tags: ['things'],
+        summary: 'Single',
+        responses,
+      });
 
     expect(Object.keys(route([publicGuard], { 204: { description: 'Done' } }).responses)).toEqual(['204']);
     expect(Object.keys(route([publicGuard], { 204: { description: 'Done' }, ...errors(404, 409) }).responses)).toEqual(['204', '404', '409']);
@@ -111,7 +121,7 @@ describe('route helpers', () => {
     const route = createXRoute({
       operationId: 'ownError',
       method: 'get',
-      path: '/{tenantId}/own-error',
+      path: '/organizations/{organizationId}/own-error',
       xGuard: [userGuard, tenantGuard],
       tags: ['things'],
       summary: 'Own error',
@@ -200,7 +210,7 @@ describe('route helpers', () => {
 
   it('refuses a route at boot whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
     const guarded =
-      (xGuard: XMiddlewareHandler[], path = '/{tenantId}/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
+      (xGuard: XMiddlewareHandler[], path = '/organizations/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
       () =>
         createXRoute({
           operationId: 'getOrg',
@@ -215,10 +225,10 @@ describe('route helpers', () => {
         });
     const tenantCache = xMiddleware({ functionName: 'tenantCache', type: 'x-cache', requires: ['tenant'] }, async (_ctx, next) => next());
 
-    expect(guarded([userGuard, orgGuard, tenantGuard])).toThrow(/getOrg \(get \/\{tenantId\}\/\{organizationId\}\): orgGuard reads the tenant/);
+    expect(guarded([userGuard, orgGuard, tenantGuard])).toThrow(/getOrg \(get \/organizations\/\{organizationId\}\): orgGuard reads the tenant/);
     expect(guarded([publicGuard, tenantGuard])).toThrow(/tenantGuard reads the actor/);
     expect(guarded([actorGuard, stepUpGuard])).toThrow(/stepUpGuard reads the session/);
-    expect(guarded([userGuard], '/{tenantId}/orgs', [tenantCache])).toThrow(/tenantCache reads the tenant/);
+    expect(guarded([userGuard], '/organizations/{organizationId}/orgs', [tenantCache])).toThrow(/tenantCache reads the tenant/);
 
     // Positive controls: the chains routes use.
     for (const chain of [
@@ -228,7 +238,7 @@ describe('route helpers', () => {
     ]) {
       expect(guarded(chain)).not.toThrow();
     }
-    expect(guarded([userGuard, tenantGuard], '/{tenantId}/orgs', [tenantCache])).not.toThrow();
+    expect(guarded([userGuard, tenantGuard], '/organizations/{organizationId}/orgs', [tenantCache])).not.toThrow();
   });
 
   it('refuses at boot a chain whose first guard proves nobody, even on a route whose switch is off', () => {
@@ -358,7 +368,7 @@ describe('route helpers', () => {
   });
 
   it.each([
-    { method: 'get', path: '/tenants/-/organizations', id: 'listOrganizations' },
+    { method: 'get', path: '/organizations', id: 'listOrganizations' },
     { method: 'get', path: '/.well-known/oauth-protected-resource', id: 'getMetadata' },
     { method: 'post', path: '/things/{id}/~mark-read', id: 'markThingRead' },
     { method: 'get', path: '/things/~count', id: 'countThings' },

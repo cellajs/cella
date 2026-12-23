@@ -13,7 +13,6 @@ import { createRowsOf, deletedIdsOf } from '~/query/writes/mutation-variables';
 /** Canonical home list context; synced rows splice directly into it and never expire by age. */
 interface ListHome {
   organizationId: string;
-  tenantId: string;
 }
 
 /** Explicit staleness for non-home lists (`syncStaleTime` or custom ms when rows receive no stream frames). */

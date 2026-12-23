@@ -174,8 +174,7 @@ export function BlockNote({
 
   // Without an upload, no media block is offered: BlockNote's panel only embeds a URL, which the media grammar refuses.
   const upload = appConfig.has.uploads ? givenUpload : undefined;
-  const uploadingMedia: UploadingMedia | undefined =
-    files && upload ? { organizationId: files.organizationId, tenantId: files.tenantId, upload } : undefined;
+  const uploadingMedia: UploadingMedia | undefined = files && upload ? { organizationId: files.organizationId, upload } : undefined;
   // A boolean, not `upload`: a host builds its upload anew per render, and a new object would rebuild the menus' items.
   const canUpload = !!uploadingMedia;
   const allowedBlockTypes = blockTypes.filter(
@@ -219,13 +218,12 @@ export function BlockNote({
   const awareness = collaboration?.provider.awareness;
   useEffect(() => (awareness ? watchUploadsElsewhere(editor, awareness) : undefined), [awareness, editor]);
   // A standalone editor document has no other writer
-  const tenantId = files?.tenantId;
   const organizationId = files?.organizationId;
   const documentKey = files?.documentKey;
   const presenceLive = collaboration ? !!collaboration.presenceLive : true;
   useEffect(() => {
-    editorPropsStore(editor).setState({ files: { tenantId, organizationId }, documentKey, editable, presenceLive });
-  }, [editor, tenantId, organizationId, documentKey, editable, presenceLive]);
+    editorPropsStore(editor).setState({ files: { organizationId }, documentKey, editable, presenceLive });
+  }, [editor, organizationId, documentKey, editable, presenceLive]);
 
   const checkUntrustedMedia = useUntrustedMediaWarning({ organizationId: files?.organizationId }, collaborative);
 
@@ -418,7 +416,7 @@ const editorOptions = ({
     // The org context is the fallback for a reference whose attachment is not cached.
     resolveFileUrl: (ref: string) => {
       const files = getFiles();
-      return resolveBlockNoteFileRef(ref, { tenantId: files?.tenantId, organizationId: files?.organizationId });
+      return resolveBlockNoteFileRef(ref, { organizationId: files?.organizationId });
     },
     ...(ariaLabel && { domAttributes: { editor: { 'aria-label': ariaLabel } } }),
   };

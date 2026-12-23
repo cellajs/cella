@@ -7,11 +7,11 @@ import { holdsReplaceableFiles, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** The tenant and organization id columns of a deleted row in the transition table `gone`. */
-const ownerColumns = (entityType: string): string => {
-  if (entityType === 'user') return 'NULL, NULL';
-  if (entityType === 'organization') return 'gone.tenant_id, gone.id';
-  return 'gone.tenant_id, gone.organization_id';
+/** The organization id column of a deleted row in the transition table `gone`. */
+const organizationColumn = (entityType: string): string => {
+  if (entityType === 'user') return 'NULL';
+  if (entityType === 'organization') return 'gone.id';
+  return 'gone.organization_id';
 };
 
 /**
@@ -24,8 +24,8 @@ function deleteTriggerSql(entityType: string, tableName: string): string {
   const storage =
     columns.length > 0 ? `jsonb_build_object(${columns.map((column) => `${literal(column)}, gone.${column}`).join(', ')})` : `'{}'::jsonb`;
   const body = `BEGIN
-  INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-  SELECT ${literal(entityType)}, gone.id, ${ownerColumns(entityType)}, ${storage} FROM gone;
+  INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+  SELECT ${literal(entityType)}, gone.id, ${organizationColumn(entityType)}, ${storage} FROM gone;
   RETURN NULL;
 END;`;
   return [
@@ -49,8 +49,8 @@ function replaceTriggerSql(entityType: string, tableName: string): string {
   const name = `queue_replaced_storage_${tableName}`;
   const body = `BEGIN
   IF NOT NEW.keys @> ${storedKeysOf('keys')} THEN
-    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage, replaced)
-    VALUES (${literal(entityType)}, OLD.id, OLD.tenant_id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
+    INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage, replaced)
+    VALUES (${literal(entityType)}, OLD.id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
   END IF;
   RETURN NULL;
 END;`;

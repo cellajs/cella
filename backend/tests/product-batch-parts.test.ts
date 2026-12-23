@@ -41,7 +41,7 @@ describe('Product batch parts', async () => {
 
   const insert = async (count: number) => {
     const ids = Array.from({ length: count }, () => generateId());
-    for (const id of ids) await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, createdBy: tenant.user.id, name: 'Before' });
+    for (const id of ids) await insertAttachmentIn(plan, { id, createdBy: tenant.user.id, name: 'Before' });
     return ids;
   };
 
@@ -63,7 +63,7 @@ describe('Product batch parts', async () => {
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'product-batch-parts');
-    const org = { id: tenant.organization.id, tenantId: tenant.tenantId };
+    const org = { id: tenant.organization.id };
     plan = await seedAttachmentHome(org, tenant.user.id);
     await joinAttachmentHome(org, plan, tenant.user.id);
 
@@ -72,7 +72,7 @@ describe('Product batch parts', async () => {
   });
 
   afterAll(async () => {
-    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenant.tenantId));
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, tenant.organization.id));
     await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });

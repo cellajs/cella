@@ -62,7 +62,7 @@ describe('membership events', async () => {
 
   it('hands an invite its invitation, and a refusal stores and emails nothing', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrgUser(call, organization.tenantId, organization.id, 'event-inviter', adminRole);
+    const admin = await createOrgUser(call, organization.id, 'event-inviter', adminRole);
     const email = 'event-address@security-test.com';
     const invitationsTo = () => db.select().from(invitationsTable).where(eq(invitationsTable.email, email));
 
@@ -79,11 +79,11 @@ describe('membership events', async () => {
 
   it('hands a removal and a leave their membership, and a refusal keeps it', async () => {
     const organization = await createTestOrganization();
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const channel = { channelId: organization.id, channelType: 'organization' as const };
-    const admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'event-admin', adminRole);
-    const removed = await createOrgUser(call, organization.tenantId, organization.id, 'event-removed', memberRole);
-    const leaver = await createOrgUser(call, organization.tenantId, organization.id, 'event-leaver', memberRole);
+    const admin = await createFactorOrgUser(call, organization.id, 'event-admin', adminRole);
+    const removed = await createOrgUser(call, organization.id, 'event-removed', memberRole);
+    const leaver = await createOrgUser(call, organization.id, 'event-leaver', memberRole);
     const remove = () =>
       call(batchDeleteMembers, { path, query: channel, body: { ids: [removed.id] }, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } });
     const leave = () => call(leaveMembership, { body: channel, headers: { ...defaultHeaders, Cookie: leaver.sessionCookie } });

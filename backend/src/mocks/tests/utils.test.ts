@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   generateMockChannelIdColumns,
   mockNanoid,
-  mockTenantId,
   mockUuid,
   scriptIdPrefix,
   scriptUuidPrefix,
@@ -90,13 +89,6 @@ describe('mockNanoid', () => {
     withMockContext('script', () => mockNanoid());
     const id = mockNanoid();
     expect(id).not.toMatch(new RegExp(`^${scriptIdPrefix}`));
-  });
-});
-
-describe('mockTenantId', () => {
-  it('generates a 6-character tenant ID', () => {
-    const id = mockTenantId();
-    expect(id).toHaveLength(6);
   });
 });
 

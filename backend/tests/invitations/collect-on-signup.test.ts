@@ -25,11 +25,11 @@ describe('Pending invitations are collected by an inbox proof', async () => {
 
   const inviteToNewOrganization = async (index: number) => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser(`admin${index}@example.com`, organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser(`admin${index}@example.com`, organization.id, adminRole);
     const sessionCookie = await createTestSession(admin);
 
     const { response } = await call(inviteMembers, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       body: { emails: [invitedEmail], role: memberRole },
       query: { channelId: organization.id, channelType: 'organization' as const },
       headers: { ...defaultHeaders, Cookie: sessionCookie },

@@ -69,7 +69,7 @@ export const resourceLimits = {
   },
 } as const;
 
-/** Returns the tenant-scoped document key used in relay maps and logs. */
-export function docKey({ tenantId, entityType, entityId }: YjsDocKey): string {
-  return `${tenantId}:${entityType}:${entityId}`;
+/** Returns the organization-scoped document key used in relay maps and logs. */
+export function docKey({ organizationId, entityType, entityId }: YjsDocKey): string {
+  return `${organizationId}:${entityType}:${entityId}`;
 }

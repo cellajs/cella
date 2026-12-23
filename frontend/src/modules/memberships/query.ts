@@ -32,8 +32,7 @@ const keys = {
   list: {
     base: ['member', 'list'] as const,
     members: (filters: MembersParams) => [...keys.list.base, filters] as const,
-    similarMembers: (filters: Pick<MembersParams, 'tenantId' | 'organizationId' | 'channelId' | 'channelType'>) =>
-      [...keys.list.base, filters] as const,
+    similarMembers: (filters: Pick<MembersParams, 'organizationId' | 'channelId' | 'channelType'>) => [...keys.list.base, filters] as const,
     pending: (filters: ChannelInvitationsParams) => ['invites', ...keys.list.base, filters] as const,
     similarPending: (filters: Pick<ChannelInvitationsParams, 'channelId' | 'channelType'>) => ['invites', ...keys.list.base, filters] as const,
   },
@@ -64,7 +63,7 @@ export const sendInBatches = async <T>(emails: string[], send: (batch: string[])
   return { results, unsent: [] as string[] };
 };
 
-interface InviteCheckChannel extends Pick<ChannelBase, 'id' | 'entityType' | 'tenantId'> {
+interface InviteCheckChannel extends Pick<ChannelBase, 'id' | 'entityType'> {
   organizationId?: string | null;
 }
 
@@ -72,7 +71,7 @@ export const inviteCheckQueryOptions = (channel: InviteCheckChannel, emails: str
   queryOptions({
     queryKey: [...keys.check(channel.id), emails] as const,
     queryFn: async ({ signal }): Promise<InviteOutcome[]> => {
-      const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+      const path = { organizationId: channelOrganizationId(channel) };
       const query = { channelId: channel.id, channelType: channel.entityType };
       const results = await Promise.all(inviteBatches(emails).map((batch) => checkMemberInvite({ path, query, body: { emails: batch }, signal })));
       return results.flatMap(({ outcomes }) => outcomes);
@@ -84,7 +83,6 @@ export const inviteCheckQueryOptions = (channel: InviteCheckChannel, emails: str
 export const membersListQueryOptions = (params: MembersListParams) => {
   const {
     channelId,
-    tenantId,
     organizationId,
     channelType,
     q = membersSearchDefaults.q,
@@ -96,23 +94,23 @@ export const membersListQueryOptions = (params: MembersListParams) => {
   } = params;
   // `include` stays out of the cache key so queries with/without counts share the same cache
   const filters = { q, orderBy, role, userIds };
-  const keyFilters = { channelId, channelType, tenantId, organizationId, ...filters };
+  const keyFilters = { channelId, channelType, organizationId, ...filters };
   const query = { ...filters, include, channelId, channelType };
 
   return infiniteQueryOptions({
     queryKey: keys.list.members(keyFilters),
-    ...tokenPaging(limit, (page, signal) => fetchMembersPage(query, { tenantId, organizationId }, page, signal)),
+    ...tokenPaging(limit, (page, signal) => fetchMembersPage(query, { organizationId }, page, signal)),
     refetchOnMount: refetchOnMountForIncluded(include),
   });
 };
 
 export const channelInvitationsQueryOptions = (params: ChannelInvitationsListParams) => {
-  const { channelId, tenantId, organizationId, channelType, limit = appConfig.pageSizes.invitations } = params;
+  const { channelId, organizationId, channelType, limit = appConfig.pageSizes.invitations } = params;
   const query = { channelId, channelType };
 
   return infiniteQueryOptions({
-    queryKey: keys.list.pending({ channelId, channelType, tenantId, organizationId }),
-    ...tokenPaging(limit, (page, signal) => listInvitations({ query: { ...query, ...page }, path: { tenantId, organizationId }, signal })),
+    queryKey: keys.list.pending({ channelId, channelType, organizationId }),
+    ...tokenPaging(limit, (page, signal) => listInvitations({ query: { ...query, ...page }, path: { organizationId }, signal })),
   });
 };
 
@@ -121,6 +119,6 @@ const fetchMembersPage = (query: MemberFilters, path: ListMembersData['path'], p
 
 /** Reads past the cache; rows carry the counts and MFA setting the members table shows. */
 export const fetchMembersForExport = (params: MembersParams, page: PageRequest) => {
-  const { tenantId, organizationId, q, orderBy, role, channelId, channelType } = params;
-  return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: 'counts,mfa' }, { tenantId, organizationId }, page);
+  const { organizationId, q, orderBy, role, channelId, channelType } = params;
+  return fetchMembersPage({ q, orderBy, role, channelId, channelType, include: 'counts,mfa' }, { organizationId }, page);
 };

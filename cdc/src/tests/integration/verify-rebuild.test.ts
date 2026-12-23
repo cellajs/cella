@@ -2,7 +2,6 @@
 
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
-import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -48,10 +47,8 @@ const ready = await probeReady();
 
 /** Verify and rebuild on the real pipeline, while rows are written, streamed and recorded. */
 describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
-  const tenantId = nanoidTenant();
   const organizationId = generateId();
   /** A second organization, in its own tenant, for the test that needs an exact count. */
-  const smallTenantId = nanoidTenant();
   const smallOrganizationId = generateId();
   const attachmentIds: string[] = [];
   /** By organization id. */
@@ -70,7 +67,6 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       ids.map((id) => ({
         ...mockAttachment(`verify:${id}`),
         id,
-        tenantId: inOrganization === organizationId ? tenantId : smallTenantId,
         organizationId: inOrganization,
         ...homes[inOrganization].columns,
         createdBy: null,
@@ -178,13 +174,13 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     });
 
     startedAt = await dbNow();
-    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId}), (${smallTenantId})`);
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId}), (${smallOrganizationId})`);
     await cdcDb.insert(organizationsTable).values([
-      { ...mockOrganization({ id: organizationId }), tenantId, slug: `verify-${tenantId}` },
-      { ...mockOrganization({ id: smallOrganizationId }), tenantId: smallTenantId, slug: `verify-${smallTenantId}` },
+      { ...mockOrganization({ id: organizationId }), slug: `verify-${organizationId}` },
+      { ...mockOrganization({ id: smallOrganizationId }), slug: `verify-${smallOrganizationId}` },
     ]);
-    homes[organizationId] = await seedAttachmentHome({ id: organizationId, tenantId });
-    homes[smallOrganizationId] = await seedAttachmentHome({ id: smallOrganizationId, tenantId: smallTenantId });
+    homes[organizationId] = await seedAttachmentHome(organizationId);
+    homes[smallOrganizationId] = await seedAttachmentHome(smallOrganizationId);
     // Other suites leave rows and counters of their own: the books start from what the tables hold.
     await recountChannelCounters({ var: { db: cdcDb } });
     await cdcDb.update(syncStateTable).set({ fence: null, requested: null }).where(eq(syncStateTable.id, 'sync'));
@@ -207,10 +203,10 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await cdcDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, attachmentIds));
     }
     for (const home of Object.values(homes)) await home.remove();
-    await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id IN (${organizationId}, ${smallOrganizationId}, ${tenantId}, ${smallTenantId})`);
+    await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id IN (${organizationId}, ${smallOrganizationId})`);
     await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_key IN (${organizationId}, ${smallOrganizationId})`);
     await cdcDb.delete(organizationsTable).where(inArray(organizationsTable.id, [organizationId, smallOrganizationId]));
-    await cdcDb.execute(sql`DELETE FROM tenants WHERE id IN (${tenantId}, ${smallTenantId})`);
+    await cdcDb.execute(sql`DELETE FROM tenants WHERE id IN (${organizationId}, ${smallOrganizationId})`);
     await cdcDb.execute(sql`DELETE FROM sync_incidents WHERE created_at >= ${startedAt}`);
     await cdcDb.update(syncStateTable).set({ fence: null, requested: null }).where(eq(syncStateTable.id, 'sync'));
   }, 60_000);

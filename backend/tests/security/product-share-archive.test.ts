@@ -54,18 +54,18 @@ describe('Product shares in an archived home', async () => {
 
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-archive');
-    const org = { id: live.organization.id, tenantId: live.tenantId };
-    uploader = await createOrgUser(call, live.tenantId, live.organization.id, 'share-archive-uploader', memberRole);
+    const org = live.organization;
+    uploader = await createOrgUser(call, live.organization.id, 'share-archive-uploader', memberRole);
     const home = await seedAttachmentHome(org, live.user.id);
     await joinAttachmentHome(org, home, uploader.id);
     archivedHome = new Set([org.id, ...Object.values(home.channelIdColumns)]);
     for (const id of [sharedId, unsharedId]) {
-      await insertAttachmentIn(home, { id, tenantId: live.tenantId, createdBy: uploader.id, publishedAt: getIsoDate() });
+      await insertAttachmentIn(home, { id, createdBy: uploader.id, publishedAt: getIsoDate() });
     }
 
     // The organization admin shares the uploader's row while its home is open.
     const shared = await call(shareAttachment, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId: sharedId },
+      path: { organizationId: live.organization.id, attachmentId: sharedId },
       body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });

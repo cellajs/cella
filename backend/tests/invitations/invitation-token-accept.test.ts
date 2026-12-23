@@ -41,7 +41,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   const setup = async (opts: { userId?: string | null } = {}) => {
     const organization = await createTestOrganization();
-    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole);
     const created = await createInvitation({ token: 'invoked', email: invitedEmail, organization, createdBy: inviter.id, ...opts });
     return { organization, inviter, ...created };
   };
@@ -209,7 +209,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
 
   it('spends the invitation without a duplicate membership when the user is already a member', async () => {
     const organization = await createTestOrganization();
-    const me = await createOrganizationAdminUser('my-account@example.com', organization.id, adminRole, organization.tenantId);
+    const me = await createOrganizationAdminUser('my-account@example.com', organization.id, adminRole);
     const { invitation, invitationCookie } = await createInvitation({ token: 'invoked', email: me.email, organization, createdBy: me.id });
 
     const { response } = await accept([await createTestSession(me), invitationCookie]);

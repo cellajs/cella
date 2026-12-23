@@ -7,7 +7,7 @@ import { isRecord } from 'shared/utils/as-record';
 import { cacheRemove, removeDetailQueriesById } from '~/query/lists/cache-mutations';
 import { productTypeOf } from '~/query/lists/create-query-keys';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, type SeqRange, seqOf } from '~/query/lists/entity-query-registry';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
 import { writeServerRows } from '~/query/sync/cache-ops';

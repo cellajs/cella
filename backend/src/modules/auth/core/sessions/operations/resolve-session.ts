@@ -26,8 +26,8 @@ export interface ResolvedSession {
   hasSystemRole: boolean;
   /** `actors.bindings_version` snapshot for validating cached memberships. */
   bindingsVersion: string;
-  /** Tenant of the SSO connection that created the session, or null. */
-  connectionTenantId: string | null;
+  /** Organization of the SSO or LTI connection that created the session, or null. */
+  connectionOrganizationId: string | null;
 }
 
 /** Returns the rejection reason for an inactive session row, or null while active. */
@@ -55,8 +55,8 @@ export const readSession = async (sessionSecret: string): Promise<ResolvedSessio
     if (refusal === 'connection_inactive') throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: refusal } });
     if (refusal) throw new AppError(401, refusal, 'warn');
 
-    const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionTenantId } = result;
-    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionTenantId };
+    const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionOrganizationId } = result;
+    return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionOrganizationId };
   });
 
   if (isExpiredDate(entry.session.expiresAt)) throw new AppError(401, 'session_expired', 'warn');

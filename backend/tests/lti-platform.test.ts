@@ -58,8 +58,8 @@ describe('LTI platform', async () => {
 
   async function orgWithUser(role = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, role);
-    return { org, user, path: { tenantId: org.tenantId, organizationId: org.id }, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
+    const user = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, role);
+    return { org, user, path: { organizationId: org.id }, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
   type OrgUser = Awaited<ReturnType<typeof orgWithUser>>;
@@ -111,15 +111,15 @@ describe('LTI platform', async () => {
       .select()
       .from(serviceAccountsTable)
       .where(eq(serviceAccountsTable.oauthClientId, connection.clientId ?? ''));
-    expect(connection).toMatchObject({ tenantId: toolAdmin.org.tenantId, issuer: appConfig.oauthUrl });
-    expect(account).toMatchObject({ tenantId: platformAdmin.org.tenantId, status: 'pending', createdBy: platformAdmin.user.id });
+    expect(connection).toMatchObject({ organizationId: toolAdmin.org.id, issuer: appConfig.oauthUrl });
+    expect(account).toMatchObject({ organizationId: platformAdmin.org.id, status: 'pending', createdBy: platformAdmin.user.id });
 
     const [client] = await db
       .select()
       .from(oauthClientsTable)
       .where(eq(oauthClientsTable.id, account.oauthClientId ?? ''));
     expect(client).toMatchObject({
-      tenantId: platformAdmin.org.tenantId,
+      organizationId: platformAdmin.org.id,
       initiateLoginUri: `${appConfig.apiAuthUrl}/lti/login`,
       jwksUri: ltiKeySetUrl(connection.id),
       ltiToolConfig: { domain: new URL(appConfig.apiUrl).host },
@@ -208,7 +208,7 @@ describe('LTI platform', async () => {
     const { installationId } = await pendingInstallation(admin);
 
     const [account] = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.id, installationId));
-    expect(account.tenantId).toBe(admin.org.tenantId);
+    expect(account.organizationId).toBe(admin.org.id);
     const listed = await call(listLtiInstallations, { path: other.path, headers: other.headers });
     expect(listed.data).toMatchObject({ results: [], totalSize: 0 });
     const approve = await call(approveLtiInstallation, { path: installationPath(other, installationId), headers: other.headers });
@@ -218,7 +218,7 @@ describe('LTI platform', async () => {
   it('refuses a member starting, approving or rejecting', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);
-    const member = await createFactorOrgUser(call, admin.org.tenantId, admin.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(call, admin.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...admin, headers: { ...defaultHeaders, Cookie: member.sessionCookie } };
 
     await expectRefusal((await startRegistration(asMember)).answer, 403, 'forbidden', 'start');
@@ -269,6 +269,6 @@ describe('LTI platform', async () => {
       sessionCookie: admin.user.sessionCookie,
     });
     expect({ status: authorization.status, uid: authorization.uid }).toEqual({ status: 400, uid: null });
-    expect(await grantRefusal({ userId: admin.user.id, clientId, tenantId: admin.org.tenantId })).toBe('app_not_installed');
+    expect(await grantRefusal({ userId: admin.user.id, clientId, organizationId: admin.org.id })).toBe('app_not_installed');
   });
 });

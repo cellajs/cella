@@ -28,7 +28,7 @@ describe('shortLinkPath', () => {
       '/4k2v9q7m1x0b3z/a7',
       '/@acme/organization',
       '/@4k2v9q7m1x0b3z',
-      '/share/abc123/attachment',
+      '/share/attachment',
       '/link/4k2v9q7m1x0b3z',
       '/api/links/+4k2v9q7m1x0b3z',
       '/about',

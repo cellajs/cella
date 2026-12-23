@@ -33,8 +33,11 @@ const sensitiveQueryKeys = [
   'x-amz-security-token',
 ];
 
-/** Route templates whose `{token}` segment is a secret; a mount prefix such as `/api` may precede the route. */
-const secretPathTemplates = ['/auth/invoke-token/{type}/{token}', '/links/{token}'];
+/**
+ * Route templates whose `{token}` segment is a secret; a mount prefix such as `/api` may precede the route.
+ * A link code is one in each of its three paths: the short link, the API route behind it and the app page.
+ */
+const secretPathTemplates = ['/auth/invoke-token/{type}/{token}', '/links/{token}', '/link/{token}', '/+{token}'];
 
 /** Group 1 keeps the route up to the secret segment; any other `{param}` matches one segment, empty included. */
 const toSecretPathPattern = (template: string): RegExp => {

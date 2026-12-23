@@ -23,7 +23,7 @@ interface ChannelLookup {
 }
 
 /**
- * Looks a channel entity up in the context's tenant; throws 404 when it is missing or belongs to another tenant.
+ * Looks a channel entity up in the context's organization; throws 404 when it is missing or belongs to another organization.
  * Runs no permission check: never hand its row to a client before the caller's own action check authorizes it.
  */
 export const resolveChannelInTenant = async <T extends ChannelEntityType>(
@@ -32,8 +32,8 @@ export const resolveChannelInTenant = async <T extends ChannelEntityType>(
   entityType: T,
   { bySlug = false, forUpdate = false }: ChannelLookup = {},
 ): Promise<EntityModel<T>> => {
-  const { tenantId } = ctx.var;
-  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, tenantId, bySlug, forUpdate });
+  const { organizationId } = ctx.var;
+  const entity = await resolveEntity(ctx, { entityType, identifier: entityId, organizationId, bySlug, forUpdate });
   if (!entity) throw new AppError(404, 'not_found', 'warn', { entityType });
   return entity;
 };

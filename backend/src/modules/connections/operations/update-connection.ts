@@ -15,10 +15,10 @@ import { log } from '#/utils/logger';
  */
 export async function updateConnectionOp(
   ctx: { var: Pick<UserContext['var'], 'db' | 'user'> },
-  { id, tenantId }: { id: string; tenantId: string },
+  { id, organizationId }: { id: string; organizationId: string },
   input: z.infer<typeof updateConnectionBodySchema>,
 ) {
-  const existing = await findConnectionById(ctx, { id, tenantId });
+  const existing = await findConnectionById(ctx, { id, organizationId });
   // These routes manage SSO connections; an LTI connection is its organization admins' to manage.
   if (existing?.kind !== 'sso' || !existing.federation) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
 
@@ -30,14 +30,14 @@ export async function updateConnectionOp(
 
   const updated = await updateConnection(ctx, {
     id: existing.id,
-    tenantId,
+    organizationId,
     values: { name, claimValues, status, jitProvisioning, config },
     by: ctx.var.user.id,
   });
   // The connection was deleted while this request ran.
   if (!updated) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
 
-  log.info('Connection updated', { connectionId: id, tenantId, status });
+  log.info('Connection updated', { connectionId: id, organizationId, status });
 
   return withActorRef(ctx, updated);
 }

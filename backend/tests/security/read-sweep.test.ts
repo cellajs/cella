@@ -36,7 +36,7 @@ interface Operation {
   path: string;
   pathParameters: Parameter[];
   isPublic: boolean;
-  /** True for a route that names a channel in its query, on the caller's own tenant and organization path. */
+  /** True for a route that names a channel in its query, on the caller's own organization path. */
   channelInQuery: boolean;
   /** A product update's ops: the probe writes one string field, which the last test expects unwritten. */
   ops?: Record<string, { type?: string | string[]; enum?: unknown[] }>;
@@ -54,8 +54,8 @@ interface Target {
 
 /** Who tries Acme's rows; a holder has one role at the row's home and the least role on each channel above it. */
 const callerKinds = [
-  "another tenant's admin",
-  "another tenant's member who is Acme's admin",
+  "another organization's admin",
+  "another organization's member who is Acme's admin, on the other organization's path",
   'a holder of a role whose read cell is not 1',
   'an API key that may read the organization alone',
   'a visitor',
@@ -65,14 +65,14 @@ interface Caller {
   kind: (typeof callerKinds)[number];
   name: string;
   headers: Record<string, string>;
-  /** The tenant and organization the caller's own paths name. */
-  tenantId: string;
+  /** The organization the caller's own paths name. */
   organizationId: string;
   unreadable: Target[];
 }
 
 /** Operations that may answer an id the caller cannot read, each with the reason it reads no row. */
 const routesWithForeignIds: Record<string, string> = {
+  getApiProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
   getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
 };
 
@@ -130,18 +130,17 @@ describe('Read sweep of every route that names a row', async () => {
   const request = (caller: Pick<Caller, 'headers'>, method: string, url: string, body?: unknown) =>
     baseApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
 
-  /** Fills a path with the caller's tenant and organization, the target's ancestor ids and `id` for the target. */
+  /** Fills a path with the caller's organization, the target's ancestor ids and `id` for the target. */
   const urlOf = ({ path, pathParameters, query }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) => {
     const filled = pathParameters.reduce((url, { name, schema }) => {
-      const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
+      const own = name === 'tenantId' || name === 'organizationId' ? caller.organizationId : undefined;
       const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? String(schema?.enum?.[0] ?? generateId()));
       return url.replace(`{${name}}`, value);
     }, path);
     return query ? `${filled}?${query}` : filled;
   };
 
-  const ownUrlOf = ({ path }: Operation, caller: Omit<Caller, 'kind'>) =>
-    path.replace('{tenantId}', caller.tenantId).replace('{organizationId}', caller.organizationId);
+  const ownUrlOf = ({ path }: Operation, caller: Omit<Caller, 'kind'>) => path.replace(/\{(tenantId|organizationId)\}/g, caller.organizationId);
 
   const queryUrlOf = (operation: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
     `${ownUrlOf(operation, caller)}?${new URLSearchParams({ channelType: target.entityType, channelId: id })}`;
@@ -175,8 +174,8 @@ describe('Read sweep of every route that names a row', async () => {
 
   beforeAll(async () => {
     const acme = await createTestTenant(call, 'sweep-acme');
-    const organization = { id: acme.organization.id, tenantId: acme.tenantId };
-    const acmeOwn = { tenantId: organization.tenantId, organizationId: organization.id };
+    const organization = { id: acme.organization.id };
+    const acmeOwn = { organizationId: organization.id };
     ada = { name: "Acme's admin", headers: { ...defaultHeaders, Cookie: acme.sessionCookie }, ...acmeOwn, unreadable: [] };
     targets.push({ entityType: 'organization', id: organization.id, ids: { organizationId: organization.id } });
 
@@ -191,7 +190,7 @@ describe('Read sweep of every route that names a row', async () => {
       if (!plan) {
         plan = shape;
         plans.set(home, plan);
-        await seedEntityHierarchy(maintenanceDb, plan, { tenantId: organization.tenantId, createdBy: acme.user.id, slugPrefix: `sweep-${home}` });
+        await seedEntityHierarchy(maintenanceDb, plan, { createdBy: acme.user.id, slugPrefix: `sweep-${home}` });
         await joinAttachmentHome(organization, plan, acme.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
         for (const row of plan.seedChannelRows) {
           const ids = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
@@ -200,7 +199,7 @@ describe('Read sweep of every route that names a row', async () => {
       }
       const table = getEntityTable(entityType);
       const id = generateId();
-      const columns = { id, tenantId: organization.tenantId, ...plan.channelIdColumns, createdBy: acme.user.id, updatedBy: null, deletedBy: null };
+      const columns = { id, ...plan.channelIdColumns, createdBy: acme.user.id, updatedBy: null, deletedBy: null };
       const row = buildInsertableProduct(
         entityType,
         { ...columns, ...(hasPublishedAt(table) && { publishedAt: new Date().toISOString() }) },
@@ -213,7 +212,7 @@ describe('Read sweep of every route that names a row', async () => {
     const belowOrganization = targets.filter(({ entityType }) => entityType !== 'organization');
 
     const globex = await createTestTenant(call, 'sweep-globex');
-    const globexOwn = { tenantId: globex.tenantId, organizationId: globex.organization.id };
+    const globexOwn = { organizationId: globex.organization.id };
     callers.push({
       kind: callerKinds[0],
       name: 'Mallory',
@@ -222,15 +221,16 @@ describe('Read sweep of every route that names a row', async () => {
       unreadable: targets,
     });
 
-    const insider = await createOrgUser(call, globex.tenantId, globex.organization.id, 'sweep-insider', memberRole);
+    const insider = await createOrgUser(call, globex.organization.id, 'sweep-insider', memberRole);
     await insertOrgMembership(insider.id, organization, { role: adminRole, displayOrder: 2 });
     for (const plan of plans.values()) await joinAttachmentHome(organization, plan, insider.id, (type) => hierarchy.getMostPrivilegedRole(type));
+    // A path naming Acme's organization is Acme's own path, which Ian reads as its admin.
     callers.push({
       kind: callerKinds[1],
       name: 'Ian',
       headers: { ...defaultHeaders, Cookie: insider.sessionCookie },
       ...globexOwn,
-      unreadable: targets,
+      unreadable: belowOrganization,
     });
 
     // Above the home a holder takes each least role, which must not be elevated: an elevated role reaches the row.
@@ -244,7 +244,7 @@ describe('Read sweep of every route that names a row', async () => {
         );
         if (unreadable.length === 0) continue;
         const organizationRole = home === 'organization' ? role : hierarchy.getLeastPrivilegedRole('organization');
-        const holder = await createOrgUser(call, organization.tenantId, organization.id, `sweep-${home}-${role}`, organizationRole);
+        const holder = await createOrgUser(call, organization.id, `sweep-${home}-${role}`, organizationRole);
         await joinAttachmentHome(organization, plan, holder.id, (type) => (type === home ? role : hierarchy.getLeastPrivilegedRole(type)));
         callers.push({
           kind: callerKinds[2],
@@ -256,7 +256,7 @@ describe('Read sweep of every route that names a row', async () => {
       }
     }
 
-    const keyAdmin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'sweep-key-admin', adminRole);
+    const keyAdmin = await createFactorOrgUser(call, organization.id, 'sweep-key-admin', adminRole);
     const { clientSecret } = await serviceAccountWithKey(organization, keyAdmin.sessionCookie, { scopes: ['organization:read'] });
     callers.push({ kind: callerKinds[3], name: 'the key', headers: bearerHeaders(clientSecret), ...acmeOwn, unreadable: belowOrganization });
 
@@ -304,8 +304,9 @@ describe('Read sweep of every route that names a row', async () => {
             const body = JSON.parse(text || '{}') as ErrorResponse;
             return {
               status: response.status,
-              // A 401 and a `scopeGuard` 403 refuse before any row is read.
-              beforeAnyRow: response.status === 401 || (response.status === 403 && body.reason === 'insufficient_scope'),
+              // A 401, a `scopeGuard` 403 and the tenant guard's 403 (alike for a missing organization) refuse before any row is read.
+              beforeAnyRow:
+                response.status === 401 || (response.status === 403 && (body.reason === 'insufficient_scope' || body.resource === 'tenant')),
               refusal: JSON.stringify(refusalOf(body)),
               leaked: leaks(text, url),
             };
@@ -320,7 +321,7 @@ describe('Read sweep of every route that names a row', async () => {
       const ownReads = reachable.filter(
         ({ method, path, pathParameters }) =>
           method === 'get' &&
-          path.startsWith('/tenants/{tenantId}') &&
+          (path.startsWith('/organizations/{organizationId}') || path.startsWith('/tenants/{tenantId}')) &&
           pathParameters.every(({ name }) => name === 'tenantId' || name === 'organizationId'),
       );
       for (const operation of ownReads) {

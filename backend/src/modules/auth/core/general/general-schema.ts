@@ -25,7 +25,6 @@ export const redeemedLinkSchema = z.object({
     .object({
       channelType: z.enum(appConfig.channelEntityTypes),
       /** Where the channel is, so an accept opens it through the notification link. */
-      tenantId: z.string(),
       organizationId: z.string(),
       channelId: z.string(),
       channelName: z.string(),

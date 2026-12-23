@@ -51,7 +51,6 @@ function instrument(page, tab, seen) {
   page.on('pageerror', (err) => log(tab, 'pageerror', { message: String(err).slice(0, 500) }));
   // Pull and push over HTTP mean the socket is out of reach.
   page.on('response', (res) => {
-    seen.tenantId ??= /\/api\/tenants\/([^/]+)\/organizations\/[0-9a-f-]{36}\//.exec(res.url())?.[1] ?? null;
     const match = /\/([^/]+)\/yjs\/(token|pull|push)/.exec(res.url());
     if (!match) return;
     if (match[2] === 'token') {
@@ -114,7 +113,7 @@ function bridgeToRelay(ws) {
 async function user(tab, cookie) {
   const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, locale: 'en-US' });
   await context.addCookies([cookie]);
-  const seen = { sockets: 0, tokenRequests: 0, entityId: null, organizationId: null, tenantId: null };
+  const seen = { sockets: 0, tokenRequests: 0, entityId: null, organizationId: null };
   // DevTools URL blocking misses a WebSocket handshake. A routed socket shows in no page event: it is counted here.
   const relay = { down: false, drops: new Set() };
   await context.routeWebSocket(/\/yjs\//, (ws) => {
@@ -205,7 +204,7 @@ const a = await user('A', cookies.a);
 const b = await user('B', cookies.b);
 // Calls the API with the peer's session; the origin header passes the CSRF check.
 const api = (path, options = {}) =>
-  b.context.request.fetch(`${baseUrl}/api/tenants/${b.seen.tenantId}/organizations/${b.seen.organizationId}/attachments${path}`, {
+  b.context.request.fetch(`${baseUrl}/api/organizations/${b.seen.organizationId}/attachments${path}`, {
     ...options,
     headers: { origin: baseUrl },
   });

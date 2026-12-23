@@ -37,7 +37,7 @@ interface User {
 }
 
 interface Fixture {
-  org: { id: string; tenantId: string };
+  org: { id: string };
   admin: User;
   /** A second holder of the top role, targeted by the acts. */
   otherAdmin: User;
@@ -83,7 +83,7 @@ describe('Role grants above the actor', async () => {
 
   const serviceAccount = async (org: Fixture['org'], admin: User, role: OrganizationRole) => {
     const created = await call(createServiceAccount, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       body: { name: `${role} bot`, role, apiKey: { name: 'deploy', scopes: 'all' } },
       headers: headers(admin),
     });
@@ -95,16 +95,16 @@ describe('Role grants above the actor', async () => {
     // Lowercase: an invite stores its address in lowercase.
     const label = `${name}-${nanoid(6)}`.toLowerCase();
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
-    const otherAdmin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-other-admin`, adminRole);
-    const member = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-member`, memberRole);
+    const admin = await createFactorOrgUser(call, org.id, `${label}-admin`, adminRole);
+    const otherAdmin = await createFactorOrgUser(call, org.id, `${label}-other-admin`, adminRole);
+    const member = await createFactorOrgUser(call, org.id, `${label}-member`, memberRole);
     const invitee = `${label}-invitee@security-test.com`;
     await createInvitation({ organization: org, email: invitee, createdBy: admin.id });
     const topInvitee = `${label}-top-invitee@security-test.com`;
     await createInvitation({ organization: org, email: topInvitee, createdBy: admin.id, role: adminRole });
     const { serviceAccount: account, apiKey } = await serviceAccount(org, admin, adminRole);
     const { serviceAccount: disabled } = await serviceAccount(org, admin, adminRole);
-    const path = { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: disabled.id };
+    const path = { organizationId: org.id, serviceAccountId: disabled.id };
     expect((await call(updateServiceAccount, { path, body: { status: 'disabled' }, headers: headers(admin) })).response.status).toBe(200);
     return { org, admin, otherAdmin, member, invitee, topInvitee, account: account.id, apiKey: apiKey!.id, disabledAccount: disabled.id };
   };
@@ -112,15 +112,15 @@ describe('Role grants above the actor', async () => {
   const invite = ({ org }: Fixture, actor: User, email: string, role: EntityRole) => inviteToOrganization(org, [email], role, actor.sessionCookie);
   const setRole = async ({ org }: Fixture, actor: User, target: User, role: EntityRole) =>
     call(updateMembership, {
-      path: { tenantId: org.tenantId, organizationId: org.id, membershipId: (await orgMembershipOf(target.id, org.id)).id },
+      path: { organizationId: org.id, membershipId: (await orgMembershipOf(target.id, org.id)).id },
       body: { role },
       headers: headers(actor),
     });
-  const accountPath = ({ org }: Fixture, serviceAccountId: string) => ({ tenantId: org.tenantId, organizationId: org.id, serviceAccountId });
+  const accountPath = ({ org }: Fixture, serviceAccountId: string) => ({ organizationId: org.id, serviceAccountId });
   const topInvitationPath = async ({ org, topInvitee }: Fixture) => {
     const [invitation] = await invitationsTo(topInvitee);
     if (!invitation) throw new Error('The fixture holds no invitation at the top role');
-    return { tenantId: org.tenantId, organizationId: org.id, invitationId: invitation.id };
+    return { organizationId: org.id, invitationId: invitation.id };
   };
 
   /** Expects the `role_exceeds_actor` refusal: a 403 from the earlier action check fails the row. */
@@ -159,7 +159,7 @@ describe('Role grants above the actor', async () => {
         act: 'remove a holder of the top role',
         attempt: ({ org, otherAdmin }, actor) =>
           call(batchDeleteMembers, {
-            path: { tenantId: org.tenantId, organizationId: org.id },
+            path: { organizationId: org.id },
             query: { channelId: org.id, channelType: 'organization' },
             body: { ids: [otherAdmin.id] },
             headers: headers(actor),
@@ -274,7 +274,7 @@ describe('Role grants above the actor', async () => {
       const shared = await fixture('mutual');
       const { org, admin, otherAdmin } = shared;
       // A third admin keeps the rule that protects the organization's last admin from answering first.
-      await createFactorOrgUser(call, org.tenantId, org.id, `mutual-third-${nanoid(6)}`, adminRole);
+      await createFactorOrgUser(call, org.id, `mutual-third-${nanoid(6)}`, adminRole);
       const commit = await inFlight(await demotion(otherAdmin, org));
 
       const attempt = setRole(shared, otherAdmin, admin, memberRole);
@@ -289,7 +289,7 @@ describe('Role grants above the actor', async () => {
       const [invitation] = await invitationsTo(shared.invitee);
       const commit = await inFlight((tx) => tx.update(invitationsTable).set({ role: adminRole }).where(eq(invitationsTable.id, invitation.id)));
 
-      const path = { tenantId: shared.org.tenantId, organizationId: shared.org.id, invitationId: invitation.id };
+      const path = { organizationId: shared.org.id, invitationId: invitation.id };
       const attempt = call(deleteInvitation, { path, headers: headers(shared.member) });
       await commit();
 
@@ -346,12 +346,12 @@ describe('Role grants above the actor', async () => {
         act: 'create a service account at the top role',
         attempt: ({ org }, actor) =>
           call(createServiceAccount, {
-            path: { tenantId: org.tenantId, organizationId: org.id },
+            path: { organizationId: org.id },
             body: { name: 'mine', role: adminRole },
             headers: headers(actor),
           }),
         unchanged: async ({ org }) =>
-          expect(await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.tenantId, org.tenantId))).toHaveLength(2),
+          expect(await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.organizationId, org.id))).toHaveLength(2),
         okStatus: 201,
       },
       {

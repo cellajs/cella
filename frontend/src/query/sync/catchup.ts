@@ -6,7 +6,6 @@ import { invalidateChannelDetails } from '~/modules/entities/channel-caches';
 import { getCachedMemberships, refetchMemberships } from '~/modules/me/memberships-cache';
 import { invalidateEmbeddingHosts, patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { getEntityQueryKeys, getRegisteredProductEntityTypes, hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
 import { queryClient } from '~/query/query-client';
 import { attachPendingPropagation, enqueueRange, flushLaneNow } from '~/query/sync/fetch-prioritizer';
 import { getSyncTier } from '~/query/sync/on-screen';
@@ -78,7 +77,6 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     // Flush the active route organization synchronously so buffered stream changes drain onto a reconciled cache.
     enqueueRange({
       ...lane,
-      tenantId: getTenantIdForOrg(organizationId),
       path: organizationId,
       afterSeq: cursor,
       untilSeq: frontier,

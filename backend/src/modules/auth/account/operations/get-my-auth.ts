@@ -51,13 +51,13 @@ export async function getMyAuthOp(ctx: UserContext) {
   const { ssoIdentities, ...methods } = await readSignInMethods(ctx, ctx.var.user.id);
 
   // Tenants whose sign-in methods reject the session are absent from `memberships`; SSO identities still include their institution.
-  const tenantIds = [...new Set(ctx.var.memberships.map(({ tenantId }) => tenantId))];
+  const organizationIds = [...new Set(ctx.var.memberships.map(({ organizationId }) => organizationId))];
   const connectionIds = ssoIdentities.flatMap(({ connectionId }) => connectionId ?? []);
   const identitiesAt = (connectionId: string) =>
     ssoIdentities
       .filter((sso) => sso.connectionId === connectionId)
       .map(({ id, email, createdAt, lastSignInAt }) => ({ id, email, createdAt, lastUsedAt: lastSignInAt }));
-  const connections = isAuthMethodEnabled('sso') ? await findInstitutionConnections(ctx, { tenantIds, connectionIds }) : [];
+  const connections = isAuthMethodEnabled('sso') ? await findInstitutionConnections(ctx, { organizationIds, connectionIds }) : [];
   const institutions = connections.flatMap(({ id, name, federation }) =>
     isFederationKey(federation) && isFederationConfigured(federation)
       ? [{ connectionId: id, name, federation: { key: federation, name: appConfig.federations[federation].name }, identities: identitiesAt(id) }]

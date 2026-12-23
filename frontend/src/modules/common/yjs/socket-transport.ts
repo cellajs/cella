@@ -3,7 +3,7 @@
 import { hashKey, onlineManager, type QueryState } from '@tanstack/react-query';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import { type YjsRefusal, yjsCloseCodes, yjsMessageTypes, yjsRefusals, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
@@ -82,7 +82,7 @@ const ledgerSocket = (ledger: SocketLedger, onHandshakeSent: () => void): typeof
 
 const tokenOf = (state: QueryState<string> | undefined) => usableToken(state?.data, state?.error);
 
-export const heldToken = ({ entityType, entityId }: Pick<YjsDocRef, 'entityType' | 'entityId'>) =>
+export const heldToken = ({ entityType, entityId }: Pick<YjsDocKey, 'entityType' | 'entityId'>) =>
   tokenOf(queryClient.getQueryState<string>(yjsTokenKeys.entity(entityType, entityId)));
 
 /** Connection callbacks extending `HttpLinkPort` for the relay WebSocket transport. */

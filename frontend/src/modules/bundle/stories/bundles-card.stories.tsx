@@ -34,7 +34,6 @@ const bundle = (id: string, name: string, fields: Partial<Bundle>): Bundle => ({
   ...getSchemaDefaults(zBundle),
   id,
   name,
-  tenantId: 't',
   organizationId: 'o',
   createdAt: hourAgo,
   createdBy: me,
@@ -70,7 +69,7 @@ const bundles = [
   bundle('b4', 'Acme 2026-11-27', { status: 'failed', volumes: [volume('failed', { failure: 'timeout' })] }),
 ];
 
-const organization = { id: 'o', tenantId: 't', name: 'Acme', entityType: 'organization' as const };
+const organization = { id: 'o', name: 'Acme', entityType: 'organization' as const };
 
 /** The exports card in an organization's settings: the viewer's stored exports, one per state. */
 const meta = {

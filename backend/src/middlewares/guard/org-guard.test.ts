@@ -1,6 +1,7 @@
 // review:unreviewed
 
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb, getSeedDb } from '#/db/db';
 import { organizationsTable } from '#/modules/organization/organization-db';
@@ -11,11 +12,9 @@ import { clearOrgCache, setOrgCache } from './org-cache';
 import { orgGuard } from './org-guard';
 import { thrownBy } from './tests/thrown-by';
 
-const tenantId = 'tenant-1';
-const orgId = 'org-1';
-const otherOrgId = 'org-2';
+const orgId = '0193e2c1-7a00-7000-8000-000000000001';
 
-const orgRow = { id: orgId, tenantId: tenantId, entityType: 'organization', name: 'Org', slug: 'org', organizationFlags: {}, setupConfig: {} };
+const orgRow = { id: orgId, entityType: 'organization', name: 'Org', slug: 'org', organizationFlags: {}, setupConfig: {} };
 
 /** `channelType` is a plain string: channels below the organization exist only in an app's hierarchy. */
 // `userId` tells a user's membership row apart from a service account's binding.
@@ -25,15 +24,15 @@ const membership = (channelType: string, organizationId: string) =>
 // `execute` is the archived-channel lookup, which runs only in an app with a channel type below the organization.
 const emptyDb = { select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }), execute: () => Promise.resolve({ rows: [] }) };
 
-const mockCtx = (opts: { memberships: unknown[]; isSystemAdmin?: boolean; organizationId?: string; tenantId?: string; db?: unknown }) => ({
-  req: { param: () => opts.organizationId ?? orgId },
+/** The context `tenantGuard` leaves behind: the organization id it admitted the actor to. */
+const mockCtx = (opts: { memberships: unknown[]; organizationId?: string; db?: unknown }) => ({
   var: {
     db: (opts.db ?? emptyDb) as never,
     memberships: opts.memberships,
     // For a user, bindings and memberships hold the same rows.
     actor: { kind: 'user', id: 'user-1', bindings: opts.memberships, scopes: null },
-    isSystemAdmin: opts.isSystemAdmin ?? false,
-    tenantId: opts.tenantId ?? tenantId,
+    isSystemAdmin: false,
+    organizationId: opts.organizationId ?? orgId,
   },
   set: vi.fn(),
 });
@@ -46,109 +45,62 @@ const run = async (ctx: ReturnType<typeof mockCtx>) => {
 
 const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => run(ctx), 'orgGuard');
 
-describe('orgGuard: organization access', () => {
+describe('orgGuard: organization row', () => {
   beforeEach(() => {
     clearOrgCache();
-    setOrgCache(tenantId, orgId, orgRow as never);
+    // A test mock: the row holds only the fields the guard reads.
+    setOrgCache(orgId, orgRow as never);
   });
 
-  it('admits an organization-level member and exposes the row on the context', async () => {
+  it('exposes the row with the organization-level membership on the context', async () => {
     const ctx = mockCtx({ memberships: [membership('organization', orgId)] });
 
     const next = await run(ctx);
 
     expect(next).toHaveBeenCalled();
-    expect(ctx.set).toHaveBeenCalledWith('organizationId', orgId);
     const [, organization] = ctx.set.mock.calls.find(([key]) => key === 'organization') ?? [];
     expect((organization as { membership: unknown }).membership).toMatchObject({ channelType: 'organization' });
-  });
-
-  it('admits a member of a channel below the organization', async () => {
-    const ctx = mockCtx({ memberships: [membership('course', orgId)] });
-
-    const next = await run(ctx);
-
-    expect(next).toHaveBeenCalled();
   });
 
   it('leaves membership null for a sub-channel member, since there is no organization-level row', async () => {
     const ctx = mockCtx({ memberships: [membership('course', orgId)] });
 
-    await run(ctx);
+    expect(await run(ctx)).toHaveBeenCalled();
 
     const [, organization] = ctx.set.mock.calls.find(([key]) => key === 'organization') ?? [];
     expect((organization as { membership: unknown }).membership).toBeNull();
   });
-
-  // A caller without a foothold gets the 404 of a missing organization: the id is never confirmed.
-  it('must not confirm the organization to a caller whose only membership is in another organization', async () => {
-    const ctx = mockCtx({ memberships: [membership('course', otherOrgId)] });
-
-    const error = await runExpectingError(ctx);
-
-    expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
-  });
-
-  it('must not confirm the organization to a caller with no memberships at all', async () => {
-    const ctx = mockCtx({ memberships: [] });
-
-    const error = await runExpectingError(ctx);
-
-    expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
-  });
-
-  it('must not confirm the organization to a system admin holding no membership in it', async () => {
-    const ctx = mockCtx({ memberships: [], isSystemAdmin: true });
-
-    const error = await runExpectingError(ctx);
-
-    expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
-  });
 });
 
-// On a cache miss the lookup is bound to the request's tenant: another tenant's organization never resolves.
-describe('orgGuard: organization lookup within the tenant', () => {
+describe('orgGuard: organization lookup', () => {
   const seedDb = getSeedDb();
-  let organization: { id: string; tenantId: string; name: string };
-  let otherTenantId: string;
+  let organization: { id: string; name: string };
 
   beforeAll(async () => {
-    const [own, other] = await seedDb.insert(tenantsTable).values([{}, {}]).returning({ id: tenantsTable.id });
+    const id = generateId();
+    await seedDb.insert(tenantsTable).values({ id });
     [organization] = await seedDb
       .insert(organizationsTable)
-      .values({ ...mockOrganization(), tenantId: own.id })
-      .returning({ id: organizationsTable.id, tenantId: organizationsTable.tenantId, name: organizationsTable.name });
-    otherTenantId = other.id;
+      .values({ ...mockOrganization(), id })
+      .returning({ id: organizationsTable.id, name: organizationsTable.name });
   });
 
   afterAll(async () => {
     await seedDb.delete(organizationsTable).where(eq(organizationsTable.id, organization.id));
-    await seedDb.delete(tenantsTable).where(inArray(tenantsTable.id, [organization.tenantId, otherTenantId]));
+    await seedDb.delete(tenantsTable).where(eq(tenantsTable.id, organization.id));
   });
 
   beforeEach(() => clearOrgCache());
 
-  it("must not resolve another tenant's organization via its id, for a member of it or a system admin", async () => {
-    const asMember = mockCtx({
-      memberships: [membership('organization', organization.id)],
-      organizationId: organization.id,
-      tenantId: otherTenantId,
-      db: baseDb,
-    });
-    expect((await runExpectingError(asMember)).status).toBe(404);
-
-    const asSystemAdmin = mockCtx({ memberships: [], isSystemAdmin: true, organizationId: organization.id, tenantId: otherTenantId, db: baseDb });
-    expect((await runExpectingError(asSystemAdmin)).status).toBe(404);
+  it('returns 404 for an organization id without a row', async () => {
+    const missing = generateId();
+    const error = await runExpectingError(mockCtx({ memberships: [membership('organization', missing)], organizationId: missing, db: baseDb }));
+    expect(error).toMatchObject({ status: 404, type: 'not_found', entityType: 'organization' });
   });
 
-  it('must not serve the row from before an update via an organization id spelled in upper case', async () => {
+  it('must not serve the row from before an update once `invalidateCache.org` dropped it', async () => {
     const read = async () => {
-      const ctx = mockCtx({
-        memberships: [membership('organization', organization.id)],
-        organizationId: organization.id.toUpperCase(),
-        tenantId: organization.tenantId,
-        db: baseDb,
-      });
+      const ctx = mockCtx({ memberships: [membership('organization', organization.id)], organizationId: organization.id, db: baseDb });
       await run(ctx);
       const [, resolved] = ctx.set.mock.calls.find(([key]) => key === 'organization') ?? [];
       return resolved as { name: string };
@@ -160,23 +112,18 @@ describe('orgGuard: organization lookup within the tenant', () => {
     };
     await rename('renamed');
     onTestFinished(() => rename(organization.name));
-    invalidateCache.org(organization.tenantId, organization.id);
+    invalidateCache.org(organization.id);
 
     expect((await read()).name).toBe('renamed');
   });
 
-  it('resolves the organization within its own tenant and exposes the stored row (positive control)', async () => {
-    const ctx = mockCtx({
-      memberships: [membership('organization', organization.id)],
-      organizationId: organization.id,
-      tenantId: organization.tenantId,
-      db: baseDb,
-    });
+  it('resolves the organization and exposes the stored row (positive control)', async () => {
+    const ctx = mockCtx({ memberships: [membership('organization', organization.id)], organizationId: organization.id, db: baseDb });
 
     const next = await run(ctx);
 
     expect(next).toHaveBeenCalled();
     const [, resolved] = ctx.set.mock.calls.find(([key]) => key === 'organization') ?? [];
-    expect(resolved).toMatchObject({ id: organization.id, tenantId: organization.tenantId, name: organization.name });
+    expect(resolved).toMatchObject({ id: organization.id, name: organization.name });
   });
 });

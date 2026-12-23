@@ -129,7 +129,7 @@ describe('Unsubscribe links', () => {
   it('must not skip a member who signed up long ago, and must not email one who unsubscribed', async () => {
     const organization = await createTestOrganization();
     const member = async (label: string, newsletter: boolean) => {
-      const user = await createOrganizationAdminUser(`${label}@example.test`, organization.id, memberRole, organization.tenantId);
+      const user = await createOrganizationAdminUser(`${label}@example.test`, organization.id, memberRole);
       await maintenanceDb.update(usersTable).set({ newsletter }).where(eq(usersTable.id, user.id));
       return user;
     };

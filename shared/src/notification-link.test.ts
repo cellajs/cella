@@ -6,7 +6,6 @@ import { buildNotificationLink, type NotificationLinkSearch, notificationLinkSea
 const frontendUrl = 'https://app.example.test';
 
 const search: NotificationLinkSearch = {
-  tenantId: 'tenant1',
   organizationId: 'org-1',
   channelId: 'org-1',
   channelType: 'organization',

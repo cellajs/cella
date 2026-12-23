@@ -13,8 +13,7 @@ const embeddedOrgApi = getRouteApi('/embed/@{$organizationSlug}');
 /** The members table of the organization's first tab, to a role that reads members, without the page around it. */
 export function EmbeddedOrganizationComponent() {
   const organizationId = embeddedOrgApi.useRouteContext({ select: (context) => context.organizationId });
-  const tenantId = embeddedOrgApi.useRouteContext({ select: (context) => context.tenantId });
-  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
+  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
   const can = useCan();
   return (
     <div className="container pt-4">

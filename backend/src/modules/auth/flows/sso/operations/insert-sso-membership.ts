@@ -13,17 +13,17 @@ import { log } from '#/utils/logger';
 
 interface InsertSsoMembershipOpts extends Pick<SsoSignInFacts, 'connection'> {
   userId: string;
-  /** The organization of the connection's tenant. */
+  /** The connection's organization. */
   organization: OrganizationModel;
 }
 
-/** Inserts an SSO sign-in's membership in the tenant's organization, at its least role; without a free seat the user gets none. */
+/** Inserts an SSO sign-in's membership in the connection's organization, at its least role; without a free seat the user gets none. */
 export const insertSsoMembership = async (ctx: DbContext, { userId, organization, connection }: InsertSsoMembershipOpts) => {
-  const { tenantId } = organization;
-  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
+  const organizationId = organization.id;
+  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
   const quota = tenant?.restrictions.quotas.user ?? 0;
-  if (!(await hasFreeSeats(ctx, { tenantId, organizationId: organization.id, quota }))) {
-    log.warn('SSO sign-in created no membership: the member limit leaves no seat', { userId, tenantId, connectionId: connection.id });
+  if (!(await hasFreeSeats(ctx, { organizationId, quota }))) {
+    log.warn('SSO sign-in created no membership: the member limit leaves no seat', { userId, organizationId, connectionId: connection.id });
     return;
   }
 

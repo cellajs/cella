@@ -28,7 +28,7 @@ import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { productDeleteOptions, productDeleteVariables, removeDeletedRows } from '~/query/writes/product-delete';
 
 const keys = createProductKeys<Record<string, never>>('bundle');
-registerEntityQueryKeys(keys, ({ organizationId, tenantId, query }) => listBundles({ path: { tenantId, organizationId }, query }));
+registerEntityQueryKeys(keys, ({ organizationId, query }) => listBundles({ path: { organizationId }, query }));
 export const bundleQueryKeys = keys;
 
 /** Outside `keys.delete`: a key under it would also take the delete's defaults. */
@@ -39,13 +39,13 @@ interface BundlePath extends QueryOrgContext {
 }
 
 /** The organization's bundles the caller created and can read. */
-export const bundlesCanonicalOptions = ({ organizationId, tenantId }: QueryOrgContext) =>
+export const bundlesCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
       queryKey: keys.list.home(organizationId),
-      queryFn: async () => fetchAllPages((page) => listBundles({ path: { tenantId, organizationId }, query: page }).then(existingRows)),
+      queryFn: async () => fetchAllPages((page) => listBundles({ path: { organizationId }, query: page }).then(existingRows)),
     }),
-    { organizationId, tenantId },
+    { organizationId },
   );
 
 const writeBundleToCache = (bundle: Bundle) => writeRows([bundle]);
@@ -66,12 +66,12 @@ export async function startBundleVolumeOf(path: BundlePath, body: StartBundleVol
 const refreshDelaysMs = [15_000, 30_000, 60_000, 120_000];
 
 /** Polls a building bundle; its key lies outside the entity keys and `static` keeps it out of any invalidation. */
-export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bundle, 'id' | 'tenantId' | 'organizationId'>) =>
+export const bundleRefreshOptions = ({ id, organizationId }: Pick<Bundle, 'id' | 'organizationId'>) =>
   queryOptions({
     queryKey: ['bundle-refresh', id],
     queryFn: async () => {
       // A refusal, such as the hourly cap, waits for the next turn like any answer
-      await refreshBundle({ path: { tenantId, organizationId, bundleId: id } }).then(writeBundleToCache, () => undefined);
+      await refreshBundle({ path: { organizationId, bundleId: id } }).then(writeBundleToCache, () => undefined);
       return null;
     },
     initialData: null,
@@ -85,8 +85,8 @@ export const bundleRefreshOptions = ({ id, tenantId, organizationId }: Pick<Bund
 /** A signed link to one volume's zip, valid for a few minutes. */
 export const bundleDownloadLink = async (path: BundlePath, volume: number) => (await downloadBundle({ path, body: { volume } })).url;
 
-const sendDelete = ({ tenantId, organizationId, rows, stx }: DeleteVariables<Bundle>) =>
-  batchDeleteBundles({ path: { tenantId, organizationId }, body: { ids: rows.map((row) => row.id), stx } });
+const sendDelete = ({ organizationId, rows, stx }: DeleteVariables<Bundle>) =>
+  batchDeleteBundles({ path: { organizationId }, body: { ids: rows.map((row) => row.id), stx } });
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 

@@ -38,7 +38,7 @@ describe('Catchup propagation hints', async () => {
   assumeMemberAttachmentPolicy({ read: 'own' });
   const call = await createAppClient();
   const cursor = 10;
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let plan: TestEntityHierarchyPlan;
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
@@ -46,14 +46,14 @@ describe('Catchup propagation hints', async () => {
   let hidden: string;
   let removed: string;
 
-  const attachmentRow = (home: { tenantId: string }, homePlan: TestEntityHierarchyPlan, createdBy: string, seq: number, overrides = {}) => {
+  const attachmentRow = (homePlan: TestEntityHierarchyPlan, createdBy: string, seq: number, overrides = {}) => {
     const id = generateId();
-    const columns = { id, tenantId: home.tenantId, ...homePlan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null };
+    const columns = { id, ...homePlan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null };
     return buildInsertableProduct('attachment', { ...columns, seq, ...overrides }, id);
   };
 
   const insertAttachment = async (createdBy: string, seq: number, overrides: Record<string, unknown> = {}) => {
-    const row = attachmentRow(organization, plan, createdBy, seq, overrides);
+    const row = attachmentRow(plan, createdBy, seq, overrides);
     await insertAttachmentRow(row);
     return row.id as string;
   };
@@ -67,8 +67,8 @@ describe('Catchup propagation hints', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.tenantId, organization.id, 'hints-admin', adminRole);
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'hints-member', memberRole);
+    admin = await createOrgUser(call, organization.id, 'hints-admin', adminRole);
+    member = await createOrgUser(call, organization.id, 'hints-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
     await joinAttachmentHome(organization, plan, member.id);
 
@@ -81,7 +81,7 @@ describe('Catchup propagation hints', async () => {
   });
 
   afterAll(async () => {
-    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, organization.id));
     await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
     await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
@@ -110,14 +110,14 @@ describe('Catchup propagation hints', async () => {
 
   it('names no row of an organization where more changed than one hint names, and says so: the client refetches the host lists', async () => {
     const bulk = await createTestOrganization();
-    const bulkAdmin = await createOrgUser(call, bulk.tenantId, bulk.id, 'hints-bulk-admin', adminRole);
+    const bulkAdmin = await createOrgUser(call, bulk.id, 'hints-bulk-admin', adminRole);
     const bulkPlan = await seedAttachmentHome(bulk, bulkAdmin.id);
     onTestFinished(async () => {
-      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, bulk.tenantId));
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, bulk.id));
       await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, bulk.id));
       await cleanupEntityHierarchy(maintenanceDb, bulkPlan);
     });
-    const rows = Array.from({ length: maxHintRows + 1 }, (_, index) => attachmentRow(bulk, bulkPlan, bulkAdmin.id, cursor + 1 + index));
+    const rows = Array.from({ length: maxHintRows + 1 }, (_, index) => attachmentRow(bulkPlan, bulkAdmin.id, cursor + 1 + index));
     await Promise.all(rows.map(insertAttachmentRow));
     await maintenanceDb.insert(channelCountersTable).values({ channelKey: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
 

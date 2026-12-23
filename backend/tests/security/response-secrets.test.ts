@@ -63,14 +63,14 @@ interface Case {
 /** These routes answer secret material by design, yet none may send a value stored in a secret column. */
 describe('Secret columns in responses', async () => {
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let admin: { id: string; sessionCookie: string };
   let invitee: { userId: string; tokenId: string; invitationCookie: string };
   let serviceAccountId: string;
   let apiKeyId: string;
   let rolledKeyId: string;
 
-  const serviceAccounts = () => `/tenants/${organization.tenantId}/organizations/${organization.id}/service-accounts`;
+  const serviceAccounts = () => `/organizations/${organization.id}/service-accounts`;
 
   const sendAndKeep = async (path: string, init: { method: string; body?: unknown }, keep: (body: unknown) => void) => {
     const result = await rawJsonRequest(path, admin.sessionCookie, init);
@@ -81,7 +81,7 @@ describe('Secret columns in responses', async () => {
   beforeAll(async () => {
     secretTables = await findSecretTables();
     organization = await createTestOrganization();
-    admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'secrets-admin', adminRole);
+    admin = await createFactorOrgUser(call, organization.id, 'secrets-admin', adminRole);
 
     const inviteeUser = await createTestUser('secrets-invitee@security-test.com');
     const invited = await createInvitation({

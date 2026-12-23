@@ -20,14 +20,14 @@ describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
   /** An API key that may read attachments only. */
   let readOnlyKey: string;
   const attachmentId = generateId();
 
-  const attachmentUrl = (id: string) => `/tenants/${organization.tenantId}/organizations/${organization.id}/attachments/${id}`;
+  const attachmentUrl = (id: string) => `/organizations/${organization.id}/attachments/${id}`;
 
   const read = async (id: string, headers: Record<string, string>) => {
     const response = await baseApp.request(attachmentUrl(id), { headers });
@@ -45,14 +45,14 @@ describe('Product existence (getValidProduct)', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'existence-admin', adminRole);
-    member = await createFactorOrgUser(call, organization.tenantId, organization.id, 'existence-member', memberRole);
+    admin = await createFactorOrgUser(call, organization.id, 'existence-admin', adminRole);
+    member = await createFactorOrgUser(call, organization.id, 'existence-member', memberRole);
     readOnlyKey = await issueKey(['attachment:read']);
 
     const home = await seedAttachmentHome(organization, admin.id);
     await joinAttachmentHome(organization, home, member.id);
     const { response } = await call(batchCreateAttachments, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       body: [attachmentBody(attachmentId, home)],
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });

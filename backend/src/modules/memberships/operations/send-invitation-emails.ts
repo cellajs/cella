@@ -31,7 +31,7 @@ interface ChannelEmailOpts {
   /** The inviter, named in the email; replies reach their address. Without one the email names the system. */
   sender?: Sender;
   /** The channel and the role it gives. */
-  channel: Pick<InvitationModel, 'channelType' | 'channelId' | 'tenantId' | 'organizationId' | 'role'> & { name: string };
+  channel: Pick<InvitationModel, 'channelType' | 'channelId' | 'organizationId' | 'role'> & { name: string };
   /** `defaultLanguageCode` serves an address without an account; `name` shows in an email about a channel below it. */
   organization: { defaultLanguageCode: string; name: string };
 }

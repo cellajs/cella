@@ -35,7 +35,7 @@ describe('Overlapping edits of one attachment', async () => {
 
   const edit = (id: string, field: 'name' | 'description', value: string) =>
     call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: id },
+      path: { organizationId: tenant.organization.id, attachmentId: id },
       body: { ops: { [field]: value }, stx: mockStxFor(field) },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });

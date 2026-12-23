@@ -28,7 +28,6 @@ export function rowOutsideRange(rows: RowBase[], { afterSeq, untilSeq }: SeqRang
 /** Fetches one sequence range of the organization. */
 type RangeFetch = (request: {
   organizationId: string;
-  tenantId: string;
   /** Narrows the read to the channel's subtree, as a channel export reads it; a sync read never narrows. */
   channelId?: string;
   query: SeqRange & { maxPageSize: number };

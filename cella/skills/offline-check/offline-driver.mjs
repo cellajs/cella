@@ -277,10 +277,9 @@ async function openDescription(page, name) {
 // An offline edit of a document edited elsewhere and never opened here reaches the server with no parked-edits notice.
 await experiment('description', async () => {
   const other = await device({ warm: [attachmentsPath] });
-  const ids = { tenant: null, organization: null, entity: null };
+  const ids = { organization: null, entity: null };
   other.page.on('request', (request) => {
-    const [, tenant, organization] = request.url().match(/\/tenants\/([^/]+)\/organizations\/([0-9a-f-]{36})\//) ?? [];
-    ids.tenant ??= tenant ?? null;
+    const [, organization] = request.url().match(/\/organizations\/([0-9a-f-]{36})\//) ?? [];
     ids.organization ??= organization ?? null;
   });
   other.page.on('websocket', (socket) => {
@@ -294,8 +293,8 @@ await experiment('description', async () => {
   await other.page.keyboard.press('Escape');
   await other.page.waitForTimeout(3000);
   await other.context.close();
-  if (!ids.tenant || !ids.organization || !ids.entity) throw new Error(`no ids read off the page: ${JSON.stringify(ids)}`);
-  const row = `${baseUrl}/api/tenants/${ids.tenant}/organizations/${ids.organization}/attachments/${ids.entity}`;
+  if (!ids.organization || !ids.entity) throw new Error(`no ids read off the page: ${JSON.stringify(ids)}`);
+  const row = `${baseUrl}/api/organizations/${ids.organization}/attachments/${ids.entity}`;
 
   const { context, page } = await device({ warm: [attachmentsPath] });
   await cut(context, 'offline');

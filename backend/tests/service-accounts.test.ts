@@ -14,6 +14,7 @@ import {
   updateServiceAccount,
 } from 'sdk';
 import { appConfig, type OrganizationRole } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { dropCachedApiKeys } from '#/middlewares/guard/api-key-cache';
@@ -40,14 +41,14 @@ describe('Service accounts and API keys', async () => {
   // Organization roles: the role registry can also span channel-only roles.
   async function orgWithAdmin(role: OrganizationRole = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.tenantId, org.id, `${role}-${nanoid(8)}`, role);
+    const user = await createFactorOrgUser(call, org.id, `${role}-${nanoid(8)}`, role);
     return { org, user, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
   async function issueKey(opts: { role?: OrganizationRole; scopes?: Scope[]; expiresAt?: string } = {}) {
     const ctx = await orgWithAdmin();
     const answer = await call(createServiceAccount, {
-      path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+      path: { organizationId: ctx.org.id },
       body: { name: 'CI bot', role: opts.role ?? memberRole, apiKey: { name: 'deploy', scopes: opts.scopes ?? 'all', expiresAt: opts.expiresAt } },
       headers: ctx.headers,
     });
@@ -73,25 +74,25 @@ describe('Service accounts and API keys', async () => {
   it('refuses a member creating an account', async () => {
     const member = await orgWithAdmin(memberRole);
     const { response, error } = await call(createServiceAccount, {
-      path: { tenantId: member.org.tenantId, organizationId: member.org.id },
+      path: { organizationId: member.org.id },
       body: { name: 'bot', role: memberRole },
       headers: member.headers,
     });
     await expectRefusal({ response, error }, 403, 'forbidden');
-    const accounts = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.tenantId, member.org.tenantId));
+    const accounts = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.organizationId, member.org.id));
     expect(accounts).toHaveLength(0);
   });
 
   it('authenticates a key as the service account and reads inside its organization', async () => {
     const { org, key } = await issueKey();
-    const { response } = await call(listAttachments, { path: { tenantId: org.tenantId, organizationId: org.id }, headers: bearerHeaders(key) });
+    const { response } = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(key) });
     expect(response.status).toBe(200);
   });
 
   it('writes provenance as the service account', async () => {
     const { org, key, account } = await issueKey({ role: adminRole });
     const { response } = await call(updateOrganization, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       body: { name: 'Renamed by bot' },
       headers: bearerHeaders(key),
     });
@@ -103,7 +104,7 @@ describe('Service accounts and API keys', async () => {
   it('masks the account grants with the key scopes', async () => {
     const { org, key } = await issueKey({ role: adminRole, scopes: ['attachment:read'] });
     const { response, error } = await call(updateOrganization, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       body: { name: 'Should not happen' },
       headers: bearerHeaders(key),
     });
@@ -114,29 +115,29 @@ describe('Service accounts and API keys', async () => {
   it('rejects a revoked key, a browser origin, and a foreign tenant', async () => {
     const { org, key, account, apiKey, headers } = await issueKey();
 
-    const foreign = await call(listAttachments, { path: { tenantId: 'other01', organizationId: org.id }, headers: bearerHeaders(key) });
+    const foreign = await call(listAttachments, { path: { organizationId: generateId() }, headers: bearerHeaders(key) });
     expect(foreign.response.status).toBe(403);
 
     const browser = await call(listAttachments, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       headers: { ...bearerHeaders(key), Origin: appConfig.frontendUrl },
     });
     expect(browser.response.status).toBe(403);
 
     const revoked = await call(revokeApiKey, {
-      path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id, apiKeyId: apiKey.id },
+      path: { organizationId: org.id, serviceAccountId: account.id, apiKeyId: apiKey.id },
       headers,
     });
     expect(revoked.response.status).toBe(200);
 
-    const afterRevoke = await call(listAttachments, { path: { tenantId: org.tenantId, organizationId: org.id }, headers: bearerHeaders(key) });
+    const afterRevoke = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(key) });
     expect(afterRevoke.response.status).toBe(401);
   });
 
   it('rolls a key with an overlap window', async () => {
     const { org, account, apiKey, headers } = await issueKey();
     const rolled = await call(createApiKey, {
-      path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id },
+      path: { organizationId: org.id, serviceAccountId: account.id },
       body: { name: 'deploy v2', rollFrom: apiKey.id, rollOverlapDays: 3 },
       headers,
     });
@@ -153,7 +154,7 @@ describe('Service accounts and API keys', async () => {
     const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
     const { org, account, apiKey, headers } = await issueKey({ scopes: ['attachment:read'], expiresAt });
     const rolled = await call(createApiKey, {
-      path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id },
+      path: { organizationId: org.id, serviceAccountId: account.id },
       body: { name: 'deploy v2', rollFrom: apiKey.id },
       headers,
     });
@@ -169,18 +170,18 @@ describe('Service accounts and API keys', async () => {
 
   it('refuses a key that states no scopes', async () => {
     const { org, account, headers } = await issueKey();
-    const path = `/tenants/${org.tenantId}/organizations/${org.id}/service-accounts/${account.id}/api-keys`;
+    const path = `/organizations/${org.id}/service-accounts/${account.id}/api-keys`;
     const { status } = await rawJsonRequest(path, headers.Cookie, { method: 'POST', body: { name: 'unstated' } });
     expect(status).toBe(400);
   });
 
   it('lists accounts and their keys for an admin, never the hash or the plaintext', async () => {
     const { org, headers, account, key } = await issueKey();
-    const list = await call(listServiceAccounts, { path: { tenantId: org.tenantId, organizationId: org.id }, headers });
+    const list = await call(listServiceAccounts, { path: { organizationId: org.id }, headers });
     expect(list.response.status).toBe(200);
     expect(dataOf(list).results.map((item) => item.id)).toContain(account.id);
 
-    const keys = await call(listApiKeys, { path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id }, headers });
+    const keys = await call(listApiKeys, { path: { organizationId: org.id, serviceAccountId: account.id }, headers });
     expect(keys.response.status).toBe(200);
     const serialized = JSON.stringify(keys.data);
     expect(serialized).not.toContain(key);
@@ -191,7 +192,7 @@ describe('Service accounts and API keys', async () => {
     const { org, user, headers, account, apiKey } = await issueKey();
     expect(apiKey.createdBy).toMatchObject({ id: user.id, kind: 'user' });
 
-    const keys = await call(listApiKeys, { path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id }, headers });
+    const keys = await call(listApiKeys, { path: { organizationId: org.id, serviceAccountId: account.id }, headers });
     const [listed] = dataOf(keys).results;
     expect(listed.createdBy).toMatchObject({ id: user.id, kind: 'user' });
   });
@@ -200,7 +201,7 @@ describe('Service accounts and API keys', async () => {
     const { org, headers, account, key } = await issueKey();
     expect(account.lastSeenAt).toBeNull();
 
-    const path = { tenantId: org.tenantId, organizationId: org.id };
+    const path = { organizationId: org.id };
     const { response } = await call(listAttachments, { path, headers: bearerHeaders(key) });
     expect(response.status).toBe(200);
 
@@ -216,7 +217,7 @@ describe('Service accounts and API keys', async () => {
   it('must not accept a key that expired half an hour ago, nor refuse one with half an hour left', async () => {
     const halfAnHour = 30 * 60 * 1000;
     const read = async (issued: Awaited<ReturnType<typeof issueKey>>) =>
-      call(listAttachments, { path: { tenantId: issued.org.tenantId, organizationId: issued.org.id }, headers: bearerHeaders(issued.key) });
+      call(listAttachments, { path: { organizationId: issued.org.id }, headers: bearerHeaders(issued.key) });
 
     const expired = await read(await issueKey({ expiresAt: new Date(Date.now() - halfAnHour).toISOString() }));
     expect(expired.response.status).toBe(401);
@@ -230,7 +231,7 @@ describe('Service accounts and API keys', async () => {
     const { org } = await orgWithAdmin();
     const systemAdmin = await createSystemAdminUser(`system-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
-    const path = { tenantId: org.tenantId, organizationId: org.id };
+    const path = { organizationId: org.id };
 
     const withKey = await call(createServiceAccount, {
       path,
@@ -245,14 +246,14 @@ describe('Service accounts and API keys', async () => {
     const ada = await issueKey({ role: adminRole });
     const rename = (key: string) =>
       call(updateOrganization, {
-        path: { tenantId: ada.org.tenantId, organizationId: ada.org.id },
+        path: { organizationId: ada.org.id },
         body: { name: `Renamed ${nanoid(4)}` },
         headers: bearerHeaders(key),
       });
     expect((await rename(ada.key)).response.status).toBe(200);
 
     // The organization keeps an admin through Ada's demotion.
-    const ben = await createFactorOrgUser(call, ada.org.tenantId, ada.org.id, `admin-${nanoid(8)}`, adminRole);
+    const ben = await createFactorOrgUser(call, ada.org.id, `admin-${nanoid(8)}`, adminRole);
     const { id } = await orgMembershipOf(ada.user.id, ada.org.id);
     await db.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.id, id));
     // Stands in for the 10 seconds another process caches a key.
@@ -265,7 +266,7 @@ describe('Service accounts and API keys', async () => {
     expect((await rename(ada.key)).response.status).toBe(401);
 
     const rolled = await call(createApiKey, {
-      path: { tenantId: ada.org.tenantId, organizationId: ada.org.id, serviceAccountId: ada.account.id },
+      path: { organizationId: ada.org.id, serviceAccountId: ada.account.id },
       body: { name: 'deploy v2', rollFrom: ada.apiKey.id, rollOverlapDays: 1 },
       headers: { ...defaultHeaders, Cookie: ben.sessionCookie },
     });
@@ -276,12 +277,11 @@ describe('Service accounts and API keys', async () => {
 
   it('refuses a key of a disabled account', async () => {
     const disabled = await issueKey();
-    const readAsDisabled = () =>
-      call(listAttachments, { path: { tenantId: disabled.org.tenantId, organizationId: disabled.org.id }, headers: bearerHeaders(disabled.key) });
+    const readAsDisabled = () => call(listAttachments, { path: { organizationId: disabled.org.id }, headers: bearerHeaders(disabled.key) });
     // Read first: the key and its account must be in the guard's cache when the account is disabled.
     expect((await readAsDisabled()).response.status).toBe(200);
     const update = await call(updateServiceAccount, {
-      path: { tenantId: disabled.org.tenantId, organizationId: disabled.org.id, serviceAccountId: disabled.account.id },
+      path: { organizationId: disabled.org.id, serviceAccountId: disabled.account.id },
       body: { status: 'disabled' },
       headers: disabled.headers,
     });
@@ -293,12 +293,12 @@ describe('Service accounts and API keys', async () => {
 
   it('enforces the tenant quota on accounts', async () => {
     const ctx = await orgWithAdmin();
-    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, ctx.org.tenantId));
+    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, ctx.org.id));
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...tenant.restrictions, quotas: { ...tenant.restrictions.quotas, serviceAccount: 1 } } })
-      .where(eq(tenantsTable.id, ctx.org.tenantId));
-    const path = { tenantId: ctx.org.tenantId, organizationId: ctx.org.id };
+      .where(eq(tenantsTable.id, ctx.org.id));
+    const path = { organizationId: ctx.org.id };
     const first = await call(createServiceAccount, { path, body: { name: 'one', role: memberRole }, headers: ctx.headers });
     expect(first.response.status).toBe(201);
     const second = await call(createServiceAccount, { path, body: { name: 'two', role: memberRole }, headers: ctx.headers });
@@ -308,12 +308,12 @@ describe('Service accounts and API keys', async () => {
   // The first API key of a new account once passed no API key quota.
   it('enforces the tenant quota on API keys, the first key of a new account included', async () => {
     const ctx = await orgWithAdmin();
-    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, ctx.org.tenantId));
+    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, ctx.org.id));
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...tenant.restrictions, quotas: { ...tenant.restrictions.quotas, apiKey: 1 } } })
-      .where(eq(tenantsTable.id, ctx.org.tenantId));
-    const path = { tenantId: ctx.org.tenantId, organizationId: ctx.org.id };
+      .where(eq(tenantsTable.id, ctx.org.id));
+    const path = { organizationId: ctx.org.id };
     const withKey = (name: string) => ({ name, role: memberRole, apiKey: { name: 'deploy', scopes: 'all' as const } });
     expect((await call(createServiceAccount, { path, body: withKey('one'), headers: ctx.headers })).response.status).toBe(201);
     const second = await call(createServiceAccount, { path, body: withKey('two'), headers: ctx.headers });
@@ -325,7 +325,7 @@ describe('Service accounts and API keys', async () => {
     const { org, account, headers } = await issueKey();
     const before = await db.select().from(apiKeysTable).where(eq(apiKeysTable.actorId, account.id));
     const { response } = await call(createApiKey, {
-      path: { tenantId: org.tenantId, organizationId: org.id, serviceAccountId: account.id },
+      path: { organizationId: org.id, serviceAccountId: account.id },
       body: { name: 'v2', rollFrom: '00000000-0000-4000-8000-000000000000', rollOverlapDays: 1 },
       headers,
     });
@@ -338,12 +338,12 @@ describe('Service accounts and API keys', async () => {
     const a = await issueKey();
     const b = await issueKey();
     const crossed = await call(revokeApiKey, {
-      path: { tenantId: a.org.tenantId, organizationId: a.org.id, serviceAccountId: a.account.id, apiKeyId: b.apiKey.id },
+      path: { organizationId: a.org.id, serviceAccountId: a.account.id, apiKeyId: b.apiKey.id },
       headers: a.headers,
     });
     expect(crossed.response.status).toBe(404);
 
-    const path = { tenantId: a.org.tenantId, organizationId: a.org.id, serviceAccountId: a.account.id, apiKeyId: a.apiKey.id };
+    const path = { organizationId: a.org.id, serviceAccountId: a.account.id, apiKeyId: a.apiKey.id };
     expect((await call(revokeApiKey, { path, headers: a.headers })).response.status).toBe(200);
     const [{ revokedAt }] = await db.select().from(apiKeysTable).where(eq(apiKeysTable.id, a.apiKey.id));
     expect((await call(revokeApiKey, { path, headers: a.headers })).response.status).toBe(404);
@@ -355,7 +355,7 @@ describe('Service accounts and API keys', async () => {
     const { org, account, key } = await issueKey();
     await db.update(serviceAccountsTable).set({ bindings: [] }).where(eq(serviceAccountsTable.id, account.id));
     const { response, error } = await call(listAttachments, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       headers: bearerHeaders(key),
     });
     expect(response.status).toBe(403);

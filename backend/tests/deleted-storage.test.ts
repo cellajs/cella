@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq, inArray } from 'drizzle-orm';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,14 +34,13 @@ describe('Deleted storage', async () => {
 
   const seed = async (label: string) => {
     const tenant = await createTestTenant(call, label);
-    const plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    const plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     plans.push(plan);
     const keyOf = (name: string) => `${tenant.organization.id}/${tenant.user.id}/${name}`;
     const insert = (keys: Record<string, string>, fields: { createdAt?: string; deletedAt?: string; seq?: number; bucketName?: string } = {}) => {
       const id = generateId();
       return insertAttachmentIn(plan, {
         id,
-        tenantId: tenant.tenantId,
         bucketName: appConfig.s3.privateBucketName,
         keys,
         createdBy: tenant.user.id,
@@ -72,7 +71,7 @@ describe('Deleted storage', async () => {
     await insert({ original: keyOf('gone.pdf'), preview: keyOf('shared.pdf') }, { deletedAt: expiredAt, seq: 5 });
     await insert({ original: 'seed/v1/notes/original.txt' }, { deletedAt: expiredAt, seq: 6 });
     const dropped = await insert({ original: keyOf('dropped.pdf') });
-    const scope: YjsDocRef = { entityType: 'attachment', entityId: dropped, tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    const scope: YjsDocKey = { entityType: 'attachment', entityId: dropped, organizationId: tenant.organization.id };
     await db.insert(yjsDocumentsTable).values({ ...scope, state: Buffer.from(new Uint8Array()) });
 
     await runRetention();
@@ -88,7 +87,7 @@ describe('Deleted storage', async () => {
   it("deletes the file a replace gave up and keeps the row's new file and its document", async () => {
     const { tenant, keyOf, insert } = await seed('replaced-storage');
     const replaced = await insert({ original: keyOf('picture.png'), thumbnail: keyOf('picture-thumbnail.webp') });
-    const scope: YjsDocRef = { entityType: 'attachment', entityId: replaced, tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    const scope: YjsDocKey = { entityType: 'attachment', entityId: replaced, organizationId: tenant.organization.id };
     await db.insert(yjsDocumentsTable).values({ ...scope, state: Buffer.from(new Uint8Array()) });
 
     await db

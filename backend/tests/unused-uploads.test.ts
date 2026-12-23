@@ -42,7 +42,7 @@ describe('Unused uploads', async () => {
 
   const seed = async (label: string) => {
     const tenant = await createTestTenant(call, label);
-    const plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    const plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     plans.push(plan);
     const sub = `${tenant.organization.id}/${tenant.user.id}`;
     return { ...tenant, plan, sub, keyOf: (name: string) => `${sub}/${name}` };
@@ -65,8 +65,8 @@ describe('Unused uploads', async () => {
   });
 
   it('deletes a stored file no row names, and never one a row, a tombstone or an export names', async () => {
-    const { organization, tenantId, user, plan, sub, keyOf } = await seed('unused-uploads');
-    const attachment = { tenantId, bucketName: privateBucketName, createdBy: user.id };
+    const { organization, user, plan, sub, keyOf } = await seed('unused-uploads');
+    const attachment = { bucketName: privateBucketName, createdBy: user.id };
     await insertAttachmentIn(plan, { ...attachment, id: generateId(), keys: { original: keyOf('kept.pdf'), preview: `/${keyOf('slash.webp')}` } });
     await insertAttachmentIn(plan, {
       ...attachment,

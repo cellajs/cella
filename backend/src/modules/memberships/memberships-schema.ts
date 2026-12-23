@@ -19,9 +19,9 @@ import {
   includeQuerySchema,
   listQuerySchema,
   orderByQuerySchema,
+  organizationParamSchema,
   pageQuerySchema,
   refineWithType,
-  tenantOrgParamSchema,
   validEmailSchema,
   validIdSchema,
   validUuidSchema,
@@ -120,10 +120,10 @@ export const membershipInviteResponseSchema = z.object({
 });
 
 /** The path of one membership in its organization. */
-export const membershipParamSchema = tenantOrgParamSchema.extend({ membershipId: validIdSchema });
+export const membershipParamSchema = organizationParamSchema.extend({ membershipId: validIdSchema });
 
 /** The path of one pending invitation in its organization. */
-export const invitationParamSchema = tenantOrgParamSchema.extend({ invitationId: validIdSchema });
+export const invitationParamSchema = organizationParamSchema.extend({ invitationId: validIdSchema });
 
 export const membershipUpdateBodySchema = z
   .object({ role: entityRoleSchema.optional(), ...optionalMemberSettings })

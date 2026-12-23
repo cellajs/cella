@@ -22,12 +22,12 @@ const linkPage = async (ctx: RequestContext, code: string) => {
     const view = mountedVisitorViews.get(shared.entityType);
     const page =
       view &&
-      (await visitorTenantRead(shared.tenantId, async (readCtx) => {
+      (await visitorTenantRead(shared.organizationId, async (readCtx) => {
         const row = await readSharedRow(readCtx, shared.entityType, access);
         if (!row) return undefined;
         const unfurl = view.unfurl(view.schema.parse(await view.view(readCtx, row)));
         const link = productShortLink(code, shared.entityType, typeof row.number === 'number' ? row.number : 0);
-        return sharedRowPage(unfurl, link, sharedRowUrl(shared.tenantId, shared.entityType, code));
+        return sharedRowPage(unfurl, link, sharedRowUrl(shared.entityType, code));
       }));
     if (page) return ctx.html(page, 200);
   }

@@ -39,7 +39,6 @@ export const getChannelRouteParams = (item: EnrichedChannel): Record<string, str
 export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
   findInCache<EnrichedChannel>(entityType, id)?.name;
 
-/** A channel page's location: the organization layout reads the tenant from the organization row. */
 type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 'channelId'>;
 
 /** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */

@@ -5,6 +5,7 @@ import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
 import { memberTotalKey } from '#/modules/entities/counter-keys';
+import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { countedTenantKinds } from '#/modules/tenants/tenant-restrictions';
@@ -16,7 +17,10 @@ import { getEntityTable } from '#/tables';
 /** Counts the channel type's rows in tenants of a counted kind (`appConfig.tenantKinds`). */
 export const countChannelRows = async (ctx: DbContext, { entityType }: { entityType: ChannelEntityType }) => {
   const table = getEntityTable(entityType);
-  const [{ total }] = await ctx.var.db.select({ total: count() }).from(table).where(tenantKindWhere(table.tenantId, countedTenantKinds()));
+  const [{ total }] = await ctx.var.db
+    .select({ total: count() })
+    .from(table)
+    .where(tenantKindWhere(organizationColumnOf(entityType), countedTenantKinds()));
   return total;
 };
 
@@ -27,7 +31,7 @@ export const countPublicUsers = async (ctx: DbContext) => {
     .select({ total: count() })
     .from(usersTable)
     .where(
-      sql`${hasProvenEmail(usersTable.id)} AND (NOT EXISTS (${memberOf}) OR EXISTS (${memberOf} AND ${tenantKindWhere(membershipsTable.tenantId, countedTenantKinds())}))`,
+      sql`${hasProvenEmail(usersTable.id)} AND (NOT EXISTS (${memberOf}) OR EXISTS (${memberOf} AND ${tenantKindWhere(membershipsTable.organizationId, countedTenantKinds())}))`,
     );
   return total;
 };
@@ -48,7 +52,7 @@ export const listCountedOrganizations = async (
     })
     .from(organizationsTable)
     .leftJoin(channelCountersTable, sql`${channelCountersTable.channelKey} = ${organizationsTable.id}::text`)
-    .where(tenantKindWhere(organizationsTable.tenantId, countedTenantKinds()))
+    .where(tenantKindWhere(organizationsTable.id, countedTenantKinds()))
     .orderBy(sql`COALESCE((${channelCountersTable.counts} ->> ${memberTotalKey})::bigint, 0) DESC`, organizationsTable.id)
     .limit(limit);
 
@@ -62,7 +66,7 @@ export const sumCountedOrganizationCounters = async (ctx: DbContext, keys: strin
     FROM ${organizationsTable}
     JOIN ${channelCountersTable} ON ${channelCountersTable.channelKey} = ${organizationsTable.id}::text
     CROSS JOIN LATERAL jsonb_each_text(${channelCountersTable.counts}) AS entry(key, value)
-    WHERE ${tenantKindWhere(organizationsTable.tenantId, countedTenantKinds())} AND entry.key IN ${keys}
+    WHERE ${tenantKindWhere(organizationsTable.id, countedTenantKinds())} AND entry.key IN ${keys}
     GROUP BY entry.key`);
   return new Map(rows.map(({ key, total }) => [key, Number(total)]));
 };

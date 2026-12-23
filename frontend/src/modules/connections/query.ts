@@ -21,9 +21,8 @@ import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 
 const ltiConnectionKeys = {
-  list: (path: QueryOrgContext) => ['connections', 'lti', path.tenantId, path.organizationId] as const,
-  contexts: (path: QueryOrgContext, connectionId: string) =>
-    ['connections', 'lti-contexts', path.tenantId, path.organizationId, connectionId] as const,
+  list: (path: QueryOrgContext) => ['connections', 'lti', path.organizationId] as const,
+  contexts: (path: QueryOrgContext, connectionId: string) => ['connections', 'lti-contexts', path.organizationId, connectionId] as const,
   createLink: ['connections', 'create-lti-registration-link'] as const,
   delete: ['connections', 'delete-lti'] as const,
 };

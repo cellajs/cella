@@ -73,7 +73,7 @@ const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods:
   const [connection] = await db
     .insert(connectionsTable)
     .values({
-      tenantId: organization.tenantId,
+      organizationId: organization.id,
       kind: 'sso',
       federation: 'surfconext',
       name: 'Hogeschool Utrecht',
@@ -83,16 +83,16 @@ const seed = async (overrides: Partial<InsertConnectionModel> = {}, authMethods:
       ...overrides,
     })
     .returning();
-  await setPolicy(organization.tenantId, authMethods);
+  await setPolicy(organization.id, authMethods);
   return { organization, connection };
 };
 
-const setPolicy = async (tenantId: string, authMethods: string[]) => {
+const setPolicy = async (organizationId: string, authMethods: string[]) => {
   await db
     .update(tenantsTable)
     .set({ authMethods: authMethods as never })
-    .where(eq(tenantsTable.id, tenantId));
-  invalidateCache.tenant(tenantId);
+    .where(eq(tenantsTable.id, organizationId));
+  invalidateCache.tenant(organizationId);
 };
 
 describe("the tenant's sign-in methods", async () => {
@@ -100,9 +100,9 @@ describe("the tenant's sign-in methods", async () => {
 
   it('binds a member who holds an identity through the connection, in whatever way they signed in; leaves externals alone', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
 
-    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
 
     const viaMagic = await call(getOrganization, {
@@ -118,14 +118,14 @@ describe("the tenant's sign-in methods", async () => {
     });
     expect(viaSso.response.status).toBe(200);
 
-    const coach = await createOrganizationAdminUser(`coach-${suffix()}@company.example`, organization.id, memberRole, organization.tenantId);
+    const coach = await createOrganizationAdminUser(`coach-${suffix()}@company.example`, organization.id, memberRole);
     const external = await call(getOrganization, {
       path,
       headers: { ...defaultHeaders, Cookie: await createTestSession(coach, { authMethod: 'magic' }) },
     });
     expect(external.response.status).toBe(200);
 
-    await setPolicy(organization.tenantId, []);
+    await setPolicy(organization.id, []);
     const unpoliced = await call(getOrganization, {
       path,
       headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'magic' }) },
@@ -136,10 +136,10 @@ describe("the tenant's sign-in methods", async () => {
   it('must refuse a member of an SSO-only tenant who signs in through another connection', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const other = await seed({ name: 'Universiteit Utrecht', claimValues: ['uu.nl'], config: { idpEntityIds: ['https://idp.uu.nl'] } });
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
 
     // Offboarded at the tenant's institution, the member also holds an account at another connected institution.
-    const member = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const member = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(member, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     await linkIdentity(member, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: other.connection.id });
     const signedIn = async (connectionId?: string) =>
@@ -160,9 +160,9 @@ describe("the tenant's sign-in methods", async () => {
 
   it("shows a session the policy refuses none of the tenant's people on a user-level route", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
-    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
-    const colleague = await createOrganizationAdminUser(`colleague-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const colleague = await createOrganizationAdminUser(`colleague-${suffix()}@hu.nl`, organization.id, memberRole);
 
     const listed = async (session: TestSessionOpts) => {
       const data = dataOf(await call(listUsers, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, session) } }));
@@ -176,7 +176,7 @@ describe("the tenant's sign-in methods", async () => {
 
   it("must not register a session the policy refuses on the tenant's stream topics or catchup", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
-    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
 
     const streamOn = async (opts: TestSessionOpts) => {
@@ -196,7 +196,7 @@ describe("the tenant's sign-in methods", async () => {
 
   it("closes a stream open on the tenant's topics when the tenant comes to require its institution", async () => {
     const { organization, connection } = await seed();
-    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     const admin = await createSystemAdminUser(`admin-${suffix()}@test.com`);
 
@@ -205,7 +205,7 @@ describe("the tenant's sign-in methods", async () => {
     expect(streamSubscriberManager.getByTopic(organizationTopic(organization.id)).some((s) => s.sessionId === id)).toBe(true);
 
     const updated = await call(updateTenant, {
-      path: { tenantId: organization.tenantId },
+      path: { tenantId: organization.id },
       // A new app's SDK names no federation: the test setup adds `surfconext` at run time.
       body: { authMethods: ['surfconext'] as never },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
@@ -216,7 +216,7 @@ describe("the tenant's sign-in methods", async () => {
 
   it("must not list the tenant's memberships to a session the policy refuses, which still reads its institution on the account page", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
-    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
 
     const listed = async (session: TestSessionOpts) =>
@@ -282,7 +282,7 @@ describe("the tenant's sign-in methods", async () => {
     await expectRefusal(refused, 403, 'sso_required');
     expect(refused.error).toMatchObject({ connectionId: connection.id });
 
-    await setPolicy(organization.tenantId, []);
+    await setPolicy(organization.id, []);
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
   });
 
@@ -291,13 +291,13 @@ describe("the tenant's sign-in methods", async () => {
     const { organization: governing, connection } = await seed({}, ['surfconext']);
     const other = await createTestOrganization();
     const email = `l.jansen-${suffix()}@hu.nl`;
-    const user = await createOrganizationAdminUser(email, governing.id, memberRole, governing.tenantId);
+    const user = await createOrganizationAdminUser(email, governing.id, memberRole);
     await insertOrgMembership(user.id, other, { role: memberRole, displayOrder: 2 });
     await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, email));
     const setStatus = async (status: 'active' | 'suspended') => {
-      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, governing.tenantId));
-      invalidateCache.tenant(governing.tenantId);
+      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, governing.id));
+      invalidateCache.tenant(governing.id);
     };
 
     await setStatus('suspended');
@@ -354,7 +354,7 @@ describe('what the sign-in surfaces read', async () => {
 
   it("lists the institutions of the user's organizations on the account page, with every identity the account holds there", async () => {
     const { organization, connection } = await seed();
-    const user = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole, organization.tenantId);
+    const user = await createOrganizationAdminUser(`member-${suffix()}@hu.nl`, organization.id, memberRole);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     const before = await call(getMyAuth, { headers });

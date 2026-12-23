@@ -29,11 +29,11 @@ const nameMaxLength = 255;
  */
 export const readLinkAttachment = async (
   url: string,
-  { tenantId, organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
+  { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
 ): Promise<LinkAttachment | null> => {
   if (!onlineManager.isOnline() || !isLinkCardUrl(url) || new URL(url).protocol !== 'https:') return null;
   const resolve = queryClient.getMutationCache().build(queryClient, resolveLinkCardOptions);
-  const card = await resolve.execute({ path: { tenantId, organizationId }, body: { url } }).catch(() => null);
+  const card = await resolve.execute({ path: { organizationId }, body: { url } }).catch(() => null);
   if (!card) return null;
 
   const hostname = linkHostname(url);

@@ -9,10 +9,10 @@ const { rowIdsOf, registerVariablesVersion, upgradePersistedMutation, withVariab
 
 describe('reading queued variables', () => {
   it('reads the ids a create, an update and a delete touch', () => {
-    expect(rowIdsOf({ tenantId: 't', data: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
-    expect(rowIdsOf({ tenantId: 't', id: 'a', ops: {} })).toEqual(['a']);
-    expect(rowIdsOf({ tenantId: 't', rows: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
-    expect(rowIdsOf({ tenantId: 't', attachments: [{ id: 'a' }] })).toEqual([]);
+    expect(rowIdsOf({ organizationId: 'o', data: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
+    expect(rowIdsOf({ organizationId: 'o', id: 'a', ops: {} })).toEqual(['a']);
+    expect(rowIdsOf({ organizationId: 'o', rows: [{ id: 'a' }, { id: 'b' }] })).toEqual(['a', 'b']);
+    expect(rowIdsOf({ organizationId: 'o', attachments: [{ id: 'a' }] })).toEqual([]);
     expect(rowIdsOf(undefined)).toEqual([]);
   });
 });
@@ -67,10 +67,10 @@ describe('a queue restored by a newer release', () => {
 
   it('rewrites a delete an older bundle queued into the shape this one reads, and replays it', async () => {
     // The older bundle knew no versions: its entry carries no stamp.
-    const stored = await storedMutationOf(deleteKey, { tenantId: 't', things: [{ id: 'a' }, { id: 'b' }] });
+    const stored = await storedMutationOf(deleteKey, { organizationId: 'o', things: [{ id: 'a' }, { id: 'b' }] });
 
     const upgraded = upgradePersistedMutation(stored);
-    expect(upgraded?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }, { id: 'b' }] });
+    expect(upgraded?.state.variables).toEqual({ organizationId: 'o', rows: [{ id: 'a' }, { id: 'b' }] });
     expect(upgraded?.meta).toEqual({ variablesVersion: 2 });
 
     const client = currentClient();
@@ -82,23 +82,23 @@ describe('a queue restored by a newer release', () => {
   });
 
   it('leaves a mutation stored at the current version as it is, also through a second reload', async () => {
-    const [stored] = [withVariablesVersion(await storedMutationOf(deleteKey, { tenantId: 't', rows: [{ id: 'a' }] }))];
+    const [stored] = [withVariablesVersion(await storedMutationOf(deleteKey, { organizationId: 'o', rows: [{ id: 'a' }] }))];
     expect(stored.meta).toEqual({ variablesVersion: 2 });
 
     const first = upgradePersistedMutation(stored);
-    expect(first?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }] });
+    expect(first?.state.variables).toEqual({ organizationId: 'o', rows: [{ id: 'a' }] });
 
     const client = currentClient();
     hydrate(client, { queries: [], mutations: first ? [first] : [] });
     const [again] = persistedBy(client);
     expect(again.meta).toEqual({ variablesVersion: 2 });
-    expect(upgradePersistedMutation(again)?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }] });
+    expect(upgradePersistedMutation(again)?.state.variables).toEqual({ organizationId: 'o', rows: [{ id: 'a' }] });
   });
 
   it('hands back nothing to replay for a mutation this release cannot read', async () => {
-    const unknownShape = await storedMutationOf(deleteKey, { tenantId: 't', unknownShape: true });
+    const unknownShape = await storedMutationOf(deleteKey, { organizationId: 'o', unknownShape: true });
     // A newer release stored this one: after a rollback nothing here reads its shape.
-    const ahead = await storedMutationOf(deleteKey, { tenantId: 't', newerShape: [{ id: 'a' }] }, 3);
+    const ahead = await storedMutationOf(deleteKey, { organizationId: 'o', newerShape: [{ id: 'a' }] }, 3);
 
     expect([unknownShape, ahead].map((mutation) => upgradePersistedMutation(mutation))).toEqual([null, null]);
   });
@@ -106,12 +106,12 @@ describe('a queue restored by a newer release', () => {
   it('drops the one mutation whose upgrade throws, and goes on with the rest of the queue', async () => {
     const brokenKey = ['broken', 'delete'] as const;
     registerVariablesVersion(brokenKey, 2, (variables) => ({ rows: (variables as { things: unknown[] }).things.slice() }));
-    const broken = await storedMutationOf(brokenKey, { tenantId: 't' });
-    const healthy = await storedMutationOf(deleteKey, { tenantId: 't', things: [{ id: 'a' }] });
+    const broken = await storedMutationOf(brokenKey, { organizationId: 'o' });
+    const healthy = await storedMutationOf(deleteKey, { organizationId: 'o', things: [{ id: 'a' }] });
 
     const restored = [broken, healthy].flatMap((mutation) => upgradePersistedMutation(mutation) ?? []);
 
-    expect(restored.map(({ state }) => state.variables)).toEqual([{ tenantId: 't', rows: [{ id: 'a' }] }]);
+    expect(restored.map(({ state }) => state.variables)).toEqual([{ organizationId: 'o', rows: [{ id: 'a' }] }]);
   });
 
   it('leaves a mutation whose key declares no version as it is, with the stamp it had', async () => {
@@ -128,9 +128,9 @@ describe('a queue restored by a newer release', () => {
   it('upgrades at the next restore a mutation whose version was registered after this one', async () => {
     // The module that owns this key loads after the queue is restored: no version is known yet.
     const lateKey = ['late', 'delete'] as const;
-    const stored = await storedMutationOf(lateKey, { tenantId: 't', things: [{ id: 'a' }] });
+    const stored = await storedMutationOf(lateKey, { organizationId: 'o', things: [{ id: 'a' }] });
     const first = upgradePersistedMutation(stored);
-    expect(first?.state.variables).toEqual({ tenantId: 't', things: [{ id: 'a' }] });
+    expect(first?.state.variables).toEqual({ organizationId: 'o', things: [{ id: 'a' }] });
 
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false, networkMode: 'offlineFirst' } } });
     hydrate(client, { queries: [], mutations: first ? [first] : [] });
@@ -142,6 +142,6 @@ describe('a queue restored by a newer release', () => {
     // The next write must not call the old shape current.
     const [written] = persistedBy(client);
     expect(written.meta).toEqual({ variablesVersion: 1 });
-    expect(upgradePersistedMutation(written)?.state.variables).toEqual({ tenantId: 't', rows: [{ id: 'a' }] });
+    expect(upgradePersistedMutation(written)?.state.variables).toEqual({ organizationId: 'o', rows: [{ id: 'a' }] });
   });
 });

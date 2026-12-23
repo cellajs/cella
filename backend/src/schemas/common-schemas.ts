@@ -6,9 +6,8 @@ import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
 import { isUuid } from 'shared/utils/entity-id';
-import { tenantIdPattern } from 'shared/utils/nanoid';
 import type { TemplateErrorKey } from '#/core/error';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import countries from '#json/countries.json';
 
 export { maxLength };
@@ -73,13 +72,11 @@ export const timeZoneSchema = z
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
   .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
 
-/** Lowercased before the pattern: a URL may spell the id in capitals, as the guards read it. */
-const tenantIdSchema = z.string().max(tenantIdLength).toLowerCase().regex(tenantIdPattern);
+/** The organization param of every route inside an organization; the guards read it lowercased. */
+export const organizationParamSchema = z.object({ organizationId: validIdSchema });
 
-export const tenantOnlyParamSchema = z.object({ tenantId: tenantIdSchema });
-
-/** Tenant and organization params, for RLS-enabled routes. */
-export const tenantOrgParamSchema = z.object({ tenantId: tenantIdSchema, organizationId: validIdSchema });
+/** The tenant param of the system admin routes `/tenants/{tenantId}`: the id of the tenant's organization. */
+export const tenantParamSchema = z.object({ tenantId: validIdSchema });
 
 /** Cross-tenant user path param; visibility is enforced by caller access or system admin role. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });

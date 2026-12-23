@@ -11,12 +11,11 @@ const { resolveChannelBySlug } = await import('~/query/lists/resolve-channel-by-
 interface Channel {
   id: string;
   slug: string;
-  tenantId: string;
   included?: { counts?: { membership: { pending: number } } };
 }
 
 const detailKey = (id: string) => ['organization', 'detail', id] as const;
-const listRow: Channel = { id: 'org-1', slug: 'acme', tenantId: 'ten-1' };
+const listRow: Channel = { id: 'org-1', slug: 'acme' };
 const stored: Channel = { ...listRow, included: { counts: { membership: { pending: 3 } } } };
 
 /** Resolves `acme` as a route does on entry; cause `stay` acts as a param change within the route. */
@@ -30,7 +29,6 @@ const resolveOnEnter = (
     slugParam: 'organizationSlug',
     findInCache,
     detailQueryOptions: (id) => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
-    tenantIdOf: () => 'ten-1',
     fetchBySlug: fetchDetail,
     cause,
   });
@@ -69,7 +67,7 @@ describe('resolveChannelBySlug', () => {
 
   it('reads the detail by id when the param is an entity id no list holds, as a notification link or an accepted invitation travels', async () => {
     const id = '019a1cb2-b564-7e5d-8bda-ee011fde4f51';
-    const joined: Channel = { id, slug: 'joined', tenantId: 'ten-1' };
+    const joined: Channel = { id, slug: 'joined' };
     const fetchDetail = vi.fn(async () => joined);
     const fetchBySlug = vi.fn(async () => joined);
 
@@ -78,7 +76,6 @@ describe('resolveChannelBySlug', () => {
       slugParam: 'organizationSlug',
       findInCache: () => undefined,
       detailQueryOptions: () => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
-      tenantIdOf: () => 'ten-1',
       fetchBySlug,
       cause: 'enter',
     });

@@ -18,7 +18,6 @@ export const tombstoneShape = { deletedBy: nullableActorRefSchema };
 export const channelBaseSchema = z
   .object({
     ...entityCoreShape,
-    tenantId: z.string(),
     entityType: channelEntityTypeSchema,
     slug: z.string(),
     thumbnailUrl: z.string().nullable(),

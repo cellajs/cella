@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockCdcActivity, mockProductRow } from './factories';
 
 vi.mock('../network/websocket-client', () => ({ wsClient: { send: vi.fn() } }));
-vi.mock('shared/utils/nanoid', () => ({ nanoid: () => 'mock-token', nanoidTenant: () => 'mock-t' }));
+vi.mock('shared/utils/nanoid', () => ({ nanoid: () => 'mock-token' }));
 
 import { generateActivityId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
 import { wsClient } from '../network/websocket-client';

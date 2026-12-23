@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey, type YjsDocRef } from 'shared';
+import { appConfig, type ChannelEntityType, hierarchy, toColumnName, toTableName, type YjsDocKey } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { memberRoleIn } from 'shared/testing/member-policy';
 import { testRuntimeDatabaseUrl } from 'shared/testing/test-db';
@@ -23,21 +23,20 @@ import { findDocument } from '../../data/storage';
 const backendDb = createPgConnection(testRuntimeDatabaseUrl, { name: 'yjs-test-backend', max: 2 });
 
 /** Runs `fn` in a tenant transaction as the API opens one, on `runtime_role`. */
-export function asBackend<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return transactionOpenedWith(backendDb, tenantTransactionOpening(tenantId, false), fn);
+export function asBackend<T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return transactionOpenedWith(backendDb, tenantTransactionOpening(organizationId, false), fn);
 }
 
 function quoteIdent(identifier: string) {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
 
-export async function seedEntityHierarchy(client: pg.Client, plan: TestEntityHierarchyPlan, tenantId: string, createdBy: string, slugPrefix: string) {
+export async function seedEntityHierarchy(client: pg.Client, plan: TestEntityHierarchyPlan, createdBy: string, slugPrefix: string) {
   for (const row of plan.seedChannelRows) {
     // Every ancestor id column is NOT NULL on nested channel tables, so seed all of them, not only the parent.
-    const columns = ['id', 'tenant_id', 'entity_type', 'name', 'slug', 'created_by', ...row.ancestorColumns.map((column) => column.columnName)];
+    const columns = ['id', 'entity_type', 'name', 'slug', 'created_by', ...row.ancestorColumns.map((column) => column.columnName)];
     const values = [
       row.id,
-      tenantId,
       row.channelType,
       `Authz ${row.channelType}`,
       `${slugPrefix}-${row.channelType}-${row.id.slice(0, 8)}`,
@@ -70,12 +69,11 @@ export async function seedUser(client: pg.Client, id: string, suffix: string) {
   ]);
 }
 
-/** A tenant and its organization (one per tenant). */
-export async function seedOrg(client: pg.Client, tenantId: string, orgId: string, slug: string) {
-  await client.query('INSERT INTO tenants (id) VALUES ($1) ON CONFLICT (id) DO NOTHING', [tenantId]);
-  await client.query('INSERT INTO organizations (id, tenant_id, slug, name, short_name) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING', [
+/** A tenant and its organization, which share one id. */
+export async function seedOrg(client: pg.Client, orgId: string, slug: string) {
+  await client.query('INSERT INTO tenants (id) VALUES ($1) ON CONFLICT (id) DO NOTHING', [orgId]);
+  await client.query('INSERT INTO organizations (id, slug, name, short_name) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING', [
     orgId,
-    tenantId,
     slug,
     `Authz ${slug}`,
     slug.slice(0, 4),
@@ -84,16 +82,15 @@ export async function seedOrg(client: pg.Client, tenantId: string, orgId: string
 
 export async function seedMembership(
   client: pg.Client,
-  tenantId: string,
   orgId: string,
   userId: string,
   role: string = hierarchy.getMostPrivilegedRole('organization'),
 ) {
   await client.query(
-    `INSERT INTO memberships (id, tenant_id, channel_type, channel_id, organization_id, user_id, role, created_by, display_order)
-     VALUES ($1, $2, 'organization', $3, $3, $4, $5, $4, 1)
-     ON CONFLICT (tenant_id, user_id, channel_id) DO NOTHING`,
-    [randomUUID(), tenantId, orgId, userId, role],
+    `INSERT INTO memberships (id, channel_type, channel_id, organization_id, user_id, role, created_by, display_order)
+     VALUES ($1, 'organization', $2, $2, $3, $4, $3, 1)
+     ON CONFLICT (organization_id, user_id, channel_id) DO NOTHING`,
+    [randomUUID(), orgId, userId, role],
   );
 }
 
@@ -105,11 +102,10 @@ const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType)
 };
 
 /** Makes `userId` a member of each seeded channel, a plain member's only path to rows below the organization. */
-export async function joinAttachmentHome(client: pg.Client, tenantId: string, orgId: string, plan: TestEntityHierarchyPlan, userId: string) {
+export async function joinAttachmentHome(client: pg.Client, orgId: string, plan: TestEntityHierarchyPlan, userId: string) {
   for (const row of plan.seedChannelRows) {
     const fields = new Map<string, unknown>([
       ['id', randomUUID()],
-      ['tenant_id', tenantId],
       ['channel_type', row.channelType],
       ['channel_id', row.id],
       ['organization_id', orgId],
@@ -122,16 +118,15 @@ export async function joinAttachmentHome(client: pg.Client, tenantId: string, or
     fields.set(toColumnName(appConfig.entityIdColumnKeys[row.channelType]), row.id);
     const placeholders = [...fields.keys()].map((_, i) => `$${i + 1}`).join(', ');
     await client.query(
-      `INSERT INTO memberships (${[...fields.keys()].map(quoteIdent).join(', ')}) VALUES (${placeholders}) ON CONFLICT (tenant_id, user_id, channel_id) DO NOTHING`,
+      `INSERT INTO memberships (${[...fields.keys()].map(quoteIdent).join(', ')}) VALUES (${placeholders}) ON CONFLICT (organization_id, user_id, channel_id) DO NOTHING`,
       [...fields.values()],
     );
   }
 }
 
-export async function seedAttachment(client: pg.Client, id: string, tenantId: string, plan: TestEntityHierarchyPlan, createdBy: string) {
+export async function seedAttachment(client: pg.Client, id: string, plan: TestEntityHierarchyPlan, createdBy: string) {
   const columns = [
     'id',
-    'tenant_id',
     'created_by',
     ...plan.sqlChannelColumns.map(({ columnName }) => columnName),
     'bucket_name',
@@ -144,7 +139,6 @@ export async function seedAttachment(client: pg.Client, id: string, tenantId: st
   ];
   const values = [
     id,
-    tenantId,
     createdBy,
     ...plan.sqlChannelColumns.map(({ id: channelId }) => channelId),
     'authz-bucket',
@@ -161,21 +155,21 @@ export async function seedAttachment(client: pg.Client, id: string, tenantId: st
 }
 
 /**
- * Deletes what the seed helpers and the relay wrote in `tenantIds`, and the seeded users.
+ * Deletes what the seed helpers and the relay wrote in `organizationIds`, with their tenants, and the seeded users.
  * One transaction: the deferred organization-keeps-an-admin check runs at commit, once the organizations are gone.
  */
 export async function cleanupSeed(
   client: pg.Client,
-  { tenantIds, userIds = [], plans = [] }: { tenantIds: string[]; userIds?: string[]; plans?: TestEntityHierarchyPlan[] },
+  { organizationIds, userIds = [], plans = [] }: { organizationIds: string[]; userIds?: string[]; plans?: TestEntityHierarchyPlan[] },
 ) {
   await client.query('BEGIN');
   for (const table of ['yjs_updates', 'yjs_documents', 'attachments', 'memberships']) {
-    await client.query(`DELETE FROM ${table} WHERE tenant_id = ANY($1::text[])`, [tenantIds]);
+    await client.query(`DELETE FROM ${table} WHERE organization_id = ANY($1::uuid[])`, [organizationIds]);
   }
   await cleanupEntityHierarchy(client, plans);
-  await client.query('DELETE FROM organizations WHERE tenant_id = ANY($1::text[])', [tenantIds]);
+  await client.query('DELETE FROM organizations WHERE id = ANY($1::uuid[])', [organizationIds]);
   await client.query('COMMIT');
-  await client.query('DELETE FROM tenants WHERE id = ANY($1::text[])', [tenantIds]);
+  await client.query('DELETE FROM tenants WHERE id = ANY($1::uuid[])', [organizationIds]);
   await client.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
   await client.query('DELETE FROM actors WHERE id = ANY($1::uuid[])', [userIds]);
 }
@@ -190,11 +184,11 @@ export async function storedState(doc: YjsDocKey): Promise<Uint8Array | null> {
 }
 
 /** Inserts a document row holding `state`, as a document seed would, and returns its seed id. */
-export async function insertDocument(client: pg.Client, doc: YjsDocRef, state: Uint8Array): Promise<string> {
+export async function insertDocument(client: pg.Client, doc: YjsDocKey, state: Uint8Array): Promise<string> {
   const { rows } = await client.query<{ seed_id: string }>(
-    `INSERT INTO yjs_documents (entity_type, entity_id, tenant_id, organization_id, state)
-     VALUES ($1, $2, $3, $4, $5) RETURNING seed_id`,
-    [doc.entityType, doc.entityId, doc.tenantId, doc.organizationId, Buffer.from(state)],
+    `INSERT INTO yjs_documents (entity_type, entity_id, organization_id, state)
+     VALUES ($1, $2, $3, $4) RETURNING seed_id`,
+    [doc.entityType, doc.entityId, doc.organizationId, Buffer.from(state)],
   );
   return rows[0].seed_id;
 }
@@ -211,29 +205,27 @@ async function appendInTransaction(tx: Tx, { doc, update, seedId }: Omit<AppendY
   const ctx = { var: { db: tx } };
   const result = await appendYjsUpdate(ctx, { doc, update, userId: null, seedId });
   if (notify && result.status === 'appended') {
-    const { tenantId, entityType, entityId } = doc;
-    await notifyYjsLog(ctx, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
+    await notifyYjsLog(ctx, { notices: [{ ...doc, logIds: [result.id] }] });
   }
   return result;
 }
 
 /** Appends an outside write's update as the backend does: a row with no sender, notified unless `notify` is false. */
-export function appendOutsideWrite(doc: YjsDocRef, update: Uint8Array, seedId: string, notify = true): Promise<AppendResult> {
-  return asBackend(doc.tenantId, (tx) => appendInTransaction(tx, { doc, update, seedId }, notify));
+export function appendOutsideWrite(doc: YjsDocKey, update: Uint8Array, seedId: string, notify = true): Promise<AppendResult> {
+  return asBackend(doc.organizationId, (tx) => appendInTransaction(tx, { doc, update, seedId }, notify));
 }
 
 /** A push over HTTP like the API's: appended under its sender, announced after the commit unless `notice` is false. */
 export async function pushOverHttp(
-  doc: YjsDocRef,
+  doc: YjsDocKey,
   update: Uint8Array,
   seedId: string,
   userId: string,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<AppendResult> {
-  const result = await asBackend(doc.tenantId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId, seedId }));
+  const result = await asBackend(doc.organizationId, (tx) => appendYjsUpdate({ var: { db: tx } }, { doc, update, userId, seedId }));
   if (notice && result.status === 'appended') {
-    const { tenantId, entityType, entityId } = doc;
-    await notifyYjsLog({ var: { db: backendDb } }, { notices: [{ tenantId, entityType, entityId, logIds: [result.id] }] });
+    await notifyYjsLog({ var: { db: backendDb } }, { notices: [{ ...doc, logIds: [result.id] }] });
   }
   return result;
 }
@@ -243,11 +235,11 @@ export async function pushOverHttp(
  * @returns null when no document row exists.
  */
 export function recordOutsideWrite(
-  doc: YjsDocRef,
+  doc: YjsDocKey,
   description: string,
   { notify = true, updateEntity = false }: { notify?: boolean; updateEntity?: boolean } = {},
 ): Promise<AppendResult | null> {
-  return asBackend(doc.tenantId, async (tx) => {
+  return asBackend(doc.organizationId, async (tx) => {
     if (updateEntity) {
       await tx.execute(sql`UPDATE ${sql.raw(`"${toTableName(doc.entityType)}"`)} SET "description" = ${description} WHERE "id" = ${doc.entityId}`);
     }

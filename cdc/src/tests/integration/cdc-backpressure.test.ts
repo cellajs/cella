@@ -2,7 +2,6 @@
 
 import { eq, gt, inArray, sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
-import { nanoidTenant } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
@@ -66,9 +65,9 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
   let received: ReceivedMessage[] = [];
   let harness: CdcPipelineHarness | null = null;
   const startedAt = new Date().toISOString();
-  const organizationTenantId = nanoidTenant();
   const organizationId = generateId();
-  const tenantIds: string[] = [organizationTenantId];
+  /** The organization's tenant has the organization's id. */
+  const tenantRowIds: string[] = [organizationId];
   const attachmentIds: string[] = [];
   let home: AttachmentHome;
   /** Tenants written while the stub was down. */
@@ -109,9 +108,8 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
   /** Inserts a captured `tenant` row, which gives one activity and one message. */
   async function insertTenant(): Promise<string> {
-    // The `id` default is in the Drizzle schema, not in the database.
-    const id = nanoidTenant();
-    tenantIds.push(id);
+    const id = generateId();
+    tenantRowIds.push(id);
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${id})`);
     return id;
   }
@@ -123,7 +121,6 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     return {
       ...mockAttachment(`backpressure:${id}`),
       id,
-      tenantId: organizationTenantId,
       organizationId,
       ...home.columns,
       createdBy: null,
@@ -143,11 +140,9 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await startStubWs();
 
     // The loop rebuilds empty counters on a database with a history: the books start from what the tables hold.
-    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationTenantId})`);
-    await cdcDb
-      .insert(organizationsTable)
-      .values({ ...mockOrganization({ id: organizationId }), tenantId: organizationTenantId, slug: `bp-${organizationTenantId}` });
-    home = await seedAttachmentHome({ id: organizationId, tenantId: organizationTenantId });
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId})`);
+    await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), slug: `bp-${organizationId}` });
+    home = await seedAttachmentHome(organizationId);
     await recountChannelCounters({ var: { db: cdcDb } });
 
     harness = await startCdcPipeline();
@@ -157,7 +152,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     vi.restoreAllMocks();
     await harness?.stop();
     await stopStubWs();
-    const subjects = [...tenantIds, ...attachmentIds, organizationId];
+    const subjects = [...tenantRowIds, ...attachmentIds];
     await cdcDb.delete(activitiesTable).where(inArray(activitiesTable.subjectId, subjects));
     if (attachmentIds.length) await cdcDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, attachmentIds));
     await home.remove();
@@ -165,7 +160,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     await cdcDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
     await cdcDb.execute(
       sql`DELETE FROM tenants WHERE id IN (${sql.join(
-        tenantIds.map((id) => sql`${id}`),
+        tenantRowIds.map((id) => sql`${id}`),
         sql`, `,
       )})`,
     );
@@ -268,8 +263,8 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
     received = [];
     const before = await counts();
     const subscription = replicationState.client;
-    const tenant = { id: nanoidTenant() };
-    tenantIds.push(tenant.id);
+    const tenant = { id: generateId() };
+    tenantRowIds.push(tenant.id);
     const attachments = [attachmentRow(), attachmentRow(), attachmentRow()];
 
     // The second send of the next flush throws, like a socket cut between the two messages.

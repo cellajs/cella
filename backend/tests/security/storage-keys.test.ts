@@ -37,14 +37,14 @@ describe('Attachment storage keys', async () => {
 
   const create = (body: Record<string, unknown>, headers: Record<string, string> = { ...defaultHeaders, Cookie: attacker.sessionCookie }) =>
     call(batchCreateAttachments, {
-      path: { tenantId: attacker.tenantId, organizationId: attacker.organization.id },
+      path: { organizationId: attacker.organization.id },
       body: [body] as never,
       headers,
     });
 
   const presign = (attachmentId: string) =>
     call(presignAttachmentUrls, {
-      path: { tenantId: attacker.tenantId, organizationId: attacker.organization.id },
+      path: { organizationId: attacker.organization.id },
       body: { items: [{ attachmentId, variant: 'original' }] },
       headers: { ...defaultHeaders, Cookie: attacker.sessionCookie },
     });
@@ -65,7 +65,7 @@ describe('Attachment storage keys', async () => {
   beforeAll(async () => {
     victim = await createTestTenant(call, 'storage-victim');
     attacker = await createTestTenant(call, 'storage-attacker');
-    attackerPlan = await seedAttachmentHome({ id: attacker.organization.id, tenantId: attacker.tenantId }, attacker.user.id);
+    attackerPlan = await seedAttachmentHome({ id: attacker.organization.id }, attacker.user.id);
   });
 
   afterAll(async () => await clearSecurityTestData());
@@ -78,7 +78,7 @@ describe('Attachment storage keys', async () => {
   });
 
   it("must not register another member's upload via batchCreateAttachments", async () => {
-    const coMember = await createOrgUser(call, attacker.tenantId, attacker.organization.id, 'storage-key-owner');
+    const coMember = await createOrgUser(call, attacker.organization.id, 'storage-key-owner');
     const id = generateId();
     const { error, response } = await create(bodyFor(id, { original: `${attacker.organization.id}/${coMember.id}/payroll.pdf` }));
     await expectRefusal({ response, error }, 400, 'invalid_request');
@@ -235,8 +235,8 @@ describe('Attachment storage keys', async () => {
   });
 
   it("must not register a member's upload via an API key", async () => {
-    const admin = await createFactorOrgUser(call, attacker.tenantId, attacker.organization.id, 'storage-key-admin', adminRole);
-    const { clientSecret } = await serviceAccountWithKey({ id: attacker.organization.id, tenantId: attacker.tenantId }, admin.sessionCookie);
+    const admin = await createFactorOrgUser(call, attacker.organization.id, 'storage-key-admin', adminRole);
+    const { clientSecret } = await serviceAccountWithKey({ id: attacker.organization.id }, admin.sessionCookie);
 
     // The token needs a session, so nothing is ever stored under the service account's own prefix.
     const token = await call(getUploadToken, {
@@ -255,7 +255,7 @@ describe('Attachment storage keys', async () => {
 
     const link = (id: string, keys: { original: string; preview?: string }, cookie = attacker.sessionCookie) =>
       call(linkAttachmentKeys, {
-        path: { tenantId: attacker.tenantId, organizationId: attacker.organization.id, attachmentId: id },
+        path: { organizationId: attacker.organization.id, attachmentId: id },
         body: { keys },
         headers: { ...defaultHeaders, Cookie: cookie },
       });
@@ -284,7 +284,7 @@ describe('Attachment storage keys', async () => {
 
     it('must not let anyone but the uploader link keys, an organization admin included', async () => {
       const id = await createLocal();
-      const coAdmin = await createOrgUser(call, attacker.tenantId, attacker.organization.id, 'storage-co-admin', adminRole);
+      const coAdmin = await createOrgUser(call, attacker.organization.id, 'storage-co-admin', adminRole);
       const keys = { original: `${attacker.organization.id}/${coAdmin.id}/theirs.png` };
 
       const { response, error } = await link(id, keys, coAdmin.sessionCookie);
@@ -294,7 +294,7 @@ describe('Attachment storage keys', async () => {
 
     it("must not link a key outside the uploader's own prefix, or a local key", async () => {
       const id = await createLocal();
-      const coMember = await createOrgUser(call, attacker.tenantId, attacker.organization.id, 'storage-co-member');
+      const coMember = await createOrgUser(call, attacker.organization.id, 'storage-co-member');
       const refused = [
         keyOf(victim, 'contract.pdf'),
         `${attacker.organization.id}/${coMember.id}/theirs.png`,
@@ -322,7 +322,7 @@ describe('Attachment storage keys', async () => {
   describe('replacing a stored file', () => {
     const replace = (id: string, original: string, replacesKey: string, tenant = attacker) =>
       call(replaceAttachmentFile, {
-        path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId: id },
+        path: { organizationId: tenant.organization.id, attachmentId: id },
         body: { keys: { original }, replacesKey, filename: 'cropped.png', contentType: 'image/png', size: 2048, convertedContentType: null },
         headers: { ...defaultHeaders, Cookie: attacker.sessionCookie },
       });
@@ -363,7 +363,7 @@ describe('Attachment storage keys', async () => {
 
     it("must not store a key outside the caller's own prefix, or a local key", async () => {
       const { id, original } = await createStored('kept.png');
-      const coMember = await createOrgUser(call, attacker.tenantId, attacker.organization.id, 'replace-co-member');
+      const coMember = await createOrgUser(call, attacker.organization.id, 'replace-co-member');
       const refused = [
         keyOf(victim, 'contract.pdf'),
         `${attacker.organization.id}/${coMember.id}/theirs.png`,
@@ -385,12 +385,11 @@ describe('Attachment storage keys', async () => {
     });
 
     it("must not replace another tenant's file, on either tenant's path", async () => {
-      const victimPlan = await seedAttachmentHome({ id: victim.organization.id, tenantId: victim.tenantId }, victim.user.id);
+      const victimPlan = await seedAttachmentHome({ id: victim.organization.id }, victim.user.id);
       const id = generateId();
       const original = keyOf(victim, 'theirs.png');
       await insertAttachmentIn(victimPlan, {
         id,
-        tenantId: victim.tenantId,
         bucketName: appConfig.s3.privateBucketName,
         keys: { original },
         createdBy: victim.user.id,

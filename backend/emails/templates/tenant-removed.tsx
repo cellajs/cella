@@ -7,7 +7,7 @@ import { i18n, plainText } from '../i18n';
 import { defineEmailTemplate } from '../types';
 
 interface TenantRemovedStatic extends DeliveryNoteStatic {
-  tenantId: string;
+  organizationId: string;
   /** Null for a tenant that held no organization. */
   organizationName: string | null;
   /** ISO moments of the deletion (a demo's expiry) and of the removal. */
@@ -17,15 +17,15 @@ interface TenantRemovedStatic extends DeliveryNoteStatic {
   counts: string[];
 }
 
-const recordLines = (lng: string, { tenantId, deletedAt, removedAt, counts }: TenantRemovedStatic) => [
-  `Tenant: ${tenantId}`,
+const recordLines = (lng: string, { organizationId, deletedAt, removedAt, counts }: TenantRemovedStatic) => [
+  `Tenant: ${organizationId}`,
   `Deleted: ${formatEmailTime(deletedAt, lng)}`,
   `Removed: ${formatEmailTime(removedAt, lng)}, with its organization and the stored files it held. Backups expire on their own schedule.`,
   ...counts,
 ];
 
 /** A tenant is named by its organization; one that held none, by its id. */
-const tenantLabel = ({ tenantId, organizationName }: TenantRemovedStatic) => organizationName ?? tenantId;
+const tenantLabel = ({ organizationId, organizationName }: TenantRemovedStatic) => organizationName ?? organizationId;
 
 /** Tells the operator a tenant was removed after its deleted-tenant period: the written record of a destruction. */
 export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
@@ -57,7 +57,7 @@ export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
   },
   preview: {
     statics: {
-      tenantId: 'abc123',
+      organizationId: '01980f3a-6b2c-7d4e-8f10-2a3b4c5d6e7f',
       organizationName: 'Example School',
       deletedAt: '2026-06-01T10:00:00.000Z',
       removedAt: '2026-09-29T03:00:00.000Z',

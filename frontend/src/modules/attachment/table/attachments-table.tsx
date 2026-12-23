@@ -41,7 +41,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { search, setSearch } = useSearchParams({ schema: attachmentsSearchSchema, defaults: attachmentsSearchDefaults });
 
   const organizationId = channelOrganizationId(channel);
-  const updateAttachment = useAttachmentUpdateMutation(channel.tenantId, organizationId);
+  const updateAttachment = useAttachmentUpdateMutation(organizationId);
 
   const { q, orderBy, kinds, shared } = search;
 
@@ -51,10 +51,10 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   // The unfiltered list uses the canonical query, which the background fill prefetches.
   const unfiltered = !q && kinds.length === 0 && !shared && orderBy === attachmentsSearchDefaults.orderBy;
 
-  const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });
+  const canonicalOptions = attachmentsCanonicalOptions({ organizationId });
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
-  const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy, kinds, shared });
+  const queryOptions = attachmentsListQueryOptions({ organizationId, q, orderBy, kinds, shared });
   // No placeholder: after the unfiltered list it would be an earlier search's answer. The table keeps the rows it showed.
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
 

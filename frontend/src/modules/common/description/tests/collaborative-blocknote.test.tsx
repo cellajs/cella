@@ -72,7 +72,6 @@ async function render(props: Partial<ComponentProps<typeof CollaborativeBlockNot
       <CollaborativeBlockNote
         entityType="attachment"
         entityId="attachment-1"
-        tenantId="tenant-1"
         organizationId="org-1"
         canEdit
         description={null}

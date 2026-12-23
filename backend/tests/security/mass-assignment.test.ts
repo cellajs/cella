@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import { createTestOrganization } from '../helpers';
@@ -31,17 +30,16 @@ interface Row {
 describe('Columns outside the body pick', async () => {
   const call = await createAppClient();
   let admin: { id: string; email: string; sessionCookie: string };
-  let organization: { id: string; tenantId: string; createdBy: string | null };
-  /** A tenant the admin created: an id the foreign key would take. */
-  let otherTenantId: string;
+  let organization: { id: string; createdBy: string | null };
+  /** Another organization, its tenant under the same id: an id the foreign keys would take. */
+  let otherOrganizationId: string;
 
   const headers = () => ({ ...defaultHeaders, Cookie: admin.sessionCookie });
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.tenantId, organization.id, 'mass-assignment-admin', adminRole);
-    const [other] = await db.insert(tenantsTable).values({ createdBy: admin.id }).returning();
-    otherTenantId = other.id;
+    admin = await createOrgUser(call, organization.id, 'mass-assignment-admin', adminRole);
+    otherOrganizationId = (await createTestOrganization()).id;
   });
 
   afterAll(async () => await clearSecurityTestData());
@@ -59,13 +57,20 @@ describe('Columns outside the body pick', async () => {
       route: 'updateOrganization',
       send: () =>
         call(updateOrganization, {
-          path: { tenantId: organization.tenantId, organizationId: organization.id },
-          body: { name: 'Renamed', tenantId: otherTenantId, createdBy: admin.id } as never,
+          path: { organizationId: organization.id },
+          body: {
+            name: 'Renamed',
+            id: otherOrganizationId,
+            organizationId: otherOrganizationId,
+            tenantId: otherOrganizationId,
+            createdBy: admin.id,
+            // The cast sends fields the body's type does not hold.
+          } as never,
           headers: headers(),
         }),
       row: async () => (await db.select().from(organizationsTable).where(eq(organizationsTable.id, organization.id)))[0],
       changed: { name: 'Renamed' },
-      kept: () => ({ tenantId: organization.tenantId, createdBy: organization.createdBy }),
+      kept: () => ({ id: organization.id, createdBy: organization.createdBy }),
     },
   ];
 
@@ -75,10 +80,10 @@ describe('Columns outside the body pick', async () => {
     expect(await row()).toMatchObject({ ...changed, ...kept() });
   });
 
-  it("must not let updateServiceAccount set bindings to another tenant's organization", async () => {
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+  it('must not let updateServiceAccount move to or set bindings in another organization', async () => {
+    const path = { organizationId: organization.id };
     // Creating a service account asks a step-up: the admin needs a passkey.
-    const factorAdmin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'mass-assignment-factor', adminRole);
+    const factorAdmin = await createFactorOrgUser(call, organization.id, 'mass-assignment-factor', adminRole);
     const factorHeaders = { ...defaultHeaders, Cookie: factorAdmin.sessionCookie };
     const created = await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers: factorHeaders });
     expect(created.response.status).toBe(201);
@@ -90,11 +95,12 @@ describe('Columns outside the body pick', async () => {
     const binding = { channelType: 'organization', channelId: foreign.id, organizationId: foreign.id, role: adminRole };
     const { response } = await call(updateServiceAccount, {
       path: { ...path, serviceAccountId: id },
-      body: { name: 'Renamed', bindings: [binding] } as never,
+      // The cast sends a field the body's type does not hold.
+      body: { name: 'Renamed', organizationId: foreign.id, bindings: [binding] } as never,
       headers: factorHeaders,
     });
 
     expect(response.status).toBe(200);
-    expect(await select()).toMatchObject({ name: 'Renamed', bindings: before.bindings });
+    expect(await select()).toMatchObject({ name: 'Renamed', organizationId: organization.id, bindings: before.bindings });
   });
 });

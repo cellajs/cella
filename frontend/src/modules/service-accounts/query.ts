@@ -23,8 +23,8 @@ import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { MutationData, QueryOrgContext } from '~/query/types';
 
 const serviceAccountKeys = {
-  list: (path: QueryOrgContext) => ['service-accounts', 'list', path.tenantId, path.organizationId] as const,
-  apiKeys: (path: QueryOrgContext, accountId: string) => ['service-accounts', 'apiKeys', path.tenantId, path.organizationId, accountId] as const,
+  list: (path: QueryOrgContext) => ['service-accounts', 'list', path.organizationId] as const,
+  apiKeys: (path: QueryOrgContext, accountId: string) => ['service-accounts', 'apiKeys', path.organizationId, accountId] as const,
   create: ['service-accounts', 'create'] as const,
   revoke: ['service-accounts', 'revoke'] as const,
 };

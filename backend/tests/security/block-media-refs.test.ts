@@ -65,7 +65,7 @@ describe('Block media references', async () => {
 
   const putDescription = (description: string) =>
     call(updateAttachment, {
-      path: { tenantId: owner.tenantId, organizationId: owner.organization.id, attachmentId },
+      path: { organizationId: owner.organization.id, attachmentId },
       body: { ops: { description }, stx: mockStxFor('description') },
       headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
     });
@@ -90,7 +90,7 @@ describe('Block media references', async () => {
 
   const putWelcomeText = (welcomeText: string) =>
     call(updateOrganization, {
-      path: { tenantId: owner.tenantId, organizationId: owner.organization.id },
+      path: { organizationId: owner.organization.id },
       body: { welcomeText },
       headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
     });
@@ -98,8 +98,8 @@ describe('Block media references', async () => {
   beforeAll(async () => {
     owner = await createTestTenant(call, 'media-owner');
     victim = await createTestTenant(call, 'media-victim');
-    plan = await seedAttachmentHome({ id: owner.organization.id, tenantId: owner.tenantId }, owner.user.id);
-    await insertAttachmentIn(plan, { id: attachmentId, tenantId: owner.tenantId, description: original, createdBy: owner.user.id });
+    plan = await seedAttachmentHome({ id: owner.organization.id }, owner.user.id);
+    await insertAttachmentIn(plan, { id: attachmentId, description: original, createdBy: owner.user.id });
   });
 
   afterAll(async () => {
@@ -193,7 +193,6 @@ describe('Block media references', async () => {
       const result = await materializeDescriptionOp({
         entityType: 'attachment',
         entityId: attachmentId,
-        tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
         editedAt: new Date().toISOString(),
@@ -211,7 +210,6 @@ describe('Block media references', async () => {
       const result = await materializeDescriptionOp({
         entityType: 'attachment',
         entityId: attachmentId,
-        tenantId: owner.tenantId,
         organizationId: owner.organization.id,
         editors: [owner.user.id],
         editedAt: new Date().toISOString(),

@@ -44,11 +44,7 @@ describe('runtime secret registry', () => {
     const privateKey = runtimeSecrets.find((secret) => secret.envVar === 'YJS_TOKEN_PRIVATE_KEY');
     expect(publicKey?.derivedFrom?.secretId).toBe(privateKey?.id);
     const material = 'key-material-of-at-least-thirty-two-chars';
-    const token = signYjsToken(
-      { userId: 'u', entityType: 'attachment', entityId: 'e', tenantId: 't', organizationId: 'o' },
-      yjsTokenSigningKey(material),
-      60_000,
-    );
+    const token = signYjsToken({ userId: 'u', entityType: 'attachment', entityId: 'e', organizationId: 'o' }, yjsTokenSigningKey(material), 60_000);
     const derived = (await publicKey?.derivedFrom?.derive(material)) ?? '';
     expect(verifyYjsToken(token, yjsTokenVerifyKey(derived)).ok).toBe(true);
   });

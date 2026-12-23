@@ -18,7 +18,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
   const organizationId = channelOrganizationId(channel);
   const homeIds: AttachmentHomeIds | undefined =
     channel.entityType === 'organization' ? undefined : { [appConfig.entityIdColumnKeys[channel.entityType]]: channel.id };
-  const createAttachments = useAttachmentCreateMutation(channel.tenantId, organizationId);
+  const createAttachments = useAttachmentCreateMutation(organizationId);
   const keepId = `attachments-${channel.id}`;
   const keptCount = useKeptFileCount(keepId);
 
@@ -40,7 +40,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
 
     // A web page becomes a link row at once, with no upload; the dialog closes when nothing else waits in its queue.
     const onLink = async (url: string, alone: boolean) => {
-      const attachment = await readLinkAttachment(url, { tenantId: channel.tenantId, organizationId, homeIds });
+      const attachment = await readLinkAttachment(url, { organizationId, homeIds });
       if (!attachment) return false;
       createAttachments.mutate([attachment]);
       if (alone) closeUploader();

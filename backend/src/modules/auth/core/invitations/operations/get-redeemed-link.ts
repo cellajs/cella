@@ -29,11 +29,11 @@ export async function getRedeemedLinkOp(ctx: DbContext, token: TokenModel): Prom
 
   const invitation = await findInvitationById(ctx, { id: token.invitationId });
   if (invitation) {
-    const { channelType, channelId, organizationId, tenantId } = invitation;
+    const { channelType, channelId, organizationId } = invitation;
     const [entity, organization, connection] = await Promise.all([
-      resolveEntity(ctx, { entityType: channelType, identifier: channelId, tenantId }),
-      channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, tenantId }),
-      findSsoConnectionByTenant(ctx, { tenantId }),
+      resolveEntity(ctx, { entityType: channelType, identifier: channelId, organizationId }),
+      channelType === 'organization' ? null : resolveEntity(ctx, { entityType: 'organization', identifier: organizationId, organizationId }),
+      findSsoConnectionByTenant(ctx, { organizationId }),
     ]);
     // The invitee is offered the sign-in of the invited organization's institution first.
     if (
@@ -47,7 +47,6 @@ export async function getRedeemedLinkOp(ctx: DbContext, token: TokenModel): Prom
     if (entity) {
       link.invitation = {
         channelType,
-        tenantId: invitation.tenantId,
         organizationId,
         channelId,
         channelName: entity.name,

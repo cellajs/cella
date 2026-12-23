@@ -4,7 +4,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { URL } from 'node:url';
 import * as decoding from 'lib0/decoding';
-import { appConfig, servicePaths, type YjsDocRef } from 'shared';
+import { appConfig, servicePaths, type YjsDocKey } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
@@ -21,7 +21,7 @@ import { checkConnectionRate } from './rate-limiter';
 export interface SocketContext {
   userId: string;
   /** The document the verified Yjs token names; the API signs its claims from the entity row. */
-  doc: YjsDocRef;
+  doc: YjsDocKey;
   /** Yjs token expiry timestamp in epoch ms; extended by Renewal frames. */
   expiresAt: number;
   /** Epoch ms of last accepted renewal, or 0 before the first. */
@@ -76,7 +76,6 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     claims?.userId === ctx.userId &&
     claims.entityType === doc.entityType &&
     claims.entityId === doc.entityId &&
-    claims.tenantId === doc.tenantId &&
     claims.organizationId === doc.organizationId
   ) {
     ctx.expiresAt = Math.max(ctx.expiresAt, claims.exp);
@@ -191,7 +190,6 @@ async function admitUpgrade(
     doc: {
       entityType: payload.entityType,
       entityId: payload.entityId,
-      tenantId: payload.tenantId,
       organizationId: payload.organizationId,
     },
     expiresAt: payload.exp,
@@ -201,18 +199,18 @@ async function admitUpgrade(
   };
 
   if (socket.destroyed) return;
-  const { tenantId } = ctx.doc;
-  const socketsFull = socketLimit(tenantId);
+  const { organizationId } = ctx.doc;
+  const socketsFull = socketLimit(organizationId);
   if (socketsFull) {
-    log.warn('WS upgrade refused: open sockets at a limit', { tenantId, limit: socketsFull, held: heldBy(tenantId) });
+    log.warn('WS upgrade refused: open sockets at a limit', { organizationId, limit: socketsFull, held: heldBy(organizationId) });
     refuseUpgrade(socket, 429, 'Too many open sockets');
     return;
   }
-  log.info(`Connection accepted for ${docKey(ctx.doc)}`, { userId: ctx.userId, tenantId });
+  log.info(`Connection accepted for ${docKey(ctx.doc)}`, { userId: ctx.userId, organizationId });
   handOver((ws) => {
     // Synchronous callback from `handleUpgrade`; no other socket could claim the slot first.
-    if (takeSocket(tenantId, ws)) throw new Error(`A socket of tenant ${tenantId} lost its place during the upgrade`);
-    ws.once('close', () => releaseSocket(tenantId, ws));
+    if (takeSocket(organizationId, ws)) throw new Error(`A socket of organization ${organizationId} lost its place during the upgrade`);
+    ws.once('close', () => releaseSocket(organizationId, ws));
     let deadline: ReturnType<typeof setTimeout> | undefined;
     const closeAtExpiry = () => {
       const left = ctx.expiresAt - Date.now();
@@ -250,11 +248,11 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       if (ws.readyState === ws.OPEN) ws.close(1011, 'Frame handling failed');
     });
 
-    const { tenantId } = doc;
+    const { organizationId } = doc;
     // `enqueue` never rejects, guaranteeing queued bytes are always released.
     const enqueueCharged = async (data: Uint8Array) => {
       await queue.enqueue(() => applyFrame(ctx, ws, data));
-      releaseQueuedFrame(tenantId, ws, data.length);
+      releaseQueuedFrame(organizationId, ws, data.length);
     };
 
     let cleanedUp = false;
@@ -275,9 +273,9 @@ export function setupConnectionHandler(server: WebSocketServer): void {
         return;
       }
       // Enforce queued-frame memory caps; client reconnect re-syncs dropped frames.
-      const refused = takeQueuedFrame(tenantId, ws, data.length);
+      const refused = takeQueuedFrame(organizationId, ws, data.length);
       if (refused) {
-        log.warn('Sync frame refused: queued frames at a limit', { tenantId, limit: refused, held: heldBy(tenantId) });
+        log.warn('Sync frame refused: queued frames at a limit', { organizationId, limit: refused, held: heldBy(organizationId) });
         ws.close(queuedFrameRefusals[refused].code, queuedFrameRefusals[refused].reason);
         return;
       }

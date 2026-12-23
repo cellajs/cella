@@ -106,7 +106,7 @@ const seedConnection = async (overrides: Partial<InsertConnectionModel> = {}) =>
   const [connection] = await db
     .insert(connectionsTable)
     .values({
-      tenantId: organization.tenantId,
+      organizationId: organization.id,
       kind: 'sso',
       federation: 'surfconext',
       name: 'Hogeschool Utrecht',
@@ -442,7 +442,7 @@ describe('SSO sign-in through an institution', async () => {
     await db
       .update(tenantsTable)
       .set({ restrictions: { quotas: { user: 1 } } })
-      .where(eq(tenantsTable.id, organization.tenantId));
+      .where(eq(tenantsTable.id, organization.id));
     await signInThrough(connection.id);
     const [first] = await getUserByEmail(studentEmail);
     expect(await membershipsOf(first.id)).toHaveLength(1);
@@ -625,11 +625,11 @@ describe('SSO sign-in through an institution', async () => {
 
     const recover = () => call(sendSsoRecoveryLink, { headers: defaultHeaders });
     const magicTokensOf = (userId: string) => db.select().from(tokensTable).where(eq(tokensTable.userId, userId));
-    const requireSso = (tenantId: string) =>
+    const requireSso = (organizationId: string) =>
       db
         .update(tenantsTable)
         .set({ authMethods: ['surfconext'] as never })
-        .where(eq(tenantsTable.id, tenantId));
+        .where(eq(tenantsTable.id, organizationId));
 
     it('offers one sign-in link to that address, which returns to add the institution identity', async () => {
       const { connection } = await seedConnection();
@@ -691,7 +691,7 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
       await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
-      await requireSso(organization.tenantId);
+      await requireSso(organization.id);
 
       // The institution proved the address and its tenant excludes magic links: a request mints no magic link.
       expect((await call(sendMagicLink, { body: { email: studentEmail }, headers: defaultHeaders })).response.status).toBe(204);
@@ -709,7 +709,7 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
       await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
-      await requireSso(organization.tenantId);
+      await requireSso(organization.id);
 
       await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
       await recover();
@@ -738,7 +738,7 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
       await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
-      await requireSso(organization.tenantId);
+      await requireSso(organization.id);
 
       // Another connected institution asserts the same address, outside its own domains.
       const refused = await signInThrough(other.connection.id, claimsOf({ sub: 'someone-at-uu', schac_home_organization: 'uu.nl' }));

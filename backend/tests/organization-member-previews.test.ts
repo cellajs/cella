@@ -29,8 +29,8 @@ describe('Organization member previews (include=members)', async () => {
     return { status: result.response.status, items: result.data?.results ?? [], total: result.data?.totalSize ?? 0 };
   };
 
-  const insertMembership = async (userId: string, orgId: string, role: EntityRole, createdAt: string, tenantId: string = tenant.tenantId) => {
-    await insertOrgMembership(userId, { id: orgId, tenantId }, { role, displayOrder: 1, createdAt });
+  const insertMembership = async (userId: string, orgId: string, role: EntityRole, createdAt: string) => {
+    await insertOrgMembership(userId, { id: orgId }, { role, displayOrder: 1, createdAt });
   };
 
   beforeAll(async () => {
@@ -54,7 +54,7 @@ describe('Organization member previews (include=members)', async () => {
     // A second org, in its own tenant, has only the caller as admin; the global list spans tenants.
     const secondOrg = await createSecondOrg();
     secondOrgId = secondOrg.id;
-    await insertMembership(tenant.user.id, secondOrg.id, adminRole, daysAgo(9), secondOrg.tenantId);
+    await insertMembership(tenant.user.id, secondOrg.id, adminRole, daysAgo(9));
   });
 
   afterAll(async () => {

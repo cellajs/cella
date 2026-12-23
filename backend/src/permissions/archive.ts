@@ -36,6 +36,6 @@ export const requireUnarchived = (ctx: ArchiveContext, action: EntityActionType,
 /** Checks whether a channel or its ancestors are archived for join flows running without `orgGuard`. */
 export const archiveClosesJoin = async (ctx: DbContext, channel: MembershipChannel): Promise<boolean> => {
   const { organizationId } = channelIdColumnsOf(channel);
-  const archivedChannelIds = await loadArchivedChannelIds(ctx, { tenantId: channel.tenantId, organizationId });
+  const archivedChannelIds = await loadArchivedChannelIds(ctx, organizationId);
   return archiveClosesFor({ var: { archivedChannelIds } }, 'update', rowToCheck(channel.entityType, channel));
 };

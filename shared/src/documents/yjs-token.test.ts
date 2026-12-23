@@ -9,7 +9,6 @@ const claims = {
   userId: 'user-1',
   entityType: 'attachment',
   entityId: 'entity-1',
-  tenantId: 'tenant-1',
   organizationId: 'org-1',
 } satisfies Omit<YjsTokenPayload, 'exp'>;
 

@@ -60,7 +60,7 @@ const serve = (name: string, text: string, spec: Partial<FileSpec> = {}): FileSp
 const unzipped = async (blob: Blob) =>
   Object.entries(unzipSync(new Uint8Array(await blob.arrayBuffer()))).map(([name, bytes]) => [name, strFromU8(bytes)]);
 
-const media = { tenantId: 'tenant-1', organizationId: 'org-1' };
+const media = { organizationId: 'org-1' };
 const options = { zipName: 'T1', signal: new AbortController().signal, onProgress: () => {} };
 
 beforeAll(async () => {

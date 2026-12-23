@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { hierarchy } from 'shared';
 import { getSeedDb } from '#/db/db';
-import { mockMany } from '#/mocks';
+import { mockMany, mockUuid } from '#/mocks';
 import { type InsertMembershipModel, membershipsTable } from '#/modules/memberships/memberships-db';
 import { getMembershipOrderOffset, mockChannelMembership } from '#/modules/memberships/memberships-mocks';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';
@@ -39,17 +39,18 @@ export const organizationsSeed = async () => {
     return;
   }
 
-  // One organization per tenant: a constraint allows no more
-  const tenantRecords = Array.from({ length: tenantCount }, () => ({ createdBy: defaultAdminUser.id }));
-  const tenants = await db.insert(tenantsTable).values(tenantRecords).returning().onConflictDoNothing();
+  // One organization per tenant, under the tenant's id
+  const tenantIds = mockMany(mockUuid, tenantCount);
+  await db
+    .insert(tenantsTable)
+    .values(tenantIds.map((id) => ({ id, createdBy: defaultAdminUser.id })))
+    .onConflictDoNothing();
 
-  const organizationRecords = mockMany(mockOrganization, tenantCount).map((org, i) => ({
-    ...org,
-    tenantId: tenants[i].id,
-    createdBy: defaultAdminUser.id,
+  const organizationRecords = tenantIds.map((id) => {
+    const org = mockOrganization({ id });
     // The details editor reads only blocks: the mock's plain text opens as an empty editor
-    welcomeText: textDescription(`Welcome to ${org.name}!`),
-  }));
+    return { ...org, createdBy: defaultAdminUser.id, welcomeText: textDescription(`Welcome to ${org.name}!`) };
+  });
   const organizations = await db.insert(organizationsTable).values(organizationRecords).returning().onConflictDoNothing();
 
   spinner.text = 'Seeding members and memberships...';

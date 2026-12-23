@@ -3,16 +3,12 @@
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 
-/** 400 error returned when a guard's required route parameter is missing. */
-export const missingRouteParam = (name: 'tenantId' | 'organizationId') =>
-  new AppError(400, 'invalid_request', 'error', { meta: { reason: `Missing ${name} parameter` } });
-
 /**
- * The route's tenant and organization ids; the tenant id is lowercased to match the spelling `tenantGuard` resolves.
- * @throws AppError 400 `invalid_request` for a URL without a tenant id.
+ * The route's organization id, lowercased to match the stored id; a system admin route names it `tenantId`.
+ * @throws AppError 400 `invalid_request` for a URL without an organization id.
  */
-export const routeTarget = (ctx: RequestContext): { tenantId: string; organizationId?: string } => {
-  const tenantId = ctx.req.param('tenantId')?.toLowerCase();
-  if (!tenantId) throw missingRouteParam('tenantId');
-  return { tenantId, organizationId: ctx.req.param('organizationId') };
+export const routeTarget = (ctx: RequestContext): { organizationId: string } => {
+  const organizationId = (ctx.req.param('organizationId') ?? ctx.req.param('tenantId'))?.toLowerCase();
+  if (!organizationId) throw new AppError(400, 'invalid_request', 'error', { meta: { reason: 'Missing organizationId parameter' } });
+  return { organizationId };
 };

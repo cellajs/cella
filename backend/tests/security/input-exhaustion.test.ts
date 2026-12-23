@@ -46,7 +46,7 @@ describe('Input exhaustion', async () => {
   const call = await createAppClient();
   const { baseApp: app } = await import('#/routes');
   let oauth: TestOauthServer;
-  let org: { id: string; tenantId: string };
+  let org: { id: string };
   let user: { id: string; sessionCookie: string };
   let plan: TestEntityHierarchyPlan;
   const created: string[] = [];
@@ -57,7 +57,7 @@ describe('Input exhaustion', async () => {
     const id = generateId();
     created.push(id);
     const result = await call(batchCreateAttachments, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       body: [attachmentBody(id, plan, fields)],
       headers: headers(),
     });
@@ -67,7 +67,7 @@ describe('Input exhaustion', async () => {
   beforeAll(async () => {
     oauth = await startTestOauthServer();
     org = await createTestOrganization();
-    user = await createFactorOrgUser(call, org.tenantId, org.id, `exhaustion-${nanoid(8)}`, adminRole);
+    user = await createFactorOrgUser(call, org.id, `exhaustion-${nanoid(8)}`, adminRole);
     plan = await seedAttachmentHome(org, user.id);
   });
 
@@ -98,7 +98,7 @@ describe('Input exhaustion', async () => {
       .where(eq(attachmentsTable.id, id));
 
     const renamed = await call(updateAttachment, {
-      path: { tenantId: org.tenantId, organizationId: org.id, attachmentId: id },
+      path: { organizationId: org.id, attachmentId: id },
       body: { ops: { name: 'Renamed' }, stx: mockStxFor('name') },
       headers: headers(),
     });
@@ -138,7 +138,7 @@ describe('Input exhaustion', async () => {
       },
     });
     try {
-      const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+      const resource = resourceUri({ type: 'mcp', organizationId: org.id });
       const { browser, uid } = await startAuthorization(oauth.issuer, {
         clientId,
         redirectUri,
@@ -162,11 +162,11 @@ describe('Input exhaustion', async () => {
 
   it('must not run an MCP batch of ten thousand calls', async () => {
     const client = await serviceAccountWithKey(org, user.sessionCookie);
-    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
     const token = await clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
     const batch = (size: number) =>
       call(receiveMcpMessage, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
+        path: { organizationId: org.id },
         body: Array.from({ length: size }, (_, id) => ({ jsonrpc: '2.0', id, method: 'tools/list' })),
         headers: bearerHeaders(String(token.body.access_token)),
       });
@@ -204,10 +204,8 @@ describe('Input exhaustion', async () => {
   it("must not let one tenant's members take every stream slot of the process", async () => {
     const crowded = await createTestOrganization();
     const neighbour = await createTestOrganization();
-    const crowders = await Promise.all(
-      ['a', 'b'].map((label) => createFactorOrgUser(call, crowded.tenantId, crowded.id, `crowder-${label}-${nanoid(8)}`)),
-    );
-    const neighbourUser = await createFactorOrgUser(call, neighbour.tenantId, neighbour.id, `neighbour-${nanoid(8)}`);
+    const crowders = await Promise.all(['a', 'b'].map((label) => createFactorOrgUser(call, crowded.id, `crowder-${label}-${nanoid(8)}`)));
+    const neighbourUser = await createFactorOrgUser(call, neighbour.id, `neighbour-${nanoid(8)}`);
     const connect = (sessionCookie: string) => app.request('/me/stream', { headers: { ...defaultHeaders, Cookie: sessionCookie } });
 
     // Two members share the part: neither reaches the per-user cap.

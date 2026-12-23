@@ -18,7 +18,7 @@ async function run(): Promise<SideEffectBlock> {
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  DELETE FROM public.organizations WHERE tenant_id = p_tenant_id;
+  DELETE FROM public.organizations WHERE id = p_tenant_id;
   DELETE FROM public.tenants WHERE id = p_tenant_id;
   RETURN true;
 END;`;
@@ -27,8 +27,8 @@ END;`;
     tag: 'tenant_removal',
     title: 'Tenant removal, remove_due_tenant',
     sql: `-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-${functionSql({ name: 'remove_due_tenant', params: 'p_tenant_id varchar', returns: 'boolean', language: 'plpgsql', body })}`,
-    notes: [`Function: remove_due_tenant(varchar) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
+${functionSql({ name: 'remove_due_tenant', params: 'p_tenant_id uuid', returns: 'boolean', language: 'plpgsql', body })}`,
+    notes: [`Function: remove_due_tenant(uuid) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }
 

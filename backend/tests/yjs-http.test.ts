@@ -144,7 +144,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   const heard: string[] = [];
   const removals: (() => Promise<void>)[] = [];
 
-  const ownScope = () => ({ tenantId: owner.tenantId, organizationId: owner.organization.id });
+  const ownScope = () => ({ organizationId: owner.organization.id });
   const headers = (cookie?: string) => (cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders);
 
   const pull = (cookie: string | undefined, entityId: string, vector = emptyVector, scope = ownScope()) =>
@@ -208,7 +208,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
   beforeAll(async () => {
     owner = await createTestTenant(call, 'yjs-http-owner');
     other = await createTestTenant(call, 'yjs-http-other');
-    member = await createOrgUser(call, owner.tenantId, owner.organization.id, 'yjs-http-member');
+    member = await createOrgUser(call, owner.organization.id, 'yjs-http-member');
     listener = new pg.Client({ connectionString: testDatabaseUrl });
     await listener.connect();
     listener.on('notification', ({ channel, payload }) => {
@@ -335,7 +335,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it("must not pull or push through another tenant's path: the tenant guard answers 403", async () => {
       const theirs = await arrange(paragraph('theirs'), { tenant: other });
-      const theirScope = { tenantId: other.tenantId, organizationId: other.organization.id };
+      const theirScope = { organizationId: other.organization.id };
       await expectRefusal(await pull(owner.sessionCookie, theirs.id, emptyVector, theirScope), 403, 'forbidden', 'pull');
       await expectRefusal(await push(owner.sessionCookie, theirs.id, randomUUID(), new Uint8Array([0, 0]), theirScope), 403, 'forbidden', 'push');
       expect((await stored(theirs.id)).seedId).toBeNull();
@@ -373,7 +373,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
       const [first] = (await stored(attachment.id)).rows;
       await barrier();
-      expect(heardFor(attachment.id)).toEqual([{ tenantId: owner.tenantId, entityType: 'attachment', entityId: attachment.id, logIds: [first.id] }]);
+      expect(heardFor(attachment.id)).toEqual([
+        { organizationId: owner.organization.id, entityType: 'attachment', entityId: attachment.id, logIds: [first.id] },
+      ]);
 
       // Two pushes send two notifications, each naming its own row.
       expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'two '))).response.status).toBe(200);
@@ -441,7 +443,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const attachment = await arrange(paragraph('original'));
       const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
       const pushOf = (update: string) =>
-        rawJsonRequest(`/tenants/${owner.tenantId}/organizations/${owner.organization.id}/yjs/push`, owner.sessionCookie, {
+        rawJsonRequest(`/organizations/${owner.organization.id}/yjs/push`, owner.sessionCookie, {
           method: 'POST',
           body: { entityType: 'attachment', entityId: attachment.id, seedId, update },
         });
@@ -455,7 +457,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     });
 
     it('must not serve a user past the shared hourly budget: 429', async () => {
-      const limited = await createOrgUser(call, owner.tenantId, owner.organization.id, 'yjs-http-limited');
+      const limited = await createOrgUser(call, owner.organization.id, 'yjs-http-limited');
       const own = await arrange(paragraph('theirs'), { createdBy: limited.id });
       expect((await pull(limited.sessionCookie, own.id)).response.status).toBe(200);
 

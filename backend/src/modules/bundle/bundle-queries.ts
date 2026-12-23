@@ -18,18 +18,11 @@ export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
   ctx.var.db.insert(bundlesTable).values(bundle).onConflictDoNothing({ target: bundlesTable.id }).returning();
 
 /** The active bundle with its secret column, locked until the enclosing transaction ends; access is not checked. */
-export const lockBundle = async (ctx: DbContext, { id, tenantId, organizationId }: { id: string; tenantId: string; organizationId: string }) => {
+export const lockBundle = async (ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
   const rows = await ctx.var.db
     .select()
     .from(bundlesTable)
-    .where(
-      and(
-        eq(bundlesTable.id, id),
-        eq(bundlesTable.tenantId, tenantId),
-        eq(bundlesTable.organizationId, organizationId),
-        isNull(bundlesTable.deletedAt),
-      ),
-    )
+    .where(and(eq(bundlesTable.id, id), eq(bundlesTable.organizationId, organizationId), isNull(bundlesTable.deletedAt)))
     .for('no key update');
   return rows.at(0);
 };
@@ -48,7 +41,7 @@ export const countActiveBundlesOf = async (ctx: ActorContext, createdBy: string)
   const [row] = await ctx.var.db
     .select({ total: count() })
     .from(bundlesTable)
-    .where(and(eq(bundlesTable.tenantId, ctx.var.tenantId), eq(bundlesTable.createdBy, createdBy), isNull(bundlesTable.deletedAt)));
+    .where(and(eq(bundlesTable.organizationId, ctx.var.organizationId), eq(bundlesTable.createdBy, createdBy), isNull(bundlesTable.deletedAt)));
   return row?.total ?? 0;
 };
 

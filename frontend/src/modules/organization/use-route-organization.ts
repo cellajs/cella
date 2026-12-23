@@ -10,6 +10,5 @@ const orgRouteApi = getRouteApi('/_app/@{$organizationSlug}/organization');
 export function useRouteOrganization() {
   // Route context rebuilds on each navigation, search-only ones too: selecting primitives avoids re-rendering the page.
   const organizationId = orgRouteApi.useRouteContext({ select: (context) => context.organizationId });
-  const tenantId = orgRouteApi.useRouteContext({ select: (context) => context.tenantId });
-  return useSuspenseQuery(organizationQueryOptions(organizationId, tenantId)).data;
+  return useSuspenseQuery(organizationQueryOptions(organizationId)).data;
 }

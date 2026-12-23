@@ -58,7 +58,7 @@ export const mockLtiMembershipContainerResponse = (key = 'ltiMembershipContainer
   withFakerSeed(key, () => {
     const organizationId = mockUuid();
     return {
-      id: `https://app.example.com/api/tenants/example-tenant/organizations/${organizationId}/lti-members/organization/${organizationId}?limit=1`,
+      id: `https://app.example.com/api/organizations/${organizationId}/lti-members/organization/${organizationId}?limit=1`,
       context: { id: organizationId, label: 'biology-101', title: 'Introduction to biology' },
       members: [{ user_id: mockUuid(), roles: [lisContextRoles.learner], status: 'Active' as const, name: faker.person.fullName() }],
     };

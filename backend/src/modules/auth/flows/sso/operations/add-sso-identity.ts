@@ -9,7 +9,7 @@ import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complet
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
 import { spendAddIdentityToken } from '#/modules/auth/flows/sso/operations/spend-add-identity-token';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';
 import type { IdentityModel } from '#/modules/user/identities-db';
 import { insertIdentity, updateIdentity } from '#/modules/user/identities-queries';
@@ -47,7 +47,7 @@ export const addSsoIdentity = async (
     return user;
   }
 
-  const organization = await findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId });
+  const organization = await findOrganizationById(dbCtx, { id: connection.organizationId });
 
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };

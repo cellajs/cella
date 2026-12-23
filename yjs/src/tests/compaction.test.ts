@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeStorage, mapUpdate, mockDocRef, readMap, storageKey, undecodableUpdate } from './helpers';
+import { fakeStorage, mapUpdate, mockDocKey, readMap, storageKey, undecodableUpdate } from './helpers';
 
 const storage = fakeStorage();
 vi.mock('../data/storage', () => storage);
@@ -18,7 +18,7 @@ vi.mock('../collab/materialize', () => ({
 const { compactDocument } = await import('../collab/compaction');
 const { postMaterialize, stateToBlocksJsonOrNull } = await import('../collab/materialize');
 
-const doc = mockDocRef();
+const doc = mockDocKey();
 const key = storageKey(doc);
 
 beforeEach(() => {

@@ -30,7 +30,7 @@ const { queryClient } = await import('~/query/query-client');
 const { makeAttachment, makeQueueEntry } = await import('~/modules/attachment/tests/test-setup');
 const { emitRowsRemoved } = await import('~/query/sync/sync-events');
 
-const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
+const ctx = { organizationId: 'org-1' };
 
 const storedKeys = (id: string) => ({ original: `org-1/u/${id}.png`, preview: `org-1/u/${id}-preview.png`, thumbnail: `org-1/u/${id}-thumb.png` });
 const cachedRow = (id: string, overrides: Record<string, unknown> = {}) =>
@@ -85,7 +85,7 @@ describe('download service', () => {
     });
     await attachmentsDb.downloadQueue.add(makeQueueEntry({ id: 'att-1', status: 'downloaded' }));
 
-    callHook(() => useAttachmentDeleteMutation(ctx.tenantId, ctx.organizationId)).mutate([makeAttachment({ id: 'att-1', ...ctx })]);
+    callHook(() => useAttachmentDeleteMutation(ctx.organizationId)).mutate([makeAttachment({ id: 'att-1', ...ctx })]);
     await vi.waitFor(() => expect(mutationsOf('attachment', 'delete')[0]?.state.status).toBe('success'));
 
     await vi.waitFor(async () => {

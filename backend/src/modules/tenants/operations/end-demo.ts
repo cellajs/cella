@@ -3,9 +3,9 @@
 import { hierarchy } from 'shared';
 import type { DbContext } from '#/core/context';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
-import { deleteOrganizationsOp } from '#/modules/organization/operations/delete-organizations';
+import { deleteOrganizationOp } from '#/modules/organization/operations/delete-organization';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import type { UserModel } from '#/modules/user/user-db';
 
@@ -14,11 +14,11 @@ export async function endDemosOf(ctx: DbContext, { user }: { user: UserModel }):
   const adminRole = hierarchy.getMostPrivilegedRole('organization');
   const memberships = await findMembershipsByUserIds(ctx, { userIds: [user.id] });
 
-  for (const { tenantId, channelType, role } of memberships) {
+  for (const { organizationId, channelType, role } of memberships) {
     if (channelType !== 'organization' || role !== adminRole) continue;
-    const tenant = await loadTenant(tenantId);
-    const organization = tenant?.kind === 'demo' ? await findOrganizationByTenant(ctx, { tenantId }) : undefined;
+    const tenant = await loadTenant(organizationId);
+    const organization = tenant?.kind === 'demo' ? await findOrganizationById(ctx, { id: organizationId }) : undefined;
     if (!tenant || !organization) continue;
-    await deleteOrganizationsOp(await organizationMemberContext(ctx, { user, tenant, organization }), [organization.id]);
+    await deleteOrganizationOp(await organizationMemberContext(ctx, { user, tenant, organization }));
   }
 }

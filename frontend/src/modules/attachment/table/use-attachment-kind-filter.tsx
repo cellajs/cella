@@ -20,7 +20,6 @@ function selectKindCounts({ results }: { results: Attachment[] }) {
 }
 
 interface AttachmentKindFilterOptions {
-  tenantId: string;
   organizationId: string;
   /** The kinds picked; none lists every kind. */
   value: AttachmentKind[];
@@ -28,9 +27,9 @@ interface AttachmentKindFilterOptions {
 }
 
 /** Type filter for the attachments search field: the kinds the organization holds, each with its count; several picked kinds widen each other. */
-export function useAttachmentKindFilter({ tenantId, organizationId, value, onChange }: AttachmentKindFilterOptions): SearchFilters {
+export function useAttachmentKindFilter({ organizationId, value, onChange }: AttachmentKindFilterOptions): SearchFilters {
   const { t } = useTranslation();
-  const { data: counts } = useQuery({ ...attachmentsCanonicalOptions({ tenantId, organizationId }), select: selectKindCounts });
+  const { data: counts } = useQuery({ ...attachmentsCanonicalOptions({ organizationId }), select: selectKindCounts });
 
   // A picked kind keeps its option after its last row goes.
   const offered = attachmentKinds.filter((kind) => counts?.[kind] || value.includes(kind));

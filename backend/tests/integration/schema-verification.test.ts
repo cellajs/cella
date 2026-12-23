@@ -12,7 +12,7 @@ import { readSideEffects } from '../../scripts/migrations/side-effects-file';
 
 const migrationsFolder = join(import.meta.dirname, '../..', migrateConfig.migrationsFolder);
 
-/** Product tables carry RLS and the composite tenant foreign key. */
+/** Product tables carry RLS and the key to their organization. */
 const orgScopedProductTables = appConfig.productEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
 
 const channelTables = appConfig.channelEntityTypes.map((t) => getTableName(entityTables[t as keyof typeof entityTables]));
@@ -65,32 +65,22 @@ describe('Schema verification', () => {
     });
   });
 
-  describe('Composite foreign keys (tenant_id, organization_id)', () => {
-    it.each(orgScopedProductTables)('should have composite FK (tenant_id, organization_id) → organizations on %s', async (tableName) => {
-      const rows = getRows<{ constraint_name: string; column_name: string }>(
+  describe('Foreign keys on organization_id', () => {
+    it.each(orgScopedProductTables)('should key organization_id to organizations on %s, cascading', async (tableName) => {
+      const rows = getRows<{ columns: string[]; on_delete: string }>(
         await maintenanceDb.execute(sql`
-            SELECT kcu.constraint_name, kcu.column_name
-            FROM information_schema.key_column_usage kcu
-            JOIN information_schema.table_constraints tc
-              ON tc.constraint_name = kcu.constraint_name
-              AND tc.table_schema = kcu.table_schema
-            JOIN information_schema.referential_constraints rc
-              ON rc.constraint_name = tc.constraint_name
-            JOIN information_schema.key_column_usage kcu2
-              ON kcu2.constraint_name = rc.unique_constraint_name
-            WHERE tc.constraint_type = 'FOREIGN KEY'
-              AND kcu.table_name = ${tableName}
-              AND kcu2.table_name = 'organizations'
+            SELECT ARRAY(SELECT a.attname::text FROM pg_attribute a WHERE a.attrelid = con.conrelid AND a.attnum = ANY(con.conkey)) AS columns,
+              con.confdeltype::text AS on_delete
+            FROM pg_constraint con
+            WHERE con.contype = 'f' AND con.conrelid = to_regclass(${tableName}) AND con.confrelid = 'organizations'::regclass
           `),
       );
 
-      const columns = rows.map((r) => r.column_name);
-      expect(columns, `Missing composite FK on ${tableName}`).toContain('tenant_id');
-      expect(columns, `Missing composite FK on ${tableName}`).toContain('organization_id');
+      expect(rows, `Keys on ${tableName} to organizations`).toEqual([{ columns: ['organization_id'], on_delete: 'c' }]);
     });
 
     // Any other key fails: a key by id alone beside the composite one lets a row name another tenant's channel.
-    it.each(channelReferenceColumns)('should key %s.%s to %s by (tenant_id, id) alone, cascading', async (tableName, column, channelTable) => {
+    it.each(channelReferenceColumns)('should key %s.%s to %s by (organization_id, id) alone, cascading', async (tableName, column, channelTable) => {
       const rows = getRows<{ columns: string[]; target: string; on_delete: string }>(
         await maintenanceDb.execute(sql`
             SELECT keys.columns, con.confrelid::regclass::text AS target, con.confdeltype::text AS on_delete
@@ -103,7 +93,7 @@ describe('Schema verification', () => {
       );
 
       const keys = rows.map(({ columns, ...key }) => ({ ...key, columns: [...columns].sort() }));
-      expect(keys, `Keys on ${tableName}.${column}`).toEqual([{ columns: [column, 'tenant_id'].sort(), target: channelTable, on_delete: 'c' }]);
+      expect(keys, `Keys on ${tableName}.${column}`).toEqual([{ columns: [column, 'organization_id'].sort(), target: channelTable, on_delete: 'c' }]);
     });
   });
 
@@ -111,26 +101,30 @@ describe('Schema verification', () => {
   describe('Verify refusals', () => {
     const refusals: [name: string, change: string, finding: string][] = [
       [
-        'a table with an organization_id and no tenant_id',
-        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, organization_id uuid NOT NULL)',
-        'tenant-column-missing:verify_probe',
-      ],
-      [
-        'a table keyed to a tenant table with no tenant_id',
+        'a table keyed to a tenant table with no organization_id',
         'CREATE TABLE verify_probe (id uuid PRIMARY KEY, membership_id uuid REFERENCES memberships (id))',
         'tenant-column-missing:verify_probe',
       ],
       [
-        'a table with a tenant_id, outside the allowlist, without its tenant policy',
-        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, tenant_id varchar NOT NULL)',
+        'a table keyed to an organization with no organization_id',
+        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, owner_id uuid REFERENCES organizations (id))',
+        'tenant-column-missing:verify_probe',
+      ],
+      [
+        'a table with an organization_id, outside the allowlist, without its tenant policy',
+        'CREATE TABLE verify_probe (id uuid PRIMARY KEY, organization_id uuid NOT NULL)',
         'policy:verify_probe_tenant_policy',
       ],
-      ['a second organization per tenant', 'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_key', 'unique-tenant:organizations'],
       [
-        'a channel slug without its key per tenant',
-        'ALTER TABLE organizations DROP CONSTRAINT organizations_tenant_id_slug_key',
-        'unique-tenant-slug:organizations',
+        'an organization whose id is not its tenant id',
+        'ALTER TABLE organizations DROP CONSTRAINT organizations_id_tenants_id_fkey',
+        'tenant-key:organizations',
       ],
+      ...subOrganizationTypes.map((type): [string, string, string] => [
+        `a ${type} slug without its key per organization`,
+        `ALTER TABLE ${tableOf(type)} DROP CONSTRAINT ${tableOf(type)}_organization_id_slug_key`,
+        `unique-organization-slug:${tableOf(type)}`,
+      ]),
       [
         'an organization slug unique only per tenant',
         'ALTER TABLE organizations DROP CONSTRAINT organizations_slug_key',
@@ -158,7 +152,7 @@ describe('Schema verification', () => {
       ],
       [
         'a tenant policy widened by an OR',
-        `ALTER POLICY attachments_tenant_policy ON attachments USING (tenant_id = (SELECT NULLIF(current_setting('app.tenant_id', true), '')) OR true)`,
+        `ALTER POLICY attachments_tenant_policy ON attachments USING (organization_id = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid) OR true)`,
         'policy:attachments_tenant_policy',
       ],
       [

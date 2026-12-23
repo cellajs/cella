@@ -5,7 +5,7 @@ import { menuSections } from 'shared';
 import { getMenuSection } from '~/lib/entity-modules';
 import { sortAndFilterMenu } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import type { MenuSectionOptions, UserMenu, UserMenuItem } from '~/modules/navigation/types';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { getRouter } from '~/routes/-router-instance';
 
 export const menuOrganizations = (menu: UserMenu): UserMenuItem[] =>

@@ -48,8 +48,8 @@ export const loopback = async () => [{ address: '127.0.0.1', family: 4 }];
 export async function orgWithAdmin() {
   const call = await createAppClient();
   const org = await createTestOrganization();
-  const admin = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
-  const path = { tenantId: org.tenantId, organizationId: org.id };
+  const admin = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, adminRole);
+  const path = { organizationId: org.id };
   return { org, admin, path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } };
 }
 

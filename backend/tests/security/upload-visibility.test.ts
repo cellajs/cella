@@ -67,11 +67,11 @@ describe('Upload visibility', async () => {
     const capped = await createTestTenant(call, 'upload-quota');
     const restrictions = defaultRestrictions();
     restrictions.quotas.attachment = 2;
-    await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, capped.tenantId));
-    invalidateCache.tenant(capped.tenantId);
-    const organization = { id: capped.organization.id, tenantId: capped.tenantId };
+    const organization = { id: capped.organization.id };
+    await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, organization.id));
+    invalidateCache.tenant(organization.id);
     const plan = await seedAttachmentHome(organization, capped.user.id);
-    const insertOne = () => insertAttachmentIn(plan, { id: generateId(), tenantId: capped.tenantId, createdBy: capped.user.id });
+    const insertOne = () => insertAttachmentIn(plan, { id: generateId(), createdBy: capped.user.id });
     const token = (templateId: string) => requestToken({ templateId, organizationId: organization.id }, capped.sessionCookie);
 
     await insertOne();
@@ -114,7 +114,7 @@ describe('Upload visibility', async () => {
       // Without an organization the files lie under the user's prefix, which no row names and no sweep removes.
       await expectRefusal(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
 
-      const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'upload-visibility-member');
+      const member = await createOrgUser(call, tenant.organization.id, 'upload-visibility-member');
       const asMember = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, member.sessionCookie);
       await expectRefusal(asMember, 403, 'forbidden');
 

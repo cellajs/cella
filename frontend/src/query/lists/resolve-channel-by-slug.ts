@@ -12,7 +12,6 @@ import type { RouteCause } from '~/routes/-router-instance';
 interface ResolvedChannel {
   id: string;
   slug: string;
-  tenantId: string;
 }
 
 interface ResolveChannelBySlugConfig<T extends ResolvedChannel, TParams extends Record<string, string>, TQueryKey extends QueryKey> {
@@ -21,9 +20,7 @@ interface ResolveChannelBySlugConfig<T extends ResolvedChannel, TParams extends 
   slugParam: keyof TParams;
   /** Finds the entity by id or lowercase slug in a list or a detail of the cache. */
   findInCache: (idOrSlug: string) => T | undefined;
-  detailQueryOptions: (id: string, tenantId: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
-  /** The tenant of an id no cache entry holds, null when unknown: the param then resolves to nothing. */
-  tenantIdOf: (id: string) => string | null;
+  detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
   /** Called only when the cache holds no such entity and the param is not an id. */
   fetchBySlug: (slug: string) => Promise<T | undefined>;
   /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call primed refetches on any cause. */
@@ -34,7 +31,7 @@ interface ResolveChannelBySlugConfig<T extends ResolvedChannel, TParams extends 
 export async function resolveChannelBySlug<T extends ResolvedChannel, TParams extends Record<string, string>, TQueryKey extends QueryKey>(
   config: ResolveChannelBySlugConfig<T, TParams, TQueryKey>,
 ): Promise<T> {
-  const { params, slugParam, findInCache, detailQueryOptions, tenantIdOf, fetchBySlug, cause } = config;
+  const { params, slugParam, findInCache, detailQueryOptions, fetchBySlug, cause } = config;
 
   const idOrSlug = params[slugParam].toLowerCase();
   const isOnline = onlineManager.isOnline();
@@ -44,7 +41,7 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
   let entity: T | null = null;
 
   if (cached) {
-    const options = detailQueryOptions(cached.id, cached.tenantId);
+    const options = detailQueryOptions(cached.id);
 
     // Primes the detail for an instant read, dated never fetched: a list row lacks the detail's counts.
     const primed = !queryClient.getQueryData(options.queryKey);
@@ -59,13 +56,12 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
     if (!slugsDisagree && (cause === 'enter' || primed) && isOnline) void queryClient.query(options).catch(() => {});
   } else if (isOnline && isUuid(idOrSlug)) {
     // ID links can reference a channel not present in any cached list.
-    const tenantId = tenantIdOf(idOrSlug);
-    if (tenantId) entity = await queryClient.query(detailQueryOptions(idOrSlug, tenantId));
+    entity = await queryClient.query(detailQueryOptions(idOrSlug));
   } else if (isOnline) {
     // Route through the query cache for error handling without leaving a slug-keyed entry cached.
     const queryFn = async () => (await fetchBySlug(idOrSlug)) ?? null;
     const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn, gcTime: 0 });
-    if (fetched) writeKeepingInvalidated<T>(detailQueryOptions(fetched.id, fetched.tenantId).queryKey, () => fetched);
+    if (fetched) writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;
   }
 

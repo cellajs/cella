@@ -31,7 +31,6 @@ describe('Marking notifications read', async () => {
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
-        tenantId: tenant.tenantId,
         activityId: `act:${generateId()}`,
       })
       .returning({ id: notificationsTable.id });

@@ -57,9 +57,9 @@ describe('app counts', async () => {
     const demo = await createTestOrganization({ name: 'Demo' }, 'demo');
     organizationIds = { first: first.id, second: second.id, empty: empty.id, demo: demo.id };
 
-    await createOrganizationAdminUser('counts-first@example.com', first.id, adminRole, first.tenantId);
-    await createOrganizationAdminUser('counts-second@example.com', second.id, memberRole, second.tenantId);
-    await createOrganizationAdminUser('counts-demo@example.com', demo.id, adminRole, demo.tenantId);
+    await createOrganizationAdminUser('counts-first@example.com', first.id, adminRole);
+    await createOrganizationAdminUser('counts-second@example.com', second.id, memberRole);
+    await createOrganizationAdminUser('counts-demo@example.com', demo.id, adminRole);
     await createTestUser('counts-loose@example.com');
 
     await maintenanceDb.insert(channelCountersTable).values([

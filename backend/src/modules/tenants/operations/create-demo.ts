@@ -46,9 +46,9 @@ export async function createDemoOp(ctx: RequestContext) {
     },
   });
   await startAnonymousSession(ctx, user, { expiresAt });
-  log.info('Demo created', { tenantId: tenant.id });
+  log.info('Demo created', { organizationId: tenant.id });
 
   const created = await findTenant(dbCtx, { where: eq(tenantsTable.id, tenant.id) });
-  if (!created) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'created_tenant_not_found', tenantId: tenant.id } });
+  if (!created) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'created_tenant_not_found', organizationId: tenant.id } });
   return { tenant: await withActorRef(dbCtx, created), created: true };
 }

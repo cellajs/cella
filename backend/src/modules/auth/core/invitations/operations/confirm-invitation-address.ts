@@ -41,7 +41,7 @@ export async function confirmInvitationAddressOp(ctx: UserContext, token: TokenM
     const entity = await resolveEntity(txCtx, {
       entityType: invitation.channelType,
       identifier: invitation.channelId,
-      tenantId: invitation.tenantId,
+      organizationId: invitation.organizationId,
     });
     if (!entity) return null;
 

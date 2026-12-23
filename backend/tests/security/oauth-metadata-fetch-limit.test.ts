@@ -104,10 +104,10 @@ describe('authorization server fetch budget', async () => {
   /** A person's grant to `clientId` in a fresh tenant; returns its refresh token. */
   async function grantTo(clientId: string) {
     const org = await createTestOrganization();
-    const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
+    const member = await createFactorOrgUser(call, org.id, `member-${nanoid(8)}`);
     if (clientId === appId) {
       // A registered app acts in a tenant only where an admin installed it.
-      const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
       await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri] });
       await installApp(org, admin.sessionCookie, appId);
     }
@@ -115,7 +115,7 @@ describe('authorization server fetch budget', async () => {
       clientId,
       redirectUri: redirectUri,
       scope: 'attachment:read',
-      resource: resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id }),
+      resource: resourceUri({ type: 'mcp', organizationId: org.id }),
       sessionCookie: member.sessionCookie,
     });
     expect(granted.status).toBe(200);
@@ -159,8 +159,8 @@ describe('authorization server fetch budget', async () => {
 
   it('must not fetch client metadata documents without limit via the consent page', async () => {
     const org = await createTestOrganization();
-    const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
-    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const member = await createFactorOrgUser(call, org.id, `member-${nanoid(8)}`);
+    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
     const ip = randomIp();
 
     const browser = new CookieJar([member.sessionCookie]);

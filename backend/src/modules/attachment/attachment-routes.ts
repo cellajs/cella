@@ -31,8 +31,8 @@ import {
   attachmentUpdateStxBodySchema,
   presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
-import { visitorParamSchema, visitorRefusals } from '#/modules/entities/share-routes';
-import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
+import { visitorRefusals } from '#/modules/entities/share-routes';
+import { batchResponseSchema, idsWithStxBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
 export const attachmentTags = ['attachments', 'cella', 'product'];
@@ -48,7 +48,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'List attachments',
     description:
       'Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.',
-    request: { params: tenantOrgParamSchema, query: attachmentListQuerySchema },
+    request: { params: organizationParamSchema, query: attachmentListQuerySchema },
     responses: { 200: json('Attachments', productListResponseSchema('attachment', attachmentSchema), mockAttachmentsPageResponse()) },
   }),
   batchCreateAttachments: xRoute({
@@ -61,7 +61,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Create attachments',
     description:
       "Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
+    request: { params: organizationParamSchema, body: jsonBody(attachmentCreateManyStxBodySchema, mockCreateAttachmentsBody()) },
     responses: {
       200: json(replayedCreateLabel, attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
       201: json('Attachments created', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()),
@@ -76,7 +76,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xMcpTool: { entity: 'attachment' },
     summary: 'Batch rename attachments',
     description: `Renames up to ${batchUpdateMax} attachments in one transaction. Use updateAttachment to replace a description. ${batchUpdateTerms}`,
-    request: { params: tenantOrgParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
+    request: { params: organizationParamSchema, body: jsonBody(attachmentBatchUpdateBodySchema, mockBatchUpdateAttachmentsBody()) },
     responses: { 200: json('Attachments', attachmentBatchResponseSchema, mockBatchAttachmentsResponse()) },
   }),
   getAttachment: xRoute({
@@ -137,7 +137,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xMcpTool: { entity: 'attachment' },
     summary: 'Delete attachments',
     description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
+    request: { params: organizationParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
   presignAttachmentUrls: xRoute({
@@ -151,7 +151,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     summary: 'Get presigned URLs',
     description:
       'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
+    request: { params: organizationParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),
 });
@@ -166,7 +166,7 @@ export const attachmentShareRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [sharedReadLimiter, presignedUrlLimiter],
     summary: 'Get presigned URLs for a share',
     description: `Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in \`refusedIds\`. ${visitorRefusals} A mismatched entity type returns the same 404.`,
-    request: { params: visitorParamSchema, body: jsonBody(presignShareUrlsBodySchema) },
+    request: { body: jsonBody(presignShareUrlsBodySchema) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),
 });

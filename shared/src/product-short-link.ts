@@ -16,5 +16,4 @@ export const productShortLink = (code: string, entityType: ProductEntityType, nu
 };
 
 /** The app page of a shared row's visitor view: the link code is in the fragment, which no `Referer` carries. */
-export const sharedRowUrl = (tenantId: string, entityType: ProductEntityType, code: string): string =>
-  `${frontendOrigin}/share/${tenantId}/${entityType}#code=${code}`;
+export const sharedRowUrl = (entityType: ProductEntityType, code: string): string => `${frontendOrigin}/share/${entityType}#code=${code}`;

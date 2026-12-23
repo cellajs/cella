@@ -19,8 +19,7 @@ export function AttachmentDialog() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const overlay = useOverlayClose();
-  // Primitive selects: the match object is rebuilt on every carousel URL write.
-  const tenantId = useMatch({ from: '/_app/@{$organizationSlug}', shouldThrow: false, select: (m) => m.context.tenantId });
+  // Primitive select: the match object is rebuilt on every carousel URL write.
   const organizationId = useMatch({ from: '/_app/@{$organizationSlug}', shouldThrow: false, select: (m) => m.context.organizationId });
 
   const groupId = useSearch({ strict: false, select: (s) => s[attachmentGroupParam] });
@@ -31,15 +30,15 @@ export function AttachmentDialog() {
   // Once the carousel has rendered, never fall back to the spinner: Embla and <img> stay mounted across refetches.
   const [carouselShown, setCarouselShown] = useState(false);
 
-  const groupAttachments = useGroupAttachments(tenantId, organizationId, groupId);
+  const groupAttachments = useGroupAttachments(organizationId, groupId);
 
   // Covers a page reload where the list cache is not populated when the dialog opens.
   const { data: singleAttachment, isLoading: isLoadingSingle } = useQuery({
-    ...attachmentQueryOptions(tenantId ?? '', organizationId ?? '', initialAttachmentId),
-    enabled: !!tenantId && !!organizationId && !!initialAttachmentId && !groupAttachments,
+    ...attachmentQueryOptions(organizationId ?? '', initialAttachmentId),
+    enabled: !!organizationId && !!initialAttachmentId && !groupAttachments,
   });
 
-  const awaitingContext = !tenantId || !organizationId;
+  const awaitingContext = !organizationId;
 
   // Wait for group data: growing from 1 item to N reinits Embla and flashes other slides.
   const awaitingGroup = !!groupId && !groupAttachments;

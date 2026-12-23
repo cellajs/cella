@@ -26,7 +26,6 @@ type ServiceAccountBody = NonNullable<CreateServiceAccountData['body']>;
 export type KeyScopes = NonNullable<ServiceAccountBody['apiKey']>['scopes'];
 interface OrgPath {
   id: string;
-  tenantId: string;
 }
 
 /** A machine caller's headers: a bearer API key or access token, without Origin or cookie. */
@@ -40,7 +39,7 @@ export async function serviceAccountWithKey(
 ) {
   const call = await createAppClient();
   const answer = await call(createServiceAccount, {
-    path: { tenantId: org.tenantId, organizationId: org.id },
+    path: { organizationId: org.id },
     body: { name: 'Sync bot', role, apiKey: { name: 'key', scopes } },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });
@@ -60,11 +59,11 @@ export async function installApp(org: OrgPath, adminCookie: string, clientId: st
   const [installed] = await db
     .select({ id: serviceAccountsTable.id })
     .from(serviceAccountsTable)
-    .where(and(eq(serviceAccountsTable.tenantId, org.tenantId), eq(serviceAccountsTable.oauthClientId, clientId)));
+    .where(and(eq(serviceAccountsTable.organizationId, org.id), eq(serviceAccountsTable.oauthClientId, clientId)));
   if (installed) return installed.id;
   const call = await createAppClient();
   const created = await call(createServiceAccount, {
-    path: { tenantId: org.tenantId, organizationId: org.id },
+    path: { organizationId: org.id },
     body: { name: 'Portfolio installation', role: memberRole },
     headers: { ...defaultHeaders, Cookie: adminCookie },
   });

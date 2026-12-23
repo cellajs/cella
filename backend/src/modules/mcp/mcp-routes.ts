@@ -7,10 +7,10 @@ import { orgGuard, publicGuard, tenantGuard, tokenGuard } from '#/middlewares/gu
 import { mcpRequestLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockProtectedResourceResponse } from '#/modules/oauth-server/oauth-server-mocks';
 import { protectedResourceSchema } from '#/modules/oauth-server/oauth-server-schema';
-import { tenantOrgParamSchema, translatedError } from '#/schemas';
+import { organizationParamSchema, translatedError } from '#/schemas';
 
 /** MCP endpoint mount path used as the access token audience. */
-export const mcpMountPath = '/tenants/:tenantId/organizations/:organizationId/mcp';
+export const mcpMountPath = '/organizations/:organizationId/mcp';
 
 const jsonRpcErrorSchema = z.object({
   jsonrpc: z.literal('2.0'),
@@ -36,7 +36,7 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     summary: 'Protected resource metadata',
     description:
       "Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.",
-    request: { params: tenantOrgParamSchema },
+    request: { params: organizationParamSchema },
     responses: { 200: json('Protected resource metadata', protectedResourceSchema, mockProtectedResourceResponse('mcp')) },
   }),
   receiveMcpMessage: xRoute({
@@ -50,13 +50,13 @@ export const mcpRoutes = createXRoutes(['mcp', 'cella'], {
     summary: 'MCP endpoint',
     description:
       'Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(mcpBodySchema) },
+    request: { params: organizationParamSchema, body: jsonBody(mcpBodySchema) },
     responses: {
       200: json('JSON-RPC response', z.any()),
       202: { description: 'Notification accepted\n\nAll messages were notifications or responses requiring no reply.' },
       403: {
         description:
-          'Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.',
+          'Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible organization or a disallowed browser origin.',
         content: { 'application/json': { schema: jsonRpcErrorSchema }, ...errors(403)[403].content },
         headers: z.object({
           'WWW-Authenticate': z.string().optional().openapi({

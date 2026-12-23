@@ -7,7 +7,8 @@ import { requestSpanAttributes } from '#/lib/request-span';
 describe('requestSpanAttributes', () => {
   it('names the tenant, the organization, the user, the proof, the browser and the days', () => {
     const attributes = requestSpanAttributes({
-      tenant: { id: 'tenant-1', kind: 'live' },
+      organizationId: 'org-1',
+      tenant: { kind: 'live' },
       organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam' },
       user: { id: 'user-1' },
       proof: { type: 'session' },
@@ -15,9 +16,8 @@ describe('requestSpanAttributes', () => {
       usage: { day: '2026-12-01', previousDay: '2026-11-28', previousProjectDay: '2026-11-30' },
     });
     expect(attributes).toEqual({
-      'tenant.id': 'tenant-1',
-      'tenant.kind': 'live',
       'organization.id': 'org-1',
+      'tenant.kind': 'live',
       'organization.name': 'Org',
       'organization.timezone': 'Europe/Amsterdam',
       'user.id': 'user-1',
@@ -44,6 +44,7 @@ describe('requestSpanAttributes', () => {
     ['no day before after a failed stamp, and no zone it lacks', {}, {}],
   ])('names %s', (_name, before, named) => {
     const attributes = requestSpanAttributes({
+      organizationId: 'org-1',
       organization: { id: 'org-1', name: 'Org', timeZone: null },
       user: { id: 'user-1' },
       proof: { type: 'access_token' },
@@ -67,7 +68,7 @@ describe('requestSpanAttributes', () => {
   });
 
   it('marks a read the browser made on its own', () => {
-    expect(requestSpanAttributes({ organization: { id: 'org-1', name: 'Org', timeZone: null }, background: true })).toEqual({
+    expect(requestSpanAttributes({ organizationId: 'org-1', organization: { id: 'org-1', name: 'Org', timeZone: null }, background: true })).toEqual({
       'organization.id': 'org-1',
       'organization.name': 'Org',
       'request.background': true,

@@ -28,7 +28,7 @@ import { DrizzleAdapter } from '#/modules/oauth-server/adapter';
 import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
-import { resourceUri } from '#/modules/oauth-server/resources';
+import { type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -37,7 +37,7 @@ import { normalizeRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { usersTable } from '#/modules/user/user-db';
 import { hashToken } from '#/utils/hash-token';
-import { adminRole, defaultHeaders } from '../fixtures';
+import { adminRole, defaultHeaders, memberRole } from '../fixtures';
 import {
   CookieJar,
   createSystemAdminUser,
@@ -45,6 +45,7 @@ import {
   createTestSession,
   createTestUser,
   expectRefusal,
+  insertOrgMembership,
   insertTestSession,
 } from '../helpers';
 import {
@@ -73,6 +74,11 @@ const outsideLogoAppId = 'grant-policy-outside-logo';
 const cimdId = 'https://mcp-client.example/oauth/client.json';
 /** The same client's metadata document, claiming the service account kind. */
 const serviceClaimId = 'https://mcp-client.example/oauth/service.json';
+/** The API and MCP resources of an organization: an organization route accepts a token for either. */
+const audiencesOf = (organizationId: string): ResourceRef[] => [
+  { type: 'api', organizationId },
+  { type: 'mcp', organizationId },
+];
 
 /** An unregistered client's own description: every property in it is the client author's choice. */
 const cimdDocument = {
@@ -111,12 +117,12 @@ describe('OAuth grants', async () => {
 
   async function tenantWithApp({ installed = true } = {}) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createFactorOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`);
+    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(call, org.id, `member-${nanoid(8)}`);
     const adminHeaders = { ...defaultHeaders, Cookie: admin.sessionCookie };
     await registerApp({ id: appId, name: 'Portfolio', redirectUris: [redirectUri], logoUri: appLogoUrl });
     const installationId = installed ? await installApp(org, admin.sessionCookie, appId) : '';
-    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
     return { org, admin, member, adminHeaders, installationId, resource };
   }
   type Tenant = Awaited<ReturnType<typeof tenantWithApp>>;
@@ -137,22 +143,21 @@ describe('OAuth grants', async () => {
 
   const refresh = (refreshToken: string, clientId = appId) => refreshAccessToken(oauth.issuer, { clientId, refreshToken });
 
-  const readAttachments = (ctx: Tenant, jwt: string) =>
-    call(listAttachments, { path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id }, headers: bearerHeaders(jwt) });
+  const readAttachments = (ctx: Tenant, jwt: string) => call(listAttachments, { path: { organizationId: ctx.org.id }, headers: bearerHeaders(jwt) });
 
   async function grantIdOf(ctx: Tenant, jwt: string) {
-    const token = await verifyAccessToken(jwt, { tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
+    const token = await verifyAccessToken(jwt, audiencesOf(ctx.org.id));
     if (token.kind !== 'user') throw new Error("Expected a person's token");
     return token.grantId;
   }
 
-  async function allowUnregisteredClients(tenantId: string, allow: boolean) {
-    const [tenant] = await db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, tenantId));
+  async function allowUnregisteredClients(organizationId: string, allow: boolean) {
+    const [tenant] = await db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, organizationId));
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...normalizeRestrictions(tenant.restrictions), allowUnregisteredClients: allow } })
-      .where(eq(tenantsTable.id, tenantId));
-    invalidateCache.tenant(tenantId);
+      .where(eq(tenantsTable.id, organizationId));
+    invalidateCache.tenant(organizationId);
   }
 
   describe('a grant ends with what it rests on', () => {
@@ -167,7 +172,7 @@ describe('OAuth grants', async () => {
       expect((await readAttachments(ctx, access)).response.status).toBe(200);
 
       const uninstalled = await call(updateServiceAccount, {
-        path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id, serviceAccountId: ctx.installationId },
+        path: { organizationId: ctx.org.id, serviceAccountId: ctx.installationId },
         body: { status: 'disabled' },
         headers: ctx.adminHeaders,
       });
@@ -277,7 +282,7 @@ describe('OAuth grants', async () => {
       // Positive control, which also caches the grant's verdict at the guard.
       expect((await readAttachments(ctx, String(rotated.body.access_token))).response.status).toBe(200);
 
-      await allowUnregisteredClients(ctx.org.tenantId, false);
+      await allowUnregisteredClients(ctx.org.id, false);
 
       const read = await readAttachments(ctx, String(rotated.body.access_token));
       expect(read.response.status).toBe(401);
@@ -366,7 +371,7 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       const [connection] = await db
         .insert(connectionsTable)
-        .values({ tenantId: ctx.org.tenantId, kind: 'sso', federation: 'surfconext', name: 'Institution', status: 'active' })
+        .values({ organizationId: ctx.org.id, kind: 'sso', federation: 'surfconext', name: 'Institution', status: 'active' })
         .returning({ id: connectionsTable.id });
 
       // The member consents in a session through the connection; the grant records the connection.
@@ -379,7 +384,7 @@ describe('OAuth grants', async () => {
 
       await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connection.id));
       // Stands in for the 15 seconds a process keeps a grant's verdict.
-      invalidateCache.tenant(ctx.org.tenantId);
+      invalidateCache.tenant(ctx.org.id);
 
       const read = await readAttachments(ctx, access);
       expect(read.response.status).toBe(401);
@@ -390,17 +395,31 @@ describe('OAuth grants', async () => {
       expect(refused.body.error).toBe('invalid_grant');
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
+
+    it("must not act on another organization's routes via a token for one organization's resource", async () => {
+      const ctx = await tenantWithApp();
+      const other = await tenantWithApp();
+      // The person and the app belong to both organizations: only the token's audience differs.
+      await insertOrgMembership(ctx.member.id, other.org, { role: memberRole, displayOrder: 2 });
+      const grant = await consent(ctx);
+      // Positive control: the organization the token was granted for.
+      expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
+
+      const read = await readAttachments(other, grant.access);
+      expect(read.response.status).toBe(401);
+      expect(read.error?.reason).toBe('invalid_token');
+    });
   });
 
   describe('a service token follows its API key and its account', () => {
     /** An admin service account with one active key, and what the key does at the token endpoint and at the API. */
     async function botWithKey() {
       const org = await createTestOrganization();
-      const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
       const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
-      const orgPath = { tenantId: org.tenantId, organizationId: org.id };
+      const orgPath = { organizationId: org.id };
       const { clientId: accountId, clientSecret, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
-      const resource = resourceUri({ type: 'api', tenantId: org.tenantId });
+      const resource = resourceUri({ type: 'api', organizationId: org.id });
       const mint = (clientSecret: string) =>
         clientCredentialsToken(oauth.issuer, { clientId: accountId, clientSecret }, { scope: 'attachment:read', resource });
       const tokenFor = async (clientSecret: string) => {
@@ -521,7 +540,7 @@ describe('OAuth grants', async () => {
 
       const created = dataOf(
         await call(createServiceAccount, {
-          path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+          path: { organizationId: ctx.org.id },
           body: { name: 'Sync bot', role: adminRole },
           headers: ctx.adminHeaders,
         }),
@@ -532,7 +551,7 @@ describe('OAuth grants', async () => {
       const [signingJwk] = (await readSigningJwks()).keys;
       const key = await importJWK(signingJwk, 'RS256');
       const sign = (claims: Record<string, unknown>, sub: string) =>
-        new SignJWT({ tenant_id: ctx.org.tenantId, scope: 'attachment:read', ...claims })
+        new SignJWT({ organization_id: ctx.org.id, scope: 'attachment:read', ...claims })
           .setProtectedHeader({ alg: 'RS256', kid: signingJwk.kid, typ: 'at+jwt' })
           .setSubject(sub)
           .setIssuer(appConfig.oauthUrl)
@@ -598,7 +617,7 @@ describe('OAuth grants', async () => {
 
     it('must not issue a code for the previous person via a browser now signed in as someone else', async () => {
       const ctx = await tenantWithApp();
-      const other = await createFactorOrgUser(call, ctx.org.tenantId, ctx.org.id, `other-${nanoid(8)}`);
+      const other = await createFactorOrgUser(call, ctx.org.id, `other-${nanoid(8)}`);
       const browser = new CookieJar([ctx.member.sessionCookie]);
       const memberTokens = await consentIn(ctx, browser);
 
@@ -611,7 +630,7 @@ describe('OAuth grants', async () => {
       // The other person's consent gets them a grant and a token of their own.
       const granted = await authorizationCodeToken(oauth.issuer, { ...authorization(ctx, appId, other), browser });
       expect(granted.status).toBe(200);
-      const token = await verifyAccessToken(String(granted.body.access_token), { tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
+      const token = await verifyAccessToken(String(granted.body.access_token), audiencesOf(ctx.org.id));
       expect(token.actorId).toBe(other.id);
       expect(await grantRowsOf(other.id)).toContainEqual({ type: 'Grant' });
       // The member's grant stays untouched.
@@ -625,7 +644,7 @@ describe('OAuth grants', async () => {
       // Positive control: with the member signed in here, a silent request gets a code.
       expect((await startAuthorization(oauth.issuer, { ...authorization(ctx), browser, prompt: 'none' })).code).toBeTruthy();
 
-      const other = await createFactorOrgUser(call, ctx.org.tenantId, ctx.org.id, `other-${nanoid(8)}`);
+      const other = await createFactorOrgUser(call, ctx.org.id, `other-${nanoid(8)}`);
       browser.add(other.sessionCookie);
       const silent = await startAuthorization(oauth.issuer, { ...authorization(ctx), browser, prompt: 'none' });
       expect(silent.code).toBeNull();
@@ -791,7 +810,7 @@ describe('OAuth grants', async () => {
       await db
         .insert(oauthClientsTable)
         .values({ id: 'grant-policy-partner', name: 'Partner', redirectUris: [redirectUri], secretHash: hashToken(secret) });
-      const resource = resourceUri({ type: 'api', tenantId: org.tenantId });
+      const resource = resourceUri({ type: 'api', organizationId: org.id });
 
       const refused = await clientCredentialsToken(
         oauth.issuer,
@@ -802,22 +821,24 @@ describe('OAuth grants', async () => {
       expect(refused.body.error).toBe('unauthorized_client');
 
       // Positive control: a service account's key still mints a service token.
-      const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
       const minted = await clientCredentialsToken(oauth.issuer, client, { scope: 'organization:write', resource });
       expect(minted.status).toBe(200);
     });
 
-    it("must not mint a service token via client_credentials for another tenant's resource", async () => {
+    it("must not mint a service token via client_credentials for another organization's resource", async () => {
       const org = await createTestOrganization();
       const other = await createTestOrganization();
-      const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+      const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
       const mint = (resource: string) => clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
 
       for (const resource of [
-        resourceUri({ type: 'api', tenantId: other.tenantId }),
-        resourceUri({ type: 'mcp', tenantId: other.tenantId, organizationId: other.id }),
+        resourceUri({ type: 'api', organizationId: other.id }),
+        resourceUri({ type: 'mcp', organizationId: other.id }),
+        // The account's own organization in a resource shape no route serves.
+        `${appConfig.apiUrl}/tenants/${org.id}`,
       ]) {
         const refused = await mint(resource);
         expect(refused.status).toBe(400);
@@ -825,8 +846,8 @@ describe('OAuth grants', async () => {
         expect(refused.body.access_token).toBeUndefined();
       }
 
-      // Positive control: the account's own tenant.
-      expect((await mint(resourceUri({ type: 'api', tenantId: org.tenantId }))).status).toBe(200);
+      // Positive control: the account's own organization.
+      expect((await mint(resourceUri({ type: 'api', organizationId: org.id }))).status).toBe(200);
     });
 
     it('must not mint a service token via the client_credentials grant of a client that describes itself', async () => {
@@ -839,7 +860,7 @@ describe('OAuth grants', async () => {
             grant_type: 'client_credentials',
             client_id: clientId,
             scope: 'organization:write',
-            resource: resourceUri({ type: 'api', tenantId: org.tenantId }),
+            resource: resourceUri({ type: 'api', organizationId: org.id }),
           }),
         });
         return { status: response.status, body: (await response.json()) as Record<string, unknown> };
@@ -862,7 +883,7 @@ describe('OAuth grants', async () => {
     it('must not grant consent via a posted accept despite a refusal', async () => {
       const installed = await tenantWithApp();
       const uninstalled = await tenantWithApp({ installed: false });
-      await allowUnregisteredClients(uninstalled.org.tenantId, false);
+      await allowUnregisteredClients(uninstalled.org.id, false);
 
       const cases = [
         { refusal: 'not_a_member', input: authorization(installed, appId, uninstalled.member), user: uninstalled.member },
@@ -929,7 +950,7 @@ describe('OAuth grants', async () => {
       const onMcp = await authorizationCode(oauth.issuer, authorization(ctx));
       expect(onMcp.consent.organization).toBe(ctx.org.name);
 
-      const api = resourceUri({ type: 'api', tenantId: ctx.org.tenantId });
+      const api = resourceUri({ type: 'api', organizationId: ctx.org.id });
       const onApi = await authorizationCode(oauth.issuer, { ...authorization(ctx), resource: api });
       expect(onApi.consent.organization).toBe(ctx.org.name);
     });
@@ -938,27 +959,22 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       const outsider = await tenantWithApp();
 
-      // Asked to consent to a tenant they are not in, a person learns no name.
+      // Asked to consent to an organization they are not in, a person learns no name.
       const foreign = await authorizationCode(oauth.issuer, authorization(ctx, appId, outsider.member));
       expect(foreign.consent.refusal).toBe('not_a_member');
       expect(foreign.consent.organization).toBeNull();
-
-      // A resource pairing this tenant with another tenant's organization names neither organization.
-      const crossed = resourceUri({ type: 'mcp', tenantId: ctx.org.tenantId, organizationId: outsider.org.id });
-      const mixed = await authorizationCode(oauth.issuer, { ...authorization(ctx), resource: crossed });
-      expect(mixed.consent.organization).toBeNull();
     });
 
     it("must not act as a system admin via a system admin's access token", async () => {
       const ctx = await tenantWithApp();
       // A system admin who is an ordinary member of the organization: only an admin's role would let them rename it.
-      const admin = await createFactorOrgUser(call, ctx.org.tenantId, ctx.org.id, `sysadmin-${nanoid(8)}`);
+      const admin = await createFactorOrgUser(call, ctx.org.id, `sysadmin-${nanoid(8)}`);
       await getMaintenanceDb('test arrange')
         .insert(systemRolesTable)
         .values({ id: admin.id, userId: admin.id, role: 'admin', createdAt: new Date().toISOString() });
       const rename = (headers: Record<string, string>) =>
         call(updateOrganization, {
-          path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+          path: { organizationId: ctx.org.id },
           body: { name: 'Renamed organization' },
           headers,
         });
@@ -966,7 +982,7 @@ describe('OAuth grants', async () => {
       const granted = await authorizationCodeToken(oauth.issuer, {
         ...authorization(ctx, appId, admin),
         scope: 'organization:write attachment:read',
-        resource: resourceUri({ type: 'api', tenantId: ctx.org.tenantId }),
+        resource: resourceUri({ type: 'api', organizationId: ctx.org.id }),
       });
       expect(granted.status).toBe(200);
       const token = String(granted.body.access_token);

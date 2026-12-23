@@ -77,8 +77,8 @@ and the renderers.
   every enum column a CHECK of its values (a changed list needs `pnpm generate`): `...productColumns('<name>')`,
   the product's own columns,
   `...channelRelationColumns('<name>')`. Its index list starts with `...productIndexes('<name>s', table)`
-  and `...channelRelationConstraints('<name>s', table, '<name>')` (a composite tenant key per ancestor
-  column, the organization's included, and an index per ancestor below it), adds an index for the list's default
+  and `...channelRelationConstraints('<name>s', table, '<name>')` (a key per ancestor column, composite
+  with `organization_id` below the organization, and an index per ancestor below it), adds an index for the list's default
   order, and ends with `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
   the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
@@ -120,7 +120,7 @@ and the renderers.
     `readListPage` passes it, which also opens and issues the page tokens.
     `seqRangeOf(input)` tells a range fetch. The read runs in `tenantRead`, AND-s the `where` of
     `seqRangeFetch(<name>sTable, range)` and orders by its `orderBy`.
-    `listedProductsWhere(ctx, <name>sTable, { includeTombstones: !!range })` gives the tenant, organization and
+    `listedProductsWhere(ctx, <name>sTable, { includeTombstones: !!range })` gives the organization and
     read grants, and keeps deleted rows for a range fetch alone: RLS checks only the tenant. It is always a
     condition to AND in: `readListPage` returns 500 in development and tests without it. A
     `channelId` param narrows it with `rowsBelowWhere`. The product's own filters stay out of
@@ -143,7 +143,7 @@ and the renderers.
   tests a response with a property its response schema does not declare returns 500, as a list without its readable-rows filter does.
 - `<name>-routes.ts`: `createXRoutes(['<name>s', 'app', 'product'], { … })` with attachment's paths
   and methods (`/`, `/~batch-create`, `/~batch-update`, `/~batch-delete`, `/{<name>Id}` with a `patch`
-  update), the path params from `tenantOrgParamSchema.extend({ <name>Id: validIdSchema })`, every route with
+  update), the path params from `organizationParamSchema.extend({ <name>Id: validIdSchema })`, every route with
   `xEnabledBy: { product: '<name>' }` (`appConfig.switchedOffProductTypes` then switches the product off),
   `xGuard: [actorGuard, tenantGuard, orgGuard]` and attachment's limiters, and `...errors(…)` in
   `responses` for the statuses its handler throws beyond its guards and limiters, as attachment's
@@ -153,7 +153,7 @@ and the renderers.
   `Get <singular>`), disambiguate single vs batch siblings in `description`, and add `.describe()` to
   every path param, query param, and body field (`mcp-tools.test.ts` enforces this on all mounted tools).
 - `<name>-module.ts`: `defineBackendModule({ name: '<name>s', maintainer: 'app', packages: ['frontend', 'backend'],
-  description, product: { entityType: '<name>' }, routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/<name>s', app }] })`,
+  description, product: { entityType: '<name>' }, routes: [{ path: '/organizations/:organizationId/<name>s', app }] })`,
   imported in `backend/src/modules.app.ts`.
 - The insert mock in `backend/src/mocks/product-mocks.app.ts`: the RLS, CDC and sequence suites seed
   every product through it.
@@ -187,7 +187,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     Both list options are wrapped in `syncedListOptions` (`~/query/lists/synced-list-options`): a list
     read keeps rows with a pending mutation as cached and runs on when the screen that started it
     leaves. Its second argument says how the list stays fresh, and the type check asks for it. The
-    canonical one passes its home, `organizationId` and `tenantId`: its read merges the changes it
+    canonical one passes its home, `{ organizationId }`: its read merges the changes it
     overlapped, and it stays fresh for as long as sync does. The other list passes
     `{ staleTime: syncStaleTime }`, or a time of its own where its rows bring no change frame.
     Neither sets `staleTime` inside its own options.
@@ -257,10 +257,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - `<name>-db.ts`, built with `defineTable` as well: `...channelColumns('<name>')`, then
   `organizationId: uuid().notNull()` and a non-null `uuid()` id column for each channel between it and the organization, with no `.references()`.
   The generated `path` column reads these. Its constraints are `...channelConstraints('<name>s', table, '<name>')`,
-  as `organization-db.ts` has them: `UNIQUE (tenant_id, id)` (the target of the composite tenant keys of the
-  tables below it and the membership tables), the slug's unique key inside the tenant (which migrating rejects a
-  channel table without), the writer indexes, and per ancestor column an index and a composite tenant key,
-  cascading with it.
+  as `organization-db.ts` has them: `UNIQUE (organization_id, id)` (the target of the composite
+  `(organization_id, <name>_id)` keys of the tables below it and the membership tables), the slug's unique key inside
+  the organization (which migrating rejects a channel table without), the writer indexes, and per ancestor column an
+  index and a key (composite below the organization), cascading with it.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: plain body schemas, as `organization-schema.ts` has them: the create items
   (`z.object({ … }).array().min(1).max(…)` with `noDuplicateSlugsRefine`) and the update body
@@ -272,9 +272,9 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - Routes (`organization-routes.ts`): create at `/~batch-create` with `[userGuard, tenantGuard, orgGuard]`;
   read and update (`patch`) at `/{<name>Id}` with
   `[actorGuard, tenantGuard, orgGuard]` and `xScope: '<name>:read'` or `'<name>:write'`, all mounted at
-  `/tenants/:tenantId/organizations/:organizationId/<name>s`; the user's list across organizations at `/`
-  with `[userGuard]`, mounted at the wildcard parents `/tenants/-/organizations/-/<name>s`. A route behind
-  `orgGuard` lists no `errors(404)`: the guard returns it, and `createXRoute` rejects the repeat at boot.
+  `/organizations/:organizationId/<name>s`; the user's list across organizations at `/`
+  with `[userGuard]`, mounted at the wildcard parent `/organizations/-/<name>s`, listed before the per-organization
+  mount. A route behind `orgGuard` lists no `errors(404)`: the guard returns it, and `createXRoute` rejects the repeat at boot.
 - **One row** (`to-organization-response.ts`): every operation that returns one channel calls
   `toChannelResponse(ctx, '<name>', row, binding, include)`, which fills its writers, the counts the caller
   may read, the caller's membership and `inheritedToolsConfig`; a module with counts of its own merges them in.
@@ -289,7 +289,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   read the parents in one query with `resolveEntities` and reject one from another organization;
   `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` before any slug is read: a caller who may not
   create learns nothing of the slugs; `keepItemsWithFreeSlug(ctx, '<name>', items)`, which rejects a taken slug as
-  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', tenantId })`).
+  `slug_exists` (where the server picks the slug, `generateUniqueSlugs(ctx, names, { entityType: '<name>', organizationId })`).
   Then one `tenantWrite` inserts the rows through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which
   counts the tenant quota under a lock, inserts the creator's membership with `insertMemberships`
   (role `hierarchy.getMostPrivilegedRole('<name>')`), and dispatches `<name>.created` after both: a handler that
@@ -314,7 +314,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - Every write of a channel row dispatches in its transaction: `writeChannelUpdate` sends `<name>.updated` for an
   update and a publish, `archiveChannelOp` for an archive, and `deleteChannelsOp` sends `<name>.deleted`.
 - Mocks (`organization-mocks.ts`): the response mock takes its membership from `mockMembershipOf(key, row)`,
-  which reads the channel type, tenant and ancestor ids off the mocked row.
+  which reads the channel type and ancestor ids off the mocked row.
 - The policy case needs elevation and self lines ([Permissions](../../docs/PERMISSIONS.md#the-policy-consulted)).
 - A channel an LTI context becomes ([LTI](../../docs/LTI.md)): `ltiContextChannelType` returns it and
   `createLtiContextChannel` creates it, both in the pinned `auth/flows/lti/lti-context-channel.app.ts`. The
@@ -389,7 +389,7 @@ Rows that already exist need a data migration that gives them the new id column.
   Keep the three share columns out of the create and update bodies: the contract rejects them at boot.
   Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
   and its files', copied from `attachment-visitor-view.ts`, and mount
-  `{ path: '/share/tenants/:tenantId/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
+  `{ path: '/share/<plural>', app: visitorHandlers('<name>', <name>VisitorView, <name>Tags) }`,
   which adds the visitor's `~open-share` and unfurls the short link of a shared row. On the frontend, copy the attachment's
   `useSharedAttachment` into `query.ts`, and render the type's visitor view, which the module's `product` declares
   lazily as `visitorView`, inside `VisitorRead` (`attachment-visitor-view.tsx`). It signs the row's attachments with
@@ -409,16 +409,16 @@ Rows that already exist need a data migration that gives them the new id column.
 - **Embedding in another product**: an id array on the host, declared in `appConfig.productEmbeddings`
   ([Embeddings](../../docs/SYNC_ENGINE.md#embeddings)). The contract's `normalizeCreateItems` and `resolveFieldOps` drop the ids its writer does not read from the host column; ids the operation derives itself, from a description, go through `filterExistingProductIds`.
 - **Limits**: `defaultRestrictions.quotas` for a per-tenant cap, `pageSizes` for the default page size of its list.
-- **Tables that are no entity**: a table that holds an organization's rows takes a `tenant_id`, an `organization_id`
-  with `organizationForeignKey(table)` (its rows go with their organization, and the tenant policy's one comparison
-  rests on that key) and the tenant policy (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under
+- **Tables that are no entity**: a table that holds an organization's rows takes an `organization_id`
+  with `organizationForeignKey(table)` (its rows go with their organization, and the tenant policy compares that
+  column) and the tenant policy (`tenantPolicy`) in its schema; `runtime_role` then reads and writes it under
   that policy with every privilege. An entry in `appRuntimePrivileges` of `backend/src/db/product-tables.app.ts` narrows
   them, as an append-only or read-only table needs. A table that holds no tenant's rows goes in that map too, with the
-  privileges the code of `runtime_role` uses. A table with an `organization_id` or
-  a key to a tenant table always takes a `tenant_id`: the release verify rejects one without it. Either kind may also take
+  privileges the code of `runtime_role` uses. A table with a key to the organizations table or to a tenant table
+  always takes an `organization_id`: the release verify rejects one without it. Either kind may also take
   `appSweepRules` for rows the retention sweep deletes once they age out (each period from `appConfig.retention`), and `appUnloggedTables` for one a
   crash may empty.
-  The release revokes the privileges of `runtime_role` on every table first: a table without a `tenant_id` outside
+  The release revokes the privileges of `runtime_role` on every table first: a table without an `organization_id` outside
   `appRuntimePrivileges` is closed to it, and a privilege beyond the map fails the release.
 - **Rows that come with another entity** (default labels in each new project):
   `onMutation('<type>.created', handler)` in the module that owns the rows; the handler runs inside the

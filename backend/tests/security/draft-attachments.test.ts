@@ -20,13 +20,13 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 describe('Draft attachments', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let uploader: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
   const draftId = generateId();
   const membersDraftId = generateId();
 
-  const path = () => ({ tenantId: organization.tenantId, organizationId: organization.id });
+  const path = () => ({ organizationId: organization.id });
   const as = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
 
   const listedIds = async (user: { sessionCookie: string }) => {
@@ -42,8 +42,8 @@ describe('Draft attachments', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    uploader = await createFactorOrgUser(call, organization.tenantId, organization.id, 'draft-uploader', adminRole);
-    member = await createFactorOrgUser(call, organization.tenantId, organization.id, 'draft-member', memberRole);
+    uploader = await createFactorOrgUser(call, organization.id, 'draft-uploader', adminRole);
+    member = await createFactorOrgUser(call, organization.id, 'draft-member', memberRole);
     const home = await seedAttachmentHome(organization, uploader.id);
     await joinAttachmentHome(organization, home, member.id);
 
@@ -55,7 +55,7 @@ describe('Draft attachments', async () => {
     });
     expect(created.response.status).toBe(201);
     expect(dataOf(created).results[0]?.publishedAt).toBeNull();
-    await insertAttachmentIn(home, { id: membersDraftId, tenantId: organization.tenantId, createdBy: member.id, publishedAt: null });
+    await insertAttachmentIn(home, { id: membersDraftId, createdBy: member.id, publishedAt: null });
   });
 
   afterAll(async () => await clearSecurityTestData());

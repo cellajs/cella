@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { mockNanoid, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
+import { mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
 
 /** Must be called within withFakerSeed() for deterministic output. */
 const mockEntityCore = () => ({ id: mockUuid(), ...mockTimestamps() });
@@ -11,7 +11,6 @@ export const mockChannelBase = (key = 'context-entity:default') =>
     const name = faker.company.name();
     return {
       ...mockEntityCore(),
-      tenantId: mockNanoid(),
       name,
       entityType: 'organization' as const,
       slug: faker.helpers.slugify(name).toLowerCase(),

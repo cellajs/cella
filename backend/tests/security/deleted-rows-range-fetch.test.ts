@@ -44,9 +44,9 @@ describe('Deleted rows in range fetches', async () => {
     const label = `deleted-${entityType}-range`;
 
     const writer = await createTestTenant(call, label);
-    const organization = { id: writer.organization.id, tenantId: writer.tenantId };
+    const organization = { id: writer.organization.id };
     const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType, organizationId: organization.id, makeChannelId: () => generateId() }));
-    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: organization.tenantId, createdBy: writer.user.id, slugPrefix: label });
+    await seedEntityHierarchy(maintenanceDb, plan, { createdBy: writer.user.id, slugPrefix: label });
 
     const table = getEntityTable(entityType);
     const now = new Date().toISOString();
@@ -57,7 +57,6 @@ describe('Deleted rows in range fetches', async () => {
         entityType,
         {
           id,
-          tenantId: organization.tenantId,
           ...plan.channelIdColumns,
           createdBy: writer.user.id,
           updatedBy: null,
@@ -72,10 +71,10 @@ describe('Deleted rows in range fetches', async () => {
     await maintenanceDb.insert(table).values([row(liveId, 1, null), row(deletedId, 2, now)] as (typeof table.$inferInsert)[]);
 
     // The most privileged role at every level: the reader reads both rows unless the product is creator-only.
-    const reader = await createOrgUser(call, organization.tenantId, organization.id, `${label}-late`, adminRole);
+    const reader = await createOrgUser(call, organization.id, `${label}-late`, adminRole);
     await joinAttachmentHome(organization, plan, reader.id, (channelType) => hierarchy.getMostPrivilegedRole(channelType));
 
-    const listPath = read.path.replace('{tenantId}', organization.tenantId).replace('{organizationId}', organization.id);
+    const listPath = read.path.replace('{organizationId}', organization.id);
     const request = (url: string, cookie: string) => baseApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
 
     // A product only its creator reads: the reader gets neither row, and the writer still gets the tombstone.

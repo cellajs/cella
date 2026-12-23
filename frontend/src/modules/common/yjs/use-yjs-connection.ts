@@ -2,7 +2,7 @@
 
 import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { acquireConnection } from '~/modules/common/yjs/connection';
 import { setStored } from '~/modules/common/yjs/connection-document';
 import {
@@ -23,9 +23,8 @@ export function useYjsConnection({
   offlineSeed,
   entityType,
   entityId,
-  tenantId,
   organizationId,
-}: YjsDocRef & { enabled: boolean; offlineSeed?: YjsConnection['offlineSeed'] }) {
+}: YjsDocKey & { enabled: boolean; offlineSeed?: YjsConnection['offlineSeed'] }) {
   const [conn, setConn] = useState<YjsConnection | null>(() => (enabled ? (connections.get(entityId) ?? null) : null));
   // Snapshot on open so later local updates to the cached description do not re-seed.
   const readOfflineSeed = useEffectEvent(() => offlineSeed);
@@ -35,12 +34,12 @@ export function useYjsConnection({
       setConn(null);
       return;
     }
-    setConn(acquireConnection({ entityType, entityId, tenantId, organizationId }, readOfflineSeed()));
+    setConn(acquireConnection({ entityType, entityId, organizationId }, readOfflineSeed()));
     return () => {
       releaseConnection(entityId);
       setConn(null);
     };
-  }, [enabled, entityType, entityId, tenantId, organizationId]);
+  }, [enabled, entityType, entityId, organizationId]);
 
   const state = useConnectionStore((states) => states[entityId]) ?? initialState;
 

@@ -84,7 +84,7 @@ describe('System admin writes', async () => {
   it('must not read or write inside a tenant through the system role alone, with a recent second factor too', async () => {
     const organization = await createTestOrganization();
     const admin = await createSystemAdminUser('tenant-write-admin@security-test.com');
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const cookie = await createTestSession(admin);
     const headers = { ...defaultHeaders, Cookie: cookie };
     const update = () => call(updateOrganization, { path, body: { name: 'Support fix' }, headers });

@@ -35,7 +35,6 @@ export function mockCdcActivity(overrides: Partial<CdcActivity> = {}): CdcActivi
     ...mockActivity('cdc:default', {
       entityType: defaultEntity,
       resourceType: null,
-      tenantId: 'tenant-1',
       actorId: 'user-1',
       organizationId: 'org-1',
       changedFields: null,

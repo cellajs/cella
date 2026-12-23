@@ -14,14 +14,13 @@ export const paragraph = (text: string) =>
 
 /** Seeds an attachment and reads it on the maintenance connection: a check under `runtime_role` would pass vacuously. */
 export async function seedAttachment(
-  { tenantId, organization, user }: TestTenant,
+  { organization, user }: TestTenant,
   { description, createdBy = user.id, members = [] }: { description: string; createdBy?: string; members?: string[] },
 ) {
   const id = generateId();
-  const org = { id: organization.id, tenantId };
-  const plan = await seedAttachmentHome(org, createdBy);
-  for (const userId of new Set([createdBy, ...members])) await joinAttachmentHome(org, plan, userId);
-  await insertAttachmentIn(plan, { id, tenantId, description, createdBy });
+  const plan = await seedAttachmentHome(organization, createdBy);
+  for (const userId of new Set([createdBy, ...members])) await joinAttachmentHome(organization, plan, userId);
+  await insertAttachmentIn(plan, { id, description, createdBy });
 
   const read = async () => {
     const [stored] = await maintenanceDb

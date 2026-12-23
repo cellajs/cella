@@ -45,19 +45,13 @@ const warnWhenAssetsUnreachable = async () => {
 };
 
 /** A public-bucket attachment row for a seed asset: any development environment renders it without S3 keys. */
-export const seedAttachmentRecord = (
-  asset: SeedAsset,
-  { tenantId, organizationId, home }: AttachmentSeedHome,
-  createdAt: string,
-  createdBy: string,
-) => {
+export const seedAttachmentRecord = (asset: SeedAsset, { organizationId, home }: AttachmentSeedHome, createdAt: string, createdBy: string) => {
   const extIndex = asset.filename.lastIndexOf('.');
   const paragraphs = seedDescriptions[asset.filename];
   const description = paragraphs ? textDescription(...paragraphs) : null;
   return {
     id: mockUuid(),
     entityType: 'attachment' as const,
-    tenantId,
     organizationId,
     ...home,
     createdAt,
@@ -92,7 +86,7 @@ export const attachmentsSeed = async () => {
     return;
   }
 
-  const organizations = await db.select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId }).from(organizationsTable);
+  const organizations = await db.select({ id: organizationsTable.id }).from(organizationsTable);
 
   if (!organizations.length) {
     spinner.fail('No organizations found → run organization seed first');

@@ -31,13 +31,13 @@ const newcomer = 'pending-newcomer@security-test.com';
 /** An invitation looks the same whether an account holds the address or not: anyone may invite any address. */
 describe('Pending invitations list', async () => {
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let inviter: { id: string; sessionCookie: string };
   let member: { id: string; email: string; sessionCookie: string };
 
   const listPending = async (as: { sessionCookie: string }) => {
     const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });
-    const path = `/tenants/${organization.tenantId}/organizations/${organization.id}/invitations?${query}`;
+    const path = `/organizations/${organization.id}/invitations?${query}`;
     const { status, body } = await rawJsonRequest(path, as.sessionCookie);
     return { status, items: (body as { results: PendingRow[] }).results };
   };
@@ -46,7 +46,7 @@ describe('Pending invitations list', async () => {
 
   const check = (emails: string[]) =>
     call(checkMemberInvite, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
       body: { emails },
       headers: { ...defaultHeaders, Cookie: inviter.sessionCookie },
@@ -60,14 +60,14 @@ describe('Pending invitations list', async () => {
 
   const resend = (id: string) =>
     call(resendInvitation, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: id },
+      path: { organizationId: organization.id, invitationId: id },
       headers: { ...defaultHeaders, Cookie: inviter.sessionCookie },
     });
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    inviter = await createOrgUser(call, organization.tenantId, organization.id, 'pending-inviter', adminRole);
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'pending-member', memberRole);
+    inviter = await createOrgUser(call, organization.id, 'pending-inviter', adminRole);
+    member = await createOrgUser(call, organization.id, 'pending-member', memberRole);
 
     const account = await createTestUser(accountPrimary);
     await db.update(usersTable).set({ thumbnailUrl: accountAvatar }).where(eq(usersTable.id, account.id));
@@ -159,7 +159,7 @@ describe('Pending invitations list', async () => {
     expect(items.map((item) => item.email)).toEqual(expect.arrayContaining([accountAlternate, newcomer]));
 
     const countsOf = async (as: { sessionCookie: string }) => {
-      const path = `/tenants/${organization.tenantId}/organizations/${organization.id}?include=counts`;
+      const path = `/organizations/${organization.id}?include=counts`;
       const { body } = await rawJsonRequest(path, as.sessionCookie);
       return (body as { included: { counts: { membership?: Record<string, number> } } }).included.counts.membership;
     };
@@ -175,7 +175,7 @@ describe('Pending invitations list', async () => {
     const target = (await listPending(inviter)).items.find((item) => item.email === address)!;
     const withdraw = (as: { sessionCookie: string }) =>
       call(deleteInvitation, {
-        path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: target.id },
+        path: { organizationId: organization.id, invitationId: target.id },
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
 

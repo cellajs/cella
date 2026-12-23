@@ -167,13 +167,12 @@ interface ShapeEdit {
 /** The channel shape's table, in a folder the migration generator reads; the check writes it and removes the folder again. */
 export const channelShapeTable = {
   file: 'backend/src/modules/shape-project/shape-project-db.ts',
-  source: `import { unique, uuid } from 'drizzle-orm/pg-core';
+  source: `import { uuid } from 'drizzle-orm/pg-core';
 import { channelColumns } from '#/db/utils/channel-columns';
 import { channelConstraints } from '#/db/utils/channel-relation-columns';
 import { defineTable } from '#/db/utils/define-table';
 
 export const projectsTable = defineTable('projects', { ...channelColumns('project'), organizationId: uuid().notNull() }, (table) => [
-  unique('projects_tenant_id_organization_id_id_unique').on(table.tenantId, table.organizationId, table.id),
   ...channelConstraints('projects', table, 'project'),
 ]);
 `,

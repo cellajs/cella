@@ -95,7 +95,7 @@ describe('Attachment mentions (template notification source)', async () => {
 
   const putDescription = async (description: string, id = attachmentId) =>
     call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: id },
+      path: { organizationId: tenant.organization.id, attachmentId: id },
       body: { ops: { description }, stx: updateStx() },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -126,7 +126,6 @@ describe('Attachment mentions (template notification source)', async () => {
       entityType: 'attachment',
       resourceType: null,
       tableName: 'attachments',
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
       ...nullAncestorScopes,
       rowData: null,
@@ -151,7 +150,7 @@ describe('Attachment mentions (template notification source)', async () => {
   const newSubject = async (description: string | null = null, columns: { name?: string } = {}) => {
     const id = generateId();
     subjectIds.push(id);
-    await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, description, createdBy: tenant.user.id, ...columns });
+    await insertAttachmentIn(plan, { id, description, createdBy: tenant.user.id, ...columns });
     return id;
   };
 
@@ -170,12 +169,12 @@ describe('Attachment mentions (template notification source)', async () => {
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'attachment-mentions');
     // The organization admin role reads every attachment under any app's permission matrix.
-    member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'attachment-mentions-member', adminRole);
+    member = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-member', adminRole);
     stranger = await createTestUser('attachment-mentions-stranger@security-test.com');
 
-    plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
 
-    await insertAttachmentIn(plan, { id: attachmentId, tenantId: tenant.tenantId, createdBy: tenant.user.id });
+    await insertAttachmentIn(plan, { id: attachmentId, createdBy: tenant.user.id });
   });
 
   afterAll(async () => {
@@ -193,7 +192,6 @@ describe('Attachment mentions (template notification source)', async () => {
     await materializeDescriptionOp({
       entityType: 'attachment',
       entityId: attachmentId,
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('signed contract')]),
       editors: [tenant.user.id],
@@ -213,7 +211,6 @@ describe('Attachment mentions (template notification source)', async () => {
     await materializeDescriptionOp({
       entityType: 'attachment',
       entityId: attachmentId,
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('con\u0000tract')]),
       editors: [tenant.user.id],
@@ -223,7 +220,7 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(await storedKeywords()).toBe('contract');
 
     const withNulInStx = await call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId },
+      path: { organizationId: tenant.organization.id, attachmentId },
       body: { ops: { description: JSON.stringify([paragraphWithText('kept')]) }, stx: { ...updateStx(), mutationId: 'stx:\u0000' } },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -234,7 +231,6 @@ describe('Attachment mentions (template notification source)', async () => {
     await materializeDescriptionOp({
       entityType: 'attachment',
       entityId: attachmentId,
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
       description: JSON.stringify([paragraphWithText('please sign the contract'), paragraphWithMentions([member.id])]),
       editors: [tenant.user.id],
@@ -306,7 +302,7 @@ describe('Attachment mentions (template notification source)', async () => {
   });
 
   it('lists the newest rows on the first page of an inbox longer than one page', async () => {
-    const reader = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'attachment-mentions-reader', adminRole);
+    const reader = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-reader', adminRole);
     const rowAt = (createdAt: Date) => ({
       createdAt: createdAt.toISOString(),
       userId: reader.id,
@@ -319,7 +315,6 @@ describe('Attachment mentions (template notification source)', async () => {
       channelId: tenant.organization.id,
       channelType: 'organization' as const,
       organizationId: tenant.organization.id,
-      tenantId: tenant.tenantId,
       activityId: `act:${generateId()}`,
     });
     const anHourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -349,7 +344,6 @@ describe('Attachment mentions (template notification source)', async () => {
           channelId: tenant.organization.id,
           channelType: 'organization' as const,
           organizationId: tenant.organization.id,
-          tenantId: tenant.tenantId,
           activityId: `act:${generateId()}`,
         })),
       )
@@ -373,7 +367,7 @@ describe('Attachment mentions (template notification source)', async () => {
     let other: { id: string; email: string };
 
     beforeAll(async () => {
-      other = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'attachment-mentions-other', adminRole);
+      other = await createOrgUser(call, tenant.organization.id, 'attachment-mentions-other', adminRole);
     });
 
     it('adds no mention on an update that leaves the description alone', async () => {

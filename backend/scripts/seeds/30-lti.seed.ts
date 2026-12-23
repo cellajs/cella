@@ -65,8 +65,8 @@ export const ltiSeed = async () => {
   if (!platform || !tool) return console.warn('Fewer than two organizations the admin administers → skip seeding an LTI connection');
 
   const createdBy = defaultAdminUser.id;
-  const link = await issueHandoffToken(dbCtx, { kind: 'lti-registration', tenantId: tool.organization.tenantId, createdBy });
-  const registration = await issueHandoffToken(dbCtx, { kind: 'lti-tool-registration', tenantId: platform.organization.tenantId, createdBy });
+  const link = await issueHandoffToken(dbCtx, { kind: 'lti-registration', organizationId: tool.organization.id, createdBy });
+  const registration = await issueHandoffToken(dbCtx, { kind: 'lti-tool-registration', organizationId: platform.organization.id, createdBy });
 
   const connection = await registerLtiPlatformOp(
     { link: link.rawToken, openid_configuration: ltiIssuerUrl('configuration'), registration_token: registration.rawToken },
@@ -77,16 +77,14 @@ export const ltiSeed = async () => {
   if (!installation) throw new Error('The registration stored no LTI installation');
   const installationId = installation.account.id;
 
-  const { tenantId } = platform.organization;
   await db.transaction(async (tx) => {
-    await approveLtiInstallation({ var: { db: tx } }, { id: installationId, tenantId, by: createdBy });
+    await approveLtiInstallation({ var: { db: tx } }, { id: installationId, organizationId: platform.organization.id, by: createdBy });
     const grants = { releasedFields: ['name' as const], grantedScopes: [ltiNrps.accessScope], channelTypes: ['organization' as const] };
     await updateLtiInstallation({ var: { db: tx } }, { id: installationId, ...grants, by: createdBy });
   });
 
   await insertLtiResourceLink(dbCtx, {
     values: {
-      tenantId,
       channelType: 'organization',
       channelId: platform.organization.id,
       ...channelIdColumnsOf(platform.organization),

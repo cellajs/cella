@@ -18,7 +18,6 @@ import { createAppClient, dataOf, type TestResult } from '../test-client';
 import { emptyTables } from '../test-utils';
 
 export interface TestTenant {
-  tenantId: string;
   organization: { id: string; slug: string };
   user: { id: string; email: string };
   sessionCookie: string;
@@ -33,12 +32,11 @@ export async function createTestTenant(_call: Call, label: string, kind: TenantK
   // Seeded via the DB as superuser, which bypasses RLS.
   const organization = await createTestOrganization(undefined, kind);
 
-  const user = await createOrganizationAdminUser(email, organization.id, adminRole, organization.tenantId);
+  const user = await createOrganizationAdminUser(email, organization.id, adminRole);
 
   const sessionCookie = await createTestSession(user);
 
   return {
-    tenantId: organization.tenantId,
     organization: { id: organization.id, slug: organization.slug },
     user: { id: user.id, email },
     sessionCookie,
@@ -56,16 +54,10 @@ export interface TestOrgUser {
   sessionCookie: string;
 }
 
-export async function createOrgUser(
-  _call: Call,
-  tenantId: string,
-  organizationId: string,
-  label: string,
-  role: EntityRole = memberRole,
-): Promise<TestOrgUser> {
+export async function createOrgUser(_call: Call, organizationId: string, label: string, role: EntityRole = memberRole): Promise<TestOrgUser> {
   const email = `${label}-user@security-test.com`;
 
-  const user = await createOrganizationAdminUser(email, organizationId, role, tenantId);
+  const user = await createOrganizationAdminUser(email, organizationId, role);
 
   const sessionCookie = await createTestSession(user);
 
@@ -92,8 +84,8 @@ export const orgMembershipOf = async (userId: string, organizationId: string) =>
 export async function orgContextOf(organization: { id: string }, userId: string) {
   const maintenanceDb = getMaintenanceDb('test setup');
   const [organizationRow] = await maintenanceDb.select().from(organizationsTable).where(eq(organizationsTable.id, organization.id));
-  const tenant = await loadTenant(organizationRow.tenantId);
-  if (!tenant) throw new Error(`orgContextOf: no tenant ${organizationRow.tenantId}`);
+  const tenant = await loadTenant(organizationRow.id);
+  if (!tenant) throw new Error(`orgContextOf: no tenant ${organizationRow.id}`);
   const [user] = await maintenanceDb.select().from(usersTable).where(eq(usersTable.id, userId));
   return organizationMemberContext({ var: { db } }, { user, tenant, organization: organizationRow });
 }

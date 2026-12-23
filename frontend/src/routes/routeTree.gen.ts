@@ -27,6 +27,7 @@ import { Route as PublicErrorRouteImport } from './_public/error'
 import { Route as PublicThumbnailRouteImport } from './_public/thumbnail'
 import { Route as EmbedAtChar123organizationSlugChar125RouteRouteImport } from './embed/@{$organizationSlug}/route'
 import { Route as EmbedNRouteImport } from './embed/n'
+import { Route as ShareEntityTypeRouteImport } from './share.$entityType'
 import { Route as AppAtChar123organizationSlugChar125IndexRouteImport } from './_app/@{$organizationSlug}/index'
 import { Route as AppAtChar123organizationSlugChar125OrganizationRouteRouteImport } from './_app/@{$organizationSlug}/organization/route'
 import { Route as AppLinkCodeRouteImport } from './_app/link.$code'
@@ -53,7 +54,6 @@ import { Route as PublicDocsSchemasRouteImport } from './_public/docs/schemas'
 import { Route as PublicLegalIndexRouteImport } from './_public/legal.index'
 import { Route as PublicLegalSubjectRouteImport } from './_public/legal.$subject'
 import { Route as EmbedAtChar123organizationSlugChar125OrganizationRouteImport } from './embed/@{$organizationSlug}/organization'
-import { Route as ShareTenantIdEntityTypeRouteImport } from './share.$tenantId.$entityType'
 import { Route as AppAtChar123organizationSlugChar125OrganizationToolRouteImport } from './_app/@{$organizationSlug}/organization/$tool'
 import { Route as AppAtChar123organizationSlugChar125OrganizationAttachmentsRouteImport } from './_app/@{$organizationSlug}/organization/attachments'
 import { Route as AppAtChar123organizationSlugChar125OrganizationMembersRouteImport } from './_app/@{$organizationSlug}/organization/members'
@@ -151,6 +151,11 @@ const EmbedNRoute = EmbedNRouteImport.update({
   id: '/n',
   path: '/n',
   getParentRoute: () => EmbedRouteRoute,
+} as any)
+const ShareEntityTypeRoute = ShareEntityTypeRouteImport.update({
+  id: '/share/$entityType',
+  path: '/share/$entityType',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppAtChar123organizationSlugChar125IndexRoute =
   AppAtChar123organizationSlugChar125IndexRouteImport.update({
@@ -286,11 +291,6 @@ const EmbedAtChar123organizationSlugChar125OrganizationRoute =
     path: '/organization',
     getParentRoute: () => EmbedAtChar123organizationSlugChar125RouteRoute,
   } as any)
-const ShareTenantIdEntityTypeRoute = ShareTenantIdEntityTypeRouteImport.update({
-  id: '/share/$tenantId/$entityType',
-  path: '/share/$tenantId/$entityType',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AppAtChar123organizationSlugChar125OrganizationToolRoute =
   AppAtChar123organizationSlugChar125OrganizationToolRouteImport.update({
     id: '/$tool',
@@ -359,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
+  '/share/$entityType': typeof ShareEntityTypeRoute
   '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
@@ -382,7 +383,6 @@ export interface FileRoutesByFullPath {
   '/docs/schemas': typeof PublicDocsSchemasRoute
   '/legal/$subject': typeof PublicLegalSubjectRoute
   '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
   '/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs/': typeof PublicDocsIndexRoute
   '/legal/': typeof PublicLegalIndexRoute
@@ -409,6 +409,7 @@ export interface FileRoutesByTo {
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
+  '/share/$entityType': typeof ShareEntityTypeRoute
   '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
@@ -432,7 +433,6 @@ export interface FileRoutesByTo {
   '/docs/schemas': typeof PublicDocsSchemasRoute
   '/legal/$subject': typeof PublicLegalSubjectRoute
   '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
   '/@{$organizationSlug}': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs': typeof PublicDocsIndexRoute
   '/legal': typeof PublicLegalIndexRoute
@@ -464,6 +464,7 @@ export interface FileRoutesById {
   '/_public/error': typeof PublicErrorRoute
   '/_public/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
+  '/share/$entityType': typeof ShareEntityTypeRoute
   '/_app/': typeof AppIndexRoute
   '/_app/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/_app/link/$code': typeof AppLinkCodeRoute
@@ -488,7 +489,6 @@ export interface FileRoutesById {
   '/_public/docs/schemas': typeof PublicDocsSchemasRoute
   '/_public/legal/$subject': typeof PublicLegalSubjectRoute
   '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
   '/_app/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/_public/docs/': typeof PublicDocsIndexRoute
   '/_public/legal/': typeof PublicLegalIndexRoute
@@ -519,6 +519,7 @@ export interface FileRouteTypes {
     | '/error'
     | '/thumbnail'
     | '/embed/n'
+    | '/share/$entityType'
     | '/@{$organizationSlug}/organization'
     | '/link/$code'
     | '/system/$tool'
@@ -542,7 +543,6 @@ export interface FileRouteTypes {
     | '/docs/schemas'
     | '/legal/$subject'
     | '/embed/@{$organizationSlug}/organization'
-    | '/share/$tenantId/$entityType'
     | '/@{$organizationSlug}/'
     | '/docs/'
     | '/legal/'
@@ -569,6 +569,7 @@ export interface FileRouteTypes {
     | '/error'
     | '/thumbnail'
     | '/embed/n'
+    | '/share/$entityType'
     | '/@{$organizationSlug}/organization'
     | '/link/$code'
     | '/system/$tool'
@@ -592,7 +593,6 @@ export interface FileRouteTypes {
     | '/docs/schemas'
     | '/legal/$subject'
     | '/embed/@{$organizationSlug}/organization'
-    | '/share/$tenantId/$entityType'
     | '/@{$organizationSlug}'
     | '/docs'
     | '/legal'
@@ -623,6 +623,7 @@ export interface FileRouteTypes {
     | '/_public/error'
     | '/_public/thumbnail'
     | '/embed/n'
+    | '/share/$entityType'
     | '/_app/'
     | '/_app/@{$organizationSlug}/organization'
     | '/_app/link/$code'
@@ -647,7 +648,6 @@ export interface FileRouteTypes {
     | '/_public/docs/schemas'
     | '/_public/legal/$subject'
     | '/embed/@{$organizationSlug}/organization'
-    | '/share/$tenantId/$entityType'
     | '/_app/@{$organizationSlug}/'
     | '/_public/docs/'
     | '/_public/legal/'
@@ -665,7 +665,7 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   PublicRouteRoute: typeof PublicRouteRouteWithChildren
   EmbedRouteRoute: typeof EmbedRouteRouteWithChildren
-  ShareTenantIdEntityTypeRoute: typeof ShareTenantIdEntityTypeRoute
+  ShareEntityTypeRoute: typeof ShareEntityTypeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -795,6 +795,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/embed/n'
       preLoaderRoute: typeof EmbedNRouteImport
       parentRoute: typeof EmbedRouteRoute
+    }
+    '/share/$entityType': {
+      id: '/share/$entityType'
+      path: '/share/$entityType'
+      fullPath: '/share/$entityType'
+      preLoaderRoute: typeof ShareEntityTypeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/@{$organizationSlug}/': {
       id: '/_app/@{$organizationSlug}/'
@@ -977,13 +984,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/embed/@{$organizationSlug}/organization'
       preLoaderRoute: typeof EmbedAtChar123organizationSlugChar125OrganizationRouteImport
       parentRoute: typeof EmbedAtChar123organizationSlugChar125RouteRoute
-    }
-    '/share/$tenantId/$entityType': {
-      id: '/share/$tenantId/$entityType'
-      path: '/share/$tenantId/$entityType'
-      fullPath: '/share/$tenantId/$entityType'
-      preLoaderRoute: typeof ShareTenantIdEntityTypeRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/_app/@{$organizationSlug}/organization/$tool': {
       id: '/_app/@{$organizationSlug}/organization/$tool'
@@ -1261,7 +1261,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   PublicRouteRoute: PublicRouteRouteWithChildren,
   EmbedRouteRoute: EmbedRouteRouteWithChildren,
-  ShareTenantIdEntityTypeRoute: ShareTenantIdEntityTypeRoute,
+  ShareEntityTypeRoute: ShareEntityTypeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

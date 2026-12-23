@@ -50,9 +50,8 @@ vi.mock('@uppy/core', () => ({
 
 const writeRows = vi.fn();
 vi.mock('~/query/lists/write-rows', () => ({ writeRows: (...args: unknown[]) => writeRows(...args) }));
-vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
+vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => undefined }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
-vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/monitoring', () => ({ captureHandledError: vi.fn() }));
 
 import { ApiError } from '~/lib/api';
@@ -106,7 +105,7 @@ describe('uploadService: files uploaded after their row was created', () => {
 
     expect(addedFiles[0]?.meta).toEqual({ attachmentId });
     expect(linkAttachmentKeys).toHaveBeenCalledWith({
-      path: { tenantId: 'tenant-1', organizationId: 'org-1', attachmentId },
+      path: { organizationId: 'org-1', attachmentId },
       body: { keys: { original: storedKey }, convertedContentType: null },
     });
     expect(writeRows).toHaveBeenCalledWith([{ id: attachmentId }]);
@@ -139,7 +138,7 @@ describe('uploadService: files uploaded after their row was created', () => {
 
 describe('uploadService: a file that waits to replace a stored one', () => {
   const replacesKey = `/org-1/user-1/${attachmentId}-first.png`;
-  const path = { tenantId: 'tenant-1', organizationId: 'org-1', attachmentId };
+  const path = { organizationId: 'org-1', attachmentId };
   const replaceBody = { keys: { original: storedKey }, convertedContentType: null, filename: 'shot.png', contentType: 'image/png', size: 3 };
   const replacedRow = { id: attachmentId, keys: { original: storedKey }, fileReplacedAt: '2026-12-20T10:00:00.000Z' };
 

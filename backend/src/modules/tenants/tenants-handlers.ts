@@ -16,7 +16,8 @@ app.openapi(tenantRoutes.listTenants, async (ctx) => {
 });
 
 app.openapi(tenantRoutes.updateTenant, async (ctx) => {
-  return ctx.json(await updateTenantOp(ctx, ctx.req.valid('param').tenantId, ctx.req.valid('json')), 200);
+  // Lowercased: the guard caches key a tenant by its stored id.
+  return ctx.json(await updateTenantOp(ctx, ctx.req.valid('param').tenantId.toLowerCase(), ctx.req.valid('json')), 200);
 });
 
 export const tenantHandlers = app;

@@ -10,7 +10,7 @@ export {
   homeIdsOf,
 } from '#/mocks/mock-channel-id-columns';
 export { mockChannelColumns, mockProductColumns, mockShareColumns } from '#/mocks/mock-entity-columns';
-export { mockNanoid, mockTenantId, mockUuid, scriptIdPrefix, scriptUuidPrefix, setMockContext, withMockContext } from '#/mocks/mock-ids';
+export { mockNanoid, mockUuid, scriptIdPrefix, scriptUuidPrefix, setMockContext, withMockContext } from '#/mocks/mock-ids';
 export { mockListPage } from '#/mocks/mock-list-page';
 export { mockMany } from '#/mocks/mock-many';
 export { mockPastIsoDate } from '#/mocks/mock-past-iso-date';

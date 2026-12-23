@@ -9,11 +9,11 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { entityTables, type RuntimePrivilege } from '#/tables';
 
-/** Tables in public that carry a tenant_id; a partition goes with its parent. */
+/** Tables in public that carry an organization_id, the tenant column; a partition goes with its parent. */
 async function findTenantTables(db: DbOrTx): Promise<string[]> {
   const rows = await db.execute<{ name: string }>(
     sql`SELECT c.relname::text AS name FROM pg_class c
-    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
     'objects',
   );
@@ -22,7 +22,7 @@ async function findTenantTables(db: DbOrTx): Promise<string[]> {
 
 /**
  * Classifies the database's tables for RLS and privileges; the policies live in the Drizzle schema files
- * (`pgPolicy()`). A table with a tenant_id is under RLS, with its one tenant policy, unless `tenantTablesOutsideRls` lists it.
+ * (`pgPolicy()`). A table with an organization_id is under RLS, with its one tenant policy, unless `tenantTablesOutsideRls` lists it.
  */
 export async function classifyRlsTables(db: DbOrTx): Promise<{
   rlsTables: string[];
@@ -40,7 +40,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   // Owned by `admin_role` and written only by its definer triggers: a request writes no row of its own.
   const definerFedTables = ['deleted_storage'];
 
-  // Tables with a tenant_id and no tenant policy, each with its reason.
+  // Tables with an organization_id and no tenant policy, each with its reason.
   const tenantTablesOutsideRls: Record<string, string> = {
     ...Object.fromEntries(channelTableNames.map((t) => [t, "a user's menu reads their channels across tenants"])),
     [getTableName(membershipsTable)]: "a user's menu and stream read their memberships across tenants",
@@ -55,6 +55,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     api_keys: 'read before a tenant is known: the API key guard finds the tenant through the key',
     oauth_clients: 'read before a tenant is known: an OAuth endpoint finds the tenant through its client',
     activities: 'written only by CDC, never by a request',
+    active_days: "a user's own, stamped outside a tenant transaction: the pair outlives a membership and goes with the user row too",
     ...Object.fromEntries(definerFedTables.map((t) => [t, 'written only by a definer trigger, never by a request'])),
     ...appTenantTablesOutsideRls,
   };
@@ -132,10 +133,9 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
   const relayLockedTables = productTableNames;
 
-  // Tables without a tenant_id that name an organization or key to a tenant table; the release verify refuses any other.
-  // A table that holds a tenant's rows carries a tenant_id.
+  // Tables without an organization_id that key to a tenant table; the release verify refuses any other.
+  // A table that holds a tenant's rows carries an organization_id.
   const tablesWithoutTenant: Record<string, string> = {
-    active_days: "a user's own: the pair outlives a membership and goes with the user row as much as with the organization",
     sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
     lti_installations: "extends its service account, one tenant's row, and is read only through it",
     lti_context_memberships: "extends its LTI context and membership, one tenant's rows, and is read only through them",
@@ -161,7 +161,7 @@ export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
-  // The function answers tenant, type and id for an exact code; the read under that tenant decides.
+  // The function answers organization, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
   // The same for a link code, which names a row of any product type and opens none.
   { name: 'find_linked_row', definer: true },

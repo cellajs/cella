@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { mockTenantId, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
+import { mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
 export const mockConnectionResponse = (key = 'connection:default') =>
   withFakerSeed(key, () => ({
     id: mockUuid(),
-    tenantId: mockTenantId(),
+    organizationId: mockUuid(),
     kind: 'sso' as const,
     federation: 'surfconext',
     issuer: null,
@@ -24,7 +24,7 @@ export const mockConnectionResponse = (key = 'connection:default') =>
 export const mockLtiConnectionResponse = (key = 'connection:lti') =>
   withFakerSeed(key, () => ({
     id: mockUuid(),
-    tenantId: mockTenantId(),
+    organizationId: mockUuid(),
     kind: 'lti' as const,
     federation: null,
     issuer: 'https://lms.example.com',

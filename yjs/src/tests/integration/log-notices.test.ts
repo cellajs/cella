@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeLogNotice, type LogNotice, yjsLogChannel } from '#/modules/yjs/helpers/yjs-log';
@@ -18,18 +18,17 @@ vi.mock('../../constants', async (importOriginal) => {
 
 const { appendUpdate, findDocument } = await import('../../data/storage');
 
-const tenantId = 'yjs-notices-tenant';
 const organizationId = '00000000-0000-4000-a000-0000000000c1';
 const userId = '00000000-0000-4000-a000-0000000000c2';
 
-const docOf = (): YjsDocRef => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), tenantId, organizationId });
+const docOf = (): YjsDocKey => ({ entityType: appConfig.productEntityTypes[0], entityId: randomUUID(), organizationId });
 
 let admin: pg.Client;
 let listener: pg.Client;
 /** Payloads heard on the log channel, in commit order. */
 const heard: string[] = [];
 
-const heardFor = ({ entityId }: YjsDocRef) =>
+const heardFor = ({ entityId }: YjsDocKey) =>
   heard.map(decodeLogNotice).filter((notice): notice is LogNotice => notice !== null && notice.entityId === entityId);
 
 /** Returns once a notice sent now is heard: notices arrive in commit order, and every earlier one has arrived too. */
@@ -39,7 +38,7 @@ async function barrier(): Promise<void> {
   await until(() => heard.includes(token), 5000);
 }
 
-async function appended(doc: YjsDocRef, seedId: string, key: string): Promise<number> {
+async function appended(doc: YjsDocKey, seedId: string, key: string): Promise<number> {
   const result = await appendUpdate(doc, userId, mapUpdate(key, 1), seedId, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
@@ -48,8 +47,8 @@ async function appended(doc: YjsDocRef, seedId: string, key: string): Promise<nu
 beforeAll(async () => {
   admin = new pg.Client({ connectionString: testDatabaseUrl });
   await admin.connect();
-  await cleanupSeed(admin, { tenantIds: [tenantId] });
-  await seedOrg(admin, tenantId, organizationId, 'yjs-notices');
+  await cleanupSeed(admin, { organizationIds: [organizationId] });
+  await seedOrg(admin, organizationId, 'yjs-notices');
   listener = new pg.Client({ connectionString: testDatabaseUrl });
   await listener.connect();
   listener.on('notification', ({ channel, payload }) => {
@@ -60,7 +59,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await listener.end();
-  await cleanupSeed(admin, { tenantIds: [tenantId] });
+  await cleanupSeed(admin, { organizationIds: [organizationId] });
   await admin.end();
 });
 
@@ -81,8 +80,8 @@ describe("a relay's appends announce themselves after commit, batched", () => {
 
     await until(() => heardFor(one).length > 0 && heardFor(two).length > 0, delayMs * 5);
     await barrier();
-    expect(heardFor(one)).toEqual([{ tenantId, entityType: one.entityType, entityId: one.entityId, logIds: [first, third] }]);
-    expect(heardFor(two)).toEqual([{ tenantId, entityType: two.entityType, entityId: two.entityId, logIds: [second] }]);
+    expect(heardFor(one)).toEqual([{ organizationId, entityType: one.entityType, entityId: one.entityId, logIds: [first, third] }]);
+    expect(heardFor(two)).toEqual([{ organizationId, entityType: two.entityType, entityId: two.entityId, logIds: [second] }]);
   });
 
   it('announces nothing for an append that rolled back', async () => {

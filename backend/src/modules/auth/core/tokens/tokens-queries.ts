@@ -205,7 +205,7 @@ export const findTokenBySingleUse = async (ctx: DbContext, { id, cookie }: FindT
 /** Inserts an unaddressed handoff token and returns its id. */
 export const insertHandoffToken = async (
   ctx: DbContext,
-  { values }: { values: Omit<InsertTokenModel, 'email'> & { kind: HandoffTokenKind; tenantId: string } },
+  { values }: { values: Omit<InsertTokenModel, 'email'> & { kind: HandoffTokenKind; organizationId: string } },
 ) => {
   const [inserted] = await ctx.var.db.insert(tokensTable).values(values).returning({ id: tokensTable.id });
   return inserted;
@@ -214,7 +214,7 @@ export const insertHandoffToken = async (
 const handoffColumns = {
   id: tokensTable.id,
   kind: tokensTable.kind,
-  tenantId: tokensTable.tenantId,
+  organizationId: tokensTable.organizationId,
   createdBy: tokensTable.createdBy,
   userId: tokensTable.userId,
   ltiResourceLinkId: tokensTable.ltiResourceLinkId,
@@ -222,14 +222,14 @@ const handoffColumns = {
   expiresAt: tokensTable.expiresAt,
 };
 
-/** Narrows a handoff row's `tenantId` to non-null; throws if missing. */
-const handedOff = <T extends { id: string; tenantId: string | null }>(row: T) => {
-  if (row.tenantId === null) throw new Error(`Token ${row.id} holds no tenant`);
-  return { ...row, tenantId: row.tenantId };
+/** Narrows a handoff row's `organizationId` to non-null; throws if missing. */
+const handedOff = <T extends { id: string; organizationId: string | null }>(row: T) => {
+  if (row.organizationId === null) throw new Error(`Token ${row.id} holds no organization`);
+  return { ...row, organizationId: row.organizationId };
 };
 
-/** Handoff token row with non-null `tenantId` and no secret hashes. */
-export type HandoffToken = Omit<Pick<UnsafeTokenModel, keyof typeof handoffColumns>, 'tenantId'> & { tenantId: string };
+/** Handoff token row with non-null `organizationId` and no secret hashes. */
+export type HandoffToken = Omit<Pick<UnsafeTokenModel, keyof typeof handoffColumns>, 'organizationId'> & { organizationId: string };
 
 export interface HandoffRef {
   kind: HandoffTokenKind;

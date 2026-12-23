@@ -49,12 +49,12 @@ describe('List pages', async () => {
   it('counts every pending invitation, whatever the page size and skip', async () => {
     await clearSecurityTestData();
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('total-org-admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('total-org-admin@example.com', organization.id, adminRole);
     for (const email of ['total-a@example.com', 'total-b@example.com', 'total-c@example.com']) {
       await createInvitation({ organization, email, createdBy: admin.id });
     }
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
 
     for (const page of [
       { maxPageSize: 1, skip: 0 },
@@ -138,10 +138,10 @@ describe('List pages', async () => {
   it('ends where the rows end, whatever the counter total claims', async () => {
     const tenant = await createTestTenant(call, 'list-pages-counter');
     const organization = tenant.organization;
-    const plan = await seedAttachmentHome({ id: organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    const plan = await seedAttachmentHome({ id: organization.id }, tenant.user.id);
     const ids = [generateId(), generateId(), generateId()];
     for (const id of ids) {
-      await insertAttachmentIn(plan, { id, tenantId: tenant.tenantId, createdBy: tenant.user.id });
+      await insertAttachmentIn(plan, { id, createdBy: tenant.user.id });
     }
     const counts = { 'e:c:attachment': 50 };
     await maintenanceDb
@@ -154,7 +154,7 @@ describe('List pages', async () => {
     do {
       const query = { maxPageSize: 2, ...(pageToken && { pageToken }) };
       const answer = await call(listAttachments, {
-        path: { tenantId: tenant.tenantId, organizationId: organization.id },
+        path: { organizationId: organization.id },
         query,
         headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
       });

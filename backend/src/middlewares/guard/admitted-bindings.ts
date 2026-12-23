@@ -26,17 +26,19 @@ export const admissionRefusal = async (
 };
 
 /** A person's memberships in the tenants that admit this sign-in now. */
-export const admitUserMemberships = async <B extends { tenantId: string }>(ctx: DbContext, signIn: SignedInPerson, held: B[]): Promise<B[]> => {
-  const tenantIds = [...new Set(held.map(({ tenantId }) => tenantId))];
-  const refusals = new Map(await Promise.all(tenantIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)));
-  return held.filter(({ tenantId }) => !refusals.get(tenantId));
+export const admitUserMemberships = async <B extends { organizationId: string }>(ctx: DbContext, signIn: SignedInPerson, held: B[]): Promise<B[]> => {
+  const organizationIds = [...new Set(held.map(({ organizationId }) => organizationId))];
+  const refusals = new Map(
+    await Promise.all(organizationIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)),
+  );
+  return held.filter(({ organizationId }) => !refusals.get(organizationId));
 };
 
-/** The memberships a session holds: for an embedded (`lti`) session, only those in its connection's tenant. */
-export const sessionMemberships = <B extends { tenantId: string }>(
+/** The memberships a session holds: for an embedded (`lti`) session, only those in its connection's organization. */
+export const sessionMemberships = <B extends { organizationId: string }>(
   held: B[],
-  { authMethod, connectionTenantId }: { authMethod: string; connectionTenantId: string | null },
-): B[] => (authMethod === 'lti' ? held.filter(({ tenantId }) => tenantId === connectionTenantId) : held);
+  { authMethod, connectionOrganizationId }: { authMethod: string; connectionOrganizationId: string | null },
+): B[] => (authMethod === 'lti' ? held.filter(({ organizationId }) => organizationId === connectionOrganizationId) : held);
 
 /** Sets the actor with admitted memberships only (hiding tenants that reject this sign-in); requires `db`. */
 export const setAdmittedUserActor = async (ctx: Context<Env>, actor: UserActor, held: GuardVariables['memberships']): Promise<void> => {

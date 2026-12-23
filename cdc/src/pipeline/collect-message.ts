@@ -145,7 +145,7 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
       if (msg.prefix === securityEventPrefix) {
         // Security events are emitted outside transactions after their outcome.
         if (msg.transactional || !msg.messageLsn) return dropMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
-        const activity = await parseSecurityEvent(msg.content);
+        const activity = parseSecurityEvent(msg.content);
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
         return;
       }

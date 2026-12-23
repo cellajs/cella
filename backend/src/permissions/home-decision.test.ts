@@ -43,14 +43,13 @@ const hierarchy = wideHierarchy;
 
 const org = 'org-1';
 const [p1, p2, p3] = ['project-1', 'project-2', 'project-3'];
-const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', tenantId: 'tenant-1', organizationId: org }]));
+const projects = new Map([p1, p2, p3].map((id) => [id, { id, entityType: 'project', organizationId: org }]));
 // The wide fixture's `project` is no entity type of this app: no model of its tables fits the row.
 vi.mocked(resolveEntity).mockImplementation(async (_ctx, { identifier }) => projects.get(identifier) as never);
 
 const cleo = {
   var: {
     db: {},
-    tenantId: 'tenant-1',
     organization: { id: org },
     organizationId: org,
     actor: { id: 'cleo', bindings: [wideBinding('project', p1, 'member'), wideBinding('project', p2, 'guest')], scopes: null },

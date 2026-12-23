@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { z } from '@hono/zod-openapi';
+import type { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, type ProductEntityType } from 'shared';
 import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, publicGuard, tenantGuard } from '#/middlewares/guard';
 import { sharedReadLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { linkCodeBodySchema, shareAnswerSchema, shareBodySchema, unshareBodySchema } from '#/modules/entities/share-schema';
-import { tenantOrgParamSchema, validIdSchema } from '#/schemas';
+import { organizationParamSchema, validIdSchema } from '#/schemas';
 
 const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).toUpperCase()}${entityType.slice(1)}`;
 
@@ -14,7 +14,7 @@ const typeNameOf = (entityType: ProductEntityType) => `${entityType.charAt(0).to
 export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, entitySchema: S, tags: string[]) => {
   const idParam = appConfig.entityIdColumnKeys[entityType];
   const typeName = typeNameOf(entityType);
-  const params = tenantOrgParamSchema.extend({ [idParam]: validIdSchema });
+  const params = organizationParamSchema.extend({ [idParam]: validIdSchema });
   const common = {
     xEnabledBy: { product: entityType },
     xGuard: [actorGuard, tenantGuard, orgGuard],
@@ -51,10 +51,7 @@ export const shareRoutes = <S extends z.ZodType>(entityType: ProductEntityType, 
 
 /** How every visitor route refuses, as its description states it. */
 export const visitorRefusals =
-  'Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.';
-
-/** The tenant from the share page's path. */
-export const visitorParamSchema = z.object({ tenantId: validIdSchema });
+  'Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled.';
 
 /** The visitor's `~open-share` of a shared product; a visitor route takes the link code in its body. */
 export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityType, tags: string[], viewSchema: S) => {
@@ -68,7 +65,7 @@ export const openShareRoute = <S extends z.ZodType>(entityType: ProductEntityTyp
       path: '/~open-share',
       summary: `Open shared ${entityType}`,
       description: `Returns the visitor view of the shared ${entityType} matching the link code, exposing only the item's ID and its attachment IDs. ${visitorRefusals}`,
-      request: { params: visitorParamSchema, body: jsonBody(linkCodeBodySchema) },
+      request: { body: jsonBody(linkCodeBodySchema) },
       responses: { 200: json(`Shared ${entityType}`, viewSchema) },
     }),
   });

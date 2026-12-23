@@ -3,11 +3,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { ArrowUpRightIcon, CopyIcon, UserRoundPlusIcon } from 'lucide-react';
+import { ArrowUpRightIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
-import { CopyRef } from '~/modules/common/copy-ref/copy-ref';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
@@ -98,17 +97,6 @@ export const useColumns = () => {
             <MatchReason text={row.id} shownText={row.organization?.name ?? ''} />
           </span>
         </Button>
-      ),
-    },
-    {
-      key: 'id',
-      name: t('c:id'),
-      minBreakpoint: 'md',
-      width: 96,
-      renderCell: ({ row, tabIndex }) => (
-        <CopyRef label={row.id} hint={t('c:copy')} icon={CopyIcon} copy={() => row.id} tabIndex={tabIndex}>
-          <HighlightText text={row.id} />
-        </CopyRef>
       ),
     },
     {

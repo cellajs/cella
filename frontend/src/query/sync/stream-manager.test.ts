@@ -116,7 +116,6 @@ const changeFrame = (organizationId: string): StreamChange => ({
   action: 'update',
   productType: 'attachment',
   organizationId,
-  tenantId: 'tenant-1',
   channelId: null,
   path: organizationId,
   rows: [],

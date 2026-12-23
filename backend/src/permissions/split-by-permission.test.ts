@@ -18,16 +18,14 @@ vi.mock('shared', async (importOriginal) => ({
   rowToCheck: vi.fn(() => ({})),
 }));
 
-const tenant = 'tenant-a';
 const org = 'org-a';
 
 describe('splitByPermission', () => {
-  const ctx = { var: { db: baseDb, tenantId: tenant, organizationId: org, actor: { kind: 'user', id: 'user-1', bindings: [], scopes: null } } };
+  const ctx = { var: { db: baseDb, organizationId: org, actor: { kind: 'user', id: 'user-1', bindings: [], scopes: null } } };
   const caller = ctx as unknown as ActorContext;
 
   const row = (id: string, overrides: Record<string, unknown> = {}) => ({
     id,
-    tenantId: tenant,
     organizationId: org,
     createdBy: 'user-1',
     ...overrides,

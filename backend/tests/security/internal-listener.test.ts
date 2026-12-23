@@ -102,7 +102,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   const materializeBody = (text: string) => ({
     entityType: 'attachment',
     entityId: attachment.id,
-    tenantId: owner.tenantId,
     organizationId: owner.organization.id,
     editors: [owner.user.id],
     editedAt: new Date().toISOString(),

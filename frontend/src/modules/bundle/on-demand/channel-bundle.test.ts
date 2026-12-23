@@ -53,7 +53,7 @@ vi.mock('~/lib/entity-modules', () => ({
 
 const { channelBundleEntries, rowsBundleEntries } = await import('~/modules/bundle/on-demand/channel-bundle');
 
-const scope = { tenantId: 't', organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
+const scope = { organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
 const paragraph = (text: string, children: unknown[] = []) => ({ type: 'paragraph', content: [{ type: 'text', text, styles: {} }], children });
 const row = (id: string, name: string, description: string) => ({ id, name, description, organizationId: 'o' });
 

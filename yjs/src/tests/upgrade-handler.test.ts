@@ -273,11 +273,11 @@ describe('setupConnectionHandler: queued frames', () => {
   });
 
   /** A socket of the tenant whose first sync frame stays pending, with `mebibytes` sync frames of 1 MiB sent behind it. */
-  async function queueBehindSlowFrame(tenantId: string, mebibytes: number) {
+  async function queueBehindSlowFrame(organizationId: string, mebibytes: number) {
     const slow = deferred();
     applyGate.hold = slow.promise;
-    const token = createSignedToken({ userId: 'user-1', entityId: `entity-${tenantId}`, tenantId });
-    const socket = await openSocket(`${baseUrl}/entity-${tenantId}?token=${token}`);
+    const token = createSignedToken({ userId: 'user-1', entityId: `entity-${organizationId}`, organizationId });
+    const socket = await openSocket(`${baseUrl}/entity-${organizationId}?token=${token}`);
     const calls = vi.mocked(applyFrame).mock.calls.length;
     socket.ws.send(new Uint8Array([0, 2, 0]));
     await until(() => vi.mocked(applyFrame).mock.calls.length > calls);
@@ -287,49 +287,49 @@ describe('setupConnectionHandler: queued frames', () => {
   const stillOpen = (closed: Promise<unknown>) => Promise.race([closed, sleep(2000, 'still open')]);
 
   it('must not let one socket queue without bound behind a slow frame: past its own cap it closes with 1011', async () => {
-    const { closed, slow } = await queueBehindSlowFrame('tenant-slow', resourceLimits.socket.maxQueuedBytes / (1024 * 1024) + 1);
+    const { closed, slow } = await queueBehindSlowFrame('org-slow', resourceLimits.socket.maxQueuedBytes / (1024 * 1024) + 1);
 
     expect(await stillOpen(closed)).toEqual({ code: 1011, reason: 'Too many queued frames' });
     slow.release();
-    await until(() => heldBy('tenant-slow') === undefined);
+    await until(() => heldBy('org-slow') === undefined);
   });
 
   it("must not let one tenant's queued frames crowd out another's: past its part it closes with 1013, another tenant's frame is queued", async () => {
     lowerParts.set(resourceLimits.relay.maxQueuedBytes, 2 * 1024 * 1024);
-    const crowd = await queueBehindSlowFrame('tenant-crowd', 3);
+    const crowd = await queueBehindSlowFrame('org-crowd', 3);
     expect(await stillOpen(crowd.closed)).toEqual({ code: 1013, reason: 'Tenant at its part of queued frames' });
 
-    const calm = await queueBehindSlowFrame('tenant-calm', 1);
-    await until(() => (heldBy('tenant-calm')?.queuedBytes ?? 0) > 1024 * 1024);
+    const calm = await queueBehindSlowFrame('org-calm', 1);
+    await until(() => (heldBy('org-calm')?.queuedBytes ?? 0) > 1024 * 1024);
     crowd.slow.release();
     calm.slow.release();
     calm.ws.close();
-    await until(() => heldBy('tenant-crowd') === undefined && heldBy('tenant-calm') === undefined);
+    await until(() => heldBy('org-crowd') === undefined && heldBy('org-calm') === undefined);
   });
 
   it("must not let one tenant's sockets take the relay: past its part the upgrade answers 429, another tenant's opens", async () => {
     lowerParts.set(resourceLimits.relay.maxSockets, 1);
-    const open = (tenantId: string) => connect(`/entity-1?token=${createSignedToken({ userId: 'user-1', tenantId })}`);
-    const first = await open('tenant-many');
-    const refused = await open('tenant-many');
-    const other = await open('tenant-few');
+    const open = (organizationId: string) => connect(`/entity-1?token=${createSignedToken({ userId: 'user-1', organizationId })}`);
+    const first = await open('org-many');
+    const refused = await open('org-many');
+    const other = await open('org-few');
 
     expect(refused.error?.message).toContain('429');
     expect([first.error, first.closeCode, other.error, other.closeCode]).toEqual([undefined, undefined, undefined, undefined]);
     first.ws.close();
     other.ws.close();
-    await until(() => heldBy('tenant-many') === undefined && heldBy('tenant-few') === undefined);
+    await until(() => heldBy('org-many') === undefined && heldBy('org-few') === undefined);
   });
 
   it("must not leave a socket's frames charged to its tenant once they ran, nor its place once it closed", async () => {
-    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-charged', tenantId: 'tenant-charged' });
+    const token = createSignedToken({ userId: 'user-1', entityId: 'entity-charged', organizationId: 'org-charged' });
     const { ws, closed } = await openSocket(`${baseUrl}/entity-charged?token=${token}`);
     for (let i = 0; i < 3; i++) ws.send(new Uint8Array([0, 2, 7]));
-    await until(() => applied.length === 3 && heldBy('tenant-charged')?.queuedBytes === 0);
-    expect(heldBy('tenant-charged')).toEqual({ sockets: 1, queuedBytes: 0, unsentBytes: 0 });
+    await until(() => applied.length === 3 && heldBy('org-charged')?.queuedBytes === 0);
+    expect(heldBy('org-charged')).toEqual({ sockets: 1, queuedBytes: 0, unsentBytes: 0 });
 
     ws.close();
     await closed;
-    await until(() => heldBy('tenant-charged') === undefined);
+    await until(() => heldBy('org-charged') === undefined);
   });
 });

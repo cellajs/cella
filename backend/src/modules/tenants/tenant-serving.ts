@@ -23,14 +23,14 @@ export const statusRefusal = (tenant: TenantModel | undefined): TenantStatusRefu
 export const tenantServesWhere = (): SQL =>
   sql`${tenantsTable.status} = 'active' AND (${tenantsTable.expiresAt} IS NULL OR ${tenantsTable.expiresAt} > ${getIsoDate()})`;
 
-/** Admits a row whose tenant (the `tenantId` column) serves now, for a read across tenants. */
-export const servingTenantWhere = (tenantId: AnyPgColumn): SQL =>
-  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantServesWhere()})`;
+/** Admits a row whose tenant (the `organizationId` column) serves now, for a read across tenants. */
+export const servingTenantWhere = (organizationId: AnyPgColumn): SQL =>
+  sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationId} AND ${tenantServesWhere()})`;
 
 /** A connection takes sign-ins, launches and imports while it is active and its tenant serves. */
-export const connectionServes = async (connection: { status: string; tenantId: string }): Promise<boolean> => {
+export const connectionServes = async (connection: { status: string; organizationId: string }): Promise<boolean> => {
   if (connection.status !== 'active') return false;
-  return !statusRefusal(await loadTenant(connection.tenantId));
+  return !statusRefusal(await loadTenant(connection.organizationId));
 };
 
 /** A tenant's 403 for an actor: `sso_required` when the policy requires SSO, else `forbidden` with no reason. */

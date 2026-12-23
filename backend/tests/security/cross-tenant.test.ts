@@ -1,8 +1,11 @@
 // review:unreviewed
 
-import { batchCreateAttachments, getOrganization, listAttachments, presignAttachmentUrls, updateOrganization } from 'sdk';
+import { eq } from 'drizzle-orm';
+import { batchCreateAttachments, deleteOrganization, getOrganization, listAttachments, presignAttachmentUrls, updateOrganization } from 'sdk';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { baseDb as db } from '#/db/db';
+import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders } from '../fixtures';
 import { expectRefusal } from '../helpers';
 import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
@@ -23,8 +26,8 @@ describe('Cross-tenant API isolation', async () => {
   beforeAll(async () => {
     tenantA = await createTestTenant(call, 'tenant-a');
     tenantB = await createTestTenant(call, 'tenant-b');
-    homeA = await seedAttachmentHome({ id: tenantA.organization.id, tenantId: tenantA.tenantId }, tenantA.user.id);
-    homeB = await seedAttachmentHome({ id: tenantB.organization.id, tenantId: tenantB.tenantId }, tenantB.user.id);
+    homeA = await seedAttachmentHome({ id: tenantA.organization.id }, tenantA.user.id);
+    homeB = await seedAttachmentHome({ id: tenantB.organization.id }, tenantB.user.id);
   });
 
   afterAll(async () => {
@@ -34,7 +37,7 @@ describe('Cross-tenant API isolation', async () => {
   describe('User A cannot access Tenant B resources', () => {
     it("must not list Tenant B's attachments via User A's session", async () => {
       const { error, response } = await call(listAttachments, {
-        path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
+        path: { organizationId: tenantB.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
       await expectRefusal({ response, error }, 403, 'forbidden');
@@ -42,7 +45,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not read Tenant B's organization via User A's session", async () => {
       const { error, response } = await call(getOrganization, {
-        path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
+        path: { organizationId: tenantB.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
       await expectRefusal({ response, error }, 403, 'forbidden');
@@ -52,7 +55,7 @@ describe('Cross-tenant API isolation', async () => {
   describe('User B cannot access Tenant A resources', () => {
     it("must not list Tenant A's attachments via User B's session", async () => {
       const { error, response } = await call(listAttachments, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
       await expectRefusal({ response, error }, 403, 'forbidden');
@@ -60,7 +63,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not read Tenant A's organization via User B's session", async () => {
       const { error, response } = await call(getOrganization, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
       await expectRefusal({ response, error }, 403, 'forbidden');
@@ -70,7 +73,7 @@ describe('Cross-tenant API isolation', async () => {
   describe('Cross-tenant write denial', () => {
     it("must not create an attachment in Tenant B via User A's session", async () => {
       const { error, response } = await call(batchCreateAttachments, {
-        path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
+        path: { organizationId: tenantB.organization.id },
         body: [attachmentBody('00000000-0000-4000-a000-000000000001', homeB)],
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
@@ -79,16 +82,27 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not rename Tenant B's organization via User A's session", async () => {
       const { error, response } = await call(updateOrganization, {
-        path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
+        path: { organizationId: tenantB.organization.id },
         body: { name: 'Hijacked by A' },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
       await expectRefusal({ response, error }, 403, 'forbidden');
     });
 
+    it("must not delete Tenant B's organization via User A's session", async () => {
+      const { error, response } = await call(deleteOrganization, {
+        path: { organizationId: tenantB.organization.id },
+        headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
+      });
+      await expectRefusal({ response, error }, 403, 'forbidden');
+      // A delete marks the tenant deleted and keeps the row: the tenant must still be active.
+      const [tenantRow] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, tenantB.organization.id));
+      expect(tenantRow.status).toBe('active');
+    });
+
     it("must not create an attachment in Tenant A via User B's session", async () => {
       const { error, response } = await call(batchCreateAttachments, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         body: [attachmentBody('00000000-0000-4000-a000-000000000002', homeA)],
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
@@ -97,7 +111,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not rename Tenant A's organization via User B's session", async () => {
       const { error, response } = await call(updateOrganization, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         body: { name: 'Hijacked by B' },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
@@ -115,7 +129,7 @@ describe('Cross-tenant API isolation', async () => {
       storedKey = `${tenantA.organization.id}/${tenantA.user.id}/${presignAttachmentId}.pdf`;
       const body = attachmentBody(presignAttachmentId, homeA, { keys: { original: storedKey } });
       const { response } = await call(batchCreateAttachments, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         body: [body],
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
@@ -124,7 +138,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("signs Tenant A's attachment for User A (positive control)", async () => {
       const signed = await call(presignAttachmentUrls, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
@@ -137,7 +151,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not sign Tenant A's attachment via User B's session on Tenant A's path", async () => {
       const { error, response } = await call(presignAttachmentUrls, {
-        path: { tenantId: tenantA.tenantId, organizationId: tenantA.organization.id },
+        path: { organizationId: tenantA.organization.id },
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
@@ -146,7 +160,7 @@ describe('Cross-tenant API isolation', async () => {
 
     it("must not sign Tenant A's attachment via its id on User B's own tenant path", async () => {
       const signed = await call(presignAttachmentUrls, {
-        path: { tenantId: tenantB.tenantId, organizationId: tenantB.organization.id },
+        path: { organizationId: tenantB.organization.id },
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });

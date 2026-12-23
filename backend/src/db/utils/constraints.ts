@@ -11,6 +11,3 @@ export const maxLength = {
   /** URLs and storage keys. */
   url: 2048,
 } as const;
-
-/** Longest tenant id; `tenantIdPattern` gives its characters. */
-export const tenantIdLength = 24;

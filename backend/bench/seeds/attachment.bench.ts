@@ -3,7 +3,6 @@
 import { type BenchPool, type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
 import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { buildInsertableProduct } from '#/mocks';
-import { benchTenantId } from '#/utils/bench-identity';
 import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, totalUsers, userId } from './ids';
 
 /** The channels the hierarchy requires above a bench attachment, row `n` of each type; the `home:` name keeps them apart from an app's own seeded channels. */
@@ -14,13 +13,12 @@ export const attachmentHome = (organizationId: string, n: number) =>
 export const benchHome = attachmentHome(benchOrgId, 0);
 
 /** Inserts the channel rows of `home`, organization-first, with the columns every channel table has. */
-export async function insertHomeChannels(pool: BenchPool, home: TestEntityHierarchyPlan, tenantId: string, now: string): Promise<void> {
+export async function insertHomeChannels(pool: BenchPool, home: TestEntityHierarchyPlan, now: string): Promise<void> {
   for (const row of home.seedChannelRows) {
     const ancestorIds = Object.fromEntries(row.ancestorColumns.map((column) => [column.idKey, column.id]));
     await insertSeedRows(pool, row.tableName, [
       {
         id: row.id,
-        tenantId,
         entityType: row.channelType,
         name: `Load Test ${row.channelType}`,
         slug: `xbench-${row.channelType}-${row.id.slice(-12)}`,
@@ -38,7 +36,6 @@ export const loadtestAttachment = (index: number, home = benchHome) =>
     'attachment',
     {
       id: attachmentId(index),
-      tenantId: benchTenantId,
       name: `Load Test Attachment ${index}`,
       filename: `xbench-file-${index}.pdf`,
       contentType: 'application/pdf',
@@ -61,7 +58,7 @@ export default [
           cleanup: async ({ client }) => {
             for (const { tableName } of benchHome.seedChannelRows) await client.query(`DELETE FROM "${tableName}" WHERE ${benchIdsWhere}`);
           },
-          seed: ({ pool, now }) => insertHomeChannels(pool, benchHome, benchTenantId, now),
+          seed: ({ pool, now }) => insertHomeChannels(pool, benchHome, now),
         } satisfies BenchSeed,
       ]
     : []),

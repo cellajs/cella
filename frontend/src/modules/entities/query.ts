@@ -31,7 +31,7 @@ export const useArchiveChannelMutation = () =>
       const { entityType } = channel;
       if (!isArchivable(entityType)) throw new Error('An organization is never archived: its tenant is');
 
-      const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+      const path = { organizationId: channelOrganizationId(channel) };
       const body = { channelType: entityType, channelId: channel.id, includeDescendants };
       return archived ? archiveChannel({ path, body }) : unarchiveChannel({ path, body });
     },

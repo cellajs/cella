@@ -6,8 +6,6 @@ import type { DbContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 import { TTLCache } from '#/lib/ttl-cache';
 
-const cacheKey = (tenantId: string, organizationId: string) => `${tenantId}:${organizationId}`;
-
 const archivedChannelCache = new TTLCache<ReadonlySet<string>>({ maxEntries: 5000, defaultTtlMs: 10_000 });
 
 const noArchivedChannels: ReadonlySet<string> = new Set();
@@ -18,17 +16,12 @@ const tablesBelowOrganization = () =>
     .filter(([channelType]) => channelType !== 'organization')
     .map(([, table]) => table());
 
-interface LoadArchivedChannelIdsOpts {
-  tenantId: string;
-  organizationId: string;
-}
-
 /** The organization's archived channel ids, cached for 10 seconds. */
-export const loadArchivedChannelIds = (ctx: DbContext, { tenantId, organizationId }: LoadArchivedChannelIdsOpts): Promise<ReadonlySet<string>> => {
+export const loadArchivedChannelIds = (ctx: DbContext, organizationId: string): Promise<ReadonlySet<string>> => {
   const tables = tablesBelowOrganization();
   if (!tables.length) return Promise.resolve(noArchivedChannels);
 
-  return archivedChannelCache.load(cacheKey(tenantId, organizationId), async () => {
+  return archivedChannelCache.load(organizationId, async () => {
     const organizationColumn = sql.identifier(entityIdColumnName('organization'));
     const selects = tables.map((table) => sql`SELECT id FROM ${table} WHERE ${organizationColumn} = ${organizationId} AND archived = true`);
     const { rows } = await ctx.var.db.execute<{ id: string }>(sql.join(selects, sql` UNION ALL `));
@@ -37,6 +30,6 @@ export const loadArchivedChannelIds = (ctx: DbContext, { tenantId, organizationI
 };
 
 /** After a channel of the organization is archived or unarchived. */
-export const dropArchivedChannelIds = (tenantId: string, organizationId: string): void => {
-  archivedChannelCache.delete(cacheKey(tenantId, organizationId));
+export const dropArchivedChannelIds = (organizationId: string): void => {
+  archivedChannelCache.delete(organizationId);
 };

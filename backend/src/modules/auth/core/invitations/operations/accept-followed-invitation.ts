@@ -27,7 +27,7 @@ export const findFollowedInvitation = async (ctx: RequestContext): Promise<Follo
 };
 
 /** The channel an accepted invitation joined, located by the notification link's fields. */
-export type JoinedChannel = Pick<NotificationLinkSearch, 'tenantId' | 'organizationId' | 'channelId' | 'channelType'>;
+export type JoinedChannel = Pick<NotificationLinkSearch, 'organizationId' | 'channelId' | 'channelType'>;
 
 interface AcceptFollowedInvitationOpts {
   provenEmail: string;
@@ -51,8 +51,8 @@ export const acceptFollowedInvitation = async (
     const invitation = await findInvitationById({ var: { db: baseDb } }, { id: invitationId });
     if (!invitation) return null;
     await acceptInvitationOp({ var: { db: baseDb, user } }, invitationId);
-    const { tenantId, organizationId, channelId, channelType } = invitation;
-    return { tenantId, organizationId, channelId, channelType };
+    const { organizationId, channelId, channelType } = invitation;
+    return { organizationId, channelId, channelType };
   } catch (err) {
     log.warn('Followed invitation not accepted at sign-in', { err, userId: user.id, invitationId });
     return null;

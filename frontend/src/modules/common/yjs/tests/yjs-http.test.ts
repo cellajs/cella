@@ -150,7 +150,6 @@ const writer = {
     async (reason: ParkReason): Promise<ParkedYDocEntry> => ({
       entityType: 'attachment',
       entityId: 'doc',
-      tenantId: 'tenant-1',
       organizationId: 'org-1',
       reason,
       state: new Uint8Array([0, 0]),
@@ -171,7 +170,7 @@ async function mountConnection() {
   const entityId = `doc-${++counter}`;
   let latest: ReturnType<typeof useYjsConnection> = null;
   const Harness = () => {
-    latest = useYjsConnection({ entityType: 'attachment', entityId, tenantId: 'tenant-1', organizationId: 'org-1', enabled: true });
+    latest = useYjsConnection({ entityType: 'attachment', entityId, organizationId: 'org-1', enabled: true });
     return null;
   };
   root = createRoot(document.createElement('div'));

@@ -12,51 +12,48 @@ import { writeProvenanceMessage } from '#/lib/write-provenance';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 
-/** The tenant of each open tenant transaction, which a nested request for the same tenant joins on its connection. */
-const openTransactions = new WeakMap<DbOrTx, { tenantId: string; readOnly: boolean }>();
+/** The organization of each open tenant transaction, which a nested request for the same organization joins on its connection. */
+const openTransactions = new WeakMap<DbOrTx, { organizationId: string; readOnly: boolean }>();
 
-/** Read-write tenant transactions this process committed, per tenant. */
+/** Read-write tenant transactions this process committed, per organization. */
 const committedWrites = new Map<string, number>();
 
-/** Tenant writes this process committed: two equal counts mean no write of the tenant committed here in between. */
-export const tenantWriteCount = (tenantId: string): number => committedWrites.get(tenantId) ?? 0;
+/** Tenant writes this process committed: two equal counts mean no write of the organization committed here in between. */
+export const tenantWriteCount = (organizationId: string): number => committedWrites.get(organizationId) ?? 0;
 
 /**
  * Only a read-write transaction emits its provenance: a read would pay WAL for the message.
  * A read-write one counts in `tenantWriteCount` once it commits, before the code that opened it goes on.
- * @throws A tenant id outside the id alphabet, before a connection is taken.
+ * @throws An organization id that is not a UUID, before a connection is taken.
  */
-const tenantTransaction = async <T>(tenantId: string, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
+const tenantTransaction = async <T>(organizationId: string, readOnly: boolean, fn: (tx: Tx) => Promise<T>): Promise<T> => {
   const provenance = readOnly ? null : await writeProvenanceMessage();
-  const opening = tenantTransactionOpening(tenantId, readOnly, provenance);
-  const result = await withTenantConnection(baseDb, tenantId, () =>
+  const opening = tenantTransactionOpening(organizationId, readOnly, provenance);
+  const result = await withTenantConnection(baseDb, organizationId, () =>
     transactionOpenedWith(baseDb, opening, (tx) => {
-      openTransactions.set(tx, { tenantId, readOnly });
+      openTransactions.set(tx, { organizationId, readOnly });
       noteProvenanceOpened(tx);
       return fn(tx);
     }),
   );
-  if (!readOnly) committedWrites.set(tenantId, tenantWriteCount(tenantId) + 1);
+  if (!readOnly) committedWrites.set(organizationId, tenantWriteCount(organizationId) + 1);
   return result;
 };
 
 /**
- * The tenant of an organization the actor is admitted to: a client's `organizationId` only selects among them.
- * A binding admits only while its tenant serves the actor: the guard that set the actor decided.
+ * Admits the actor to an organization: a client's `organizationId` only selects among its bindings, and a service account
+ * acts only in its own organization. A binding admits only while its tenant serves the actor: the guard that set the actor decided.
  * @throws AppError 404 without a binding in the organization.
  */
-const admittedTenantOf = (ctx: { var: Pick<GuardVariables, 'actor'> }, organizationId: string): string => {
+const requireAdmitted = (ctx: { var: Pick<GuardVariables, 'actor'> }, organizationId: string): void => {
   const { actor } = ctx.var;
-  const bound =
-    actor.kind === 'service_account'
-      ? actor.bindings.some((binding) => binding.organizationId === organizationId) && actor.tenantId
-      : actor.bindings.find((binding) => binding.organizationId === organizationId)?.tenantId;
-  if (!bound) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-  return bound;
+  const bound = actor.bindings.some((binding) => binding.organizationId === organizationId);
+  const own = actor.kind !== 'service_account' || actor.organizationId === organizationId;
+  if (!bound || !own) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 };
 
-/** What a tenant transaction reads of a request: its connection, the tenant `tenantGuard` set and who acts. */
-type TenantRequestVars = Pick<ActorContext['var'], 'db' | 'tenantId' | 'actor'>;
+/** What a tenant transaction reads of a request: its connection, the organization `tenantGuard` set and who acts. */
+type TenantRequestVars = Pick<ActorContext['var'], 'db' | 'organizationId' | 'actor'>;
 
 /**
  * A nested call for the same tenant joins the open transaction and sees its uncommitted rows.
@@ -68,47 +65,48 @@ type TenantRequestVars = Pick<ActorContext['var'], 'db' | 'tenantId' | 'actor'>;
  */
 const requestTransaction = async <V extends TenantRequestVars, T>(
   ctx: { var: V },
-  organizationId: string | undefined,
+  admittedOrganizationId: string | undefined,
   readOnly: boolean,
   fn: (txCtx: { var: V }) => Promise<T>,
 ): Promise<T> => {
-  const tenantId = organizationId ? admittedTenantOf(ctx, organizationId) : ctx.var.tenantId;
-  // With `organizationId`, `fn` gets the tenant and organization ids the guards would set: the readable-rows filters read them.
-  const guardIds = organizationId ? { tenantId, organizationId } : {};
+  if (admittedOrganizationId) requireAdmitted(ctx, admittedOrganizationId);
+  const organizationId = admittedOrganizationId ?? ctx.var.organizationId;
+  // `fn` gets the organization id the guards would set: the readable-rows filters read it.
+  const vars = { ...ctx.var, organizationId };
   const open = openTransactions.get(ctx.var.db);
   if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
-  if (!open) return tenantTransaction(tenantId, readOnly, (tx) => fn({ var: { ...ctx.var, ...guardIds, db: tx } }));
+  if (!open) return tenantTransaction(organizationId, readOnly, (tx) => fn({ var: { ...vars, db: tx } }));
 
-  if (open.tenantId !== tenantId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
+  if (open.organizationId !== organizationId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
   if (open.readOnly && !readOnly) throw new Error('Tenant transaction refused: the open transaction is read only');
 
-  if (readOnly) return fn({ var: { ...ctx.var, ...guardIds } });
+  if (readOnly) return fn({ var: vars });
 
   return ctx.var.db.transaction((tx) => {
     openTransactions.set(tx, open);
     noteProvenanceOpened(tx);
-    return fn({ var: { ...ctx.var, ...guardIds, db: tx } });
+    return fn({ var: { ...vars, db: tx } });
   });
 };
 
 /** Read-only RLS transaction for code without a request; the calling code applies any per-user read rule. */
-export const tenantReadById = <T>(tenantId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T> => tenantTransaction(tenantId, true, fn);
+export const tenantReadById = <T>(organizationId: string, fn: (tx: DbOrTx) => Promise<T>): Promise<T> => tenantTransaction(organizationId, true, fn);
 
 /**
  * Read-only RLS transaction for a visitor read, on a route without `tenantGuard`.
  * @returns undefined without running `fn` unless the tenant serves and its kind has `shareLinks`.
  */
-export const visitorTenantRead = async <T>(tenantId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
-  const tenant = await loadTenant(tenantId);
+export const visitorTenantRead = async <T>(organizationId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
+  const tenant = await loadTenant(organizationId);
   const serves = !!tenant && !tenantRefusal(tenant) && appConfig.tenantKinds[tenant.kind].shareLinks;
-  return serves ? tenantReadById(tenantId, (tx) => fn({ var: { db: tx, tenantId } })) : undefined;
+  return serves ? tenantReadById(organizationId, (tx) => fn({ var: { db: tx, organizationId } })) : undefined;
 };
 
 /** Read-write RLS transaction for a scheduled job that writes one tenant's rows. */
-export const tenantWriteById = <T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> => tenantTransaction(tenantId, false, fn);
+export const tenantWriteById = <T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promise<T> => tenantTransaction(organizationId, false, fn);
 
 interface TenantReadOpts {
-  /** Opens this organization's tenant, on a route without `tenantGuard`; default `ctx.var.tenantId`. */
+  /** Opens this organization's tenant after the binding check, on a route without `tenantGuard`; default `ctx.var.organizationId`. */
   organizationId?: string;
 }
 
@@ -121,13 +119,13 @@ export function tenantRead<V extends TenantRequestVars, T>(
   fn: (readCtx: { var: V }) => Promise<T>,
   options?: TenantReadOpts,
 ): Promise<T>;
-/** On a route without `tenantGuard`: `fn` gets the context with `organizationId` and its tenant id, and no tenant row. */
+/** On a route without `tenantGuard`: `fn` gets the context with `organizationId`, and no tenant row. */
 export function tenantRead<T, C extends DbContext & { var: Pick<GuardVariables, 'actor'> }>(
   ctx: C,
-  fn: (readCtx: C & TenantDbContext & { var: Pick<GuardVariables, 'organizationId'> }) => Promise<T>,
+  fn: (readCtx: C & TenantDbContext) => Promise<T>,
   options: TenantReadOpts & { organizationId: string },
 ): Promise<T>;
-// Reads `ctx.var.tenantId` only without `organizationId`, where the first overload guarantees it.
+// Reads `ctx.var.organizationId` only without the option, where the first overload guarantees it.
 export function tenantRead<T>(ctx: ActorContext, fn: (readCtx: ActorContext) => Promise<T>, { organizationId }: TenantReadOpts = {}): Promise<T> {
   return requestTransaction(ctx, organizationId, true, fn);
 }

@@ -53,7 +53,7 @@ export function UpdateOrganizationDetailsForm({ organization, onSaved }: UpdateO
 
   const onSubmit = (changes: Partial<FormValues>) =>
     mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: changes },
+      { path: { organizationId: organization.id }, body: changes },
       {
         onSuccess: (updatedOrganization) => {
           form.reset(toFormValues(updatedOrganization));
@@ -106,12 +106,12 @@ export function UpdateOrganizationDetailsForm({ organization, onSaved }: UpdateO
               id: `${appConfig.name}-blocknote-welcome`,
               excludeBlockTypes: ['checklistItem', 'notify'],
               className: 'max-h-[50vh] overflow-auto',
-              files: { tenantId: organization.tenantId, organizationId: organization.id },
+              files: { organizationId: organization.id },
               // A block references the attachment id, which resolves through a permission check and a presigned URL.
               upload: canUpload
                 ? {
                     mediaMode: 'private-attachment',
-                    persist: (attachments) => persistAttachments(attachments, { tenantId: organization.tenantId, organizationId: organization.id }),
+                    persist: (attachments) => persistAttachments(attachments, { organizationId: organization.id }),
                   }
                 : undefined,
             }}

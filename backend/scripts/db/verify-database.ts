@@ -27,10 +27,11 @@ const definerSearchPath = 'search_path=pg_catalog, pg_temp';
 /** The `search_path` of every owner session, as `pg_db_role_setting` stores it. */
 const ownerSearchPath = 'search_path=public, pg_temp';
 
-/** The expression of `tenantPolicy` over a varchar `tenant_id`, as `pg_get_expr` deparses it. */
-const tenantPolicyExpression = "((tenant_id)::text = ( SELECT NULLIF(current_setting('app.tenant_id'::text, true), ''::text) AS \"nullif\"))";
+/** The expression of `tenantPolicy` over a uuid `organization_id`, as `pg_get_expr` deparses it. */
+const tenantPolicyExpression =
+  "(organization_id = ( SELECT (NULLIF(current_setting('app.organization_id'::text, true), ''::text))::uuid AS \"nullif\"))";
 
-/** Tables with a tenant_id and an organization_id and no key to that organization, each with its reason. */
+/** Tables with an organization_id and no key to that organization, each with its reason. */
 const tablesWithoutOrganizationKey: Record<string, string> = {
   [getTableName(deletedStorageTable)]: "queues what a deleted organization stored, after the organization's row is gone",
   activities: 'history CDC writes, which outlives the organization it names',
@@ -311,9 +312,32 @@ function singleColumnKeys(db: DbOrTx, column: string, tables: readonly string[])
   );
 }
 
+/** A foreign key in public as its column pairs, `<column>=<referenced column>`. */
+interface ForeignKey {
+  relname: string;
+  target: string;
+  pairs: string[];
+}
+
+function foreignKeys(db: DbOrTx) {
+  return db.execute<ForeignKey>(
+    sql`SELECT c.relname::text, f.relname::text AS target,
+      ARRAY(SELECT l.attname::text || '=' || r.attname::text FROM unnest(con.conkey, con.confkey) AS k(own, referenced)
+        JOIN pg_attribute l ON l.attrelid = con.conrelid AND l.attnum = k.own
+        JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attnum = k.referenced) AS pairs
+    FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class f ON f.oid = con.confrelid
+    WHERE con.contype = 'f' AND c.relnamespace = 'public'::regnamespace AND f.relnamespace = 'public'::regnamespace`,
+    'objects',
+  );
+}
+
+/** Whether `keys` holds a key of `table` to `target` with exactly these column pairs. */
+const hasKey = (keys: readonly ForeignKey[], table: string, target: string, pairs: readonly string[]) =>
+  keys.some((key) => key.relname === table && key.target === target && [...key.pairs].sort().join() === [...pairs].sort().join());
+
 /**
- * The tenant policy, the tables that carry a tenant_id, the keys that hold one organization and its channel slugs to a
- * tenant, and the organization slug key.
+ * The tenant policy, the tables that carry an organization_id, the key that makes an organization's id its tenant's, and
+ * the slug keys of channels.
  */
 async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: TableClasses): Promise<string[]> {
   // Each RLS table holds exactly one policy, for every command, permissive, on PUBLIC, with the tenant match as its whole
@@ -326,43 +350,33 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
     'objects',
   );
 
-  // The policy matches no row while `app.tenant_id` is unset (null or ''): a CHECK on the tenant id keeps '' out of every tenant_id.
-  const tenantTable = getTableName(resourceTables.tenant);
-  const tenantIdChecked = await holds(
-    db,
-    sql`SELECT EXISTS (
-      SELECT 1 FROM pg_constraint con JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attname = 'id'
-      WHERE con.conrelid = ${`public.${tenantTable}`}::regclass AND con.contype = 'c' AND con.conkey = ARRAY[a.attnum]
-    ) AS held`,
-  );
-
   // A partition goes with its parent.
+  const organizationsTable = getTableName(entityTables.organization);
   const tables = await db.execute<{ relname: string; tenant: boolean; linked: boolean }>(
     sql`SELECT c.relname::text,
-      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped) AS tenant,
-      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)
-        OR EXISTS (
-          SELECT 1 FROM pg_constraint con JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-          WHERE con.conrelid = c.oid AND con.contype = 'f') AS linked
+      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
+      EXISTS (
+        SELECT 1 FROM pg_constraint con JOIN pg_class f ON f.oid = con.confrelid
+        WHERE con.conrelid = c.oid AND con.contype = 'f' AND (f.relname = ${organizationsTable} OR EXISTS (
+          SELECT 1 FROM pg_attribute a WHERE a.attrelid = f.oid AND a.attname = 'organization_id' AND NOT a.attisdropped))) AS linked
     FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition`,
     'objects',
   );
 
-  // A tenant holds one organization, for good: tenant isolation keeps organizations apart only through it.
-  const organizationsTable = getTableName(entityTables.organization);
-  const tenantKeys = await singleColumnKeys(db, 'tenant_id', [organizationsTable]);
+  // A tenant holds one organization, for good, and the organization's id is the tenant's: the policy compares that one id.
+  const tenantKeyed = hasKey(await foreignKeys(db), organizationsTable, getTableName(resourceTables.tenant), ['id=id']);
 
-  // Every channel table makes its slug unique inside the tenant (channelConstraints). An organization's slug is its name in the
-  // URL (`/@slug`), so organizations also key the slug alone. Any other channel table with that key would let a create or a slug
-  // check in one tenant tell another tenant's channel names.
+  // Every channel table below the organization makes its slug unique inside the organization (channelConstraints). An
+  // organization's slug is its name in the URL (`/@slug`): organizations key the slug alone. Any other channel table with
+  // that key would let a create or a slug check in one tenant tell another tenant's channel names.
   const channelTables = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
-  const tenantSlugKeys = await namesOf(
+  const organizationSlugKeys = await namesOf(
     db,
     sql`SELECT c.relname::text AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
-    JOIN pg_attribute t ON t.attrelid = i.indrelid AND t.attname = 'tenant_id'
+    JOIN pg_attribute o ON o.attrelid = i.indrelid AND o.attname = 'organization_id'
     JOIN pg_attribute s ON s.attrelid = i.indrelid AND s.attname = 'slug'
     WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY (${textArray(channelTables)})
-      AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 2 AND ARRAY[i.indkey[0], i.indkey[1]] @> ARRAY[t.attnum, s.attnum]`,
+      AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 2 AND ARRAY[i.indkey[0], i.indkey[1]] @> ARRAY[o.attnum, s.attnum]`,
   );
   const slugKeys = await singleColumnKeys(db, 'slug', channelTables);
 
@@ -371,13 +385,15 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
       .filter((table) => !policies.some((policy) => policy.relname === table && policy.polname === tenantPolicyName(table) && policy.tenant))
       .map((table) => `policy:${tenantPolicyName(table)}`),
     ...rlsTables.filter((table) => policies.filter(({ relname }) => relname === table).length !== 1).map((table) => `policy-count:${table}`),
-    ...(tenantIdChecked ? [] : [`tenant-id-check:${tenantTable}`]),
-    // A table without a tenant_id that has an organization_id or a foreign key to a table with a tenant_id is exempt by name.
+    // A table without an organization_id that keys to the organizations table or to a table with an organization_id is exempt by name.
     ...tables
       .filter(({ relname, tenant, linked }) => !tenant && linked && !tablesWithoutTenant.includes(relname))
       .map(({ relname }) => `tenant-column-missing:${relname}`),
-    ...(tenantKeys.some(({ partial }) => !partial) ? [] : [`unique-tenant:${organizationsTable}`]),
-    ...missingFrom(channelTables, tenantSlugKeys).map((table) => `unique-tenant-slug:${table}`),
+    ...(tenantKeyed ? [] : [`tenant-key:${organizationsTable}`]),
+    ...missingFrom(
+      channelTables.filter((table) => table !== organizationsTable),
+      organizationSlugKeys,
+    ).map((table) => `unique-organization-slug:${table}`),
     ...(slugKeys.some(({ relname, partial }) => relname === organizationsTable && !partial) ? [] : [`unique-slug:${organizationsTable}`]),
     ...[...new Set(slugKeys.map(({ relname }) => relname))]
       .filter((table) => table !== organizationsTable)
@@ -386,21 +402,21 @@ async function tenantFindings(db: DbOrTx, { rlsTables, tablesWithoutTenant }: Ta
 }
 
 /**
- * Every table with a tenant_id and an organization_id keys the pair to its organization, and every ancestor id column of an
- * entity table keys `(tenant_id, <column>)` to `(tenant_id, id)` of that ancestor's table: a row names no channel of another tenant.
+ * Every table with an organization_id keys it to its organization, and every ancestor id column of an entity table keys to
+ * that ancestor: below the organization `(organization_id, <column>)` to `(organization_id, id)`. A row then references no
+ * channel of another tenant.
  */
 async function ancestorKeyFindings(db: DbOrTx): Promise<string[]> {
   const organizationTable = getTableName(entityTables.organization);
   const organizationColumn = entityIdColumnName('organization');
-  const tenantOrganizationTables = await namesOf(
+  const organizationTables = await namesOf(
     db,
     sql`SELECT c.relname::text AS name FROM pg_class c
     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition
-      AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
       AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = ${organizationColumn} AND NOT a.attisdropped)`,
   );
   const references = [
-    ...tenantOrganizationTables
+    ...organizationTables
       .filter((table) => !Object.hasOwn(tablesWithoutOrganizationKey, table))
       .map((table) => ({ table, column: organizationColumn, target: organizationTable })),
     ...Object.entries(entityTables).flatMap(([entityType, table]) =>
@@ -412,20 +428,9 @@ async function ancestorKeyFindings(db: DbOrTx): Promise<string[]> {
     ),
   ];
 
-  // Each foreign key in public as its column pairs, `<column>=<referenced column>`.
-  const keys = await db.execute<{ relname: string; target: string; pairs: string[] }>(
-    sql`SELECT c.relname::text, f.relname::text AS target,
-      ARRAY(SELECT l.attname::text || '=' || r.attname::text FROM unnest(con.conkey, con.confkey) AS k(own, referenced)
-        JOIN pg_attribute l ON l.attrelid = con.conrelid AND l.attnum = k.own
-        JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attnum = k.referenced) AS pairs
-    FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_class f ON f.oid = con.confrelid
-    WHERE con.contype = 'f' AND c.relnamespace = 'public'::regnamespace AND f.relnamespace = 'public'::regnamespace`,
-    'objects',
-  );
-  const keyed = ({ table, column, target }: (typeof references)[number]) => {
-    const pairs = [`${column}=id`, 'tenant_id=tenant_id'].sort().join();
-    return keys.some((key) => key.relname === table && key.target === target && [...key.pairs].sort().join() === pairs);
-  };
+  const keys = await foreignKeys(db);
+  const keyed = ({ table, column, target }: (typeof references)[number]) =>
+    hasKey(keys, table, target, target === organizationTable ? [`${column}=id`] : [`${column}=id`, `${organizationColumn}=${organizationColumn}`]);
 
   return [...new Set(references.filter((reference) => !keyed(reference)).map(({ table, column }) => `ancestor-key:${table}.${column}`))];
 }

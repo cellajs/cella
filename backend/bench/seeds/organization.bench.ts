@@ -12,7 +12,6 @@ import type { Restrictions } from '#/modules/tenants/tenants-schema';
 import type { InsertUserModel } from '#/modules/user/user-db';
 import { mockEmail, mockUser } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
-import { benchTenantId } from '#/utils/bench-identity';
 import { hashToken } from '#/utils/hash-token';
 import type { MergePatch } from '#/utils/merge-patch';
 import { dbUrl } from '../config';
@@ -22,16 +21,15 @@ import { attachmentId, benchIdsWhere, benchOrgId, emailId, sessionId, sessionSec
 /** The CLI exports the type of the pool only. */
 type BenchPoolClient = Awaited<ReturnType<BenchPool['connect']>>;
 
-/** A bench organization and the tenant that holds it. */
+/** A bench organization; its tenant takes its id. */
 interface BenchOrganization {
   id: string;
-  tenantId: string;
   name: string;
   slug: string;
 }
 
 /** The organization every scenario but `full-list-read` works in: every bench user is a member. */
-const benchOrganization: BenchOrganization = { id: benchOrgId, tenantId: benchTenantId, name: 'Load Test Organization', slug: 'xbench-org' };
+const benchOrganization: BenchOrganization = { id: benchOrgId, name: 'Load Test Organization', slug: 'xbench-org' };
 
 /** Lifts the attachment cap, which the seeded attachments exceed, and raises the points budget to the ceiling `pointsLimiter` holds for each user. */
 export async function upsertBenchTenant(pool: BenchPool, id: string, now: string): Promise<void> {
@@ -50,9 +48,9 @@ export async function upsertBenchTenant(pool: BenchPool, id: string, now: string
 const tenantTables = ['activities', 'memberships', 'yjs_updates', 'yjs_documents'];
 
 /** Deletes a bench tenant and its rows in `tenantTables`. A row with a bench id goes in the cleanup of the seed that wrote it. */
-export async function deleteBenchTenant(client: BenchPoolClient, tenantId: string): Promise<void> {
-  for (const table of tenantTables) await client.query(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
-  await client.query('DELETE FROM tenants WHERE id = $1', [tenantId]);
+export async function deleteBenchTenant(client: BenchPoolClient, organizationId: string): Promise<void> {
+  for (const table of tenantTables) await client.query(`DELETE FROM ${table} WHERE organization_id = $1`, [organizationId]);
+  await client.query('DELETE FROM tenants WHERE id = $1', [organizationId]);
 }
 
 const loadtestUser = (index: number): InsertUserModel => ({
@@ -68,9 +66,8 @@ const loadtestUser = (index: number): InsertUserModel => ({
 const loadtestEmail = (index: number) => ({ ...mockEmail({ id: userId(index), email: userEmail(index) }), id: emailId(index) });
 
 /** The row of a bench organization. A time zone drawn at each seeding would move its day, and every user would stamp an active day again. */
-export const loadtestOrganization = ({ id, tenantId, name, slug }: BenchOrganization): InsertOrganizationModel => ({
+export const loadtestOrganization = ({ id, name, slug }: BenchOrganization): InsertOrganizationModel => ({
   ...mockOrganization({ id, name }),
-  tenantId,
   slug,
   timeZone: 'UTC',
 });
@@ -136,8 +133,8 @@ export default [
     kind: 'custom',
     name: 'tenant',
     order: 10,
-    cleanup: ({ client }) => deleteBenchTenant(client, benchTenantId),
-    seed: ({ pool, now }) => upsertBenchTenant(pool, benchTenantId, now),
+    cleanup: ({ client }) => deleteBenchTenant(client, benchOrgId),
+    seed: ({ pool, now }) => upsertBenchTenant(pool, benchOrgId, now),
   },
   {
     kind: 'custom',
@@ -173,7 +170,7 @@ export default [
   {
     table: 'memberships',
     order: 50,
-    cleanupWhere: `tenant_id = '${benchTenantId}'`,
+    cleanupWhere: `organization_id = '${benchOrgId}'`,
     rows: ({ now }) => Array.from({ length: totalUsers }, (_, i) => ({ ...loadtestOrgMembership(i), createdAt: now })),
   },
   {

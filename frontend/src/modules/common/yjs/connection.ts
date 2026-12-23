@@ -2,7 +2,7 @@
 
 import { onlineManager } from '@tanstack/react-query';
 import i18n from 'i18next';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -116,7 +116,7 @@ function armHttpDeadline(conn: YjsConnection, parts: DocParts) {
 }
 
 // Creates a document instance bound to both relay WebSocket and HTTP fallback transports.
-function openParts(docRef: YjsDocRef, connOf: () => YjsConnection): DocParts {
+function openParts(docRef: YjsDocKey, connOf: () => YjsConnection): DocParts {
   const yDoc = new Y.Doc();
   const awareness = new Awareness(yDoc);
   const socket = bindSocket({
@@ -242,7 +242,7 @@ function rebuildConnection(conn: YjsConnection) {
 }
 
 /** Acquires or increments the reference count on the entity's collaborative connection. */
-export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
+export function acquireConnection(docRef: YjsDocKey, offlineSeed?: YjsConnection['offlineSeed']): YjsConnection {
   const existing = connections.get(docRef.entityId);
   if (existing) {
     retainConnection(existing);
@@ -272,9 +272,9 @@ export function acquireConnection(docRef: YjsDocRef, offlineSeed?: YjsConnection
 
 /** Uploads a stored document's unsaved edits in the background; resolves on completion or `resumeWaitMs`. */
 export async function resumeConnection(entry: YDocEntry): Promise<void> {
-  const { entityType, entityId, tenantId, organizationId } = entry;
+  const { entityType, entityId, organizationId } = entry;
   if (connections.has(entityId)) return;
-  const docRef: YjsDocRef = { entityType, entityId, tenantId, organizationId };
+  const docRef: YjsDocKey = { entityType, entityId, organizationId };
   if (!heldToken(docRef)) {
     try {
       await queryClient.query(yjsTokenQueryOptions(docRef));

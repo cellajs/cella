@@ -5,12 +5,12 @@ import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-blo
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postMaterialize, stateToBlocksJsonOrNull } from '../collab/materialize';
-import { mockDocRef } from './helpers';
+import { mockDocKey } from './helpers';
 
 const seedState = (description: string | null) =>
   buildYjsSeed({ entityType: 'attachment', entityId: '00000000-0000-7000-8000-000000005eed' }, description).state;
 
-const ctx = mockDocRef();
+const ctx = mockDocKey();
 const editedAt = '2026-12-01T10:00:00.000Z';
 
 const description = JSON.stringify([
@@ -44,7 +44,7 @@ describe('postMaterialize', () => {
     expect(JSON.parse(init.body)).toMatchObject({
       entityType: ctx.entityType,
       entityId: ctx.entityId,
-      tenantId: ctx.tenantId,
+      organizationId: ctx.organizationId,
       editors: ['user-1'],
       outsideWriteIds: [41],
       editedAt,

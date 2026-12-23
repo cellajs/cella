@@ -23,14 +23,14 @@ import { lazyNamed } from '~/utils/lazy-named';
 const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
 
 /** The toast says how many draft invitations the publish sent. */
-function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name' | 'tenantId'> }) {
+function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name'> }) {
   const { t } = useTranslation();
   const overlay = useOverlayClose();
   const { mutate, isPending } = useOrganizationPublishMutation();
 
   const publish = () =>
     mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id } },
+      { path: { organizationId: organization.id } },
       {
         onSuccess: ({ invitationCount }) => {
           const description = invitationCount ? t('c:invitations_sent', { count: invitationCount }) : undefined;
@@ -43,10 +43,10 @@ function PublishOrganizationForm({ organization }: { organization: Pick<Organiza
   return <ConfirmForm icon={RocketIcon} label={t('c:publish')} loading={isPending} onConfirm={publish} />;
 }
 
-export function OrganizationPage({ organizationId, tenantId }: { organizationId: string; tenantId: string }) {
+export function OrganizationPage({ organizationId }: { organizationId: string }) {
   const { t } = useTranslation();
 
-  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
+  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const membership = findMembership(myMemberships?.results ?? [], organization.id);
 
@@ -56,14 +56,11 @@ export function OrganizationPage({ organizationId, tenantId }: { organizationId:
   const { mutate } = useOrganizationUpdateMutation();
 
   const updateCover = (bannerUrl: string) =>
-    mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: { bannerUrl } },
-      { onSuccess: () => toaster.success(t('c:success.upload_cover')) },
-    );
+    mutate({ path: { organizationId: organization.id }, body: { bannerUrl } }, { onSuccess: () => toaster.success(t('c:success.upload_cover')) });
 
   const deleteCover = () =>
     mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: { bannerUrl: null } },
+      { path: { organizationId: organization.id }, body: { bannerUrl: null } },
       { onSuccess: () => toaster.success(t('c:success.delete_resource', { resource: t('c:cover') })) },
     );
 

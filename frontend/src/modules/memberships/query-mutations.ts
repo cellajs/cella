@@ -30,8 +30,8 @@ import { queryClient } from '~/query/query-client';
 import type { ListPage, QueryOrgContext } from '~/query/types';
 import { deleteInBatches } from '~/query/writes/delete-in-batches';
 
-const getMembershipChannelKey = (membership: Pick<MembershipBase, 'tenantId' | 'userId' | 'channelType' | 'channelId'>) =>
-  [membership.tenantId, membership.userId, membership.channelType, membership.channelId].join(':');
+const getMembershipChannelKey = (membership: Pick<MembershipBase, 'organizationId' | 'userId' | 'channelType' | 'channelId'>) =>
+  [membership.organizationId, membership.userId, membership.channelType, membership.channelId].join(':');
 
 /** An uncached list starts empty, or stays uncached with `onlyIfCached`. */
 const writeMyMemberships = (write: (items: MembershipBase[]) => MembershipBase[], onlyIfCached = false) => {
@@ -72,8 +72,8 @@ const patchMemberLists = (key: QueryKey, mapItems: (members: Member[]) => Member
 
 type ChannelRef = Pick<UpdateMembershipVariables, 'channelId' | 'channelType'>;
 
-const similarMembersKey = ({ channelId, channelType }: ChannelRef, { tenantId, organizationId }: QueryOrgContext) =>
-  memberQueryKeys.list.similarMembers({ channelId, channelType, tenantId, organizationId });
+const similarMembersKey = ({ channelId, channelType }: ChannelRef, { organizationId }: QueryOrgContext) =>
+  memberQueryKeys.list.similarMembers({ channelId, channelType, organizationId });
 
 /** The lists show a refused change until this fetch: lists kept from before it may be older than the server's. */
 const refetchMemberLists = (channel: ChannelRef, org: QueryOrgContext) =>
@@ -89,7 +89,7 @@ export const useInviteMemberMutation = () =>
   useMutation<InviteMembersResponse & { unsent: string[] }, ApiError, MembershipInviteVariables, undefined>({
     mutationKey: memberQueryKeys.update,
     mutationFn: async ({ body, channel }) => {
-      const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) };
+      const path = { organizationId: channelOrganizationId(channel) };
       const query = { channelId: channel.id, channelType: channel.entityType };
       const { results, unsent } = await sendInBatches(body.emails, (emails) =>
         withStepUp(() => inviteMembers({ body: { ...body, emails }, path, query })),
@@ -113,7 +113,7 @@ export const useWithdrawInvitationMutation = () =>
   useMutation<void, ApiError, { channel: EnrichedChannel; id: string }>({
     mutationKey: memberQueryKeys.delete,
     mutationFn: async ({ channel, id }) => {
-      await deleteInvitation({ path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), invitationId: id } });
+      await deleteInvitation({ path: { organizationId: channelOrganizationId(channel), invitationId: id } });
     },
     onSuccess: (_, { channel }) => invalidateInvites(channel),
   });
@@ -229,12 +229,12 @@ export const useChangeEntityRoleMutation = () =>
         throw new Error('offline');
       }
 
-      const { id: channelId, entityType: channelType, tenantId } = entity;
+      const { id: channelId, entityType: channelType } = entity;
       const membership = findMembership(getCachedMemberships() ?? [], channelId);
       const organizationId = channelOrganizationId(entity);
 
       if (membership) {
-        const path = { membershipId: membership.id, tenantId, organizationId };
+        const path = { membershipId: membership.id, organizationId };
         const updated = await withStepUp(() => updateMembership({ body: { role }, path }));
         return { ...membership, ...updated };
       }
@@ -244,7 +244,7 @@ export const useChangeEntityRoleMutation = () =>
       const result = await withStepUp(() =>
         inviteMembers({
           query: { channelId, channelType },
-          path: { tenantId, organizationId },
+          path: { organizationId },
           body: { emails: [email], role },
         }),
       );

@@ -22,7 +22,6 @@ interface PendingRequest {
   key: string;
   attachmentId: string;
   variant: CloudFileVariant;
-  tenantId: string;
   organizationId: string;
   resolve: (url: string) => void;
   reject: (error: unknown) => void;
@@ -53,11 +52,11 @@ function subscribeLocalUserOnce() {
   subscribeLocalUserChange(() => memo.clear());
 }
 
-/** All requests share one tenant and organization: the path comes from the first. */
+/** All requests share one organization: the path comes from the first. */
 async function sendChunk(requests: PendingRequest[]) {
-  const { tenantId, organizationId } = requests[0];
+  const { organizationId } = requests[0];
   try {
-    const path = { tenantId, organizationId };
+    const path = { organizationId };
     const body = { items: requests.map(({ attachmentId, variant }) => ({ attachmentId, variant })) };
     const response = await presignAttachmentUrls({ path, body });
     const urlByPair = new Map(response.results.map((item) => [pairKey(item.attachmentId, item.variant), item.url]));
@@ -86,13 +85,13 @@ function flush() {
   const batch = pending;
   pending = [];
 
-  for (const requests of groupBy(batch, (request) => `${request.tenantId}:${request.organizationId}`).values()) {
+  for (const requests of groupBy(batch, (request) => request.organizationId).values()) {
     for (const chunk of chunks(requests, maxItemsPerCall)) void sendChunk(chunk);
   }
 }
 
 /** Batches and memoizes requests; a denied or unknown id rejects with `PresignRejectedError`. */
-export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileVariant, tenantId: string, organizationId: string): Promise<string> {
+export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileVariant, organizationId: string): Promise<string> {
   subscribeLocalUserOnce();
 
   const key = memoKey(attachmentId, variant);
@@ -105,7 +104,7 @@ export function getPresignedUrlBatched(attachmentId: string, variant: CloudFileV
   if (!onlineManager.isOnline()) return Promise.reject(new Error('Offline: presigned URL unavailable'));
 
   const promise = new Promise<string>((resolve, reject) => {
-    pending.push({ key, attachmentId, variant, tenantId, organizationId, resolve, reject });
+    pending.push({ key, attachmentId, variant, organizationId, resolve, reject });
     if (!flushTimer) flushTimer = setTimeout(flush, flushWindowMs);
   }).finally(() => inflight.delete(key));
 

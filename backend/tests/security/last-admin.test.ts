@@ -3,7 +3,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { batchDeleteMembers, batchDeleteOrganizations, deleteMe, leaveMembership, updateMembership } from 'sdk';
+import { batchDeleteMembers, deleteMe, deleteOrganization, leaveMembership, updateMembership } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db, openDedicatedConnection } from '#/db/db';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
@@ -23,8 +23,8 @@ describe('last organization admin', async () => {
 
   async function orgWithOneAdmin() {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`, memberRole);
+    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createOrgUser(call, org.id, `member-${nanoid(8)}`, memberRole);
     const headers = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
     return { org, admin, member, headers, membershipOf };
@@ -38,7 +38,7 @@ describe('last organization admin', async () => {
 
     await expectLastAdmin(
       await call(updateMembership, {
-        path: { tenantId: org.tenantId, organizationId: org.id, membershipId: own.id },
+        path: { organizationId: org.id, membershipId: own.id },
         body: { role: memberRole } as never,
         headers: headers(admin),
       }),
@@ -52,7 +52,7 @@ describe('last organization admin', async () => {
     // This route names members by user id.
     await expectLastAdmin(
       await call(batchDeleteMembers, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
+        path: { organizationId: org.id },
         query: { channelId: org.id, channelType: 'organization' },
         body: { ids: [admin.id] },
         headers: headers(admin),
@@ -78,8 +78,8 @@ describe('last organization admin', async () => {
   it('deletes the account of the only admin once the organization is deleted', async () => {
     const { org, admin, headers } = await orgWithOneAdmin();
 
-    const deleted = await call(batchDeleteOrganizations, { path: { tenantId: org.tenantId }, body: { ids: [org.id] }, headers: headers(admin) });
-    expect(deleted.response.status).toBe(200);
+    const deleted = await call(deleteOrganization, { path: { organizationId: org.id }, headers: headers(admin) });
+    expect(deleted.response.status).toBe(204);
 
     expect((await call(deleteMe, { headers: headers(admin) })).response.status).toBe(204);
     expect(await db.select().from(usersTable).where(eq(usersTable.id, admin.id))).toHaveLength(0);
@@ -92,14 +92,14 @@ describe('last organization admin', async () => {
     const refused = await call(deleteMe, { headers: headers(admin) });
     await expectLastAdmin(refused);
     expect(refused.error).toMatchObject({ organizationIds: [org.id], organizationNames: [org.name] });
-    const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
+    const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.id));
     expect(tenant.status).toBe('active');
     expect(await db.select().from(usersTable).where(eq(usersTable.id, admin.id))).toHaveLength(1);
   });
 
   it('must not leave an organization without an admin via its two admins removed in concurrent transactions', async () => {
     const { org, admin, membershipOf } = await orgWithOneAdmin();
-    const second = await createOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const second = await createOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
     const [first, other] = [await membershipOf(admin.id), await membershipOf(second.id)];
     const unexpected: Error[] = [];
     const t1 = await openDedicatedConnection((err) => unexpected.push(err));
@@ -135,27 +135,23 @@ describe('last organization admin', async () => {
     const own = await membershipOf(admin.id);
 
     const promoted = await call(updateMembership, {
-      path: { tenantId: org.tenantId, organizationId: org.id, membershipId: theirs.id },
+      path: { organizationId: org.id, membershipId: theirs.id },
       body: { role: adminRole } as never,
       headers: headers(admin),
     });
     expect(promoted.response.status).toBe(200);
 
     const steppedDown = await call(updateMembership, {
-      path: { tenantId: org.tenantId, organizationId: org.id, membershipId: own.id },
+      path: { organizationId: org.id, membershipId: own.id },
       body: { role: memberRole } as never,
       headers: headers(admin),
     });
     expect(steppedDown.response.status).toBe(200);
 
-    const deleted = await call(batchDeleteOrganizations, {
-      path: { tenantId: org.tenantId },
-      body: { ids: [org.id] },
-      headers: headers(member),
-    });
-    expect(deleted.response.status).toBe(200);
+    const deleted = await call(deleteOrganization, { path: { organizationId: org.id }, headers: headers(member) });
+    expect(deleted.response.status).toBe(204);
     // Deleting marks the tenant deleted; the deleted-tenant sweep removes the organization later.
-    const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
+    const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.id));
     expect(tenant.status).toBe('deleted');
   });
 });

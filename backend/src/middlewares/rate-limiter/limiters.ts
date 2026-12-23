@@ -187,7 +187,7 @@ const startBudgetText = () => {
  * @public
  */
 export const pointsLimiter = (cost = 1) =>
-  rateLimiter('limit', 'apiPoints', ['tenantId', 'actorId'], {
+  rateLimiter('limit', 'apiPoints', ['organizationId', 'actorId'], {
     limits: { points: 5000, duration: 60 * 60 },
     functionName: 'pointsLimiter',
     name: 'API points',

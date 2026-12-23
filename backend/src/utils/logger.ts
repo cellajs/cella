@@ -6,13 +6,13 @@ import { appConfig, type Severity } from 'shared';
 import type { LogMeta } from 'shared/telemetry/pino';
 import type { Env, RequestContext } from '#/core/context';
 import { baseLog } from '#/lib/pino';
-import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
+import { benchUuidPrefix } from '#/utils/bench-identity';
 
 const isProduction = appConfig.mode === 'production';
 
 /** Whether traffic comes from a load test (bench); always false in production. */
-export const isBenchTraffic = (userId?: string, tenantId?: string): boolean =>
-  !isProduction && (tenantId === benchTenantId || userId?.startsWith(benchUuidPrefix) === true);
+export const isBenchTraffic = (userId?: string, organizationId?: string): boolean =>
+  !isProduction && [userId, organizationId].some((id) => id?.startsWith(benchUuidPrefix));
 
 const requestStorage = new AsyncLocalStorage<Context<Env>>();
 
@@ -22,15 +22,15 @@ export const runWithLogContext = <T>(ctx: RequestContext, fn: () => T): T => req
 /** The request this code runs in; null in a job, a CDC listener or a detached callback. */
 export const ambientRequest = (): Context<Env> | null => requestStorage.getStore() ?? null;
 
-/** The request's ids for a line, and the tenant's kind unless the line's own fields name another tenant. */
+/** The request's ids for a line, and the tenant's kind unless the line's own fields name another organization. */
 const extractBase = (ctx: RequestContext | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
-  const { tenantId, tenant, user, organizationId, requestId, session } = ctx.var;
-  // Either spelling: the export names a line's `tenantId` as `tenant.id`.
-  const namesOtherTenant = (key: string) => !!meta && key in meta && meta[key] !== tenantId;
-  const namesNoOtherTenant = !namesOtherTenant('tenantId') && !namesOtherTenant('tenant.id');
-  return { tenantId, ...(namesNoOtherTenant && { tenantKind: tenant?.kind }), userId: user?.id, organizationId, requestId, sessionId: session?.id };
+  const { tenant, user, organizationId, requestId, session } = ctx.var;
+  // Either spelling: the export names a line's `organizationId` as `organization.id`.
+  const namesOtherOrganization = (key: string) => !!meta && key in meta && meta[key] !== organizationId;
+  const namesNoOtherOrganization = !namesOtherOrganization('organizationId') && !namesOtherOrganization('organization.id');
+  return { organizationId, ...(namesNoOtherOrganization && { tenantKind: tenant?.kind }), userId: user?.id, requestId, sessionId: session?.id };
 };
 
 const logAt =
@@ -40,7 +40,7 @@ const logAt =
     const ctx = ambientRequest();
 
     const isError = severity === 'error' || severity === 'fatal';
-    if (!isError && ctx && isBenchTraffic(ctx.var.user?.id, ctx.var.tenantId)) return;
+    if (!isError && ctx && isBenchTraffic(ctx.var.user?.id, ctx.var.organizationId)) return;
 
     baseLog[severity](msg, { ...extractBase(ctx, meta), ...meta });
   };

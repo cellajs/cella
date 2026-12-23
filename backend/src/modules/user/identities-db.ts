@@ -3,12 +3,12 @@
 import { sql } from 'drizzle-orm';
 import { index, jsonb, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 import { connectionsTable } from '#/modules/connections/connections-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import { usersTable } from '#/modules/user/user-db';
 
 /** Trust class of an external identity: an institution's SSO federation, or an LTI platform's launch. */
@@ -28,8 +28,8 @@ export const identitiesTable = defineTable(
     /** A federation key for `sso`, the platform's issuer for `lti`. */
     provider: varchar({ length: maxLength.field }).notNull(),
     subject: varchar({ length: maxLength.field }).notNull(),
-    /** Tenant of an `lti` identity, null otherwise; a platform reaches only the accounts made through its tenant. */
-    tenantId: varchar({ length: tenantIdLength }).references(() => tenantsTable.id, { onDelete: 'cascade' }),
+    /** Organization of an `lti` identity, null otherwise; a platform reaches only the accounts made through its tenant. */
+    organizationId: uuid().references(() => organizationsTable.id, { onDelete: 'cascade' }),
     email: varchar({ length: maxLength.field }),
     /** Null until proven by an inbox click or by an assertion that counts as proof. */
     provenAt: isoTimestamp(),
@@ -42,7 +42,7 @@ export const identitiesTable = defineTable(
   (table) => [
     index('identities_user_id_idx').on(table.userId),
     uniqueIndex('identities_kind_provider_subject_idx').on(table.kind, table.provider, table.subject).where(sql`${table.kind} <> 'lti'`),
-    uniqueIndex('identities_lti_tenant_subject_idx').on(table.tenantId, table.provider, table.subject).where(sql`${table.kind} = 'lti'`),
+    uniqueIndex('identities_lti_organization_subject_idx').on(table.organizationId, table.provider, table.subject).where(sql`${table.kind} = 'lti'`),
   ],
 );
 

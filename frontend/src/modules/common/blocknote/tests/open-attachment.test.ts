@@ -34,7 +34,7 @@ vi.mock('~/modules/attachment/presign-batch', () => ({
 
 const { openMediaBlocks } = await import('~/modules/common/blocknote/helpers/open-attachment');
 
-const context = { tenantId: 'tenant-1', organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b' };
+const context = { organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b' };
 const id = '0199a1b2-c3d4-7e5f-8a6b-1c2d3e4f5a6b';
 const pdf = 'application/pdf';
 const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';

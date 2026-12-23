@@ -49,7 +49,6 @@ export interface RowActivityEvent extends ActivityEventBase, Pick<WireActivity, 
 export interface ProductActivityEvent extends ActivityEventBase {
   entityType: ProductEntityType;
   organizationId: string;
-  tenantId: string;
   rowData: null;
   rows: ActivityRow[];
 }

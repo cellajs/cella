@@ -88,7 +88,7 @@ describe('BlockNoteFullHtml media', () => {
     // A refused reference renders nothing at all: no image, no empty file placeholder.
     const imageBlockCount = () => container.querySelectorAll('[data-content-type="image"]').length;
 
-    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ tenantId: 'tenant-1', organizationId }} />));
+    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ organizationId }} />));
     // The first pass paints while the presign is pending, and an id or a key is no URL: no box holds a source.
     await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
     expect(sourcesNow()).toEqual([null, null]);
@@ -145,7 +145,7 @@ describe('BlockNoteFullHtml media', () => {
     });
 
     const document = JSON.stringify([image(goneId, 'gone'), image(pendingId, 'pending'), paragraph('text survives')]);
-    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ tenantId: 'tenant-1', organizationId }} />));
+    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ organizationId }} />));
 
     const placeholder = () => container.querySelector('.bn-file-tile[data-view="icon"] .bn-file-tile-note');
     await vi.waitFor(() => expect(placeholder()).not.toBeNull());
@@ -175,7 +175,7 @@ describe('BlockNoteFullHtml media', () => {
     ]);
     outsideMedia.length = 0;
 
-    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ tenantId: 'tenant-1', organizationId }} />));
+    await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ organizationId }} />));
     await vi.waitFor(() => expect(container.textContent).toContain('text survives'));
 
     expect(container.textContent).toContain('children not a list');
@@ -201,7 +201,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
   /** Computes the first pass ahead, the way a list warms its rows: the first commit is the first pass. */
   const renderFirstPass = (document: string) => {
     precomputeDocumentHtml(document, organizationId);
-    act(() => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ tenantId: 'tenant-1', organizationId }} />));
+    act(() => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ organizationId }} />));
   };
   const sizeLine = (id: string) => container.querySelector(`[data-id="${id}"] .bn-file-meta`)?.textContent;
 

@@ -36,6 +36,9 @@ describe('cross-site form posts', async () => {
     expect((await sessionRow(id)).revokedAt).toBeNull();
   });
 
+  /** The notify path admits only an organization UUID: a non-UUID id or a trailing segment gets no exemption. */
+  const notifyOrganizationId = '01900000-0000-7000-8000-000000000001';
+
   /** Each template module's `crossSiteRequests`, by module; an app tests its own modules' declarations itself. */
   const examined: Record<string, { proof: string; admits: string[]; refuses: string[] }[]> = {
     notifications: [
@@ -55,8 +58,12 @@ describe('cross-site form posts', async () => {
     bundles: [
       {
         proof: "Transloadit's notification carries no Origin; its signature with the account secret and the volume's token prove it",
-        admits: ['/tenants/t1/organizations/o1/bundles:notify'],
-        refuses: ['/tenants/t1/organizations/o1/bundles/b1:refresh'],
+        admits: [`/organizations/${notifyOrganizationId}/bundles:notify`],
+        refuses: [
+          `/organizations/${notifyOrganizationId}/bundles/b1:refresh`,
+          '/organizations/o1/bundles:notify',
+          `/organizations/${notifyOrganizationId}/bundles/~notify/x`,
+        ],
       },
     ],
   };

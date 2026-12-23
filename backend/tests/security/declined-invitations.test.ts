@@ -113,11 +113,11 @@ describe('Rejected invitations', async () => {
 
   it('must not reopen a declined invitation before the sweep removes it', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrgUser(call, organization.tenantId, organization.id, 'hold-admin', adminRole);
+    const admin = await createOrgUser(call, organization.id, 'hold-admin', adminRole);
     const email = 'declined-recently@security-test.com';
     const declined = await createInvitation({ organization, email, createdBy: admin.id });
     await storeDecline(declined.invitation.id);
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: admin.sessionCookie };
 
     const invited = await inviteToOrganization(organization, [email], memberRole, admin.sessionCookie);
@@ -139,14 +139,14 @@ describe('Rejected invitations', async () => {
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...restrictions, quotas: { ...restrictions.quotas, user: 3 } } })
-      .where(eq(tenantsTable.id, organization.tenantId));
-    const admin = await createOrgUser(call, organization.tenantId, organization.id, 'declined-admin', adminRole);
+      .where(eq(tenantsTable.id, organization.id));
+    const admin = await createOrgUser(call, organization.id, 'declined-admin', adminRole);
     const declined = await createInvitation({ organization, email: 'declined-address@security-test.com', createdBy: admin.id });
     await storeDecline(declined.invitation.id);
     await createInvitation({ organization, email: 'pending-address@security-test.com', createdBy: admin.id });
 
     const query = new URLSearchParams({ channelId: organization.id, channelType: 'organization' });
-    const listed = await baseApp.request(`/tenants/${organization.tenantId}/organizations/${organization.id}/invitations?${query}`, {
+    const listed = await baseApp.request(`/organizations/${organization.id}/invitations?${query}`, {
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });
     expect(listed.status).toBe(200);

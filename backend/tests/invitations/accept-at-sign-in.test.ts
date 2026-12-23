@@ -39,7 +39,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
   const setup = async () => {
     const organization = await createTestOrganization();
-    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole);
     return { organization, inviter };
   };
 
@@ -75,7 +75,6 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
       const location = new URL(response.headers.get('location') ?? '');
       expect(`${location.pathname}${location.search}`).toBe(
         buildNotificationPath({
-          tenantId: organization.tenantId,
           organizationId: organization.id,
           channelId: organization.id,
           channelType: 'organization',

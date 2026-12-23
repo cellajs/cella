@@ -56,7 +56,7 @@ describe('upload templates', () => {
 
 // Checked against real Transloadit Assemblies: a change breaks the zip's folders, the private store or the callback.
 describe('bundle volume Assembly', () => {
-  const bundle = { id: 'b1', tenantId: 't1', organizationId: 'o1', createdBy: 'u1' };
+  const bundle = { id: 'b1', organizationId: 'o1', createdBy: 'u1' };
   const input = {
     imports: [
       { url: 'https://bucket.example/a?X-Amz-Signature=1', path: 'Group A - Alice, Bob/essay.pdf' },
@@ -88,7 +88,7 @@ describe('bundle volume Assembly', () => {
     expect(params.auth.max_number_of_files).toBe(input.imports.length + input.textCount);
     expect(params.auth.max_size).toBeGreaterThan(input.textBytes + Buffer.byteLength(String(form.get('params'))));
     const notifyUrl = new URL(params.notify_url);
-    expect(notifyUrl.pathname.endsWith('/tenants/t1/organizations/o1/bundles:notify')).toBe(true);
+    expect(notifyUrl.pathname.endsWith('/organizations/o1/bundles:notify')).toBe(true);
     expect(Object.fromEntries(notifyUrl.searchParams)).toEqual({ bundleId: 'b1', volume: '2', token: 'token-1' });
     expect(params.notification_payload).toEqual(expect.arrayContaining(['without_params', 'without_results', 'without_uploads']));
     const digest = crypto

@@ -5,6 +5,7 @@ import { decodeJwt } from 'jose';
 import { nanoid } from 'nanoid';
 import { deleteAuthorizedApp, listAttachments, listAuthorizedApps, updateOrganization } from 'sdk';
 import { appConfig } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
@@ -38,7 +39,7 @@ describe('OAuth authorization server', async () => {
 
   async function orgWithAdmin() {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const user = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
     return { org, user, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
@@ -65,28 +66,28 @@ describe('OAuth authorization server', async () => {
     expect(jwks.keys.every((key) => !key.d)).toBe(true);
   });
 
-  it('issues a client_credentials token to a service account, bound to a tenant resource', async () => {
+  it('issues a client_credentials token to a service account, bound to an organization resource', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', organizationId: client.org.id });
     const { status, body } = await clientCredentials(client, { scope: 'attachment:read', resource });
     expect(status).toBe(200);
     expect(body.token_type).toBe('Bearer');
 
-    const token = await verifyAccessToken(String(body.access_token), { tenantId: client.org.tenantId });
-    expect(token).toMatchObject({ kind: 'service_account', actorId: client.clientId, tenantId: client.org.tenantId, scopes: ['attachment:read'] });
+    const token = await verifyAccessToken(String(body.access_token), [{ type: 'api', organizationId: client.org.id }]);
+    expect(token).toMatchObject({ kind: 'service_account', actorId: client.clientId, organizationId: client.org.id, scopes: ['attachment:read'] });
 
-    // Scheme, host and tenant id in capitals name the same resource; the token carries the audience the guards build.
-    const shouted = `${appConfig.apiUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/tenants/${client.org.tenantId.toUpperCase()}`;
+    // Scheme, host and organization id in capitals name the same resource; the token carries the audience the guards build.
+    const shouted = `${appConfig.apiUrl.replace(/^[^/]+\/\/[^/]+/, (origin) => origin.toUpperCase())}/organizations/${client.org.id.toUpperCase()}`;
     const capitals = await clientCredentials(client, { scope: 'attachment:read', resource: shouted });
     expect(capitals.status).toBe(200);
-    await expect(verifyAccessToken(String(capitals.body.access_token), { tenantId: client.org.tenantId })).resolves.toMatchObject({
+    await expect(verifyAccessToken(String(capitals.body.access_token), [{ type: 'api', organizationId: client.org.id }])).resolves.toMatchObject({
       kind: 'service_account',
     });
   });
 
   it('refuses a wrong client secret and a resource outside this deployment', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', organizationId: client.org.id });
 
     const wrongSecret = await clientCredentials({ ...client, clientSecret: `${client.clientSecret}x` }, { resource });
     expect(wrongSecret.status).toBe(401);
@@ -99,49 +100,50 @@ describe('OAuth authorization server', async () => {
 
   it('authenticates the token at the API as the service account, masked by the token scopes', async () => {
     const client = await serviceAccountClient();
-    const resource = resourceUri({ type: 'api', tenantId: client.org.tenantId });
+    const resource = resourceUri({ type: 'api', organizationId: client.org.id });
     const { body } = await clientCredentials(client, { scope: 'attachment:read', resource });
     const jwt = String(body.access_token);
 
-    const read = await call(listAttachments, { path: { tenantId: client.org.tenantId, organizationId: client.org.id }, headers: bearerHeaders(jwt) });
+    const read = await call(listAttachments, { path: { organizationId: client.org.id }, headers: bearerHeaders(jwt) });
     expect(read.response.status).toBe(200);
 
     // The account is an admin, the token only carries attachment:read: the route's organization scope refuses it.
     const write = await call(updateOrganization, {
-      path: { tenantId: client.org.tenantId, organizationId: client.org.id },
+      path: { organizationId: client.org.id },
       body: { name: 'Should not happen' },
       headers: bearerHeaders(jwt),
     });
     expect({ status: write.response.status, error: write.error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
 
-    const otherTenant = await call(listAttachments, { path: { tenantId: 'other01', organizationId: client.org.id }, headers: bearerHeaders(jwt) });
-    expect(otherTenant.response.status).toBe(401);
+    const otherOrganization = await call(listAttachments, { path: { organizationId: generateId() }, headers: bearerHeaders(jwt) });
+    expect(otherOrganization.response.status).toBe(401);
   });
 
-  it('answers every machine 401 at the API with a challenge that names the tenant metadata (RFC 9728 §5.1)', async () => {
+  it('answers every machine 401 at the API with a challenge that names the organization metadata (RFC 9728 §5.1)', async () => {
     const client = await serviceAccountClient();
     const { body } = await clientCredentials(client, {
       scope: 'attachment:read',
-      resource: resourceUri({ type: 'api', tenantId: client.org.tenantId }),
+      resource: resourceUri({ type: 'api', organizationId: client.org.id }),
     });
-    const challenge = async (tenantId: string, headers: Record<string, string>) => {
-      const { response } = await call(listAttachments, { path: { tenantId, organizationId: client.org.id }, headers });
+    const challenge = async (organizationId: string, headers: Record<string, string>) => {
+      const { response } = await call(listAttachments, { path: { organizationId }, headers });
       expect(response.status).toBe(401);
       return response.headers.get('www-authenticate');
     };
-    const metadata = (tenantId: string) => resourceMetadataUrl({ type: 'api', tenantId });
+    const metadata = (organizationId: string) => resourceMetadataUrl({ type: 'api', organizationId });
 
     // No proof: where to get a token, with no error, since nothing was refused.
-    const tenantId = client.org.tenantId;
-    expect(await challenge(tenantId, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(tenantId)}"`);
+    const organizationId = client.org.id;
+    expect(await challenge(organizationId, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(organizationId)}"`);
     // A refused API key or access token: `invalid_token` and why, so the client knows to get a new one.
-    expect(await challenge(tenantId, bearerHeaders(`${client.clientSecret}x`))).toBe(
-      `Bearer error="invalid_token", error_description="invalid_api_key", resource_metadata="${metadata(tenantId)}"`,
+    expect(await challenge(organizationId, bearerHeaders(`${client.clientSecret}x`))).toBe(
+      `Bearer error="invalid_token", error_description="invalid_api_key", resource_metadata="${metadata(organizationId)}"`,
     );
-    expect(await challenge('other01', bearerHeaders(String(body.access_token)))).toBe(
-      `Bearer error="invalid_token", error_description="invalid_token", resource_metadata="${metadata('other01')}"`,
+    const otherId = generateId();
+    expect(await challenge(otherId, bearerHeaders(String(body.access_token)))).toBe(
+      `Bearer error="invalid_token", error_description="invalid_token", resource_metadata="${metadata(otherId)}"`,
     );
-    // A hostile tenant id goes percent-encoded into the header: the answer stays a 401 and gains no parameter.
+    // A hostile organization id goes percent-encoded into the header: the answer stays a 401 and gains no parameter.
     for (const hostile of ['a\nb', 'a\r\nb', 'a", error="x', 'ä']) {
       expect(await challenge(hostile, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(hostile)}"`);
     }
@@ -161,7 +163,7 @@ describe('OAuth authorization server', async () => {
     });
     try {
       const { org, user } = await orgWithAdmin();
-      const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+      const resource = resourceUri({ type: 'mcp', organizationId: org.id });
       const result = await authorizationCodeToken(oauth.issuer, {
         clientId,
         redirectUri,
@@ -172,7 +174,7 @@ describe('OAuth authorization server', async () => {
       // The page names where the authorization goes, which the client's own host does not tell.
       expect(result.consent).toMatchObject({ client: { id: clientId, kind: 'cimd' }, redirectHost: 'localhost:9999', refusal: null });
       expect(result.status).toBe(200);
-      const token = await verifyAccessToken(String(result.body.access_token), { tenantId: org.tenantId, organizationId: org.id });
+      const token = await verifyAccessToken(String(result.body.access_token), [{ type: 'mcp', organizationId: org.id }]);
       expect(token).toMatchObject({ kind: 'user', actorId: user.id, clientId, scopes: ['attachment:read'] });
       // The standard claims beside the app's own: how the consenting session was proven, and when.
       const claims = decodeJwt(String(result.body.access_token));
@@ -197,7 +199,7 @@ describe('OAuth authorization server', async () => {
 
   it('lists a consent as an authorized app and revokes it with its tokens', async () => {
     const { org, user, headers } = await orgWithAdmin();
-    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
     const grant = new oauth.provider.Grant({ accountId: user.id, clientId: 'https://client.example/metadata.json' });
     grant.addResourceScope(resource, 'attachment:read attachment:write');
     const grantId = await grant.save();

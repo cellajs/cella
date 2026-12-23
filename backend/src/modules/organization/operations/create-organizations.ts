@@ -49,14 +49,15 @@ export async function createOrganizationsOp(ctx: UserContext, [item]: z.infer<ty
       return user;
     },
   });
-  const tenantId = tenant.id;
+  const organizationId = organization.id;
 
-  log.info('Organization created', { tenantId, organizationId: organization.id });
+  log.info('Organization created', { organizationId });
   // Throttle operator emails per creator because any signed-in user can create tenants.
-  if (appConfig.tenantKinds[tenant.kind].operatorEmails) await sendSecurityInboxEmail('tenant-created', { tenantId, userEmail: user.email }, user.id);
+  if (appConfig.tenantKinds[tenant.kind].operatorEmails)
+    await sendSecurityInboxEmail('tenant-created', { organizationId, userEmail: user.email }, user.id);
   invalidateCache.user(user.id);
 
-  const createdCtx = { var: { ...ctx.var, tenantId, tenant } };
+  const createdCtx = { var: { ...ctx.var, organizationId, tenant } };
   const results = await toCreatedChannelResponses(createdCtx, 'organization', [withOrganizationDefaults(organization)], [membership]);
   return { results, refusedIds: [], refusalReasons: {} };
 }

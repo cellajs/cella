@@ -35,3 +35,26 @@ describe('organization path', () => {
     expect(router.getMatchedRoutes(path)[0]).not.toContain(organizationRoute);
   });
 });
+
+/** The first URL segment of each route file: `./_app/@{$organizationSlug}/route.tsx` gives `@{$organizationSlug}`. */
+const firstSegments = Object.keys(import.meta.glob('./**/*.tsx')).flatMap((file) => {
+  const segments = file.slice(2, -'.tsx'.length).split(/[/.]/);
+  if (segments.some((segment) => segment.startsWith('-'))) return [];
+  const first = segments.find((segment) => !segment.startsWith('_') && !segment.startsWith('('));
+  return first ? [{ file, first }] : [];
+});
+
+describe('first path segment', () => {
+  it('finds the route files', () => {
+    expect(firstSegments.map(({ first }) => first)).toContain('@{$organizationSlug}');
+  });
+
+  it('must not let a route file start its path with a param, which would take every organization path and short link', () => {
+    expect(firstSegments.filter(({ first }) => /^[{$]/.test(first))).toEqual([]);
+  });
+
+  it('must not let a route file other than the organization layout start its path with a mark', () => {
+    const marked = firstSegments.filter(({ first }) => /^[@+]/.test(first));
+    expect(marked.filter(({ first }) => first !== '@{$organizationSlug}')).toEqual([]);
+  });
+});

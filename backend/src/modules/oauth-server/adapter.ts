@@ -23,7 +23,7 @@ import { log } from '#/utils/logger';
 import { TimeSpan } from '#/utils/time-span';
 
 /** LTI installation metadata attached to an LTI token client (`id` is the installation service account id). */
-const ltiInstallationMetadataSchema = z.object({ id: z.string(), tenant_id: z.string(), granted_scopes: z.array(z.enum(accessScopes.all)) });
+const ltiInstallationMetadataSchema = z.object({ id: z.string(), organization_id: z.string(), granted_scopes: z.array(z.enum(accessScopes.all)) });
 
 type LtiInstallationMetadata = z.infer<typeof ltiInstallationMetadataSchema>;
 
@@ -87,7 +87,7 @@ async function findLtiTokenClient(id: string, assertion: string): Promise<Provid
     redirect_uris: [],
     jwks,
     client_kind: 'lti',
-    lti_installation: { id: found.account.id, tenant_id: found.account.tenantId, granted_scopes: found.installation.grantedScopes },
+    lti_installation: { id: found.account.id, organization_id: found.account.organizationId, granted_scopes: found.installation.grantedScopes },
   };
 }
 

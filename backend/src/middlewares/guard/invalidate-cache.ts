@@ -2,7 +2,7 @@
 
 import { dropCachedApiKeys } from '#/middlewares/guard/api-key-cache';
 import { dropArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
-import { dropCachedOrganization, dropCachedOrganizations } from '#/middlewares/guard/org-cache';
+import { dropCachedOrganization } from '#/middlewares/guard/org-cache';
 import { dropCachedSessions } from '#/middlewares/guard/session-cache';
 import { dropCachedTenant } from '#/middlewares/guard/tenant-cache';
 import { dropCachedTokenGrant, dropCachedTokenGrantsInTenant, dropCachedTokenGrantsOfUser } from '#/middlewares/guard/token-grant-cache';
@@ -17,24 +17,24 @@ const user = (userId: string): void => {
 };
 
 /** After an organization's name or settings change, its deletion, or an archive or unarchive of a channel in it. */
-const org = (tenantId: string, organizationId: string): void => {
-  dropCachedOrganization(tenantId, organizationId);
-  dropArchivedChannelIds(tenantId, organizationId);
+const org = (organizationId: string): void => {
+  dropCachedOrganization(organizationId);
+  dropArchivedChannelIds(organizationId);
 };
 
 /** After tenant updates or deletion. */
-const tenant = (tenantId: string): void => {
-  dropCachedTenant(tenantId);
-  dropCachedOrganizations(tenantId);
-  dropCachedTokenGrantsInTenant(tenantId);
+const tenant = (organizationId: string): void => {
+  dropCachedTenant(organizationId);
+  dropCachedOrganization(organizationId);
+  dropCachedTokenGrantsInTenant(organizationId);
 };
 
 /** After a service account's status or API keys change. */
-const serviceAccount = ({ id, tenantId, oauthClientId }: Pick<ServiceAccountModel, 'id' | 'tenantId' | 'oauthClientId'>): void => {
+const serviceAccount = ({ id, organizationId, oauthClientId }: Pick<ServiceAccountModel, 'id' | 'organizationId' | 'oauthClientId'>): void => {
   dropCachedApiKeys(id);
   dropCachedActorRef(id);
   // An installed app: its users' grants in the tenant rest on the installation (`grantRefusal`).
-  if (oauthClientId) dropCachedTokenGrantsInTenant(tenantId, oauthClientId);
+  if (oauthClientId) dropCachedTokenGrantsInTenant(organizationId, oauthClientId);
 };
 
 /** After a grant is deleted: the verdicts on the tokens of the user who consented. */

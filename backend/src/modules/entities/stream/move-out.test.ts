@@ -51,7 +51,6 @@ const updateEvent = (rows: Pick<ActivityRow, 'seq' | 'rowData' | 'movedFrom'>[])
     entityType: 'attachment',
     resourceType: null,
     tableName: 'attachments',
-    tenantId: 'tenant-1',
     organizationId: org,
     ...nullAncestorScopes,
     rowData: null,

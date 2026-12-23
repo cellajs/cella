@@ -34,14 +34,13 @@ describe('Write integrity', async () => {
   const plans: TestEntityHierarchyPlan[] = [];
   const created: string[] = [];
 
-  const orgOf = (tenant: TestTenant) => ({ id: tenant.organization.id, tenantId: tenant.tenantId });
   const headers = (cookie: string) => ({ ...defaultHeaders, Cookie: cookie });
 
   const createIn = async (tenant: TestTenant, plan: TestEntityHierarchyPlan, fields: Record<string, unknown> = {}) => {
     const id = generateId();
     created.push(id);
     const { response } = await call(batchCreateAttachments, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+      path: { organizationId: tenant.organization.id },
       body: [attachmentBody(id, plan, fields)],
       headers: headers(tenant.sessionCookie),
     });
@@ -50,7 +49,7 @@ describe('Write integrity', async () => {
 
   const renameAs = (cookie: string, id: string, name: string, stx: RenameStx) =>
     call(updateAttachment, {
-      path: { tenantId: victim.tenantId, organizationId: victim.organization.id, attachmentId: id },
+      path: { organizationId: victim.organization.id, attachmentId: id },
       body: { ops: { name }, stx },
       headers: headers(cookie),
     });
@@ -59,7 +58,7 @@ describe('Write integrity', async () => {
 
   const remove = async (body: { ids: string[]; stx?: { mutationId: string; sourceId: string } }) => {
     const { response } = await call(batchDeleteAttachments, {
-      path: { tenantId: victim.tenantId, organizationId: victim.organization.id },
+      path: { organizationId: victim.organization.id },
       body,
       headers: headers(deleter.sessionCookie),
     });
@@ -73,8 +72,8 @@ describe('Write integrity', async () => {
   beforeAll(async () => {
     victim = await createTestTenant(call, 'write-integrity-victim');
     attacker = await createTestTenant(call, 'write-integrity-attacker');
-    deleter = await createOrgUser(call, victim.tenantId, victim.organization.id, 'write-integrity-deleter', adminRole);
-    for (const tenant of [victim, attacker]) plans.push(await seedAttachmentHome(orgOf(tenant), tenant.user.id));
+    deleter = await createOrgUser(call, victim.organization.id, 'write-integrity-deleter', adminRole);
+    for (const tenant of [victim, attacker]) plans.push(await seedAttachmentHome(tenant.organization, tenant.user.id));
   });
 
   afterAll(async () => {
@@ -154,7 +153,7 @@ describe('Write integrity', async () => {
     ];
     const send = () =>
       call(batchUpdateAttachments, {
-        path: { tenantId: victim.tenantId, organizationId: victim.organization.id },
+        path: { organizationId: victim.organization.id },
         body,
         headers: headers(victim.sessionCookie),
       });

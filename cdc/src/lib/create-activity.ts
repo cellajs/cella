@@ -74,13 +74,10 @@ export function createActivity(
   const rawSubjectId = getStringValue(row, 'id');
   if (!rawSubjectId) throw new Error(`createActivity: row missing "id" for ${subjectType} ${action}`);
 
-  // Tenant row has no tenantId column; its own id is the tenantId.
-  const tenantId = getStringValue(row, 'tenantId') ?? (resourceType === 'tenant' ? rawSubjectId : null);
-  // Organization row has no organizationId column; its own id is the organizationId.
-  if (entityType === 'organization') channelIds.organizationId = rawSubjectId;
+  // Organization and tenant rows have no organizationId column; their own id is the organizationId.
+  if (entityType === 'organization' || resourceType === 'tenant') channelIds.organizationId = rawSubjectId;
 
   return {
-    tenantId,
     actorId: actorOf(row, action),
     entityType,
     resourceType,

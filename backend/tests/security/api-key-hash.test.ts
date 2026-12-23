@@ -20,13 +20,13 @@ describe('API key planted in the database', async () => {
 
   it('must not authenticate a key whose row stores its plain SHA-256', async () => {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(call, org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId } = await serviceAccountWithKey(org, admin.sessionCookie);
 
     const { key, parsed } = mintApiKey();
     await maintenanceDb.insert(apiKeysTable).values({
       actorId: clientId,
-      tenantId: org.tenantId,
+      organizationId: org.id,
       name: 'planted',
       scopes: ['attachment:read'],
       prefix: parsed.prefix,
@@ -34,7 +34,7 @@ describe('API key planted in the database', async () => {
       last4: parsed.last4,
     });
 
-    const answer = await call(listAttachments, { path: { tenantId: org.tenantId, organizationId: org.id }, headers: bearerHeaders(key) });
+    const answer = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(key) });
     await expectRefusal(answer, 401, 'unauthorized');
     expect(answer.error?.reason).toBe('invalid_api_key');
   });

@@ -25,7 +25,6 @@ vi.mock('~/query/lists/find-in-list-cache', () => ({ findInCache }));
 const channelType = (type: string) => type as ChannelEntityType;
 
 const location = {
-  tenantId: 'tenant1',
   organizationId: 'org-1',
   channelType: channelType('project'),
   channelId: 'project-1',
@@ -39,7 +38,6 @@ const cachedProject = {
   id: 'project-1',
   entityType: 'project',
   slug: 'alpha',
-  tenantId: 'tenant1',
   organizationId: 'org-1',
   organizationSlug: 'acme',
 };

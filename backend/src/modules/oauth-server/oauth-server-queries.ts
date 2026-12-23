@@ -1,40 +1,23 @@
 // review:unreviewed
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { isUuid } from 'shared/utils/entity-id';
 import type { DbContext } from '#/core/context';
 import { actorsTable } from '#/modules/actors/actors-db';
 import type { AuthMethod, StepUpProof } from '#/modules/auth/core';
-import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { oidcPayloadsTable } from '#/modules/oauth-server/oidc-payloads-db';
-import type { ResourceRef } from '#/modules/oauth-server/resources';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { creationOrder } from '#/utils/order-column';
 
 /**
- * Resolves the organization name shown on the consent page (caller must verify tenant membership).
- * @returns Organization name for the API or MCP resource, or null if not found or not accessible.
+ * Resolves the organization name shown on the consent page (caller must verify membership).
+ * @returns Organization name, or null if not found.
  */
-export async function findConsentOrganizationName(
-  ctx: DbContext,
-  { userId, resource }: { userId: string; resource: ResourceRef },
-): Promise<string | null> {
-  if (resource.type === 'api') {
-    const rows = await ctx.var.db
-      .select({ name: organizationsTable.name })
-      .from(organizationsTable)
-      .where(eq(organizationsTable.tenantId, resource.tenantId))
-      .limit(1);
-    return rows.at(0)?.name ?? null;
-  }
-  // Guard the UUID column; resource paths accept arbitrary segments.
-  if (!isUuid(resource.organizationId)) return null;
+export async function findConsentOrganizationName(ctx: DbContext, { organizationId }: { organizationId: string }): Promise<string | null> {
   const rows = await ctx.var.db
     .select({ name: organizationsTable.name })
     .from(organizationsTable)
-    .innerJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, userId)))
-    .where(and(eq(organizationsTable.id, resource.organizationId), eq(organizationsTable.tenantId, resource.tenantId)))
+    .where(eq(organizationsTable.id, organizationId))
     .limit(1);
   return rows.at(0)?.name ?? null;
 }

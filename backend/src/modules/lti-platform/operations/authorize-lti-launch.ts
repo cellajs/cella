@@ -85,7 +85,7 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
     throw err;
   });
   const target = record?.ltiResourceLinkId ? await findLtiLaunchTarget(dbCtx, { resourceLinkId: record.ltiResourceLinkId }) : undefined;
-  if (!record?.createdBy || !target || target.client.id !== clientId || target.resourceLink.tenantId !== record.tenantId) {
+  if (!record?.createdBy || !target || target.client.id !== clientId || target.resourceLink.organizationId !== record.organizationId) {
     throw new LaunchError('login_required', noLaunchMatches);
   }
   return { personId: record.createdBy, target };
@@ -94,8 +94,7 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
 /** Re-verifies tab availability and caller authorization at launch time. */
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
   const { resourceLink } = target;
-  const { tenantId, organizationId } = resourceLink;
-  const archivedChannelIds = await loadArchivedChannelIds(dbCtx, { tenantId, organizationId });
+  const archivedChannelIds = await loadArchivedChannelIds(dbCtx, resourceLink.organizationId);
   const refusal = ltiTabRefusal({ ...target, link: resourceLink, archivedChannelIds });
   if (refusal === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
   if (refusal) throw new LaunchError('access_denied', `the tab does not open: ${refusal}`);
@@ -139,7 +138,12 @@ const launchClaims = async ({ nonce, target, personId }: { nonce: string; target
     }),
     ...(Object.keys(custom).length && { [ltiClaims.custom]: custom }),
     [ltiClaims.launchPresentation]: { document_target: 'iframe', locale: person.languageCode },
-    [ltiClaims.toolPlatform]: { guid: resourceLink.tenantId, name: appConfig.name, product_family_code: appConfig.slug, version: env.RELEASE_SHA },
+    [ltiClaims.toolPlatform]: {
+      guid: resourceLink.organizationId,
+      name: appConfig.name,
+      product_family_code: appConfig.slug,
+      version: env.RELEASE_SHA,
+    },
     ...(context && readsMembers && { [ltiClaims.namesRoleService]: launchNamesRoleService(resourceLink, context) }),
   };
 };

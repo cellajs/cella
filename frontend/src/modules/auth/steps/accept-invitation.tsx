@@ -30,8 +30,8 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedL
   // `/n` resolves the route of the channel joined
   const open = () => {
     if (!invitation) return leave();
-    const { tenantId, organizationId, channelId, channelType } = invitation;
-    return navigate({ to: '/n', search: { tenantId, organizationId, channelId, channelType }, replace: true });
+    const { organizationId, channelId, channelType } = invitation;
+    return navigate({ to: '/n', search: { organizationId, channelId, channelType }, replace: true });
   };
 
   const { mutate: accept, isPending, error } = useAcceptInvitationTokenMutation();

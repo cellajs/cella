@@ -10,7 +10,7 @@ import {
   membershipChannelForeignKeys,
   membershipChannelIdCheck,
 } from '#/db/utils/channel-relation-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -26,7 +26,6 @@ export const invitationsTable = defineTable(
   {
     ...auditColumns(),
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
     email: varchar({ length: maxLength.field }).notNull(),
@@ -54,10 +53,9 @@ export const invitationsTable = defineTable(
   (table) => [
     index('invitations_user_id_idx').on(table.userId),
     index('invitations_created_by_idx').on(table.createdBy),
-    index('invitations_tenant_id_idx').on(table.tenantId),
     index('invitations_email_idx').on(table.email),
     index('invitations_org_status_idx').on(table.organizationId, table.status),
-    unique('invitations_tenant_email_ctx').on(table.tenantId, table.email, table.channelId),
+    unique('invitations_organization_email_ctx').on(table.organizationId, table.email, table.channelId),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('invitations', table),
     channelRoleCheck('invitations', table),

@@ -22,7 +22,6 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 interface Organization {
   id: string;
-  tenantId: string;
 }
 interface Inviter {
   sessionCookie: string;
@@ -35,7 +34,7 @@ describe('Invitation email caps', async () => {
   afterEach(async () => await clearSecurityTestData());
 
   const scope = (organization: Organization, inviter: Inviter) => ({
-    path: { tenantId: organization.tenantId, organizationId: organization.id },
+    path: { organizationId: organization.id },
     headers: { ...defaultHeaders, Cookie: inviter.sessionCookie },
   });
 
@@ -53,8 +52,8 @@ describe('Invitation email caps', async () => {
 
   async function tenantWithAdmins(label: string) {
     const organization = await createTestOrganization();
-    const first = await createOrgUser(call, organization.tenantId, organization.id, `${label}-first`, adminRole);
-    const second = await createOrgUser(call, organization.tenantId, organization.id, `${label}-second`, adminRole);
+    const first = await createOrgUser(call, organization.id, `${label}-first`, adminRole);
+    const second = await createOrgUser(call, organization.id, `${label}-second`, adminRole);
     return { organization, first, second };
   }
 
@@ -65,7 +64,7 @@ describe('Invitation email caps', async () => {
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...restrictions, rateLimits: { ...restrictions.rateLimits, invitationEmailsPerDay: 3 } } })
-      .where(eq(tenantsTable.id, organization.tenantId));
+      .where(eq(tenantsTable.id, organization.id));
     const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((name) => `tenant-cap-${name}@security-test.com`);
 
     expect((await invite(organization, first, [a, b])).response.status).toBe(200);
@@ -97,8 +96,8 @@ describe('Invitation email caps', async () => {
       await db
         .update(tenantsTable)
         .set({ restrictions: { ...restrictions, quotas, rateLimits } })
-        .where(eq(tenantsTable.id, organization.tenantId));
-      invalidateCache.tenant(organization.tenantId);
+        .where(eq(tenantsTable.id, organization.id));
+      invalidateCache.tenant(organization.id);
     };
     await db.update(organizationsTable).set({ publishedAt: null }).where(eq(organizationsTable.id, organization.id));
     await limit(await countTakenSeats({ var: { db } }, { organizationId: organization.id }));

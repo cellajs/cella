@@ -3,7 +3,7 @@
 import { faker } from '@faker-js/faker';
 import { getTableName } from 'drizzle-orm';
 import { actionToVerb, activityActions, appConfig, hierarchy } from 'shared';
-import { generateMockActivityChannelIdColumns, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { generateMockActivityChannelIdColumns, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { ActivityModel } from '#/modules/activities/activities-db';
 import { getEntityTable } from '#/tables';
 
@@ -18,7 +18,6 @@ export const mockActivity = (key = 'activity:default', overrides?: Partial<Activ
 
     return {
       id: mockUuid(),
-      tenantId: mockTenantId(),
       actorId: mockUuid(),
       entityType,
       resourceType: null,

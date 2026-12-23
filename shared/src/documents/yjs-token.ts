@@ -16,7 +16,6 @@ const yjsTokenPayloadSchema = z.object({
   userId: z.string(),
   entityType: z.enum(appConfig.productEntityTypes),
   entityId: z.string(),
-  tenantId: z.string(),
   organizationId: z.string(),
   /** Expiry in epoch milliseconds. */
   exp: z.number(),

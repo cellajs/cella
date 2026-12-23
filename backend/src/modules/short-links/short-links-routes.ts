@@ -30,13 +30,12 @@ export const shortLinkRoutes = createXRoutes(['short-links', 'cella'], {
     xGuard: [userGuard],
     xAnonymous: true,
     summary: 'Locate link',
-    description: `Returns the tenant, organization, channel, and entity location for a ${linkCodeLength}-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.`,
+    description: `Returns the organization, channel, and entity location for a ${linkCodeLength}-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.`,
     request: { params: z.object({ code: linkCodeSchema }) },
     responses: {
       200: json(
         'Link location',
         z.object({
-          tenantId: validIdSchema,
           organizationId: validIdSchema,
           channelType: channelEntityTypeSchema.describe("Type of the record's home channel (deepest populated ancestor)"),
           channelId: validIdSchema,

@@ -16,12 +16,6 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import type { PageSlice } from '#/utils/list-page';
 import { getOrderColumns } from '#/utils/order-column';
 
-/** The organization a tenant holds (organizations.tenant_id is unique); undefined before it is created. */
-export const findOrganizationByTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }) => {
-  const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.tenantId, tenantId)).limit(1);
-  return rows.at(0);
-};
-
 /** An organization by id in whichever tenant holds it, for a system route; undefined when none does. */
 export const findOrganizationById = async (ctx: DbContext, { id }: { id: string }) => {
   const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, id)).limit(1);
@@ -29,16 +23,13 @@ export const findOrganizationById = async (ctx: DbContext, { id }: { id: string 
 };
 
 /**
- * The tenant's organization by id, from the guard's cache or the database; undefined when the tenant holds none by that id.
+ * The organization by id, from the guard's cache or the database; undefined when none has that id.
  * The id reaches the query as sent: one that is no uuid answers 400, as on every other path.
  * @param organizationId - Lowercase, like the stored id.
  */
-export const loadOrganization = (ctx: DbContext, { tenantId, organizationId }: { tenantId: string; organizationId: string }) =>
-  loadCachedOrganization(tenantId, organizationId, async () => {
-    const rows = await ctx.var.db
-      .select()
-      .from(organizationsTable)
-      .where(and(eq(organizationsTable.id, organizationId), eq(organizationsTable.tenantId, tenantId)));
+export const loadOrganization = (ctx: DbContext, { organizationId }: { organizationId: string }) =>
+  loadCachedOrganization(organizationId, async () => {
+    const rows = await ctx.var.db.select().from(organizationsTable).where(eq(organizationsTable.id, organizationId));
     return rows.at(0);
   });
 
@@ -54,7 +45,7 @@ export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userId
   return ctx.var.db
     .select({ id: organizationsTable.id, name: organizationsTable.name, userId: membershipsTable.userId })
     .from(organizationsTable)
-    .innerJoin(tenantsTable, eq(tenantsTable.id, organizationsTable.tenantId))
+    .innerJoin(tenantsTable, eq(tenantsTable.id, organizationsTable.id))
     .innerJoin(
       membershipsTable,
       and(
@@ -84,7 +75,7 @@ export const findOrganizationsLeftWithoutAdmin = async (ctx: DbContext, { userId
     );
 };
 
-/** Inserts the tenant's organization and returns it as stored. */
+/** Inserts the tenant's organization, under the tenant's id, and returns it as stored. */
 export const insertOrganization = async (ctx: DbContext, organization: InsertOrganizationModel) => {
   const [inserted] = await ctx.var.db.insert(organizationsTable).values(organization).returning();
   return inserted;

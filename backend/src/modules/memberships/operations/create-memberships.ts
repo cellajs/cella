@@ -35,7 +35,7 @@ type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { ou
  * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
  */
 export async function createMembershipsOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
-  const { db, user, organization, tenantId } = ctx.var;
+  const { db, user, organization } = ctx.var;
 
   const { entity, stored } = await requireMemberManagement(ctx, { channelId, channelType }, [role], 'update');
   requireTenantInvites(ctx.var.tenant);
@@ -71,7 +71,6 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     const written = [...adds, ...planned('member')].map(({ userId }) => userId);
     await requireMemberManagement({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, [role], 'update', { userIds: written });
     const seats = {
-      tenantId,
       organizationId: organization.id,
       quota: ctx.var.tenant.restrictions.quotas.user,
       seats: seatTakers.length,
@@ -81,7 +80,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     if (!(await hasFreeSeats(txCtx, seats))) throw new AppError(403, 'restrict_by_org', 'warn', { entityType: channelType });
 
     const createdMemberships = await insertMemberships(txCtx, {
-      items: adds.map(({ userId }) => ({ userId, role, entity: { ...entity, tenantId }, createdBy: user.id })),
+      items: adds.map(({ userId }) => ({ userId, role, entity, createdBy: user.id })),
     });
     const inserted = await insertInvitations(txCtx, {
       invitations: invites.map(
@@ -93,7 +92,6 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
           status: draft ? 'draft' : 'pending',
           createdBy: user.id,
           channelType,
-          tenantId,
           ...channelIdColumnsOf(entity),
           channelId: entity.id,
         }),
@@ -117,7 +115,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     await emailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
 
     if (adds.length) {
-      const channel = { channelType, channelId: entity.id, tenantId, organizationId: organization.id, name: entity.name, role };
+      const channel = { channelType, channelId: entity.id, organizationId: organization.id, name: entity.name, role };
       await sendMemberAddedEmails(ctx, { sender: user, channel, organization, added: adds });
     }
   }

@@ -15,7 +15,6 @@ export async function getLtiContextsOp(
 ) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
   const { items, total } = await findOrganizationLtiContexts(ctx, {
-    tenantId: ctx.var.tenantId,
     organizationId: ctx.var.organizationId,
     connectionId,
     channelId,

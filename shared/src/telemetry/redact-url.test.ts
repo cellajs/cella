@@ -30,10 +30,14 @@ describe('redactUrl', () => {
       expect(redactUrl('https://api.example.com/links/4k2v9q7m1x0b?utm=x')).toBe('https://api.example.com/links/[REDACTED]?utm=x');
     });
 
+    it('redacts the code of a short link and of the app page it opens', () => {
+      expect(redactUrl('https://example.com/+4k2v9q7m1x0b9z/a7?utm=x')).toBe('https://example.com/+[REDACTED]/a7?utm=x');
+      expect(redactUrl('GET /link/4k2v9q7m1x0b9z')).toBe('GET /link/[REDACTED]');
+      expect(redactUrl('/@acme/organization/members')).toBe('/@acme/organization/members');
+    });
+
     it('redacts the code in the fragment of the page a shared row opens to a visitor', () => {
-      expect(redactUrl('https://example.com/share/abc123/attachment#code=4k2v9q7m1x0b')).toBe(
-        'https://example.com/share/abc123/attachment#code=[REDACTED]',
-      );
+      expect(redactUrl('https://example.com/share/attachment#code=4k2v9q7m1x0b9z')).toBe('https://example.com/share/attachment#code=[REDACTED]');
     });
 
     it('leaves the token-data path (id, not secret) untouched', () => {

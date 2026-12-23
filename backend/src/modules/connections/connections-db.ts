@@ -4,10 +4,10 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, index, jsonb, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ConnectionConfig, LtiConnectionConfig } from '#/modules/connections/connections-schema';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
+import { organizationsTable } from '#/modules/organization/organization-db';
 
 /** The party a connection trusts: an institution behind an SSO federation, or an LTI platform that launches the app. */
 export const connectionKinds = ['sso', 'lti'] as const;
@@ -24,9 +24,9 @@ export const connectionsTable = defineTable(
   'connections',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength })
+    organizationId: uuid()
       .notNull()
-      .references(() => tenantsTable.id, { onDelete: 'cascade' }),
+      .references(() => organizationsTable.id, { onDelete: 'cascade' }),
     kind: varchar({ enum: connectionKinds }).notNull().default('sso'),
     /** The federation key in `appConfig.federations`; set on an SSO connection only. */
     federation: varchar({ length: maxLength.field }),
@@ -47,9 +47,9 @@ export const connectionsTable = defineTable(
     ...auditColumns(),
   },
   (table) => [
-    index('connections_tenant_id_idx').on(table.tenantId),
+    index('connections_organization_id_idx').on(table.organizationId),
     // One SSO connection per tenant: the tenant's single organization is the target of every SSO sign-in.
-    uniqueIndex('connections_tenant_id_kind_idx').on(table.tenantId, table.kind).where(sql`${table.kind} = 'sso'`),
+    uniqueIndex('connections_organization_id_kind_idx').on(table.organizationId, table.kind).where(sql`${table.kind} = 'sso'`),
     // A launch finds its connection by issuer and client id across all tenants.
     uniqueIndex(ltiClientIdIndex).on(table.issuer, table.clientId),
     // A `pending` LTI connection holds its key but no client id until the platform answers its registration.

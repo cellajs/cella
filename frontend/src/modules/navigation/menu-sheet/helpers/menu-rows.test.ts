@@ -10,7 +10,6 @@ const row = (id: string, displayOrder: number, hidden: boolean, archived: boolea
   name: id,
   slug: id,
   entityType: 'organization',
-  tenantId: 'tenant-1',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: null,
   thumbnailUrl: null,
@@ -19,7 +18,6 @@ const row = (id: string, displayOrder: number, hidden: boolean, archived: boolea
   expiresAt: null,
   membership: {
     id: `membership-${id}`,
-    tenantId: 'tenant-1',
     channelType: 'organization',
     channelId: id,
     organizationId: id,

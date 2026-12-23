@@ -22,7 +22,8 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
-  tenant?: Pick<GuardVariables['tenant'], 'id' | 'kind'>;
+  organizationId?: string;
+  tenant?: Pick<GuardVariables['tenant'], 'kind'>;
   organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'>;
   user?: Pick<GuardVariables['user'], 'id'>;
   proof?: Pick<NonNullable<Env['Variables']['proof']>, 'type'>;
@@ -58,6 +59,7 @@ const presentedProof = (ctx: RequestContext): ProofType | undefined => {
 
 /** Span attributes of who a request acts as and where, for a monitor's counts; a user appears by opaque id alone. */
 export const requestSpanAttributes = ({
+  organizationId,
   tenant,
   organization,
   user,
@@ -68,8 +70,9 @@ export const requestSpanAttributes = ({
   userAgent,
   usage,
 }: ActingAs & Presented & { background?: boolean; userAgent?: string; usage?: UsageDays }): Attributes => ({
-  ...(tenant && { 'tenant.id': tenant.id, 'tenant.kind': tenant.kind }),
-  ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
+  ...(organizationId && { 'organization.id': organizationId }),
+  ...(tenant && { 'tenant.kind': tenant.kind }),
+  ...(organization && { 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),
   ...(proof && { 'proof.type': proof.type }),
@@ -91,11 +94,11 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
-  const { tenant, organization, user, proof }: ActingAs = ctx.var;
+  const { organizationId, tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   const usage = organization && tenant && usageDays({ tenant, organization, user, proof, status: ctx.res.status, background }, at);
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), fromKnownBrowser: !!getAuthCookie(ctx, 'device-id') };
   const userAgent = ctx.req.header('user-agent');
-  span.setAttributes(requestSpanAttributes({ tenant, organization, user, proof, ...presented, background, userAgent, usage }));
+  span.setAttributes(requestSpanAttributes({ organizationId, tenant, organization, user, proof, ...presented, background, userAgent, usage }));
 };

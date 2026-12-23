@@ -65,7 +65,7 @@ describe('Server-only columns in responses', async () => {
   const seeded = new Map<ProductEntityType, { plan: TestEntityHierarchyPlan; liveId: string; deletedId: string }>();
   const created = { attachmentId: generateId(), bundleId: generateId() };
 
-  const organizationPath = () => `/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`;
+  const organizationPath = () => `/organizations/${tenant.organization.id}`;
   const send = (path: string, init?: { method: string; body?: unknown }) => rawJsonRequest(path, tenant.sessionCookie, init);
   const seededRows = (entityType: ProductEntityType) => {
     const rows = seeded.get(entityType);
@@ -83,7 +83,6 @@ describe('Server-only columns in responses', async () => {
         buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
       );
       await seedEntityHierarchy(maintenanceDb, plan, {
-        tenantId: tenant.tenantId,
         createdBy: tenant.user.id,
         slugPrefix: `server-only-${entityType}`,
       });
@@ -96,7 +95,6 @@ describe('Server-only columns in responses', async () => {
           entityType,
           {
             id,
-            tenantId: tenant.tenantId,
             ...plan.channelIdColumns,
             createdBy: tenant.user.id,
             updatedBy: null,
@@ -120,7 +118,7 @@ describe('Server-only columns in responses', async () => {
   });
 
   const reads: Case[] = productLists.flatMap(({ entityType, path, hasDetail }) => {
-    const listPath = () => path.replace('{tenantId}', tenant.tenantId).replace('{organizationId}', tenant.organization.id);
+    const listPath = () => path.replace('{organizationId}', tenant.organization.id);
     return [
       { route: `GET ${entityType} list`, send: () => send(listPath()), status: 200, shows: () => [seededRows(entityType).liveId] },
       {

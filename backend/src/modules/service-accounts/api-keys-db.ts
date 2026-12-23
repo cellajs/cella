@@ -4,14 +4,14 @@ import { index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import type { AccessScope } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { writerColumn } from '#/db/utils/audit-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /**
  * API keys of a service account; only the SHA-256 hash of a key is stored, and its `scopes` only narrow what the account can do.
@@ -22,9 +22,9 @@ export const apiKeysTable = defineTable(
   {
     id: uuid().primaryKey().$defaultFn(generateId),
     actorId: uuid().notNull().$type<ActorId>(),
-    tenantId: varchar({ length: tenantIdLength })
+    organizationId: uuid()
       .notNull()
-      .references(() => tenantsTable.id, { onDelete: 'cascade' }),
+      .references(() => organizationsTable.id, { onDelete: 'cascade' }),
     name: varchar({ length: maxLength.field }).notNull(),
     /** The public part shown in the UI and logs: `<app>_sk_live_` plus the first characters of the secret. */
     prefix: varchar({ length: maxLength.field }).notNull(),
@@ -42,8 +42,8 @@ export const apiKeysTable = defineTable(
   (table) => [
     uniqueIndex('api_keys_hash_idx').on(table.hash),
     index('api_keys_actor_id_idx').on(table.actorId),
-    index('api_keys_tenant_id_idx').on(table.tenantId),
-    // The account is of the key's own tenant: a key never acts with another tenant's bindings.
+    index('api_keys_organization_id_idx').on(table.organizationId),
+    // The account is of the key's own organization: a key never acts with another tenant's bindings.
     tenantForeignKey(table, table.actorId, serviceAccountsTable),
   ],
 );

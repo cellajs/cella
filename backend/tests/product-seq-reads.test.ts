@@ -33,7 +33,7 @@ const seedProductHome = async (entityType: ProductEntityType, tenant: TestTenant
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
   );
-  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: label });
+  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { createdBy: tenant.user.id, slugPrefix: label });
   return { entityType, tenant, plan };
 };
 
@@ -44,7 +44,6 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
   const { seq: _mockSeq, ...row } = buildInsertableProduct(
     entityType,
     {
-      tenantId: tenant.tenantId,
       ...plan.channelIdColumns,
       createdBy: tenant.user.id,
       updatedBy: null,
@@ -68,7 +67,7 @@ describe('Product range fetches', async () => {
 
   // The query goes out unchecked, so an out-of-range one reaches the server's own rules.
   const listRows = async ({ path }: ProductRangeFetch, tenant: TestTenant, query: Record<string, string | number>) => {
-    const url = path.replace('{tenantId}', tenant.tenantId).replace('{organizationId}', tenant.organization.id);
+    const url = path.replace('{organizationId}', tenant.organization.id);
     const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
     const response = await baseApp.request(`${url}?${search}`, { headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
     return { status: response.status, items: response.ok ? pageSchema.parse(await response.json()).results : [] };

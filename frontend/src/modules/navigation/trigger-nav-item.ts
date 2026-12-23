@@ -11,11 +11,11 @@ import { closeNavSheet, openNavSheet } from '~/modules/navigation/nav-sheet';
 import { navigationStore } from '~/modules/navigation/navigation-store';
 import type { NavItem, NavItemId, UserMenuItem } from '~/modules/navigation/types';
 import { getCurrentUser } from '~/modules/user/user-store';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { scrollBehavior } from '~/utils/reduced-motion';
 
 type ButtonRef = RefObject<HTMLButtonElement | null>;
-type MenuOrganization = Pick<UserMenuItem, 'id' | 'name' | 'slug' | 'tenantId'>;
+type MenuOrganization = Pick<UserMenuItem, 'id' | 'name' | 'slug'>;
 
 function phoneMenuOrganization() {
   if (appConfig.navigation.menu !== 'perOrganization') return undefined;

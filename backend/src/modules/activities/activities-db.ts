@@ -3,7 +3,7 @@
 import { index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { activityActions, appConfig, type ChangeEventType } from 'shared';
 import { activityChannelColumns } from '#/db/utils/channel-relation-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
@@ -31,7 +31,6 @@ export const activitiesTable = defineTable(
   'activities',
   {
     id: varchar({ length: maxLength.id }).primaryKey(),
-    tenantId: varchar({ length: tenantIdLength }),
     /** A user or a service account: the actor of the write's provenance, else the row's writer column, else null. */
     actorId: uuid().$type<ActorId>(),
     entityType: varchar({ enum: appConfig.entityTypes }),

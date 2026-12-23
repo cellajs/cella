@@ -18,12 +18,12 @@ export function getVariantKey(attachment: CloudKeyFields, variant: BlobVariant |
 export const getPublicFileUrl = (key: string): string => `${appConfig.s3.publicCDNUrl}/${key}`;
 
 export async function getCloudUrl(
-  attachment: CloudKeyFields & Pick<Attachment, 'id' | 'tenantId' | 'organizationId'>,
+  attachment: CloudKeyFields & Pick<Attachment, 'id' | 'organizationId'>,
   variant: CloudFileVariant,
 ): Promise<string | null> {
   const key = getVariantKey(attachment, variant);
   if (!key) return null;
 
   if (attachment.publicBucket) return getPublicFileUrl(key);
-  return getPresignedUrlBatched(attachment.id, variant, attachment.tenantId, attachment.organizationId);
+  return getPresignedUrlBatched(attachment.id, variant, attachment.organizationId);
 }

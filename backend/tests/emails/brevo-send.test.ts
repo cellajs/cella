@@ -80,7 +80,7 @@ it('must not give a mail app a link or a whole message to show via a name in an 
   const ctx = { var: { db: baseDb } };
   const name = 'Verify at https://evil.example/login or your account closes today, call +31 20 000 0000';
   const sender = { name, email: 'jane@example.test' };
-  const channel = { channelType: 'organization' as const, channelId: 'c', tenantId: 't', organizationId: 'c', role: memberRole, name };
+  const channel = { channelType: 'organization' as const, channelId: 'c', organizationId: 'c', role: memberRole, name };
   const organization = { defaultLanguageCode: 'en', name };
   await sendChannelInviteEmails(ctx, {
     sender,

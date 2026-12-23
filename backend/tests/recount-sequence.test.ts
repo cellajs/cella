@@ -57,7 +57,6 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
       );
       await seedDb.insert(getEntityTable(type as ChannelEntityType)).values({
         id: deeperAncestorIds[type],
-        tenantId: tenant.tenantId,
         ...ownAncestors,
         name: `recalc ${type}`,
         slug: `recalc-${type}-${deeperAncestorIds[type].slice(0, 8)}`,
@@ -69,7 +68,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
       // Audit users are nulled: mock ids have no users rows and the columns are nullable FKs.
       buildInsertableProduct(
         PRODUCT,
-        { tenantId: tenant.tenantId, ...ancestorColumns(tenant.organization.id), createdBy: null, updatedBy: null, deletedBy: null, seq, ...extra },
+        { ...ancestorColumns(tenant.organization.id), createdBy: null, updatedBy: null, deletedBy: null, seq, ...extra },
         key,
       );
 

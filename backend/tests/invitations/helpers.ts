@@ -14,7 +14,7 @@ import { authCookie, createOrganizationAdminUser, insertTestToken } from '../hel
 import { createAppClient } from '../test-client';
 
 interface CreateInvitationOpts {
-  organization: { id: string; tenantId: string };
+  organization: { id: string };
   email: string;
   /** The sender, whose role an accept checks again; defaults to a new admin of the organization. */
   createdBy?: string;
@@ -37,9 +37,7 @@ export async function createInvitation({
   const invitationId = generateId();
   const tokenId = generateId();
   const rawSingleUseToken = nanoid(40);
-  const sender =
-    createdBy ??
-    (await createOrganizationAdminUser(`inviter-${nanoid(6).toLowerCase()}@example.com`, organization.id, adminRole, organization.tenantId)).id;
+  const sender = createdBy ?? (await createOrganizationAdminUser(`inviter-${nanoid(6).toLowerCase()}@example.com`, organization.id, adminRole)).id;
 
   const [invitation] = await db
     .insert(invitationsTable)
@@ -49,7 +47,6 @@ export async function createInvitation({
       userId,
       channelId: organization.id,
       organizationId: organization.id,
-      tenantId: organization.tenantId,
       channelType: 'organization' as const,
       role,
       createdBy: sender,
@@ -79,10 +76,10 @@ export async function createInvitation({
 }
 
 /** Invites `emails` to the organization with `role`, from the browser holding `cookie`. */
-export async function inviteToOrganization(organization: { id: string; tenantId: string }, emails: string[], role: EntityRole, cookie: string) {
+export async function inviteToOrganization(organization: { id: string }, emails: string[], role: EntityRole, cookie: string) {
   const call = await createAppClient();
   return call(inviteMembers, {
-    path: { tenantId: organization.tenantId, organizationId: organization.id },
+    path: { organizationId: organization.id },
     query: { channelId: organization.id, channelType: 'organization' },
     body: { emails, role },
     headers: { ...defaultHeaders, Cookie: cookie },
@@ -90,10 +87,10 @@ export async function inviteToOrganization(organization: { id: string; tenantId:
 }
 
 /** Lists the organization's members with `cookie`; the tenant guard refuses a user who is only invited. */
-export async function readMembersAs(organization: { id: string; tenantId: string }, cookie: string) {
+export async function readMembersAs(organization: { id: string }, cookie: string) {
   const call = await createAppClient();
   return call(listMembers, {
-    path: { tenantId: organization.tenantId, organizationId: organization.id },
+    path: { organizationId: organization.id },
     query: { channelId: organization.id, channelType: 'organization' },
     headers: { ...defaultHeaders, Cookie: cookie },
   });

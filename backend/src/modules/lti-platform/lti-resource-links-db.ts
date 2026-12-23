@@ -5,7 +5,6 @@ import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
-import { tenantIdLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
@@ -21,7 +20,6 @@ export const ltiResourceLinksTable = defineTable(
   'lti_resource_links',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
@@ -35,7 +33,7 @@ export const ltiResourceLinksTable = defineTable(
   (table) => [
     uniqueIndex('lti_resource_links_channel_id_installation_id_idx').on(table.channelId, table.installationId),
     index('lti_resource_links_installation_id_idx').on(table.installationId),
-    // The installation is of the link's own tenant: a launch never sends a channel's members to another tenant's tool.
+    // The installation is of the link's own organization: a launch never sends a channel's members to another tenant's tool.
     tenantForeignKey(table, table.installationId, serviceAccountsTable),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('lti_resource_links', table),

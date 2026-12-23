@@ -53,8 +53,7 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
 }));
 vi.mock('~/modules/memberships/member-refresh', () => ({ invalidateMemberQueries: vi.fn() }));
 
-vi.mock('~/query/lists/org-tenant-ids', () => ({
-  getTenantIdForOrg: () => 'tenant-1',
+vi.mock('~/query/lists/route-organization', () => ({
   getRouteOrganizationId: () => 'org-1',
 }));
 
@@ -103,7 +102,6 @@ beforeEach(() => syncStore.setState({ caughtUpAt: Date.now() }));
 
 const rangeRequest = (afterSeq: number, untilSeq: number) => ({
   organizationId: 'org-1',
-  tenantId: 'tenant-1',
   query: { afterSeq, untilSeq, maxPageSize: rangeChunkSize },
 });
 
@@ -268,7 +266,6 @@ describe('catchup after the server rebuilt its sync books', () => {
     enqueueRange({
       productType: 'attachment',
       organizationId: 'org-1',
-      tenantId: 'tenant-1',
       path: 'org-1',
       afterSeq: 40,
       untilSeq: 45,

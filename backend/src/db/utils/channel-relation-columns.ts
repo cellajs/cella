@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { type AnyPgTable, check, index, type PgColumn, unique, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgTable, check, foreignKey, index, type PgColumn, unique, uuid } from 'drizzle-orm/pg-core';
 import {
   type AncestorChannelType,
   appConfig,
@@ -19,21 +19,29 @@ import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 
 type NotNullUuid = ReturnType<ReturnType<typeof uuid>['notNull']>;
 type NullableUuid = ReturnType<typeof uuid>;
-/** A channel table, with the columns an ancestor id column references. */
+/** A channel table, with the columns an ancestor id column references; only the organizations table has no `organizationId`. */
 export interface ChannelTable extends AnyPgTable {
   id: PgColumn;
-  tenantId: PgColumn;
+  organizationId?: PgColumn;
 }
 
-/** The columns of a table that names channels: its `tenantId` and an id column per channel type it names. */
-type ChannelNamingColumns = Record<string, PgColumn> & { tenantId: PgColumn };
+/** The columns of a table that names channels: its `organizationId` and an id column per channel type it names. */
+type ChannelNamingColumns = Record<string, PgColumn>;
 
 /** Called only while drizzle builds constraints, which makes the channel-product import cycle harmless. */
 const channelTable = (channelType: ChannelEntityType): ChannelTable => channelTables[channelType]();
 
-/** A composite tenant key per channel id column, the organization's included; null channel ids are unchecked. */
+/** The organization id column keys to the organization; a channel below it keys `(organization_id, <channel>_id)` to its pair. */
+const channelForeignKey = (table: ChannelNamingColumns, type: ChannelEntityType) => {
+  const target = channelTable(type);
+  const column = table[appConfig.entityIdColumnKeys[type]];
+  if (!target.organizationId) return foreignKey({ columns: [column], foreignColumns: [target.id] }).onDelete('cascade');
+  return tenantForeignKey({ organizationId: table.organizationId }, column, { organizationId: target.organizationId, id: target.id });
+};
+
+/** A key per channel id column, the organization's included; null channel ids are unchecked. */
 const channelForeignKeys = (table: ChannelNamingColumns, channelTypes: readonly ChannelEntityType[]) =>
-  channelTypes.map((type) => tenantForeignKey(table, table[appConfig.entityIdColumnKeys[type]], channelTable(type)));
+  channelTypes.map((type) => channelForeignKey(table, type));
 
 const ancestorIndex = (tableName: string, table: ChannelNamingColumns, type: ChannelEntityType) =>
   index(`${tableName}_${entityIdColumnName(type)}_index`).on(table[appConfig.entityIdColumnKeys[type]]);
@@ -56,7 +64,7 @@ export const channelRelationColumns = <E extends ProductEntityType>(entityType: 
   return columns as ChannelRelationColumns<E>;
 };
 
-/** A product table's composite tenant key per ancestor, and an index per ancestor below the organization (`productIndexes` has its own). */
+/** A product table's key per ancestor, and an index per ancestor below the organization (`productIndexes` has its own). */
 export const channelRelationConstraints = (tableName: string, table: ChannelNamingColumns, entityType: ProductEntityType) => {
   const ancestors = hierarchy.getOrderedAncestors(entityType);
   const indexes = ancestors.filter((type) => type !== 'organization').map((type) => ancestorIndex(tableName, table, type));
@@ -64,16 +72,18 @@ export const channelRelationConstraints = (tableName: string, table: ChannelNami
 };
 
 /**
- * The keys and indexes of a channel table: `(tenant_id, id)` for the composite tenant keys below it, its slug unique per
- * tenant (a slug check tells nothing of another tenant), its writer indexes, and an index and a composite tenant key per ancestor.
+ * The keys and indexes of a channel table: its writer indexes, and below the organization `(organization_id, id)` for the
+ * keys below it, its slug unique per organization (a slug check tells nothing of another tenant), and an index and a key per ancestor.
+ * The organizations table keys its slug alone.
  */
 export const channelConstraints = (tableName: string, table: ChannelNamingColumns, channelType: ChannelEntityType) => {
+  const writerIndexes = [index(`${tableName}_created_by_index`).on(table.createdBy), index(`${tableName}_updated_by_index`).on(table.updatedBy)];
+  if (channelType === 'organization') return writerIndexes;
   const ancestors = hierarchy.getOrderedAncestors(channelType);
   return [
-    unique(`${tableName}_tenant_id_unique`).on(table.tenantId, table.id),
-    unique(`${tableName}_tenant_id_slug_key`).on(table.tenantId, table.slug),
-    index(`${tableName}_created_by_index`).on(table.createdBy),
-    index(`${tableName}_updated_by_index`).on(table.updatedBy),
+    unique(`${tableName}_organization_id_unique`).on(table.organizationId, table.id),
+    unique(`${tableName}_organization_id_slug_key`).on(table.organizationId, table.slug),
+    ...writerIndexes,
     ...ancestors.map((type) => ancestorIndex(tableName, table, type)),
     ...channelForeignKeys(table, ancestors),
   ];
@@ -93,10 +103,10 @@ export const membershipChannelColumns = (): MembershipChannelColumns => {
   return columns as MembershipChannelColumns;
 };
 
-/** The composite tenant key of `organizationId` and of each `membershipChannelColumns` column. */
+/** The key of `organizationId` and of each `membershipChannelColumns` column. */
 export const membershipChannelForeignKeys = (table: ChannelNamingColumns) => channelForeignKeys(table, appConfig.channelEntityTypes);
 
-/** `channel_id` equals its `channel_type`'s id column, whose composite tenant key thus covers `channel_id` too. */
+/** `channel_id` equals its `channel_type`'s id column, whose key thus covers `channel_id` too. */
 export const membershipChannelIdCheck = (tableName: string, table: Record<string, PgColumn>) =>
   check(
     `${tableName}_channel_id_check`,

@@ -8,8 +8,8 @@ import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import type { Restrictions } from '#/modules/tenants/tenants-schema';
 
 /** A transaction lock on the tenant's `key` quota: writes against it count one at a time across processes. */
-export async function lockTenantQuota(txCtx: DbContext, { tenantId, key }: { tenantId: string; key: keyof Restrictions['quotas'] }) {
-  await takeAdvisoryLock(txCtx, `quota:${key}:${tenantId}`);
+export async function lockTenantQuota(txCtx: DbContext, { organizationId, key }: { organizationId: string; key: keyof Restrictions['quotas'] }) {
+  await takeAdvisoryLock(txCtx, `quota:${key}:${organizationId}`);
 }
 
 /** An entity type a tenant quota counts: an organization takes none, since its tenant holds one. */
@@ -23,7 +23,7 @@ export async function insertWithinTenantQuota<T>(txCtx: ActorContext, entityType
   const quota = txCtx.var.tenant.restrictions.quotas[entityType];
   if (quota === 'unlimited') return insert();
 
-  await lockTenantQuota(txCtx, { tenantId: txCtx.var.tenantId, key: entityType });
+  await lockTenantQuota(txCtx, { organizationId: txCtx.var.organizationId, key: entityType });
   const rows = await insert();
   // Replays add no row and skip the quota check, returning the earlier row even at full quota.
   if (rows.length > 0) {

@@ -13,9 +13,9 @@ import {
   channelEntityTypeSchema,
   maxLength,
   orderByQuerySchema,
+  organizationParamSchema,
   productListQuerySchema,
   stxBaseSchema,
-  tenantOrgParamSchema,
   validIdSchema,
   validNameSchema,
   validUuidSchema,
@@ -89,7 +89,7 @@ export const bundleContract = evolutionContract.product('bundle', { createItem: 
 export const bundleCreateBodyStxSchema = bundleContract.createItemSchema;
 
 /** The path of one bundle in its organization. */
-export const bundleParamSchema = tenantOrgParamSchema.extend({ bundleId: validIdSchema });
+export const bundleParamSchema = organizationParamSchema.extend({ bundleId: validIdSchema });
 
 const bundleSortKeys = bundleSelectSchema.keyof().extract(['name', 'createdAt']);
 

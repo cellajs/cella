@@ -57,7 +57,6 @@ export const streamChangeSchema = z
       ),
     productType: z.enum(appConfig.productEntityTypes),
     organizationId: z.string(),
-    tenantId: z.string(),
     channelId: z.string().nullable().describe('Deepest ancestor channel entity ID for the changed rows, used to group unseen counts.'),
     path: z
       .string()

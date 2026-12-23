@@ -113,7 +113,7 @@ describe("the tabs data adds, an LTI tool's", () => {
   });
 
   it('stay on the bar when the stored hidden ids name one', () => {
-    const tabs = resolveChannelTabs('organization', { tenantId: 't' }, { dataTabs, slotConfig: { hidden: ['lti-tool'] } });
+    const tabs = resolveChannelTabs('organization', { organizationSlug: 'acme' }, { dataTabs, slotConfig: { hidden: ['lti-tool'] } });
     expect(tabs.map((tab) => tab.id)).toContain('lti-tool');
   });
 });

@@ -18,13 +18,13 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
   if (!invitation) return;
 
   const [tenant, organization, channel] = await Promise.all([
-    loadTenant(invitation.tenantId),
-    resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId }),
-    resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, tenantId: invitation.tenantId }),
+    loadTenant(invitation.organizationId),
+    resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, organizationId: invitation.organizationId }),
+    resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, organizationId: invitation.organizationId }),
   ]);
   if (!tenant || tenantRefusal(tenant) || !organization || !channel) return;
 
-  const tenantCtx = { var: { db: ctx.var.db, tenantId: tenant.id, tenant } };
+  const tenantCtx = { var: { db: ctx.var.db, organizationId: invitation.organizationId, tenant } };
   await emailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {
     if (!(err instanceof AppError) || err.type !== 'invitation_limit_reached') throw err;
   });

@@ -69,7 +69,7 @@ export function UpdateOrganizationForm({ organization, onSaved }: UpdateOrganiza
 
   const onSubmit = (changes: Partial<FormValues>) =>
     mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: changes },
+      { path: { organizationId: organization.id }, body: changes },
       {
         onSuccess: (updatedOrganization) => {
           form.reset(formValuesOf(formSchema, updatedOrganization));

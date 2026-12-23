@@ -23,10 +23,7 @@ export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssign
 };
 
 /** The context `requireMemberManagement` reads. */
-export type ManageMembersContext = TenantDbContext &
-  AccessContext &
-  PreconditionContext &
-  ArchiveContext & { var: Pick<OrgContext['var'], 'organizationId' | 'actor'> };
+export type ManageMembersContext = TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<OrgContext['var'], 'actor'> };
 
 /**
  * Refuses an actor who may not manage members at `roles` on a channel.

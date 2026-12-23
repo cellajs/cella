@@ -40,7 +40,7 @@ describe('Conditional writes', async () => {
   });
 
   const headers = (ifMatch?: string) => ({ ...defaultHeaders, Cookie: tenant.sessionCookie, ...(ifMatch && { 'If-Match': ifMatch }) });
-  const orgPath = () => ({ tenantId: tenant.tenantId, organizationId: tenant.organization.id });
+  const orgPath = () => ({ organizationId: tenant.organization.id });
 
   const readOrganizationTag = async () => {
     const { response } = await call(getOrganization, { path: orgPath(), query: {}, headers: headers() });
@@ -74,7 +74,7 @@ describe('Conditional writes', async () => {
 
   it('sends a gzip client the strong tag, which its If-Match then matches', async () => {
     const { baseApp } = await import('#/routes');
-    const read = await baseApp.request(`/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`, {
+    const read = await baseApp.request(`/organizations/${tenant.organization.id}`, {
       headers: { ...headers(), 'Accept-Encoding': 'gzip' },
     });
     expect(read.status).toBe(200);
@@ -199,11 +199,11 @@ describe('Stale If-Match on every conditional route', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  const organization = () => ({ id: tenant.organization.id, tenantId: tenant.tenantId });
+  const organization = () => ({ id: tenant.organization.id });
 
   /** The tenant's admin joins each channel of the plan in its most privileged role: every action must reach the row. */
   const seedHome = async (plan: TestEntityHierarchyPlan) => {
-    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
+    await seedEntityHierarchy(maintenanceDb, plan, { createdBy: tenant.user.id, slugPrefix: 'stale-if-match' });
     await joinAttachmentHome(organization(), plan, tenant.user.id, (type) => hierarchy.getMostPrivilegedRole(type));
   };
 
@@ -237,7 +237,6 @@ describe('Stale If-Match on every conditional route', async () => {
     const id = generateId();
     const row = buildInsertableProduct(entityType, {
       id,
-      tenantId: tenant.tenantId,
       ...plan.channelIdColumns,
       createdBy: tenant.user.id,
       updatedBy: null,
@@ -275,11 +274,7 @@ describe('Stale If-Match on every conditional route', async () => {
   it.each(routes)('must not answer $name with a stale If-Match other than 412', async (route) => {
     if (!route.entityType) throw new Error(`${route.name}: its path ends in no channel or product id param`);
     const id = await rowOf(route.entityType);
-    const fill = (path: string) =>
-      path
-        .replace('{tenantId}', tenant.tenantId)
-        .replace('{organizationId}', tenant.organization.id)
-        .replace(/\{\w+\}/g, id);
+    const fill = (path: string) => path.replace('{organizationId}', tenant.organization.id).replace(/\{\w+\}/g, id);
     const tagOf = async () => (await baseApp.request(fill(route.entityPath), { headers: headers() })).headers.get('etag');
     const before = await tagOf();
     expect(before, `${route.name}: the entity's own GET sends its ETag`).toBeTruthy();

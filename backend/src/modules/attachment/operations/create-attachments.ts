@@ -59,7 +59,6 @@ export async function createAttachmentsOp(
         linkCard: att.linkCard ?? null,
         convertedContentType: att.convertedContentType || null,
         groupId: att.groupId || null,
-        tenantId: organization.tenantId,
         organizationId: organization.id,
         createdAt: now,
         createdBy: ctx.var.actor.id,

@@ -13,7 +13,7 @@ import {
   organizationConnectionParamSchema,
   updateConnectionBodySchema,
 } from '#/modules/connections/connections-schema';
-import { listPageSchema, pageQuerySchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, organizationParamSchema, pageQuerySchema, tenantParamSchema } from '#/schemas';
 
 export const connectionRoutes = createXRoutes(['connections', 'cella'], {
   listConnections: xRoute({
@@ -23,7 +23,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     summary: 'Get connections',
     description: "Returns the tenant's SSO federation connections for institutions signing in to its organization. Requires system admin access.",
-    request: { params: tenantOnlyParamSchema, query: pageQuerySchema },
+    request: { params: tenantParamSchema, query: pageQuerySchema },
     responses: {
       200: json('Connections', listPageSchema(connectionSchema), { results: [mockConnectionResponse()], totalSize: 1 }),
       ...errors(404),
@@ -38,7 +38,7 @@ export const connectionRoutes = createXRoutes(['connections', 'cella'], {
     summary: 'Create connection',
     description:
       'Creates an SSO federation connection for a tenant with its federation, domains, and IdP entity IDs. Starts in `pending` status until activated at the federation; each tenant allows one SSO connection and each domain belongs to at most one connection.',
-    request: { params: tenantOnlyParamSchema, body: jsonBody(createConnectionBodySchema) },
+    request: { params: tenantParamSchema, body: jsonBody(createConnectionBodySchema) },
     responses: { 201: json('Created connection', connectionSchema), ...errors(404, 409) },
   }),
   updateConnection: xRoute({
@@ -75,7 +75,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI connections',
     description: "Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.",
-    request: { params: tenantOrgParamSchema, query: pageQuerySchema },
+    request: { params: organizationParamSchema, query: pageQuerySchema },
     responses: { 200: json('LTI connections', listPageSchema(connectionSchema), { results: [mockLtiConnectionResponse()], totalSize: 1 }) },
   }),
   createLtiRegistrationLink: xRoute({
@@ -87,7 +87,7 @@ export const organizationConnectionRoutes = createXRoutes(['connections', 'cella
     summary: 'Create LTI registration link',
     description:
       "Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.",
-    request: { params: tenantOrgParamSchema },
+    request: { params: organizationParamSchema },
     responses: {
       200: json('Registration link', ltiRegistrationLinkSchema, {
         url: `${appConfig.apiAuthUrl}/lti/register?link=example-registration-link`,

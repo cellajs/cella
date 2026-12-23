@@ -54,8 +54,8 @@ export async function updateOrganizationOp(
   });
 
   if (written) {
-    invalidateCache.org(organization.tenantId, organization.id);
-    await deleteReplacedImages({ holder: { organizationId: organization.id, tenantId: organization.tenantId }, before, after: input });
+    invalidateCache.org(organization.id);
+    await deleteReplacedImages({ holder: { organizationId: organization.id }, before, after: input });
     log.info('Organization updated', { organizationId: organization.id });
   }
 

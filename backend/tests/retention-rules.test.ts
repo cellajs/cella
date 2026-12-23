@@ -76,7 +76,7 @@ describe('runRetention() row rules', () => {
       gone: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays + 1) * day })).row,
       kept: (await insertTestToken('magic', user, { expiresInMs: -(retention.signInRecordDays - 1) * day })).row,
       // A hand-over record goes at its expiry
-      handedOver: (await insertTestToken('lti-handoff', user, { expiresInMs: -60_000, email: null, tenantId: organization.tenantId })).row,
+      handedOver: (await insertTestToken('lti-handoff', user, { expiresInMs: -60_000, email: null, organizationId: organization.id })).row,
     };
     cases.push({
       rule: 'tokens',
@@ -167,7 +167,6 @@ describe('runRetention() row rules', () => {
         email: `${id}@retention.test`,
         channelId: organization.id,
         organizationId: organization.id,
-        tenantId: organization.tenantId,
         channelType: 'organization' as const,
         role: memberRole,
         status,
@@ -206,11 +205,11 @@ describe('runRetention() row rules', () => {
     });
 
     // `newest` holds the latest seq and still goes: a rebuild that regresses the counter moves the generation.
-    const plan = await seedAttachmentHome({ id: organization.id, tenantId: organization.tenantId }, user.id);
+    const plan = await seedAttachmentHome({ id: organization.id }, user.id);
     cleanups.push(() => cleanupEntityHierarchy(db, plan));
     const attachment = async (deletedAt: Date | null, seq: number) => {
       const id = generateId();
-      const row = { id, tenantId: organization.tenantId, ...plan.channelIdColumns, keys: {}, createdBy: user.id, updatedBy: null, seq };
+      const row = { id, ...plan.channelIdColumns, keys: {}, createdBy: user.id, updatedBy: null, seq };
       await insertAttachmentRow(buildInsertableProduct('attachment', { ...row, deletedAt: deletedAt?.toISOString() ?? null, deletedBy: null }, id));
       return id;
     };
@@ -255,7 +254,7 @@ describe('runRetention() row rules', () => {
     const [liveConnection] = await db
       .insert(connectionsTable)
       .values({
-        tenantId: organization.tenantId,
+        organizationId: organization.id,
         kind: 'lti',
         issuer: 'https://lms.retention.test',
         clientId: nanoid(8),
@@ -270,7 +269,7 @@ describe('runRetention() row rules', () => {
       await db.insert(identitiesTable).values({
         userId: account.id,
         kind: 'lti',
-        tenantId: organization.tenantId,
+        organizationId: organization.id,
         provider: 'https://lms.retention.test',
         subject: nanoid(10),
         email: null,
@@ -281,7 +280,6 @@ describe('runRetention() row rules', () => {
       if (launched) await db.update(actorsTable).set({ lastSignInAt }).where(eq(actorsTable.id, account.id));
       if (member) {
         await db.insert(membershipsTable).values({
-          tenantId: organization.tenantId,
           organizationId: organization.id,
           channelType: 'organization',
           channelId: organization.id,
@@ -312,9 +310,8 @@ describe('runRetention() row rules', () => {
       removed: [ltiAccounts.unheld],
     });
 
-    const member = (userId: string, { id, tenantId }: { id: string; tenantId: string }, createdAt = new Date()) =>
+    const member = (userId: string, { id }: { id: string }, createdAt = new Date()) =>
       db.insert(membershipsTable).values({
-        tenantId,
         organizationId: id,
         channelType: 'organization',
         channelId: id,
@@ -344,12 +341,11 @@ describe('runRetention() row rules', () => {
       systemAdmin: await account(unseen),
     };
     await member(accounts.member, organization, unseen);
-    const invite = ({ id, tenantId }: { id: string; tenantId: string }, userId: string | null) =>
+    const invite = ({ id }: { id: string }, userId: string | null) =>
       db.insert(invitationsTable).values({
         email: `${generateId()}@retention.test`,
         channelId: id,
         organizationId: id,
-        tenantId,
         channelType: 'organization',
         role: memberRole,
         userId,
@@ -375,17 +371,15 @@ describe('runRetention() row rules', () => {
 
     const tenantOf = async (createdAt: Date, values: Partial<InsertTenantModel> = {}) => {
       const at = createdAt.toISOString();
-      const [tenant] = await db
-        .insert(tenantsTable)
-        .values({ createdAt: at, ...values })
-        .returning();
+      const id = generateId();
+      await db.insert(tenantsTable).values({ id, createdAt: at, ...values });
       const [created] = await db
         .insert(organizationsTable)
-        .values({ ...mockOrganization({ createdAt: at }), tenantId: tenant.id })
+        .values({ ...mockOrganization({ createdAt: at }), id })
         .returning();
       cleanups.push(async () => {
-        await db.delete(organizationsTable).where(eq(organizationsTable.id, created.id));
-        await db.delete(tenantsTable).where(eq(tenantsTable.id, tenant.id));
+        await db.delete(organizationsTable).where(eq(organizationsTable.id, id));
+        await db.delete(tenantsTable).where(eq(tenantsTable.id, id));
       });
       return created;
     };
@@ -419,7 +413,7 @@ describe('runRetention() row rules', () => {
     cleanups.push(async () => {
       await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenants.quiet.id, tenants.written.id]));
     });
-    const tenantIds = Object.values(tenants).map(({ tenantId }) => tenantId);
+    const tenantRowIds = Object.values(tenants).map(({ id }) => id);
     cases.push({
       rule: 'quiet tenants',
       remaining: async () =>
@@ -427,10 +421,10 @@ describe('runRetention() row rules', () => {
           await db
             .select({ id: tenantsTable.id })
             .from(tenantsTable)
-            .where(and(inArray(tenantsTable.id, tenantIds), ne(tenantsTable.status, 'deleted')))
+            .where(and(inArray(tenantsTable.id, tenantRowIds), ne(tenantsTable.status, 'deleted')))
         ).map((row) => row.id),
-      kept: tenantIds.filter((id) => id !== tenants.quiet.tenantId),
-      removed: [tenants.quiet.tenantId],
+      kept: tenantRowIds.filter((id) => id !== tenants.quiet.id),
+      removed: [tenants.quiet.id],
     });
 
     await runRetention();
@@ -470,12 +464,12 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     const user = await createTestUser('retention-unreferenced@example.com');
     const organization = await createTestOrganization();
     const elsewhere = await createTestOrganization();
-    const plan = await seedAttachmentHome({ id: organization.id, tenantId: organization.tenantId }, user.id);
+    const plan = await seedAttachmentHome({ id: organization.id }, user.id);
     cleanups.push(() => cleanupEntityHierarchy(db, plan));
 
     const attachment = async (createdAt: Date, deletedAt: string | null = null) => {
       const id = generateId();
-      const row = { id, tenantId: organization.tenantId, ...plan.channelIdColumns, keys: {}, createdBy: user.id, updatedBy: null };
+      const row = { id, ...plan.channelIdColumns, keys: {}, createdBy: user.id, updatedBy: null };
       const stamps = { createdAt: createdAt.toISOString(), deletedAt, deletedBy: deletedAt ? user.id : null };
       await insertAttachmentRow(buildInsertableProduct('attachment', { ...row, ...stamps }, id));
       return id;
@@ -532,12 +526,12 @@ describe('runRetention() archive of quiet channels', () => {
     courseSection: 'retention_test_sections',
     project: 'retention_test_projects',
   };
-  const tenantIds: string[] = [];
+  const organizationIds: string[] = [];
   const counterKeys: string[] = [];
 
   afterAll(async () => {
     await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, counterKeys));
-    await db.delete(tenantsTable).where(inArray(tenantsTable.id, tenantIds));
+    await db.delete(tenantsTable).where(inArray(tenantsTable.id, organizationIds));
   });
 
   it('archives the topmost channel nothing changed in or below, and deletes only a tenant whose organization is as quiet', async () => {
@@ -550,7 +544,6 @@ describe('runRetention() archive of quiet channels', () => {
       organizationId?: string;
       courseId?: string;
       courseSectionId?: string;
-      tenantId?: string;
       archived?: boolean;
       expiresAt?: string;
       createdAt?: Date;
@@ -569,12 +562,11 @@ describe('runRetention() archive of quiet channels', () => {
     };
     const longAgo = outside(retention.quietOrganizationDays);
     const organization = async (values: Partial<InsertTenantModel> = {}) => {
-      const [tenant] = await db
-        .insert(tenantsTable)
-        .values({ createdAt: longAgo.toISOString(), statusChangedAt: longAgo.toISOString(), ...values })
-        .returning();
-      tenantIds.push(tenant.id);
-      return { tenantId: tenant.id, organizationId: add('organization', { tenantId: tenant.id, createdAt: longAgo }) };
+      const id = generateId();
+      await db.insert(tenantsTable).values({ id, createdAt: longAgo.toISOString(), statusChangedAt: longAgo.toISOString(), ...values });
+      organizationIds.push(id);
+      rows.organization.push({ id, createdAt: longAgo });
+      return { organizationId: id };
     };
     const busy = await organization();
 
@@ -622,12 +614,12 @@ describe('runRetention() archive of quiet channels', () => {
     const { archived, quietTenants } = await db.transaction(async (tx) => {
       for (const [type, table] of objectEntries(tables)) {
         await tx.execute(
-          sql.raw(`CREATE TEMP TABLE ${table} (id uuid PRIMARY KEY, tenant_id varchar, organization_id uuid, course_id uuid,
+          sql.raw(`CREATE TEMP TABLE ${table} (id uuid PRIMARY KEY, organization_id uuid, course_id uuid,
             course_section_id uuid, archived boolean NOT NULL, expires_at timestamptz, created_at timestamptz NOT NULL,
             updated_at timestamptz, updated_by uuid) ON COMMIT DROP`),
         );
         for (const row of rows[type]) {
-          const values = [row.id, row.tenantId, row.organizationId, row.courseId, row.courseSectionId, row.archived ?? false, row.expiresAt];
+          const values = [row.id, row.organizationId, row.courseId, row.courseSectionId, row.archived ?? false, row.expiresAt];
           const stamps = [(row.createdAt ?? old).toISOString(), row.updatedAt?.toISOString(), row.updatedBy];
           await tx.execute(sql.raw(`INSERT INTO ${table} VALUES (${[...values, ...stamps].map(literal).join(', ')})`));
         }
@@ -656,6 +648,6 @@ describe('runRetention() archive of quiet channels', () => {
       expect(new Date(row.expires_at).getTime()).toBe(Date.parse(earlierEnd));
 
     // The job's own archive of the dead course is no change in its organization.
-    expect(quietTenants).toEqual([dead.tenantId]);
+    expect(quietTenants).toEqual([dead.organizationId]);
   });
 });

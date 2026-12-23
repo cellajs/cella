@@ -16,7 +16,7 @@ function signAllRequested() {
   }));
 }
 
-const request = (id: string) => getPresignedUrlBatched(id, 'original', 'tenant-1', 'org-1');
+const request = (id: string) => getPresignedUrlBatched(id, 'original', 'org-1');
 
 beforeEach(() => {
   vi.useFakeTimers();

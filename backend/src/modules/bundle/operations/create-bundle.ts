@@ -52,7 +52,6 @@ export async function createBundleOp(
       channel: { ...channel, name: channelRow.name },
       volumes: Array.from({ length: volumeCount }, () => ({ ...pendingVolume })),
       bucketName: appConfig.s3.privateBucketName,
-      tenantId: organization.tenantId,
       organizationId: organization.id,
       createdAt: getIsoDate(),
       createdBy: ctx.var.actor.id,
@@ -60,7 +59,7 @@ export async function createBundleOp(
     };
     const { columns: homeColumns } = await resolveRowHome(txCtx, 'bundle', {}, values);
     // Locked before the count: two creates by one person count one after the other.
-    await lockTenantQuota(txCtx, { tenantId: organization.tenantId, key: 'bundle' });
+    await lockTenantQuota(txCtx, { organizationId: organization.id, key: 'bundle' });
     if ((await countActiveBundlesOf(txCtx, ctx.var.actor.id)) >= activeBundlesPerCreator) {
       throw new AppError(403, 'bundle_limit_reached', 'warn', { entityType: 'bundle', meta: { quota: activeBundlesPerCreator } });
     }
@@ -82,7 +81,6 @@ export async function createBundleOp(
   await recordSecurityEvent('bundle.requested', {
     outcome: 'success',
     subject: { entityType: 'bundle', id: inserted.id },
-    tenantId: inserted.tenantId,
     organizationId: inserted.organizationId,
     details: {
       channelType: input.channel.entityType,

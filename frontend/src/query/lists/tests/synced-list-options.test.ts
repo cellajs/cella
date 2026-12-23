@@ -31,7 +31,7 @@ interface Row {
 
 // 'attachment' exists in every app's config.
 const keys = createEntityKeys<{ q: string; orderBy?: string }>('attachment');
-const home = { organizationId: 'org-1', tenantId: 'tenant-1' };
+const home = { organizationId: 'org-1' };
 const homeKey = keys.list.home(home.organizationId);
 const row = (id: string, name: string, seq = 1, deletedAt: string | null = null): Row => ({
   id,

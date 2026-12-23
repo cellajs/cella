@@ -21,8 +21,8 @@ const [previewedRole] = hierarchy.getRoles('organization');
 /** Another user's profile lists only the organizations where the reader sees that user. */
 describe("Another user's organizations, where the caller sees them (memberUserId)", async () => {
   const call = await createAppClient();
-  let shared: { id: string; tenantId: string; slug: string };
-  let foreign: { id: string; tenantId: string; slug: string };
+  let shared: { id: string; slug: string };
+  let foreign: { id: string; slug: string };
   let target: { id: string; sessionCookie: string };
   let reader: { id: string; email: string; sessionCookie: string };
 
@@ -32,21 +32,16 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   beforeAll(async () => {
     shared = await createTestOrganization();
     foreign = await createTestOrganization();
-    target = await createOrgUser(call, shared.tenantId, shared.id, 'relatable-target', memberRole);
-    reader = await createOrgUser(call, shared.tenantId, shared.id, 'relatable-reader', previewedRole);
+    target = await createOrgUser(call, shared.id, 'relatable-target', memberRole);
+    reader = await createOrgUser(call, shared.id, 'relatable-reader', previewedRole);
     // The target is also a member of an organization in another tenant, which the reader has no part in.
     await insertOrgMembership(target.id, foreign, { role: memberRole, displayOrder: 2 });
   });
 
   afterAll(async () => await clearSecurityTestData());
 
-  const createOrgMembership = async (
-    userId: string,
-    org: { id: string; tenantId: string },
-    role: typeof memberRole,
-    displayOrder: number,
-    hidden = false,
-  ) => insertOrgMembership(userId, org, { role, displayOrder, hidden });
+  const createOrgMembership = async (userId: string, org: { id: string }, role: typeof memberRole, displayOrder: number, hidden = false) =>
+    insertOrgMembership(userId, org, { role, displayOrder, hidden });
 
   it("must not list another tenant's organization via memberUserId", async () => {
     const listed = await listAs(reader, target.id);
@@ -93,7 +88,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
     const { baseApp } = await import('#/routes');
     // Raw requests: the SDK validates the query itself and would throw before the server is reached.
     const listRaw = (as: { sessionCookie: string }, memberUserId: string) =>
-      baseApp.request(`/tenants/-/organizations?${new URLSearchParams({ memberUserId })}`, {
+      baseApp.request(`/organizations?${new URLSearchParams({ memberUserId })}`, {
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
 
@@ -147,7 +142,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   });
 
   it('must not list anything for a user who shares no organization', async () => {
-    const stranger = await createOrgUser(call, foreign.tenantId, foreign.id, 'relatable-stranger', memberRole);
+    const stranger = await createOrgUser(call, foreign.id, 'relatable-stranger', memberRole);
     const { error, response } = await listAs(stranger, reader.id);
     await expectRefusal({ response, error }, 403, 'forbidden');
   });

@@ -231,7 +231,7 @@ async function mountConnection() {
   settleToken(entityId, { token: 'token-v1' });
   let latest: Connection = null;
   const Harness = () => {
-    latest = useYjsConnection({ entityType: 'attachment', entityId, tenantId: 'tenant-1', organizationId: 'org-1', enabled: true });
+    latest = useYjsConnection({ entityType: 'attachment', entityId, organizationId: 'org-1', enabled: true });
     return null;
   };
   const container = document.createElement('div');
@@ -243,7 +243,7 @@ async function mountConnection() {
 }
 
 /** The scope parking stores with the edits. */
-const scopeOf = (entityId: string) => ({ entityType: 'attachment', entityId, tenantId: 'tenant-1', organizationId: 'org-1' });
+const scopeOf = (entityId: string) => ({ entityType: 'attachment', entityId, organizationId: 'org-1' });
 
 const close = async (provider: MockProvider, code: number) => {
   await act(async () => provider.emit('connection-close', { code, reason: '' }, provider));

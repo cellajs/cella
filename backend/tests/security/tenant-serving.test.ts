@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { catchUpMyStream, getUploadToken, listMyInvitations, listOrganizations, listUsers } from 'sdk';
 import { appConfig } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
@@ -38,13 +39,14 @@ describe('A tenant that no longer serves its members', async () => {
 
   const seedAcme = async (tenant: Partial<typeof tenantsTable.$inferInsert> = {}) => {
     const label = nanoid(6).toLowerCase();
-    const [{ id: tenantId }] = await db.insert(tenantsTable).values(tenant).returning();
+    const id = generateId();
+    await db.insert(tenantsTable).values({ ...tenant, id });
     const [organization] = await db
       .insert(organizationsTable)
-      .values({ ...mockOrganization(), tenantId })
+      .values({ ...mockOrganization(), id })
       .returning();
-    const ben = await createOrganizationAdminUser(`ben-${label}@acme.example`, organization.id, adminRole, tenantId);
-    const colleague = await createOrganizationAdminUser(`colleague-${label}@acme.example`, organization.id, memberRole, tenantId);
+    const ben = await createOrganizationAdminUser(`ben-${label}@acme.example`, organization.id, adminRole);
+    const colleague = await createOrganizationAdminUser(`colleague-${label}@acme.example`, organization.id, memberRole);
     const cas = await createTestUser(`cas-${label}@elsewhere.example`);
     await createInvitation({ organization, email: cas.email, createdBy: ben.id, userId: cas.id });
     return { organization, ben, colleague, cas };
@@ -91,8 +93,8 @@ describe('A tenant that no longer serves its members', async () => {
     const acme = await seedAcme();
     expect(await whatTheySee(acme)).toEqual(servedAcme(acme));
 
-    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, acme.organization.tenantId));
-    invalidateCache.tenant(acme.organization.tenantId);
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, acme.organization.id));
+    invalidateCache.tenant(acme.organization.id);
     expect(await whatTheySee(acme)).toEqual(nothingOfAcme);
   });
 

@@ -7,14 +7,13 @@ import { routeTarget } from '#/middlewares/guard/route-target';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
-import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 /** A membership this sign-in is not admitted with; an embedded session learns of no tenant but its connection's. */
-const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, tenant: TenantModel): Promise<boolean> =>
-  actor.kind === 'user' && actor.authMethod !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, tenantId: tenant.id }));
+const holdsRefusedMembership = async (ctx: DbContext, actor: Actor, organizationId: string): Promise<boolean> =>
+  actor.kind === 'user' && actor.authMethod !== 'lti' && (await holdsMembershipInTenant(ctx, { userId: actor.id, organizationId }));
 
 /**
- * Resolves the URL's tenant for an actor with an admitted binding, or rejects with 403.
+ * Resolves the URL's tenant for an actor with an admitted binding in its organization, or rejects with 403.
  * Missing tenants return the same 403; sign-in method hints are returned only to actors with a membership.
  */
 export const tenantGuard = xMiddleware(
@@ -25,28 +24,30 @@ export const tenantGuard = xMiddleware(
     requires: ['actor'],
     provides: ['tenant'],
     name: 'Tenant',
-    description: 'Requires membership in this tenant.',
+    description: 'Requires membership in this organization or in a channel inside it.',
   },
   async (ctx, next) => {
-    const { tenantId } = routeTarget(ctx);
+    const { organizationId } = routeTarget(ctx);
 
     const actor = ctx.var.actor;
 
-    // Checked before any lookup: an API key learns nothing about other tenants.
-    const serviceOfOtherTenant = actor.kind === 'service_account' && actor.tenantId !== tenantId;
-    if (serviceOfOtherTenant) throw tenantRefusalError();
+    // Checked before any lookup: an API key learns nothing about other organizations.
+    const serviceOfOtherOrganization = actor.kind === 'service_account' && actor.organizationId !== organizationId;
+    if (serviceOfOtherOrganization) throw tenantRefusalError();
 
-    const tenant = await loadTenant(tenantId);
+    // An id that is no UUID loads no tenant: the same 403.
+    const tenant = await loadTenant(organizationId);
     if (!tenant) throw tenantRefusalError();
 
-    const bound = actor.bindings.length > 0 && (actor.kind === 'service_account' || actor.bindings.some((binding) => binding.tenantId === tenantId));
+    // A binding below the organization carries its `organizationId`; beyond this foothold, the permission engine decides.
+    const bound = actor.bindings.some((binding) => binding.organizationId === organizationId);
     if (!bound) {
       const refusal = await admissionRefusal(ctx, tenant, actor.kind === 'user' ? actor : undefined);
-      if (refusal?.connectionId && (await holdsRefusedMembership(ctx, actor, tenant))) throw tenantRefusalError(refusal);
+      if (refusal?.connectionId && (await holdsRefusedMembership(ctx, actor, organizationId))) throw tenantRefusalError(refusal);
       throw tenantRefusalError();
     }
 
-    ctx.set('tenantId', tenantId);
+    ctx.set('organizationId', organizationId);
     ctx.set('tenant', tenant);
     await next();
   },

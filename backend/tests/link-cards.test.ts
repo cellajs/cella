@@ -33,12 +33,12 @@ const resolve = async (hostname: string) => [hostname === 'internal.example' ? p
 describe('Link cards', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
-  let path: { tenantId: string; organizationId: string };
+  let path: { organizationId: string };
   let headers: Record<string, string>;
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'link-cards');
-    path = { tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    path = { organizationId: tenant.organization.id };
     headers = { ...defaultHeaders, Cookie: tenant.sessionCookie };
   });
 
@@ -99,7 +99,7 @@ describe('Link cards', async () => {
     const fetches = () => transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/deal-room').length;
     const resolveAs = (as: TestTenant) =>
       call(resolveLinkCard, {
-        path: { tenantId: as.tenantId, organizationId: as.organization.id },
+        path: { organizationId: as.organization.id },
         body: { url: 'https://example.org/deal-room' },
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
@@ -158,7 +158,7 @@ describe('Link cards', async () => {
   });
 
   it('answers 429 at the 31st request of a member in a minute', async () => {
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'link-cards-pace');
+    const member = await createOrgUser(call, tenant.organization.id, 'link-cards-pace');
     const memberHeaders = { ...defaultHeaders, Cookie: member.sessionCookie };
     site['https://example.org/paced'] = () => html('<title>Paced</title>');
     const ask = () => call(resolveLinkCard, { path, body: { url: 'https://example.org/paced' }, headers: memberHeaders });

@@ -19,7 +19,7 @@ import { creationOrder } from '#/utils/order-column';
 import { searchFilter } from '#/utils/sql';
 
 interface InTenantOpts {
-  tenantId: string;
+  organizationId: string;
 }
 
 /** A service account with the last-seen time its `actors` row holds. */
@@ -33,16 +33,17 @@ const serviceAccountSelect = { ...getColumns(serviceAccountsTable), lastSeenAt: 
 /** Every query that selects `serviceAccountSelect` needs this join. */
 const serviceAccountActorJoin = eq(actorsTable.id, serviceAccountsTable.id);
 
-/** Accounts a tenant's admins manage: all but the account an LTI connection writes as. */
-const managedInTenant = (tenantId: string) => and(eq(serviceAccountsTable.tenantId, tenantId), isNull(serviceAccountsTable.connectionId));
+/** Accounts an organization's admins manage: all but the account an LTI connection writes as. */
+const managedInTenant = (organizationId: string) =>
+  and(eq(serviceAccountsTable.organizationId, organizationId), isNull(serviceAccountsTable.connectionId));
 
-/** The account by id in a tenant; undefined when missing or when an LTI connection writes as it. */
-export async function findServiceAccountInTenant(ctx: DbContext, { id, tenantId }: InTenantOpts & { id: string }) {
+/** The account by id in an organization; undefined when missing or when an LTI connection writes as it. */
+export async function findServiceAccountInTenant(ctx: DbContext, { id, organizationId }: InTenantOpts & { id: string }) {
   const rows = await ctx.var.db
     .select(serviceAccountSelect)
     .from(serviceAccountsTable)
     .innerJoin(actorsTable, serviceAccountActorJoin)
-    .where(and(eq(serviceAccountsTable.id, id), managedInTenant(tenantId)))
+    .where(and(eq(serviceAccountsTable.id, id), managedInTenant(organizationId)))
     .limit(1);
   return rows.at(0);
 }
@@ -53,9 +54,9 @@ interface FindServiceAccountsPageOpts extends InTenantOpts {
   limit: number;
 }
 
-/** A page of the accounts a tenant's admins manage, filtered by tenant only: a tenant holds one organization. */
-export async function findServiceAccountsPage(ctx: DbContext, { tenantId, q, offset, limit }: FindServiceAccountsPageOpts) {
-  const where: (SQL | undefined)[] = [managedInTenant(tenantId)];
+/** A page of the accounts an organization's admins manage. */
+export async function findServiceAccountsPage(ctx: DbContext, { organizationId, q, offset, limit }: FindServiceAccountsPageOpts) {
+  const where: (SQL | undefined)[] = [managedInTenant(organizationId)];
   const search = searchFilter([serviceAccountsTable.name], q);
   if (search) where.push(search);
 
@@ -95,13 +96,13 @@ interface UpdateServiceAccountOpts extends InTenantOpts {
   at?: string;
 }
 
-/** The account updated with the stamps, or undefined when no such account exists in the tenant. */
-export async function updateServiceAccount(ctx: DbContext, { id, tenantId, values, by, at }: UpdateServiceAccountOpts) {
+/** The account updated with the stamps, or undefined when no such account exists in the organization. */
+export async function updateServiceAccount(ctx: DbContext, { id, organizationId, values, by, at }: UpdateServiceAccountOpts) {
   const rows = await writeTransaction(ctx, (txCtx) =>
     txCtx.var.db
       .update(serviceAccountsTable)
       .set({ ...values, ...updateStamps(by, at) })
-      .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId)))
+      .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.organizationId, organizationId)))
       .returning(),
   );
   return rows.at(0);
@@ -127,17 +128,17 @@ export async function findConnectionServiceAccountId(ctx: DbContext, { connectio
   return account?.id;
 }
 
-/** Accounts are disabled, never deleted; only active ones the tenant's admins manage count against the quota. */
-export async function countActiveServiceAccounts(ctx: DbContext, { tenantId }: InTenantOpts): Promise<number> {
-  return ctx.var.db.$count(serviceAccountsTable, and(managedInTenant(tenantId), eq(serviceAccountsTable.status, 'active')));
+/** Accounts are disabled, never deleted; only active ones the organization's admins manage count against the quota. */
+export async function countActiveServiceAccounts(ctx: DbContext, { organizationId }: InTenantOpts): Promise<number> {
+  return ctx.var.db.$count(serviceAccountsTable, and(managedInTenant(organizationId), eq(serviceAccountsTable.status, 'active')));
 }
 
 /** An API key that works: neither revoked nor past its expiry. */
 const activeApiKeyWhere = () => and(isNull(apiKeysTable.revokedAt), or(isNull(apiKeysTable.expiresAt), gt(apiKeysTable.expiresAt, getIsoDate())));
 
 /** Revoked and expired API keys do not count against the quota; they stay only as the audit trail. */
-export async function countActiveApiKeys(ctx: DbContext, { tenantId }: InTenantOpts): Promise<number> {
-  return ctx.var.db.$count(apiKeysTable, and(eq(apiKeysTable.tenantId, tenantId), activeApiKeyWhere()));
+export async function countActiveApiKeys(ctx: DbContext, { organizationId }: InTenantOpts): Promise<number> {
+  return ctx.var.db.$count(apiKeysTable, and(eq(apiKeysTable.organizationId, organizationId), activeApiKeyWhere()));
 }
 
 interface FindApiKeyWithAccountOpts {
@@ -175,7 +176,7 @@ export async function findApiKeyWithAccount(ctx: DbContext, { key, actorId }: Fi
           .select({ organization: organizationsTable, membership: membershipBaseSelect })
           .from(organizationsTable)
           .leftJoin(membershipsTable, and(eq(membershipsTable.organizationId, organizationsTable.id), eq(membershipsTable.userId, creatorId)))
-          .where(and(inArray(organizationsTable.id, organizationIds), eq(organizationsTable.tenantId, row.account.tenantId)))
+          .where(and(inArray(organizationsTable.id, organizationIds), eq(organizationsTable.id, row.account.organizationId)))
       : [];
   const organizations = [...new Map(standing.map(({ organization }) => [organization.id, organization])).values()];
   const creatorMemberships = standing.flatMap(({ membership }) => (membership ? [membership] : []));

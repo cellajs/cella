@@ -16,7 +16,7 @@ const sdk = await import('sdk');
 const { organizationsListQueryOptions } = await import('~/modules/organization/query');
 const { fetchMembersForExport } = await import('~/modules/memberships/query');
 
-const path = { tenantId: 'tenant-1', organizationId: 'org-1' };
+const path = { organizationId: 'org-1' };
 const channel = { channelId: 'org-1', channelType: 'organization' as const, ...path };
 
 describe('included parts on mount', () => {

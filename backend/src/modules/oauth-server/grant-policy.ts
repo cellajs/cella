@@ -15,16 +15,16 @@ export type { UserGrantRefusal };
 interface UserGrantRef {
   userId: string;
   clientId: string;
-  tenantId: string;
+  organizationId: string;
 }
 
 /** Returns why a user grant is invalid, or null if it remains valid. */
-export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef): Promise<UserGrantRefusal | null> {
+export async function grantRefusal({ userId, clientId, organizationId }: UserGrantRef): Promise<UserGrantRefusal | null> {
   // Query `users` directly; an `actors` row outlives a deleted user.
   const [person] = await baseDb
     .select({ membershipId: membershipsTable.id })
     .from(usersTable)
-    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, usersTable.id), eq(membershipsTable.tenantId, tenantId)))
+    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, usersTable.id), eq(membershipsTable.organizationId, organizationId)))
     .where(eq(usersTable.id, userId))
     .limit(1);
   if (!person) return 'unknown_user';
@@ -37,7 +37,7 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef)
       serviceAccountsTable,
       and(
         eq(serviceAccountsTable.oauthClientId, oauthClientsTable.id),
-        eq(serviceAccountsTable.tenantId, tenantId),
+        eq(serviceAccountsTable.organizationId, organizationId),
         eq(serviceAccountsTable.status, 'active'),
       ),
     )
@@ -48,7 +48,7 @@ export async function grantRefusal({ userId, clientId, tenantId }: UserGrantRef)
 
   // Non-HTTPS client ids belonged to a deleted registered app.
   if (!/^https:\/\//i.test(clientId)) return 'app_not_installed';
-  return (await allowsUnregisteredClients(tenantId)) ? null : 'unregistered_clients_not_allowed';
+  return (await allowsUnregisteredClients(organizationId)) ? null : 'unregistered_clients_not_allowed';
 }
 
 /** Reason an active grant is rejected, including an inactive SSO connection. */
@@ -64,7 +64,7 @@ export async function usedGrantRefusal(grant: UserGrantRef, connectionId: string
 }
 
 /** Reads `allowUnregisteredClients` regardless of tenant status; `tenantGuard` rejects suspended tenants without revoking grants. */
-async function allowsUnregisteredClients(tenantId: string): Promise<boolean> {
-  const tenant = await loadTenant(tenantId);
+async function allowsUnregisteredClients(organizationId: string): Promise<boolean> {
+  const tenant = await loadTenant(organizationId);
   return !!tenant && tenant.restrictions.allowUnregisteredClients;
 }

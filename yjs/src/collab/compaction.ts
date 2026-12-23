@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { type LogRow, yjsMaxOutsideWriteIds } from '#/modules/yjs/helpers/yjs-log';
 import { mergeLog, mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { docKey } from '../constants';
@@ -34,7 +34,7 @@ export interface CompactionObserver {
 }
 
 /** Materializes merged log rows to the entity, then folds them into the base; caller must hold the document lock. */
-export async function compactDocument(doc: YjsDocRef, seedId: string | null, observer?: CompactionObserver): Promise<CompactionResult> {
+export async function compactDocument(doc: YjsDocKey, seedId: string | null, observer?: CompactionObserver): Promise<CompactionResult> {
   const document = await findDocument(doc);
   if (document === null) return seedId === null ? 'empty' : 'retired';
   if (seedId !== null && document.seedId !== seedId) return 'reseeded';

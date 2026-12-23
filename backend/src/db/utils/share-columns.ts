@@ -20,7 +20,7 @@ export const shareColumns = () => ({
 
 /** A product table with `shareColumns`. */
 export type ShareTable = PgTable &
-  Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt' | 'updatedBy' | 'stx' | 'linkCode' | 'shared' | 'sharedBy' | 'shareEndsAt', PgColumn>;
+  Record<'id' | 'organizationId' | 'updatedAt' | 'updatedBy' | 'stx' | 'linkCode' | 'shared' | 'sharedBy' | 'shareEndsAt', PgColumn>;
 
 /** Whether the table spreads `shareColumns`. */
 export const hasShareColumns = (table: PgTable): table is ShareTable => 'sharedBy' in table;

@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { membershipChannelColumns, membershipChannelForeignKeys, membershipChannelIdCheck } from '#/db/utils/channel-relation-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import { connectionsTable } from '#/modules/connections/connections-db';
@@ -33,7 +33,6 @@ export const ltiContextsTable = defineTable(
   'lti_contexts',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     /** The platform's issuer: a context id is unique only within it. */
     issuer: varchar({ length: maxLength.field }).notNull(),
@@ -58,7 +57,7 @@ export const ltiContextsTable = defineTable(
   },
   (table) => [
     // Unique per issuer (LTI Core 1.3, 5.4.1): a context under two deployments maps to one channel.
-    uniqueIndex('lti_contexts_tenant_id_issuer_context_id_idx').on(table.tenantId, table.issuer, table.contextId),
+    uniqueIndex('lti_contexts_organization_id_issuer_context_id_idx').on(table.organizationId, table.issuer, table.contextId),
     index('lti_contexts_connection_id_idx').on(table.connectionId),
     index('lti_contexts_channel_id_idx').on(table.channelId),
     ...membershipChannelForeignKeys(table),

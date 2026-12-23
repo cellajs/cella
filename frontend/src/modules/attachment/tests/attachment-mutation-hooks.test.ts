@@ -21,7 +21,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { info: vi.fn(), e
 
 const { attachmentQueryKeys, useAttachmentCreateMutation, useAttachmentUpdateMutation } = await import('~/modules/attachment/query');
 
-const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
+const ctx = { organizationId: 'org-1' };
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 
@@ -51,12 +51,13 @@ describe('attachment mutation hooks', () => {
   it('puts the stored row over the copy an edit left in the cache while its create was queued, with that edit still on it', async () => {
     queryClient.setQueryData(homeKey, { results: [], totalSize: 0 });
     goOffline(batchCreateAttachments, updateAttachment);
-    callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)).mutate([attachment(att1)] as never);
+    // A test mock: the row stands in for the create variables.
+    callHook(() => useAttachmentCreateMutation(ctx.organizationId)).mutate([attachment(att1)] as never);
     await vi.waitFor(() => expect(mutationsOf('attachment', 'create').filter(({ state }) => state.isPaused)).toHaveLength(1));
 
     // An open detail holds the optimistic row, and the edit waits behind the create as an update of its own.
     queryClient.setQueryData(attachmentQueryKeys.detail.byId(att1), homeList()[0]);
-    callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
+    callHook(() => useAttachmentUpdateMutation(ctx.organizationId)).mutate({ id: att1, ops: { name: 'Renamed' } });
     await vi.waitFor(() => expect(detail(att1)).toMatchObject({ name: 'Renamed', _optimistic: true }));
     expect(mutationsOf('attachment', 'update')).toHaveLength(1);
 
@@ -98,7 +99,7 @@ describe('attachment mutation hooks', () => {
     updateAttachment.mockRejectedValueOnce(new ApiError({ status: 403, type: 'forbidden' }));
     updateAttachment.mockImplementation(async () => attachment(att2, { name: 'Renamed too' }));
 
-    const { mutate } = callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId));
+    const { mutate } = callHook(() => useAttachmentUpdateMutation(ctx.organizationId));
     mutate({ id: att1, ops: { name: 'Renamed' } });
     mutate({ id: att2, ops: { name: 'Renamed too' } });
 

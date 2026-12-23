@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { batchDeleteOrganizations, getOrganization, listAttachments, listMyMemberships, listOrganizations, updateTenant } from 'sdk';
+import { deleteOrganization, getOrganization, listAttachments, listMyMemberships, listOrganizations, updateTenant } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb } from '#/db/db';
@@ -27,7 +27,7 @@ describe('Deleted organizations', async () => {
 
   it('must not show or serve a deleted organization to its members, until a system admin restores it', async () => {
     const tenant = await createTestTenant(call, 'deleted-org');
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'deleted-member');
+    const member = await createOrgUser(call, tenant.organization.id, 'deleted-member');
     const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
     const organizationIds = async () => {
       const memberships = dataOf(await call(listMyMemberships, { headers }));
@@ -36,22 +36,21 @@ describe('Deleted organizations', async () => {
     };
     expect(await organizationIds()).toContain(tenant.organization.id);
 
-    const deleted = await call(batchDeleteOrganizations, {
-      path: { tenantId: tenant.tenantId },
-      body: { ids: [tenant.organization.id] },
+    const deleted = await call(deleteOrganization, {
+      path: { organizationId: tenant.organization.id },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
-    expect(deleted.response.status).toBe(200);
+    expect(deleted.response.status).toBe(204);
 
     expect(await organizationIds()).not.toContain(tenant.organization.id);
-    const read = await call(getOrganization, { path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id }, headers });
-    const attachments = await call(listAttachments, { path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id }, headers });
+    const read = await call(getOrganization, { path: { organizationId: tenant.organization.id }, headers });
+    const attachments = await call(listAttachments, { path: { organizationId: tenant.organization.id }, headers });
     expect(read.response.status).toBe(403);
     expect(attachments.response.status).toBe(403);
 
     const admin = await createSystemAdminUser(`deleted-sysadmin-${nanoid(6)}@security-test.com`);
     const restored = await call(updateTenant, {
-      path: { tenantId: tenant.tenantId },
+      path: { tenantId: tenant.organization.id },
       body: { status: 'active' },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
@@ -61,17 +60,16 @@ describe('Deleted organizations', async () => {
 
   it("must not keep a deleted tenant's stream open", async () => {
     const [tenant, other] = [await createTestTenant(call, 'deleted-stream'), await createTestTenant(call, 'deleted-stream-other')];
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'deleted-stream-member');
+    const member = await createOrgUser(call, tenant.organization.id, 'deleted-stream-member');
     const session = await insertSession(member);
     const memberStream = await openStream(member.id, session);
     const otherStream = await openStream(other.user.id, await insertSession(other.user));
 
-    const deleted = await call(batchDeleteOrganizations, {
-      path: { tenantId: tenant.tenantId },
-      body: { ids: [tenant.organization.id] },
+    const deleted = await call(deleteOrganization, {
+      path: { organizationId: tenant.organization.id },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
-    expect(deleted.response.status).toBe(200);
+    expect(deleted.response.status).toBe(204);
 
     // The close tells an open app the organization went away; the reconnect registers without the organization.
     await expectClosedWith(memberStream, 'access_changed');
@@ -84,14 +82,13 @@ describe('Deleted organizations', async () => {
   it('marks the tenant deleted also when the URL spells its id in capitals', async () => {
     const tenant = await createTestTenant(call, 'deleted-capitals');
 
-    const deleted = await call(batchDeleteOrganizations, {
-      path: { tenantId: tenant.tenantId.toUpperCase() },
-      body: { ids: [tenant.organization.id] },
+    const deleted = await call(deleteOrganization, {
+      path: { organizationId: tenant.organization.id.toUpperCase() },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
-    expect(deleted.response.status).toBe(200);
+    expect(deleted.response.status).toBe(204);
 
-    const [stored] = await baseDb.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, tenant.tenantId));
+    const [stored] = await baseDb.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, tenant.organization.id));
     expect(stored.status).toBe('deleted');
   });
 });

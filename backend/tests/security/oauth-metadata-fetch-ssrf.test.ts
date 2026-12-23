@@ -3,6 +3,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { accessScopes } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { resourceUri } from '#/modules/oauth-server/resources';
@@ -49,7 +50,7 @@ describe('client metadata document fetch to an internal address', () => {
   });
   afterAll(async () => await oauth.close());
 
-  const resource = resourceUri({ type: 'api', tenantId: 'tenant1' });
+  const resource = resourceUri({ type: 'api', organizationId: generateId() });
   const authorize = (clientId: string) =>
     startAuthorization(oauth.issuer, { clientId, redirectUri: redirectUri, scope: accessScopes.all[0], resource });
 

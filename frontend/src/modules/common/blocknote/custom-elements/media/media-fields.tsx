@@ -70,7 +70,7 @@ interface AttachmentNameFieldProps {
 
 function AttachmentNameField({ row, field, onRename }: AttachmentNameFieldProps) {
   const can = useCan();
-  const update = useAttachmentUpdateMutation(row.tenantId, row.organizationId);
+  const update = useAttachmentUpdateMutation(row.organizationId);
   const save = (name: string) => {
     // Any editor renames the block; only someone who may update the attachment renames its row.
     if (onRename(name) && name !== row.name && can('update', 'attachment', row)) update.mutate({ id: row.id, ops: { name } });

@@ -30,7 +30,7 @@ export async function initiateLtiLoginOp(params: z.infer<typeof ltiLoginParamsSc
 
   if (!loginHint) throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'login_hint', connectionId: connection.id } });
 
-  const nonce = await issueHandoffToken(dbCtx, { kind: 'lti-nonce', tenantId: connection.tenantId, connectionId: connection.id });
+  const nonce = await issueHandoffToken(dbCtx, { kind: 'lti-nonce', organizationId: connection.organizationId, connectionId: connection.id });
   const request = {
     scope: 'openid',
     response_type: 'id_token',
@@ -45,7 +45,7 @@ export async function initiateLtiLoginOp(params: z.infer<typeof ltiLoginParamsSc
   };
   for (const [name, value] of Object.entries(request)) authorization.searchParams.set(name, value);
 
-  log.info('LTI login', { connectionId: connection.id, tenantId: connection.tenantId });
+  log.info('LTI login', { connectionId: connection.id, organizationId: connection.organizationId });
   return {
     subject: 'lti.put_data',
     target,

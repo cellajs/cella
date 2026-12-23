@@ -59,7 +59,7 @@ function collectRun(
     const update = queuedUpdateOf(queued);
     const sameKey = mutation.options.mutationKey !== undefined && hashKey(mutation.options.mutationKey) === key;
     if (!sameKey || !isRecord(queued) || !update || sendAlone.has(queued)) break;
-    if (update.tenantId !== variables.tenantId || update.organizationId !== variables.organizationId) break;
+    if (update.organizationId !== variables.organizationId) break;
 
     const entry = run.get(update.id);
     if (!entry) {
@@ -108,7 +108,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   const others = run.flatMap(({ members }) => members).filter((member) => member !== variables);
   if (others.length === 0) return sendSingle();
 
-  const { tenantId, organizationId } = variables;
+  const { organizationId } = variables;
   const rows = new Map<string, TRow>();
   let rejected = new Set<string>();
   try {
@@ -117,7 +117,7 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
       rows.set(row.id, row);
     } else {
-      const answered = await many({ tenantId, organizationId, items: run.map(({ item }) => item) });
+      const answered = await many({ organizationId, items: run.map(({ item }) => item) });
       for (const row of answered.results) rows.set(row.id, row);
       rejected = new Set(answered.refusedIds);
     }

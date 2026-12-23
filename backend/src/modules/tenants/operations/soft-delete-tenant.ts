@@ -7,7 +7,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { updateTenant } from '#/modules/tenants/tenants-queries';
 
 interface SoftDeleteTenantOpts {
-  tenantId: string;
+  id: string;
   by: ActorId | null;
   /** What a caller that decided from an earlier read expects of the tenant: one outside it is left as it is. */
   where?: SQL;
@@ -17,7 +17,7 @@ interface SoftDeleteTenantOpts {
  * Marks a tenant `deleted` in the enclosing transaction; call `applyTenantStatusChange` after commit.
  * @returns False when nothing was written: the tenant is deleted already, or outside `where`.
  */
-export async function softDeleteTenant(ctx: DbContext, { tenantId, by, where }: SoftDeleteTenantOpts): Promise<boolean> {
+export async function softDeleteTenant(ctx: DbContext, { id, by, where }: SoftDeleteTenantOpts): Promise<boolean> {
   const undeleted = and(ne(tenantsTable.status, 'deleted'), where);
-  return (await updateTenant(ctx, { id: tenantId, values: { status: 'deleted' }, by, where: undeleted })) !== undefined;
+  return (await updateTenant(ctx, { id, values: { status: 'deleted' }, by, where: undeleted })) !== undefined;
 }

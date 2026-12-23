@@ -3,7 +3,7 @@
 -- To make changes, edit a script there and run `pnpm generate`.
 --
 -- The side effects: what Drizzle Kit cannot derive from the tables.
--- Blocks (in order): cdc_setup, counter_functions, deletion_queue, search_functions, immutability_setup, membership_rules, planner_statistics, tenant_removal, product_numbering, share_lookup
+-- Blocks (in order): cdc_setup, counter_functions, deletion_queue, search_functions, immutability_setup, membership_rules, tenant_removal, product_numbering, share_lookup
 -- Every block is idempotent. A release whose file differs from the one the database holds runs the whole file again,
 -- after its migration folders and in their transaction.
 
@@ -79,8 +79,8 @@ CREATE OR REPLACE FUNCTION public."queue_deleted_storage_users"() RETURNS trigge
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-  INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-  SELECT 'user', gone.id, NULL, NULL, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
+  INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+  SELECT 'user', gone.id, NULL, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
   RETURN NULL;
 END;
 $$;
@@ -92,8 +92,8 @@ CREATE OR REPLACE FUNCTION public."queue_deleted_storage_organizations"() RETURN
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-  INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-  SELECT 'organization', gone.id, gone.tenant_id, gone.id, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
+  INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+  SELECT 'organization', gone.id, gone.id, jsonb_build_object('thumbnail_url', gone.thumbnail_url, 'banner_url', gone.banner_url) FROM gone;
   RETURN NULL;
 END;
 $$;
@@ -105,8 +105,8 @@ CREATE OR REPLACE FUNCTION public."queue_deleted_storage_attachments"() RETURNS 
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-  INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-  SELECT 'attachment', gone.id, gone.tenant_id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
+  INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+  SELECT 'attachment', gone.id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
   RETURN NULL;
 END;
 $$;
@@ -118,8 +118,8 @@ CREATE OR REPLACE FUNCTION public."queue_deleted_storage_bundles"() RETURNS trig
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
-  INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-  SELECT 'bundle', gone.id, gone.tenant_id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
+  INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+  SELECT 'bundle', gone.id, gone.organization_id, jsonb_build_object('bucket_name', gone.bucket_name, 'keys', gone.keys) FROM gone;
   RETURN NULL;
 END;
 $$;
@@ -133,8 +133,8 @@ AS $$
 BEGIN
   IF NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) THEN
-    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage, replaced)
-    VALUES ('attachment', OLD.id, OLD.tenant_id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
+    INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage, replaced)
+    VALUES ('attachment', OLD.id, OLD.organization_id, jsonb_build_object('bucket_name', OLD.bucket_name, 'keys', OLD.keys), true);
   END IF;
   RETURN NULL;
 END;
@@ -164,11 +164,10 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, created_by', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, entity_type, created_at, created_by', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -182,14 +181,13 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.link_code IS DISTINCT FROM OLD.link_code
        OR (NEW.created_by IS NOT NULL AND NEW.created_by IS DISTINCT FROM OLD.created_by)
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, created_by, deleted_at', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, entity_type, created_at, organization_id, link_code, created_by, deleted_at', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -203,7 +201,6 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
@@ -213,7 +210,7 @@ BEGIN
        OR (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, keys', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -227,7 +224,6 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.entity_type IS DISTINCT FROM OLD.entity_type
        OR NEW.created_at IS DISTINCT FROM OLD.created_at
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
@@ -238,7 +234,7 @@ BEGIN
        OR (OLD.file_replaced_at IS NOT NULL AND (NEW.file_replaced_at IS NULL OR NEW.file_replaced_at < OLD.file_replaced_at))
        OR (NEW.keys IS DISTINCT FROM OLD.keys AND NOT NEW.keys @> COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.keys) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb) AND NEW.file_replaced_at IS NOT DISTINCT FROM OLD.file_replaced_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, entity_type, created_at, organization_id, link_code, bucket_name, created_by, deleted_at, file_replaced_at, keys', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -251,12 +247,11 @@ CREATE OR REPLACE FUNCTION public."membership_immutable_keys"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
-       OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
+  IF NEW.channel_id IS DISTINCT FROM OLD.channel_id
        OR NEW.channel_type IS DISTINCT FROM OLD.channel_type
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.user_id IS DISTINCT FROM OLD.user_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, channel_id, channel_type, organization_id, user_id', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'channel_id, channel_type, organization_id, user_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -269,12 +264,11 @@ CREATE OR REPLACE FUNCTION public."invitation_immutable_keys"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
-       OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
+  IF NEW.channel_id IS DISTINCT FROM OLD.channel_id
        OR NEW.channel_type IS DISTINCT FROM OLD.channel_type
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.email IS DISTINCT FROM OLD.email THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, channel_id, channel_type, organization_id, email', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'channel_id, channel_type, organization_id, email', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -287,8 +281,8 @@ CREATE OR REPLACE FUNCTION public."tenant_row_immutable_keys"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'organization_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -353,13 +347,13 @@ AS $$
 BEGIN
   IF NEW.kind IS DISTINCT FROM OLD.kind
        OR NEW.email IS DISTINCT FROM OLD.email
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.secret_hash IS DISTINCT FROM OLD.secret_hash
        OR NEW.invitation_id IS DISTINCT FROM OLD.invitation_id
        OR NEW.session_id IS DISTINCT FROM OLD.session_id
        OR (OLD.user_id IS NOT NULL AND NEW.user_id IS DISTINCT FROM OLD.user_id)
        OR (OLD.redeemed_at IS NOT NULL AND NEW.redeemed_at IS DISTINCT FROM OLD.redeemed_at) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'kind, email, tenant_id, secret_hash, invitation_id, session_id, user_id, redeemed_at', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'kind, email, organization_id, secret_hash, invitation_id, session_id, user_id, redeemed_at', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -376,8 +370,8 @@ BEGIN
        OR NEW.kind IS DISTINCT FROM OLD.kind
        OR NEW.provider IS DISTINCT FROM OLD.provider
        OR NEW.subject IS DISTINCT FROM OLD.subject
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'user_id, kind, provider, subject, tenant_id', TG_TABLE_NAME
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'user_id, kind, provider, subject, organization_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -437,12 +431,12 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.actor_id IS DISTINCT FROM OLD.actor_id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.hash IS DISTINCT FROM OLD.hash
        OR NEW.scopes IS DISTINCT FROM OLD.scopes
        OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)
        OR (OLD.expires_at IS NOT NULL AND (NEW.expires_at IS NULL OR NEW.expires_at > OLD.expires_at)) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'actor_id, tenant_id, hash, scopes, revoked_at, expires_at', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'actor_id, organization_id, hash, scopes, revoked_at, expires_at', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -455,8 +449,8 @@ CREATE OR REPLACE FUNCTION public."service_accounts_immutable_keys"() RETURNS tr
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'organization_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -469,12 +463,12 @@ CREATE OR REPLACE FUNCTION public."connections_immutable_keys"() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.kind IS DISTINCT FROM OLD.kind
        OR NEW.federation IS DISTINCT FROM OLD.federation
        OR NEW.issuer IS DISTINCT FROM OLD.issuer
        OR (OLD.client_id IS NOT NULL AND NEW.client_id IS DISTINCT FROM OLD.client_id) THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, kind, federation, issuer, client_id', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'organization_id, kind, federation, issuer, client_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -487,13 +481,12 @@ CREATE OR REPLACE FUNCTION public."lti_contexts_immutable_keys"() RETURNS trigge
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
-       OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
+  IF NEW.channel_id IS DISTINCT FROM OLD.channel_id
        OR NEW.channel_type IS DISTINCT FROM OLD.channel_type
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.issuer IS DISTINCT FROM OLD.issuer
        OR NEW.context_id IS DISTINCT FROM OLD.context_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, channel_id, channel_type, organization_id, issuer, context_id', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'channel_id, channel_type, organization_id, issuer, context_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -537,12 +530,11 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
        OR NEW.channel_id IS DISTINCT FROM OLD.channel_id
        OR NEW.channel_type IS DISTINCT FROM OLD.channel_type
        OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.installation_id IS DISTINCT FROM OLD.installation_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, tenant_id, channel_id, channel_type, organization_id, installation_id', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'id, channel_id, channel_type, organization_id, installation_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -555,11 +547,10 @@ CREATE OR REPLACE FUNCTION public."notifications_immutable_keys"() RETURNS trigg
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id
-       OR NEW.organization_id IS DISTINCT FROM OLD.organization_id
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id
        OR NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.subject_id IS DISTINCT FROM OLD.subject_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id, organization_id, user_id, subject_id', TG_TABLE_NAME
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'organization_id, user_id, subject_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -572,8 +563,8 @@ CREATE OR REPLACE FUNCTION public."oauth_clients_immutable_keys"() RETURNS trigg
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.tenant_id IS DISTINCT FROM OLD.tenant_id THEN
-    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'tenant_id', TG_TABLE_NAME
+  IF NEW.organization_id IS DISTINCT FROM OLD.organization_id THEN
+    RAISE EXCEPTION 'Cannot modify immutable columns (%) on %', 'organization_id', TG_TABLE_NAME
       USING ERRCODE = '23000', CONSTRAINT = TG_NAME, TABLE = TG_TABLE_NAME;
   END IF;
   RETURN NEW;
@@ -647,6 +638,7 @@ CREATE OR REPLACE TRIGGER "notifications_immutable_keys_trigger" BEFORE UPDATE O
 CREATE OR REPLACE TRIGGER "oauth_clients_immutable_keys_trigger" BEFORE UPDATE ON public."oauth_clients" FOR EACH ROW EXECUTE FUNCTION public."oauth_clients_immutable_keys"();
 CREATE OR REPLACE TRIGGER "signing_keys_immutable_keys_trigger" BEFORE UPDATE ON public."signing_keys" FOR EACH ROW EXECUTE FUNCTION public."signing_keys_immutable_keys"();
 CREATE OR REPLACE TRIGGER "activities_immutable_keys_trigger" BEFORE UPDATE ON public."activities" FOR EACH ROW EXECUTE FUNCTION public."append_only_immutable_row"();
+CREATE OR REPLACE TRIGGER "active_days_immutable_keys_trigger" BEFORE UPDATE ON public."active_days" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
 CREATE OR REPLACE TRIGGER "deleted_storage_immutable_keys_trigger" BEFORE UPDATE ON public."deleted_storage" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
 CREATE OR REPLACE TRIGGER "yjs_documents_immutable_keys_trigger" BEFORE UPDATE ON public."yjs_documents" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
 CREATE OR REPLACE TRIGGER "yjs_updates_immutable_keys_trigger" BEFORE UPDATE ON public."yjs_updates" FOR EACH ROW EXECUTE FUNCTION public."tenant_row_immutable_keys"();
@@ -679,7 +671,7 @@ BEGIN
   END IF;
   -- The organization is gone with its memberships, or deleted on its way out: there is nothing left to manage.
   IF NOT EXISTS (
-    SELECT 1 FROM public.organizations o JOIN public.tenants t ON t.id = o.tenant_id
+    SELECT 1 FROM public.organizations o JOIN public.tenants t ON t.id = o.id
     WHERE o.id = OLD.channel_id AND t.status <> 'deleted'
   ) THEN
     RETURN NULL;
@@ -719,29 +711,10 @@ REVOKE ALL ON FUNCTION public."memberships_bump_bindings_version"() FROM PUBLIC;
 CREATE OR REPLACE TRIGGER "memberships_bump_bindings_version" AFTER INSERT OR UPDATE OR DELETE ON public."memberships" FOR EACH ROW EXECUTE FUNCTION public."memberships_bump_bindings_version"();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [planner_statistics] Planner statistics, tenant and organization
--- ══════════════════════════════════════════════════════════════════════════
--- An organization belongs to one tenant; a table's statistics hold it once ANALYZE ran.
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxnamespace = 'public'::regnamespace AND stxname = 'attachments_tenant_organization_stats') THEN
-    CREATE STATISTICS public."attachments_tenant_organization_stats" (dependencies) ON tenant_id, organization_id FROM public."attachments";
-    ANALYZE public."attachments" (tenant_id, organization_id);
-  END IF;
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_statistic_ext WHERE stxnamespace = 'public'::regnamespace AND stxname = 'bundles_tenant_organization_stats') THEN
-    CREATE STATISTICS public."bundles_tenant_organization_stats" (dependencies) ON tenant_id, organization_id FROM public."bundles";
-    ANALYZE public."bundles" (tenant_id, organization_id);
-  END IF;
-END $$;
---> statement-breakpoint
--- ══════════════════════════════════════════════════════════════════════════
 -- [tenant_removal] Tenant removal, remove_due_tenant
 -- ══════════════════════════════════════════════════════════════════════════
 -- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-CREATE OR REPLACE FUNCTION public."remove_due_tenant"(p_tenant_id varchar) RETURNS boolean
+CREATE OR REPLACE FUNCTION public."remove_due_tenant"(p_tenant_id uuid) RETURNS boolean
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -752,13 +725,13 @@ BEGIN
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  DELETE FROM public.organizations WHERE tenant_id = p_tenant_id;
+  DELETE FROM public.organizations WHERE id = p_tenant_id;
   DELETE FROM public.tenants WHERE id = p_tenant_id;
   RETURN true;
 END;
 $$;
-ALTER FUNCTION public."remove_due_tenant"(p_tenant_id varchar) OWNER TO admin_role;
-REVOKE ALL ON FUNCTION public."remove_due_tenant"(p_tenant_id varchar) FROM PUBLIC;
+ALTER FUNCTION public."remove_due_tenant"(p_tenant_id uuid) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."remove_due_tenant"(p_tenant_id uuid) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [product_numbering] Product numbering, assign_product_number trigger per numbered table
@@ -854,10 +827,10 @@ CREATE OR REPLACE TRIGGER "attachments_number_update_trigger" BEFORE UPDATE ON p
 -- [share_lookup] Code lookups, find_shared_row and find_linked_row
 -- ══════════════════════════════════════════════════════════════════════════
 -- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
-CREATE OR REPLACE FUNCTION public."find_shared_row"(p_code varchar) RETURNS TABLE (tenant_id varchar, entity_type varchar, id uuid)
+CREATE OR REPLACE FUNCTION public."find_shared_row"(p_code varchar) RETURNS TABLE (organization_id uuid, entity_type varchar, id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 AS $$
-  SELECT tenant_id::varchar, 'attachment'::varchar, id::uuid FROM public."attachments" WHERE link_code = p_code AND shared;
+  SELECT organization_id::uuid, 'attachment'::varchar, id::uuid FROM public."attachments" WHERE link_code = p_code AND shared;
 $$;
 ALTER FUNCTION public."find_shared_row"(p_code varchar) OWNER TO admin_role;
 REVOKE ALL ON FUNCTION public."find_shared_row"(p_code varchar) FROM PUBLIC;

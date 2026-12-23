@@ -33,7 +33,6 @@ const optionsOf = <TOptions>(useHook: () => unknown) => useHook() as TOptions;
 const membership = (id: string, overrides: Partial<MembershipBase> = {}) =>
   ({
     id,
-    tenantId: 'tenant-1',
     userId: 'me',
     channelType: 'organization',
     channelId: `channel-${id}`,
@@ -46,7 +45,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const scope = { channelId: 'org-1', channelType: 'organization', tenantId: 'tenant-1', organizationId: 'org-1' } as const;
+const scope = { channelId: 'org-1', channelType: 'organization', organizationId: 'org-1' } as const;
 // The app pages members lists; these untagged key copies also prime flat lists, which the writes handle too.
 const pagedKey = [...membersListQueryOptions(scope).queryKey];
 const searchKey = [...membersListQueryOptions({ ...scope, q: 'ada' }).queryKey];
@@ -80,7 +79,7 @@ describe('useMembershipsDeleteMutation', () => {
   const variablesFor = (...ids: string[]) => ({
     members: ids.map((id) => member(id)),
     query: { channelId: 'org-1', channelType: 'organization' as const },
-    path: { tenantId: 'tenant-1', organizationId: 'org-1' },
+    path: { organizationId: 'org-1' },
     body: { ids: ids.map((id) => `m-${id}`) },
   });
   type Variables = ReturnType<typeof variablesFor>;
@@ -109,7 +108,7 @@ describe('useMemberUpdateMutation', () => {
   }
   const memberships = (hidden: boolean): Memberships => ({ results: [membership('m-1', { hidden, displayOrder: 1 })], totalSize: 1 });
   const variables = {
-    path: { tenantId: 'tenant-1', organizationId: 'org-1', membershipId: 'm-1' },
+    path: { organizationId: 'org-1', membershipId: 'm-1' },
     body: { hidden: true },
     channelId: 'channel-m-1',
     channelType: 'organization' as const,

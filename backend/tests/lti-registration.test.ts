@@ -75,8 +75,8 @@ const fakePlatform = (configuration = platformConfiguration(), { clientId = `cli
   return { options: { transport, resolve: async () => [{ address: '1.1.1.1', family: 4 }] }, registrations, requests, clientId };
 };
 
-const heldConnection = (tenantId: string, issuerOf: string, clientId: string) => ({
-  tenantId,
+const heldConnection = (organizationId: string, issuerOf: string, clientId: string) => ({
+  organizationId,
   kind: 'lti' as const,
   issuer: issuerOf,
   clientId,
@@ -111,9 +111,9 @@ describe('LTI registration', async () => {
 
   async function mintLink(role = adminRole) {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, role);
+    const user = await createFactorOrgUser(call, org.id, `lti-${nanoid(8)}`, role);
     const answer = await call(createLtiRegistrationLink, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       headers: { ...defaultHeaders, Cookie: user.sessionCookie },
     });
     const created = answer.data;
@@ -127,7 +127,7 @@ describe('LTI registration', async () => {
 
     await registerLtiPlatformOp({ link, openid_configuration: configurationUrl, registration_token: 'platform-token' }, platform.options);
 
-    const [connection] = await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, org.tenantId));
+    const [connection] = await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id));
     expect(connection).toMatchObject({
       kind: 'lti',
       issuer,
@@ -193,7 +193,7 @@ describe('LTI registration', async () => {
         type: 'lti_configuration_invalid',
       });
       expect(platform.registrations).toHaveLength(0);
-      expect(await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, org.tenantId))).toEqual([]);
+      expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toEqual([]);
     }
   });
 
@@ -205,7 +205,7 @@ describe('LTI registration', async () => {
     const refusing: GuardedTransport = async ({ url, method, body }) => {
       if (method === 'GET' && url.href === configurationUrl) return Response.json(platformConfiguration());
       keySets.push((JSON.parse(body ?? '{}') as { jwks_uri: string }).jwks_uri);
-      const path = { tenantId: org.tenantId, organizationId: org.id };
+      const path = { organizationId: org.id };
       listed.push((await call(listLtiConnections, { path, headers: { ...defaultHeaders, Cookie: user.sessionCookie } })).data);
       return Response.json({ error: 'invalid_client_metadata' }, { status: 400 });
     };
@@ -217,7 +217,7 @@ describe('LTI registration', async () => {
       ),
     ).rejects.toMatchObject({ type: 'lti_registration_refused' });
     expect(listed).toEqual([{ results: [], totalSize: 0 }]);
-    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, org.tenantId))).toEqual([]);
+    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toEqual([]);
     const { baseApp } = await import('#/routes');
     expect((await baseApp.request(new URL(keySets[0]).pathname)).status).toBe(404);
   });
@@ -277,15 +277,15 @@ describe('LTI registration', async () => {
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
     await db
       .insert(connectionsTable)
-      .values(Array.from({ length: quota }, (_, index) => heldConnection(org.tenantId, `https://held-${index}.example.edu`, `held-${index}`)));
+      .values(Array.from({ length: quota }, (_, index) => heldConnection(org.id, `https://held-${index}.example.edu`, `held-${index}`)));
 
     const platform = fakePlatform();
     await expect(registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, platform.options)).rejects.toMatchObject({
       type: 'lti_connection_limit',
     });
     expect(platform.requests).toEqual([]);
-    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, org.tenantId))).toHaveLength(quota);
-    const path = { tenantId: org.tenantId, organizationId: org.id };
+    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toHaveLength(quota);
+    const path = { organizationId: org.id };
     await expectRefusal(
       await call(createLtiRegistrationLink, { path, headers: { ...defaultHeaders, Cookie: user.sessionCookie } }),
       403,
@@ -301,10 +301,10 @@ describe('LTI registration', async () => {
   it('refuses a registration that loses the last slot after the link is spent, saying the link is used', async () => {
     const { org, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
-    const held = Array.from({ length: quota - 1 }, (_, index) => heldConnection(org.tenantId, `https://held-${index}.example.edu`, `held-${index}`));
+    const held = Array.from({ length: quota - 1 }, (_, index) => heldConnection(org.id, `https://held-${index}.example.edu`, `held-${index}`));
     if (held.length) await db.insert(connectionsTable).values(held);
     const takeLastSlot = async () => {
-      await db.insert(connectionsTable).values(heldConnection(org.tenantId, 'https://other.example.edu', 'other'));
+      await db.insert(connectionsTable).values(heldConnection(org.id, 'https://other.example.edu', 'other'));
     };
     const platform = fakePlatform(platformConfiguration(), { onConfiguration: takeLastSlot });
 
@@ -312,7 +312,7 @@ describe('LTI registration', async () => {
       type: 'lti_connection_limit_link_used',
     });
     expect(platform.registrations).toHaveLength(0);
-    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, org.tenantId))).toHaveLength(quota);
+    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toHaveLength(quota);
     await expect(registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, fakePlatform().options)).rejects.toMatchObject({
       type: 'lti-registration_not_found',
     });
@@ -337,7 +337,7 @@ describe('LTI registration', async () => {
   it('refuses a client id the platform gave before, naming the connection only to its own tenant', async () => {
     const own = await mintLink();
     const ownPlatform = fakePlatform();
-    await db.insert(connectionsTable).values(heldConnection(own.org.tenantId, issuer, ownPlatform.clientId));
+    await db.insert(connectionsTable).values(heldConnection(own.org.id, issuer, ownPlatform.clientId));
     await expect(registerLtiPlatformOp({ link: own.link, openid_configuration: configurationUrl }, ownPlatform.options)).rejects.toMatchObject({
       type: 'lti_platform_already_connected',
     });
@@ -347,7 +347,7 @@ describe('LTI registration', async () => {
     const otherPlatform = fakePlatform();
     const [held] = await db
       .insert(connectionsTable)
-      .values(heldConnection(other.tenantId, issuer, otherPlatform.clientId))
+      .values(heldConnection(other.id, issuer, otherPlatform.clientId))
       .returning();
     const refused = await registerLtiPlatformOp({ link: elsewhere.link, openid_configuration: configurationUrl }, otherPlatform.options).catch(
       (err: unknown) => err,
@@ -356,9 +356,9 @@ describe('LTI registration', async () => {
     const page = decodeHtml(await response.text());
     expect(response.status).toBe(409);
     expect(page).toContain(new AppError(409, 'lti_client_id_taken', 'warn').message);
-    expect(page).not.toContain(other.tenantId);
+    expect(page).not.toContain(other.id);
     expect(page).not.toContain(held.id);
-    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.tenantId, elsewhere.org.tenantId))).toEqual([]);
+    expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, elsewhere.org.id))).toEqual([]);
   });
 
   it('refuses a member creating a registration link', async () => {

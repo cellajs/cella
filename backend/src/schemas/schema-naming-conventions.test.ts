@@ -9,7 +9,7 @@ import { entityTables } from '#/tables';
 // The Yjs relay derives table and column names without importing backend tables.
 describe('yjs schema-naming conventions match the drizzle schema', () => {
   // Column keys the relay's permission SQL reads.
-  const readKeys = ['id', 'createdBy', 'tenantId', ...Object.values(appConfig.entityIdColumnKeys)];
+  const readKeys = ['id', 'createdBy', ...Object.values(appConfig.entityIdColumnKeys)];
 
   it('memberships table and the columns the engine reads', () => {
     const cols = getColumns(membershipsTable) as Record<string, { name: string }>;

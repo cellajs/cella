@@ -9,7 +9,7 @@ import { ShareLinkForm } from '~/modules/share/share-link-form';
 
 function ShareAttachment({ attachment }: { attachment: Attachment }) {
   const row = useCachedAttachment(attachment.id) ?? attachment;
-  const { tenantId, organizationId, id } = row;
+  const { organizationId, id } = row;
   const { mutateAsync: share } = useAttachmentShareMutation();
   const { mutateAsync: unshare } = useAttachmentUnshareMutation();
 
@@ -17,8 +17,8 @@ function ShareAttachment({ attachment }: { attachment: Attachment }) {
     <ShareLinkForm
       row={row}
       link={productLink('attachment', row)}
-      share={(shareEndsAt) => share({ tenantId, organizationId, id, shareEndsAt })}
-      unshare={() => unshare({ tenantId, organizationId, id })}
+      share={(shareEndsAt) => share({ organizationId, id, shareEndsAt })}
+      unshare={() => unshare({ organizationId, id })}
     />
   );
 }

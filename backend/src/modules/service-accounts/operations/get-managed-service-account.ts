@@ -10,12 +10,12 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 /**
  * The service account a management route names and its organization, checked for update before the account is read.
  * A key, a roll or a re-enable never hands out more than the caller holds.
- * @throws AppError 404 `not_found` (`meta.resource: 'serviceAccount'`) for an account of another tenant or none.
+ * @throws AppError 404 `not_found` (`meta.resource: 'serviceAccount'`) for an account of another organization or none.
  * @throws AppError 403 `forbidden` (`meta.reason: 'role_exceeds_actor'`) when the account's role outranks the caller's.
  */
 export async function getManagedServiceAccount(ctx: UserContext & OrgContext, serviceAccountId: string) {
   const { entity: organization } = await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  const account = await findServiceAccountInTenant(ctx, { id: serviceAccountId, tenantId: ctx.var.tenantId });
+  const account = await findServiceAccountInTenant(ctx, { id: serviceAccountId, organizationId: ctx.var.organizationId });
   if (!account) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'serviceAccount' } });
   const role = organizationRole(account);
   if (!mayManageServiceAccount(accessFrom(ctx), organization, role))

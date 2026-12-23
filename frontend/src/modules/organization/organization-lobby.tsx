@@ -30,9 +30,8 @@ export function OrganizationLobby() {
   // A menu row closes the menu when its navigation starts: the button stays hidden while the next page loads
   const isNavigating = useRouterState({ select: (state) => state.status === 'pending' });
   const organizationId = lobbyRouteApi.useRouteContext({ select: (context) => context.organizationId });
-  const tenantId = lobbyRouteApi.useRouteContext({ select: (context) => context.tenantId });
 
-  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
+  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const membership = findMembership(myMemberships?.results ?? [], organization.id);
   // Organization roles only: an app keeps `you_are_role` keys for those alone

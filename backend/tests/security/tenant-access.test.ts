@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { batchCreateOrganizations, checkOrganizationSlug, updateOrganization } from 'sdk';
 import { zCheckSlugResponse } from 'sdk/zod.gen';
 import { generateId } from 'shared/utils/entity-id';
-import { nanoidTenant } from 'shared/utils/nanoid';
+import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, describe, expect, it } from 'vitest';
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import { clearTenantCache } from '#/middlewares/guard/tenant-cache';
@@ -19,14 +19,14 @@ import { clearSecurityTestData, createOrgUser, createTestTenant } from './helper
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** Tenant ids are six characters: refusing a missing, inactive or foreign tenant alike prevents enumeration. */
+/** Refusing a missing, inactive or foreign tenant alike prevents enumeration. */
 describe('Tenant access', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
 
   /** The route sits behind `tenantGuard` alone: the guard is its only barrier. */
-  const checkSlug = async (tenantId: string, sessionCookie: string, slug = 'tenant-access-free-slug') => {
-    const response = await baseApp.request(`/tenants/${tenantId}:check-slug`, {
+  const checkSlug = async (organizationId: string, sessionCookie: string, slug = 'tenant-access-free-slug') => {
+    const response = await baseApp.request(`/organizations/${organizationId}/channels:check-slug`, {
       method: 'POST',
       headers: { ...defaultHeaders, Cookie: sessionCookie },
       body: JSON.stringify({ slug, entityType: 'organization' }),
@@ -39,8 +39,8 @@ describe('Tenant access', async () => {
     };
   };
 
-  const setStatus = async (tenantId: string, status: 'active' | 'suspended') => {
-    await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenantId));
+  const setStatus = async (organizationId: string, status: 'active' | 'suspended') => {
+    await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, organizationId));
     clearTenantCache();
   };
 
@@ -50,28 +50,27 @@ describe('Tenant access', async () => {
     const outsider = await createTestTenant(call, 'tenant-access-outsider');
     const foreign = await createTestOrganization();
     const inactive = await createTestOrganization();
-    await setStatus(inactive.tenantId, 'suspended');
-    let missingTenantId = nanoidTenant();
-    while ((await db.select().from(tenantsTable).where(eq(tenantsTable.id, missingTenantId))).length) {
-      missingTenantId = nanoidTenant();
-    }
+    await setStatus(inactive.id, 'suspended');
+    // An id that is no UUID reads as a missing tenant.
+    const notUuidId = nanoid().slice(0, 6);
 
     const answers = await Promise.all(
-      [missingTenantId, inactive.tenantId, foreign.tenantId].map((tenantId) => checkSlug(tenantId, outsider.sessionCookie)),
+      [generateId(), notUuidId, inactive.id, foreign.id].map((organizationId) => checkSlug(organizationId, outsider.sessionCookie)),
     );
     for (const { status, error } of answers) await expectRefusal({ status, body: error }, 403, 'forbidden');
-    const [missing, inactiveTenant, foreignTenant] = answers.map(({ error }) => refusalOf(error as ErrorResponse));
+    const [missing, notUuid, inactiveTenant, foreignTenant] = answers.map(({ error }) => refusalOf(error as ErrorResponse));
+    expect(notUuid).toEqual(missing);
     expect(inactiveTenant).toEqual(missing);
     expect(foreignTenant).toEqual(missing);
   });
 
   it('refuses a member of an inactive tenant as it refuses an outsider, and admits them while it is active (positive control)', async () => {
     const organization = await createTestOrganization();
-    const member = await createOrgUser(call, organization.tenantId, organization.id, 'tenant-access-member', memberRole);
-    expect(await checkSlug(organization.tenantId, member.sessionCookie)).toMatchObject({ status: 200, available: true });
+    const member = await createOrgUser(call, organization.id, 'tenant-access-member', memberRole);
+    expect(await checkSlug(organization.id, member.sessionCookie)).toMatchObject({ status: 200, available: true });
 
-    await setStatus(organization.tenantId, 'suspended');
-    const { status, error } = await checkSlug(organization.tenantId, member.sessionCookie);
+    await setStatus(organization.id, 'suspended');
+    const { status, error } = await checkSlug(organization.id, member.sessionCookie);
     expect(status).toBe(403);
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
@@ -80,10 +79,11 @@ describe('Tenant access', async () => {
     const creator = await createTestUser('tenant-access-creator@security-test.com');
     const sessionCookie = await createTestSession(creator);
     // The creator left the organization: creating the tenant grants nothing beyond the membership.
-    const [tenant] = await db.insert(tenantsTable).values({ createdBy: creator.id }).returning();
-    await db.insert(organizationsTable).values({ ...mockOrganization(), tenantId: tenant.id });
+    const id = generateId();
+    await db.insert(tenantsTable).values({ id, createdBy: creator.id });
+    await db.insert(organizationsTable).values({ ...mockOrganization(), id });
 
-    const { status, error } = await checkSlug(tenant.id, sessionCookie);
+    const { status, error } = await checkSlug(id, sessionCookie);
     await expectRefusal({ status, body: error }, 403, 'forbidden');
   });
 
@@ -99,7 +99,7 @@ describe('Tenant access', async () => {
 
     const [globex] = dataOf(await create('tenant-access-globex')).results;
     const rename = await call(updateOrganization, {
-      path: { tenantId: globex.tenantId, organizationId: globex.id },
+      path: { organizationId: globex.id },
       body: { slug: acme.slug.toUpperCase() },
       headers,
     });

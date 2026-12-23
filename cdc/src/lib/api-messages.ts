@@ -39,10 +39,9 @@ interface CdcRowMessage extends Omit<Exclude<CdcMessageInput, { rows: unknown }>
 
 /** Wire message for one audience's product rows; the API derives stream frames from them. */
 interface CdcProductMessage extends Omit<ProductMessageInput, 'activity' | 'rows'> {
-  activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId' | 'tenantId'> & {
+  activity: Omit<SentActivity, PerRowActivityColumns | 'organizationId'> & {
     entityType: ProductEntityType;
     organizationId: string;
-    tenantId: string;
   };
   rows: CdcMessageRow[];
 }
@@ -91,11 +90,11 @@ export interface ProductRow {
 }
 
 function buildProductMessage(productType: ProductEntityType, rows: ProductRow[], traceContext: TraceContext): CdcProductMessage {
-  const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, tenantId, ...shared } = toSentActivity(rows[0].activity);
-  // Product tables enforce NOT NULL on both; missing organizationId already fails delta planning.
-  if (!organizationId || !tenantId) throw new Error(`A ${productType} activity without its tenant or organization`);
+  const { id, actorId, subjectId, changedFields, stx, createdAt, organizationId, ...shared } = toSentActivity(rows[0].activity);
+  // Product tables enforce NOT NULL on `organization_id`; a missing organizationId already fails delta planning.
+  if (!organizationId) throw new Error(`A ${productType} activity without its organization`);
   return {
-    activity: { ...shared, entityType: productType, organizationId, tenantId },
+    activity: { ...shared, entityType: productType, organizationId },
     rows: rows.map(({ activity, rowData, seq, movedFrom }) => ({
       activityId: activity.id,
       actorId: activity.actorId,

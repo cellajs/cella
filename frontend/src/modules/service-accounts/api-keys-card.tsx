@@ -58,7 +58,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const onSubmit = (values: FormValues) => {
     const name = values.name.trim();
     // The `mutateAsync` promise settles even when the dialog closed mid-request: the plaintext always reaches the card.
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     create({ path, body: { name, role: values.role, apiKey: { name, scopes: 'all' } } }).then(
       ({ apiKey }) => {
         if (apiKey) onCreated(apiKey);
@@ -113,7 +113,7 @@ interface ActiveItem {
 /** The organization's API keys and keyless service accounts, a list of the Integrations card. */
 export function ApiKeysList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
-  const path = { tenantId: organization.tenantId, organizationId: organization.id };
+  const path = { organizationId: organization.id };
   // An installation's account holds no key; an LTI tool's shows in the LTI tools list.
   const accounts = useSuspenseQuery(serviceAccountsQueryOptions(path)).data.results.filter((account) => !account.oauthClientId);
   const keyLists = useSuspenseQueries({ queries: accounts.map((account) => apiKeysQueryOptions(path, account.id)) });

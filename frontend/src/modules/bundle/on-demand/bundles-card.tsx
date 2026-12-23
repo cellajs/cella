@@ -33,11 +33,11 @@ const statusVariants = { building: 'info', ready: 'success', failed: 'destructiv
 
 const newestFirst = (a: Bundle, b: Bundle) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
-export function BundlesCard({ organization }: { organization: Pick<EnrichedOrganization, 'id' | 'tenantId' | 'name' | 'entityType'> }) {
+export function BundlesCard({ organization }: { organization: Pick<EnrichedOrganization, 'id' | 'name' | 'entityType'> }) {
   const { t } = useTranslation();
   const userId = useUserStore((state) => state.user?.id);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const context = { tenantId: organization.tenantId, organizationId: organization.id };
+  const context = { organizationId: organization.id };
 
   // A system admin reads every bundle of the organization: the card lists the viewer's own
   const { data: bundles = [], isPending } = useQuery({

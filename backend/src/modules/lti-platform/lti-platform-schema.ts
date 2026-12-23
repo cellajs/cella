@@ -17,8 +17,8 @@ import {
   channelRefSchema,
   maxPageSizeSchema,
   orderByQuerySchema,
+  organizationParamSchema,
   pageQuerySchema,
-  tenantOrgParamSchema,
   validIdSchema,
   validNameSchema,
   validUuidSchema,
@@ -133,7 +133,7 @@ export const updateLtiInstallationBodySchema = z.object({
 export type UpdateLtiInstallationInput = z.infer<typeof updateLtiInstallationBodySchema>;
 
 /** Path params for a single LTI installation. */
-export const ltiInstallationParamSchema = tenantOrgParamSchema.extend({ ltiInstallationId: validIdSchema });
+export const ltiInstallationParamSchema = organizationParamSchema.extend({ ltiInstallationId: validIdSchema });
 
 export const ltiInstallationSchema = z
   .object({
@@ -168,13 +168,13 @@ export const ltiInstallationSchema = z
   })
   .openapi('LtiInstallation', {
     description:
-      'Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.',
+      'Organization-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.',
     example: mockLtiInstallationResponse(),
     'x-tags': schemaTags('data', 'lti-platform', 'cella'),
   });
 
 /** Path params for a single LTI resource link. */
-export const ltiResourceLinkParamSchema = tenantOrgParamSchema.extend({ ltiResourceLinkId: validIdSchema });
+export const ltiResourceLinkParamSchema = organizationParamSchema.extend({ ltiResourceLinkId: validIdSchema });
 
 export const listLtiInstallationsQuerySchema = pageQuerySchema.extend({ orderBy: orderByQuerySchema(['createdAt'], 'createdAt desc') });
 
@@ -239,7 +239,7 @@ export const ltiInstallationTabSchema = z.object({
 });
 
 export const createLtiResourceLinkBodySchema = channelRefSchema.extend({
-  installationId: validIdSchema.describe('Approved LTI installation ID in the tenant.'),
+  installationId: validIdSchema.describe('Approved LTI installation ID in the organization.'),
   audience: ltiAudienceSchema.optional().describe('Who can open the tab; defaults to `members`.'),
 });
 
@@ -277,7 +277,7 @@ export const ltiLaunchStartSchema = z.object({
 });
 
 /** Path params for an LTI context's NRPS members endpoint. */
-export const ltiMembershipsParamSchema = tenantOrgParamSchema.extend(channelRefSchema.shape);
+export const ltiMembershipsParamSchema = organizationParamSchema.extend(channelRefSchema.shape);
 
 /** Minimum NRPS list page size to keep full member reads within rate-limit bursts. */
 export const minLtiMembersPage = 25;

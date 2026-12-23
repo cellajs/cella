@@ -109,17 +109,20 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
  * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
  *   `lti_connection_limit`.
  */
-const requireTenantRoom = async (ctx: DbContext, tenantId: string) => {
-  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, tenantId) });
+const requireTenantRoom = async (ctx: DbContext, organizationId: string) => {
+  const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
   if (!tenant) throw new AppError(401, 'lti-registration_not_found', 'warn');
   await requireLtiConnectionQuota(ctx, tenant);
 };
 
-/** Returns a 409 error when the client id is already taken, else `err`; hides other tenants' connections. */
-const takenClientIdRefusal = async (err: unknown, { tenantId, issuer, clientId }: { tenantId: string; issuer: string; clientId: string }) => {
+/** Returns a 409 error when the client id is already taken, else `err`; hides other organizations' connections. */
+const takenClientIdRefusal = async (
+  err: unknown,
+  { organizationId, issuer, clientId }: { organizationId: string; issuer: string; clientId: string },
+) => {
   if (constraintErrorType(err) !== 'lti_client_id_taken') return err;
   const holder = await findLtiConnectionByClient(dbCtx, { issuer, clientId });
-  if (holder?.tenantId !== tenantId) return new AppError(409, 'lti_client_id_taken', 'warn', { meta: { issuer } });
+  if (holder?.organizationId !== organizationId) return new AppError(409, 'lti_client_id_taken', 'warn', { meta: { issuer } });
   return new AppError(409, 'lti_platform_already_connected', 'warn', { meta: { issuer } });
 };
 
@@ -137,7 +140,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   const kind = 'lti-registration';
   const link = await readHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
-  await requireTenantRoom(dbCtx, link.tenantId);
+  await requireTenantRoom(dbCtx, link.organizationId);
   const configurationUrl = await vetConfigurationUrl(query.openid_configuration, options);
   await spendHandoffToken(dbCtx, { kind, rawToken: query.link, id: link.id });
 
@@ -159,9 +162,9 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
   const privateJwk = await mintConnectionKey(id);
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    await lockTenantQuota(txCtx, { tenantId: link.tenantId, key: 'ltiConnection' });
+    await lockTenantQuota(txCtx, { organizationId: link.organizationId, key: 'ltiConnection' });
     // A failure here means another registration took the last slot, and the link is already spent.
-    await requireTenantRoom(txCtx, link.tenantId).catch((err) => {
+    await requireTenantRoom(txCtx, link.organizationId).catch((err) => {
       if (err instanceof AppError && err.type === 'lti_connection_limit')
         throw new AppError(403, 'lti_connection_limit_link_used', 'info', { meta: err.meta });
       throw err;
@@ -169,7 +172,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     await insertConnection(txCtx, {
       values: {
         id,
-        tenantId: link.tenantId,
+        organizationId: link.organizationId,
         kind: 'lti',
         issuer: configuration.issuer,
         name: new URL(configuration.issuer).host,
@@ -187,20 +190,20 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
         throw platformUnreachable(err);
       },
     );
-    const taken = { tenantId: link.tenantId, issuer: configuration.issuer, clientId: registration.client_id };
+    const taken = { organizationId: link.organizationId, issuer: configuration.issuer, clientId: registration.client_id };
     const connection = await updateConnection(dbCtx, {
       id,
-      tenantId: link.tenantId,
+      organizationId: link.organizationId,
       values: { clientId: registration.client_id, status: 'active' },
       by: link.createdBy,
     }).catch(async (err) => {
       throw await takenClientIdRefusal(err, taken);
     });
     if (!connection) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'connection' } });
-    log.info('LTI connection registered', { connectionId: id, tenantId: connection.tenantId, issuer: configuration.issuer });
+    log.info('LTI connection registered', { connectionId: id, organizationId: connection.organizationId, issuer: configuration.issuer });
     return connection;
   } catch (error) {
-    await deleteConnection(dbCtx, { id, tenantId: link.tenantId });
+    await deleteConnection(dbCtx, { id, organizationId: link.organizationId });
     throw error;
   }
 };

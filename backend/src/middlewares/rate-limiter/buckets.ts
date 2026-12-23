@@ -232,12 +232,12 @@ const identifierReaders = {
   },
   ip: (ctx) => getIp(ctx),
   actorId: (ctx) => ctx.var.actor?.id ?? null,
-  tenantId: (ctx) => ctx.var.tenantId || null,
+  organizationId: (ctx) => ctx.var.organizationId || null,
 } satisfies Record<RateLimitIdentifier, (ctx: RequestContext) => string | null | Promise<string | null>>;
 
 /** The value of each identifier in `identifiersToExtract` from the request, null where it has none. */
 export const extractIdentifiers = async (ctx: RequestContext, identifiersToExtract: RateLimitIdentifier[]): Promise<Identifiers> => {
-  const results: Identifiers = { email: null, ip: null, actorId: null, tenantId: null };
+  const results: Identifiers = { email: null, ip: null, actorId: null, organizationId: null };
   for (const identifier of identifiersToExtract) results[identifier] = await identifierReaders[identifier](ctx);
   return results;
 };

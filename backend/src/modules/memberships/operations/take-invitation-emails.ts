@@ -17,11 +17,11 @@ const addressEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailAddres
 /** A tenant's invitation emails a day, capped by `invitationEmailsPerDay` for all its admins together. */
 const tenantEmails = getRateLimiterInstance({ keyPrefix: 'invitationEmailTenant', points: 1, duration: daySeconds });
 
-const addressKey = (tenantId: string, email: string) => keyPartOf('tenantId', tenantId) + keyPartOf('email', email);
+const addressKey = (organizationId: string, email: string) => keyPartOf('organizationId', organizationId) + keyPartOf('email', email);
 
 /** The tenant whose day the caps count. */
 export interface InvitationEmailsContext {
-  var: Pick<ActorContext['var'], 'tenantId' | 'tenant'>;
+  var: Pick<ActorContext['var'], 'organizationId' | 'tenant'>;
 }
 
 interface TakeInvitationEmailsInput {
@@ -50,10 +50,10 @@ export async function takeInvitationEmails(
   ctx: InvitationEmailsContext,
   { sendNow, sendAtPublish = 0 }: TakeInvitationEmailsInput,
 ): Promise<TakenInvitationEmails> {
-  const { tenantId, tenant } = ctx.var;
+  const { organizationId, tenant } = ctx.var;
 
   const reservations = await Promise.all(
-    sendNow.map(async (email) => ({ email, reservation: await reserveAttempt(addressEmails, addressKey(tenantId, email), addressLimits) })),
+    sendNow.map(async (email) => ({ email, reservation: await reserveAttempt(addressEmails, addressKey(organizationId, email), addressLimits) })),
   );
   const emailedInLastDay = new Set(reservations.flatMap(({ email, reservation }) => (reservation.allowed ? [] : [email])));
   const addresses = new Map(reservations.flatMap(({ email, reservation }) => (reservation.allowed ? [[email, reservation.store] as const] : [])));
@@ -62,10 +62,10 @@ export async function takeInvitationEmails(
   const budget = tenant.restrictions.rateLimits.invitationEmailsPerDay;
   if (!count || budget === 'unlimited') return { emails: sendNow, emailedInLastDay, reserved: { addresses } };
 
-  const total = await reserveAttempt(tenantEmails, tenantId, { points: budget, duration: daySeconds }, count);
+  const total = await reserveAttempt(tenantEmails, organizationId, { points: budget, duration: daySeconds }, count);
   if (total.allowed) return { emails: sendNow, emailedInLastDay, reserved: { addresses, tenant: { store: total.store, points: count } } };
 
-  for (const [email, store] of addresses) await refundAttempt(store, addressKey(tenantId, email));
+  for (const [email, store] of addresses) await refundAttempt(store, addressKey(organizationId, email));
   throw new AppError(429, 'invitation_limit_reached', 'warn', { meta: { retryAfter: getRetryAfter(total.state.msBeforeNext) } });
 }
 
@@ -74,10 +74,10 @@ export async function takeInvitationEmails(
  * @param emails - The addresses whose email did not go out; without it, everything, a draft invitation's points included.
  */
 export async function refundInvitationEmails(ctx: InvitationEmailsContext, { reserved }: TakenInvitationEmails, emails?: string[]): Promise<void> {
-  const { tenantId } = ctx.var;
+  const { organizationId } = ctx.var;
   const given = [...reserved.addresses].filter(([email]) => !emails || emails.includes(email));
-  for (const [email, store] of given) await refundAttempt(store, addressKey(tenantId, email));
+  for (const [email, store] of given) await refundAttempt(store, addressKey(organizationId, email));
 
   const points = emails ? given.length : (reserved.tenant?.points ?? 0);
-  if (reserved.tenant && points) await refundAttempt(reserved.tenant.store, tenantId, points);
+  if (reserved.tenant && points) await refundAttempt(reserved.tenant.store, organizationId, points);
 }

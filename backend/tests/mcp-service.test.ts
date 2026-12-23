@@ -33,10 +33,10 @@ describe('MCP service folded into the API process', () => {
     const org = await createTestOrganization();
     const call = sdk(createTestClient({ fetch: service.fetch as Fetch }));
     const { data, response } = await call(getMcpProtectedResourceMetadata, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       headers: defaultHeaders,
     });
     expect(response.status).toBe(200);
-    expect(data).toMatchObject({ resource: resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id }) });
+    expect(data).toMatchObject({ resource: resourceUri({ type: 'mcp', organizationId: org.id }) });
   });
 });

@@ -366,36 +366,39 @@ export const insertMissingMembershipRows = async (ctx: DbContext, { values }: In
   writeTransaction(ctx, (txCtx) => txCtx.var.db.insert(membershipsTable).values(values).onConflictDoNothing().returning());
 
 /** Admits a row whose tenant is not deleted: an organization its admin deletes leaves every member's list at once. */
-export const undeletedTenantWhere = (tenantId: AnyPgColumn) =>
-  sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${tenantsTable.status} = 'deleted')`;
+export const undeletedTenantWhere = (organizationId: AnyPgColumn) =>
+  sql`NOT EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationId} AND ${tenantsTable.status} = 'deleted')`;
 
 /** These users' memberships that count for a session (`loadMemberships`). */
 export const findMembershipsByUserIds = async (ctx: DbContext, { userIds }: { userIds: string[] }) =>
   ctx.var.db
     .select()
     .from(membershipsTable)
-    .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.tenantId)));
+    .where(and(inArray(membershipsTable.userId, userIds), undeletedTenantWhere(membershipsTable.organizationId)));
 
 interface TenantMembersOpts {
-  tenantId: string;
+  organizationId: string;
 }
 
 /** Whether the user holds a membership in the tenant, whether or not the tenant admits their sign-in. */
-export const holdsMembershipInTenant = async (ctx: DbContext, { userId, tenantId }: { userId: string; tenantId: string }): Promise<boolean> => {
+export const holdsMembershipInTenant = async (
+  ctx: DbContext,
+  { userId, organizationId }: TenantMembersOpts & { userId: string },
+): Promise<boolean> => {
   const [row] = await ctx.var.db
     .select({ id: membershipsTable.id })
     .from(membershipsTable)
-    .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.tenantId, tenantId)))
+    .where(and(eq(membershipsTable.userId, userId), eq(membershipsTable.organizationId, organizationId)))
     .limit(1);
   return !!row;
 };
 
 /** The ids of the users who hold a membership in the tenant, each once. */
-export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
+export const findMemberUserIdsByTenant = async (ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> => {
   const rows = await ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId })
     .from(membershipsTable)
-    .where(eq(membershipsTable.tenantId, tenantId));
+    .where(eq(membershipsTable.organizationId, organizationId));
   return rows.map(({ userId }) => userId);
 };
 
@@ -403,14 +406,14 @@ export const findMemberUserIdsByTenant = async (ctx: DbContext, { tenantId }: Te
  * Gives each tenant member a new `actors.bindings_version`: no membership trigger sees a tenant status change.
  * @returns The members' user ids.
  */
-export const bumpTenantBindingsVersions = async (ctx: DbContext, { tenantId }: TenantMembersOpts): Promise<string[]> => {
+export const bumpTenantBindingsVersions = async (ctx: DbContext, { organizationId }: TenantMembersOpts): Promise<string[]> => {
   const bumped = await ctx.var.db
     .update(actorsTable)
     .set({ bindingsVersion: sql`gen_random_uuid()` })
     .where(
       inArray(
         actorsTable.id,
-        ctx.var.db.select({ id: membershipsTable.userId }).from(membershipsTable).where(eq(membershipsTable.tenantId, tenantId)),
+        ctx.var.db.select({ id: membershipsTable.userId }).from(membershipsTable).where(eq(membershipsTable.organizationId, organizationId)),
       ),
     )
     .returning({ id: actorsTable.id });

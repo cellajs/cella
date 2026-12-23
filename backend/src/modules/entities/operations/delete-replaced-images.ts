@@ -13,7 +13,7 @@ type ImageValues = Partial<Record<(typeof imageFields)[number], unknown>>;
 
 interface DeleteReplacedImagesOpts {
   /** Owner whose rows (including child channels for orgs) are checked for remaining references. */
-  holder: { userId: string } | { organizationId: string; tenantId: string };
+  holder: { userId: string } | { organizationId: string };
   before: ImageValues;
   /** Newly written image fields; omitted fields were not modified. */
   after: ImageValues;
@@ -39,8 +39,8 @@ export async function deleteReplacedImages({ holder, before, after }: DeleteRepl
   try {
     const [images, attachments] = await Promise.all([
       findNamedImageKeys({ var: { db: baseDb } }, { keys, holder }),
-      'tenantId' in holder
-        ? tenantReadById(holder.tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId: holder.tenantId, keys }))
+      'organizationId' in holder
+        ? tenantReadById(holder.organizationId, (db) => findNamedFileKeys({ var: { db } }, { organizationId: holder.organizationId, keys }))
         : new Set<string>(),
     ]);
     const unnamed = keys.filter((key) => !images.has(key) && !attachments.has(key));

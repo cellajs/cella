@@ -5,7 +5,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter } from 
 import { describe, expect, it, vi } from 'vitest';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
 
-const organization = { id: 'org-1', slug: 'acme', tenantId: 'ten-1' };
+const organization = { id: 'org-1', slug: 'acme' };
 
 /** A layout that resolves its param from an id, like the organization layout above a channel page. */
 function createTestRouter(url: string) {
@@ -19,7 +19,6 @@ function createTestRouter(url: string) {
         slugParam: 'organizationSlug',
         findInCache: () => organization,
         detailQueryOptions: (id) => ({ queryKey: ['organization', 'detail', id], queryFn: async () => organization }),
-        tenantIdOf: () => 'ten-1',
         fetchBySlug: async () => organization,
         cause,
       }),

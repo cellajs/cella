@@ -12,7 +12,7 @@ import { isoTimestamp } from '#/db/utils/timestamp-columns';
 /** The columns of every channel table. */
 export const channelColumns = <T extends ChannelEntityType>(entityType: T) => ({
   ...tenantEntityColumns(entityType),
-  /** Unique inside its tenant alone, through `channelConstraints`. */
+  /** Unique inside its organization, through `channelConstraints`; an organization's slug is unique across tenants. */
   slug: varchar({ length: maxLength.field }).notNull(),
   thumbnailUrl: varchar({ length: maxLength.url }),
   bannerUrl: varchar({ length: maxLength.url }),

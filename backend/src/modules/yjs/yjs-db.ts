@@ -3,7 +3,6 @@
 import { bigint, bytea, index, primaryKey, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { tenantPolicy } from '#/db/rls-helpers';
-import { tenantIdLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -15,7 +14,6 @@ export const yjsDocumentsTable = defineTable(
   {
     entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
     entityId: uuid().notNull(),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     state: bytea().notNull(),
     /** Identifies a specific document seed; clients with a different seed id rebuild from server state. */
@@ -25,7 +23,6 @@ export const yjsDocumentsTable = defineTable(
   },
   (table) => [
     primaryKey({ columns: [table.entityType, table.entityId] }),
-    index('idx_yjs_docs_tenant').on(table.tenantId),
     index('idx_yjs_docs_org').on(table.organizationId),
     organizationForeignKey(table),
     tenantPolicy('yjs_documents', table),
@@ -39,7 +36,6 @@ export const yjsUpdatesTable = defineTable(
     id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
     entityType: varchar({ length: 50, enum: appConfig.productEntityTypes }).notNull(),
     entityId: uuid().notNull(),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     organizationId: uuid().notNull(),
     /** The update's sender, credited with the materialized write; null for an outside write. */
     userId: uuid().$type<UserId>(),
@@ -48,7 +44,7 @@ export const yjsUpdatesTable = defineTable(
   },
   (table) => [
     index('idx_yjs_updates_doc').on(table.entityType, table.entityId, table.id),
-    index('idx_yjs_updates_tenant').on(table.tenantId),
+    index('idx_yjs_updates_org').on(table.organizationId),
     organizationForeignKey(table),
     tenantPolicy('yjs_updates', table),
   ],

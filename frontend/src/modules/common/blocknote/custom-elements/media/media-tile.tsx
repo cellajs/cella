@@ -205,11 +205,11 @@ export function StaticTile({ block, layout, preview, hidden }: StaticTileProps) 
 function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
   const previewKey = useCachedAttachmentKey(attachmentId, 'preview');
   const [preview, setPreview] = useState<{ attachmentId: string; key: string | null; src: string | null }>();
-  const { tenantId, organizationId } = media;
+  const { organizationId } = media;
   useEffect(() => {
     if (!attachmentId) return;
     let active = true;
-    resolvePreviewImageUrl(attachmentId, { tenantId, organizationId }).then(
+    resolvePreviewImageUrl(attachmentId, { organizationId }).then(
       (src) => {
         if (active) setPreview({ attachmentId, key: previewKey, src });
       },
@@ -218,7 +218,7 @@ function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
     return () => {
       active = false;
     };
-  }, [attachmentId, previewKey, tenantId, organizationId]);
+  }, [attachmentId, previewKey, organizationId]);
   return preview && preview.attachmentId === attachmentId && preview.key === previewKey ? (preview.src ?? undefined) : undefined;
 }
 

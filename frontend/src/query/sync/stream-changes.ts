@@ -48,11 +48,10 @@ function removeRows(change: StreamChange, subjectIds: string[]): void {
 }
 
 function enqueueAnnouncedRange(change: StreamChange, range: SeqRange): void {
-  const { productType, organizationId, tenantId, path, jitterWindow, propagation } = change;
+  const { productType, organizationId, path, jitterWindow, propagation } = change;
   enqueueRange({
     productType,
     organizationId,
-    tenantId,
     path,
     ...range,
     hasCreates: change.action === 'create',

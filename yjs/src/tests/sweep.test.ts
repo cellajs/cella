@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resourceLimits } from '../constants';
-import { deferred, flushMicrotasks, mockDocRef, mockWebSocket, storageMock } from './helpers';
+import { deferred, flushMicrotasks, mockDocKey, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
@@ -15,10 +15,9 @@ const { getCollab, joinCollab, withDocumentLock } = await import('../collab/sess
 
 const { finishDelayMs } = resourceLimits.session;
 
-const staleRow = (overrides: Partial<YjsDocRef> = {}): YjsDocRef => ({
+const staleRow = (overrides: Partial<YjsDocKey> = {}): YjsDocKey => ({
   entityType: 'attachment',
   entityId: 'entity-1',
-  tenantId: 'tenant-1',
   organizationId: 'org-1',
   ...overrides,
 });
@@ -56,7 +55,7 @@ describe('materializeOrphanedLogs', () => {
   });
 
   it('skips a document that has an open session in this process', async () => {
-    const openDoc = mockDocRef({ entityId: 'entity-open' });
+    const openDoc = mockDocKey({ entityId: 'entity-open' });
     joinCollab(openDoc, mockWebSocket());
     vi.mocked(findOrphanedLogs).mockResolvedValueOnce([staleRow({ entityId: 'entity-open' })]);
     await materializeOrphanedLogs();
@@ -78,7 +77,7 @@ describe('materializeOrphanedLogs', () => {
 
     // A socket joins after the listing, while the sweep's compaction writes; its handshake takes the document lock.
     const joiner = mockWebSocket();
-    const session = joinCollab(mockDocRef({ entityId: 'entity-joining' }), joiner);
+    const session = joinCollab(mockDocKey({ entityId: 'entity-joining' }), joiner);
     const handshake = vi.fn();
     const handshakeDone = withDocumentLock(session, async () => handshake());
     await flushMicrotasks();

@@ -37,11 +37,11 @@ export async function getLtiMembersOp(
   { role, limit, after, rlid }: z.infer<typeof listLtiMembersQuerySchema>,
   search: string,
 ) {
-  const { tenantId, organizationId, ltiInstallation } = ctx.var;
+  const { organizationId, ltiInstallation } = ctx.var;
   const { channelType } = path;
   if (!ltiInstallation) throw new AppError(500, 'server_error', 'error', { meta: { reason: 'lti_installation_missing' } });
   if (rlid) throw new AppError(400, 'lti_rlid_unsupported', 'info');
-  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId, tenantId });
+  const channel = await resolveEntity(ctx, { entityType: channelType, identifier: path.channelId, organizationId });
   if (!channel) throw new AppError(404, 'not_found', 'warn', { entityType: channelType });
   requirePeopleRead(ctx, channelType, channel);
   const access = accessFrom(ctx);
@@ -71,7 +71,7 @@ export async function getLtiMembersOp(
     listed = people.length <= limit && taken === read.length;
   }
 
-  const url = ltiMembershipsUrl({ tenantId: ctx.var.tenantId, organizationId }, path);
+  const url = ltiMembershipsUrl({ organizationId }, path);
   const next = new URLSearchParams({ limit: String(limit), ...(role && { role }), ...(cursor && { after: cursor }) });
   const container = { id: `${url}${search}`, context: { id: channel.id, label: channel.slug, title: channel.name }, members };
   return { container, nextUrl: listed ? undefined : `${url}?${next}` };

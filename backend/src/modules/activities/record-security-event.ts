@@ -32,7 +32,6 @@ interface SecurityEventFacts {
   /** The actor when the request proves none yet, e.g. a sign-in's user; defaults to the request's actor, if any. */
   actorId?: string;
   subject?: { entityType: EntityType; id: string } | { resourceType: ResourceType; id: string };
-  tenantId?: string | null;
   organizationId?: string | null;
   /** Only the keys the type's declaration names are kept; an undefined value is left out. */
   details?: Record<string, string | number | boolean | null | undefined>;
@@ -49,7 +48,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
     return;
   }
   try {
-    const { outcome, actorId, subject, tenantId = null, organizationId = null } = facts;
+    const { outcome, actorId, subject, organizationId = null } = facts;
     const details: ActivityDetails = {};
     for (const key of declaration.details ?? []) {
       const value = facts.details?.[key];
@@ -73,7 +72,6 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       entityType: subject && 'entityType' in subject ? subject.entityType : null,
       resourceType: subject && 'resourceType' in subject ? subject.resourceType : null,
       subjectId: subject?.id ?? null,
-      tenantId,
       organizationId,
       details: Object.keys(details).length ? details : null,
     };

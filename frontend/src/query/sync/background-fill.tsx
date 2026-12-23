@@ -13,7 +13,7 @@ import { canAccess, currentAccess } from '~/modules/entities/use-can';
 import { memberQueryKeys, membersListQueryOptions } from '~/modules/memberships/query';
 import type { UserMenuItem } from '~/modules/navigation/types';
 import { productTypeOf } from '~/query/lists/create-query-keys';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 import { streamManager } from '~/query/sync/stream-manager';
 import { isOpaqueLane, msUntilRefetch } from '~/query/sync/sync-cursor';
@@ -27,7 +27,6 @@ export interface BackgroundFillQuery {
 
 /** Channel location passed to background-fill builders (for an org, `channelId` equals `organizationId`). */
 export interface BackgroundFillPlace {
-  tenantId: string;
   organizationId: string;
   channelId: string;
 }
@@ -93,7 +92,7 @@ async function fillMenuItem(item: UserMenuItem): Promise<void> {
   // Skip people lists when the user lacks permission (the API returns 403).
   const access = await currentAccess();
   const readsPeople = !access || canAccess(access, 'read', 'user', item);
-  const place = { tenantId: item.tenantId, organizationId, channelId: item.id };
+  const place = { organizationId, channelId: item.id };
   const members = membersListQueryOptions({ ...place, channelType: item.entityType, limit: memberListLimit });
   const fills: BackgroundFillQuery[] = [members, ...backgroundFillQueries[item.entityType](place)];
   const queries = fills.filter(({ queryKey }) => {

@@ -89,7 +89,7 @@ describe('request bodies', () => {
   it('must not let any request body name a server-only column', async () => {
     const { paths = {}, components } = await loadDocument();
     const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
-    const stamps = new Set([...Object.keys(auditColumns()), ...Object.keys(tombstoneColumns()), 'tenantId', 'seq']);
+    const stamps = new Set([...Object.keys(auditColumns()), ...Object.keys(tombstoneColumns()), 'seq']);
     // A POST may name ids, as a create's home or as a selector (a catch-up or a presigned-url read).
     const ids = new Set<string>(Object.values(appConfig.entityIdColumnKeys));
 

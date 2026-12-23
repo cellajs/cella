@@ -18,13 +18,13 @@ export const loggerMiddleware: MiddlewareHandler<Env> = async (ctx, next) => {
 
   const status = ctx.res.status;
   const responseTime = Date.now() - start;
-  const { user, tenantId, requestId, session } = ctx.var;
+  const { user, organizationId, requestId, session } = ctx.var;
   // Absent without a user: an exported `user.id` is a user's id.
   const userId = user?.id;
   const sessionId = session?.id;
 
   // Outside production, bench traffic logs its server errors alone.
-  if (isBenchTraffic(userId, tenantId) && status < 500) return;
+  if (isBenchTraffic(userId, organizationId) && status < 500) return;
 
   const logData = { requestId, method, url: path, status, responseTime, userId, sessionId };
   // Message uses the route pattern, never the raw path (which may hold a token).

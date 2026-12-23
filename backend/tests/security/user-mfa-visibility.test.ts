@@ -31,7 +31,7 @@ interface Session {
 /** The MFA setting shows only to the user, a system admin reading the user, or an admin of the user's organization, on `include=mfa`. */
 describe('The MFA setting of other users', async () => {
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let target: { id: string; sessionCookie: string };
   let withoutMfa: { id: string; sessionCookie: string };
   let coMember: Session;
@@ -51,7 +51,7 @@ describe('The MFA setting of other users', async () => {
 
   const readMembers = async (as: Session, include: string | null = 'mfa') => {
     const listed = await call(listMembers, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization', ...(include && { include }) },
       headers: headers(as),
     });
@@ -62,21 +62,21 @@ describe('The MFA setting of other users', async () => {
   beforeAll(async () => {
     await clearSecurityTestData();
     organization = await createTestOrganization();
-    const { tenantId, id: organizationId } = organization;
+    const { id: organizationId } = organization;
 
-    target = await createOrgUser(call, tenantId, organizationId, 'mfa-target');
+    target = await createOrgUser(call, organizationId, 'mfa-target');
     await enableMFAForUser(target.id);
-    withoutMfa = await createOrgUser(call, tenantId, organizationId, 'mfa-off');
-    coMember = await createOrgUser(call, tenantId, organizationId, 'mfa-co-member');
-    admin = await createOrgUser(call, tenantId, organizationId, 'mfa-admin', adminRole);
+    withoutMfa = await createOrgUser(call, organizationId, 'mfa-off');
+    coMember = await createOrgUser(call, organizationId, 'mfa-co-member');
+    admin = await createOrgUser(call, organizationId, 'mfa-admin', adminRole);
 
     // A member here who administers another organization, which the target is not in.
     const other = await createTestOrganization();
-    const user = await createOrganizationAdminUser('mfa-admin-elsewhere-user@security-test.com', other.id, adminRole, other.tenantId);
+    const user = await createOrganizationAdminUser('mfa-admin-elsewhere-user@security-test.com', other.id, adminRole);
     await insertOrgMembership(user.id, organization, { role: memberRole, displayOrder: 2, createdAt: mockPastIsoDate() });
     adminElsewhere = { sessionCookie: await createTestSession(user) };
 
-    const sysAdminUser = await createOrgUser(call, tenantId, organizationId, 'mfa-sysadmin');
+    const sysAdminUser = await createOrgUser(call, organizationId, 'mfa-sysadmin');
     await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId: sysAdminUser.id, role: 'admin', createdAt: mockPastIsoDate() });
     // The role counts only for an account with a second factor.
     await insertPasskey(sysAdminUser);

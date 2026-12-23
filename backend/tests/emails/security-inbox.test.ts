@@ -66,14 +66,14 @@ describe('security inbox emails', async () => {
     const user = await createTestUser(signUpUser.email);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
     const organization = { id: `temp-${generateId()}`, name: 'Reported', slug: 'reported' };
-    const [{ tenantId }] = dataOf(await call(batchCreateOrganizations, { body: [organization], headers })).results;
+    const [{ id: organizationId }] = dataOf(await call(batchCreateOrganizations, { body: [organization], headers })).results;
 
     expect(inboxEmails()).toEqual([
       {
         name: 'Security',
         type: 'tenant-created',
         lng: appConfig.defaultLanguageCode,
-        details: { tenantId, userEmail: user.email },
+        details: { organizationId, userEmail: user.email },
       },
     ]);
   });

@@ -5,7 +5,6 @@ import {
   batchCreateAttachments,
   batchDeleteAttachments,
   batchDeleteMembers,
-  batchDeleteOrganizations,
   batchUpdateAttachments,
   getAttachment,
   getOrganization,
@@ -28,7 +27,6 @@ import { mailer } from '#/lib/mailer';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
 import { expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
@@ -58,7 +56,7 @@ interface Row {
 }
 
 /**
- * Org B's ids go on tenant A's own path, which passes `tenantGuard`: `orgGuard` and the handlers are the barrier.
+ * Org B's ids go on org A's own path, which passes `tenantGuard`: `orgGuard` and the handlers are the barrier.
  * Organizations and memberships sit outside RLS: for them the handlers' check is the only barrier.
  */
 describe('Cross-organization API isolation', async () => {
@@ -66,10 +64,10 @@ describe('Cross-organization API isolation', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
   let plan: TestEntityHierarchyPlan;
-  let orgB: { id: string; name: string; tenantId: string };
+  let orgB: { id: string; name: string };
   let planB: TestEntityHierarchyPlan;
   let userB: { id: string; email: string; sessionCookie: string };
-  /** A member of org A and an admin of org B, whose org B role must not carry over to tenant A's path. */
+  /** A member of org A and an admin of org B, whose org B role must not carry over to org A's path. */
   let insider: { id: string; email: string; sessionCookie: string };
   let attachmentB: { id: string; name: string | null };
   let membershipB: { id: string };
@@ -78,26 +76,24 @@ describe('Cross-organization API isolation', async () => {
 
   const headers = (as: Session) => ({ ...defaultHeaders, Cookie: as.sessionCookie });
   const attachmentRow = async (id: string) => (await maintenanceDb.select().from(attachmentsTable).where(eq(attachmentsTable.id, id)))[0];
-  const tenantStatus = async (id: string) =>
-    (await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, id)))[0]?.status;
   const membershipRow = async (id: string) => (await db.select().from(membershipsTable).where(eq(membershipsTable.id, id)))[0];
 
   beforeAll(async () => {
     tenant = await createTestTenant(call, 'org-isolation');
-    plan = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    plan = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
 
     const secondOrg = await createSecondOrg();
-    orgB = { id: secondOrg.id, name: secondOrg.name, tenantId: secondOrg.tenantId };
-    userB = await createOrgUser(call, orgB.tenantId, orgB.id, 'org-b', adminRole);
+    orgB = { id: secondOrg.id, name: secondOrg.name };
+    userB = await createOrgUser(call, orgB.id, 'org-b', adminRole);
     planB = await seedAttachmentHome(orgB, userB.id);
 
-    insider = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'org-both', memberRole);
-    await joinAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, plan, insider.id);
+    insider = await createOrgUser(call, tenant.organization.id, 'org-both', memberRole);
+    await joinAttachmentHome({ id: tenant.organization.id }, plan, insider.id);
     await insertOrgMembership(insider.id, orgB, { role: adminRole, displayOrder: 2 });
 
     const attachmentId = generateId();
     const created = await call(batchCreateAttachments, {
-      path: { tenantId: orgB.tenantId, organizationId: orgB.id },
+      path: { organizationId: orgB.id },
       body: [attachmentBody(attachmentId, planB)],
       headers: headers(userB),
     });
@@ -117,26 +113,10 @@ describe('Cross-organization API isolation', async () => {
   /** Every route that takes one of org B's ids; read-sweep.test.ts tries a channel or product id in a path. */
   const rows: Row[] = [
     {
-      route: 'batchCreateAttachments',
-      attempt: (as) =>
-        call(batchCreateAttachments, {
-          path: { tenantId: tenant.tenantId, organizationId: orgB.id },
-          body: [attachmentBody(generateId(), planB)],
-          headers: headers(as),
-        }),
-    },
-    {
-      route: 'batchDeleteOrganizations',
-      attempt: (as) => call(batchDeleteOrganizations, { path: { tenantId: tenant.tenantId }, body: { ids: [orgB.id] }, headers: headers(as) }),
-      refusal: forbidden,
-      // A delete marks the tenant deleted and keeps the row: the tenant must still be active.
-      unchanged: async () => expect(await tenantStatus(orgB.tenantId)).toBe('active'),
-    },
-    {
       route: 'batchDeleteAttachments',
       attempt: (as) =>
         call(batchDeleteAttachments, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+          path: { organizationId: tenant.organization.id },
           body: { ids: [attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
           headers: headers(as),
         }),
@@ -147,7 +127,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'listMembers',
       attempt: (as) =>
         call(listMembers, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+          path: { organizationId: tenant.organization.id },
           query: { channelId: orgB.id, channelType: 'organization' },
           headers: headers(as),
         }),
@@ -156,7 +136,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'listInvitations',
       attempt: (as) =>
         call(listInvitations, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+          path: { organizationId: tenant.organization.id },
           query: { channelId: orgB.id, channelType: 'organization' },
           headers: headers(as),
         }),
@@ -165,7 +145,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'updateMembership',
       attempt: (as) =>
         call(updateMembership, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, membershipId: membershipB.id },
+          path: { organizationId: tenant.organization.id, membershipId: membershipB.id },
           body: { role: memberRole } as never,
           headers: headers(as),
         }),
@@ -175,7 +155,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'batchDeleteMembers',
       attempt: (as) =>
         call(batchDeleteMembers, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+          path: { organizationId: tenant.organization.id },
           query: { channelId: orgB.id, channelType: 'organization' },
           body: { ids: [userB.id] },
           headers: headers(as),
@@ -186,7 +166,7 @@ describe('Cross-organization API isolation', async () => {
       route: 'inviteMembers',
       attempt: (as) =>
         call(inviteMembers, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+          path: { organizationId: tenant.organization.id },
           query: { channelId: orgB.id, channelType: 'organization' },
           body: { emails: [invitedByAttacker], role: memberRole },
           headers: headers(as),
@@ -197,31 +177,31 @@ describe('Cross-organization API isolation', async () => {
       route: 'resendInvitation',
       attempt: (as) =>
         call(resendInvitation, {
-          path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, invitationId: invitationB.id },
+          path: { organizationId: tenant.organization.id, invitationId: invitationB.id },
           headers: headers(as),
         }),
       unchanged: async () => expect(mailer.sendEmails).not.toHaveBeenCalled(),
     },
   ];
 
-  it.each(rows)("must not reach org B via $route on tenant A's path", async ({ attempt, refusal = notFound, unchanged }) => {
-    // The organization resolves inside the URL's tenant, also for the insider who holds a role in org B.
+  it.each(rows)("must not reach org B via $route on org A's path", async ({ attempt, refusal = notFound, unchanged }) => {
+    // The channel resolves inside the URL's organization, also for the insider who holds a role in org B.
     for (const attacker of [tenant, insider]) await expectRefusal(await attempt(attacker), refusal.status, refusal.type);
     await unchanged?.();
   });
 
-  it("must not delete org B's attachment via a batch on tenant A's path that also names the caller's own", async () => {
+  it("must not delete org B's attachment via a batch on org A's path that also names the caller's own", async () => {
     for (const attacker of [tenant, insider]) {
       const own = generateId();
       const created = await call(batchCreateAttachments, {
-        path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+        path: { organizationId: tenant.organization.id },
         body: [attachmentBody(own, plan)],
         headers: headers(attacker),
       });
       expect(created.response.status).toBe(201);
 
       const deleted = await call(batchDeleteAttachments, {
-        path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+        path: { organizationId: tenant.organization.id },
         body: { ids: [own, attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
         headers: headers(attacker),
       });
@@ -235,7 +215,7 @@ describe('Cross-organization API isolation', async () => {
   it("must not update org B's attachment, or one the caller may not update, via a batch that also names the caller's own", async () => {
     // The admin's own row: the member reads it but may update only its own.
     const adminOwned = generateId();
-    const path = { tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    const path = { organizationId: tenant.organization.id };
     expect((await call(batchCreateAttachments, { path, body: [attachmentBody(adminOwned, plan)], headers: headers(tenant) })).response.status).toBe(
       201,
     );
@@ -277,29 +257,26 @@ describe('Cross-organization API isolation', async () => {
     expect(await listedFor(insider)).toContain(userB.id);
   });
 
-  it("must not serve org B's attachment on tenant A's path from a cache its own path warmed", async () => {
+  it("must not serve org B's attachment on org A's path from a cache its own path warmed", async () => {
     // The insider reads the attachment on org B's path, which warms the cache.
     const own = await call(getAttachment, {
-      path: { tenantId: orgB.tenantId, organizationId: orgB.id, attachmentId: attachmentB.id },
+      path: { organizationId: orgB.id, attachmentId: attachmentB.id },
       headers: headers(insider),
     });
     expect(own.response.status).toBe(200);
 
     const { response, error } = await call(getAttachment, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId: attachmentB.id },
+      path: { organizationId: tenant.organization.id, attachmentId: attachmentB.id },
       headers: headers(insider),
     });
     await expectRefusal({ response, error }, 404, 'not_found');
   });
 
-  it('reaches each organization on its own tenant path (positive control)', async () => {
-    for (const path of [
-      { tenantId: orgB.tenantId, organizationId: orgB.id },
-      { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
-    ]) {
+  it('reaches each organization on its own path (positive control)', async () => {
+    for (const path of [{ organizationId: orgB.id }, { organizationId: tenant.organization.id }]) {
       expect((await call(listAttachments, { path, headers: headers(insider) })).response.status).toBe(200);
     }
-    const { response } = await call(getOrganization, { path: { tenantId: orgB.tenantId, organizationId: orgB.id }, headers: headers(userB) });
+    const { response } = await call(getOrganization, { path: { organizationId: orgB.id }, headers: headers(userB) });
     expect(response.status).toBe(200);
   });
 });

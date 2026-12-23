@@ -86,7 +86,7 @@ async function loadThreadNames(source: NotificationSource, tx: DbOrTx, ids: stri
 // Product rows are read in a tenant transaction: on a bare connection the fail-closed RLS policy returns nothing.
 
 interface SubjectRef {
-  tenantId: string;
+  organizationId: string;
   productType: ProductEntityType;
   /** The subject or thread id; a ref with a null id is skipped. */
   id: string | null;
@@ -95,10 +95,10 @@ interface SubjectRef {
 /** Display names for the refs' ids, keyed by id. */
 export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  for (const { tenantId, productType, ids } of groupByTenantAndType(refs)) {
+  for (const { organizationId, productType, ids } of groupByTenantAndType(refs)) {
     const source = getNotificationSource(productType);
     if (!source) continue;
-    const found = await tenantReadById(tenantId, (tx) => loadThreadNames(source, tx, ids));
+    const found = await tenantReadById(organizationId, (tx) => loadThreadNames(source, tx, ids));
     for (const [id, name] of found) names.set(id, name);
   }
   return names;
@@ -106,11 +106,11 @@ export async function findThreadNames(refs: SubjectRef[]): Promise<Map<string, s
 
 /** Groups the refs' ids per tenant and entity type, for one tenant transaction and source read per group. */
 export function groupByTenantAndType(refs: SubjectRef[]) {
-  const groups = new Map<string, { tenantId: string; productType: ProductEntityType; ids: Set<string> }>();
-  for (const { tenantId, productType, id } of refs) {
+  const groups = new Map<string, { organizationId: string; productType: ProductEntityType; ids: Set<string> }>();
+  for (const { organizationId, productType, id } of refs) {
     if (!id) continue;
-    const key = `${tenantId}:${productType}`;
-    const group = groups.get(key) ?? { tenantId, productType, ids: new Set<string>() };
+    const key = `${organizationId}:${productType}`;
+    const group = groups.get(key) ?? { organizationId, productType, ids: new Set<string>() };
     group.ids.add(id);
     groups.set(key, group);
   }

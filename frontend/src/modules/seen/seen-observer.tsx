@@ -56,16 +56,16 @@ function releaseObserver() {
 
 interface SeenObserverProps {
   /** A product row with its ancestor id columns, which pick the channel its view counts under. */
-  row: Record<string, unknown> & { id: string; entityType: ProductEntityType; tenantId: string; organizationId: string };
+  row: Record<string, unknown> & { id: string; entityType: ProductEntityType; organizationId: string };
 }
 
 /** Draws nothing: it marks the row seen once its place enters the viewport. */
 export function SeenObserver({ row }: SeenObserverProps) {
-  const { id: productId, entityType: productType, tenantId, organizationId } = row;
+  const { id: productId, entityType: productType, organizationId } = row;
   if (markedIds.has(productId)) return null;
 
   const observe = (node: HTMLSpanElement) => {
-    elementMeta.set(node, { tenantId, organizationId, channelId: getSeenChannelId(productType, row), productType, productId });
+    elementMeta.set(node, { organizationId, channelId: getSeenChannelId(productType, row), productType, productId });
     retainObserver().observe(node);
     return () => {
       elementMeta.delete(node);

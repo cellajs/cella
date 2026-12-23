@@ -2,72 +2,90 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createTestOrganization, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** An id Postgres cannot read as its column type answers 400, never a server error carrying the failed SQL. */
+// Postgres refuses a NUL character in any text value with SQLSTATE 22021.
+const nul = encodeURIComponent('x\u0000y');
+
+// Not a UUID: a word, a 6-character id, a quote, an id longer than any id, a NUL character.
+const malformedIds = ['not-a-uuid', 'acme', 'test01', encodeURIComponent("o'rg"), 'x'.repeat(300), nul];
+
+const sqlLeak = /select|invalid input syntax|invalid byte sequence|from "/;
+
+/** An id Postgres cannot read as its column type answers 4xx, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   let member: { sessionCookie: string };
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
 
-  const get = async (path: string) => {
-    const response = await baseApp.request(path, { headers: { ...defaultHeaders, Cookie: member.sessionCookie } });
+  const get = async (path: string, cookie = member.sessionCookie) => {
+    const response = await baseApp.request(path, { headers: { ...defaultHeaders, Cookie: cookie } });
     return { status: response.status, text: await response.text() };
   };
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'malformed-id-member', adminRole);
+    member = await createOrgUser(call, organization.id, 'malformed-id-member', adminRole);
   });
 
   afterAll(async () => await clearSecurityTestData());
 
+  // The uuid id column cannot match such an id: the tenant guard returns its uniform 403 before any query.
   it('must not reveal the failed query via a malformed organization id', async () => {
-    const { status, text } = await get(`/tenants/${organization.tenantId}/organizations/not-a-uuid/attachments`);
-    await expectRefusal({ status, body: JSON.parse(text) }, 400, 'invalid_request');
-    expect(text.toLowerCase()).not.toMatch(/select|invalid input syntax|from "/);
+    for (const id of malformedIds) {
+      const { status, text } = await get(`/organizations/${id}/attachments`);
+      await expectRefusal({ status, body: JSON.parse(text) }, 403, 'forbidden', id);
+      expect(text.toLowerCase(), id).not.toMatch(sqlLeak);
+    }
+  });
+
+  it('must not reveal the failed query via a malformed tenant id of a system admin route', async () => {
+    const sysAdmin = await createSystemAdminUser('malformed-id-sysadmin@security-test.com');
+    const cookie = await createTestSession(sysAdmin);
+    for (const id of malformedIds) {
+      const response = await baseApp.request(`/tenants/${id}`, {
+        method: 'PATCH',
+        headers: { ...defaultHeaders, Cookie: cookie },
+        body: JSON.stringify({}),
+      });
+      const text = await response.text();
+      expect(response.status, id).toBe(400);
+      expect(text.toLowerCase(), id).not.toMatch(sqlLeak);
+    }
   });
 
   it('must not reveal the failed query via a malformed entity id', async () => {
-    const { status, text } = await get(`/tenants/${organization.tenantId}/organizations/${organization.id}/attachments/not-a-uuid`);
-    expect(status).toBe(400);
-    expect(text.toLowerCase()).not.toMatch(/select|invalid input syntax|from "/);
+    for (const id of ['not-a-uuid', nul]) {
+      const { status, text } = await get(`/organizations/${organization.id}/attachments/${id}`);
+      expect(status, id).toBe(400);
+      expect(text.toLowerCase(), id).not.toMatch(sqlLeak);
+    }
   });
 
-  // Postgres refuses a NUL character in any text value with SQLSTATE 22021.
-  it('must not answer a server error for a NUL character in an id of a path', async () => {
-    const nul = encodeURIComponent('x\u0000y');
-    const paths = [
-      `/tenants/${organization.tenantId}/organizations/${nul}/attachments`,
-      `/tenants/${organization.tenantId}/organizations/${organization.id}/attachments/${nul}`,
-      `/tenants/${nul}/organizations/${organization.id}/attachments`,
-      `/tenants/-/organizations?slug=${nul}`,
-    ];
-    for (const path of paths) {
-      const { status, text } = await get(path);
-      expect(status, path).toBe(400);
-      expect(text.toLowerCase(), path).not.toMatch(/select|invalid byte sequence|from "/);
-    }
+  it('must not answer a server error for a NUL character in a slug filter', async () => {
+    const { status, text } = await get(`/organizations?slug=${nul}`);
+    expect(status).toBe(400);
+    expect(text.toLowerCase()).not.toMatch(sqlLeak);
   });
 
   it('must not answer a server error for a NUL character in an id of a delete batch or in a written value', async () => {
     const send = (method: string, path: string, body: unknown) =>
-      baseApp.request(`/tenants/${organization.tenantId}/${path}`, {
+      baseApp.request(`/organizations/${organization.id}${path}`, {
         method,
         headers: { ...defaultHeaders, Cookie: member.sessionCookie },
         body: JSON.stringify(body),
       });
 
-    const batch = await send('POST', `organizations/${organization.id}/attachments:batch-delete`, { ids: ['x\u0000y'] });
+    const batch = await send('POST', '/attachments:batch-delete', { ids: ['x\u0000y'] });
     expect(batch.status).toBe(400);
 
-    const written = await send('PATCH', `organizations/${organization.id}`, { name: 'Named\u0000' });
+    const written = await send('PATCH', '', { name: 'Named\u0000' });
     expect(written.status).toBe(400);
   });
 
@@ -75,8 +93,8 @@ describe('Malformed ids in a path', async () => {
   it('finds an organization by a slug longer than an id', async () => {
     const slug = `long-slug-${'x'.repeat(50)}`;
     const named = await createTestOrganization({ slug });
-    const reader = await createOrgUser(call, named.tenantId, named.id, 'long-slug-reader', adminRole);
-    const response = await baseApp.request(`/tenants/-/organizations?slug=${slug}`, {
+    const reader = await createOrgUser(call, named.id, 'long-slug-reader', adminRole);
+    const response = await baseApp.request(`/organizations?slug=${slug}`, {
       headers: { ...defaultHeaders, Cookie: reader.sessionCookie },
     });
     expect(response.status).toBe(200);
@@ -84,9 +102,7 @@ describe('Malformed ids in a path', async () => {
   });
 
   it('answers a well-formed id that names nothing with 404 (positive control)', async () => {
-    const { status } = await get(
-      `/tenants/${organization.tenantId}/organizations/${organization.id}/attachments/00000000-0000-4000-8000-000000000000`,
-    );
+    const { status } = await get(`/organizations/${organization.id}/attachments/00000000-0000-4000-8000-000000000000`);
     expect(status).toBe(404);
   });
 });

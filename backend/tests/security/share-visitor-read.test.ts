@@ -2,12 +2,15 @@
 
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { type OpenAttachmentShareResponse, type PresignAttachmentShareUrlsResponse, shareAttachment, unshareAttachment } from 'sdk';
+import { type OpenAttachmentShareResponse, shareAttachment, unshareAttachment } from 'sdk';
+import { zPresignAttachmentShareUrlsResponse } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildInsertableProduct } from '#/mocks/product-mock-registry';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
+import { bundlesTable } from '#/modules/bundle/bundle-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders } from '../fixtures';
 import { maintenanceDb } from '../helpers';
@@ -34,22 +37,22 @@ describe('Share visitor read', async () => {
   let renewedId: string;
   let code: string;
   const ending = { id: '', linkCode: '', shareEndsAt: '' };
-  const refusals: Record<string, { tenantId: string; linkCode: string }> = {};
+  const refusals: Record<string, string> = {};
 
   const { baseApp } = await import('#/routes');
-  const post = (tenantId: string, verb: string, body: unknown, cookie?: string) =>
-    baseApp.request(`/share/tenants/${tenantId}/attachments:${verb}`, {
+  const post = (verb: string, body: unknown, cookie?: string) =>
+    baseApp.request(`/share/attachments:${verb}`, {
       method: 'POST',
       headers: { ...headers, ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(body),
     });
-  const open = (tenantId: string, linkCode: string, cookie?: string) => post(tenantId, 'open-share', { linkCode }, cookie);
-  const presign = (tenantId: string, linkCode: string, ids: string[], entityType = 'attachment') =>
-    post(tenantId, 'presign-share-urls', { linkCode, entityType, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
+  const open = (linkCode: string, cookie?: string) => post('open-share', { linkCode }, cookie);
+  const presign = (linkCode: string, ids: string[], entityType = 'attachment') =>
+    post('presign-share-urls', { linkCode, entityType, items: ids.map((attachmentId) => ({ attachmentId, variant: 'original' })) });
   const bodyOf = (response: Response) => response.text();
   const shareRow = (attachmentId: string, body: { shareEndsAt?: string } = {}) =>
     call(shareAttachment, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId },
+      path: { organizationId: live.organization.id, attachmentId },
       body,
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
@@ -62,12 +65,12 @@ describe('Share visitor read', async () => {
   beforeAll(async () => {
     live = await createTestTenant(call, 'share-read-live');
     other = await createTestTenant(call, 'share-read-other');
-    const home = await seedAttachmentHome({ id: live.organization.id, tenantId: live.tenantId }, live.user.id);
+    const home = await seedAttachmentHome({ id: live.organization.id }, live.user.id);
     const insert = async (columns: Record<string, unknown> = {}) => {
       const id = generateId();
       const keys = { original: `${live.organization.id}/${live.user.id}/${id}.pdf` };
       const file = { filename: 'plan.pdf', contentType: 'application/pdf', bucketName: appConfig.s3.privateBucketName, keys };
-      await insertAttachmentIn(home, { id, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate(), ...file, ...columns });
+      await insertAttachmentIn(home, { id, createdBy: live.user.id, publishedAt: getIsoDate(), ...file, ...columns });
       return id;
     };
 
@@ -88,26 +91,39 @@ describe('Share visitor read', async () => {
     const draft = await insertShared(null, { publishedAt: null });
 
     const demo = await createTestTenant(call, 'share-read-demo', 'demo');
-    const demoHome = await seedAttachmentHome({ id: demo.organization.id, tenantId: demo.tenantId }, demo.user.id);
+    const demoHome = await seedAttachmentHome({ id: demo.organization.id }, demo.user.id);
     const demoId = generateId();
-    await insertAttachmentIn(demoHome, { id: demoId, tenantId: demo.tenantId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
+    await insertAttachmentIn(demoHome, { id: demoId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
+
+    // A bundle draws a link code too, but no visitor route opens one.
+    const bundle = buildInsertableProduct('bundle', {
+      organizationId: live.organization.id,
+      createdBy: live.user.id,
+      updatedBy: null,
+      deletedBy: null,
+    });
+    // buildInsertableProduct returns a config-derived Record, so the insert type needs a cast.
+    const [{ linkCode: bundleCode }] = await maintenanceDb
+      .insert(bundlesTable)
+      .values(bundle as typeof bundlesTable.$inferInsert)
+      .returning({ linkCode: bundlesTable.linkCode });
 
     Object.assign(refusals, {
-      'a changed character': { tenantId: live.tenantId, linkCode: `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}` },
-      'a row that is not shared': { tenantId: live.tenantId, linkCode: await codeOf(siblingId) },
-      'an ended share': { tenantId: live.tenantId, linkCode: ended.linkCode },
-      'a deleted row': { tenantId: live.tenantId, linkCode: deleted.linkCode },
-      'an unpublished row': { tenantId: live.tenantId, linkCode: draft.linkCode },
-      'a tenant that serves no visitor read': { tenantId: demo.tenantId, linkCode: await codeOf(demoId) },
-      "a tenant other than the share's": { tenantId: other.tenantId, linkCode: code },
-      'no code': { tenantId: live.tenantId, linkCode: '' },
+      'a changed character': `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
+      'a row that is not shared': await codeOf(siblingId),
+      'an ended share': ended.linkCode,
+      'a deleted row': deleted.linkCode,
+      'an unpublished row': draft.linkCode,
+      'a tenant that serves no visitor read': await codeOf(demoId),
+      'a code of another type': bundleCode,
+      'no code': '',
     });
   });
 
   afterAll(async () => await clearSecurityTestData());
 
   it('opens the shared row as its visitor view, with no id but its own, in an answer kept out of sight', async () => {
-    const opened = await open(live.tenantId, code);
+    const opened = await open(code);
     expect(opened.status).toBe(200);
     expect(opened.headers.get('Referrer-Policy')).toBe('no-referrer');
     expect(opened.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
@@ -117,52 +133,54 @@ describe('Share visitor read', async () => {
     const view = JSON.parse(body) as OpenAttachmentShareResponse;
     expect(view).toMatchObject({ id: sharedId, name: 'Plan', filename: 'plan.pdf', variants: ['original'] });
     expect([...new Set(body.match(uuidPattern))]).toEqual([sharedId]);
-    for (const leak of [live.tenantId, live.organization.id, code]) expect(body).not.toContain(leak);
+    for (const leak of [live.organization.id, code]) expect(body).not.toContain(leak);
   });
 
   it('must not tell a code that opens nothing from a code that never existed', async () => {
-    const reference = await bodyOf(await open(live.tenantId, newCode()));
-    for (const [reason, { tenantId, linkCode }] of Object.entries(refusals)) {
-      const refused = await open(tenantId, linkCode);
+    const reference = await bodyOf(await open(newCode()));
+    for (const [reason, linkCode] of Object.entries(refusals)) {
+      const refused = await open(linkCode);
       expect(refused.status, reason).toBe(404);
       expect(await bodyOf(refused), reason).toBe(reference);
-      const unsigned = await presign(tenantId, linkCode, [sharedId]);
+      const unsigned = await presign(linkCode, [sharedId]);
       expect(unsigned.status, reason).toBe(404);
       expect(await bodyOf(unsigned), reason).toBe(reference);
     }
   });
 
   it('must not open a shared row named by its id without its code', async () => {
-    const reference = await bodyOf(await open(live.tenantId, newCode()));
-    expect(await bodyOf(await presign(live.tenantId, newCode(), [sharedId]))).toBe(reference);
+    const reference = await bodyOf(await open(newCode()));
+    expect(await bodyOf(await presign(newCode(), [sharedId]))).toBe(reference);
 
-    // No presign route without a link code exists: a signed-out request to that path answers 404.
-    const visitor = await baseApp.request(`/share/tenants/${live.tenantId}/organizations/${live.organization.id}/attachments:presign-urls`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),
-    });
-    expect(visitor.status).toBe(404);
+    // No presign route without a link code exists: a signed-out request to such a path answers 404.
+    for (const path of ['/share/attachments:presign-urls', `/share/organizations/${live.organization.id}/attachments:presign-urls`]) {
+      const visitor = await baseApp.request(path, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),
+      });
+      expect(visitor.status, path).toBe(404);
+    }
   });
 
   it("must not sign a file under a type other than the shared row's", async () => {
-    const reference = await bodyOf(await open(live.tenantId, newCode()));
+    const reference = await bodyOf(await open(newCode()));
     for (const entityType of appConfig.productEntityTypes.filter((type) => type !== 'attachment')) {
-      const unsigned = await presign(live.tenantId, code, [sharedId], entityType);
+      const unsigned = await presign(code, [sharedId], entityType);
       expect(unsigned.status, entityType).toBe(404);
       expect(await bodyOf(unsigned), entityType).toBe(reference);
     }
   });
 
   it("must not sign a file of the share's organization beyond the shared row", async () => {
-    const signed = (await (await presign(live.tenantId, code, [sharedId, siblingId])).json()) as PresignAttachmentShareUrlsResponse;
+    const signed = zPresignAttachmentShareUrlsResponse.parse(await (await presign(code, [sharedId, siblingId])).json());
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
     expect(signed.refusedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
     const expiryOf = async (linkCode: string, id: string) => {
-      const signed = (await (await presign(live.tenantId, linkCode, [id])).json()) as PresignAttachmentShareUrlsResponse;
+      const signed = zPresignAttachmentShareUrlsResponse.parse(await (await presign(linkCode, [id])).json());
       const params = new URL(signed.results[0]?.url ?? '').searchParams;
       const signedAt = (params.get('X-Amz-Date') ?? '').replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z');
       const lifetime = Number(params.get('X-Amz-Expires'));
@@ -177,15 +195,15 @@ describe('Share visitor read', async () => {
 
   it('must not open a row once its share ended, by its end or by an unshare, until it is shared again', async () => {
     const renewedCode = await codeOf(renewedId);
-    const reference = await bodyOf(await open(live.tenantId, newCode()));
+    const reference = await bodyOf(await open(newCode()));
     const closed = async (reason: string) => {
-      expect(await bodyOf(await open(live.tenantId, renewedCode)), reason).toBe(reference);
-      expect(await bodyOf(await presign(live.tenantId, renewedCode, [renewedId])), reason).toBe(reference);
+      expect(await bodyOf(await open(renewedCode)), reason).toBe(reference);
+      expect(await bodyOf(await presign(renewedCode, [renewedId])), reason).toBe(reference);
     };
     await closed('never shared');
 
     expect((await shareRow(renewedId, { shareEndsAt: new Date(Date.now() + 60_000).toISOString() })).response.status).toBe(200);
-    expect((await open(live.tenantId, renewedCode)).status).toBe(200);
+    expect((await open(renewedCode)).status).toBe(200);
     await maintenanceDb
       .update(attachmentsTable)
       .set({ shareEndsAt: new Date(Date.now() - 1000).toISOString() })
@@ -195,10 +213,10 @@ describe('Share visitor read', async () => {
     // A row keeps one link: the share after an end opens the code the row always had.
     const renewed = await shareRow(renewedId);
     expect(dataOf(renewed).link).toContain(renewedCode);
-    expect((await open(live.tenantId, renewedCode)).status).toBe(200);
+    expect((await open(renewedCode)).status).toBe(200);
 
     const unshared = await call(unshareAttachment, {
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId: renewedId },
+      path: { organizationId: live.organization.id, attachmentId: renewedId },
       body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
@@ -207,12 +225,11 @@ describe('Share visitor read', async () => {
   });
 
   it("must not let a session add to a visitor's read", async () => {
-    const visitor = await bodyOf(await open(live.tenantId, code));
-    expect(await bodyOf(await open(live.tenantId, code, other.sessionCookie))).toBe(visitor);
+    const visitor = await bodyOf(await open(code));
+    expect(await bodyOf(await open(code, other.sessionCookie))).toBe(visitor);
 
     // The organization's admin reads the ended share's row as a member, never through its code.
-    const reference = await bodyOf(await open(live.tenantId, newCode()));
-    const { tenantId, linkCode } = refusals['an ended share'];
-    expect(await bodyOf(await open(tenantId, linkCode, live.sessionCookie))).toBe(reference);
+    const reference = await bodyOf(await open(newCode()));
+    expect(await bodyOf(await open(refusals['an ended share'], live.sessionCookie))).toBe(reference);
   });
 });

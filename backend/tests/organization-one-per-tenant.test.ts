@@ -13,15 +13,12 @@ describe('one organization per tenant', () => {
   it('rejects a second organization in the same tenant', async () => {
     const org = await createTestOrganization();
 
-    // A second org pinned to the same tenant must violate organizations_tenant_id_key.
+    // An organization's id is its tenant's id, which the first organization already holds.
     const second = mockOrganization();
-    await expect(db.insert(organizationsTable).values({ ...second, tenantId: org.tenantId })).rejects.toThrow();
+    await expect(db.insert(organizationsTable).values({ ...second, id: org.id })).rejects.toThrow();
   });
 
-  it('allows one organization per distinct tenant', async () => {
-    const a = await createTestOrganization();
-    const b = await createTestOrganization();
-    expect(a.tenantId).not.toBe(b.tenantId);
-    expect(a.id).not.toBe(b.id);
+  it('rejects an organization whose id is no tenant id', async () => {
+    await expect(db.insert(organizationsTable).values(mockOrganization())).rejects.toThrow();
   });
 });

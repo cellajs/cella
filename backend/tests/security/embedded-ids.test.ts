@@ -40,7 +40,7 @@ describe('Embedded ids and create homes', async () => {
   // A member reads only the attachments it created: the admin's rows stand in for a channel the member is not in.
   assumeMemberAttachmentPolicy({ read: 'own' });
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
   let plan: TestEntityHierarchyPlan;
@@ -53,14 +53,13 @@ describe('Embedded ids and create homes', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.tenantId, organization.id, 'embedded-admin', adminRole);
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'embedded-member', memberRole);
+    admin = await createOrgUser(call, organization.id, 'embedded-admin', adminRole);
+    member = await createOrgUser(call, organization.id, 'embedded-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
     plans.push(plan);
     await joinAttachmentHome(organization, plan, member.id);
 
-    const insert = (id: string, createdBy: string, columns: Record<string, unknown> = {}) =>
-      insertAttachmentIn(plan, { id, tenantId: organization.tenantId, createdBy, ...columns });
+    const insert = (id: string, createdBy: string, columns: Record<string, unknown> = {}) => insertAttachmentIn(plan, { id, createdBy, ...columns });
     await insert(readable, member.id);
     await insert(ownDraft, member.id, { publishedAt: null });
     await insert(hidden, admin.id);
@@ -71,7 +70,7 @@ describe('Embedded ids and create homes', async () => {
     const elsewhere = await createTestOrganization();
     const elsewherePlan = await seedAttachmentHome(elsewhere, admin.id);
     plans.push(elsewherePlan);
-    await insertAttachmentIn(elsewherePlan, { id: foreign, tenantId: elsewhere.tenantId, createdBy: member.id });
+    await insertAttachmentIn(elsewherePlan, { id: foreign, createdBy: member.id });
   });
 
   afterAll(async () => {
@@ -133,7 +132,7 @@ describe('Embedded ids and create homes', async () => {
 
     const createIn = async (homeId = generateId()) => {
       const { error, response } = await call(batchCreateAttachments, {
-        path: { tenantId: organization.tenantId, organizationId: homeKey ? organization.id : homeId },
+        path: { organizationId: homeKey ? organization.id : homeId },
         body: [attachmentBody(generateId(), plan, homeKey ? { [homeKey]: homeId } : {})],
         headers: headers(member),
       });
@@ -143,7 +142,8 @@ describe('Embedded ids and create homes', async () => {
     };
 
     const missing = await createIn();
-    expect(missing.status).toBe(404);
+    // An organization in the path gets `tenantGuard`'s one 403; a channel in the body gets the handler's 404.
+    expect(missing.status).toBe(homeKey ? 404 : 403);
     expect(await createIn(unreadable)).toEqual(missing);
   });
 });
