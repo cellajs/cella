@@ -52,7 +52,8 @@ describe('removing an institution identity and its address', async () => {
     const headers = { ...defaultHeaders, Cookie: own.cookie };
 
     // The account page gets the address the identity added.
-    const auth = dataOf(await call(getMyAuth, { headers }));
+    // No response check: tests/setup.ts adds `surfconext`, which the SDK of an app whose config has none does not list.
+    const auth = dataOf(await call(getMyAuth, { headers, responseValidator: undefined }));
     const [address] = auth.secondaryEmails;
     expect(address).toMatchObject({ email: intruderEmail });
 

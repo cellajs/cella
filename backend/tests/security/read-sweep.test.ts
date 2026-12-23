@@ -24,8 +24,12 @@ interface Parameter {
   name: string;
   in: string;
   required?: boolean;
-  schema?: { enum?: unknown[] };
+  example?: unknown;
+  schema?: { enum?: unknown[]; pattern?: string; example?: unknown };
 }
+
+/** The documented example of a parameter with a pattern, which a made-up value would fail. */
+const patternExampleOf = ({ example, schema }: Parameter): unknown => (schema?.pattern === undefined ? undefined : (example ?? schema.example));
 interface BodySchema {
   properties?: { ops?: { properties?: Record<string, { type?: string | string[]; enum?: unknown[] }> } };
 }
@@ -114,7 +118,7 @@ describe('Read sweep of every route that names a row', async () => {
           query: new URLSearchParams(
             parameters
               .filter((parameter) => parameter.in === 'query' && parameter.required)
-              .map(({ name, schema }) => [name, String(schema?.enum?.[0] ?? '')]),
+              .map((parameter) => [parameter.name, String(patternExampleOf(parameter) ?? parameter.schema?.enum?.[0] ?? '')]),
           ).toString(),
         },
       ];
@@ -132,9 +136,11 @@ describe('Read sweep of every route that names a row', async () => {
 
   /** Fills a path with the caller's tenant and organization, the target's ancestor ids and `id` for the target. */
   const urlOf = ({ path, pathParameters, query }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) => {
-    const filled = pathParameters.reduce((url, { name, schema }) => {
+    const filled = pathParameters.reduce((url, parameter) => {
+      const { name, schema } = parameter;
       const own = name === 'tenantId' ? caller.tenantId : name === 'organizationId' ? caller.organizationId : undefined;
-      const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? String(schema?.enum?.[0] ?? generateId()));
+      const sample = String(patternExampleOf(parameter) ?? schema?.enum?.[0] ?? generateId());
+      const value = name === idKeys[target.entityType] ? id : (own ?? target.ids[name] ?? sample);
       return url.replace(`{${name}}`, value);
     }, path);
     return query ? `${filled}?${query}` : filled;
