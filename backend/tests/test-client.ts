@@ -33,7 +33,7 @@ export function sdk(client: Client) {
     fn({ ...opts, client, throwOnError: false, responseStyle: 'fields' }) as Promise<TestResult<SdkData<F>, ApiError>>;
 }
 
-/** The 2xx body of a call. A refusal, or an answer without a body, fails the test with its status and error body. */
+/** The 2xx body of a call. A rejection, or an answer without a body, fails the test with its status and error body. */
 export function dataOf<T>(result: TestResult<T>): T {
   if (result.data === undefined) throw new Error(`${result.response.status} ${JSON.stringify(result.error)}`);
   return result.data;

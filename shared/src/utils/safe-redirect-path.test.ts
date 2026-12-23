@@ -91,7 +91,7 @@ describe('safeRedirectPath', () => {
       expect(safe('/apiary')).toBe('/apiary');
     });
 
-    it('refuses malformed percent-encoding, non-strings and empty input', () => {
+    it('rejects malformed percent-encoding, non-strings and empty input', () => {
       expect(safe('/%')).toBeUndefined();
       expect(safe('/%zz')).toBeUndefined();
       expect(safe('')).toBeUndefined();

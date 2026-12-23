@@ -34,7 +34,7 @@ const retryAfterHeader = {
 } satisfies Record<string, HeaderDoc>;
 
 /** Headers added on a rate-limit rejection, following the IETF RateLimit header draft. */
-const refusedBudgetHeaders = {
+const rejectedBudgetHeaders = {
   'RateLimit-Policy': {
     description: 'Rate limiter that rejected the request, including its key, quota, and window in seconds (for example, `"read";q=1000;w=300`).',
     schema: { type: 'string' },
@@ -108,7 +108,7 @@ const errorResponseOptions = [
     description: 'Too many requests',
     schemaDescription:
       "A rate limit rejected the request. Use the `Retry-After` header or `retryAfter` field to determine when to retry; see the operation's rate limiters for what is counted.",
-    headers: { ...retryAfterHeader, ...refusedBudgetHeaders },
+    headers: { ...retryAfterHeader, ...rejectedBudgetHeaders },
   },
 ] as const;
 

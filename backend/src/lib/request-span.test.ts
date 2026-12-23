@@ -70,15 +70,15 @@ describe('requestSpanAttributes', () => {
       requestId,
       presented: 'api_key',
       fromKnownBrowser: true,
-      refusal: { type: 'unauthorized', status: 401, reason: 'revoked_api_key' },
+      rejection: { type: 'unauthorized', status: 401, reason: 'revoked_api_key' },
     });
     expect(attributes).toEqual({
       'request.id': requestId,
       'proof.presented': 'api_key',
       'request.known_browser': true,
-      'refusal.type': 'unauthorized',
-      'refusal.status': 401,
-      'refusal.reason': 'revoked_api_key',
+      'rejection.type': 'unauthorized',
+      'rejection.status': 401,
+      'rejection.reason': 'revoked_api_key',
     });
   });
 

@@ -161,7 +161,7 @@ describe('request bodies', () => {
     expect([...new Set(found)]).toEqual([]);
   });
 
-  // The contract refuses share and ancestor columns in a body and filters the embedded ids a writer does not read.
+  // The contract rejects share and ancestor columns in a body and filters the embedded ids a writer does not read.
   // A channel has none: `createXRoute` checks its update body for ancestor columns.
   it('must register a contract for every product type', async () => {
     await loadDocument();

@@ -77,7 +77,7 @@ export const measureDocument = (doc: PMNode): DocumentMeasure => {
   return measure;
 };
 
-/** The request bytes an editor's document may still grow by before the server refuses it. */
+/** The request bytes an editor's document may still grow by before the server rejects it. */
 export const documentRoom = (editor: CustomBlockNoteEditor) =>
   Math.max(0, maxDocumentRequestBytes - measureDocument(editor.prosemirrorState.doc).bytes);
 
@@ -139,10 +139,10 @@ export const changeWithinLimit = (editor: CustomBlockNoteEditor, changes: Docume
 
 // The guard: judges each local edit and keeps the editor's fill
 
-/** The line an editor shows above its document: full past the limit or once a small edit was refused for its size. */
+/** The line an editor shows above its document: full past the limit or once a small edit was rejected for its size. */
 export type DocumentFill = 'nearly-full' | 'full';
 
-type Refusal = 'size' | 'nesting';
+type Rejection = 'size' | 'nesting';
 type Step = Transaction['steps'][number];
 
 // By shape: prosemirror-transform is no dependency of the app, and a minified build renames its classes
@@ -256,11 +256,11 @@ const takesOut = (tr: Transaction) =>
     return !!replace && replace.from < replace.to && !holds(replace.slice, (node) => node.isText || node.type.isInGroup('blockContent'));
   });
 
-// Every mounted editor, across documents: a drop one editor refuses stays in the editor it came from
+// Every mounted editor, across documents: a drop one editor rejects stays in the editor it came from
 const views = new Set<EditorView>();
 
-// The block ids of a drop another editor refused; BlockNote takes them out of `source` after the drop.
-let refusedDrop: { source: EditorView; ids: Set<unknown>; at: number } | undefined;
+// The block ids of a drop another editor rejected; BlockNote takes them out of `source` after the drop.
+let rejectedDrop: { source: EditorView; ids: Set<unknown>; at: number } | undefined;
 
 const holdsBlock = (doc: PMNode, id: unknown) => {
   let found = false;
@@ -272,16 +272,16 @@ const holdsBlock = (doc: PMNode, id: unknown) => {
 };
 
 // BlockNote's drag sets every editor's `dragging` to the dragged blocks; a drop from another app sets none
-const recordRefusedDrop = (target: EditorView) => {
+const recordRejectedDrop = (target: EditorView) => {
   const ids = target.dragging ? blockIds(target.dragging.slice) : [];
   const source = ids.length ? [...views].find((other) => other !== target && holdsBlock(other.state.doc, ids[0])) : undefined;
-  refusedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
+  rejectedDrop = source ? { source, ids: new Set(ids), at: performance.now() } : undefined;
 };
 
-const takesOutRefusedDrop = (tr: Transaction, view: EditorView) => {
-  if (refusedDrop?.source !== view || performance.now() - refusedDrop.at >= dropDeleteMs || !takesOut(tr)) return false;
+const takesOutRejectedDrop = (tr: Transaction, view: EditorView) => {
+  if (rejectedDrop?.source !== view || performance.now() - rejectedDrop.at >= dropDeleteMs || !takesOut(tr)) return false;
   const removed = [...removedIds(tr)];
-  const dragged = refusedDrop.ids;
+  const dragged = rejectedDrop.ids;
   return removed.length > 0 && removed.every((id) => dragged.has(id));
 };
 
@@ -309,11 +309,11 @@ const flattened = (node: PMNode): PMNode[] => {
   return [node.copy(node.content.cut(0, node.content.size - children.nodeSize)), ...nested];
 };
 
-/** Refuses a local edit that grows the document past the server's limits or `maxNestingLevels`, and says why. */
+/** Rejects a local edit that grows the document past the server's limits or `maxNestingLevels`, and says why. */
 export const documentGuardExtension = createExtension(() => {
   const store = createStore<{ fill: DocumentFill | undefined }>({ fill: undefined });
   let view: EditorView | undefined;
-  // The document's bytes when an edit was refused for its size: the line says full until the document is smaller
+  // The document's bytes when an edit was rejected for its size: the line says full until the document is smaller
   let fullAt: number | undefined;
 
   const showFill = (bytes: number) => {
@@ -331,7 +331,7 @@ export const documentGuardExtension = createExtension(() => {
     }
   };
 
-  const judge = (tr: Transaction, state: EditorState): Refusal | undefined => {
+  const judge = (tr: Transaction, state: EditorState): Rejection | undefined => {
     const growth = textGrowth(tr);
     const tableTouched = touchesTable(tr);
     const pasted = isPaste(tr);
@@ -359,10 +359,10 @@ export const documentGuardExtension = createExtension(() => {
     return undefined;
   };
 
-  const report = (refusal: Refusal, tr: Transaction, state: EditorState) => {
-    if (view && tr.getMeta('uiEvent') === 'drop') recordRefusedDrop(view);
+  const report = (rejection: Rejection, tr: Transaction, state: EditorState) => {
+    if (view && tr.getMeta('uiEvent') === 'drop') recordRejectedDrop(view);
     queueMicrotask(() => {
-      if (refusal === 'nesting') toaster(i18n.t('c:nesting_limit.text', { count: maxNestingLevels }));
+      if (rejection === 'nesting') toaster(i18n.t('c:nesting_limit.text', { count: maxNestingLevels }));
       else if (isPaste(tr)) toaster.warning(i18n.t('c:paste_too_large'), { description: i18n.t('c:paste_too_large.text') });
       else if (isHistoryStep(tr)) toaster.warning(i18n.t('c:undo_too_large'), { description: i18n.t('c:undo_too_large.text') });
       else if (maxDocumentRequestBytes - measureDocument(state.doc).bytes >= boundMarginBytes) toaster.warning(i18n.t('c:add_too_large.text'));
@@ -374,7 +374,7 @@ export const documentGuardExtension = createExtension(() => {
     });
   };
 
-  // An undo reaches the Y.Doc before the editor and cannot be refused: the opposite step puts the document back.
+  // An undo reaches the Y.Doc before the editor and cannot be rejected: the opposite step puts the document back.
   const reverseUndoPastLimit = (tr: Transaction, state: EditorState) => {
     const undoManager = yUndoPluginKey.getState(state)?.undoManager;
     const undoing = !!undoManager?.undoing;
@@ -396,21 +396,21 @@ export const documentGuardExtension = createExtension(() => {
     filterTransaction: (tr, state) => {
       if (!tr.docChanged || tr.getMeta(documentGuardKey) === 'measured') return true;
       try {
-        // Remote and undo steps are in the Y.Doc already: refusing them would part the editor from the Y.Doc
+        // Remote and undo steps are in the Y.Doc already: rejecting them would part the editor from the Y.Doc
         const sync: { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean } | undefined = tr.getMeta(ySyncPluginKey);
         if (sync?.isChangeOrigin) {
           if (sync.isUndoRedoOperation) reverseUndoPastLimit(tr, state);
           return true;
         }
-        // What a plugin appends starts from a state that is not the view's: its refusal goes unreported, the edit stays
+        // What a plugin appends starts from a state that is not the view's: its rejection goes unreported, the edit stays
         const live = !!view && view.state === state;
-        if (live && view && takesOutRefusedDrop(tr, view)) {
-          refusedDrop = undefined;
+        if (live && view && takesOutRejectedDrop(tr, view)) {
+          rejectedDrop = undefined;
           return false;
         }
-        const refusal = judge(tr, state);
-        if (refusal && live) report(refusal, tr, state);
-        return !refusal;
+        const rejection = judge(tr, state);
+        if (rejection && live) report(rejection, tr, state);
+        return !rejection;
       } catch (error) {
         // A throw here would lose the edit: an edit the block converter cannot read goes in unmeasured
         console.error('Document guard failed:', error);

@@ -191,7 +191,7 @@ vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenKeys: { entity: (...key: unknown[]) => key },
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
   // Mirrors the token route: 404 for a deleted entity, 403 when the caller may not edit.
-  yjsTokenRefusal: (error: { status: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
+  yjsTokenRejection: (error: { status: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
   usableToken: (data: string | undefined, error: { status: number } | null) =>
     error?.status === 404 || error?.status === 403 ? null : (data ?? null),
 }));
@@ -416,17 +416,17 @@ describe('yjs connection: a reseeded document', () => {
   });
 });
 
-describe('yjs connection: token refusals', () => {
-  /** One attempt the relay refuses: it closes an unusable token with 4001 right after the handshake. */
-  const refuseToken = async (provider: MockProvider) => {
+describe('yjs connection: token rejections', () => {
+  /** One attempt the relay rejects: it closes an unusable token with 4001 right after the handshake. */
+  const rejectToken = async (provider: MockProvider) => {
     await act(async () => provider.emit('status', { status: 'connecting' }));
     await act(async () => provider.emit('status', { status: 'connected' }));
     await close(provider, 4001);
   };
-  /** The refetch a refusal starts stores a new token before the next attempt. */
+  /** The refetch a rejection starts stores a new token before the next attempt. */
   const fetchToken = (entityId: string, token: string) => act(async () => settleToken(entityId, { token }));
 
-  it('must not stop syncing via an API outage at token refresh, nor retry forever: five distinct tokens refused with no sync between stop it, and the edits stay', async () => {
+  it('must not stop syncing via an API outage at token refresh, nor retry forever: five distinct tokens rejected with no sync between stop it, and the edits stay', async () => {
     userStore.setState({ user: { id: 'user-1' } as never });
     const { provider, entityId, state } = await mountConnection();
     await handshake(provider);
@@ -434,29 +434,29 @@ describe('yjs connection: token refusals', () => {
     await act(async () => provider.dropSocket());
     await editLocally(provider);
 
-    // No refetch reaches the API: the provider waits for a new token, and one token refused again counts once.
-    for (let i = 0; i < 20; i++) await refuseToken(provider);
+    // No refetch reaches the API: the provider waits for a new token, and one token rejected again counts once.
+    for (let i = 0; i < 20; i++) await rejectToken(provider);
     expect(provider.shouldConnect).toBe(false);
     expect(provider.disconnect).not.toHaveBeenCalled();
-    // Each refusal asks for a new token.
+    // Each rejection asks for a new token.
     expect(invalidateQueries).toHaveBeenCalledTimes(20);
 
     // A new token connects the waiting provider, and a sync resets the count: routine expiry closes never add up.
     for (let i = 2; i < 10; i++) {
-      await refuseToken(provider);
+      await rejectToken(provider);
       await fetchToken(entityId, `token-v${i}`);
       expect(provider.shouldConnect).toBe(true);
       await act(async () => provider.emit('sync', true));
     }
     expect(provider.disconnect).not.toHaveBeenCalled();
 
-    // Five new tokens refused in a row, the last included, stop the connection for good.
+    // Five new tokens rejected in a row, the last included, stop the connection for good.
     for (let i = 10; i < 14; i++) {
-      await refuseToken(provider);
+      await rejectToken(provider);
       await fetchToken(entityId, `token-v${i}`);
     }
     expect(provider.disconnect).not.toHaveBeenCalled();
-    await refuseToken(provider);
+    await rejectToken(provider);
     expect(provider.disconnect).toHaveBeenCalledTimes(1);
     expect(state()?.phase).toBe('ended');
     expect(warning).toHaveBeenCalledWith('error:sync_token_expired.text');
@@ -474,12 +474,12 @@ describe('yjs connection: token refusals', () => {
     expect(parked).toEqual([]);
   });
 
-  it('fetches its own token after a refusal while no editor observes the token query', async () => {
+  it('fetches its own token after a rejection while no editor observes the token query', async () => {
     const { provider } = await mountConnection();
     tokenObservers = 0;
     tokenQuery.mockResolvedValueOnce('token-fresh');
     try {
-      await refuseToken(provider);
+      await rejectToken(provider);
       await act(async () => {});
 
       expect(tokenQuery).toHaveBeenCalledOnce();
@@ -576,21 +576,21 @@ describe('yjs connection: ending for good', () => {
     (code: number) =>
     ({ provider }: Mounted) =>
       provider.emit('connection-close', { code, reason: '' }, provider);
-  const httpAnswer = (reason: 'deleted' | 'denied' | 'refused') => () => httpHandlers.at(-1)?.onEnd(reason);
+  const httpEnd = (reason: 'deleted' | 'denied' | 'rejected') => () => httpHandlers.at(-1)?.onEnd(reason);
 
   /** Each final answer, with the reason the edits park under. */
-  const finalAnswers: [string, (mounted: Mounted) => void, 'deleted' | 'denied' | 'refused'][] = [
-    ['the relay refuses the document (4400)', closeWith(4400), 'refused'],
-    ['the relay refuses a frame too big (1009)', closeWith(1009), 'refused'],
+  const serverEndReasons: [string, (mounted: Mounted) => void, 'deleted' | 'denied' | 'rejected'][] = [
+    ['the relay rejects the document (4400)', closeWith(4400), 'rejected'],
+    ['the relay rejects a frame too big (1009)', closeWith(1009), 'rejected'],
     ['the relay reports the entity deleted (4410)', closeWith(4410), 'deleted'],
-    ['the HTTP routes answer 403', httpAnswer('denied'), 'denied'],
-    ['the HTTP routes answer 400', httpAnswer('refused'), 'refused'],
-    ['the HTTP routes answer 404', httpAnswer('deleted'), 'deleted'],
+    ['the HTTP routes answer 403', httpEnd('denied'), 'denied'],
+    ['the HTTP routes answer 400', httpEnd('rejected'), 'rejected'],
+    ['the HTTP routes answer 404', httpEnd('deleted'), 'deleted'],
     ['the token route answers 403', withdrawToken(403), 'denied'],
     ['the token route answers 404', withdrawToken(404), 'deleted'],
   ];
 
-  it.each(finalAnswers)(
+  it.each(serverEndReasons)(
     'must not keep edits once %s: they are parked once under its reason, and the connection ends for good',
     async (_, answer, reason) => {
       const mounted = await mountConnection();
@@ -621,8 +621,8 @@ describe('yjs connection: ending for good', () => {
   );
 });
 
-describe('yjs connection: a document the entity refuses as it stands', () => {
-  /** The relay's `Refusal` frame: 0 once a window was written, 1 too large, 2 too deep. */
+describe('yjs connection: a document the entity rejects as it stands', () => {
+  /** The relay's `Rejection` frame: 0 once a window was written, 1 too large, 2 too deep. */
   const tell = (provider: MockProvider, code: number) =>
     act(async () => provider.messageHandlers[6]?.(undefined, createDecoder(Uint8Array.of(code)), provider, true, 6));
   /** A new socket of the provider, up to its `SeedId`. */
@@ -632,12 +632,12 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
     await announce(provider, 'gen-1');
   };
 
-  it('reports the refusal the relay tells the current socket, while the edits keep going to the relay, until a window is written or a handshake tells none', async () => {
+  it('reports the rejection the relay tells the current socket, while the edits keep going to the relay, until a window is written or a handshake tells none', async () => {
     const { provider, state } = await mountConnection();
     await act(async () => provider.openSocket());
     // Told before the socket's SeedId, like a peer's broadcast: the handshake answer tells it again.
     await tell(provider, 1);
-    expect(state()?.refusal).toBeNull();
+    expect(state()?.rejection).toBeNull();
     await announce(provider, 'gen-1');
     await tell(provider, 1);
     await act(async () => {
@@ -645,34 +645,34 @@ describe('yjs connection: a document the entity refuses as it stands', () => {
       provider.sendSync(1);
     });
     await relaySaved(provider);
-    expect(state()?.refusal).toBe('too-large');
+    expect(state()?.rejection).toBe('too-large');
 
     // The relay still logs each edit: its `Saved` clears them as before.
     await editLocally(provider);
     await relaySaved(provider);
-    expect(state()).toMatchObject({ refusal: 'too-large', unsaved: false, phase: 'ready' });
+    expect(state()).toMatchObject({ rejection: 'too-large', unsaved: false, phase: 'ready' });
     await tell(provider, 2);
-    expect(state()?.refusal).toBe('too-deep');
-    // A reason a later relay adds and this client cannot name is still a refusal.
+    expect(state()?.rejection).toBe('too-deep');
+    // A reason a later relay adds and this client cannot name is still a rejection.
     await tell(provider, 7);
-    expect(state()?.refusal).toBe('other');
+    expect(state()?.rejection).toBe('other');
     await tell(provider, 0);
-    expect(state()?.refusal).toBeNull();
+    expect(state()?.rejection).toBeNull();
     await tell(provider, 1);
 
-    // A reconnect keeps the refusal: it never reads null between the drop and the handshake's answer.
+    // A reconnect keeps the rejection: it never reads null between the drop and the handshake's answer.
     await reconnect(provider);
-    expect(state()?.refusal).toBe('too-large');
+    expect(state()?.rejection).toBe('too-large');
     await tell(provider, 1);
     await act(async () => provider.receiveStep2());
-    expect(state()?.refusal).toBe('too-large');
+    expect(state()?.rejection).toBe('too-large');
 
     // A window was written while the socket was away: the next handshake tells none.
     await reconnect(provider);
-    expect(state()?.refusal).toBe('too-large');
+    expect(state()?.rejection).toBe('too-large');
     await tell(provider, 0);
     await act(async () => provider.receiveStep2());
-    expect(state()?.refusal).toBeNull();
+    expect(state()?.rejection).toBeNull();
 
     expect(provider.disconnect).not.toHaveBeenCalled();
     expect(warning).not.toHaveBeenCalled();

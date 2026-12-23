@@ -48,7 +48,7 @@ const limits = resourceLimits.health;
 const mb = 1024 * 1024;
 const gb = 1024 * mb;
 
-const refused = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
+const rejected = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** The status and the reasons of the grade: what a deploy and a person read first. */
@@ -119,18 +119,18 @@ describe('gradeHealth', () => {
       vi.useFakeTimers();
       try {
         const timedOut = Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
-        replicationState.recordFailure('0/50', refused);
+        replicationState.recordFailure('0/50', rejected);
 
         vi.advanceTimersByTime(limits.stuckUnhealthyMs - 1000);
         replicationState.recordFailure('0/50', timedOut);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['reading_again'] });
 
         vi.advanceTimersByTime(2000);
-        replicationState.recordFailure('0/50', refused);
+        replicationState.recordFailure('0/50', rejected);
         expect(grade()).toEqual({ status: 'unhealthy', reasons: ['reading_again'] });
 
         // Progress ends the stall: the next position starts its own clock.
-        replicationState.recordFailure('0/60', refused);
+        replicationState.recordFailure('0/60', rejected);
         expect(grade()).toEqual({ status: 'degraded', reasons: ['reading_again'] });
       } finally {
         vi.useRealTimers();
@@ -207,12 +207,12 @@ describe('gradeHealth', () => {
     });
 
     it('reports a failure it is reading again from, also between the two reads', () => {
-      replicationState.recordFailure('0/50', refused);
+      replicationState.recordFailure('0/50', rejected);
       expect(grade()).toEqual({ status: 'degraded', reasons: ['reading_again'] });
 
       replicationState.subscribed = false;
       expect(grade()).toEqual({ status: 'degraded', reasons: ['replication_stopped', 'reading_again'] });
-      expect(gradeHealth().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: refused.message });
+      expect(gradeHealth().details.failure).toEqual({ position: '0/50', since: expect.any(String), error: rejected.message });
     });
 
     it('reports a slot Postgres shows as inactive while CDC is subscribed', () => {
@@ -250,7 +250,7 @@ describe('gradeHealth', () => {
 
   it('lists every reason that holds, the unhealthy ones first, each once', () => {
     replicationState.subscribed = false;
-    replicationState.recordFailure('0/50', refused);
+    replicationState.recordFailure('0/50', rejected);
     world.apiAwaySince = minutesAgo(6);
     world.lagBytes = 3 * gb;
     world.eventLoopDelayMs = 1500;

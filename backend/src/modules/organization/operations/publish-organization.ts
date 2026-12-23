@@ -12,7 +12,7 @@ import { log } from '#/utils/logger';
 
 /**
  * Publishes a draft organization and emails its draft invitations; a repeat call emails only those still draft.
- * @throws The refusals of `getValidChannel` for `update`.
+ * @throws The rejections of `getValidChannel` for `update`.
  */
 export async function publishOrganizationOp(
   ctx: UserContext & ActorContext,

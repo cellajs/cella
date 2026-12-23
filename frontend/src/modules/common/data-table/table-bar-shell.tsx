@@ -127,7 +127,7 @@ export function TableBarShell<TRow extends object>({
 
   // A first load shows pending rows and no spinner: only a list that kept a count waits under it.
   const keyHash = queryKey && hashKey(queryKey);
-  const awaitsAnswer = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
+  const awaitsResponse = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
 
   return (
     <>
@@ -146,7 +146,7 @@ export function TableBarShell<TRow extends object>({
               isFiltered={isFiltered}
               allowOfflineSearch={allowOfflineSearch}
               wide={wide}
-              isSearching={awaitsAnswer && shownTotal !== null}
+              isSearching={awaitsResponse && shownTotal !== null}
               name={searchName}
               label={label ?? t('c:placeholder.search_list')}
               value={searchVars.q ?? ''}

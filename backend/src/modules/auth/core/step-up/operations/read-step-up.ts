@@ -88,11 +88,11 @@ export const readStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<
   };
 };
 
-/** The 403 `step_up_required` refusal, with the methods the user can offer in `meta.methods`. */
+/** The 403 `step_up_required` rejection, with the methods the user can offer in `meta.methods`. */
 export const stepUpRequired = (methods: StepUpMethod[]) => new AppError(403, 'step_up_required', 'info', { meta: { methods } });
 
 /**
- * Refuses a session not stepped up for `kind`; the routes that step up admit no anonymous session.
+ * Rejects a session not stepped up for `kind`; the routes that step up admit no anonymous session.
  * @throws AppError 403 `step_up_required` with what the user can offer in `meta.methods`.
  */
 export const requireStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {

@@ -10,7 +10,7 @@ import { resolveEntity } from '#/modules/entities/entities-queries';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { sanitizeBlockMediaUrls } from '#/modules/yjs/helpers/sanitize-block-media';
@@ -55,7 +55,7 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   // The entity row's foreign keys reference both: a miss means the tenant was removed after the row was read.
   if (!tenant || !organization) throw gone();
   // Reject inactive tenants, matching `tenantGuard`.
-  const tenantStatus = tenantRefusal(tenant);
+  const tenantStatus = tenantRejection(tenant);
   if (tenantStatus) throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { resource: 'tenant', tenantStatus } });
 
   // The merge holds the stored value and never loses to it: an outside write it lacks gets 409.

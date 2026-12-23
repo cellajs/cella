@@ -201,7 +201,7 @@ describe('stripEmbeddingReferences', () => {
     expect(statement.table).toBe('tasks');
     expect(statement.items).toContain('unnest("tasks"."items")');
     expect(statement.strippedIds).toEqual(['i1']);
-    // A bound id list is a list, not an array: Postgres takes it after IN and refuses it after ANY or ALL.
+    // A bound id list is a list, not an array: Postgres takes it after IN and rejects it after ANY or ALL.
     expect(statement.items).toMatch(/elem NOT IN \(\$\d+\)/);
     expect(statement.items).not.toMatch(/\b(ANY|ALL)\s*\(/);
     // Only hosts that hold the id, in the organization of the embedded row.

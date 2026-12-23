@@ -12,7 +12,7 @@ import { leaveMembershipOp } from '#/modules/me/operations/leave-membership';
 import { revokeAuthorizedAppOp } from '#/modules/me/operations/revoke-authorized-app';
 import { updateMeOp } from '#/modules/me/operations/update-me';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
-import { acceptInvitationOp, declineInvitationOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationOp, declineInvitationOp } from '#/modules/memberships/operations/decide-invitation';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
 import { readListPage, sliceOf } from '#/utils/list-page';
 import { log } from '#/utils/logger';

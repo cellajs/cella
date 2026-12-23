@@ -12,6 +12,6 @@ export function DeleteAttachments({ attachments, ...props }: DeleteAttachmentsPr
   // All attachments share one organization: the first one's ids stand for all.
   const mutation = useAttachmentDeleteMutation(attachments[0].organizationId);
 
-  // The rows leave the list at once; a refusal puts them back with a toast.
+  // The rows leave the list at once; a rejection puts them back with a toast.
   return <DeleteItems items={attachments} mutation={mutation} toVariables={(items) => items} resource="c:attachment" optimistic {...props} />;
 }

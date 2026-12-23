@@ -855,8 +855,8 @@ export const zPresignAttachmentUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetAttachmentHeaders = z.object({
@@ -928,13 +928,13 @@ export const zBatchCreateAttachmentsPath = z.object({
 export const zBatchCreateAttachmentsResponse = z.union([
   z.object({
     results: z.array(zAttachment),
-    refusedIds: z.array(z.string()),
-    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+    rejectedIds: z.array(z.string()),
+    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
   z.object({
     results: z.array(zAttachment),
-    refusedIds: z.array(z.string()),
-    refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+    rejectedIds: z.array(z.string()),
+    rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
   }),
 ]);
 
@@ -963,8 +963,8 @@ export const zBatchUpdateAttachmentsPath = z.object({
  */
 export const zBatchUpdateAttachmentsResponse = z.object({
   results: z.array(zAttachment),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zLinkAttachmentKeysBody = z.object({
@@ -1040,8 +1040,8 @@ export const zBatchDeleteAttachmentsPath = z.object({
  */
 export const zBatchDeleteAttachmentsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zShareAttachmentBody = z.object({
@@ -1137,8 +1137,8 @@ export const zPresignAttachmentShareUrlsResponse = z.object({
       url: z.string(),
     }),
   ),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -1297,8 +1297,8 @@ export const zRevokeMySessionsResponse = z.object({
       steppedUpVia: z.enum(['passkey', 'totp', 'email', 'sso']).nullable(),
     }),
   ),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zRevokeUserSessionsPath = z.object({
@@ -1737,10 +1737,10 @@ export const zListLtiContextsResponse = z.object({
       importIssue: z
         .enum([
           'register_again',
-          'address_refused',
+          'address_rejected',
           'scope_not_granted',
-          'token_refused',
-          'members_refused',
+          'token_rejected',
+          'members_rejected',
           'retrying',
           'failed',
           'too_many_members',
@@ -1941,8 +1941,8 @@ export const zBatchDeleteBundlesPath = z.object({
  */
 export const zBatchDeleteBundlesResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zCheckSlugBody = z.object({
@@ -1978,12 +1978,12 @@ export const zArchiveChannelPath = z.object({
 /**
  * Channel archived
  *
- * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+ * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
 export const zArchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUnarchiveChannelBody = z.object({
@@ -1999,12 +1999,12 @@ export const zUnarchiveChannelPath = z.object({
 /**
  * Channel unarchived
  *
- * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+ * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
  */
 export const zUnarchiveChannelResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -2634,7 +2634,7 @@ export const zInviteMembersResponse = z.object({
     }),
   ),
   outcomes: z.array(zInviteOutcome),
-  refusedEmails: z.array(z.email().min(4).max(255)),
+  rejectedEmails: z.array(z.email().min(4).max(255)),
   draft: z.boolean(),
 });
 
@@ -2678,8 +2678,8 @@ export const zBatchDeleteMembersQuery = z.object({
  */
 export const zBatchDeleteMembersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zUpdateMembershipBody = z.object({
@@ -3039,8 +3039,8 @@ export const zBatchCreateOrganizationsResponse = z.object({
       }),
     ),
   ),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zCheckOrganizationSlugBody = z.object({
@@ -3484,8 +3484,8 @@ export const zApproveSubmissionsBody = z.object({
  */
 export const zApproveSubmissionsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zBatchDeleteSubmissionsBody = z.object({
@@ -3497,8 +3497,8 @@ export const zBatchDeleteSubmissionsBody = z.object({
  */
 export const zBatchDeleteSubmissionsResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zBatchDeleteUsersBody = z.object({
@@ -3510,8 +3510,8 @@ export const zBatchDeleteUsersBody = z.object({
  */
 export const zBatchDeleteUsersResponse = z.object({
   results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
+  rejectedIds: z.array(z.string()),
+  rejectionReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const zGetUserPath = z.object({

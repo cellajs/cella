@@ -30,7 +30,7 @@ import {
   createTestSession,
   createTestUser,
   enableMFAForUser,
-  expectRefusal,
+  expectRejection,
   getUserByEmail,
   insertOrgMembership,
   insertTestSession,
@@ -56,7 +56,7 @@ describe('System admin writes', async () => {
     const target = await createTestUser('target@security-test.com');
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin, { ageMs: staleMs }) };
 
-    await expectRefusal(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers }), 403, 'step_up_required');
+    await expectRejection(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers }), 403, 'step_up_required');
     expect(await getUserByEmail(target.email)).toHaveLength(1);
   });
 
@@ -73,8 +73,8 @@ describe('System admin writes', async () => {
     const deleted = await call(batchDeleteUsers, { body: { ids }, headers });
 
     expect(deleted.response.status).toBe(200);
-    const { refusedIds } = dataOf(deleted);
-    expect(new Set(refusedIds)).toEqual(new Set([otherAdmin.id, admin.id, lastAdmin.id]));
+    const { rejectedIds } = dataOf(deleted);
+    expect(new Set(rejectedIds)).toEqual(new Set([otherAdmin.id, admin.id, lastAdmin.id]));
     expect(await getUserByEmail(otherAdmin.email)).toHaveLength(1);
     expect(await getUserByEmail(admin.email)).toHaveLength(1);
     expect(await getUserByEmail(lastAdmin.email)).toHaveLength(1);
@@ -90,9 +90,9 @@ describe('System admin writes', async () => {
     const update = () => call(updateOrganization, { path, body: { name: 'Support fix' }, headers });
     const list = () => call(listAttachments, { path, headers });
 
-    // `tenantGuard` answers before `orgGuard`: the tenant refuses an admin who holds no membership in it.
-    await expectRefusal(await update(), 403, 'forbidden');
-    await expectRefusal(await list(), 403, 'forbidden');
+    // `tenantGuard` answers before `orgGuard`: the tenant rejects an admin who holds no membership in it.
+    await expectRejection(await update(), 403, 'forbidden');
+    await expectRejection(await list(), 403, 'forbidden');
 
     // Positive control: once the admin joins, the same requests pass as a member's.
     const joined = await call(joinOrganization, { body: { organizationId: organization.id }, headers });
@@ -109,7 +109,7 @@ describe('System admin writes', async () => {
     // The client still shows the system panel, whose step-up dialog sets up the factor.
     expect((await call(getMe, { headers })).data).toMatchObject({ isSystemAdmin: true });
     const read = await call(listTenants, { headers });
-    await expectRefusal(read, 403, 'step_up_required');
+    await expectRejection(read, 403, 'step_up_required');
     expect(read.error).toMatchObject({ methods: ['enroll'] });
   });
 
@@ -124,9 +124,9 @@ describe('System admin writes', async () => {
       { authMethod: 'surfconext', steppedUpVia: 'sso' },
       { authMethod: 'magic', steppedUpVia: 'email' },
     ] satisfies TestSessionOpts[]) {
-      const refused = await read(opts);
-      await expectRefusal(refused, 403, 'step_up_required', JSON.stringify(opts));
-      expect(refused.error).toMatchObject({ methods: ['passkey'] });
+      const rejected = await read(opts);
+      await expectRejection(rejected, 403, 'step_up_required', JSON.stringify(opts));
+      expect(rejected.error).toMatchObject({ methods: ['passkey'] });
     }
 
     // Positive control: a factor proven once, by the sign-in or a step-up, opens reads for the rest of the session.
@@ -147,8 +147,8 @@ describe('System admin joins', async () => {
     const user = await createTestUser('join-plain-user@security-test.com');
     const admin = await createSystemAdminUser('join-stale-admin@security-test.com');
 
-    await expectRefusal(await join(organization.id, await createTestSession(user)), 403, 'no_sysadmin');
-    await expectRefusal(await join(organization.id, await createTestSession(admin, { ageMs: staleMs })), 403, 'step_up_required');
+    await expectRejection(await join(organization.id, await createTestSession(user)), 403, 'no_sysadmin');
+    await expectRejection(await join(organization.id, await createTestSession(admin, { ageMs: staleMs })), 403, 'step_up_required');
     expect(await orgMembershipOf(user.id, organization.id)).toBeUndefined();
     expect(await orgMembershipOf(admin.id, organization.id)).toBeUndefined();
   });
@@ -169,7 +169,7 @@ describe('System admin joins', async () => {
     expect((await join(held.id, cookie)).data).toMatchObject({ role: adminRole });
     expect(await orgMembershipOf(admin.id, held.id)).toMatchObject({ role: adminRole, updatedBy: admin.id });
 
-    await expectRefusal(await join(generateId(), cookie), 404, 'not_found');
+    await expectRejection(await join(generateId(), cookie), 404, 'not_found');
   });
 });
 
@@ -204,7 +204,7 @@ describe('System admin factors', async () => {
 
   const expectNoSystemWrite = async (session: TestSession) => {
     const target = await createTestUser(`target-${crypto.randomUUID()}@security-test.com`);
-    await expectRefusal(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers: session.headers }), 403, 'step_up_required');
+    await expectRejection(await call(batchDeleteUsers, { body: { ids: [target.id] }, headers: session.headers }), 403, 'step_up_required');
     expect(await getUserByEmail(target.email)).toHaveLength(1);
   };
 
@@ -215,9 +215,9 @@ describe('System admin factors', async () => {
     for (const signIn of ['magic', 'sso'] as const) {
       const session = await liftedSession(admin, signIn);
       const { generated, created } = await setUpTotp(session);
-      await expectRefusal(generated, 403, 'step_up_required');
-      await expectRefusal(created, 403, 'step_up_required');
-      await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
+      await expectRejection(generated, 403, 'step_up_required');
+      await expectRejection(created, 403, 'step_up_required');
+      await expectRejection(await registerPasskey(session), 403, 'step_up_required');
       expect(await totpsOf(admin.id)).toHaveLength(0);
       expect(await passkeysOf(admin.id)).toHaveLength(0);
       await expectNoSystemWrite(session);
@@ -238,13 +238,13 @@ describe('System admin factors', async () => {
     const [passkey] = await passkeysOf(admin.id);
     const fresh = await liftedSession(admin, 'magic');
 
-    await expectRefusal(await call(sendStepUpCode, { headers: fresh.headers }), 400, 'invalid_request');
+    await expectRejection(await call(sendStepUpCode, { headers: fresh.headers }), 400, 'invalid_request');
     // Even a session stepped up by an emailed code sets up and removes no factor.
     const session = await stampSteppedUp(admin, fresh, 'email');
     const { generated } = await setUpTotp(session);
-    await expectRefusal(generated, 403, 'step_up_required');
-    await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
-    await expectRefusal(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
+    await expectRejection(generated, 403, 'step_up_required');
+    await expectRejection(await registerPasskey(session), 403, 'step_up_required');
+    await expectRejection(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
     expect(await passkeysOf(admin.id)).toHaveLength(1);
     await expectNoSystemWrite(session);
   });
@@ -254,12 +254,12 @@ describe('System admin factors', async () => {
     const [passkey] = await passkeysOf(admin.id);
     const session = await liftedSession(admin, 'sso');
 
-    await expectRefusal(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
-    await expectRefusal(await registerPasskey(session), 403, 'step_up_required');
+    await expectRejection(await call(deletePasskey, { path: { passkeyId: passkey.id }, headers: session.headers }), 403, 'step_up_required');
+    await expectRejection(await registerPasskey(session), 403, 'step_up_required');
     expect(await passkeysOf(admin.id)).toHaveLength(1);
 
     await enableMFAForUser(admin.id);
-    await expectRefusal(await call(toggleMfa, { body: { mfaRequired: false }, headers: session.headers }), 403, 'step_up_required');
+    await expectRejection(await call(toggleMfa, { body: { mfaRequired: false }, headers: session.headers }), 403, 'step_up_required');
     const [{ mfaRequired }] = await db.select({ mfaRequired: usersTable.mfaRequired }).from(usersTable).where(eq(usersTable.id, admin.id));
     expect(mfaRequired).toBe(true);
     await expectNoSystemWrite(session);

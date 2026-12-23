@@ -81,7 +81,7 @@ describe('API client error responses', () => {
   });
 });
 
-// The sync engine, the background fill and the lists handle no refusal by the read rate limit: this wait is all of it.
+// The sync engine, the background fill and the lists handle no rejection by the read rate limit: this wait is all of it.
 describe('API client read rate limit', () => {
   afterEach(() => {
     onReadsRateLimited(() => {});
@@ -91,23 +91,23 @@ describe('API client read rate limit', () => {
   });
 
   const policy = { 'RateLimit-Policy': '"read";q=1000;w=300' };
-  const readRefusal = (seconds: number) =>
+  const readRejection = (seconds: number) =>
     Response.json({ type: 'too_many_requests', status: 429 }, { status: 429, headers: { RateLimit: `"read";r=0;t=${seconds}`, ...policy } });
   const answer = (left: number) => Response.json({}, { headers: { RateLimit: `"read";r=${left};t=300`, ...policy } });
   const sent = (send: ReturnType<typeof vi.fn>) => send.mock.calls.map(([request]) => `${request.method} ${new URL(request.url).pathname}`);
 
-  it('sends a refused GET again once the rate limit window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
+  it('sends a rejected GET again once the rate limit window ends, holds other GETs until then, lets a write through and reports the wait once', async () => {
     vi.useFakeTimers();
     const held = vi.fn();
     onReadsRateLimited(held);
     const send = vi
       .fn()
-      .mockResolvedValueOnce(readRefusal(10))
+      .mockResolvedValueOnce(readRejection(10))
       // Only a read reports the read rate limit.
       .mockImplementation(async (request: Request) => (request.method === 'GET' ? answer(999) : Response.json({})));
     vi.stubGlobal('fetch', send);
 
-    const refused = clientFetch?.('https://api.example/attachments');
+    const rejected = clientFetch?.('https://api.example/attachments');
     await vi.advanceTimersByTimeAsync(0);
     const later = clientFetch?.('https://api.example/pages');
     const write = clientFetch?.('https://api.example/pages', { method: 'POST' });
@@ -115,7 +115,7 @@ describe('API client read rate limit', () => {
     expect(sent(send)).toEqual(['GET /attachments', 'POST /pages']);
 
     await vi.advanceTimersByTimeAsync(1);
-    expect((await Promise.all([refused, later, write])).map((response) => response?.status)).toEqual([200, 200, 200]);
+    expect((await Promise.all([rejected, later, write])).map((response) => response?.status)).toEqual([200, 200, 200]);
     expect(send).toHaveBeenCalledTimes(4);
     expect(held).toHaveBeenCalledExactlyOnceWith(10_000);
   });
@@ -125,7 +125,7 @@ describe('API client read rate limit', () => {
     vi.useFakeTimers();
     const send = vi
       .fn()
-      .mockResolvedValueOnce(readRefusal(300))
+      .mockResolvedValueOnce(readRejection(300))
       .mockImplementation(async () => answer(999));
     vi.stubGlobal('fetch', send);
 
@@ -140,22 +140,22 @@ describe('API client read rate limit', () => {
     expect(send).toHaveBeenCalledTimes(4);
   });
 
-  it('fails a GET that a limiter of its route refused at once, while the read rate limit is spent', async () => {
+  it('fails a GET that a limiter of its route rejected at once, while the read rate limit is spent', async () => {
     vi.useFakeTimers();
-    const searchRefusal = Response.json(
+    const searchRejection = Response.json(
       { type: 'too_many_requests', status: 429 },
       { status: 429, headers: { RateLimit: '"search";r=0;t=60', 'RateLimit-Policy': '"search";q=30;w=60' } },
     );
-    let answerSearch = (_: Response) => {};
+    let resolveSearch = (_: Response) => {};
     const send = vi
       .fn()
-      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerSearch = resolve)))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (resolveSearch = resolve)))
       .mockResolvedValueOnce(answer(0));
     vi.stubGlobal('fetch', send);
 
     const search = clientFetch?.('https://api.example/search');
     await clientFetch?.('https://api.example/pages');
-    answerSearch(searchRefusal);
+    resolveSearch(searchRejection);
     await expect(search).rejects.toMatchObject({ status: 429 });
     expect(send).toHaveBeenCalledTimes(2);
   });

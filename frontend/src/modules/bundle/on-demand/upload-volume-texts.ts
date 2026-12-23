@@ -6,7 +6,7 @@ import { defaultOptions, Upload } from 'tus-js-client';
 
 type VolumeUploadTarget = Pick<StartBundleVolumeResponse, 'tusUrl' | 'assemblyUrl'>;
 
-/** `cause` is the last attempt's error, or the error that refused a target outside Transloadit. */
+/** `cause` is the last attempt's error, or the error that rejected a target outside Transloadit. */
 export class TextUploadError extends Error {
   path: string;
 
@@ -22,7 +22,7 @@ const attemptsPerEntry = 3;
 // tus-js-client waits on a request with no answer forever: an attempt without progress for this long starts again
 const stallMs = 30_000;
 // Once every byte is sent, the packer may take a while to answer the last request: that wait does not count as a stall
-const answerMs = 120_000;
+const responseMs = 120_000;
 const stallCheckMs = 5_000;
 
 class StalledError extends Error {}
@@ -65,7 +65,7 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
     });
 
     const stallTimer = setInterval(() => {
-      if (Date.now() - lastActivity < (allSent ? answerMs : stallMs)) return;
+      if (Date.now() - lastActivity < (allSent ? responseMs : stallMs)) return;
       void tus.abort();
       settle(new StalledError());
     }, stallCheckMs);

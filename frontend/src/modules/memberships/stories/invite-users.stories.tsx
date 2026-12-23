@@ -33,7 +33,7 @@ const newSummary = (count: number) => i18n.t('c:invite_summary_new_role', { coun
 
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
 // A play that replaces it holds every invite's answer until it resolves
-let inviteAnswered = Promise.resolve();
+let inviteSettled = Promise.resolve();
 
 /** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
@@ -49,7 +49,7 @@ const meta = {
   ),
   beforeEach: ({ parameters }) => {
     requests.length = 0;
-    inviteAnswered = Promise.resolve();
+    inviteSettled = Promise.resolve();
     unsavedStore.getState().reset();
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
@@ -76,8 +76,8 @@ const meta = {
       if (url.pathname.endsWith('/members:check-invite')) return json({ outcomes });
 
       requests.push({ path: url.pathname, search: url.search, body });
-      await inviteAnswered;
-      return json({ results: [], outcomes, refusedEmails: [], draft: false });
+      await inviteSettled;
+      return json({ results: [], outcomes, rejectedEmails: [], draft: false });
     });
     const success = spyOn(toaster, 'success');
 
@@ -308,7 +308,7 @@ export const ShouldReportAfterClose: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const { promise, resolve: answer } = Promise.withResolvers<void>();
-    inviteAnswered = promise;
+    inviteSettled = promise;
     await openForm(canvasElement, 'email');
 
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}');

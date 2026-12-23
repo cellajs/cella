@@ -117,7 +117,7 @@ describe('route helpers', () => {
   });
 
   it('keeps the response a route declares for an error status, and adds the shared one for the others', () => {
-    const forbidden = json('Refused with a body of its own', z.object({ reason: z.string() }));
+    const forbidden = json('Rejected with a body of its own', z.object({ reason: z.string() }));
     const route = createXRoute({
       operationId: 'ownError',
       method: 'get',
@@ -131,7 +131,7 @@ describe('route helpers', () => {
     expect(route.responses[401]).toBe(sharedErrorResponses[401]);
   });
 
-  it('refuses at boot errors() of a status the chain already answers with, naming what answers it', () => {
+  it('rejects at boot errors() of a status the chain already answers with, naming what answers it', () => {
     const route =
       (xGuard: XMiddlewareHandler[], responses: Parameters<typeof createXRoute>[0]['responses'], request?: { params: typeof itemSchema }) => () =>
         createXRoute({ operationId: 'twice', method: 'get', path: '/{id}', xGuard, tags: ['things'], summary: 'Twice', request, responses });
@@ -187,7 +187,7 @@ describe('route helpers', () => {
     const app = new OpenAPIHono<Env>();
     app.openapi(
       createXRoute({
-        operationId: 'answersRows',
+        operationId: 'returnsRows',
         method: 'get',
         path: '/rows/{kind}',
         xGuard: [publicGuard],
@@ -203,12 +203,12 @@ describe('route helpers', () => {
 
     const whole = await app.request('/rows/whole');
     expect(whole.status).toBe(500);
-    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/answersRows answered 200 with body\.results\[\]\.secretHash/) });
+    expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/returnsRows answered 200 with body\.results\[\]\.secretHash/) });
     // Positive control: a record, a catchall and a union option that names every member.
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
 
-  it('refuses a route at boot whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
+  it('rejects a route at boot whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
     const guarded =
       (xGuard: XMiddlewareHandler[], path = '/organizations/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
       () =>
@@ -241,7 +241,7 @@ describe('route helpers', () => {
     expect(guarded([userGuard, tenantGuard], '/organizations/{organizationId}/orgs', [tenantCache])).not.toThrow();
   });
 
-  it('refuses at boot a chain whose first guard proves nobody, even on a route whose switch is off', () => {
+  it('rejects at boot a chain whose first guard proves nobody, even on a route whose switch is off', () => {
     const provesNobody = xMiddleware({ functionName: 'signatureGuard', type: 'x-guard', security: [] }, async (_ctx, next) => next());
     const guarded = (xGuard: XMiddlewareHandler[]) => () =>
       createXRoute({
@@ -263,7 +263,7 @@ describe('route helpers', () => {
     expect(guarded([userGuard])).not.toThrow();
   });
 
-  it('refuses at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
+  it('rejects at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
     const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
     const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
     const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
@@ -288,7 +288,7 @@ describe('route helpers', () => {
     expect(cached('/attachments')).not.toThrow();
   });
 
-  it('refuses a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {
+  it('rejects a route whose config switch is off before its guards, and documents the switch as x-enabled-by', async () => {
     const guardRan = vi.fn();
     const guard = xMiddleware({ functionName: 'recordingGuard', type: 'x-guard' }, async (_ctx, next) => {
       guardRan();
@@ -352,7 +352,7 @@ describe('route helpers', () => {
       id: 'deleteThings',
       error: /does not lead with the verb/,
     },
-  ] as const)('refuses at boot a route that breaks the resource conventions: $label', ({ method, path, id, error, ...route }) => {
+  ] as const)('rejects at boot a route that breaks the resource conventions: $label', ({ method, path, id, error, ...route }) => {
     const create = () =>
       createXRoute({
         operationId: id,
@@ -377,7 +377,7 @@ describe('route helpers', () => {
     expect(() => createXRoute({ ...route, responses: { 204: { description: 'Done' } } })).not.toThrow();
   });
 
-  it('refuses a tool route whose guards take no access token, and names it', () => {
+  it('rejects a tool route whose guards take no access token, and names it', () => {
     const toolRoute = (guard: XMiddlewareHandler) =>
       createXRoute({
         operationId: 'getThings',

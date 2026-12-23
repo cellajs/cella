@@ -41,7 +41,7 @@ const sdk = vi.hoisted(() => ({
   openAttachmentShare: vi.fn(async () => ({ ...file, convertedContentType: null, variants: ['original'] })),
   presignAttachmentShareUrls: vi.fn(async () => ({
     results: [{ attachmentId: file.id, variant: 'original', url: 'https://files.test/plan.png?X-Amz-Signature=abc' }],
-    refusedIds: [],
+    rejectedIds: [],
   })),
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));

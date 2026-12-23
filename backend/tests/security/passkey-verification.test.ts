@@ -2,7 +2,7 @@
 
 import { nanoid } from 'nanoid';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cookieChange, createTestUser, expectRefusal, insertPasskey, sessionsOf } from '../helpers';
+import { cookieChange, createTestUser, expectRejection, insertPasskey, sessionsOf } from '../helpers';
 import { type PasskeyAssertion, type SoftwarePasskey, softwarePasskey } from '../software-passkey';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, passkeyChallenge, passkeySignIn, passkeysOf } from './helpers';
@@ -35,7 +35,7 @@ describe('Passkey verification', () => {
       const { challenge, cookie } = await passkeyChallenge('authentication');
 
       const { error, response } = await passkeySignIn(forge(passkey, challenge), cookie);
-      await expectRefusal({ response, error }, 401, 'passkey_verification_failed');
+      await expectRejection({ response, error }, 401, 'passkey_verification_failed');
       expect(cookieChange(response, 'session')).toBeUndefined();
       expect(await sessionsOf(user.id)).toHaveLength(0);
     });

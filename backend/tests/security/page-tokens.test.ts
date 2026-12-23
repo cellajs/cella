@@ -7,7 +7,7 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
-  expectRefusal,
+  expectRejection,
   insertOrgMembership,
   rawJsonRequest,
 } from '../helpers';
@@ -87,14 +87,14 @@ describe('Page tokens', async () => {
     ciphertext[0] ^= 1;
     const altered = [...parts.slice(0, 2), ciphertext.toString('base64url'), ...parts.slice(3)].join(':');
 
-    await expectRefusal((await read('/users', { pageToken: altered, orderBy: 'email asc' })).answer, 400, 'invalid_page_token');
+    await expectRejection((await read('/users', { pageToken: altered, orderBy: 'email asc' })).answer, 400, 'invalid_page_token');
   });
 
   it.each([
     ['a token the client wrote', `v1:${Buffer.from('{"offset":0}').toString('base64url')}`],
     ['a token of another format', Buffer.from('{"offset":0}').toString('base64url')],
   ])('must not accept %s', async (_, pageToken) => {
-    await expectRefusal((await read('/users', { pageToken, orderBy: 'email asc' })).answer, 400, 'invalid_page_token');
+    await expectRejection((await read('/users', { pageToken, orderBy: 'email asc' })).answer, 400, 'invalid_page_token');
   });
 
   it.each([
@@ -104,12 +104,12 @@ describe('Page tokens', async () => {
     ['a filter', { orderBy: 'email asc', role: 'admin' }],
   ])('must not open with %s', async (_, query: Record<string, string>) => {
     const { token } = await firstPage();
-    await expectRefusal((await read('/users', { ...query, pageToken: token })).answer, 400, 'invalid_page_token');
+    await expectRejection((await read('/users', { ...query, pageToken: token })).answer, 400, 'invalid_page_token');
   });
 
   it.each(['/submissions', '/tenants'])('must not open on another list, %s', async (path) => {
     const { token } = await firstPage();
-    await expectRefusal((await read(path, { orderBy: 'createdAt desc', pageToken: token })).answer, 400, 'invalid_page_token');
+    await expectRejection((await read(path, { orderBy: 'createdAt desc', pageToken: token })).answer, 400, 'invalid_page_token');
   });
 
   it('opens with another page size and a skip, which may change between pages', async () => {

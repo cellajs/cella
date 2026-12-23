@@ -28,7 +28,7 @@ interface SlugForm {
 // A manual error: the next available answer of the check clears it.
 const setSlugTaken = (form: SlugForm) => form.setError('slug', { type: 'manual', message: i18n.t('error:slug_exists') });
 
-/** A mutation's `onError` for a form with a `SlugFormField`: a slug the save refuses as taken shows on the field. */
+/** A mutation's `onError` for a form with a `SlugFormField`: a slug the save rejects as taken shows on the field. */
 export const showTakenSlug = (form: SlugForm) => (error: ApiError) => {
   if (error.type === 'slug_exists') setSlugTaken(form);
 };
@@ -62,7 +62,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const typedSlug = useDebounce(slug, typingPause);
   const isSettled = slug === typedSlug;
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
-  // The API refuses a UUID-shaped slug: a URL reads a UUID in a slug position as an id.
+  // The API rejects a UUID-shaped slug: a URL reads a UUID in a slug position as an id.
   const isWellFormed = slugPattern.test(typedSlug) && !isUuid(typedSlug);
   const check = checkIn && isOnline && isCheckable && isWellFormed ? { slug: typedSlug, ...checkIn } : undefined;
   const { data: available } = useQuery(slugAvailabilityQueryOptions(check));
@@ -75,7 +75,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
     isTaken && 'ring-destructive focus-ring:has-[[data-slot=input-group-control]:focus-visible]:ring-destructive ring-2',
   );
 
-  const applyAnswer = useEffectEvent((available: boolean, typedSlug: string) => {
+  const applyAvailability = useEffectEvent((available: boolean, typedSlug: string) => {
     if (available) {
       if (form.getFieldState(name).error?.type === 'manual') form.clearErrors(name);
       return;
@@ -84,7 +84,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
     setSlugTaken(form);
   });
   useEffect(() => {
-    if (isSettled && available !== undefined) applyAnswer(available, typedSlug);
+    if (isSettled && available !== undefined) applyAvailability(available, typedSlug);
   }, [available, typedSlug, isSettled]);
 
   const deriveSlug = useEffectEvent((nameValue: string | undefined) => {

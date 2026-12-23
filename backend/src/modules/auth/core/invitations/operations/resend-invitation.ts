@@ -8,7 +8,7 @@ import { findPendingInvitation } from '#/modules/memberships/invitations-queries
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 
 /** Re-sends the invitation an expired link's token names; the answer never shows whether an email went out. */
 export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string): Promise<void> {
@@ -23,7 +23,7 @@ export async function resendInvitationByTokenOp(ctx: DbContext, tokenId: string)
     findOrganizationById(ctx, { id: invitation.organizationId }),
     resolveEntity(ctx, { entityType: invitation.channelType, identifier: invitation.channelId, organizationId: invitation.organizationId }),
   ]);
-  if (!tenant || tenantRefusal(tenant) || !organization || !channel) return;
+  if (!tenant || tenantRejection(tenant) || !organization || !channel) return;
 
   const tenantCtx = { var: { db: ctx.var.db, organizationId: invitation.organizationId, tenant } };
   await emailWithinCaps(tenantCtx, { invitations: [invitation], organization }).catch((err) => {

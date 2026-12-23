@@ -476,7 +476,7 @@ const randomRealScenario = (random: () => number): { memberships: MembershipBase
   return { memberships, userId: random() < 0.85 ? pick(random, users) : 'outsider' };
 };
 
-// Intermediate ancestors ride as null, like a real row's: `rowToCheckFrom` refuses an absent ancestor key.
+// Intermediate ancestors ride as null, like a real row's: `rowToCheckFrom` rejects an absent ancestor key.
 const rowChannelColumns = (row: ParityRow): Record<string, unknown> => ({
   [appConfig.entityIdColumnKeys[root]]: rootId,
   ...Object.fromEntries(

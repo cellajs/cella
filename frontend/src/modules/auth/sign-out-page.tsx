@@ -6,7 +6,7 @@ import { CircleCheckIcon, CloudOffIcon } from 'lucide-react';
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { reportUnanswered, settleOrReport } from '~/lib/monitoring';
+import { reportNoResponse, settleOrReport } from '~/lib/monitoring';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { endSession } from '~/modules/auth/end-session';
 import { Spinner } from '~/modules/common/spinner';
@@ -53,7 +53,7 @@ export function SignOutPage() {
   useEffect(() => {
     if (force || !flushed || unsaved !== undefined) return;
     const timer = setTimeout(() => {
-      reportUnanswered('sign_out.unsaved_check', longWaitMs);
+      reportNoResponse('sign_out.unsaved_check', longWaitMs);
       setUnsaved(0);
     }, longWaitMs);
     return () => clearTimeout(timer);

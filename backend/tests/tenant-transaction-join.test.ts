@@ -37,7 +37,7 @@ describe('joining an open tenant transaction', () => {
     });
   });
 
-  it('refuses a request for another tenant, and a write inside a read-only transaction', async () => {
+  it('rejects a request for another tenant, and a write inside a read-only transaction', async () => {
     const organizationId = generateId();
     await tenantWriteById(organizationId, async (outerTx) => {
       const foreign = ctxWith(outerTx, generateId());
@@ -46,12 +46,12 @@ describe('joining an open tenant transaction', () => {
     await tenantReadById(organizationId, async (outerTx) => {
       const ctx = ctxWith(outerTx, organizationId);
       await expect(tenantWrite(ctx, async () => {})).rejects.toThrow('read only');
-      // The refusals left the outer transaction usable.
+      // The rejections left the outer transaction usable.
       expect(await backendPid(outerTx)).toBeGreaterThan(0);
     });
   });
 
-  it('refuses a request inside a transaction no tenant helper opened', async () => {
+  it('rejects a request inside a transaction no tenant helper opened', async () => {
     const organizationId = generateId();
     await writeTransaction({ var: { db: baseDb } }, async ({ var: { db } }) => {
       await expect(tenantRead(ctxWith(db, organizationId), async () => {})).rejects.toThrow('no tenant helper opened');
@@ -59,7 +59,7 @@ describe('joining an open tenant transaction', () => {
     });
   });
 
-  it('refuses to open a transaction for an organization id that is not a UUID', async () => {
+  it('rejects to open a transaction for an organization id that is not a UUID', async () => {
     await expect(tenantReadById('not-a-uuid', async () => {})).rejects.toThrow('not a UUID');
     await expect(tenantWriteById('not-a-uuid', async () => {})).rejects.toThrow('not a UUID');
   });

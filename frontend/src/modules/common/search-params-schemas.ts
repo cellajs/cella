@@ -26,7 +26,7 @@ export const booleanSearchParam = z
   .optional()
   .transform((value) => (value === undefined ? undefined : value === true || value === 'true'));
 
-/** @public A comma-separated list in one key; values that `item` refuses drop out. */
+/** @public A comma-separated list in one key; values that `item` rejects drop out. */
 export const csvSearchParam = <T extends string>(item: z.ZodType<T>) =>
   z
     .union([z.string(), z.array(z.string())])

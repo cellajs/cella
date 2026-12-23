@@ -7,7 +7,7 @@ import { type ServerType, serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { listenHost } from 'shared/service/listen-host';
 import type { Env } from '#/core/context';
-import { cdcSecretRefusal, cdcSocket } from '#/lib/cdc-socket';
+import { cdcSecretRejection, cdcSocket } from '#/lib/cdc-socket';
 import { appErrorHandler } from '#/lib/error';
 import { healthApp } from '#/lib/health';
 import { instrumentRequest } from '#/middlewares/app';
@@ -36,7 +36,7 @@ export function servePublic(
  * Rejects public peers before routes check secrets: an accidentally exposed port still serves private peers only.
  * Ignores forwarding headers: the internal load balancer ACL decides reachability.
  */
-function internalSourceRefusal(remoteAddress: string | undefined): string | undefined {
+function internalSourceRejection(remoteAddress: string | undefined): string | undefined {
   if (!remoteAddress) return 'no peer address';
   return isPublicPeer(remoteAddress) ? 'public address' : undefined;
 }
@@ -48,9 +48,9 @@ internalApp.use('*', instrumentRequest);
 internalApp.use('*', async (ctx, next) => {
   // A request that reaches the app without its node connection (`app.fetch` in-process) has no peer to admit.
   const peer = ctx.env?.incoming?.socket?.remoteAddress;
-  const refusal = internalSourceRefusal(peer);
-  if (!refusal) return next();
-  log.warn('Internal listener refused a request', { ip: peer, reason: refusal });
+  const rejection = internalSourceRejection(peer);
+  if (!rejection) return next();
+  log.warn('Internal listener rejected a request', { ip: peer, reason: rejection });
   return ctx.body(null, 403);
 });
 internalApp.use('*', setRequestId);
@@ -70,7 +70,7 @@ export function isCdcUpgradePath(rawUrl: string | undefined): boolean {
   return (queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart)) === cdcPath;
 }
 
-function refuseUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
+function rejectUpgrade(socket: Duplex, status: 401 | 403 | 404): void {
   socket.write(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\n\r\n`);
   socket.destroy();
 }
@@ -83,16 +83,16 @@ export function serveInternal(
   const server = serve({ fetch: internalApp.fetch, hostname, port }, onListening);
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const peer = request.socket.remoteAddress;
-    if (!isCdcUpgradePath(request.url)) return refuseUpgrade(socket, 404);
-    const sourceRefusal = internalSourceRefusal(peer);
-    if (sourceRefusal) {
-      log.warn('Internal listener refused an upgrade', { ip: peer, reason: sourceRefusal });
-      return refuseUpgrade(socket, 403);
+    if (!isCdcUpgradePath(request.url)) return rejectUpgrade(socket, 404);
+    const sourceRejection = internalSourceRejection(peer);
+    if (sourceRejection) {
+      log.warn('Internal listener rejected an upgrade', { ip: peer, reason: sourceRejection });
+      return rejectUpgrade(socket, 403);
     }
-    const secretRefusal = cdcSecretRefusal(request.headers['x-cdc-secret']);
-    if (secretRefusal) {
-      log.warn('CDC WebSocket auth failed', { ip: peer, reason: secretRefusal });
-      return refuseUpgrade(socket, 401);
+    const secretRejection = cdcSecretRejection(request.headers['x-cdc-secret']);
+    if (secretRejection) {
+      log.warn('CDC WebSocket auth failed', { ip: peer, reason: secretRejection });
+      return rejectUpgrade(socket, 401);
     }
     cdcSocket.accept(request, socket, head);
   });

@@ -60,7 +60,7 @@ const isJsonRpcResponse = (message: unknown) =>
   typeof message === 'object' && message !== null && !('method' in message) && ('result' in message || 'error' in message);
 
 /** Handles one MCP JSON-RPC 2.0 message; returns `null` for notifications and client-posted responses. */
-export async function answerMcpMessage(
+export async function handleMcpMessage(
   ctx: RequestContext & OrgContext,
   message: unknown,
   appTools: readonly McpTool[],

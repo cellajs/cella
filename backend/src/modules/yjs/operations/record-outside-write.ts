@@ -51,7 +51,7 @@ export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }
       });
     }
     // A bug: the document row is held FOR SHARE since the read, and no reseed or retirement can come between.
-    throw new Error(`Outside write to ${entityType}:${row.id} refused by the Yjs log: ${result.status}`);
+    throw new Error(`Outside write to ${entityType}:${row.id} rejected by the Yjs log: ${result.status}`);
   }
   await notifyYjsLog(ctx, { notices });
 }

@@ -10,7 +10,7 @@ import { defaultAdminUser } from './fixtures';
 
 /**
  * Prints the seeded admin's passkeys and authenticator app as the `.env` lines the `factors` seed reads on every later
- * seed. The passkey line holds public keys alone. Refuses outside development.
+ * seed. The passkey line holds public keys alone. Rejects outside development.
  *
  * Usage: pnpm --filter backend admin-factors:export
  */

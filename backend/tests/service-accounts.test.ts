@@ -26,7 +26,7 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { hashToken } from '#/utils/hash-token';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal, membersOf, rawJsonRequest } from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection, membersOf, rawJsonRequest } from './helpers';
 import { bearerHeaders } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, orgMembershipOf } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
@@ -71,14 +71,14 @@ describe('Service accounts and API keys', async () => {
   });
 
   // With two organization roles the creator's role cap is unreachable: only an admin creates accounts, of either role.
-  it('refuses a member creating an account', async () => {
+  it('rejects a member creating an account', async () => {
     const member = await orgWithAdmin(memberRole);
     const { response, error } = await call(createServiceAccount, {
       path: { organizationId: member.org.id },
       body: { name: 'bot', role: memberRole },
       headers: member.headers,
     });
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
     const accounts = await db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.organizationId, member.org.id));
     expect(accounts).toHaveLength(0);
   });
@@ -108,7 +108,7 @@ describe('Service accounts and API keys', async () => {
       body: { name: 'Should not happen' },
       headers: bearerHeaders(key),
     });
-    // The mask covers none of the route's scopes: the route refuses the key before reading the organization.
+    // The mask covers none of the route's scopes: the route rejects the key before reading the organization.
     expect({ status: response.status, error }).toMatchObject({ status: 403, error: { reason: 'insufficient_scope' } });
   });
 
@@ -168,7 +168,7 @@ describe('Service accounts and API keys', async () => {
     expect(new Date(successor.expiresAt as string).getTime()).toBe(new Date(expiresAt).getTime());
   });
 
-  it('refuses a key that states no scopes', async () => {
+  it('rejects a key that states no scopes', async () => {
     const { org, account, headers } = await issueKey();
     const path = `/organizations/${org.id}/service-accounts/${account.id}/api-keys`;
     const { status } = await rawJsonRequest(path, headers.Cookie, { method: 'POST', body: { name: 'unstated' } });
@@ -214,7 +214,7 @@ describe('Service accounts and API keys', async () => {
   });
 
   // The suite runs two hours off UTC (root vitest config): an expiry stored without its zone reads two hours early.
-  it('must not accept a key that expired half an hour ago, nor refuse one with half an hour left', async () => {
+  it('must not accept a key that expired half an hour ago, nor reject one with half an hour left', async () => {
     const halfAnHour = 30 * 60 * 1000;
     const read = async (issued: Awaited<ReturnType<typeof issueKey>>) =>
       call(listAttachments, { path: { organizationId: issued.org.id }, headers: bearerHeaders(issued.key) });
@@ -227,7 +227,7 @@ describe('Service accounts and API keys', async () => {
     expect(live.response.status).toBe(200);
   });
 
-  it('refuses a service account, with a key or without, to a system admin who is no member of the organization', async () => {
+  it('rejects a service account, with a key or without, to a system admin who is no member of the organization', async () => {
     const { org } = await orgWithAdmin();
     const systemAdmin = await createSystemAdminUser(`system-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
@@ -238,8 +238,8 @@ describe('Service accounts and API keys', async () => {
       body: { name: 'CI bot', role: memberRole, apiKey: { name: 'deploy', scopes: 'all' } },
       headers,
     });
-    await expectRefusal(withKey, 403, 'forbidden');
-    await expectRefusal(await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers }), 403, 'forbidden');
+    await expectRejection(withKey, 403, 'forbidden');
+    await expectRejection(await call(createServiceAccount, { path, body: { name: 'CI bot', role: memberRole }, headers }), 403, 'forbidden');
   });
 
   it('stops a key once its creator may no longer create it, until another admin rolls it', async () => {
@@ -275,7 +275,7 @@ describe('Service accounts and API keys', async () => {
     expect((await rename(ada.key)).response.status).toBe(401);
   });
 
-  it('refuses a key of a disabled account', async () => {
+  it('rejects a key of a disabled account', async () => {
     const disabled = await issueKey();
     const readAsDisabled = () => call(listAttachments, { path: { organizationId: disabled.org.id }, headers: bearerHeaders(disabled.key) });
     // Read first: the key and its account must be in the guard's cache when the account is disabled.
@@ -317,11 +317,11 @@ describe('Service accounts and API keys', async () => {
     const withKey = (name: string) => ({ name, role: memberRole, apiKey: { name: 'deploy', scopes: 'all' as const } });
     expect((await call(createServiceAccount, { path, body: withKey('one'), headers: ctx.headers })).response.status).toBe(201);
     const second = await call(createServiceAccount, { path, body: withKey('two'), headers: ctx.headers });
-    await expectRefusal(second, 403, 'restrict_by_app');
+    await expectRejection(second, 403, 'restrict_by_app');
     expect(membersOf(second.error)).toMatchObject({ resource: 'apiKey' });
   });
 
-  it('refuses a roll from an unknown key without issuing anything', async () => {
+  it('rejects a roll from an unknown key without issuing anything', async () => {
     const { org, account, headers } = await issueKey();
     const before = await db.select().from(apiKeysTable).where(eq(apiKeysTable.actorId, account.id));
     const { response } = await call(createApiKey, {
@@ -334,7 +334,7 @@ describe('Service accounts and API keys', async () => {
     expect(after).toHaveLength(before.length);
   });
 
-  it('refuses revoking a key through another account and keeps the first revokedAt', async () => {
+  it('rejects revoking a key through another account and keeps the first revokedAt', async () => {
     const a = await issueKey();
     const b = await issueKey();
     const crossed = await call(revokeApiKey, {
@@ -351,7 +351,7 @@ describe('Service accounts and API keys', async () => {
     expect(again).toBe(revokedAt);
   });
 
-  it('refuses a service account without a grant at the tenant door', async () => {
+  it('rejects a service account without a grant at the tenant door', async () => {
     const { org, account, key } = await issueKey();
     await db.update(serviceAccountsTable).set({ bindings: [] }).where(eq(serviceAccountsTable.id, account.id));
     const { response, error } = await call(listAttachments, {
@@ -359,7 +359,7 @@ describe('Service accounts and API keys', async () => {
       headers: bearerHeaders(key),
     });
     expect(response.status).toBe(403);
-    // `tenantGuard` refuses before any organization is resolved; `orgGuard` would name the organization.
+    // `tenantGuard` rejects before any organization is resolved; `orgGuard` would name the organization.
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
 });

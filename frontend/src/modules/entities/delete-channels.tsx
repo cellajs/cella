@@ -7,7 +7,7 @@ import { DeleteItems, type DeleteItemsProps } from '~/modules/common/confirm/del
 import { toastDeleteResult } from '~/modules/common/toaster/toaster';
 import { cacheRemove, removeDetailQueriesOnceUnobserved } from '~/query/lists/cache-mutations';
 import { createEntityKeys } from '~/query/lists/create-query-keys';
-import { type BatchRefusals, deleteInBatches } from '~/query/writes/delete-in-batches';
+import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 interface DeletableChannel {
@@ -19,14 +19,14 @@ interface DeleteChannelsProps<TRow extends DeletableChannel> extends Pick<Delete
   /** Channels of one type, at least one. */
   channels: TRow[];
   /** Deletes rows that share one organization: one request of at most `batchDeleteMax` rows. */
-  send: (channels: TRow[]) => Promise<{ refusedIds: string[] }>;
+  send: (channels: TRow[]) => Promise<{ rejectedIds: string[] }>;
 }
 
 export function DeleteChannels<TRow extends DeletableChannel>({ channels, send, ...props }: DeleteChannelsProps<TRow>) {
   const keys = createEntityKeys(channels[0].entityType);
   const resource = `c:${channels[0].entityType}` as const;
 
-  const mutation = useMutation<BatchRefusals, ApiError, TRow[]>({
+  const mutation = useMutation<BatchRejections, ApiError, TRow[]>({
     mutationKey: keys.delete,
     mutationFn: (rows) => deleteInBatches(rows, send),
     onSuccess: (answer, rows) => {
@@ -35,7 +35,7 @@ export function DeleteChannels<TRow extends DeletableChannel>({ channels, send, 
         keys.detail.base,
         rows.map(({ id }) => id),
       );
-      toastDeleteResult(resource, rows.length, answer.refusedIds.length);
+      toastDeleteResult(resource, rows.length, answer.rejectedIds.length);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, keys.list.base),
   });

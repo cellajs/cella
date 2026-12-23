@@ -41,15 +41,15 @@ describe('a tenant at its part of the pool', () => {
     await Promise.allSettled(running);
   });
 
-  it('refuses a waiter past the connect deadline, and the refused waiter takes no place', async () => {
+  it('rejects a waiter past the connect deadline, and the rejected waiter takes no place', async () => {
     vi.useFakeTimers();
     const db = fourConnectionPool();
     const { held, running } = holdPart(db);
 
     const late = withTenantConnection(db, 'tenant-a', async () => 'ran');
-    const refused = expect(late).rejects.toBeInstanceOf(TenantConnectionsBusyError);
+    const rejected = expect(late).rejects.toBeInstanceOf(TenantConnectionsBusyError);
     await vi.advanceTimersByTimeAsync(connectTimeoutMs);
-    await refused;
+    await rejected;
 
     held[0].resolve();
     await running[0];

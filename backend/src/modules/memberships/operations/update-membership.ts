@@ -25,7 +25,7 @@ export async function updateMembershipOp(ctx: UserContext & OrgContext, membersh
   const { role, hidden, muted, displayOrder } = input;
 
   const setsMemberSettings = memberSettingKeys.some((key) => input[key] !== undefined);
-  // Also refused by the body schema; this check holds for every caller of the operation.
+  // Also rejected by the body schema; this check holds for every caller of the operation.
   if (role === undefined && !setsMemberSettings) throw new AppError(400, 'invalid_request', 'warn');
 
   const membershipToUpdate = await findMembershipByIdInOrg(ctx, { membershipId });

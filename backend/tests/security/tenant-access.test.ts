@@ -11,14 +11,14 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { mockOrganization } from '#/modules/organization/organization-mocks';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRefusal, membersOf, refusalOf } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, type ErrorResponse, expectRejection, membersOf, rejectionOf } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** Refusing a missing, inactive or foreign tenant alike prevents enumeration. */
+/** Rejecting a missing, inactive or foreign tenant alike prevents enumeration. */
 describe('Tenant access', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -48,14 +48,14 @@ describe('Tenant access', async () => {
     const answers = await Promise.all(
       [generateId(), notUuidId, inactive.id, foreign.id].map((organizationId) => openOrganization(organizationId, outsider.sessionCookie)),
     );
-    for (const { status, error } of answers) await expectRefusal({ status, body: error }, 403, 'forbidden');
-    const [missing, notUuid, inactiveTenant, foreignTenant] = answers.map(({ error }) => refusalOf(error as ErrorResponse));
+    for (const { status, error } of answers) await expectRejection({ status, body: error }, 403, 'forbidden');
+    const [missing, notUuid, inactiveTenant, foreignTenant] = answers.map(({ error }) => rejectionOf(error as ErrorResponse));
     expect(notUuid).toEqual(missing);
     expect(inactiveTenant).toEqual(missing);
     expect(foreignTenant).toEqual(missing);
   });
 
-  it('refuses a member of an inactive tenant as it refuses an outsider, and admits them while it is active (positive control)', async () => {
+  it('rejects a member of an inactive tenant as it rejects an outsider, and admits them while it is active (positive control)', async () => {
     const organization = await createTestOrganization();
     const member = await createOrgUser(organization.id, 'tenant-access-member', memberRole);
     expect(await openOrganization(organization.id, member.sessionCookie)).toMatchObject({ status: 200 });
@@ -66,7 +66,7 @@ describe('Tenant access', async () => {
     expect(membersOf(error)).toEqual({ resource: 'tenant' });
   });
 
-  it("refuses a tenant's creator without a membership via tenantGuard", async () => {
+  it("rejects a tenant's creator without a membership via tenantGuard", async () => {
     const creator = await createTestUser('tenant-access-creator@security-test.com');
     const sessionCookie = await createTestSession(creator);
     // The creator left the organization: creating the tenant grants nothing beyond the membership.
@@ -75,18 +75,18 @@ describe('Tenant access', async () => {
     await db.insert(organizationsTable).values({ ...mockOrganization(), id });
 
     const { status, error } = await openOrganization(id, sessionCookie);
-    await expectRefusal({ status, body: error }, 403, 'forbidden');
+    await expectRejection({ status, body: error }, 403, 'forbidden');
   });
 
   // An organization's slug is its name in the URL: another tenant's organization holds it for every caller.
-  it("refuses another tenant's organization slug on a create and a rename with 409", async () => {
+  it("rejects another tenant's organization slug on a create and a rename with 409", async () => {
     const acme = await createTestOrganization();
     const founder = await createTestUser('tenant-access-slug-prober@security-test.com');
     const headers = { ...defaultHeaders, Cookie: await createTestSession(founder) };
     const create = (slug: string) => call(batchCreateOrganizations, { body: [{ id: `temp-${generateId()}`, name: 'Globex', slug }], headers });
 
     expect(dataOf(await call(checkOrganizationSlug, { body: { slug: acme.slug }, headers }))).toEqual({ available: false });
-    await expectRefusal(await create(acme.slug), 409, 'slug_exists');
+    await expectRejection(await create(acme.slug), 409, 'slug_exists');
 
     const [globex] = dataOf(await create('tenant-access-globex')).results;
     const rename = await call(updateOrganization, {
@@ -94,7 +94,7 @@ describe('Tenant access', async () => {
       body: { slug: acme.slug.toUpperCase() },
       headers,
     });
-    await expectRefusal(rename, 409, 'slug_exists');
+    await expectRejection(rename, 409, 'slug_exists');
   });
 
   it("must not tell whether another tenant's organization holds a slug via the channel slug check", async () => {
@@ -122,7 +122,7 @@ describe('Tenant access', async () => {
     await maintenanceDb.execute(
       sql.raw(`
         CREATE OR REPLACE FUNCTION test_fail_membership_insert() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN RAISE EXCEPTION 'membership insert refused by a test trigger'; END $$;
+        BEGIN RAISE EXCEPTION 'membership insert rejected by a test trigger'; END $$;
         CREATE TRIGGER test_fail_membership_insert BEFORE INSERT ON memberships
           FOR EACH ROW WHEN (NEW.user_id = '${creator.id}') EXECUTE FUNCTION test_fail_membership_insert();
       `),

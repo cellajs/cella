@@ -17,7 +17,7 @@ import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
 /**
  * Updates an organization; `organizationFlags`, `setupConfig` and `toolsConfig` are merge patches (RFC 7396).
- * @throws The refusals of `getValidChannel` for `update`.
+ * @throws The rejections of `getValidChannel` for `update`.
  * @throws 400 `default_language_not_offered` when a sent language field leaves the default outside the languages.
  * @throws 409 `slug_exists` when an organization in any tenant holds the new slug.
  */

@@ -129,7 +129,7 @@ describe('a pasted table the editor cannot build as it was written, built as the
   // The stored document held nothing for the file during its upload, and a failed upload left nothing of the paste
   it.each(shapes)('past the line limit, in the stored document and after a failed upload: %s', async (_name, shape, expected) => {
     const rejecters: (() => void)[] = [];
-    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('refused')))));
+    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('rejected')))));
     const editor = createPastingEditor(1);
     const uncaught = paste(editor, shape.text, shape.html);
     expect([editor.document.filter(isMediaBlock).length, uncaught, pasteFailures()]).toEqual([1, [], []]);

@@ -42,6 +42,6 @@ export const useShareStatus = (row: ShareFields) => {
 
 /**
  * True while any tenant kind shares publicly: no response tells a member the kind of the tenant at hand.
- * The server refuses a share in a kind that does not.
+ * The server rejects a share in a kind that does not.
  */
 export const shareLinksOn = tenantKindValues.some((kind) => appConfig.tenantKinds[kind].shareLinks);

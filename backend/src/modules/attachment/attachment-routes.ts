@@ -31,7 +31,7 @@ import {
   attachmentUpdateStxBodySchema,
   presignShareUrlsBodySchema,
 } from '#/modules/attachment/attachment-schema';
-import { visitorRefusals } from '#/modules/entities/share-routes';
+import { visitorRejections } from '#/modules/entities/share-routes';
 import { batchResponseSchema, idsWithStxBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 /** OpenAPI tags of the attachment operations. */
@@ -136,7 +136,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [bulkPointsLimiter],
     xMcpTool: { entity: 'attachment' },
     summary: 'Delete attachments',
-    description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.',
+    description: 'Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.',
     request: { params: organizationParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
@@ -150,7 +150,7 @@ export const attachmentRoutes = createXRoutes(attachmentTags, {
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Get presigned URLs',
     description:
-      'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
+      'Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.',
     request: { params: organizationParamSchema, body: jsonBody(attachmentPresignedUrlsBodySchema, mockPresignedUrlsBody()) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema), mockPresignedUrlsResponse()) },
   }),
@@ -165,7 +165,7 @@ export const attachmentShareRoutes = createXRoutes(attachmentTags, {
     xGuard: [publicGuard],
     xRateLimiter: [sharedReadLimiter, presignedUrlLimiter],
     summary: 'Get presigned URLs for a share',
-    description: `Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in \`refusedIds\`. ${visitorRefusals} A mismatched entity type returns the same 404.`,
+    description: `Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in \`rejectedIds\`. ${visitorRejections} A mismatched entity type returns the same 404.`,
     request: { body: jsonBody(presignShareUrlsBodySchema) },
     responses: { 200: json('Presigned URLs', batchResponseSchema(attachmentPresignedUrlSchema)) },
   }),

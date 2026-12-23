@@ -437,11 +437,11 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   });
 
   describe('the lost cases, between two subscriptions', () => {
-    const refused = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
+    const rejected = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
 
     /** Runs `fn` while CDC is stuck on one change for longer than health allows. */
     const whileStalled = async (fn: () => Promise<void>) => {
-      replicationState.recordFailure('0/AB', refused);
+      replicationState.recordFailure('0/AB', rejected);
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + resourceLimits.health.stuckUnhealthyMs + 1000);
       try {
@@ -503,7 +503,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       expect(await rebuildsSince(since)).toEqual([]);
       expect(await confirmedPosition()).toBe(position);
-      expect(replicationState.failure).toMatchObject({ position: '0/AB', error: refused.message });
+      expect(replicationState.failure).toMatchObject({ position: '0/AB', error: rejected.message });
 
       // The change passes: the slot still holds the backlog, and the first acknowledgement ends the failure.
       await readAgain();
@@ -529,7 +529,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // The incident keeps the failure: where CDC stood, and why.
       const [incident, ...others] = await incidentsSince(since);
       expect(others).toEqual([]);
-      expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: refused.message });
+      expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: rejected.message });
       expect(replicationState.failure).toBeNull();
       expect(metrics.lagBytes).toBeLessThan(resourceLimits.health.walLagUnhealthyBytes);
 
@@ -671,12 +671,12 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Without a subscription no verify runs: the request stays.
       expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(false);
 
       await readAgain();
       await processSyncCounterRequests();
 
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(true);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       // Asked for once that day: the next poll writes no second request.
       await processSyncCounterRequests();
@@ -699,7 +699,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Still asked for, and not tried: the next poll is five seconds away, the next verify ten minutes.
       expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(false);
 
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + resourceLimits.books.verifyRetryMs + 1000);
@@ -709,7 +709,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         vi.useRealTimers();
       }
 
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(true);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 

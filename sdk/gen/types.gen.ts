@@ -1249,11 +1249,11 @@ export type PresignAttachmentUrlsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1478,18 +1478,18 @@ export type BatchCreateAttachmentsResponses = {
   /**
    * Nothing created
    *
-   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.
+   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.
    */
   200: {
     results: Array<Attachment>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1501,11 +1501,11 @@ export type BatchCreateAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1582,11 +1582,11 @@ export type BatchUpdateAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1826,11 +1826,11 @@ export type BatchDeleteAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2113,11 +2113,11 @@ export type PresignAttachmentShareUrlsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2700,11 +2700,11 @@ export type RevokeMySessionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -4437,10 +4437,10 @@ export type ListLtiContextsResponses = {
        */
       importIssue:
         | 'register_again'
-        | 'address_refused'
+        | 'address_rejected'
         | 'scope_not_granted'
-        | 'token_refused'
-        | 'members_refused'
+        | 'token_rejected'
+        | 'members_rejected'
         | 'retrying'
         | 'failed'
         | 'too_many_members'
@@ -5030,11 +5030,11 @@ export type BatchDeleteBundlesResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5147,18 +5147,18 @@ export type ArchiveChannelResponses = {
   /**
    * Channel archived
    *
-   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+   * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5219,18 +5219,18 @@ export type UnarchiveChannelResponses = {
   /**
    * Channel unarchived
    *
-   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+   * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -7350,7 +7350,7 @@ export type InviteMembersResponses = {
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
-    refusedEmails: Array<string>;
+    rejectedEmails: Array<string>;
     draft: boolean;
   };
 };
@@ -7480,11 +7480,11 @@ export type BatchDeleteMembersResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -8360,11 +8360,11 @@ export type BatchCreateOrganizationsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9600,11 +9600,11 @@ export type ApproveSubmissionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9662,11 +9662,11 @@ export type BatchDeleteSubmissionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9728,11 +9728,11 @@ export type BatchDeleteUsersResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };

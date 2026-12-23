@@ -146,7 +146,7 @@ interface StartSessionOpts {
 }
 
 /**
- * Refuses a system admin's sign-in from an address outside the IP allow-list.
+ * Rejects a system admin's sign-in from an address outside the IP allow-list.
  * @returns Whether the user is a system admin.
  * @throws AppError 403 `system_access_forbidden`.
  */

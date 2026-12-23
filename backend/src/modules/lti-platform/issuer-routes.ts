@@ -11,7 +11,7 @@ import { configSwitchMiddleware } from '#/middlewares/config-switch';
 import { ltiLaunchLimiter, ltiToolRegistrationLimiter } from '#/middlewares/rate-limiter/limiters';
 import { setRequestId } from '#/middlewares/request-id';
 import { findSession } from '#/modules/auth/core';
-import { autoPostPage, launchRefusalPage } from '#/modules/lti-platform/helpers/launch-pages';
+import { autoPostPage, launchRejectionPage } from '#/modules/lti-platform/helpers/launch-pages';
 import { ltiIssuerPaths, ltiPlatformConfiguration } from '#/modules/lti-platform/helpers/platform-offer';
 import { authorizeLtiLaunchOp } from '#/modules/lti-platform/operations/authorize-lti-launch';
 import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lti-tool';
@@ -53,7 +53,7 @@ export function createLtiIssuerApp(provider: Provider): Hono<Env> {
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
       if (err.status === 401) return registrationError(ctx, 401, 'invalid_token');
-      if (err.type === 'lti_tool_metadata_invalid') return registrationError(ctx, 400, 'invalid_client_metadata', `Refused: ${err.meta?.member}`);
+      if (err.type === 'lti_tool_metadata_invalid') return registrationError(ctx, 400, 'invalid_client_metadata', `Rejected: ${err.meta?.member}`);
       throw err;
     }
   });
@@ -64,8 +64,8 @@ export function createLtiIssuerApp(provider: Provider): Hono<Env> {
       const session = await findSession(ctx, { embedded: false });
       return autoPostPage(ctx, await authorizeLtiLaunchOp(await authenticationParams(ctx), session?.session.id ?? null));
     } catch (err) {
-      if (!(err instanceof AppError) || err.type !== 'lti_launch_refused') throw err;
-      return launchRefusalPage(ctx, err);
+      if (!(err instanceof AppError) || err.type !== 'lti_launch_rejected') throw err;
+      return launchRejectionPage(ctx, err);
     }
   });
 

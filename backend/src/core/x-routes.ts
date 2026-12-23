@@ -230,7 +230,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const existing = [config.middleware ?? []].flat();
   const target = preconditionTarget(config);
   // Checked on the route to ensure no channel update body can bypass it.
-  if (patchMedia && 'schema' in patchMedia && target?.answersEntity && hierarchy.isChannel(target.entityType)) {
+  if (patchMedia && 'schema' in patchMedia && target?.returnsEntity && hierarchy.isChannel(target.entityType)) {
     const { schema } = patchMedia;
     if (!(schema instanceof z.ZodObject))
       throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at boot.`);
@@ -344,7 +344,7 @@ export const json = <S extends z.ZodType>(description: string, schema: S, exampl
 
 /** The `200` label of a product batch create that inserted no row. */
 export const replayedCreateLabel =
-  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.';
+  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.';
 
 /** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
 export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);

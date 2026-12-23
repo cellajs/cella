@@ -10,7 +10,7 @@ import { getSeedDb } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from './helpers';
@@ -101,9 +101,9 @@ describe('who sees whom', async () => {
     return baseApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(asker) });
   };
 
-  /** Every unseen person, missing or unrelated, gets this one refusal. */
-  const refused = async (answer: Parameters<typeof expectRefusal>[0], label: string) => {
-    await expectRefusal(answer, 403, 'forbidden', label);
+  /** Every unseen person, missing or unrelated, gets this one rejection. */
+  const rejected = async (answer: Parameters<typeof expectRejection>[0], label: string) => {
+    await expectRejection(answer, 403, 'forbidden', label);
     return false;
   };
 
@@ -119,49 +119,49 @@ describe('who sees whom', async () => {
     },
     getUser: async ({ reader }) => {
       const answer = await call(getUser, { path: { userId: target.id }, headers: headersOf(reader) });
-      return answer.response.status === 200 || refused(answer, 'getUser');
+      return answer.response.status === 200 || rejected(answer, 'getUser');
     },
     ...Object.fromEntries(
       channelLists.map(({ operationId, path }) => [
         operationId,
         async ({ reader }: Askers) => {
           const answer = await listTargetChannels(path, reader);
-          return answer.status === 200 || refused(answer, operationId);
+          return answer.status === 200 || rejected(answer, operationId);
         },
       ]),
     ),
     listMembers: async ({ reader }) => {
       const answer = await call(listMembers, { path: orgPath(), query: channel(), headers: headersOf(reader) });
-      if (answer.response.status !== 200) return refused(answer, 'listMembers');
+      if (answer.response.status !== 200) return rejected(answer, 'listMembers');
       return dataOf(answer).results.some(({ id }) => id === target.id);
     },
     listInvitations: async ({ manager }) => {
       const answer = await call(listInvitations, { path: orgPath(), query: channel(), headers: headersOf(manager) });
-      return answer.response.status === 200 || refused(answer, 'listInvitations');
+      return answer.response.status === 200 || rejected(answer, 'listInvitations');
     },
     checkMemberInvite: async ({ manager }) => {
       const body = { emails: [`visibility-invitee-${++created}@security-test.com`] };
       const answer = await call(checkMemberInvite, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
-      return answer.response.status === 200 || refused(answer, 'checkMemberInvite');
+      return answer.response.status === 200 || rejected(answer, 'checkMemberInvite');
     },
     inviteMembers: async ({ manager }) => {
       const body = { emails: [`visibility-invitee-${++created}@security-test.com`], role: memberRole };
       const answer = await call(inviteMembers, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
-      return answer.response.status === 200 || refused(answer, 'inviteMembers');
+      return answer.response.status === 200 || rejected(answer, 'inviteMembers');
     },
     batchDeleteMembers: async ({ manager }) => {
       const member = await newMember();
       const body = { ids: [member.id] };
       const answer = await call(batchDeleteMembers, { path: orgPath(), query: channel(), body, headers: headersOf(manager) });
-      if (answer.response.status !== 200) return refused(answer, 'batchDeleteMembers');
-      return !dataOf(answer).refusedIds.includes(member.id);
+      if (answer.response.status !== 200) return rejected(answer, 'batchDeleteMembers');
+      return !dataOf(answer).rejectedIds.includes(member.id);
     },
     updateMembership: async ({ manager }) => {
       const member = await newMember();
       const [membership] = await db.select({ id: membershipsTable.id }).from(membershipsTable).where(eq(membershipsTable.userId, member.id));
       const path = { ...orgPath(), membershipId: membership?.id ?? '' };
       const answer = await call(updateMembership, { path, body: { role: adminRole }, headers: headersOf(manager) });
-      return answer.response.status === 200 || refused(answer, 'updateMembership');
+      return answer.response.status === 200 || rejected(answer, 'updateMembership');
     },
   };
 

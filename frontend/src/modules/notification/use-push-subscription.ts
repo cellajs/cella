@@ -74,7 +74,7 @@ export function usePushSubscription() {
       await registerPushSubscription(body);
       setEnabled(true);
     } catch {
-      // A refused subscribe or a failed request leaves the switch off.
+      // A rejected subscribe or a failed request leaves the switch off.
     } finally {
       setBusy(false);
     }

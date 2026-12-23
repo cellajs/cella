@@ -10,7 +10,7 @@ import { tenantTransactionOpening } from '#/db/tenant-transaction-opening';
 import { noteProvenanceOpened } from '#/db/write-transaction';
 import { writeProvenanceMessage } from '#/lib/write-provenance';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 
 /** The organization of each open tenant transaction, which a nested request for the same organization joins on its connection. */
 const openTransactions = new WeakMap<DbOrTx, { organizationId: string; readOnly: boolean }>();
@@ -74,11 +74,11 @@ const requestTransaction = async <V extends TenantRequestVars, T>(
   // `fn` gets the organization id the guards would set: the readable-rows filters read it.
   const vars = { ...ctx.var, organizationId };
   const open = openTransactions.get(ctx.var.db);
-  if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction refused: the context is in a transaction no tenant helper opened');
+  if (!open && !('$client' in ctx.var.db)) throw new Error('Tenant transaction rejected: the context is in a transaction no tenant helper opened');
   if (!open) return tenantTransaction(organizationId, readOnly, (tx) => fn({ var: { ...vars, db: tx } }));
 
-  if (open.organizationId !== organizationId) throw new Error('Tenant transaction refused: the open transaction belongs to another tenant');
-  if (open.readOnly && !readOnly) throw new Error('Tenant transaction refused: the open transaction is read only');
+  if (open.organizationId !== organizationId) throw new Error('Tenant transaction rejected: the open transaction belongs to another tenant');
+  if (open.readOnly && !readOnly) throw new Error('Tenant transaction rejected: the open transaction is read only');
 
   if (readOnly) return fn({ var: vars });
 
@@ -98,7 +98,7 @@ export const tenantReadById = <T>(organizationId: string, fn: (tx: DbOrTx) => Pr
  */
 export const visitorTenantRead = async <T>(organizationId: string, fn: (readCtx: TenantDbContext) => Promise<T>): Promise<T | undefined> => {
   const tenant = await loadTenant(organizationId);
-  const serves = !!tenant && !tenantRefusal(tenant) && appConfig.tenantKinds[tenant.kind].shareLinks;
+  const serves = !!tenant && !tenantRejection(tenant) && appConfig.tenantKinds[tenant.kind].shareLinks;
   return serves ? tenantReadById(organizationId, (tx) => fn({ var: { db: tx, organizationId } })) : undefined;
 };
 

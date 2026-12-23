@@ -9,7 +9,7 @@ import {
   createTestOrganization,
   createTestSession,
   type ErrorResponse,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   rawJsonRequest,
 } from '../helpers';
@@ -61,7 +61,7 @@ describe('System roles in the user list', async () => {
     const queries: Record<string, string>[] = [{ role: 'admin' }, { orderBy: 'role desc' }];
     for (const query of queries) {
       const { status, body } = await listUsers(member, query);
-      await expectRefusal({ status, body }, 403, 'forbidden', JSON.stringify(query));
+      await expectRejection({ status, body }, 403, 'forbidden', JSON.stringify(query));
       expect(body).not.toHaveProperty('items');
     }
   });

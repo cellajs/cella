@@ -50,7 +50,7 @@ describe('mutation pausing on connectivity failure', () => {
 });
 
 // An upload's caller writes its blocks once the create is answered or stored: one that waited on a held create lost them at the reload.
-describe('a create the API of another release refuses', () => {
+describe('a create the API of another release rejects', () => {
   afterEach(() => queryClient.clear());
 
   const create = (mutationId: string, answer: () => Promise<unknown>) => {
@@ -59,7 +59,7 @@ describe('a create the API of another release refuses', () => {
       .build(queryClient, { mutationKey: ['thing', 'create'], scope: { id: 'thing' }, retryDelay: 60_000, mutationFn: answer });
     const answered = mutation.execute({ stx: { mutationId } }).then(
       () => 'answered',
-      () => 'refused',
+      () => 'rejected',
     );
     return Promise.race([answered, untilHeldForUpdate(queryClient, mutation).then(() => 'held')]);
   };
@@ -78,7 +78,7 @@ describe('a create the API of another release refuses', () => {
     ).toEqual(['pending', 'pending']);
   });
 
-  it('leaves a create the API refuses for another reason to its own answer', async () => {
-    expect(await create('m-9', () => Promise.reject(new ApiError({ status: 409 })))).toBe('refused');
+  it('leaves a create the API rejects for another reason to its own answer', async () => {
+    expect(await create('m-9', () => Promise.reject(new ApiError({ status: 409 })))).toBe('rejected');
   });
 });

@@ -42,7 +42,7 @@ export interface PreconditionTarget {
   param: string;
   writes: boolean;
   /** True when the route's 200 response returns the entity itself with an ETag. */
-  answersEntity: boolean;
+  returnsEntity: boolean;
 }
 
 /** The strong entity tag of a row version: `updateStamps()` moves `updatedAt`. */
@@ -91,7 +91,7 @@ export const requirePreconditions = (
   if (!conditions || conditions.evaluated || conditions.entityType !== entityType || conditions.id !== row.id) return;
   const { ifMatch, ifNoneMatch } = conditions;
   if (action !== 'read' && !locked && (Array.isArray(ifMatch) || Array.isArray(ifNoneMatch))) {
-    throw new Error(`Preconditions refused: the ${action} of one ${entityType} reads its row forUpdate in the write's transaction`);
+    throw new Error(`Preconditions rejected: the ${action} of one ${entityType} reads its row forUpdate in the write's transaction`);
   }
   conditions.evaluated = true;
   const tag = entityTag(entityType, row.id, row.updatedAt);
@@ -120,7 +120,7 @@ export const preconditionTarget = ({ method, path }: { method: string; path: str
   const match = /\/\{(\w+)\}(\/~[a-z][a-z0-9-]*)?$/.exec(path);
   const entityType = match && entityTypeOfIdParam.get(match[1]);
   if (!match || !entityType || (match[2] && method === 'get')) return undefined;
-  return { entityType, param: match[1], writes: method !== 'get', answersEntity: !match[2] && (method === 'get' || method === 'patch') };
+  return { entityType, param: match[1], writes: method !== 'get', returnsEntity: !match[2] && (method === 'get' || method === 'patch') };
 };
 
 const etagDescription =
@@ -158,7 +158,7 @@ type ResponseDoc = RouteConfig['responses'][string];
 
 /** Adds `ETag` to a 200 entity response, plus 304 on read routes. */
 export const preconditionResponses = (target: PreconditionTarget, ok: ResponseDoc | undefined) => {
-  if (!target.answersEntity || !ok || '$ref' in ok) return {};
+  if (!target.returnsEntity || !ok || '$ref' in ok) return {};
   const headers =
     ok.headers instanceof z.ZodObject
       ? ok.headers.extend({ ETag: z.string().openapi({ description: etagDescription }) })
@@ -201,7 +201,7 @@ const unsupportedHeaders = ['If-Modified-Since', 'If-Unmodified-Since'];
  * Conditional requests (RFC 9110 section 13) on one channel or product.
  * `no-store`: the tag does not version the body's counts and membership. `no-transform`: compression weakens the tag.
  */
-export const preconditionsMiddleware = ({ entityType, param, writes, answersEntity }: PreconditionTarget): XMiddlewareHandler =>
+export const preconditionsMiddleware = ({ entityType, param, writes, returnsEntity }: PreconditionTarget): XMiddlewareHandler =>
   xMiddleware({ functionName: 'preconditionsMiddleware', errors: [400, 412] }, async (ctx, next) => {
     for (const name of unsupportedHeaders) {
       if (ctx.req.header(name) !== undefined) throw invalidHeader(name, `${name} is not supported: send If-Match or If-None-Match.`);
@@ -220,7 +220,7 @@ export const preconditionsMiddleware = ({ entityType, param, writes, answersEnti
     if (conditions && !conditions.evaluated && ctx.res.ok) {
       authoringMistake(`${route} wrote without checking its preconditions: read its ${entityType} through getValidProduct or getValidChannel.`);
     }
-    if (!answersEntity || ctx.res.status !== 200) return;
+    if (!returnsEntity || ctx.res.status !== 200) return;
 
     const version = versionOf(
       await ctx.res

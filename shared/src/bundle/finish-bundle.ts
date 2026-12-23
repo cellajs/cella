@@ -16,7 +16,7 @@ import {
 } from './manifest.ts';
 import { type BundleVolume, planVolumes, type VolumePlan } from './volumes.ts';
 
-type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { refusal: unknown }>;
+type FinishedBundle = { volumes: BundleVolume[]; manifest: BundleManifest } | Extract<VolumePlan, { rejection: unknown }>;
 
 /** JSON Lines: one JSON value per line, each line ending in a line break. */
 export const jsonLines = (rows: readonly unknown[]): string => rows.map((row) => `${JSON.stringify(row)}\n`).join('');
@@ -77,7 +77,7 @@ export function finishBundle(entries: readonly BundleEntry[], content: BundleMan
   // Planned with the highest volume number in every place: the true numbers are never longer, and the plan holds
   const widest = write(limits.volumesPerBundle, () => limits.volumesPerBundle).written;
   const plan = planVolumes(entries, limits, widest);
-  if ('refusal' in plan) return plan;
+  if ('rejection' in plan) return plan;
 
   const volumeOf = new Map<BundleFileEntry, number>();
   for (const [index, volume] of plan.volumes.entries()) for (const file of volume.fileEntries) volumeOf.set(file, index + 1);

@@ -4,7 +4,7 @@ import type { ChannelEntityType } from 'shared';
 import type { DbContext, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries';
-import type { RefusalState } from '#/utils/batch-refusals';
+import type { RejectionState } from '#/utils/batch-rejections';
 
 /** The slug scope of a channel type: an organization's slug is its name in the URL, a channel below it stays private to the organization. */
 const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>
@@ -27,10 +27,10 @@ export async function keepItemsWithFreeSlug<T extends { id: string; slug: string
       if (await slugTaken(ctx, { ...lookup, slug })) taken.add(slug);
     }),
   );
-  const refusedIds = items.filter((item) => taken.has(item.slug)).map(({ id }) => id);
+  const rejectedIds = items.filter((item) => taken.has(item.slug)).map(({ id }) => id);
   // Omit empty reason keys because clients inspect them to select error messages.
-  const refusalState: RefusalState = { refusedIds, refusalReasons: refusedIds.length ? { slug_exists: refusedIds } : {} };
-  return { items: items.filter((item) => !taken.has(item.slug)), refusalState };
+  const rejectionState: RejectionState = { rejectedIds, rejectionReasons: rejectedIds.length ? { slug_exists: rejectedIds } : {} };
+  return { items: items.filter((item) => !taken.has(item.slug)), rejectionState };
 }
 
 /**

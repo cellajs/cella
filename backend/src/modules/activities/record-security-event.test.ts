@@ -34,18 +34,18 @@ app.get('/organizations/:organizationId/:operationId', (ctx) => {
   ctx.set('organizationId', ctx.req.param('organizationId'));
   throw new AppError(403, 'forbidden', 'warn');
 });
-const refuse = (operationId: string, ip: string) => app.request(`http://localhost/${operationId}`, { headers: { 'x-forwarded-for': ip } });
+const reject = (operationId: string, ip: string) => app.request(`http://localhost/${operationId}`, { headers: { 'x-forwarded-for': ip } });
 
 describe('authz.denied', () => {
-  it('must not let repeated refusals of one requester fill the table: one row per operation and type an hour', async () => {
-    for (let attempt = 0; attempt < 5; attempt++) expect((await refuse('getSecret', '198.51.100.7')).status).toBe(403);
+  it('must not let repeated rejections of one requester fill the table: one row per operation and type an hour', async () => {
+    for (let attempt = 0; attempt < 5; attempt++) expect((await reject('getSecret', '198.51.100.7')).status).toBe(403);
     await vi.waitFor(() => expect(emits).toHaveBeenCalledTimes(1));
 
-    await refuse('updateSecret', '198.51.100.7');
-    await refuse('getSecret', '192.0.2.44');
+    await reject('updateSecret', '198.51.100.7');
+    await reject('getSecret', '192.0.2.44');
     await vi.waitFor(() => expect(emits).toHaveBeenCalledTimes(3));
 
-    // Postgres took each emit: a statement it refused would reject here.
+    // Postgres took each emit: a statement it rejected would reject here.
     await Promise.all(emits.mock.results.map(({ value }) => value));
     expect(emittedDetails()).toEqual([
       { operationId: 'getSecret', type: 'forbidden' },
@@ -56,8 +56,8 @@ describe('authz.denied', () => {
 
   it('records the organization the rejected request holds', async () => {
     const organizationId = '019a0000-0000-7000-8000-000000000001';
-    await refuse('getSecret', '203.0.113.9');
-    await refuse(`organizations/${organizationId}/getTask`, '203.0.113.9');
+    await reject('getSecret', '203.0.113.9');
+    await reject(`organizations/${organizationId}/getTask`, '203.0.113.9');
     await vi.waitFor(() => expect(emits).toHaveBeenCalledTimes(2));
 
     await Promise.all(emits.mock.results.map(({ value }) => value));

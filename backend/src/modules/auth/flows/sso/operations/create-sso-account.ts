@@ -24,7 +24,7 @@ const dbCtx = { var: { db: baseDb } };
  * Creates the account of a first SSO sign-in; with `jitProvisioning` it joins the organization with the claims' role,
  * unless an open invitation specifies the role.
  * @throws AppError 400 `sso_email_missing` without an address, 409 `sso_email_unproven` for an address the institution
- *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when `maySignUp` refuses it.
+ *   does not prove, 409 `sso_email_exists` when an account holds it, 403 `sign_up_restricted` when `maySignUp` rejects it.
  */
 export const createSsoAccount = async (
   ctx: RequestContext,

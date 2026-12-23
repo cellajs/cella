@@ -4,7 +4,7 @@ import { defineScenario } from '@cellajs/cli/bench';
 import { attachmentProduct } from '../attachment-requests';
 import { revocationCounters, revocationHistograms, runRevocation } from '../sync/revocation';
 
-/** The removed member's refused reads count among the run's few responses, hence `maxRejectedShare: 20`. */
+/** The removed member's rejected reads count among the run's few responses, hence `maxRejectedShare: 20`. */
 export default defineScenario({
   description: 'whether a removed member stops hearing and reading the organization while others write',
   counters: revocationCounters,

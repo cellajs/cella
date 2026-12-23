@@ -3,22 +3,22 @@
 // @vitest-environment jsdom
 import { dehydrate, hydrate, type MutationFunction, onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
-import { restoreRefusedValues, unsavedFormIdOf, unsavedFormMeta } from '~/modules/common/form/refused-values';
+import { restoreRejectedValues, unsavedFormIdOf, unsavedFormMeta } from '~/modules/common/form/rejected-values';
 import { unsavedStore } from '~/modules/common/form/unsaved-store';
 
-// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which restoreRefusedValues's Record<string, unknown> values ask for
+// biome-ignore lint/style/useConsistentTypeDefinitions: an interface has no index signature, which restoreRejectedValues's Record<string, unknown> values ask for
 type Values = { id: string; name: string };
 
 const formId = 'create-item';
 const mutationKey = ['item', 'create'];
 
-/** A module's create defaults: all a replay after a reload runs with, as no form is left to catch its refusal. */
+/** A module's create defaults: all a replay after a reload runs with, as no form is left to catch its rejection. */
 const createDefaults = (client: QueryClient, mutationFn: MutationFunction<unknown, Values>) =>
   client.setMutationDefaults(mutationKey, {
     mutationFn,
     onError: (_error, variables: Values, _result, { meta }) => {
       const sentFrom = unsavedFormIdOf(meta);
-      if (sentFrom) restoreRefusedValues(sentFrom, variables, () => {});
+      if (sentFrom) restoreRejectedValues(sentFrom, variables, () => {});
     },
   });
 
@@ -27,7 +27,7 @@ afterEach(() => {
   unsavedStore.getState().reset();
 });
 
-describe('a create refused after a reload', () => {
+describe('a create rejected after a reload', () => {
   it('goes back to the unsaved values of the form that sent it', async () => {
     onlineManager.setOnline(false);
     const sent = new QueryClient();

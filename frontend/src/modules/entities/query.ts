@@ -23,7 +23,7 @@ interface ArchiveChannelVariables {
   includeDescendants: boolean;
 }
 
-/** `refusedIds` holds the channels inside that the user may not update. */
+/** `rejectedIds` holds the channels inside that the user may not update. */
 export const useArchiveChannelMutation = () =>
   useMutation<ArchiveChannelResponse, ApiError, ArchiveChannelVariables>({
     mutationKey: ['channel', 'archive'],
@@ -35,10 +35,10 @@ export const useArchiveChannelMutation = () =>
       const body = { channelType: entityType, channelId: channel.id, includeDescendants };
       return archived ? archiveChannel({ path, body }) : unarchiveChannel({ path, body });
     },
-    onSuccess: ({ refusedIds }, { channel, archived }) => {
+    onSuccess: ({ rejectedIds }, { channel, archived }) => {
       invalidateChannelsInside(channel.id);
       const resource = i18n.t(`c:${channel.entityType}`);
       toaster.success(i18n.t(archived ? 'c:success.archive_resource' : 'c:success.unarchive_resource', { resource }));
-      if (refusedIds.length) toaster.warning(i18n.t('c:archive_rejected.text'));
+      if (rejectedIds.length) toaster.warning(i18n.t('c:archive_rejected.text'));
     },
   });

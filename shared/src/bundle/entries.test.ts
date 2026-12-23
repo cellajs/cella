@@ -49,7 +49,7 @@ describe('safePath', () => {
     expect(safePath(path)).toBe(safe);
   });
 
-  // A writer refuses a path `safePath` would change: a path `safePath` made must pass
+  // A writer rejects a path `safePath` would change: a path `safePath` made must pass
   it.each([
     `files/${'é'.repeat(200)} name..pdf`,
     'e\u0000́.md',
@@ -69,9 +69,9 @@ describe('safePath', () => {
     expect(isSafeBundlePath(once)).toBe(true);
   });
 
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: a Transloadit variable in a path is one of the refusals
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: a Transloadit variable in a path is one of the rejections
   it.each(['../a.md', '/a.md', 'a//b.md', 'a\\b.md', 'CON.md', 'a.md.', '', 'files/${file.url}.pdf', '${assembly.id}/a.md'])(
-    'refuses %j as a bundle path',
+    'rejects %j as a bundle path',
     (path) => {
       expect(isSafeBundlePath(path)).toBe(false);
     },

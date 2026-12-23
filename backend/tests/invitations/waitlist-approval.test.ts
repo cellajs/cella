@@ -61,8 +61,8 @@ describe('Waitlist approval', async () => {
     const member = await insertWaitlist('member@example.com');
     const [info] = await db.insert(submissionsTable).values({ email: 'newcomer@example.com', kind: 'info' }).returning();
 
-    expect((await approve([newcomer.id, member.id, info.id], cookie)).refusedIds).toEqual([member.id, info.id]);
-    expect((await approve([newcomer.id], cookie)).refusedIds).toEqual([newcomer.id]);
+    expect((await approve([newcomer.id, member.id, info.id], cookie)).rejectedIds).toEqual([member.id, info.id]);
+    expect((await approve([newcomer.id], cookie)).rejectedIds).toEqual([newcomer.id]);
 
     expect(sentEmails().filter(({ template }) => template === waitlistApprovedEmail)).toEqual([
       expect.objectContaining({ recipient: expect.objectContaining({ email: 'newcomer@example.com' }) }),

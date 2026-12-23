@@ -10,7 +10,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { ApiError, isGatewayError, isNetworkError } from '~/lib/api';
 import { captureHandledError } from '~/lib/monitoring';
 import { uploadVolumeTexts } from '~/modules/bundle/on-demand/upload-volume-texts';
-import { ZipRefusedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
+import { ZipRejectedError, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import { createBundleOf, discardBundle, startBundleVolumeOf } from '~/modules/bundle/query';
 import type {
   ExportDefinition,
@@ -18,8 +18,8 @@ import type {
   ExportLevel,
   ExportOutcome,
   ExportProgress,
-  ExportRefusal,
-  ExportServerRefusal,
+  ExportRejection,
+  ExportServerRejection,
 } from '~/modules/bundle/types';
 import { openZipTarget, type ZipTarget } from '~/modules/bundle/zip-target';
 import { createStxForCreate } from '~/query/writes/stx';
@@ -31,20 +31,20 @@ const startRetryDelaysMs = [1000, 2000, 4000, 8000];
 
 const zipFileName = (definition: ExportDefinition) => `${safeFileName(definition.name)}.zip`;
 
-function serverRefusalOf(error: unknown): ExportRefusal | null {
+function serverRejectionOf(error: unknown): ExportRejection | null {
   if (!(error instanceof ApiError)) return null;
-  const refused = (reason: ExportServerRefusal): ExportRefusal => ({ source: 'server', reason });
-  if (error.status === 429) return refused('rate_limited');
-  if (error.type === 'bundle_limit_reached') return refused('bundle_limit_reached');
-  if (error.type === 'restrict_by_app') return refused('quota');
-  if (error.type === 'bundle_status') return refused('bundle_status');
+  const rejected = (reason: ExportServerRejection): ExportRejection => ({ source: 'server', reason });
+  if (error.status === 429) return rejected('rate_limited');
+  if (error.type === 'bundle_limit_reached') return rejected('bundle_limit_reached');
+  if (error.type === 'restrict_by_app') return rejected('quota');
+  if (error.type === 'bundle_status') return rejected('bundle_status');
   // The server reckons sizes from the files' own rows: a volume the plan passed can still be too large
   if (error.type === 'invalid_request') {
-    return refused(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
+    return rejected(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
   }
-  if (error.type === 'bundle_unavailable') return refused(error.reason === 'packer_refused' ? 'packer_unavailable' : 'bundle_unavailable');
-  // A refused start names no file, and a missing file maps to `file_unreadable` too
-  if (error.status === 404 && error.entityType === 'attachment') return refused('file_unreadable');
+  if (error.type === 'bundle_unavailable') return rejected(error.reason === 'packer_rejected' ? 'packer_unavailable' : 'bundle_unavailable');
+  // A rejected start names no file, and a missing file maps to `file_unreadable` too
+  if (error.status === 404 && error.entityType === 'attachment') return rejected('file_unreadable');
   return null;
 }
 
@@ -80,7 +80,7 @@ async function saveInBrowser(
     await zipToDisk(volume.textEntries, target, { signal, onProgress: (done) => onProgress({ phase: 'zipping', done, total }) });
     return { kind: 'saved', ...gaps };
   } catch (error) {
-    if (error instanceof ZipRefusedError) return { kind: 'refused', refusal: { source: 'zip', reason: error.reason, path: error.path } };
+    if (error instanceof ZipRejectedError) return { kind: 'rejected', rejection: { source: 'zip', reason: error.reason, path: error.path } };
     throw error;
   }
 }
@@ -134,8 +134,8 @@ async function handOver(
   try {
     bundle = await createBundleOf(context, body);
   } catch (error) {
-    const refusal = serverRefusalOf(error);
-    if (refusal) return { kind: 'refused', refusal };
+    const rejection = serverRejectionOf(error);
+    if (rejection) return { kind: 'rejected', rejection };
     // The server may have stored the bundle before the answer was lost
     void discardBundle(context, bundleId).catch(() => undefined);
     throw error;
@@ -162,8 +162,8 @@ async function handOver(
   } catch (error) {
     // No half-built export stays behind: deleting it also cancels its running packing jobs
     void discardBundle(context, bundle.id).catch(() => undefined);
-    const refusal = signal.aborted ? null : serverRefusalOf(error);
-    if (refusal) return { kind: 'refused', refusal };
+    const rejection = signal.aborted ? null : serverRejectionOf(error);
+    if (rejection) return { kind: 'rejected', rejection };
     throw error;
   }
   return { kind: 'handed_over', bundle, ...gaps };
@@ -186,10 +186,10 @@ async function plan(
   };
   const file = entries.find(isFileEntry);
   // An export asked without files stores nothing, even when its source yields a file entry
-  if (level !== 'files' && file) return { kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: file.path } };
+  if (level !== 'files' && file) return { kind: 'rejected', rejection: { source: 'zip', reason: 'file_entry', path: file.path } };
 
   const finished = finishBundle(entries, content, file ? bundleLimits : browserZipLimits);
-  if ('refusal' in finished) return { kind: 'refused', refusal: { source: 'plan', reason: finished.refusal, path: finished.path } };
+  if ('rejection' in finished) return { kind: 'rejected', rejection: { source: 'plan', reason: finished.rejection, path: finished.path } };
 
   if (!file) {
     // After the reads the click's activation has lapsed: this picker may fall back to a download from memory
@@ -228,6 +228,6 @@ export async function runExport(
     }
     throw error;
   }
-  if (outcome.kind === 'refused') await target?.abort().catch(() => undefined);
+  if (outcome.kind === 'rejected') await target?.abort().catch(() => undefined);
   return outcome;
 }

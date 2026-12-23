@@ -18,7 +18,7 @@ import {
   createTestOrganization,
   createTestUser,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   sessionRow,
 } from '../helpers';
@@ -239,9 +239,9 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     await warmSession(bystanderSession);
   });
 
-  it('keeps the sessions of an account whose deletion was refused (positive control)', async () => {
+  it('keeps the sessions of an account whose deletion was rejected (positive control)', async () => {
     const org = await createTestOrganization();
-    // The only admin of an organization: deleting the account is refused.
+    // The only admin of an organization: deleting the account is rejected.
     const soleAdmin = await createOrganizationAdminUser('sole-admin@security-test.com', org.id, adminRole);
     await createOrganizationAdminUser('sole-admin-member@security-test.com', org.id, memberRole);
     const session = await insertSession(soleAdmin);
@@ -249,7 +249,7 @@ describe('Ending a session closes its stream and its cached entry', async () => 
     const stream = await openStream(soleAdmin.id, session);
 
     const { error, response } = await call(deleteMe, { headers: session.headers });
-    await expectRefusal({ response, error }, 409, 'last_admin');
+    await expectRejection({ response, error }, 409, 'last_admin');
 
     expectStillOpen(soleAdmin.id, stream);
     await warmSession(session);

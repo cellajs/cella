@@ -203,8 +203,8 @@ describe('Attachment mentions (template notification source)', async () => {
     expect(keywords).not.toContain('quarterly budget');
   });
 
-  it('stores a description that holds a NUL character on both write paths, and refuses one in the sync metadata', async () => {
-    // Postgres refuses a NUL in text. The stored body escapes it; the columns derived from the body leave it out.
+  it('stores a description that holds a NUL character on both write paths, and rejects one in the sync metadata', async () => {
+    // Postgres rejects a NUL in text. The stored body escapes it; the columns derived from the body leave it out.
     expect((await putDescription(JSON.stringify([paragraphWithText('quarter\u0000ly')]))).response.status).toBe(200);
     expect(await storedKeywords()).toBe('quarterly');
 

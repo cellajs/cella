@@ -7,7 +7,7 @@ import {
   extractIdentifiers,
   getRateLimiterInstance,
   keyPartOf,
-  refuseRateLimited,
+  rejectRateLimited,
   reportRateLimit,
   reserveAttempt,
 } from '#/middlewares/rate-limiter/buckets';
@@ -30,11 +30,11 @@ const defaultOptions = {
  * @param key - Rate-limit namespace.
  */
 export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs): RateLimiterHandler => {
-  const { limits, functionName, name, description, refusalType, exempt } = opts ?? {};
+  const { limits, functionName, name, description, rejectionType, exempt } = opts ?? {};
   const config = { ...defaultOptions, ...limits };
   const keyPrefix = `${key}_${mode}`;
   // The request span records a rejection's limiter by its key in lower snake case.
-  const refusalReason = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  const rejectionReason = key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   const fastPath = mode === 'limit' && opts?.countsInProcess === true;
   /** The limiter's window, at most the hour the in-process counter keeps an idle limiter key. */
   const windowMs = config.duration * 1000;
@@ -114,7 +114,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         if (!taken.allowed) {
           // Every rejection identifies its limiter to scope client waits to that budget.
           reportRateLimit(ctx, key, effectiveBudget, config.duration, 0, taken.state.msBeforeNext);
-          return refuseRateLimited(taken.state, refusalType, refusalReason);
+          return rejectRateLimited(taken.state, rejectionType, rejectionReason);
         }
 
         await next();
@@ -123,7 +123,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
         return;
       }
 
-      const reservation = await reserveTiers(tiers, rateLimitKey, refusalType, refusalReason).catch((error: unknown) => {
+      const reservation = await reserveTiers(tiers, rateLimitKey, rejectionType, rejectionReason).catch((error: unknown) => {
         if (error instanceof AppError) reportRateLimit(ctx, key, policy.points, policy.duration, 0, Number(error.meta?.retryAfter) * 1000);
         throw error;
       });

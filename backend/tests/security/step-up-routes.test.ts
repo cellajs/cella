@@ -34,7 +34,7 @@ import {
   createTestOrganization,
   createTestUser,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   insertTestSession,
   membersOf,
@@ -60,7 +60,7 @@ setTestConfig({ enabledAuthMethods: ['passkey', 'totp', 'magic', 'sso'] });
 
 afterEach(async () => await clearSecurityTestData());
 
-const expectStepUpRequired = (result: TestResult) => expectRefusal(result, 403, 'step_up_required');
+const expectStepUpRequired = (result: TestResult) => expectRejection(result, 403, 'step_up_required');
 
 /** An account-security route needs a recent proof that the user is present on the very session that calls it. */
 describe('account-security routes need a step-up', async () => {

@@ -2,7 +2,7 @@
 
 import { html } from 'hono/html';
 import type { RequestContext } from '#/core/context';
-import { protocolPage, refusalPage } from '#/lib/protocol-page';
+import { protocolPage, rejectionPage } from '#/lib/protocol-page';
 
 const submitScript = 'document.forms[0].submit();';
 
@@ -20,5 +20,5 @@ export const autoPostPage = (
   return protocolPage(ctx, { body, script: submitScript, frameAncestors: launchFrameAncestors, formAction: formOrigins.join(' ') });
 };
 
-/** Shows a refused launch's error title and text in the frame, for a refusal no URL of the LTI tool may receive. */
-export const launchRefusalPage = (ctx: RequestContext, err: unknown) => refusalPage(ctx, err, launchFrameAncestors);
+/** Shows a rejected launch's error title and text in the frame, for a rejection no URL of the LTI tool may receive. */
+export const launchRejectionPage = (ctx: RequestContext, err: unknown) => rejectionPage(ctx, err, launchFrameAncestors);

@@ -85,7 +85,7 @@ describe('BlockNoteFullHtml media', () => {
     outsideMedia.length = 0;
 
     const sourcesNow = () => [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    // A refused reference renders nothing at all: no image, no empty file placeholder.
+    // A rejected reference renders nothing at all: no image, no empty file placeholder.
     const imageBlockCount = () => container.querySelectorAll('[data-content-type="image"]').length;
 
     await act(async () => root.render(<BlockNoteFullHtml id="doc" defaultValue={document} files={{ organizationId }} />));
@@ -100,7 +100,7 @@ describe('BlockNoteFullHtml media', () => {
 
     expect(sourcesNow()).toEqual([`${cdn}/${ownKey}`, `https://signed.example.test/${attachmentId}`]);
     expect(imageBlockCount()).toBe(2);
-    // No render pass, first or resolved, ever gave a media element a refused reference.
+    // No render pass, first or resolved, ever gave a media element a rejected reference.
     expect(outsideMedia).toEqual([]);
   });
 

@@ -11,7 +11,7 @@ const fake = vi.hoisted(() => ({
   holdFirstAssembly: null as Promise<void> | null,
   /** The stored key of each attachment row the server holds, null for a row created offline. */
   rows: new Map<string, string | null>(),
-  refusedLinks: [] as number[],
+  rejectedLinks: [] as number[],
 }));
 
 vi.mock('@uppy/transloadit', async () => {
@@ -57,7 +57,7 @@ vi.mock('sdk', async () => {
       const stored = fake.rows.get(path.attachmentId);
       const status = stored === undefined ? 404 : stored !== null && stored !== body.keys.original ? 409 : null;
       if (status) {
-        fake.refusedLinks.push(status);
+        fake.rejectedLinks.push(status);
         throw new ApiError({ status });
       }
       fake.rows.set(path.attachmentId, body.keys.original);
@@ -91,10 +91,10 @@ describe('a file uploaded online', () => {
     await attachmentsDb.blobs.clear();
     fake.assemblies.length = 0;
     fake.rows.clear();
-    fake.refusedLinks.length = 0;
+    fake.rejectedLinks.length = 0;
   });
 
-  it('is uploaded once when the upload service runs while it uploads, and its link is never refused', async () => {
+  it('is uploaded once when the upload service runs while it uploads, and its link is never rejected', async () => {
     let releaseFirstAssembly = () => {};
     fake.holdFirstAssembly = new Promise((resolve) => {
       releaseFirstAssembly = resolve;
@@ -112,7 +112,7 @@ describe('a file uploaded online', () => {
     await vi.waitUntil(async () => (await storedBlob())?.uploadStatus === 'uploaded', patience);
     await uploadService.processPendingUploads();
 
-    expect({ assemblies: fake.assemblies, refusedLinks: fake.refusedLinks }).toEqual({ assemblies: [[attachment.id]], refusedLinks: [] });
+    expect({ assemblies: fake.assemblies, rejectedLinks: fake.rejectedLinks }).toEqual({ assemblies: [[attachment.id]], rejectedLinks: [] });
   }, 40_000);
 });
 
@@ -123,7 +123,7 @@ describe('a file added offline', () => {
     await attachmentsDb.blobs.clear();
     fake.assemblies.length = 0;
     fake.holdFirstAssembly = null;
-    fake.refusedLinks.length = 0;
+    fake.rejectedLinks.length = 0;
     fake.rows.clear();
     fake.rows.set(attachmentId, null);
     await attachmentsDb.blobs.add({
@@ -153,6 +153,6 @@ describe('a file added offline', () => {
 
     await Promise.all([uploadService.processPendingUploads(), otherTab.uploadService.processPendingUploads()]);
 
-    expect({ assemblies: fake.assemblies, refusedLinks: fake.refusedLinks }).toEqual({ assemblies: [[attachmentId]], refusedLinks: [] });
+    expect({ assemblies: fake.assemblies, rejectedLinks: fake.rejectedLinks }).toEqual({ assemblies: [[attachmentId]], rejectedLinks: [] });
   }, 40_000);
 });

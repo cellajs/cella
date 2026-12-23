@@ -317,10 +317,10 @@ describe('a request span', async () => {
       'usage.previous_day': '2020-01-02',
       'usage.previous_project_day': '2020-01-02',
     });
-    const refused = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
-    expect(refused).toBeDefined();
-    expect(refused?.attributes['usage.previous_day']).toBeUndefined();
-    expect(refused?.attributes['usage.previous_project_day']).toBeUndefined();
+    const rejected = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
+    expect(rejected).toBeDefined();
+    expect(rejected?.attributes['usage.previous_day']).toBeUndefined();
+    expect(rejected?.attributes['usage.previous_project_day']).toBeUndefined();
   });
 
   // A monitor counts a user active through a person's proof alone.

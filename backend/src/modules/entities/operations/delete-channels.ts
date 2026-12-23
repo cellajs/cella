@@ -13,13 +13,13 @@ import type { CapturedModel } from '#/tables';
 import { log } from '#/utils/logger';
 
 /**
- * Deletes deletable channels of `channelType` below organization and dispatches `<type>.deleted`; non-deletable ids are returned in `refusedIds`.
+ * Deletes deletable channels of `channelType` below organization and dispatches `<type>.deleted`; non-deletable ids are returned in `rejectedIds`.
  * Organizations are deleted via `deleteOrganizationOp`.
  * @throws AppError 403 from `splitByPermission` when no channel can be deleted.
  */
 export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEntityType, ids: string[]) {
   const { organizationId, actor } = ctx.var;
-  const { allowedIds, refusedIds } = await splitByPermission(ctx, 'delete', channelType, ids);
+  const { allowedIds, rejectedIds } = await splitByPermission(ctx, 'delete', channelType, ids);
 
   const table = channelTables[channelType]();
   await tenantWrite(ctx, async (txCtx) => {
@@ -34,6 +34,6 @@ export async function deleteChannelsOp(ctx: OrgContext, channelType: ChannelEnti
 
   // Invalidate user cache so subsequent requests drop deleted channel memberships.
   if (actor.kind === 'user') invalidateCache.user(actor.id);
-  log.info('Channels deleted', { channelType, ids: allowedIds, refusedIds });
-  return { results: [], refusedIds };
+  log.info('Channels deleted', { channelType, ids: allowedIds, rejectedIds });
+  return { results: [], rejectedIds };
 }

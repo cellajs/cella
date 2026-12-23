@@ -10,7 +10,7 @@ import { insertMemberships } from '#/modules/memberships/operations/insert-membe
 import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 import { log } from '#/utils/logger';
 
 /**
@@ -24,7 +24,7 @@ export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'd
 
   const organization = await findOrganizationById(ctx, { id: organizationId });
   const tenant = organization && (await loadTenant(organization.id));
-  if (!organization || !tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
+  if (!organization || !tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 
   const role = hierarchy.getMostPrivilegedRole('organization');
 

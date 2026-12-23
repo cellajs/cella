@@ -14,7 +14,7 @@ import {
   cookieChange,
   createTestOrganization,
   createTestUser,
-  expectRefusal,
+  expectRejection,
   insertTestSession,
   linkIdentity,
   setCookieOf,
@@ -133,7 +133,7 @@ describe('starting an institution sign-in', async () => {
 
     const callback = (state: string) => call(ssoCallback, { query: { state, code: 'test-code' }, headers: inBrowser() });
 
-    await expectRefusal(await callback(states[0]), 401, 'invalid_state');
+    await expectRejection(await callback(states[0]), 401, 'invalid_state');
     const { response } = await callback(states[states.length - 1]);
     expect(response.status).toBe(302);
     expect(cookieChange(response, 'session')).toBe('set');

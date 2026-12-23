@@ -6,7 +6,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRejection } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
@@ -15,7 +15,7 @@ import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A 403 refuses an action on a readable product; an unreadable product answers as missing (read-sweep.test.ts). */
+/** A 403 rejects an action on a readable product; an unreadable product answers as missing (read-sweep.test.ts). */
 describe('Product existence (getValidProduct)', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
@@ -65,10 +65,10 @@ describe('Product existence (getValidProduct)', async () => {
     // A member reads every attachment of the organization but updates only their own.
     expect((await read(attachmentId, { ...defaultHeaders, Cookie: member.sessionCookie })).status).toBe(200);
     const byMember = await rename(attachmentId, { ...defaultHeaders, Cookie: member.sessionCookie });
-    await expectRefusal(byMember, 403, 'forbidden');
+    await expectRejection(byMember, 403, 'forbidden');
 
     expect((await read(attachmentId, bearerHeaders(readOnlyKey))).status).toBe(200);
     const byReadOnlyKey = await rename(attachmentId, bearerHeaders(readOnlyKey));
-    await expectRefusal(byReadOnlyKey, 403, 'forbidden');
+    await expectRejection(byReadOnlyKey, 403, 'forbidden');
   });
 });

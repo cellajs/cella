@@ -9,7 +9,7 @@ import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
 import { publicGuard } from '#/middlewares/guard';
-import { answerMcpMessage, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
+import { handleMcpMessage, type JsonRpcMessage, protocolVersions } from '#/modules/mcp/mcp-server';
 import { buildMcpTools, type McpToolDescriptor } from '#/modules/mcp/mcp-tools';
 import { createBaseApp } from '#/server';
 import { defaultHook } from '#/utils/default-hook';
@@ -24,7 +24,7 @@ const contextWith = (scopes: string[] | null) =>
 
 const { baseApp } = await import('#/routes');
 const appTools = buildMcpTools(baseApp);
-const handle = (scopes: string[] | null, message: JsonRpcMessage) => answerMcpMessage(contextWith(scopes), message, appTools);
+const handle = (scopes: string[] | null, message: JsonRpcMessage) => handleMcpMessage(contextWith(scopes), message, appTools);
 
 describe('mcp-server', () => {
   it('responds to initialize with protocol version, capabilities, and server info', async () => {
@@ -154,11 +154,11 @@ describe('mcp-server', () => {
     const failingTools = buildMcpTools(app);
 
     const call = (name: string, args = {}) =>
-      answerMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, failingTools);
+      handleMcpMessage(contextWith(null), { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }, failingTools);
 
-    it('answers an argument the route refuses as a result the model can act on', async () => {
-      const refused = await call('numberedThingTool', { number: 'seven' });
-      expect(refused?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('number: ') }] });
+    it('answers an argument the route rejects as a result the model can act on', async () => {
+      const rejected = await call('numberedThingTool', { number: 'seven' });
+      expect(rejected?.result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('number: ') }] });
       expect((await call('numberedThingTool', { number: '7' }))?.result).toMatchObject({ structuredContent: { number: 7 } });
     });
 

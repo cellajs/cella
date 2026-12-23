@@ -11,7 +11,7 @@ import { buildInsertableProduct } from '#/mocks';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { entityTables, getEntityTable } from '#/tables';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { type ErrorResponse, insertOrgMembership, refusalOf } from '../helpers';
+import { type ErrorResponse, insertOrgMembership, rejectionOf } from '../helpers';
 import { joinAttachmentHome, seedEntityHierarchy } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { setTestConfig } from '../test-utils';
@@ -94,7 +94,7 @@ describe('Read sweep of every route that names a row', async () => {
   const operations: Operation[] = Object.entries(paths).flatMap(([path, item]) =>
     (['get', 'patch', 'delete'] as const).flatMap((method) => {
       const operation = item[method];
-      // A switched-off route is refused before any guard, and an event stream stays open.
+      // A switched-off route is rejected before any guard, and an event stream stays open.
       const enabledBy = operation?.['x-enabled-by'] as ConfigSwitch | undefined;
       if (!operation || (enabledBy && !isSwitchOn(enabledBy))) return [];
       const streams = Object.values(operation.responses ?? {}).some((response) => 'content' in response && !!response.content?.['text/event-stream']);
@@ -311,16 +311,16 @@ describe('Read sweep of every route that names a row', async () => {
             const body = JSON.parse(text || '{}') as ErrorResponse;
             return {
               status: response.status,
-              // A 401, a `scopeGuard` 403 and the tenant guard's 403 (alike for a missing organization) refuse before any row is read.
+              // A 401, a `scopeGuard` 403 and the tenant guard's 403 (alike for a missing organization) reject before any row is read.
               beforeAnyRow:
                 response.status === 401 || (response.status === 403 && (body.reason === 'insufficient_scope' || body.resource === 'tenant')),
-              refusal: JSON.stringify(refusalOf(body)),
+              rejection: JSON.stringify(rejectionOf(body)),
               leaked: leaks(text, url),
             };
           };
           const [probe, missing] = [await answer(target.id), await answer(generateId())];
           if (probe.status !== 404 && !probe.beforeAnyRow) failures.push(`${label} answers ${probe.status}`);
-          else if (probe.refusal !== missing.refusal) failures.push(`${label} answers otherwise than for a missing id`);
+          else if (probe.rejection !== missing.rejection) failures.push(`${label} answers otherwise than for a missing id`);
           if (probe.leaked.length) failures.push(`${label} names ${probe.leaked.join(', ')}`);
         }
       }

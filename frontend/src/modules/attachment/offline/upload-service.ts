@@ -213,7 +213,7 @@ class AttachmentUploadService {
       // The row already holds a stored file, which other devices can fetch.
       if (status === 409) return attachmentStorage.recordKeysLinked(blob.id);
 
-      // A 404 can be a create still queued offline; any other judged request is refused for good.
+      // A 404 can be a create still queued offline; any other judged request is rejected for good.
       const isPermanent = judged && status !== 404;
       const attempts = isPermanent ? linkAttemptLimit : (blob.linkAttempts ?? 0) + 1;
       await attachmentStorage.recordLinkFailure(blob.id, error instanceof Error ? error.message : 'Link failed', attempts);

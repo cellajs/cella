@@ -14,10 +14,10 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 /** Why the last member import of a context stopped short. */
 export const ltiImportIssues = [
   'register_again',
-  'address_refused',
+  'address_rejected',
   'scope_not_granted',
-  'token_refused',
-  'members_refused',
+  'token_rejected',
+  'members_rejected',
   'retrying',
   'failed',
   'too_many_members',

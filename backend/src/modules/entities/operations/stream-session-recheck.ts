@@ -2,7 +2,7 @@
 
 import { baseDb } from '#/db/db';
 import { admitUserMemberships, sessionMemberships } from '#/middlewares/guard/admitted-bindings';
-import { findSessionStates, type SessionState, sessionRefusal } from '#/modules/auth/core';
+import { findSessionStates, type SessionState, sessionRejection } from '#/modules/auth/core';
 import type { StreamSubscriber } from '#/modules/entities/helpers/send-to-stream';
 import { closeStreams, type EndingReason } from '#/modules/entities/helpers/session-streams';
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
@@ -23,8 +23,8 @@ let rechecking = false;
 function staleSessionReason(session: SessionState | undefined): EndingReason | null {
   if (!session) return 'session_deleted';
   // A revoked row carries its reason (`sessions_revoked_reason_check`); an expired one carries none.
-  const refusal = sessionRefusal(session);
-  return refusal ? (session.revocationReason ?? refusal) : null;
+  const rejection = sessionRejection(session);
+  return rejection ? (session.revocationReason ?? rejection) : null;
 }
 
 /** The memberships the stream's session acts with now, admitted as `userGuard` admits a request's. */

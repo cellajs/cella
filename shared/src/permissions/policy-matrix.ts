@@ -55,7 +55,7 @@ const createChannelPolicyBuilder = (entityType: EntityType, channelType: Channel
 };
 
 /** The organization's `participant` setter: the template sets the role's one cell. */
-const refuseParticipantRow =
+const rejectParticipantRow =
   (entityType: EntityType): PolicySetter =>
   () => {
     throw new Error(
@@ -160,7 +160,7 @@ export const configurePermissions = (
     const builders = recordFromKeys(channelEntityTypes, (channelType) =>
       createChannelPolicyBuilder(entityType, channelType, resolved.hierarchy.getInviteRoles(channelType), entries),
     );
-    if (participant) builders.organization[participant] = refuseParticipantRow(entityType);
+    if (participant) builders.organization[participant] = rejectParticipantRow(entityType);
     // Cast: `recordFromKeys` cannot pair each channel with the roles the hierarchy declares for it.
     const channels = builders as ChannelPolicyBuilder;
 

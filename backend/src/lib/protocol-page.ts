@@ -57,14 +57,14 @@ export const protocolPage = (ctx: RequestContext, { body, script, frameAncestors
 };
 
 /** Title, text, and HTTP status for a rejected protocol step, formatting entity types like the frontend. */
-export const refusalOf = (ctx: RequestContext, err: unknown) => {
-  const refusal = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
-  const resourceTexts = resourceErrorTexts(refusal.type, refusal.entityType);
-  return { title: resourceTexts?.title ?? refusal.title, text: resourceTexts?.text ?? refusal.detail, status: refusal.status };
+export const rejectionOf = (ctx: RequestContext, err: unknown) => {
+  const rejection = toClientError(err, { path: ctx.req.path, method: ctx.req.method }, { exposeServerMessage: false });
+  const resourceTexts = resourceErrorTexts(rejection.type, rejection.entityType);
+  return { title: resourceTexts?.title ?? rejection.title, text: resourceTexts?.text ?? rejection.detail, status: rejection.status };
 };
 
 /** Scriptless, formless HTML page displaying a rejected protocol step's title and text. */
-export const refusalPage = (ctx: RequestContext, err: unknown, frameAncestors: string) => {
-  const { title, text, status } = refusalOf(ctx, err);
+export const rejectionPage = (ctx: RequestContext, err: unknown, frameAncestors: string) => {
+  const { title, text, status } = rejectionOf(ctx, err);
   return protocolPage(ctx, { body: html`<h1>${title}</h1><p>${text}</p>`, frameAncestors, status });
 };

@@ -14,7 +14,7 @@ import type { EnrichedChannel } from '~/modules/entities/types';
 import { findMembership, getCachedMemberships } from '~/modules/me/memberships-cache';
 import { meKeys } from '~/modules/me/query';
 import { reportInviteSend } from '~/modules/memberships/invite/invite-result';
-import { noteAnsweredMembership } from '~/modules/memberships/member-refresh';
+import { noteReturnedMembership } from '~/modules/memberships/member-refresh';
 import { memberQueryKeys, sendInBatches } from '~/modules/memberships/query';
 import type {
   DeleteMembershipsVariables,
@@ -47,7 +47,7 @@ const updateMyMembershipCache = (updatedMembership: Partial<MembershipBase> & { 
 
 /** The membership's stream echo refetches nothing: the create puts its channel in the lists. */
 export const addMyMembershipCache = (newMembership: MembershipBase) => {
-  noteAnsweredMembership(newMembership.id);
+  noteReturnedMembership(newMembership.id);
   writeMyMemberships((items) => [...items, newMembership]);
 };
 
@@ -75,7 +75,7 @@ type ChannelRef = Pick<UpdateMembershipVariables, 'channelId' | 'channelType'>;
 const similarMembersKey = ({ channelId, channelType }: ChannelRef, { organizationId }: QueryOrgContext) =>
   memberQueryKeys.list.similarMembers({ channelId, channelType, organizationId });
 
-/** The lists show a refused change until this fetch: lists kept from before it may be older than the server's. */
+/** The lists show a rejected change until this fetch: lists kept from before it may be older than the server's. */
 const refetchMemberLists = (channel: ChannelRef, org: QueryOrgContext) =>
   void queryClient.invalidateQueries({ queryKey: similarMembersKey(channel, org) });
 
@@ -97,14 +97,14 @@ export const useInviteMemberMutation = () =>
       return {
         results: results.flatMap((answer) => answer.results),
         outcomes: results.flatMap(({ outcomes }) => outcomes),
-        refusedEmails: results.flatMap(({ refusedEmails }) => refusedEmails),
+        rejectedEmails: results.flatMap(({ rejectedEmails }) => rejectedEmails),
         draft: results.some(({ draft }) => draft),
         unsent,
       };
     },
-    onSuccess: ({ outcomes, refusedEmails, draft, unsent }, { channel, shownOut }) => {
+    onSuccess: ({ outcomes, rejectedEmails, draft, unsent }, { channel, shownOut }) => {
       invalidateInvites(channel);
-      reportInviteSend({ outcomes, rejected: refusedEmails, unsent, draft }, shownOut, channel);
+      reportInviteSend({ outcomes, rejected: rejectedEmails, unsent, draft }, shownOut, channel);
     },
   });
 
@@ -162,7 +162,7 @@ export const useMemberUpdateMutation = () =>
       return context;
     },
     onSuccess: async (updatedMembership, { channelId, channelType, body, path }, { toastMessage }) => {
-      noteAnsweredMembership(updatedMembership.id);
+      noteReturnedMembership(updatedMembership.id);
       updateMyMembershipCache(updatedMembership);
       // A memberships read in flight may predate this write and overwrite it: a fresh read replaces the running one.
       // Catchup, which awaits the running read, gets the fresh one.

@@ -62,19 +62,19 @@ export async function splitReplayedItems<T extends ReplayTable & ProductEntityTa
  * Builds a create response from replayed, newly inserted, and concurrently committed rows, marking remaining skipped ids as rejected.
  * @returns Combined rows, rejected ids, and whether this request inserted at least one row.
  */
-export async function answerCreate<T extends ReplayTable & ProductEntityTable>(
+export async function buildCreateResponse<T extends ReplayTable & ProductEntityTable>(
   ctx: ActorContext,
   table: T,
   { replayed, fresh }: ReplaySplit<T, { id: string }>,
   inserted: InferSelectModel<T>[],
-): Promise<{ rows: InferSelectModel<T>[]; refusedIds: string[]; created: boolean }> {
+): Promise<{ rows: InferSelectModel<T>[]; rejectedIds: string[]; created: boolean }> {
   const insertedIds = new Set(inserted.map((row) => String(row.id)));
   const missingIds = fresh.map((item) => item.id).filter((id) => !insertedIds.has(id));
   const committedMeanwhile = missingIds.length > 0 ? await findReplayedRows(ctx, table, missingIds) : [];
   const committedIds = new Set(committedMeanwhile.map((row) => String(row.id)));
   return {
     rows: [...replayed, ...inserted, ...committedMeanwhile],
-    refusedIds: missingIds.filter((id) => !committedIds.has(id)),
+    rejectedIds: missingIds.filter((id) => !committedIds.has(id)),
     created: inserted.length > 0,
   };
 }
@@ -88,20 +88,20 @@ export async function splitDeleteByPermission(
   table: ReplayTable & { deletedBy: PgColumn },
   entityType: ProductEntityType,
   ids: string[],
-): Promise<{ allowedIds: string[]; refusedIds: string[] }> {
+): Promise<{ allowedIds: string[]; rejectedIds: string[] }> {
   if ('$client' in ctx.var.db) throw new Error('splitDeleteByPermission: the row locks need the transaction of the delete');
   const productTable = getEntityTable(entityType);
   const split = await partitionByPermission(ctx, 'delete', entityType, ids, { forUpdate: true });
 
   // Read after acquiring locks to catch rows deleted by a concurrent transaction.
-  const alreadyDeleted = split.refusedIds.length
+  const alreadyDeleted = split.rejectedIds.length
     ? await tenantRead(ctx, (readCtx) =>
         readCtx.var.db
           .select({ id: table.id })
           .from(table)
           .where(
             and(
-              inArray(table.id, split.refusedIds),
+              inArray(table.id, split.rejectedIds),
               isNotNull(table.deletedAt),
               requestOrganizationWhere(ctx, table),
               or(
@@ -115,5 +115,5 @@ export async function splitDeleteByPermission(
     : [];
   const deleted = new Set(alreadyDeleted.map(({ id }) => String(id)));
   if (!split.allowedIds.length && !deleted.size) throw new AppError(403, 'forbidden', 'warn', { entityType });
-  return { allowedIds: split.allowedIds, refusedIds: split.refusedIds.filter((id) => !deleted.has(id.toLowerCase())) };
+  return { allowedIds: split.allowedIds, rejectedIds: split.rejectedIds.filter((id) => !deleted.has(id.toLowerCase())) };
 }

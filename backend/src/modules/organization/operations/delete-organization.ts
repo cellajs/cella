@@ -11,7 +11,7 @@ import { log } from '#/utils/logger';
 /**
  * Deletes the context's organization by soft-deleting its tenant; members lose access in other processes once their
  * guard caches expire.
- * @throws The refusals of `getValidChannel` for `delete`.
+ * @throws The rejections of `getValidChannel` for `delete`.
  */
 export async function deleteOrganizationOp(ctx: ActorContext): Promise<void> {
   const { organizationId } = ctx.var;

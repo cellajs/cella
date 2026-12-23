@@ -206,8 +206,8 @@ const socketHandshake = (provider: MockProvider) =>
     provider.messageHandlers[5]?.(undefined, undefined, provider, true, 5);
   });
 
-const refusal = (status: 400 | 403 | 404 | 409 | 429 | 503, members?: Record<string, string | null>) =>
-  new ApiError({ status, type: 'refused', ...members });
+const rejection = (status: 400 | 403 | 404 | 409 | 429 | 503, members?: Record<string, string | null>) =>
+  new ApiError({ status, type: 'rejected', ...members });
 
 /** A promise a test settles by hand: a request in flight. */
 function deferred<T>() {
@@ -299,8 +299,8 @@ describe('yjs over HTTP: the ledger', () => {
 });
 
 describe('yjs over HTTP: final answers', () => {
-  /** HTTP mode with one unsaved edit, whose post the given answer refuses. */
-  async function refusedEdit(error: unknown) {
+  /** HTTP mode with one unsaved edit, whose post the given answer rejects. */
+  async function rejectedEdit(error: unknown) {
     const mounted = await mountConnection();
     await enterHttp(mounted.provider);
     pushYjsUpdate.mockRejectedValueOnce(error);
@@ -309,18 +309,18 @@ describe('yjs over HTTP: final answers', () => {
     return mounted;
   }
 
-  it('must not drop or retry edits the routes refuse for good: each final answer parks them under the reason it names', async () => {
+  it('must not drop or retry edits the routes reject for good: each final answer parks them under the reason it names', async () => {
     const answers = [
-      [refusal(404), 'deleted'],
-      [refusal(403), 'denied'],
-      [refusal(400), 'refused'],
-      [refusal(409, { seedId: 'gen-2' }), 'replaced'],
+      [rejection(404), 'deleted'],
+      [rejection(403), 'denied'],
+      [rejection(400), 'rejected'],
+      [rejection(409, { seedId: 'gen-2' }), 'replaced'],
     ] as const;
 
     for (const [error, reason] of answers) {
       pushYjsUpdate.mockClear();
       writer.park.mockClear();
-      await refusedEdit(error);
+      await rejectedEdit(error);
       await advance(120_000);
 
       expect(writer.park, reason).toHaveBeenCalledExactlyOnceWith(reason);
@@ -331,7 +331,7 @@ describe('yjs over HTTP: final answers', () => {
   });
 
   it('pulls on a 409 with no document, which seeds it, then posts again', async () => {
-    const { state } = await refusedEdit(refusal(409, { seedId: null }));
+    const { state } = await rejectedEdit(rejection(409, { seedId: null }));
 
     expect(pullYjsDocument).toHaveBeenCalledTimes(2);
     expect(pushYjsUpdate).toHaveBeenCalledTimes(2);
@@ -342,7 +342,7 @@ describe('yjs over HTTP: final answers', () => {
   it('backs off on 429 and 5xx: the post goes again after 1 s, then 2 s, and the status stays', async () => {
     const { provider, doc, state } = await mountConnection();
     await enterHttp(provider);
-    pushYjsUpdate.mockRejectedValueOnce(refusal(429)).mockRejectedValueOnce(refusal(503));
+    pushYjsUpdate.mockRejectedValueOnce(rejection(429)).mockRejectedValueOnce(rejection(503));
 
     await edit(doc, 'edit');
     await advance(500);

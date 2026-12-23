@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { adminRole, defaultHeaders } from './fixtures';
-import { createOrganizationAdminUser, createTestOrganization, createTestSession, expectRefusal } from './helpers';
+import { createOrganizationAdminUser, createTestOrganization, createTestSession, expectRejection } from './helpers';
 import { clearSecurityTestData } from './security/helpers';
 import { createAppClient } from './test-client';
 
@@ -27,10 +27,10 @@ describe.skipIf(!second)('Organization default language', async () => {
     return { path: { organizationId: organization.id }, headers };
   };
 
-  it('refuses languages that leave the default out, and keeps the row', async () => {
+  it('rejects languages that leave the default out, and keeps the row', async () => {
     const { path, headers } = await seed([first, second], first);
 
-    await expectRefusal(await call(updateOrganization, { path, body: { languageCodes: [second] }, headers }), 400, 'default_language_not_offered');
+    await expectRejection(await call(updateOrganization, { path, body: { languageCodes: [second] }, headers }), 400, 'default_language_not_offered');
 
     const [stored] = await db
       .select({ languageCodes: organizationsTable.languageCodes, defaultLanguageCode: organizationsTable.defaultLanguageCode })

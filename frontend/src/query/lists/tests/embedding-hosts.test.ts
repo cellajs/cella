@@ -35,7 +35,7 @@ const { createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { patchEmbeddingHostsOf } = await import('~/query/lists/embedding-hosts');
-const { patchRow, writeAnsweredRow } = await import('~/query/writes/product-update');
+const { patchRow, writeReturnedRow } = await import('~/query/writes/product-update');
 const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
 const { createStxForDelete } = await import('~/query/writes/stx');
@@ -138,20 +138,20 @@ describe('the write steps of an embedded product', () => {
     patchRow(labelType, 'l1', { name: 'patched' });
     expect(hostCopies()).toMatchObject([{ name: 'patched' }]);
 
-    writeAnsweredRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
+    writeReturnedRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
     expect(hostCopies()).toMatchObject([{ name: 'stored' }]);
   });
 
-  it('strips the host copies as a delete is made, and reads the hosts again once the server refuses it', async () => {
-    let answer: (value: { refusedIds: string[] }) => void = () => {};
-    const send = vi.fn(() => new Promise<{ refusedIds: string[] }>((resolve) => (answer = resolve)));
+  it('strips the host copies as a delete is made, and reads the hosts again once the server rejects it', async () => {
+    let answer: (value: { rejectedIds: string[] }) => void = () => {};
+    const send = vi.fn(() => new Promise<{ rejectedIds: string[] }>((resolve) => (answer = resolve)));
     const mutation = queryClient.getMutationCache().build(queryClient, productDeleteOptions({ keys: labelKeys, send }));
     const deleted = mutation.execute({ organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
 
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     expect(hostCopies()).toEqual([]);
 
-    answer({ refusedIds: ['l1'] });
+    answer({ rejectedIds: ['l1'] });
     await deleted;
     expect(hostsInvalidated()).toBe(true);
   });

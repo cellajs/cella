@@ -96,7 +96,7 @@ export const seenStore = createStore<SeenStoreState>()(
               parts.map((part) => `${part.productType}(${part.productIds.size})`),
             );
 
-          // `keepalive` carries a request past an unload, and a browser refuses it past 64 KiB of bodies in flight.
+          // `keepalive` carries a request past an unload, and a browser rejects it past 64 KiB of bodies in flight.
           const keepalive = document.visibilityState === 'hidden';
           // Every request starts in this task: a hidden tab may run no other.
           await Promise.all(

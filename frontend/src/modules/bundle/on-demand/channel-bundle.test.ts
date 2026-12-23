@@ -218,7 +218,7 @@ describe('channelBundleEntries without documents', () => {
     };
 
     const withDocuments = await collectBundle(channelBundleEntries(scope, options('documents')));
-    expect(finishBundle(withDocuments.entries, withDocuments.content, browserZipLimits)).toHaveProperty('refusal');
+    expect(finishBundle(withDocuments.entries, withDocuments.content, browserZipLimits)).toHaveProperty('rejection');
 
     const dataOnly = await collectBundle(channelBundleEntries(scope, options('data')));
     expect(dataOnly.entries.map(({ path }) => path)).toEqual(['data/attachment.jsonl', 'attachments.csv']);

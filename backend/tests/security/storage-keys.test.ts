@@ -10,7 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { deleteStoredObjects } from '#/lib/object-storage';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { adminRole, defaultHeaders, overrideConfig } from '../fixtures';
-import { expectRefusal, maintenanceDb } from '../helpers';
+import { expectRejection, maintenanceDb } from '../helpers';
 import { attachmentBody, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient, dataOf } from '../test-client';
@@ -73,7 +73,7 @@ describe('Attachment storage keys', async () => {
   it("must not plant another tenant's storage key via batchCreateAttachments", async () => {
     const id = generateId();
     const { error, response } = await create(bodyFor(id, { original: keyOf(victim, 'contract.pdf') }));
-    await expectRefusal({ response, error }, 400, 'invalid_request');
+    await expectRejection({ response, error }, 400, 'invalid_request');
     expect(await rowExists(id)).toBe(false);
   });
 
@@ -81,7 +81,7 @@ describe('Attachment storage keys', async () => {
     const coMember = await createOrgUser(attacker.organization.id, 'storage-key-owner');
     const id = generateId();
     const { error, response } = await create(bodyFor(id, { original: `${attacker.organization.id}/${coMember.id}/payroll.pdf` }));
-    await expectRefusal({ response, error }, 400, 'invalid_request');
+    await expectRejection({ response, error }, 400, 'invalid_request');
     expect(await rowExists(id)).toBe(false);
   });
 
@@ -107,7 +107,7 @@ describe('Attachment storage keys', async () => {
     for (const original of vectors) {
       const id = generateId();
       const { error, response } = await create(bodyFor(id, { original }));
-      await expectRefusal({ response, error }, 400, 'invalid_request', original);
+      await expectRejection({ response, error }, 400, 'invalid_request', original);
       expect(await rowExists(id), original).toBe(false);
     }
   });
@@ -131,7 +131,7 @@ describe('Attachment storage keys', async () => {
       expect(signed.response.status).toBe(200);
       const result = dataOf(signed);
       expect(result.results, planted).toEqual([]);
-      expect(result.refusedIds, planted).toEqual([id]);
+      expect(result.rejectedIds, planted).toEqual([id]);
     }
   });
 
@@ -162,14 +162,14 @@ describe('Attachment storage keys', async () => {
   it('must not sign a planted key already stored on a row via presignAttachmentUrls', async () => {
     const id = generateId();
     expect((await create(bodyFor(id, { original: keyOf(attacker, 'own.pdf') }))).response.status).toBe(201);
-    // A row written before keys were checked: presign refuses the planted key without the create check.
+    // A row written before keys were checked: presign rejects the planted key without the create check.
     expect(await plantKeys(id, keyOf(victim, 'contract.pdf'))).toHaveLength(1);
 
     const signed = await presign(id);
     expect(signed.response.status).toBe(200);
     const result = dataOf(signed);
     expect(result.results).toEqual([]);
-    expect(result.refusedIds).toEqual([id]);
+    expect(result.rejectedIds).toEqual([id]);
   });
 
   it('stores an attachment private and signs its key under the organization prefix (positive control)', async () => {
@@ -181,7 +181,7 @@ describe('Attachment storage keys', async () => {
     const signed = await presign(id);
     expect(signed.response.status).toBe(200);
     const result = dataOf(signed);
-    expect(result.refusedIds).toEqual([]);
+    expect(result.rejectedIds).toEqual([]);
     expect(result.results[0]?.url).toContain(key);
   });
 
@@ -189,7 +189,7 @@ describe('Attachment storage keys', async () => {
   it("must not store a link that loads another site's picture or player, opens a script, names storage or passes as a file", async () => {
     const linkCard = { url: 'https://example.com/post', kind: 'page', description: '', image: null, icon: null, playerUrl: null };
     const link = { contentType: linkContentType, size: 0, keys: {}, filename: 'example.com', linkCard };
-    const refused = [
+    const rejected = [
       { ...link, linkCard: { ...linkCard, image: 'https://evil.example/pixel.png' } },
       { ...link, linkCard: { ...linkCard, url: 'javascript:alert(1)' } },
       { ...link, linkCard: { ...linkCard, kind: 'video', playerUrl: 'https://login.evil.example/embed' } },
@@ -198,7 +198,7 @@ describe('Attachment storage keys', async () => {
       // A file under the link content type would skip the stored-size check.
       { contentType: linkContentType },
     ];
-    for (const fields of refused) {
+    for (const fields of rejected) {
       const id = generateId();
       const { response } = await create(attachmentBody(id, attackerPlan, fields));
       expect(response.status, JSON.stringify(fields)).toBe(400);
@@ -237,7 +237,11 @@ describe('Attachment storage keys', async () => {
     expect(token.response.status).toBe(401);
 
     const id = generateId();
-    await expectRefusal(await create(bodyFor(id, { original: keyOf(attacker, 'member.pdf') }), bearerHeaders(clientSecret)), 400, 'invalid_request');
+    await expectRejection(
+      await create(bodyFor(id, { original: keyOf(attacker, 'member.pdf') }), bearerHeaders(clientSecret)),
+      400,
+      'invalid_request',
+    );
     expect(await rowExists(id)).toBe(false);
   });
 
@@ -269,7 +273,7 @@ describe('Attachment storage keys', async () => {
       expect((await link(id, keys)).response.status).toBe(200);
 
       const { response, error } = await link(id, { original: keyOf(attacker, 'other.png') });
-      await expectRefusal({ response, error }, 409, 'invalid_request');
+      await expectRejection({ response, error }, 409, 'invalid_request');
       expect(await keysOf(id)).toEqual(keys);
     });
 
@@ -279,23 +283,23 @@ describe('Attachment storage keys', async () => {
       const keys = { original: `${attacker.organization.id}/${coAdmin.id}/theirs.png` };
 
       const { response, error } = await link(id, keys, coAdmin.sessionCookie);
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
       expect(await keysOf(id)).toEqual({ original: localKey });
     });
 
     it("must not link a key outside the uploader's own prefix, or a local key", async () => {
       const id = await createLocal();
       const coMember = await createOrgUser(attacker.organization.id, 'storage-co-member');
-      const refused = [
+      const rejected = [
         keyOf(victim, 'contract.pdf'),
         `${attacker.organization.id}/${coMember.id}/theirs.png`,
         `${attacker.organization.id}/${attacker.user.id}/../${coMember.id}/theirs.png`,
         localKey,
         '',
       ];
-      for (const original of refused) {
+      for (const original of rejected) {
         const { response, error } = await link(id, { original });
-        await expectRefusal({ response, error }, 400, 'invalid_request', original);
+        await expectRejection({ response, error }, 400, 'invalid_request', original);
       }
       expect(await keysOf(id)).toEqual({ original: localKey });
     });
@@ -305,7 +309,7 @@ describe('Attachment storage keys', async () => {
       await maintenanceDb.update(attachmentsTable).set({ deletedAt: new Date().toISOString() }).where(eq(attachmentsTable.id, id));
 
       const { response, error } = await link(id, { original: keyOf(attacker, 'late.png') });
-      await expectRefusal({ response, error }, 404, 'not_found');
+      await expectRejection({ response, error }, 404, 'not_found');
     });
   });
 
@@ -348,21 +352,21 @@ describe('Attachment storage keys', async () => {
 
       // A retry after a lost response, then a second edit made on the file that is gone.
       expect((await replace(id, cropped, original)).response.status).toBe(200);
-      await expectRefusal(await replace(id, keyOf(attacker, 'other.png'), original), 409, 'invalid_request');
+      await expectRejection(await replace(id, keyOf(attacker, 'other.png'), original), 409, 'invalid_request');
       expect(await fileOf(id)).toMatchObject({ keys: { original: cropped }, fileReplacedAt: replaced.fileReplacedAt });
     });
 
     it("must not store a key outside the caller's own prefix, or a local key", async () => {
       const { id, original } = await createStored('kept.png');
       const coMember = await createOrgUser(attacker.organization.id, 'replace-co-member');
-      const refused = [
+      const rejected = [
         keyOf(victim, 'contract.pdf'),
         `${attacker.organization.id}/${coMember.id}/theirs.png`,
         `${attacker.organization.id}/${attacker.user.id}/../${coMember.id}/theirs.png`,
         'blob:http://localhost:3000/0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c',
         '',
       ];
-      for (const planted of refused) await expectRefusal(await replace(id, planted, original), 400, 'invalid_request', planted);
+      for (const planted of rejected) await expectRejection(await replace(id, planted, original), 400, 'invalid_request', planted);
       expect(await fileOf(id)).toEqual({ keys: { original }, fileReplacedAt: null, fileReplacedBy: null });
       expect(deletedKeys()).toEqual([]);
     });
@@ -386,8 +390,8 @@ describe('Attachment storage keys', async () => {
         createdBy: victim.user.id,
       });
 
-      await expectRefusal(await replace(id, keyOf(attacker, 'mine.png'), original, victim), 403, 'forbidden');
-      await expectRefusal(await replace(id, keyOf(attacker, 'mine.png'), original), 404, 'not_found');
+      await expectRejection(await replace(id, keyOf(attacker, 'mine.png'), original, victim), 403, 'forbidden');
+      await expectRejection(await replace(id, keyOf(attacker, 'mine.png'), original), 404, 'not_found');
       expect(await fileOf(id)).toEqual({ keys: { original }, fileReplacedAt: null, fileReplacedBy: null });
       expect(deletedKeys()).toEqual([]);
     });
@@ -410,7 +414,7 @@ describe('Attachment storage keys', async () => {
         [published.id, published.original],
         [link, ''],
       ]) {
-        await expectRefusal(await replace(id, keyOf(attacker, 'new.png'), replacesKey), 409, 'invalid_request', id);
+        await expectRejection(await replace(id, keyOf(attacker, 'new.png'), replacesKey), 409, 'invalid_request', id);
       }
       expect(deletedKeys()).toEqual([]);
     });

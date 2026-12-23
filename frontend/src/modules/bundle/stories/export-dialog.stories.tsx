@@ -96,8 +96,8 @@ export const Offline: Story = {
   },
 };
 
-export const Refused: Story = {
-  render: () => form({ alert: { refusal: { source: 'plan', reason: 'too_many_text_entries' } } }),
+export const Rejected: Story = {
+  render: () => form({ alert: { rejection: { source: 'plan', reason: 'too_many_text_entries' } } }),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/Choose Data/)).toBeVisible();
   },

@@ -81,7 +81,7 @@ describe('Full CDC Flow', () => {
 
   it('must not hand two memberships removed in one transaction to the API as one event', async () => {
     const members = await insertUsers({ var: { db } }, { users: [mockUser(), mockUser()] });
-    // Not admins: the database refuses a delete that takes the organization's last admin.
+    // Not admins: the database rejects a delete that takes the organization's last admin.
     const memberships = members.map((member) => ({ ...mockChannelMembership('organization', testOrg, member), role: memberRole }));
     await db.insert(membershipsTable).values(memberships);
     const membershipIds = memberships.map((membership) => membership.id as string);

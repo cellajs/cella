@@ -29,7 +29,7 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from '../fixtures';
-import { createTestOrganization, expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
+import { createTestOrganization, expectRejection, insertOrgMembership, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -50,8 +50,8 @@ const forbidden = { status: 403, type: 'forbidden' };
 interface Row {
   route: string;
   attempt: (as: Session) => Promise<TestResult>;
-  /** The refusal of a foreign id, the same as for an id that names nothing. */
-  refusal?: { status: number; type: string };
+  /** The rejection of a foreign id, the same as for an id that names nothing. */
+  rejection?: { status: number; type: string };
   unchanged?: () => Promise<void>;
 }
 
@@ -120,7 +120,7 @@ describe('Cross-organization API isolation', async () => {
           body: { ids: [attachmentB.id], stx: { mutationId: generateId(), sourceId: 'cross-org' } },
           headers: headers(as),
         }),
-      refusal: forbidden,
+      rejection: forbidden,
       unchanged: async () => expect((await attachmentRow(attachmentB.id)).deletedAt).toBeNull(),
     },
     {
@@ -184,9 +184,9 @@ describe('Cross-organization API isolation', async () => {
     },
   ];
 
-  it.each(rows)("must not reach org B via $route on org A's path", async ({ attempt, refusal = notFound, unchanged }) => {
+  it.each(rows)("must not reach org B via $route on org A's path", async ({ attempt, rejection = notFound, unchanged }) => {
     // The channel resolves inside the URL's organization, also for the insider who holds a role in org B.
-    for (const attacker of [tenant, insider]) await expectRefusal(await attempt(attacker), refusal.status, refusal.type);
+    for (const attacker of [tenant, insider]) await expectRejection(await attempt(attacker), rejection.status, rejection.type);
     await unchanged?.();
   });
 
@@ -206,7 +206,7 @@ describe('Cross-organization API isolation', async () => {
         headers: headers(attacker),
       });
       expect(deleted.response.status).toBe(200);
-      expect(dataOf(deleted).refusedIds).toEqual([attachmentB.id]);
+      expect(dataOf(deleted).rejectedIds).toEqual([attachmentB.id]);
       expect((await attachmentRow(own)).deletedAt).not.toBeNull();
       expect((await attachmentRow(attachmentB.id)).deletedAt).toBeNull();
     }
@@ -221,7 +221,7 @@ describe('Cross-organization API isolation', async () => {
     );
     const adminOwnedName = (await attachmentRow(adminOwned)).name;
 
-    for (const [attacker, refused] of [
+    for (const [attacker, rejected] of [
       [tenant, [attachmentB.id]],
       [insider, [adminOwned, attachmentB.id]],
     ] as const) {
@@ -231,11 +231,11 @@ describe('Cross-organization API isolation', async () => {
 
       const updated = await call(batchUpdateAttachments, {
         path,
-        body: [own, ...refused].map((id) => ({ id, ops: { name: 'Renamed by a batch' }, stx: renameStx() })),
+        body: [own, ...rejected].map((id) => ({ id, ops: { name: 'Renamed by a batch' }, stx: renameStx() })),
         headers: headers(attacker),
       });
       expect(updated.response.status).toBe(200);
-      expect(dataOf(updated).refusedIds).toEqual(refused);
+      expect(dataOf(updated).rejectedIds).toEqual(rejected);
       expect((await attachmentRow(own)).name).toBe('Renamed by a batch');
     }
     expect((await attachmentRow(adminOwned)).name).toBe(adminOwnedName);
@@ -244,7 +244,7 @@ describe('Cross-organization API isolation', async () => {
 
   it('must not reach a user outside a shared organization via getUser or listUsers', async () => {
     const one = await call(getUser, { path: { userId: userB.id }, headers: headers(tenant) });
-    await expectRefusal(one, 403, 'forbidden');
+    await expectRejection(one, 403, 'forbidden');
     const listedFor = async (as: Session) => {
       const listed = await call(listUsers, { headers: headers(as) });
       expect(listed.response.status).toBe(200);
@@ -269,7 +269,7 @@ describe('Cross-organization API isolation', async () => {
       path: { organizationId: tenant.organization.id, attachmentId: attachmentB.id },
       headers: headers(insider),
     });
-    await expectRefusal({ response, error }, 404, 'not_found');
+    await expectRejection({ response, error }, 404, 'not_found');
   });
 
   it('reaches each organization on its own path (positive control)', async () => {

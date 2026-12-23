@@ -9,22 +9,22 @@ import { log } from '#/utils/logger';
 
 /**
  * Deletes these users except the acting admin, other system admins and an organization's last admin; each id not
- * deleted comes back in `refusedIds`. Targets that are together an organization's only admins are all refused.
+ * deleted comes back in `rejectedIds`. Targets that are together an organization's only admins are all rejected.
  */
 export async function deleteUsersOp(ctx: UserContext, ids: string[]) {
   const targets = await findExistingUserIds(ctx, { ids });
   const admins = targets.length ? await findSystemRoleHolders(ctx, { userIds: targets.map(({ id }) => id), role: 'admin' }) : [];
-  const refused = new Set([ctx.var.user.id, ...admins.map(({ userId }) => userId)]);
+  const rejected = new Set([ctx.var.user.id, ...admins.map(({ userId }) => userId)]);
 
-  const candidates = targets.map(({ id }) => id).filter((id) => !refused.has(id));
-  for (const { userId } of await findOrganizationsLeftWithoutAdmin(ctx, { userIds: candidates })) refused.add(userId);
+  const candidates = targets.map(({ id }) => id).filter((id) => !rejected.has(id));
+  for (const { userId } of await findOrganizationsLeftWithoutAdmin(ctx, { userIds: candidates })) rejected.add(userId);
 
-  const deletedIds = candidates.filter((id) => !refused.has(id));
-  const refusedIds = ids.filter((id) => !deletedIds.includes(id));
-  if (!deletedIds.length) return { results: [], refusedIds };
+  const deletedIds = candidates.filter((id) => !rejected.has(id));
+  const rejectedIds = ids.filter((id) => !deletedIds.includes(id));
+  if (!deletedIds.length) return { results: [], rejectedIds };
 
   await deleteAccounts(ctx, { userIds: deletedIds });
   log.info('Users deleted', { count: deletedIds.length, ids: deletedIds });
 
-  return { results: [], refusedIds };
+  return { results: [], rejectedIds };
 }

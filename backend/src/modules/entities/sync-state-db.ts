@@ -33,7 +33,7 @@ export const syncStateTable = defineTable('sync_state', {
   generation: integer().notNull().default(1),
   requested: varchar({ enum: ['verify', 'rebuild'] }),
   /** Timestamp of the last completed CDC request; rebuild times are recorded on `sync_incidents`. */
-  answeredAt: isoTimestamp(),
+  respondedAt: isoTimestamp(),
   fence: jsonb().$type<SyncFence>(),
 });
 

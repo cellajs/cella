@@ -20,46 +20,46 @@ interface Case {
   addresses?: ResolvedAddress[];
   answer?: () => Response;
   mode?: ConfigMode;
-  refusal: 'outbound_request_refused' | 'outbound_request_failed';
+  rejection: 'outbound_request_rejected' | 'outbound_request_failed';
 }
 
-// An attacker who supplies the address aims the backend at the network it runs in: every row must be refused.
+// An attacker who supplies the address aims the backend at the network it runs in: every row must be rejected.
 const cases: Case[] = [
-  { name: 'a private IPv4 address', addresses: [ipv4('10.0.0.5')], refusal: 'outbound_request_refused' },
-  { name: 'loopback outside development', addresses: [ipv4('127.0.0.1')], mode: 'production', refusal: 'outbound_request_refused' },
-  { name: 'the link-local metadata address', addresses: [ipv4('169.254.169.254')], refusal: 'outbound_request_refused' },
-  { name: 'a unique-local IPv6 address', addresses: [ipv6('fd12:3456::1')], refusal: 'outbound_request_refused' },
-  { name: 'an IPv4-mapped private address', addresses: [ipv6('::ffff:192.168.1.1')], refusal: 'outbound_request_refused' },
-  { name: 'an IPv4-mapped address in hex', addresses: [ipv6('::ffff:a9fe:a9fe')], refusal: 'outbound_request_refused' },
-  { name: 'a private address literal', url: 'https://[fd00::1]/configuration', refusal: 'outbound_request_refused' },
-  { name: 'a host with one public and one private address', addresses: [publicAddress, ipv4('10.0.0.5')], refusal: 'outbound_request_refused' },
+  { name: 'a private IPv4 address', addresses: [ipv4('10.0.0.5')], rejection: 'outbound_request_rejected' },
+  { name: 'loopback outside development', addresses: [ipv4('127.0.0.1')], mode: 'production', rejection: 'outbound_request_rejected' },
+  { name: 'the link-local metadata address', addresses: [ipv4('169.254.169.254')], rejection: 'outbound_request_rejected' },
+  { name: 'a unique-local IPv6 address', addresses: [ipv6('fd12:3456::1')], rejection: 'outbound_request_rejected' },
+  { name: 'an IPv4-mapped private address', addresses: [ipv6('::ffff:192.168.1.1')], rejection: 'outbound_request_rejected' },
+  { name: 'an IPv4-mapped address in hex', addresses: [ipv6('::ffff:a9fe:a9fe')], rejection: 'outbound_request_rejected' },
+  { name: 'a private address literal', url: 'https://[fd00::1]/configuration', rejection: 'outbound_request_rejected' },
+  { name: 'a host with one public and one private address', addresses: [publicAddress, ipv4('10.0.0.5')], rejection: 'outbound_request_rejected' },
   {
     name: 'a redirect',
     answer: () => new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/' } }),
-    refusal: 'outbound_request_refused',
+    rejection: 'outbound_request_rejected',
   },
   {
     name: 'an oversized body behind a small Content-Length',
     answer: () => new Response('x'.repeat(300 * 1024), { headers: { 'Content-Length': '10' } }),
-    refusal: 'outbound_request_failed',
+    rejection: 'outbound_request_failed',
   },
   {
     name: 'plain HTTP outside development',
     url: 'http://platform.example.edu/configuration',
     mode: 'production',
-    refusal: 'outbound_request_refused',
+    rejection: 'outbound_request_rejected',
   },
 ];
 
 describe('guardedFetch', () => {
   it.each(cases)(
-    'refuses $name',
-    async ({ url = 'https://platform.example.edu/configuration', addresses = [publicAddress], answer, mode, refusal }) => {
+    'rejects $name',
+    async ({ url = 'https://platform.example.edu/configuration', addresses = [publicAddress], answer, mode, rejection }) => {
       if (mode) Reflect.set(appConfig, 'mode', mode);
       const transport = vi.fn<GuardedTransport>(async () => (answer ? answer() : new Response('{}')));
 
-      await expect(guardedFetch(url, { resolve: async () => addresses, transport })).rejects.toMatchObject({ type: refusal });
-      // A refused address is never connected to.
+      await expect(guardedFetch(url, { resolve: async () => addresses, transport })).rejects.toMatchObject({ type: rejection });
+      // A rejected address is never connected to.
       if (!answer) expect(transport).not.toHaveBeenCalled();
     },
   );
@@ -78,31 +78,31 @@ describe('guardedFetch redirects', () => {
   const redirectTo = (location: string) => new Response(null, { status: 302, headers: { Location: location } });
   const resolveHost = async (hostname: string) => [hostname === 'internal.example.edu' ? ipv4('10.0.0.5') : publicAddress];
 
-  it('refuses a redirect into a private address without connecting to it', async () => {
+  it('rejects a redirect into a private address without connecting to it', async () => {
     const transport = vi.fn<GuardedTransport>(async () => redirectTo('https://internal.example.edu/'));
 
     const fetching = guardedFetch('https://platform.example.edu/', { maxRedirects: 5, resolve: resolveHost, transport });
 
-    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'address' } });
+    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_rejected', meta: { reason: 'address' } });
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses the redirect past its limit', async () => {
+  it('rejects the redirect past its limit', async () => {
     const transport = vi.fn<GuardedTransport>(async ({ url }) => redirectTo(`${url.href}x`));
 
     const fetching = guardedFetch('https://platform.example.edu/', { maxRedirects: 5, resolve: resolveHost, transport });
 
-    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'redirect' } });
+    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_rejected', meta: { reason: 'redirect' } });
     expect(transport).toHaveBeenCalledTimes(6);
   });
 
-  it('refuses a redirect from HTTPS to plain HTTP outside development', async () => {
+  it('rejects a redirect from HTTPS to plain HTTP outside development', async () => {
     Reflect.set(appConfig, 'mode', 'production');
     const transport = vi.fn<GuardedTransport>(async () => redirectTo('http://platform.example.edu/'));
 
     const fetching = guardedFetch('https://platform.example.edu/', { maxRedirects: 5, resolve: resolveHost, transport });
 
-    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'scheme' } });
+    await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_rejected', meta: { reason: 'scheme' } });
   });
 });
 
@@ -144,7 +144,7 @@ describe('guardedFetch over sockets', () => {
     expect(resolve).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a gzip body that inflates past the cap', async () => {
+  it('rejects a gzip body that inflates past the cap', async () => {
     const fetching = guardedFetch(`${origin}/gzip`, { resolve: async () => [loopback] });
 
     await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_failed', meta: { reason: 'too_large' } });
@@ -156,7 +156,7 @@ describe('guardedFetch over sockets', () => {
     await expect(fetching).rejects.toMatchObject({ type: 'outbound_request_failed', meta: { reason: 'timeout' } });
   });
 
-  it('tries the next vetted address when the first refuses the connection', async () => {
+  it('tries the next vetted address when the first rejects the connection', async () => {
     // Nothing listens on ::1 at the fixture's port, where `localhost` on macOS resolves first.
     const response = await guardedFetch(`${origin}/`, { resolve: async () => [ipv6('::1'), loopback] });
 

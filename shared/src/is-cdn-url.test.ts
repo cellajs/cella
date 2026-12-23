@@ -24,7 +24,7 @@ describe('isCDNUrl', () => {
     expect(isCDNUrl(`${publicCdn}:8443/pixel.png`)).toBe(false);
   });
 
-  it('refuses empty and non-https input', () => {
+  it('rejects empty and non-https input', () => {
     expect(isCDNUrl(undefined)).toBe(false);
     expect(isCDNUrl('')).toBe(false);
     expect(isCDNUrl(publicCdn.replace(/^https:/, 'http:'))).toBe(false);

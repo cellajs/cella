@@ -64,7 +64,7 @@ describe('the channel draft rule', () => {
     expect(getDecision(rules, { visitor: true }, project(null)).can.read).toBe(false);
   });
 
-  it('refuses a row of a type with drafts that lacks publishedAt, which would read as published', () => {
+  it('rejects a row of a type with drafts that lacks publishedAt, which would read as published', () => {
     const { publishedAt: _, ...narrowed } = project(null).fields ?? {};
     const row = { ...project(null), fields: narrowed };
     expect(() => getDecision(rules, actorWith([]), row)).toThrow(/publishedAt/);

@@ -104,8 +104,8 @@ const organizationRole = (role: string) => {
   return match;
 };
 
-/** Refuses a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
-const refuseOwnDatabase = () => {
+/** Rejects a database someone works in: its admin would get factors nobody holds, and showcase rows would mix in. */
+const rejectOwnDatabase = () => {
   const envFile = new URL('../../../.env', import.meta.url);
   const fileEnv = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
   // The app's showcase rows go through its operations, which write on the runtime pool
@@ -113,7 +113,7 @@ const refuseOwnDatabase = () => {
     env.DATABASE_ADMIN_URL === (fileEnv.DATABASE_ADMIN_URL ?? localDatabaseUrl('dev', 'postgres')) ||
     env.DATABASE_URL === (fileEnv.DATABASE_URL ?? localDatabaseUrl('dev', 'runtime_role'));
   if (own) {
-    throw new Error('the showcase refuses the database .env names: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
+    throw new Error('the showcase rejects the database .env names: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
   }
   if ((env.ADMIN_EMAIL ?? defaultAdminUser.email) !== showcase.admin.email) {
     throw new Error(`the showcase admin is ${showcase.admin.email}: export ADMIN_EMAIL=${showcase.admin.email}.`);
@@ -305,4 +305,4 @@ export const showcaseSeed = async () => {
   console.info(`${checkMark} Marked all but the newest ${showcase.unreadNotifications} mentions read`);
 };
 
-export const seedConfig: SeedScript = { name: 'showcase', run: showcaseSeed, explicit: true, precheck: refuseOwnDatabase };
+export const seedConfig: SeedScript = { name: 'showcase', run: showcaseSeed, explicit: true, precheck: rejectOwnDatabase };

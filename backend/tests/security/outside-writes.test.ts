@@ -13,7 +13,7 @@ import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestUser, expectRefusal, insertOrgMembership, maintenanceDb } from '../helpers';
+import { createTestOrganization, createTestUser, expectRejection, insertOrgMembership, maintenanceDb } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
@@ -70,8 +70,8 @@ describe('access written outside this process', async () => {
       rowData: membership,
     } as never);
 
-    // The tenant guard refuses first: the member holds no membership in the tenant any more.
-    await expectRefusal(await read(), 403, 'forbidden');
+    // The tenant guard rejects first: the member holds no membership in the tenant any more.
+    await expectRejection(await read(), 403, 'forbidden');
   });
 
   it('must not keep a session reading once another process revoked it and the cached entry expired', async () => {
@@ -84,6 +84,6 @@ describe('access written outside this process', async () => {
     // Sessions are not captured by CDC: another process's revocation counts here once the 10-second entry is gone.
     clearSessionCache();
 
-    await expectRefusal(await read(), 401, 'session_revoked');
+    await expectRejection(await read(), 401, 'session_revoked');
   });
 });

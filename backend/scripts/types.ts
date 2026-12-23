@@ -31,6 +31,6 @@ export interface SeedScript {
   allowProduction?: boolean;
   /** Runs only when named (`pnpm seed <name>`), never in a full seed. */
   explicit?: boolean;
-  /** Throws to refuse the database, before the run migrates it. */
+  /** Throws to reject the database, before the run migrates it. */
   precheck?: () => void;
 }

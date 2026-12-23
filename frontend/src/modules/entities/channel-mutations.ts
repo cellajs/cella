@@ -13,10 +13,10 @@ import { getEntityQueryKeys, hasEntityQueryKeys } from '~/query/lists/entity-que
 import { forEachListQuery } from '~/query/lists/list-data';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
-/** `refusalReasons` maps a reason to the ids of the rows the batch create rejected. */
-interface CreateAnswer<TRow> {
+/** `rejectionReasons` maps a reason to the ids of the rows the batch create rejected. */
+interface CreateResponse<TRow> {
   results: TRow[];
-  refusalReasons?: Record<string, string[]>;
+  rejectionReasons?: Record<string, string[]>;
 }
 
 interface CreatedChannel {
@@ -25,10 +25,10 @@ interface CreatedChannel {
 }
 
 /** @public */
-export function createdChannelOrThrow<TRow>({ results, refusalReasons }: CreateAnswer<TRow>, entityType: ChannelEntityType): TRow {
+export function createdChannelOrThrow<TRow>({ results, rejectionReasons }: CreateResponse<TRow>, entityType: ChannelEntityType): TRow {
   const [created] = results;
   if (created) return created;
-  if (refusalReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
+  if (rejectionReasons?.slug_exists) throw new ApiError({ status: 409, type: 'slug_exists', entityType, severity: 'warn' });
   throw new ApiError({ status: 422, type: 'create_resource', entityType, severity: 'error' });
 }
 
@@ -49,7 +49,7 @@ function listTakesCreatedChannel(filters: Record<string, unknown>, row: Record<s
 
 export function channelCreateOptions<TRow extends CreatedChannel, TVariables>(
   entityType: ChannelEntityType,
-  send: (variables: TVariables) => Promise<CreateAnswer<TRow>>,
+  send: (variables: TVariables) => Promise<CreateResponse<TRow>>,
 ): UseMutationOptions<TRow, ApiError, TVariables> {
   const keys = createEntityKeys(entityType);
 

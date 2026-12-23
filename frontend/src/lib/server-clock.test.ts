@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 /** The error of `serverNow()` after a minute of answers, on a device whose clock is `offMs` off the server's. */
-async function errorAfterAnswers(offMs: number, answers = 60) {
+async function errorAfterResponses(offMs: number, answers = 60) {
   const { noteServerDate, serverNow } = await import('~/lib/server-clock');
   vi.setSystemTime(trueTime + offMs);
   for (let sent = 0; sent < answers; sent++) {
@@ -29,15 +29,15 @@ async function errorAfterAnswers(offMs: number, answers = 60) {
 // An edit carries this time, and the server orders two people's edits by it.
 describe('serverNow', () => {
   it.each([300, -300])('leaves a clock %i ms off the server within a second of it', async (offMs) => {
-    expect(Math.abs(await errorAfterAnswers(offMs))).toBeLessThan(1000);
+    expect(Math.abs(await errorAfterResponses(offMs))).toBeLessThan(1000);
   });
 
   it('leaves a right clock as it is', async () => {
-    expect(await errorAfterAnswers(0)).toBe(0);
+    expect(await errorAfterResponses(0)).toBe(0);
   });
 
   it.each([5 * 60_000, -5 * 60_000, 86_400_000])('corrects a clock %i ms off to within the time an answer takes', async (offMs) => {
-    expect(Math.abs(await errorAfterAnswers(offMs))).toBeLessThanOrEqual(100);
+    expect(Math.abs(await errorAfterResponses(offMs))).toBeLessThanOrEqual(100);
   });
 
   it('follows a device clock that is set right meanwhile', async () => {

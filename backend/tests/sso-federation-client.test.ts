@@ -8,7 +8,7 @@ import { toClientError } from '#/lib/error';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { createFederationAuthorizationUrl, exchangeFederationCode, forgetFederation } from '#/modules/auth/flows/sso/helpers/federation-client';
 
-// A fresh facade per line: one facade's dedup window would drop the second refusal's line.
+// A fresh facade per line: one facade's dedup window would drop the second rejection's line.
 const logged = vi.hoisted(() => ({ lines: [] as string[] }));
 vi.mock('#/lib/pino', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/pino')>();
@@ -169,22 +169,22 @@ describe('federation client', () => {
     expect(server.calls['/oidc/token']).toBe(2);
   });
 
-  it('refuses an id_token minted for another nonce, another client, or a userinfo of another subject', async () => {
-    const refusal = async (server: ReturnType<typeof federationServer>, nonce = roundTrip.nonce) => {
+  it('rejects an id_token minted for another nonce, another client, or a userinfo of another subject', async () => {
+    const rejection = async (server: ReturnType<typeof federationServer>, nonce = roundTrip.nonce) => {
       const attempt = exchangeFederationCode(federation, { ...roundTrip, nonce, code: 'the-code' }, server);
       await expect(attempt).rejects.toBeInstanceOf(AppError);
       await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });
     };
 
-    await refusal(federationServer({ nonce: 'another-nonce' }));
+    await rejection(federationServer({ nonce: 'another-nonce' }));
     forgetFederation(federation.key);
-    await refusal(federationServer({ nonce: roundTrip.nonce, tokenAudience: 'another-client' }));
+    await rejection(federationServer({ nonce: roundTrip.nonce, tokenAudience: 'another-client' }));
     forgetFederation(federation.key);
-    await refusal(federationServer({ nonce: roundTrip.nonce, userinfoSub: 'someone-else' }));
+    await rejection(federationServer({ nonce: roundTrip.nonce, userinfoSub: 'someone-else' }));
   });
 
-  // Mix-up (RFC 9700 §4.4): the shared callback refuses a code from another issuer's response before its exchange.
-  it('refuses an authorization response that names another issuer, or none where the federation announces the parameter', async () => {
+  // Mix-up (RFC 9700 §4.4): the shared callback rejects a code from another issuer's response before its exchange.
+  it('rejects an authorization response that names another issuer, or none where the federation announces the parameter', async () => {
     const server = federationServer({ nonce: roundTrip.nonce, issParameter: true });
     const exchange = (iss?: string) => exchangeFederationCode(federation, { ...roundTrip, code: 'the-code', iss }, server);
 
@@ -196,32 +196,32 @@ describe('federation client', () => {
     await expect(exchange(issuer)).resolves.toMatchObject({ iss: issuer });
   });
 
-  it("must not log the provider's tokens or ID token claims on a federation refusal", async () => {
-    // The library's error carries the refused token response or id_token claims, the nonce among them.
+  it("must not log the provider's tokens or ID token claims on a federation rejection", async () => {
+    // The library's error carries the rejected token response or id_token claims, the nonce among them.
     const malformed = federationServer({ nonce: roundTrip.nonce, tokenResponse: { scope: ['openid'], refresh_token: 'the-refresh-token' } });
     const expired = federationServer({ nonce: roundTrip.nonce, expiresAt: Math.floor(Date.now() / 1000) - 3600 });
     logged.lines.length = 0;
 
     for (const server of [malformed, expired]) {
       forgetFederation(federation.key);
-      const refused = await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server).catch((error: unknown) => error);
-      // The callback hands the refusal to the error handler, which logs it.
-      expect(toClientError(refused)).toMatchObject({ status: 401, type: 'invalid_proof' });
+      const rejected = await exchangeFederationCode(federation, { ...roundTrip, code: 'the-code' }, server).catch((error: unknown) => error);
+      // The callback hands the rejection to the error handler, which logs it.
+      expect(toClientError(rejected)).toMatchObject({ status: 401, type: 'invalid_proof' });
     }
 
     const written = logged.lines.join('\n');
     for (const value of ['the-access-token', 'the-refresh-token', roundTrip.nonce, ...malformed.idTokens, ...expired.idTokens]) {
       expect(written).not.toContain(value);
     }
-    // Positive control: each refusal logged its type, with the library's error heading the stack.
-    const refusals = logged.lines
+    // Positive control: each rejection logged its type, with the library's error heading the stack.
+    const rejections = logged.lines
       .map((line) => JSON.parse(line) as { type?: string; err?: { stack?: string } })
       .filter((line) => line.type === 'invalid_proof');
-    expect(refusals).toHaveLength(2);
-    for (const line of refusals) expect(line.err?.stack).toMatch(/^OperationProcessingError: /);
+    expect(rejections).toHaveLength(2);
+    for (const line of rejections) expect(line.err?.stack).toMatch(/^OperationProcessingError: /);
   });
 
-  it('refuses a code the federation rejects, and forgets the discovery so the next sign-in rediscovers', async () => {
+  it('rejects a code the federation rejects, and forgets the discovery so the next sign-in rediscovers', async () => {
     const server = federationServer({ nonce: roundTrip.nonce });
     const attempt = exchangeFederationCode(federation, { ...roundTrip, code: 'a-replayed-code' }, server);
     await expect(attempt).rejects.toMatchObject({ status: 401, type: 'invalid_proof' });

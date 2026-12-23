@@ -7,7 +7,7 @@ import { authPasskeysRoutes } from '#/modules/auth/flows/passkeys/passkeys-route
 import { authSsoRoutes } from '#/modules/auth/flows/sso/sso-routes';
 import { authTotpsRoutes } from '#/modules/auth/flows/totps/totps-routes';
 
-/** A route here is refused before its guards while its sign-in method is off, except a factor deletion. */
+/** A route here is rejected before its guards while its sign-in method is off, except a factor deletion. */
 const methodRoutes = { totp: authTotpsRoutes, passkey: authPasskeysRoutes, magic: authMagicLinkRoutes, sso: authSsoRoutes };
 const reachableWhileOff = new Set(['deletePasskey', 'deleteTotp']);
 

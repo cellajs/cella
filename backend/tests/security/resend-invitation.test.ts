@@ -20,7 +20,7 @@ import {
   createTestOrganization,
   createTestSession,
   emailedLink,
-  expectRefusal,
+  expectRejection,
   failNextEmailSend,
   openHeldLink,
   sentEmails,
@@ -92,13 +92,13 @@ describe('Resend an invitation', async () => {
     expect(opened.redirectUrl).toBe(`${appConfig.frontendUrl}/auth/authenticate?tokenId=${fresh.id}`);
 
     const old = await invoke(rawToken);
-    await expectRefusal(old, 401, 'invitation_not_found');
+    await expectRejection(old, 401, 'invitation_not_found');
   });
 
   it('names an expired invitation on the error page by its token id, so the page can ask for a new link', async () => {
     const { token, rawToken } = await expiredInvitation();
 
-    // Outside test mode the refusal is the redirect a browser opening the link sees.
+    // Outside test mode the rejection is the redirect a browser opening the link sees.
     const restoreMode = overrideConfig(appConfig, { mode: 'development' });
     onTestFinished(restoreMode);
 
@@ -208,7 +208,7 @@ describe('Resend an invitation', async () => {
     release();
     await answer;
 
-    await expectRefusal(await reminder, 409, 'write_conflict');
+    await expectRejection(await reminder, 409, 'write_conflict');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toHaveLength(0);
   });
@@ -219,11 +219,11 @@ describe('Resend an invitation', async () => {
     const resendByEmail = (email: string) =>
       baseApp.request('/auth/resend-invitation', { method: 'POST', headers: defaultHeaders, body: JSON.stringify({ email }) });
 
-    // An address is no key: an invited and an unknown address get the same refusal.
+    // An address is no key: an invited and an unknown address get the same rejection.
     const invited = await resendByEmail(invitedEmail);
     const unknown = await resendByEmail('stranger@example.com');
-    await expectRefusal(invited, 400, 'form.invalid_type');
-    await expectRefusal(unknown, 400, 'form.invalid_type');
+    await expectRejection(invited, 400, 'form.invalid_type');
+    await expectRejection(unknown, 400, 'form.invalid_type');
 
     // An id that names no invitation also answers 204.
     const { response } = await resend({ tokenId: generateId() });
@@ -283,7 +283,7 @@ describe('Resend a pending invitation from the pending list', async () => {
     const { response, error } = await call(resendInvitation, { path, headers });
 
     // A declined invitation is no longer pending: the resend answers 404 like a missing invitation.
-    await expectRefusal({ response, error }, 404, 'not_found');
+    await expectRejection({ response, error }, 404, 'not_found');
     expect(mailer.sendEmails).not.toHaveBeenCalled();
     expect(await invitationTokensOf(invitedEmail)).toEqual([token]);
   });

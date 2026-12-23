@@ -5,7 +5,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { migrate } from 'drizzle-orm/pg-core';
 import { type DbOrTx, getMaintenanceDb, migrateConfig } from '#/db/db';
 import { migrateTransactionMs } from '#/db/migrate-timeouts';
-import { serverVersionRefusal } from '#/db/server-version';
+import { serverVersionRejection } from '#/db/server-version';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { squashedFolder } from '../migrations/baseline';
 import { readSideEffects, sideEffectsNamePrefix } from '../migrations/side-effects-file';
@@ -97,8 +97,8 @@ export async function migrateDatabase(announce: (step: string) => void = () => {
 
   announce('Checking the server version...');
   const { rows } = await migrationDb.execute<{ version: number }>(sql`SELECT current_setting('server_version_num')::int AS version`);
-  const refusal = serverVersionRefusal(rows[0].version);
-  if (refusal) throw new Error(`${refusal}: upgrade the database server before this deploy`);
+  const rejection = serverVersionRejection(rows[0].version);
+  if (rejection) throw new Error(`${rejection}: upgrade the database server before this deploy`);
 
   announce('Ensuring database logins...');
   await createDbRoles();

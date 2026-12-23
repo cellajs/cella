@@ -51,13 +51,13 @@ describe('postMaterialize', () => {
     });
   });
 
-  it('tells a document the entity refuses as it stands from a refusal that can pass: 413, or a 400 that names the depth', async () => {
+  it('tells a document the entity rejects as it stands from a rejection that can pass: 413, or a 400 that names the depth', async () => {
     const answers: [number, unknown, string][] = [
       [413, { type: 'body_too_large' }, 'too-large'],
       // A proxy in front of the listener answers its own 413, with no problem body.
       [413, null, 'too-large'],
       [400, { type: 'nested_too_deep' }, 'too-deep'],
-      // Another refused body, an editor who lost access, an outside write the merge lacks, an outage.
+      // Another rejected body, an editor who lost access, an outside write the merge lacks, an outage.
       [400, { type: 'invalid_request' }, 'retry'],
       [400, null, 'retry'],
       [401, { type: 'unauthorized' }, 'retry'],

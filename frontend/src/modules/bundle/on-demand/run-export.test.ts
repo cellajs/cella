@@ -12,7 +12,7 @@ const failingPaths = new Set<string>();
 /** Paths whose first upload sends every byte and then never hears back. */
 const silentPaths = new Set<string>();
 let onUploadStart: ((path: string) => void) | null = null;
-let startsRefused = 0;
+let startsRejected = 0;
 
 interface FakeOptions {
   metadata: { path: string };
@@ -61,7 +61,7 @@ vi.mock('tus-js-client', () => ({
         return;
       }
       this.timer = setTimeout(() => {
-        if (failingPaths.has(path)) return this.options.onError(new Error('tus refused'));
+        if (failingPaths.has(path)) return this.options.onError(new Error('tus rejected'));
         events.push(`uploaded:${path}`);
         this.options.onSuccess();
       });
@@ -120,7 +120,7 @@ const defaultCreate = async ({ body }: { body: { id: string; volumeCount: number
 };
 const defaultStart = async ({ path, body }: { path: { bundleId: string }; body: { volume: number } }) => {
   events.push(`start:${body.volume}`);
-  if (body.volume === 2 && startsRefused-- > 0) {
+  if (body.volume === 2 && startsRejected-- > 0) {
     throw Object.assign(new ApiError({ status: 409, type: 'bundle_status' }), { reason: 'starting' });
   }
   return {
@@ -134,7 +134,7 @@ sdk.createBundle.mockImplementation(defaultCreate);
 sdk.startBundleVolume.mockImplementation(defaultStart);
 sdk.batchDeleteBundles.mockImplementation(async ({ body }: { body: { ids: string[] } }) => {
   events.push(`delete:${body.ids.join(',')}`);
-  return { data: [], refusedIds: body.ids };
+  return { data: [], rejectedIds: body.ids };
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -146,7 +146,7 @@ afterEach(() => {
   failingPaths.clear();
   silentPaths.clear();
   onUploadStart = null;
-  startsRefused = 0;
+  startsRejected = 0;
   vi.useRealTimers();
   sdk.createBundle.mockImplementation(defaultCreate);
   sdk.startBundleVolume.mockImplementation(defaultStart);
@@ -179,15 +179,15 @@ describe('runExport', () => {
     expect(events).toEqual([]);
   });
 
-  it('refuses a file entry of a run asked without files, and stores nothing', async () => {
+  it('rejects a file entry of a run asked without files, and stores nothing', async () => {
     const outcome = await runExport(definition(oneVolume), options('documents'));
 
-    expect(outcome).toEqual({ kind: 'refused', refusal: { source: 'zip', reason: 'file_entry', path: 'a/file.pdf' } });
+    expect(outcome).toEqual({ kind: 'rejected', rejection: { source: 'zip', reason: 'file_entry', path: 'a/file.pdf' } });
     expect(events).toEqual([]);
   });
 
   it('starts volumes one after another, each once every text entry of the one before is in, and retries a start that is starting', async () => {
-    startsRefused = 1;
+    startsRejected = 1;
     const outcome = await runExport(definition(twoVolumes), options('files'));
 
     expect(outcome).toMatchObject({ kind: 'handed_over', bundle: { status: 'building' } });

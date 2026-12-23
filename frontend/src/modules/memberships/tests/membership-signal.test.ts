@@ -11,7 +11,7 @@ vi.mock('~/query/sync/sync-store', () => ({ syncStore: { getState: () => ({ orgs
 const { queryClient } = await import('~/query/query-client');
 const { meKeys } = await import('~/modules/me/query');
 const { noteOwnWrite } = await import('~/lib/own-writes');
-const { noteAnsweredMembership } = await import('~/modules/memberships/member-refresh');
+const { noteReturnedMembership } = await import('~/modules/memberships/member-refresh');
 const { handleStreamSignal } = await import('~/query/sync/stream-signals');
 await import('~/modules/memberships/memberships-module');
 
@@ -32,13 +32,13 @@ afterEach(() => queryClient.clear());
 
 describe('membership.changed', () => {
   it("refetches nothing on the echo of this tab's own write whose answer the cache holds", () => {
-    noteAnsweredMembership('membership-1');
+    noteReturnedMembership('membership-1');
     handleStreamSignal(membershipChanged('request-own'));
     expect(membershipsInvalidated()).toBe(false);
   });
 
   it("invalidates the memberships when another request changed the same membership right after this tab's write", () => {
-    noteAnsweredMembership('membership-1');
+    noteReturnedMembership('membership-1');
     handleStreamSignal(membershipChanged('request-other'));
     expect(membershipsInvalidated()).toBe(true);
   });

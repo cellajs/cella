@@ -23,7 +23,7 @@ const noToast = () => {
   for (const type of ['error', 'warning', 'info'] as const) expect(mockToaster[type]).not.toHaveBeenCalled();
 };
 
-// A 401 is a lost session only when the session guards say so; a refused proof keeps the user signed in.
+// A 401 is a lost session only when the session guards say so; a rejected proof keeps the user signed in.
 describe('onError 401 handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -31,7 +31,7 @@ describe('onError 401 handling', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('ends the session over a 401 only when the session is gone, never over a refused second factor', () => {
+  it('ends the session over a 401 only when the session is gone, never over a rejected second factor', () => {
     onError(new ApiError({ status: 401, type: 'invalid_token', path: '/me/mfa', severity: 'warn' }));
     expect(mockEndSession).not.toHaveBeenCalled();
 

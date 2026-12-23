@@ -5,7 +5,7 @@ import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { findActiveCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { findInvitationById } from '#/modules/memberships/invitations-queries';
-import { acceptInvitationOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationOp } from '#/modules/memberships/operations/decide-invitation';
 import type { UserModel } from '#/modules/user/user-db';
 import { log } from '#/utils/logger';
 
@@ -36,7 +36,7 @@ interface AcceptFollowedInvitationOpts {
 
 /**
  * Accepts the invitation whose link was opened, once the sign-in proved its address, for an account without MFA.
- * A refusal or a failure never fails the sign-in.
+ * A rejection or a failure never fails the sign-in.
  * @returns The channel joined, where the sign-in then lands; null when nothing was accepted.
  */
 export const acceptFollowedInvitation = async (

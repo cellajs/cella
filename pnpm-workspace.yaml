@@ -114,7 +114,7 @@ peerDependencyRules:
   allowedVersions:
     # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.
     '@pulumi/pulumi>typescript': '7'
-# Refuses a version with less publish evidence (a trusted publisher, provenance) than an earlier version of its package
+# Rejects a version with less publish evidence (a trusted publisher, provenance) than an earlier version of its package
 # has, as a publish with a stolen token would show. A listed maintainer published each of these by hand. solid-js is
 # listed for an app's lockfile, which holds it until the install of its upgrade drops it.
 trustPolicy: no-downgrade

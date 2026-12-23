@@ -11,7 +11,7 @@ import {
   cookiesAfter,
   createTestOrganization,
   createTestUser,
-  expectRefusal,
+  expectRejection,
   insertTestToken,
   sessionRow,
   tokenRow,
@@ -50,7 +50,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
 
     // The sign-in spent the link: the browser that opened the link, with all its cookies, does not get back in.
     const reopenedBefore = await openLink(raw, ownerBrowser);
-    await expectRefusal(reopenedBefore, 401, 'magic_opened');
+    await expectRejection(reopenedBefore, 401, 'magic_opened');
     expect(cookieChange(reopenedBefore.response, 'session')).not.toBe('set');
 
     const signedOut = await call(signOut, { headers: { ...defaultHeaders, Cookie: ownerBrowser } });
@@ -63,7 +63,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
       .filter((pair) => !pair.startsWith(`${authCookieName('session')}=`))
       .join('; ');
     const reopened = await openLink(raw, withoutSession);
-    await expectRefusal(reopened, 401, 'magic_opened');
+    await expectRejection(reopened, 401, 'magic_opened');
     expect(cookieChange(reopened.response, 'session')).not.toBe('set');
   });
 
@@ -103,7 +103,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
 
     // The next person reopens the link from the history, with the single-use cookie and the ended session cookie.
     const reopened = await openLink(raw, sharedBrowser);
-    await expectRefusal(reopened, 401, 'magic_opened');
+    await expectRejection(reopened, 401, 'magic_opened');
     expect(cookieChange(reopened.response, 'session')).not.toBe('set');
   });
 
@@ -132,7 +132,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
     expect(confirmed.response.status).toBe(401);
     expect(cookieChange(confirmed.response, 'session')).not.toBe('set');
     const reopened = await openLink(raw, '');
-    await expectRefusal(reopened, 401, 'magic_not_found');
+    await expectRejection(reopened, 401, 'magic_not_found');
   });
 });
 
@@ -159,6 +159,6 @@ describe('Sign-out after opening an invitation', async () => {
     expect(cookieChange(signedOut.response, 'invitation')).toBe('cleared');
 
     // The next person at the browser holds no cookie that opens the invitation.
-    await expectRefusal(await readInvitation(cookiesAfter(browser, signedOut.response)), 401, 'invitation_not_found');
+    await expectRejection(await readInvitation(cookiesAfter(browser, signedOut.response)), 401, 'invitation_not_found');
   });
 });

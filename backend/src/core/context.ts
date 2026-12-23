@@ -129,7 +129,7 @@ export interface Env {
     /** HTTP status returned by `appErrorHandler`, including redirects. */
     errorStatus?: number;
     /** The rejection `appErrorHandler` responded with, which the request span records: `status` also behind a redirect. */
-    refusal?: { type: ErrorKey; status: number; reason?: string };
+    rejection?: { type: ErrorKey; status: number; reason?: string };
     /** Redirect target when this request is rejected. */
     errorPagePath?: string;
     /** The `operationId` of the matched route, set before its first guard. */

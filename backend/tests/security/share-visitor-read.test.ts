@@ -26,7 +26,7 @@ const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** A link code opens its row to a visitor only while the row is shared, and signs that row's files alone. */
 describe('Share visitor read', async () => {
   const call = await createAppClient();
-  // An address of its own: the limiter of shared reads counts refusals per address.
+  // An address of its own: the limiter of shared reads counts rejections per address.
   const headers = { ...defaultHeaders, 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` };
   const newCode = () => `7${nanoid().slice(0, 13)}`;
 
@@ -37,7 +37,7 @@ describe('Share visitor read', async () => {
   let renewedId: string;
   let code: string;
   const ending = { id: '', linkCode: '', shareEndsAt: '' };
-  const refusals: Record<string, string> = {};
+  const rejections: Record<string, string> = {};
 
   const { baseApp } = await import('#/routes');
   const post = (verb: string, body: unknown, cookie?: string) =>
@@ -108,7 +108,7 @@ describe('Share visitor read', async () => {
       .values(bundle as typeof bundlesTable.$inferInsert)
       .returning({ linkCode: bundlesTable.linkCode });
 
-    Object.assign(refusals, {
+    Object.assign(rejections, {
       'a changed character': `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
       'a row that is not shared': await codeOf(siblingId),
       'an ended share': ended.linkCode,
@@ -138,10 +138,10 @@ describe('Share visitor read', async () => {
 
   it('must not tell a code that opens nothing from a code that never existed', async () => {
     const reference = await bodyOf(await open(newCode()));
-    for (const [reason, linkCode] of Object.entries(refusals)) {
-      const refused = await open(linkCode);
-      expect(refused.status, reason).toBe(404);
-      expect(await bodyOf(refused), reason).toBe(reference);
+    for (const [reason, linkCode] of Object.entries(rejections)) {
+      const rejected = await open(linkCode);
+      expect(rejected.status, reason).toBe(404);
+      expect(await bodyOf(rejected), reason).toBe(reference);
       const unsigned = await presign(linkCode, [sharedId]);
       expect(unsigned.status, reason).toBe(404);
       expect(await bodyOf(unsigned), reason).toBe(reference);
@@ -175,7 +175,7 @@ describe('Share visitor read', async () => {
   it("must not sign a file of the share's organization beyond the shared row", async () => {
     const signed = zPresignAttachmentShareUrlsResponse.parse(await (await presign(code, [sharedId, siblingId])).json());
     expect(signed.results.map(({ attachmentId }) => attachmentId)).toEqual([sharedId]);
-    expect(signed.refusedIds).toEqual([siblingId]);
+    expect(signed.rejectedIds).toEqual([siblingId]);
   });
 
   it("must not sign a file under a share for more than 15 minutes, nor past the share's end", async () => {
@@ -230,6 +230,6 @@ describe('Share visitor read', async () => {
 
     // The organization's admin reads the ended share's row as a member, never through its code.
     const reference = await bodyOf(await open(newCode()));
-    expect(await bodyOf(await open(refusals['an ended share'], live.sessionCookie))).toBe(reference);
+    expect(await bodyOf(await open(rejections['an ended share'], live.sessionCookie))).toBe(reference);
   });
 });

@@ -98,9 +98,9 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 
 ### A6 Address-based trust
 - **Gain:** system admin from a spoofed address.
-- **Merges:** `SYSTEM_ADMIN_IP_ALLOWLIST` through `isSystemAdminAddress`, where the client address comes from behind the load balancer (which forwarded header, set by whom), the internal listener's peer check (`internalSourceRefusal`), rate-limiter keys by address, geoip, request details in emails.
+- **Merges:** `SYSTEM_ADMIN_IP_ALLOWLIST` through `isSystemAdminAddress`, where the client address comes from behind the load balancer (which forwarded header, set by whom), the internal listener's peer check (`internalSourceRejection`), rate-limiter keys by address, geoip, request details in emails.
 - **Advisories:** 3, plus 1 pattern lesson (hono `ipRestriction` IPv4-mapped IPv6, non-canonical IPv6, IPv4 bypass; pattern: spoofed connection info).
-- **Search:** start in `backend/src/utils/`, `backend/src/middlewares/guard/` and `backend/src/middlewares/rate-limiter/`; grep `x-forwarded-for`, `remoteAddress`, `isSystemAdminAddress`, `isSystemAdmin`, `internalSourceRefusal`, `currentRequestDetails`, `toRateLimitIp`, `isPublicPeer`, `isPublicDestination`, `unmapIPv4`. In cella-cli, `src/infra/`: `forwardProtocol`, `inboundDefaultPolicy`.
+- **Search:** start in `backend/src/utils/`, `backend/src/middlewares/guard/` and `backend/src/middlewares/rate-limiter/`; grep `x-forwarded-for`, `remoteAddress`, `isSystemAdminAddress`, `isSystemAdmin`, `internalSourceRejection`, `currentRequestDetails`, `toRateLimitIp`, `isPublicPeer`, `isPublicDestination`, `unmapIPv4`. In cella-cli, `src/infra/`: `forwardProtocol`, `inboundDefaultPolicy`.
 - **Holds:**
   - `backend/src/utils/get-ip.test.ts`: forged left-most entries ignored, `x-real-ip` ignored, rightmost entry, trimming, null.
   - `system-admin-ip`: a session cached from the allowlisted address gives no system scope from another (`x-forwarded-for` varied), and the reverse order.
@@ -147,7 +147,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** role escalation on a membership update, the last admin, invitations (role against the inviter's, resend, pending, declined, draft), the service-account role cap and bindings, `system_roles` written by the maintenance connection only, the system role in user lists, tenant lifecycle actions, app-defined roles (`elevated`, `prepareRoles`).
 - **Advisories:** 2 (hono improper authorization, JWT scheme).
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention.
-- **Search:** start in `backend/src/modules/memberships/`, `backend/src/modules/auth/core/invitations/`, `backend/src/modules/service-accounts/`, `backend/src/modules/system/`, `backend/src/modules/tenants/` and `shared/config/`; grep `sysAdminGuard`, `tenantGuard`, `userGuard`, `mayAssignRole`, `system_roles`, `systemRolesTable`, `leaveMembership`, `deleteAccounts`, `refusedIds`, `requireStepUp`, `getRoles(`.
+- **Search:** start in `backend/src/modules/memberships/`, `backend/src/modules/auth/core/invitations/`, `backend/src/modules/service-accounts/`, `backend/src/modules/system/`, `backend/src/modules/tenants/` and `shared/config/`; grep `sysAdminGuard`, `tenantGuard`, `userGuard`, `mayAssignRole`, `system_roles`, `systemRolesTable`, `leaveMembership`, `deleteAccounts`, `rejectedIds`, `requireStepUp`, `getRoles(`.
 - **Holds:**
   - `last-admin`: demote, remove, leave, delete the account, two admins removed concurrently: all 409 `last_admin`, with a positive control. Deleting the organization frees the account; a system admin's batch rejects only the last admin; a demo's sign-out deletes the demo organization first.
   - `membership-update`: a member cannot promote self. `permission-enforcement`: a member session cannot update the org, invite as admin, resend or delete memberships.
@@ -203,7 +203,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** the upgrade token (short-lived, signed by the backend, verified with the public half in the relay), token audience per document, origin validation at upgrade, awareness payload abuse, `/internal/yjs/materialize` on the internal listener, outside writes, update-log retention, relay outage behavior.
 - **Advisories:** 2 (ws origin and memory disclosure).
 - **Sheets:** WebSocket_Security.
-- **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeYjsEditor`, `postMaterialize`, `internalSourceRefusal`, `recordYjsOutsideWrite`.
+- **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeYjsEditor`, `postMaterialize`, `internalSourceRejection`, `recordYjsOutsideWrite`.
 - **Holds:**
   - A token for another document, tenant or type: the URL entity type, tenant and entity id must equal the signed claims (403) (`yjs/src/tests/upgrade-handler.test.ts`).
   - A forged or edited token: Ed25519 verify with the public key only, the relay cannot mint (`auth.test.ts`).
@@ -310,7 +310,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Search:** start in `backend/src/modules/attachment/` and `frontend/src/modules/attachment/offline/`; grep `getSignedUrlFromKey`, `signedUploadParams`, `getUploadTokenOp`, `deleteStoredObjects`, `deleteStoredPrefix`, `storedObjectSize`, `deleteReplacedImages`, `deletedStorageTable`, `storageColumns`, `isSignableKey`, `variantKeyOf`, `getPublicFileUrl`, `freshAssemblyOptions`, `transloadit`.
 - **Holds:**
   - `storage-keys`: planting another tenant's or member's key on an own attachment row, `..` and dot segments, a `blob:` key signed or hidden behind a prefix, a client specifying a bucket or claiming public, a planted key presigned, an upload token into another organization, linking keys by a non-uploader, twice, or to a deleted row. Enforced in `namesUploaderStorage` and `isSignableKey` (`storage-key.ts`) and `isOrganizationKey` (`media-ref.ts`).
-  - `signed-url.test.ts` and `operations/get-presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `refusedIds` response (no existence oracle).
+  - `signed-url.test.ts` and `operations/get-presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `rejectedIds` response (no existence oracle).
   - `upload-visibility`: public file via the public bucket for an attachment, a non-admin newsletter token; `transloadit.test.ts`: a public template exports only re-encoded images.
   - `attachment-idempotency`: a replay returning another member's rows. `profile-image-urls`: an avatar or banner at a foreign host.
   - `deleted-storage`, `replaced-images` and `unused-uploads`: a sweep or release deleting a key referenced by an existing row, a seed or another holder.
@@ -425,9 +425,9 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** integrity, cross-tenant write.
 - **Merges:** `stx` idempotency and a replay by another actor, forged ids or writer fields in mutation variables, `afterSeq` range fetches and tombstones, the `before` and `after` rows the yjs module compares on the mutation bus, outside writes, the tenant quota lock (`insertWithinTenantQuota`), overlapping edits, immutability triggers, counters, `write_conflict`, embeddings keeping only ids the writer reads, soft delete and restore across tenants.
 - **Advisories:** none.
-- **Search:** start in `backend/src/core/stx/` and `backend/src/core/schema-evolution/`; grep `findReplayedRows`, `splitReplayedItems`, `answerCreate`, `insertWithinTenantQuota`, `filterExistingProductIds`, `stxWithIds`, `resolveServerFieldOps`, `evolutionContract`.
+- **Search:** start in `backend/src/core/stx/` and `backend/src/core/schema-evolution/`; grep `findReplayedRows`, `splitReplayedItems`, `buildCreateResponse`, `insertWithinTenantQuota`, `filterExistingProductIds`, `stxWithIds`, `resolveServerFieldOps`, `evolutionContract`.
 - **Holds:**
-  - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`refusedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
+  - `attachment-idempotency`: user B sending A's mutationId with a new id gets only its own row, stored `createdBy` is B; B sending A's row id gets nothing (`rejectedIds`); the same user with the same ids on another tenant's path gets nothing of the first tenant; a deleted row is not revived; partial and concurrent replays; quota with replays.
   - `attachment-overlapping-edits`: field timestamps of two edits while the row is held.
   - `product-seq-reads`, for every product's range fetch: seq order, tombstones, a page size above 1000 read as 1000 and a negative one rejected, `afterSeq` exclusive and `untilSeq` inclusive, `channelId` narrowing, a range fetch with a page token or skip rejected, a fetch from the lowest safe integer returning the unsequenced rows first and paging over them.
   - `recalculate-sequence` (counters), `embedded-ids` (a host keeps only ids its writer reads, an unreadable create home returns 404), `catchup-propagation` (no unreadable row included).

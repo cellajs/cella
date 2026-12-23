@@ -268,10 +268,10 @@ describe('readWholeList', () => {
   it('waits out a rate limit and reads on, and stops at once when the signal aborts', async () => {
     const all = rowsOf(3);
     const endpoint = backend(all);
-    let refused = false;
+    let rejected = false;
     const limited = async (page: PageRequest) => {
-      if (!refused) {
-        refused = true;
+      if (!rejected) {
+        rejected = true;
         throw new ApiError({ status: 429, retryAfter: 1 });
       }
       return endpoint(page);

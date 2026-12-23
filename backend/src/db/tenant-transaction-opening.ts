@@ -15,7 +15,7 @@ export const writeProvenanceEmit = (provenance: string): string =>
  * @throws An organization id that is not a UUID, before a connection is taken: the policy casts the setting to uuid.
  */
 export function tenantTransactionOpening(organizationId: string, readOnly: boolean, provenance?: string | null): string {
-  if (!isUuid(organizationId)) throw new Error('Tenant transaction refused: an organization id that is not a UUID');
+  if (!isUuid(organizationId)) throw new Error('Tenant transaction rejected: an organization id that is not a UUID');
   return (
     `BEGIN${readOnly ? ' READ ONLY' : ''}; ` +
     `SELECT set_config('app.organization_id', ${escapeLiteral(organizationId)}, true)` +

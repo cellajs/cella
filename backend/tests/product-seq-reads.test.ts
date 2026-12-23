@@ -133,7 +133,7 @@ describe('Product range fetches', async () => {
       expect(await seqs(home.tenant.organization.id)).toEqual(live);
       for (const channelId of Object.values(home.plan.channelIdColumns)) expect(await seqs(channelId)).toEqual(live);
 
-      // A channel no row lives under is an empty page, not a refusal.
+      // A channel no row lives under is an empty page, not a rejection.
       const elsewhere = await readRows({ channelId: generateId(), maxPageSize: 100 });
       expect(elsewhere.status).toBe(200);
       expect(elsewhere.items).toEqual([]);

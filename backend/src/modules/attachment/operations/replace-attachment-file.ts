@@ -21,7 +21,7 @@ import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 /** Why a row's file takes no other: a link stores none, an offline upload's is not stored yet, a public file's URL stays cached. */
-const refusalOf = (entity: AttachmentModel, replacesKey: string) => {
+const rejectionOf = (entity: AttachmentModel, replacesKey: string) => {
   if (!hasCloudFile(entity.keys)) return 'no_stored_file';
   if (entity.publicBucket) return 'public_file';
   // Someone else replaced the file since the client read the row: its edit was made on a file that is gone.
@@ -57,7 +57,7 @@ export async function replaceAttachmentFileOp(
     // A retry after a lost response finds its own keys stored.
     if (sameKeys(entity.keys, keys)) return { attachment: entity, written: false, released: [] };
 
-    const reason = refusalOf(entity, replacesKey);
+    const reason = rejectionOf(entity, replacesKey);
     if (reason) throw new AppError(409, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason } });
 
     const storedSize = await storedFileSize(keys, entity.bucketName);

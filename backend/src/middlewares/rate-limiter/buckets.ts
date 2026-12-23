@@ -198,11 +198,11 @@ export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string
 /**
  * Throws 429 with `retryAfter` only (omits the limiter key identifier from responses and logs).
  * @param type - Custom error key for a more specific client message than `too_many_requests`.
- * @param refusalReason - The limiter's name for the request span, which no client reads.
+ * @param rejectionReason - The limiter's name for the request span, which no client reads.
  */
-export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests', refusalReason?: string) => {
+export const rejectRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests', rejectionReason?: string) => {
   const retryAfter = getRetryAfter(limitState.msBeforeNext);
-  throw new AppError(429, type, 'warn', { meta: { retryAfter }, refusalReason });
+  throw new AppError(429, type, 'warn', { meta: { retryAfter }, rejectionReason });
 };
 
 /** Seconds to wait, at least 1: clients read `Retry-After: 0` as "retry immediately". */
@@ -275,7 +275,7 @@ export const bulkBodyLength = async (ctx: RequestContext): Promise<number> => {
 /**
  * Charges `limiter` for the ambient request (for library hooks lacking a request context).
  * @throws AppError 400 `invalid_request` when a required limiter identifier is missing.
- * @throws AppError 429 (`refusalType`) once the budget is spent, with wait time in `meta.retryAfter`.
+ * @throws AppError 429 (`rejectionType`) once the budget is spent, with wait time in `meta.retryAfter`.
  * @returns False outside a request to let the caller reject the work.
  */
 export const chargeLimiter = async (limiter: RateLimiterHandler): Promise<boolean> => {

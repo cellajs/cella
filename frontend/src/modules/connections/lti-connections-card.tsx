@@ -31,10 +31,10 @@ type LtiContext = ListLtiContextsResponse['results'][number];
 
 const importIssues = {
   register_again: 'c:lti_import.register_again',
-  address_refused: 'c:lti_import.address_refused',
+  address_rejected: 'c:lti_import.address_rejected',
   scope_not_granted: 'c:lti_import.scope_not_granted',
-  token_refused: 'c:lti_import.token_refused',
-  members_refused: 'c:lti_import.members_refused',
+  token_rejected: 'c:lti_import.token_rejected',
+  members_rejected: 'c:lti_import.members_rejected',
   retrying: 'c:lti_import.retrying',
   failed: 'c:lti_import.failed',
   too_many_members: 'c:lti_import.too_many_members',

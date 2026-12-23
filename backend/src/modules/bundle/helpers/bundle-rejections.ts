@@ -12,7 +12,7 @@ export const bundleUnavailable = (reason?: string) =>
   new AppError(503, 'bundle_unavailable', 'warn', { entityType: 'bundle', ...(reason !== undefined && { meta: { reason } }) });
 
 /**
- * Refuses an export on a server that cannot pack or store one.
+ * Rejects an export on a server that cannot pack or store one.
  * @throws AppError 503 `bundle_unavailable` without Transloadit keys or object storage keys.
  */
 export const requireBundlesAvailable = () => {
@@ -20,8 +20,8 @@ export const requireBundlesAvailable = () => {
   throw bundleUnavailable();
 };
 
-/** A request the bundle's caps or paths refuse, by reason. */
-export const bundleRequestRefused = (reason: string) => new AppError(400, 'invalid_request', 'warn', { entityType: 'bundle', meta: { reason } });
+/** A request the bundle's caps or paths reject, by reason. */
+export const bundleRequestRejected = (reason: string) => new AppError(400, 'invalid_request', 'warn', { entityType: 'bundle', meta: { reason } });
 
 /** An action the bundle's or the volume's status does not allow now; `reason` is that status, or why the start failed. */
-export const bundleStatusRefused = (reason: string) => new AppError(409, 'bundle_status', 'info', { entityType: 'bundle', meta: { reason } });
+export const bundleStatusRejected = (reason: string) => new AppError(409, 'bundle_status', 'info', { entityType: 'bundle', meta: { reason } });

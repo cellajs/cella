@@ -108,7 +108,7 @@ export const useColumns = () => {
       headerCellClass: 'max-sm:*:sr-only',
       renderCell: ({ row, tabIndex }) => {
         const org = row.organization;
-        // A tenant that serves no one admits no member and refuses the join.
+        // A tenant that serves no one admits no member and rejects the join.
         if (!org || row.status !== 'active' || !myMemberships) return null;
         if (findMembership(myMemberships.results, org.id)) {
           return (

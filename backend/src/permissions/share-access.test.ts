@@ -32,7 +32,7 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
     for (const action of ['update', 'delete'] as const) expect(checkAccess(visitor(code), action, toCheck).allowed, action).toBe(false);
   });
 
-  const refusals: [string, ReturnType<typeof row>, string | undefined][] = [
+  const rejections: [string, ReturnType<typeof row>, string | undefined][] = [
     ["another row's code", row({ linkCode: '7p3n8r2t6w5y1d' }), code],
     ['a row that is not shared', row({ shared: false }), code],
     ['a changed character', row(), `${code.slice(0, -1)}c`],
@@ -41,9 +41,9 @@ describe.each(shareableTypes)('a share of a %s row', (entityType: ProductEntityT
     ['a deleted row', row({ deletedAt: now.toISOString() }), code],
   ];
   // A type without drafts has no unpublished row.
-  if (hierarchy.canDraft(entityType)) refusals.push(['an unpublished draft', row({ publishedAt: null }), code]);
+  if (hierarchy.canDraft(entityType)) rejections.push(['an unpublished draft', row({ publishedAt: null }), code]);
 
-  it.each(refusals)('refuses a visitor with %s', (_case, toCheck, presented) => {
+  it.each(rejections)('rejects a visitor with %s', (_case, toCheck, presented) => {
     expect(checkAccess(visitor(presented), 'read', toCheck).allowed).toBe(false);
   });
 

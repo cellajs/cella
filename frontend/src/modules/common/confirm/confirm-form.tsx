@@ -20,7 +20,7 @@ export interface ConfirmFormProps {
   /** Defaults to going back to the menu this form replaced, else closing the overlay. */
   onCancel?: () => void;
   loading?: boolean;
-  /** For a write that queues offline; by default an offline press is refused with a toast. */
+  /** For a write that queues offline; by default an offline press is rejected with a toast. */
   allowOffline?: boolean;
   /** `destructive` also starts focus on Cancel. */
   variant?: 'default' | 'destructive';

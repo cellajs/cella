@@ -59,8 +59,8 @@ async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
  * @returns Null once the room took the message, or the reason it did not.
  */
 async function post(room: SystemRoom, content: MatrixMessageContent): Promise<string | null> {
-  const refused = await connect(room);
-  if (refused) return refused;
+  const rejected = await connect(room);
+  if (rejected) return rejected;
 
   const { bot, roomId } = room;
   const txnId = randomUUID();

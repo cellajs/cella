@@ -267,7 +267,7 @@ export async function* rowsBundleEntries(
   const folders = takenPaths();
   for (const name of reservedFolders) uniquePath(name, folders);
 
-  // A file the export holds is one of its attachment rows: the packer refuses any other
+  // A file the export holds is one of its attachment rows: the packer rejects any other
   const attachments = new Map(includeFiles ? (rowsByType.get('attachment') ?? []).map((row) => [row.id, row]) : []);
   const files = new Map<string, BundleFileEntry>();
   // Each file asked for and not packed: no readable row, or a row the server cannot sign

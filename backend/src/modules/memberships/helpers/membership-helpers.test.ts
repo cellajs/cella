@@ -31,7 +31,7 @@ describe("must not hand out a role above the inviter's own on a channel", () => 
 
   const mayAssign = (inviter: Binding[], role: WideRole) => mayAssignRole(rules, inviterWith(inviter), { channel: project, role, action: 'update' });
 
-  it('refuses a project member who manages the project a role above their own', () => {
+  it('rejects a project member who manages the project a role above their own', () => {
     expect(mayAssign([organization('member'), inProject('member')], 'admin')).toBe(false);
   });
 

@@ -3,7 +3,7 @@
 import { signOut } from 'sdk';
 import { nanoid } from 'shared/utils/nanoid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cookieChange, createTestUser, expectRefusal, sessionRow } from '../helpers';
+import { cookieChange, createTestUser, expectRejection, sessionRow } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
@@ -51,7 +51,7 @@ describe('A sign-out that fails', async () => {
 
     nextFailure.write = 'revoke';
     const failed = await call(signOut, { headers: session.headers });
-    await expectRefusal(failed, 503, 'service_unavailable');
+    await expectRejection(failed, 503, 'service_unavailable');
     expect(cookieChange(failed.response, 'session')).toBeUndefined();
     expect((await sessionRow(session.id)).revokedAt).toBeNull();
 

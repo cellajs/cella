@@ -6,7 +6,7 @@ import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
-import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
+import { challengeRejection, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
 import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
@@ -68,7 +68,7 @@ export const ltiToolGuard = xMiddleware(
       ctx.header('WWW-Authenticate', bearerChallenge(ref));
       throw unauthorized('access_token_required');
     }
-    const { found, scopes } = await challengeRefusal(ctx, ref, async () => {
+    const { found, scopes } = await challengeRejection(ctx, ref, async () => {
       const token = await verifyAccessToken(jwt, [ref]);
       return { found: await resolveInstallationToken(token), scopes: token.scopes };
     });

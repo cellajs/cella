@@ -104,10 +104,10 @@ export async function clearSecurityTestData() {
   ]);
 }
 
-/** Postgres's error message for an insert `failSubmissionInserts` refuses. */
-export const failedInsertReason = 'insert refused by a test trigger';
+/** Postgres's error message for an insert `failSubmissionInserts` rejects. */
+export const failedInsertReason = 'insert rejected by a test trigger';
 
-/** Makes Postgres refuse the insert of a submission whose message starts with `failing:`; resolves to the undo. */
+/** Makes Postgres reject the insert of a submission whose message starts with `failing:`; resolves to the undo. */
 export async function failSubmissionInserts() {
   const maintenanceDb = getMaintenanceDb('test trigger');
   await maintenanceDb.execute(

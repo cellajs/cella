@@ -3,29 +3,29 @@
 import { batchDeleteMax } from 'shared/sync/sync-pace';
 
 /** Rejected row ids and per-reason groupings returned by a batch delete. */
-export interface BatchRefusals {
-  refusedIds: string[];
-  refusalReasons: Record<string, string[]>;
+export interface BatchRejections {
+  rejectedIds: string[];
+  rejectionReasons: Record<string, string[]>;
 }
 
 // Tracks completed batches per `items` array so retries resume where the previous attempt stopped.
-const answered = new WeakMap<object, BatchRefusals & { count: number }>();
+const answered = new WeakMap<object, BatchRejections & { count: number }>();
 
 /** Sends `items` sequentially in chunks of `batchDeleteMax` and aggregates rejections; retries resume mid-array. */
 export async function deleteInBatches<TItem>(
   items: TItem[],
-  send: (batch: TItem[]) => Promise<Pick<BatchRefusals, 'refusedIds'> & Partial<BatchRefusals>>,
-): Promise<BatchRefusals> {
-  const progress = answered.get(items) ?? { count: 0, refusedIds: [], refusalReasons: {} };
+  send: (batch: TItem[]) => Promise<Pick<BatchRejections, 'rejectedIds'> & Partial<BatchRejections>>,
+): Promise<BatchRejections> {
+  const progress = answered.get(items) ?? { count: 0, rejectedIds: [], rejectionReasons: {} };
   answered.set(items, progress);
 
   while (progress.count < items.length) {
-    const { refusedIds, refusalReasons = {} } = await send(items.slice(progress.count, progress.count + batchDeleteMax));
+    const { rejectedIds, rejectionReasons = {} } = await send(items.slice(progress.count, progress.count + batchDeleteMax));
     progress.count += batchDeleteMax;
-    progress.refusedIds.push(...refusedIds);
-    for (const [reason, ids] of Object.entries(refusalReasons)) {
-      progress.refusalReasons[reason] = [...(progress.refusalReasons[reason] ?? []), ...ids];
+    progress.rejectedIds.push(...rejectedIds);
+    for (const [reason, ids] of Object.entries(rejectionReasons)) {
+      progress.rejectionReasons[reason] = [...(progress.rejectionReasons[reason] ?? []), ...ids];
     }
   }
-  return { refusedIds: progress.refusedIds, refusalReasons: progress.refusalReasons };
+  return { rejectedIds: progress.rejectedIds, rejectionReasons: progress.rejectionReasons };
 }

@@ -13,10 +13,10 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 export const connectionKinds = ['sso', 'lti'] as const;
 export type ConnectionKind = (typeof connectionKinds)[number];
 
-/** `pending` until the institution activates the service at the federation; `disabled` refuses sign-ins. */
+/** `pending` until the institution activates the service at the federation; `disabled` rejects sign-ins. */
 export const connectionStatuses = ['pending', 'active', 'disabled'] as const;
 
-/** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its refusal. */
+/** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its rejection. */
 export const ltiClientIdIndex = 'connections_issuer_client_id_idx';
 
 /** A tenant's trusted identity source, outside RLS because a sign-in reads it before any transaction names a tenant. */

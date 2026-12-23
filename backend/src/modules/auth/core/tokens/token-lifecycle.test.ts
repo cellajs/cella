@@ -189,7 +189,7 @@ describe('redeemToken', () => {
     expect(await replay.json()).toEqual({ type: 'invitation_opened', tokenId: token.id });
   });
 
-  it('refuses an unknown or expired link', async () => {
+  it('rejects an unknown or expired link', async () => {
     const unknown = await request(`/open/magic/${nanoid(40)}`);
     expect(unknown.status).toBe(401);
     expect(await unknown.json()).toEqual({ type: 'magic_not_found' });
@@ -214,7 +214,7 @@ describe('readCookieToken', () => {
     expect(await rowOf(token.id)).toBeDefined();
   });
 
-  it('refuses a token this browser does not hold the same way for a link and a cookie-carried kind', async () => {
+  it('rejects a token this browser does not hold the same way for a link and a cookie-carried kind', async () => {
     for (const kind of ['invitation', 'mfa-challenge'] as const) {
       const noCookie = await request(`/read/${kind}`);
       expect(noCookie.status, kind).toBe(401);

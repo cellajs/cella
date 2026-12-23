@@ -10,7 +10,7 @@ import { createTestSession, createTestUser, emailsTo, endRateLimitWindows } from
 import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase } from '../test-utils';
 
-// Other files in the worker refuse non-admins too, and each refusal counts toward the hourly ceiling.
+// Other files in the worker reject non-admins too, and each rejection counts toward the hourly ceiling.
 beforeEach(async () => {
   await endRateLimitWindows('securityInboxEmailUser');
   await endRateLimitWindows('securityInboxEmailType');
@@ -27,7 +27,7 @@ const inboxEmails = () => emailsTo(appConfig.securityEmail).map(({ statics, reci
 describe('security inbox emails', async () => {
   const call = await createAppClient();
 
-  it('reports a refused system admin route; the time comes with the request details', async () => {
+  it('reports a rejected system admin route; the time comes with the request details', async () => {
     const user = await createTestUser(signUpUser.email);
     const { response } = await call(listSubmissions, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });
 
@@ -42,17 +42,17 @@ describe('security inbox emails', async () => {
     ]);
   });
 
-  it("must email the security inbox at most once per hour for one user's refused system-route calls", async () => {
+  it("must email the security inbox at most once per hour for one user's rejected system-route calls", async () => {
     const user = await createTestUser(signUpUser.email);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
-    const refusals = [await call(listSubmissions, { headers }), await call(listTenants, { headers }), await call(listSubmissions, { headers })];
+    const rejections = [await call(listSubmissions, { headers }), await call(listTenants, { headers }), await call(listSubmissions, { headers })];
 
-    expect(refusals.map(({ response }) => response.status)).toEqual([403, 403, 403]);
+    expect(rejections.map(({ response }) => response.status)).toEqual([403, 403, 403]);
     expect(inboxEmails()).toHaveLength(1);
   });
 
-  it('must not email the security inbox past its hourly ceiling, however many accounts are refused', async () => {
+  it('must not email the security inbox past its hourly ceiling, however many accounts are rejected', async () => {
     for (let index = 0; index <= 20; index++) {
       const user = await createTestUser(`ceiling-${index}@example.com`);
       const { response } = await call(listSubmissions, { headers: { ...defaultHeaders, Cookie: await createTestSession(user) } });

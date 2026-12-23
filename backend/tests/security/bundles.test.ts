@@ -36,8 +36,8 @@ import { mockProductEvent } from '#/modules/entities/stream/tests/product-event'
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { notificationsTable } from '#/modules/notification/notification-db';
 import { fanOutNotifications } from '#/modules/notification/operations/fan-out';
-import { adminRole, assemblyCreatedAnswer, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal, maintenanceDb } from '../helpers';
+import { adminRole, assemblyCreatedResponse, defaultHeaders, memberRole, overrideConfig, transloaditTestKeys } from '../fixtures';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { clearSecurityTestData, createOrgUser } from './helpers';
@@ -105,8 +105,8 @@ describe('Bundles', async () => {
     return { id, ...(await call(createBundle, { path: path(), body, headers: as(user) })) };
   };
 
-  const answerCreate = (assemblyId = `asm-${generateId()}`) => {
-    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer(assemblyId));
+  const buildCreateResponse = (assemblyId = `asm-${generateId()}`) => {
+    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedResponse(assemblyId));
     return assemblyId;
   };
 
@@ -145,7 +145,7 @@ describe('Bundles', async () => {
     const { id } = await create(creator, volumeCount);
     const assemblies: { assemblyId: string; token: string }[] = [];
     for (let volume = 1; volume <= volumeCount; volume++) {
-      const assemblyId = answerCreate();
+      const assemblyId = buildCreateResponse();
       const { response } = await start(id, { volume, files: [fileOf(readableId, `v${volume}/a.pdf`)], textCount: 1, textBytes: 10 });
       expect(response.status).toBe(200);
       assemblies.push({ assemblyId, token: sentAssemblies().at(-1)?.token ?? '' });
@@ -165,7 +165,7 @@ describe('Bundles', async () => {
       body: new URLSearchParams({ transloadit, signature }).toString(),
     });
   };
-  const statusAnswer = (text: string) => ({
+  const statusResponse = (text: string) => ({
     url: 'https://api2.transloadit.com/assemblies/x',
     status: 200,
     headers: new Headers(),
@@ -212,7 +212,7 @@ describe('Bundles', async () => {
   // No test reaches Transloadit: these are the default answers, which a test may override.
   beforeEach(() => {
     vi.mocked(guardedFetch).mockImplementation(async (_url, init) =>
-      statusAnswer(init?.method === 'DELETE' ? '{"ok":"ASSEMBLY_CANCELED"}' : '{"ok":"ASSEMBLY_UPLOADING"}'),
+      statusResponse(init?.method === 'DELETE' ? '{"ok":"ASSEMBLY_CANCELED"}' : '{"ok":"ASSEMBLY_UPLOADING"}'),
     );
   });
 
@@ -233,7 +233,7 @@ describe('Bundles', async () => {
     const { id } = await create();
     for (const attachmentId of [draftId, foreignId, generateId()]) {
       const answer = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(attachmentId)], textCount: 0, textBytes: 0 });
-      await expectRefusal(answer, 404, 'not_found', attachmentId);
+      await expectRejection(answer, 404, 'not_found', attachmentId);
       expect(JSON.stringify(answer.error)).not.toContain(attachmentId);
     }
     expect(sentAssemblies()).toEqual([]);
@@ -248,13 +248,13 @@ describe('Bundles', async () => {
       textCount: 1,
       textBytes: 1,
     });
-    await expectRefusal(answer, 404, 'not_found');
+    await expectRejection(answer, 404, 'not_found');
     expect(sentAssemblies()).toEqual([]);
   });
 
   it('leaves out a file the caller reads but no signed link reaches, and counts it toward the files missing', async () => {
     const { id } = await create();
-    const assemblyId = answerCreate();
+    const assemblyId = buildCreateResponse();
     const files = [fileOf(readableId, 'a/kept.pdf'), fileOf(seedFileId, 'a/seed.pdf')];
     const answer = await start(id, { volume: 1, files, textCount: 1, textBytes: 10 });
     expect(answer.response.status).toBe(200);
@@ -270,22 +270,22 @@ describe('Bundles', async () => {
 
   it('must not start a volume left with no file and no text once its unsignable files are out', async () => {
     const { id } = await create();
-    await expectRefusal(await start(id, { volume: 1, files: [fileOf(seedFileId)], textCount: 0, textBytes: 0 }), 400, 'invalid_request');
+    await expectRejection(await start(id, { volume: 1, files: [fileOf(seedFileId)], textCount: 0, textBytes: 0 }), 400, 'invalid_request');
     expect(sentAssemblies()).toEqual([]);
   });
 
-  it('answers a start Transloadit refuses as the packer being unavailable, not the API, and gives the volume back', async () => {
+  it('answers a start Transloadit rejects as the packer being unavailable, not the API, and gives the volume back', async () => {
     const { id } = await create();
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ error: 'INTERNAL_ERROR' }), { status: 500 }));
     const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 10 });
-    await expectRefusal(answer, 503, 'bundle_unavailable');
-    expect(answer.error).toMatchObject({ reason: 'packer_refused' });
+    await expectRejection(answer, 503, 'bundle_unavailable');
+    expect(answer.error).toMatchObject({ reason: 'packer_rejected' });
     expect((await rowOf(id))?.volumes[0]).toMatchObject({ status: 'pending', startedAt: null });
   });
 
   it('must not start a volume with a path that leaves the zip, repeats another, takes a written file or names a template variable', async () => {
     const { id } = await create();
-    const refusedPaths = [
+    const rejectedPaths = [
       ['../escape.pdf'],
       ['files/./a.pdf'],
       ['files/a.pdf', 'Files/A.pdf'],
@@ -294,10 +294,10 @@ describe('Bundles', async () => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: a Transloadit variable in a path is one of the attacks
       ['files/${assembly.id}.pdf'],
     ];
-    for (const paths of refusedPaths) {
-      // A file of its own per path: a path taken twice is refused as a path, not as one file named twice
+    for (const paths of rejectedPaths) {
+      // A file of its own per path: a path taken twice is rejected as a path, not as one file named twice
       const files = paths.map((filePath, index) => fileOf(index ? hugeId : readableId, filePath));
-      await expectRefusal(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request', paths.join(', '));
+      await expectRejection(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request', paths.join(', '));
     }
     expect(sentAssemblies()).toEqual([]);
   });
@@ -305,7 +305,7 @@ describe('Bundles', async () => {
   it('must not start a volume that names one file twice, which would pack its bytes twice', async () => {
     const { id } = await create();
     const files = [fileOf(readableId, 'a/one.pdf'), fileOf(readableId, 'b/two.pdf')];
-    await expectRefusal(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request');
+    await expectRejection(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request');
     expect(sentAssemblies()).toEqual([]);
   });
 
@@ -323,14 +323,14 @@ describe('Bundles', async () => {
       },
     ];
     for (const body of pastCaps) expect((await start(id, body)).response.status, JSON.stringify(body).slice(0, 80)).toBe(400);
-    await expectRefusal(await start(id, { volume: 1, files: [fileOf(hugeId)], textCount: 1, textBytes: 1 }), 400, 'invalid_request', 'bytes');
-    await expectRefusal(await start(id, { volume: 3, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 400, 'invalid_request', 'volume');
+    await expectRejection(await start(id, { volume: 1, files: [fileOf(hugeId)], textCount: 1, textBytes: 1 }), 400, 'invalid_request', 'bytes');
+    await expectRejection(await start(id, { volume: 3, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 400, 'invalid_request', 'volume');
     expect(sentAssemblies()).toEqual([]);
   });
 
   it('answers a start with its upload target and the bundle it moved on, and a repeat with the same target', async () => {
     const { id } = await create();
-    const assemblyId = answerCreate();
+    const assemblyId = buildCreateResponse();
     const body = { volume: 1, files: [fileOf(readableId, 'Group A/essay.pdf')], textCount: 2, textBytes: 300 };
     const first = await start(id, body);
     const again = await start(id, body);
@@ -346,29 +346,29 @@ describe('Bundles', async () => {
     expect((await rowOf(id))?.stx).toMatchObject({ sourceId: 'test' });
   });
 
-  it('refuses a start while another start of the volume holds it', async () => {
+  it('rejects a start while another start of the volume holds it', async () => {
     const { id } = await create();
     const row = await rowOf(id);
     const volumes = (row?.volumes ?? []).map((volume) => ({ ...volume, status: 'starting' as const, startedAt: new Date().toISOString() }));
     await maintenanceDb.update(bundlesTable).set({ status: 'building', volumes }).where(eq(bundlesTable.id, id));
 
-    await expectRefusal(await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 409, 'bundle_status');
+    await expectRejection(await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 }), 409, 'bundle_status');
     expect(sentAssemblies()).toEqual([]);
   });
 
   it('cancels an Assembly it cannot record, and keeps the key its zip lands under for the deletion', async () => {
     const { id } = await create();
-    const assemblyId = answerCreate();
+    const assemblyId = buildCreateResponse();
     await maintenanceDb.execute(
-      sql.raw(`CREATE OR REPLACE FUNCTION test_refuse_bundle() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$;
-        CREATE TRIGGER test_refuse_bundle BEFORE UPDATE ON bundles FOR EACH ROW
-        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION test_refuse_bundle();`),
+      sql.raw(`CREATE OR REPLACE FUNCTION test_reject_bundle() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rejected by the test'; END $$;
+        CREATE TRIGGER test_reject_bundle BEFORE UPDATE ON bundles FOR EACH ROW
+        WHEN (NEW.id = '${id}' AND NEW.volumes->0->>'status' = 'uploading') EXECUTE FUNCTION test_reject_bundle();`),
     );
     try {
       const answer = await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 0, textBytes: 0 });
       expect(answer.response.status).toBeGreaterThanOrEqual(500);
     } finally {
-      await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS test_refuse_bundle ON bundles; DROP FUNCTION IF EXISTS test_refuse_bundle();'));
+      await maintenanceDb.execute(sql.raw('DROP TRIGGER IF EXISTS test_reject_bundle ON bundles; DROP FUNCTION IF EXISTS test_reject_bundle();'));
     }
     expect(cancelled()).toEqual([`https://api2.transloadit.com/assemblies/${assemblyId}`]);
     expect((await rowOf(id))?.keys).toEqual({ '1': keyOf(id) });
@@ -378,10 +378,10 @@ describe('Bundles', async () => {
     const x = await started();
     const y = await started();
 
-    await expectRefusal(await notify(x.id, 1, x.volume.token, completed(x.volume.assemblyId), 'guessed-secret'), 401, 'unauthorized', 'forged');
-    await expectRefusal(await notify(x.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', 'wrong token');
-    await expectRefusal(await notify(y.id, 1, x.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's post at y");
-    await expectRefusal(await notify(y.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's Assembly for y");
+    await expectRejection(await notify(x.id, 1, x.volume.token, completed(x.volume.assemblyId), 'guessed-secret'), 401, 'unauthorized', 'forged');
+    await expectRejection(await notify(x.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', 'wrong token');
+    await expectRejection(await notify(y.id, 1, x.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's post at y");
+    await expectRejection(await notify(y.id, 1, y.volume.token, completed(x.volume.assemblyId)), 401, 'unauthorized', "x's Assembly for y");
     expect((await rowOf(x.id))?.volumes[0]?.status).toBe('uploading');
     expect((await rowOf(y.id))?.volumes[0]?.status).toBe('uploading');
 
@@ -451,7 +451,7 @@ describe('Bundles', async () => {
     const { id, volume } = await started();
     const download = () => call(downloadBundle, { path: { ...path(), bundleId: id }, body: { volume: 1 }, headers: as(creator) });
 
-    await expectRefusal(await download(), 409, 'bundle_status');
+    await expectRejection(await download(), 409, 'bundle_status');
     await notify(id, 1, volume.token, completed(volume.assemblyId));
     const downloaded = await download();
     expect(downloaded.response.status).toBe(200);
@@ -464,7 +464,7 @@ describe('Bundles', async () => {
       .update(bundlesTable)
       .set({ expiresAt: new Date(Date.now() - hour).toISOString() })
       .where(eq(bundlesTable.id, id));
-    await expectRefusal(await download(), 409, 'bundle_status');
+    await expectRejection(await download(), 409, 'bundle_status');
   });
 
   it('fails a volume still packing an hour after it started, and cancels its Assembly', async () => {
@@ -479,7 +479,7 @@ describe('Bundles', async () => {
 
   it('fails the volumes that never started of a building bundle nothing changed for an hour', async () => {
     const { id } = await create(creator, 2);
-    answerCreate();
+    buildCreateResponse();
     expect((await start(id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 1 })).response.status).toBe(200);
     await maintenanceDb
       .update(bundlesTable)
@@ -496,11 +496,11 @@ describe('Bundles', async () => {
     const listed = async (user: { sessionCookie: string }) =>
       dataOf(await call(listBundles, { path: path(), headers: as(user) })).results.map((row) => row.id);
 
-    await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
-    await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
-    await expectRefusal(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(otherAdmin) }), 404, 'not_found');
-    await expectRefusal(await start(id, { volume: 1, files: [], textCount: 1, textBytes: 1 }, otherAdmin), 404, 'not_found');
-    await expectRefusal(await call(batchDeleteBundles, { path: path(), body: { ids: [id] }, headers: as(otherAdmin) }), 403, 'forbidden');
+    await expectRejection(await call(getBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
+    await expectRejection(await call(refreshBundle, { path: bundlePath, headers: as(otherAdmin) }), 404, 'not_found');
+    await expectRejection(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(otherAdmin) }), 404, 'not_found');
+    await expectRejection(await start(id, { volume: 1, files: [], textCount: 1, textBytes: 1 }, otherAdmin), 404, 'not_found');
+    await expectRejection(await call(batchDeleteBundles, { path: path(), body: { ids: [id] }, headers: as(otherAdmin) }), 403, 'forbidden');
     expect(await listed(otherAdmin)).not.toContain(id);
     expect((await rowOf(id))?.deletedAt).toBeNull();
 
@@ -520,10 +520,10 @@ describe('Bundles', async () => {
     // The join makes the system admin an admin of the organization, who reads no one else's bundle either.
     expect((await call(joinOrganization, { body: { organizationId: organization.id }, headers: as(sysAdmin) })).response.status).toBe(200);
 
-    await expectRefusal(await call(getBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
-    await expectRefusal(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
-    await expectRefusal(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(sysAdmin) }), 404, 'not_found');
-    await expectRefusal(await start(id, { volume: 1, files: [fileOf(draftId)], textCount: 0, textBytes: 0 }, sysAdmin), 404, 'not_found');
+    await expectRejection(await call(getBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRejection(await call(refreshBundle, { path: bundlePath, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRejection(await call(downloadBundle, { path: bundlePath, body: { volume: 1 }, headers: as(sysAdmin) }), 404, 'not_found');
+    await expectRejection(await start(id, { volume: 1, files: [fileOf(draftId)], textCount: 0, textBytes: 0 }, sysAdmin), 404, 'not_found');
     const bundles = dataOf(await call(listBundles, { path: path(), headers: as(sysAdmin) }));
     expect(bundles.results.map((row) => row.id)).not.toContain(id);
 
@@ -555,7 +555,7 @@ describe('Bundles', async () => {
   });
 
   it('must not let a member create a bundle', async () => {
-    await expectRefusal(await create(member), 403, 'forbidden');
+    await expectRejection(await create(member), 403, 'forbidden');
   });
 
   it('must not answer a replayed create with a bundle its creator no longer reads', async () => {
@@ -567,21 +567,21 @@ describe('Bundles', async () => {
 
     await maintenanceDb.update(membershipsTable).set({ role: memberRole }).where(eq(membershipsTable.userId, demoted.id));
     invalidateCache.user(demoted.id);
-    await expectRefusal(await create(demoted, 1, undefined, id), 403, 'forbidden');
+    await expectRejection(await create(demoted, 1, undefined, id), 403, 'forbidden');
   });
 
   it('must not create a bundle whose channel is another organization or a channel outside this one', async () => {
-    await expectRefusal(await create(creator, 1, { entityType: 'organization', id: elsewhere.id }), 404, 'not_found');
+    await expectRejection(await create(creator, 1, { entityType: 'organization', id: elsewhere.id }), 404, 'not_found');
     const plan = await seedAttachmentHome(elsewhere, creator.id);
     for (const { channelType, id } of plan.seedChannelRows) {
-      await expectRefusal(await create(creator, 1, { entityType: channelType, id }), 404, 'not_found', channelType);
+      await expectRejection(await create(creator, 1, { entityType: channelType, id }), 404, 'not_found', channelType);
     }
   });
 
   it('must not let one person hold more active bundles than their cap', async () => {
     const capped = await createOrgUser(organization.id, 'bundle-capped', adminRole);
     for (let index = 0; index < activeBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
-    await expectRefusal(await create(capped), 403, 'bundle_limit_reached');
+    await expectRejection(await create(capped), 403, 'bundle_limit_reached');
     // Another person of the tenant still creates one.
     expect((await create(otherAdmin)).response.status).toBe(201);
   });
@@ -643,7 +643,7 @@ describe('Bundles', async () => {
 
   it('must not answer the Assembly details of a bundle in any response', async () => {
     const created = await create();
-    const assemblyId = answerCreate();
+    const assemblyId = buildCreateResponse();
     const target = await start(created.id, { volume: 1, files: [fileOf(readableId)], textCount: 1, textBytes: 1 });
     const bundlePath = { ...path(), bundleId: created.id };
     const answers = [

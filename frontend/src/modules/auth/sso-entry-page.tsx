@@ -13,7 +13,7 @@ import { Spinner } from '~/modules/common/spinner';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 
-/** Refuses an inactive connection before any redirect: the federation's own refusal pages never return here. */
+/** Rejects an inactive connection before any redirect: the federation's own rejection pages never return here. */
 export function SsoEntryPage() {
   const { t } = useTranslation();
   const { connectionId } = useParams({ from: '/_public/auth/sso/$connectionId' });

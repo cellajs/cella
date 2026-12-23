@@ -90,7 +90,7 @@ describe('a paste the editor cannot build, past what the repair reaches', () => 
 
   it('past the line limit: a table alone keeps its cells in the stored document and after a failed upload', async () => {
     const rejecters: (() => void)[] = [];
-    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('refused')))));
+    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('rejected')))));
     const editor = createPastingEditor(1);
     paste(editor, tableText, pastedTable);
     expect(shown(settledDocument(editor))).toEqual([tableCells]);

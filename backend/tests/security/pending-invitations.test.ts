@@ -150,9 +150,9 @@ describe('Pending invitations list', async () => {
   });
 
   it('must not list the invited addresses or their count to a member who reads people; an admin gets both', async () => {
-    const refused = await listPending(member);
-    expect(refused.status).toBe(403);
-    expect(refused.items).toBeUndefined();
+    const rejected = await listPending(member);
+    expect(rejected.status).toBe(403);
+    expect(rejected.items).toBeUndefined();
 
     const { status, items } = await listPending(inviter);
     expect(status).toBe(200);

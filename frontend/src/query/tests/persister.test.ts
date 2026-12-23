@@ -117,7 +117,7 @@ describe('the cache as the persister saves it and the bind restores it', () => {
     expect(reloaded.getQueryData(['me'])).toEqual({ name: 'user' });
   });
 
-  // A toast rule in `meta` is a function the store refuses: the whole write failed, queued writes included (0.40.0).
+  // A toast rule in `meta` is a function the store rejects: the whole write failed, queued writes included (0.40.0).
   it('stores the cache when a list, a probe or a queued write carries a toast rule, as the organization list, the sign-in offer and the organization create do', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = await reload();

@@ -39,7 +39,7 @@ export const readsPeople = (access: Access<ActorBinding>, channelType: ChannelEn
   checkAccess(access, 'read', peopleToCheck(channelType, channel)).allowed;
 
 /**
- * Refuses a caller who may not read the channel's membership rows, with a 403 since the caller reads the channel.
+ * Rejects a caller who may not read the channel's membership rows, with a 403 since the caller reads the channel.
  * @throws AppError 403 `forbidden` with `entityType: 'user'`
  */
 export const requirePeopleRead = (ctx: AccessContext, channelType: ChannelEntityType, channel: { id: string } & Partial<ChannelIdColumns>) => {

@@ -57,7 +57,7 @@ describe('Conditional writes', async () => {
     return row.name;
   };
 
-  it('refuses an organization update whose tag a write since has replaced', async () => {
+  it('rejects an organization update whose tag a write since has replaced', async () => {
     const tag = await readOrganizationTag();
     expect((await renameOrganization('theirs')).response.status).toBe(200);
 
@@ -84,7 +84,7 @@ describe('Conditional writes', async () => {
     expect((await renameOrganization('zipped', tag)).response.status).toBe(200);
   });
 
-  it('refuses an organization update whose tag a write replaces while the update waits on the row', async () => {
+  it('rejects an organization update whose tag a write replaces while the update waits on the row', async () => {
     const tag = await readOrganizationTag();
 
     // The other writer holds the row: the request's locked read waits, then compares the tag with the row that writer left.
@@ -122,7 +122,7 @@ describe('Conditional writes', async () => {
     return { id: attachment.id, rename, readTag };
   };
 
-  it('refuses an attachment update whose tag a write since has replaced', async () => {
+  it('rejects an attachment update whose tag a write since has replaced', async () => {
     const { id, rename, readTag } = await seedRenamable();
     const tag = await readTag();
     expect((await rename('theirs')).response.status).toBe(200);

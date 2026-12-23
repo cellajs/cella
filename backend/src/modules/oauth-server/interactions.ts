@@ -16,7 +16,7 @@ import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { setRequestId } from '#/middlewares/request-id';
 import { findSession, getAuthCookie, requireStepUp } from '#/modules/auth/core';
 import { clientKindOf } from '#/modules/oauth-server/adapter';
-import { grantRefusal } from '#/modules/oauth-server/grant-policy';
+import { grantRejection } from '#/modules/oauth-server/grant-policy';
 import { deleteProviderSession, findConsentOrganizationName, stampGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource } from '#/modules/oauth-server/resources';
 import { runWithLogContext } from '#/utils/logger';
@@ -67,11 +67,11 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
     if (!decision.success) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'Invalid body' } });
     const { accept } = decision.data;
 
-    if (!accept || details.refusal) {
+    if (!accept || details.rejection) {
       const redirectUrl = await provider.interactionResult(
         c.env.incoming,
         c.env.outgoing,
-        { error: 'access_denied', error_description: details.refusal ?? 'The user denied access' },
+        { error: 'access_denied', error_description: details.rejection ?? 'The user denied access' },
         { mergeWithLastSubmission: false },
       );
       return c.json({ redirectUrl });
@@ -125,13 +125,13 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
 
   const signedIn = await findSession(c);
   const user = signedIn?.user ?? null;
-  const refusal = user ? await grantRefusal({ userId: user.id, clientId, organizationId: resource.organizationId }) : null;
+  const rejection = user ? await grantRejection({ userId: user.id, clientId, organizationId: resource.organizationId }) : null;
   // User was deleted after session lookup; restart from sign-in.
-  if (refusal === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
+  if (rejection === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
   // Omit organization name for users outside the organization.
   const organization =
-    user && refusal !== 'not_a_member'
+    user && rejection !== 'not_a_member'
       ? await findConsentOrganizationName({ var: { db: baseDb } }, { organizationId: resource.organizationId })
       : null;
 
@@ -146,7 +146,7 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
     resource,
     organization,
     prompt: { name: interaction.prompt.name, reasons: interaction.prompt.reasons },
-    refusal,
+    rejection,
   };
   const details: ConsentDetails | SignedOutConsentDetails = user ? { ...shown, user: { id: user.id, name: user.name } } : { ...shown, user: null };
   return { signedIn, details, interaction, clientId };

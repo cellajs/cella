@@ -5,14 +5,14 @@ import type { ProductEntityType } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const { queryClient } = await import('~/query/query-client');
-const { mergeAnsweredRow } = await import('../answered-row');
+const { mergeReturnedRow } = await import('../returned-row');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
 // The server derives `summary` from a task's description; 'task' is synthetic, hence the cast.
 const task = 'task' as ProductEntityType;
 registerDescriptionColumns(task, { columns: ['summary'] });
 
-describe('mergeAnsweredRow', () => {
+describe('mergeReturnedRow', () => {
   const stx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '100:0001:aaaaa' } };
   const serverStx = { mutationId: 'mut-1', sourceId: 'src-1', fieldTimestamps: { description: '200:0001:aaaaa' } };
   const cached = {
@@ -40,7 +40,7 @@ describe('mergeAnsweredRow', () => {
     updatedBy: 'u2',
   };
   const merge = (server = answered) =>
-    mergeAnsweredRow({
+    mergeReturnedRow({
       cached,
       answered: server,
       mutatedKeys: ['description', 'labels'],

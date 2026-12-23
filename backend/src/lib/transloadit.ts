@@ -182,7 +182,7 @@ export class TransloaditError extends Error {
   readonly code: string;
 
   constructor(code: string) {
-    super(`Transloadit refused or did not answer: ${code}`);
+    super(`Transloadit rejected or did not answer: ${code}`);
     this.name = 'TransloaditError';
     this.code = code;
   }
@@ -257,7 +257,7 @@ const isAssemblyUrl = (url: string): boolean => {
  * @throws TransloaditError for a URL outside transloadit.com, an oversized response, or invalid status JSON.
  */
 export async function readAssemblyStatus(statusUrl: string): Promise<AssemblyStatus> {
-  if (!isAssemblyUrl(statusUrl)) throw new TransloaditError('status_url_refused');
+  if (!isAssemblyUrl(statusUrl)) throw new TransloaditError('status_url_rejected');
   const response = await guardedFetch(statusUrl, { maxBytes: statusMaxBytes, timeoutMs: 20_000 }).catch(() => {
     throw new TransloaditError('unreachable');
   });

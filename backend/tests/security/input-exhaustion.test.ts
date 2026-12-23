@@ -11,7 +11,7 @@ import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createTestOrganization, expectRefusal, maintenanceDb } from '../helpers';
+import { createTestOrganization, expectRejection, maintenanceDb } from '../helpers';
 import { attachmentBody, cleanupEntityHierarchy, seedAttachmentHome } from '../hierarchy-helpers';
 import {
   bearerHeaders,
@@ -81,7 +81,7 @@ describe('Input exhaustion', async () => {
   it('must not let a megabyte HLC timestamp into the server clock via a create', async () => {
     const stx = (timestamp: string) => ({ stx: { mutationId: generateId(), sourceId: 'exhaustion', fieldTimestamps: { name: timestamp } } });
 
-    await expectRefusal(await createAttachment(stx(megabyteTimestamp)), 400, 'form.too_big');
+    await expectRejection(await createAttachment(stx(megabyteTimestamp)), 400, 'form.too_big');
     expect(generateServerHLC('server').length).toBeLessThanOrEqual(hlcMaxLength);
 
     const rightful = await createAttachment(stx(generateServerHLC('client')));
@@ -117,7 +117,7 @@ describe('Input exhaustion', async () => {
     const sent = new Headers({ ...defaultHeaders, 'Content-Type': contentType });
     if (declaresLength) sent.set('Content-Length', String(Buffer.byteLength(objectsBody)));
     const response = await app.request('/auth/check-email', { method: 'POST', headers: sent, body: objectsBody });
-    await expectRefusal(response, 413, 'body_too_large');
+    await expectRejection(response, 413, 'body_too_large');
   });
 
   it('answers a JSON body within the cap before sign-in (positive control)', async () => {
@@ -153,7 +153,7 @@ describe('Input exhaustion', async () => {
           body,
         });
 
-      await expectRefusal(await decide(JSON.stringify({ accept: true, x: 'a'.repeat(2 * MiB) })), 413, 'body_too_large');
+      await expectRejection(await decide(JSON.stringify({ accept: true, x: 'a'.repeat(2 * MiB) })), 413, 'body_too_large');
       expect((await decide(JSON.stringify({ accept: true }))).status).toBe(200);
     } finally {
       restore();
@@ -171,7 +171,7 @@ describe('Input exhaustion', async () => {
         headers: bearerHeaders(String(token.body.access_token)),
       });
 
-    await expectRefusal(await batch(10_000), 400, 'form.custom');
+    await expectRejection(await batch(10_000), 400, 'form.custom');
     const rightful = await batch(2);
     expect(rightful.response.status).toBe(200);
     expect(rightful.data).toHaveLength(2);
@@ -180,7 +180,7 @@ describe('Input exhaustion', async () => {
   it('must not store a megabyte storage key', async () => {
     // A local original skips the bucket check: a variant key under the uploader's own prefix is stored as sent.
     const keys = (name: string) => ({ keys: { original: '', preview: `${org.id}/${user.id}/${name}` } });
-    await expectRefusal(await createAttachment(keys('k'.repeat(1_000_000))), 400, 'form.too_big');
+    await expectRejection(await createAttachment(keys('k'.repeat(1_000_000))), 400, 'form.too_big');
     expect((await createAttachment(keys('preview.webp'))).response.status).toBe(201);
   });
 
@@ -191,13 +191,13 @@ describe('Input exhaustion', async () => {
 
     const sequential: Response[] = [];
     while (sequential.length < 100 && (sequential.at(-1)?.status ?? 200) === 200) sequential.push(await connect());
-    await expectRefusal(sequential[sequential.length - 1], 429, 'too_many_requests');
+    await expectRejection(sequential[sequential.length - 1], 429, 'too_many_requests');
     const cap = sequential.length - 1;
     await leave(sequential);
 
     const parallel = await Promise.all(Array.from({ length: cap * 3 }, connect));
     expect(parallel.filter((response) => response.status === 200)).toHaveLength(cap);
-    for (const response of parallel.filter((answer) => answer.status !== 200)) await expectRefusal(response, 429, 'too_many_requests');
+    for (const response of parallel.filter((answer) => answer.status !== 200)) await expectRejection(response, 429, 'too_many_requests');
     await leave(parallel);
   });
 
@@ -212,7 +212,7 @@ describe('Input exhaustion', async () => {
     const held: Response[] = [];
     for (let index = 0; index < tenantPart; index++) held.push(await connect(crowders[index % 2].sessionCookie));
     expect(held.map((response) => response.status)).toEqual(held.map(() => 200));
-    await expectRefusal(await connect(crowders[0].sessionCookie), 429, 'too_many_requests');
+    await expectRejection(await connect(crowders[0].sessionCookie), 429, 'too_many_requests');
 
     const admitted = await connect(neighbourUser.sessionCookie);
     expect(admitted.status).toBe(200);

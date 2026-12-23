@@ -14,7 +14,7 @@ export const mountLinkPlayer = (container: Element, src: string, title: string):
   frame.setAttribute('credentialless', '');
   frame.setAttribute('sandbox', playerSandbox);
   frame.allow = 'fullscreen; picture-in-picture; encrypted-media';
-  // The player's site learns the app's origin, never the page: YouTube refuses a frame that sends no referrer.
+  // The player's site learns the app's origin, never the page: YouTube rejects a frame that sends no referrer.
   frame.referrerPolicy = 'strict-origin';
   frame.allowFullscreen = true;
   frame.title = title;

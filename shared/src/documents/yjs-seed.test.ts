@@ -73,7 +73,7 @@ describe('buildYjsSeed', () => {
     expect(Buffer.from(Y.encodeStateVector(server)).equals(Buffer.from(Y.encodeStateVector(client)))).toBe(true);
   });
 
-  it('must not seed a description the server schema cannot hold: it throws, as the relay refuses it', () => {
+  it('must not seed a description the server schema cannot hold: it throws, as the relay rejects it', () => {
     expect(() => buildYjsSeed(task, JSON.stringify([{ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] }]))).toThrow();
     expect(() => buildYjsSeed(task, '{"not":"an array"}')).toThrow();
     expect(() => buildYjsSeed(task, 'not json')).toThrow();
@@ -145,7 +145,7 @@ describe('rebaseSeedEdits', () => {
     expect(textsOf(server)).toEqual(['First colleague', 'Second offline']);
   });
 
-  it('must not write over a block the server changed too: it refuses and leaves the server document as it was', () => {
+  it('must not write over a block the server changed too: it rejects and leaves the server document as it was', () => {
     const cached = description('First', 'Second');
     const server = docOf(buildYjsSeed(otherTask, cached).state);
     appendTo(1, ' colleague')(server);

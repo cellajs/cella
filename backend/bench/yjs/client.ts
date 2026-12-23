@@ -5,7 +5,7 @@ import type { Vu } from '@cellajs/cli/bench';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { appConfig } from 'shared';
-import { yjsCloseCodes, yjsMessageTypes, yjsRefusals, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
+import { yjsCloseCodes, yjsMessageTypes, yjsRejections, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import WebSocket from 'ws';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
@@ -35,7 +35,7 @@ export const yjsCounters = [
   'yjs.token_renewals',
   'yjs.token_errors',
   'yjs.seed_id_changes',
-  'yjs.refusals',
+  'yjs.rejections',
   'yjs.probes_skipped',
 ] as const;
 export const yjsHistograms = [...syncHistograms, 'yjs.peer_latency_ms', 'yjs.saved_latency_ms', 'yjs.notify_delay_ms'] as const;
@@ -182,9 +182,9 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
     if (seedId !== null && seedId !== next) vu.counter('yjs.seed_id_changes');
     seedId = next;
   };
-  // Sent after each handshake and on a change: `None` is no refusal.
-  provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
-    if (decoding.readVarUint(decoder) !== yjsRefusals.None) vu.counter('yjs.refusals');
+  // Sent after each handshake and on a change: `None` is no rejection.
+  provider.messageHandlers[yjsMessageTypes.Rejection] = (_encoder, decoder) => {
+    if (decoding.readVarUint(decoder) !== yjsRejections.None) vu.counter('yjs.rejections');
   };
   provider.messageHandlers[yjsMessageTypes.Saved] = () => {
     const sentAt = ledger.unsaved.shift();

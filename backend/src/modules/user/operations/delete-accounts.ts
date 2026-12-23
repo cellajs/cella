@@ -31,7 +31,7 @@ export const closeDeletedSessions = (userIds: string[]) => {
  * Deletes the users with their authorization server rows and sessions, in the caller's transaction. No organization goes
  * with them. The caller runs `closeDeletedSessions` after its commit.
  * @throws AppError 409 `last_admin` before any write while a user is the last admin of an organization whose tenant is
- * not deleted; the database refuses a concurrent write that leaves one without an admin all the same.
+ * not deleted; the database rejects a concurrent write that leaves one without an admin all the same.
  */
 export async function deleteAccountRows(txCtx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
   await requireOrganizationsKeepAdmin(txCtx, { userIds });

@@ -2,7 +2,7 @@
 
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
-import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
+import { challengeRejection, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
 import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
@@ -33,7 +33,7 @@ export const tokenGuard = xMiddleware(
       ctx.header('WWW-Authenticate', bearerChallenge(ref));
       throw unauthorized('missing_token');
     }
-    await challengeRefusal(ctx, ref, async () => {
+    await challengeRejection(ctx, ref, async () => {
       if (!jwt) throw unauthorized('access_token_required');
       await setActorFromToken(ctx, jwt, [{ type: 'api', organizationId }, ref]);
     });

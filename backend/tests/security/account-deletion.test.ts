@@ -7,7 +7,7 @@ import { baseDb } from '#/db/db';
 import { activeDaysTable } from '#/modules/actors/active-days-db';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { defaultHeaders } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, expectRefusal, insertPasskey, sessionsOf } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, expectRejection, insertPasskey, sessionsOf } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { passkeysOf } from './helpers';
@@ -35,7 +35,7 @@ describe('Account deletion invalidates sessions', async () => {
     expect(res.status).toBe(204);
 
     const afterwards = await call(getMe, { headers });
-    await expectRefusal(afterwards, 401, 'no_session');
+    await expectRejection(afterwards, 401, 'no_session');
 
     expect(await sessionsOf(user.id)).toHaveLength(0);
 

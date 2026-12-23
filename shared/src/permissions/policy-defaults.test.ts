@@ -29,7 +29,7 @@ describe('missing policy rows', () => {
 });
 
 describe('a channel role set twice', () => {
-  it('is refused, whichever call would win', () => {
+  it('is rejected, whichever call would win', () => {
     expect(() =>
       configureWidePermissions(({ entityType, channels }) => {
         if (entityType === 'attachment') {
@@ -95,31 +95,31 @@ describe('a role rank the cells contradict', () => {
     {
       order: 'reversed',
       load: loadOrder(['member', 'admin'], { organization: { admin: manages, member: { read: 1 } } }),
-      refusal: `"organization.admin" holds update: 1 on 'organization', which "organization.member", declared before it, lacks`,
+      rejection: `"organization.admin" holds update: 1 on 'organization', which "organization.member", declared before it, lacks`,
     },
     {
       order: 'an owner appended to the registry',
       load: loadOrder(['admin', 'member', 'owner'], { organization: { admin: manages, member: { read: 1 }, owner: manages } }),
-      refusal: `"organization.owner" holds update: 1 on 'organization', which "organization.member", declared before it, lacks`,
+      rejection: `"organization.owner" holds update: 1 on 'organization', which "organization.member", declared before it, lacks`,
     },
     {
       order: 'an elevated role after one that is not',
       load: loadOrder(['admin', 'member'], {}, { elevated: ['member'] }),
-      refusal: `"organization.member" is elevated but declared after "organization.admin"`,
+      rejection: `"organization.member" is elevated but declared after "organization.admin"`,
     },
     {
       order: 'a least role with a product cell another role lacks',
       load: loadOrder(['admin', 'member'], { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 } } }, { channelBelow: false }),
-      refusal: `"organization.member" is the channel's least role, which every inviter may hand out, and holds create: 1 on 'attachment'`,
+      rejection: `"organization.member" is the channel's least role, which every inviter may hand out, and holds create: 1 on 'attachment'`,
     },
     {
       order: 'a middle role with a product cell the first lacks (loads)',
       load: loadOrder(['admin', 'member', 'owner'], { attachment: { admin: { read: 1 }, member: { create: 1, read: 1 }, owner: { read: 1 } } }),
-      refusal: null,
+      rejection: null,
     },
-  ])('$order', ({ load, refusal }) => {
-    if (refusal === null) expect(load).not.toThrow();
-    else expect(load).toThrow(refusal);
+  ])('$order', ({ load, rejection }) => {
+    if (rejection === null) expect(load).not.toThrow();
+    else expect(load).toThrow(rejection);
   });
 });
 

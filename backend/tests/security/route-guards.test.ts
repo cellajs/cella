@@ -7,7 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -69,11 +69,11 @@ const routesWithoutLimiter: Record<string, string> = {
   removePushSubscription: "clears one column of the caller's own device row",
 };
 
-/** A route whose config switch is off is refused before any guard runs (`x-enabled-by`). */
+/** A route whose config switch is off is rejected before any guard runs (`x-enabled-by`). */
 const switchIsOn = ({ enabledBy }: Operation) => !enabledBy || isSwitchOn(enabledBy);
 
 /**
- * Each route without `publicGuard` refuses a request without a session, and each behind `sysAdminGuard` refuses a
+ * Each route without `publicGuard` rejects a request without a session, and each behind `sysAdminGuard` rejects a
  * session without the system role. Guards run before validation: a request needs no valid body.
  */
 describe('Route guards', async () => {
@@ -125,9 +125,9 @@ describe('Route guards', async () => {
 
   it('must not reach any system-admin route via a session without the system role', async () => {
     for (const operation of sysAdminOnly) {
-      await expectRefusal(await request(operation, user.sessionCookie), 403, 'no_sysadmin', nameOf(operation));
+      await expectRejection(await request(operation, user.sessionCookie), 403, 'no_sysadmin', nameOf(operation));
     }
-    // Positive control: the system role passes the guard on each route; a later guard or validation may still refuse.
+    // Positive control: the system role passes the guard on each route; a later guard or validation may still reject.
     for (const operation of sysAdminOnly) {
       const answer = await request(operation, sysAdmin.sessionCookie);
       const body = (await answer.json().catch(() => undefined)) as { type?: unknown } | undefined;
@@ -142,7 +142,7 @@ describe('Route guards', async () => {
     const writes = sysAdminOnly.filter(({ method }) => method !== 'GET');
     expect(writes.length).toBeGreaterThanOrEqual(9);
     for (const operation of writes) {
-      await expectRefusal(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
+      await expectRejection(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
     }
   });
 
@@ -201,7 +201,7 @@ describe('Route guards', async () => {
   });
 
   it('must not answer a server error for a NUL character in any parameter of a path', async () => {
-    // Postgres refuses a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
+    // Postgres rejects a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
     // No such id names a row: one member serves every route.
     const member = await createOrgUser(organization.id, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');

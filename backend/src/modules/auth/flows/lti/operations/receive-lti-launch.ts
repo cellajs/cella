@@ -26,7 +26,7 @@ export async function receiveLtiLaunchOp(form: z.infer<typeof ltiLaunchFormSchem
   }
 
   if (form.error || !form.id_token || !form.state) {
-    log.warn('LTI launch refused by the platform', { connectionId: connection.id, error: form.error ?? null });
+    log.warn('LTI launch rejected by the platform', { connectionId: connection.id, error: form.error ?? null });
     throw new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule: 'platform_error', connectionId: connection.id } });
   }
 

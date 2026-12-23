@@ -108,7 +108,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(data.results).toHaveLength(1);
   });
 
-  it('refuses a member who publishes, leaving the draft and its draft invitations as they were', async () => {
+  it('rejects a member who publishes, leaving the draft and its draft invitations as they were', async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['draft@example.com'], memberRole, sessionCookie);
     const member = await createOrganizationAdminUser('member@example.com', organization.id, memberRole);

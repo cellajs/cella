@@ -9,7 +9,7 @@ import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, expectRefusal, rawJsonRequest } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, expectRejection, rawJsonRequest } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
@@ -155,7 +155,7 @@ describe('Invitation response', async () => {
 
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitation.id))).toHaveLength(0);
     const { response, error } = await call(openLinkToken, { path: { kind: 'invitation', token: rawToken }, headers: defaultHeaders });
-    await expectRefusal({ response, error }, 401, 'invitation_not_found');
+    await expectRejection({ response, error }, 401, 'invitation_not_found');
   });
 
   it('should reject for non-existent invitation', async () => {

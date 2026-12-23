@@ -85,7 +85,7 @@ describe('OAuth authorization server', async () => {
     });
   });
 
-  it('refuses a wrong client secret and a resource outside this deployment', async () => {
+  it('rejects a wrong client secret and a resource outside this deployment', async () => {
     const client = await serviceAccountClient();
     const resource = resourceUri({ type: 'api', organizationId: client.org.id });
 
@@ -107,7 +107,7 @@ describe('OAuth authorization server', async () => {
     const read = await call(listAttachments, { path: { organizationId: client.org.id }, headers: bearerHeaders(jwt) });
     expect(read.response.status).toBe(200);
 
-    // The account is an admin, the token only carries attachment:read: the route's organization scope refuses it.
+    // The account is an admin, the token only carries attachment:read: the route's organization scope rejects it.
     const write = await call(updateOrganization, {
       path: { organizationId: client.org.id },
       body: { name: 'Should not happen' },
@@ -132,10 +132,10 @@ describe('OAuth authorization server', async () => {
     };
     const metadata = (organizationId: string) => resourceMetadataUrl({ type: 'api', organizationId });
 
-    // No proof: where to get a token, with no error, since nothing was refused.
+    // No proof: where to get a token, with no error, since nothing was rejected.
     const organizationId = client.org.id;
     expect(await challenge(organizationId, { 'Content-Type': 'application/json' })).toBe(`Bearer resource_metadata="${metadata(organizationId)}"`);
-    // A refused API key or access token: `invalid_token` and why, so the client knows to get a new one.
+    // A rejected API key or access token: `invalid_token` and why, so the client knows to get a new one.
     expect(await challenge(organizationId, bearerHeaders(`${client.clientSecret}x`))).toBe(
       `Bearer error="invalid_token", error_description="invalid_api_key", resource_metadata="${metadata(organizationId)}"`,
     );
@@ -172,7 +172,7 @@ describe('OAuth authorization server', async () => {
         sessionCookie: user.sessionCookie,
       });
       // The page names where the authorization goes, which the client's own host does not tell.
-      expect(result.consent).toMatchObject({ client: { id: clientId, kind: 'cimd' }, redirectHost: 'localhost:9999', refusal: null });
+      expect(result.consent).toMatchObject({ client: { id: clientId, kind: 'cimd' }, redirectHost: 'localhost:9999', rejection: null });
       expect(result.status).toBe(200);
       const token = await verifyAccessToken(String(result.body.access_token), [{ type: 'mcp', organizationId: org.id }]);
       expect(token).toMatchObject({ kind: 'user', actorId: user.id, clientId, scopes: ['attachment:read'] });

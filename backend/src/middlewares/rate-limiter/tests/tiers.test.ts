@@ -94,10 +94,10 @@ describe('the buckets a failure budget counts in', () => {
     for (let attempt = 0; attempt < 4; attempt++) expect((await route.attempt(ip)).status).toBe(401);
 
     status = 200;
-    const refused = await route.attempt(ip);
-    expect(refused.status).toBe(429);
+    const rejected = await route.attempt(ip);
+    expect(rejected.status).toBe(429);
     // Blocked for the 24-hour bucket's three hours; the hourly bucket, with room left, gave the attempt back.
-    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(3 * 60 * 60 - 60);
+    expect(Number(rejected.headers.get('retry-after'))).toBeGreaterThan(3 * 60 * 60 - 60);
     expect(await counts(route.limiter, keyPartOf('ip', ip))).toEqual([4, 100]);
   });
 
@@ -170,7 +170,7 @@ describe('rate limit status', () => {
 });
 
 describe('the security events a failure budget records', () => {
-  it('must not let a flood of failed sign-ins record more rows than the budget: a refused attempt records none', async () => {
+  it('must not let a flood of failed sign-ins record more rows than the budget: a rejected attempt records none', async () => {
     const route = guardedRoute('failseries', json(401), { ...budget, points: 10 }, 'auth.sign_in');
     const ip = randomIp();
 

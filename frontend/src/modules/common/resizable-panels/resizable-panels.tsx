@@ -34,7 +34,7 @@ export function ResizablePanelGroup({ ref, className, children, ...props }: Resi
   // A reorder re-renders the group but registers nothing
   useEffect(() => group.updateSeparatorAria());
 
-  // `ref={group.observe}` would make the compiler refuse `group` as a ref read during render
+  // `ref={group.observe}` would make the compiler reject `group` as a ref read during render
   const { observe } = group;
 
   return (

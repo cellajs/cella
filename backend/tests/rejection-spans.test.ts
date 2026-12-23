@@ -25,11 +25,11 @@ interface Answer {
 }
 
 /** What a monitor counts of a request span: its response status and its rejection. */
-const refusalOf = (span: ExportedSpan | undefined) => ({
+const rejectionOf = (span: ExportedSpan | undefined) => ({
   status: span?.attributes['http.response.status_code'],
-  type: span?.attributes['refusal.type'],
-  refusalStatus: span?.attributes['refusal.status'],
-  reason: span?.attributes['refusal.reason'],
+  type: span?.attributes['rejection.type'],
+  rejectionStatus: span?.attributes['rejection.status'],
+  reason: span?.attributes['rejection.reason'],
 });
 
 /** Who a monitor counts a request span's caller as: the proof it verified, else the one it presented, else a known browser. */
@@ -80,7 +80,7 @@ describe('rejections on request spans', async () => {
   probe.post('/form', () => {
     throw new HTTPException(403);
   });
-  probe.post('/limited', rateLimiter('limit', 'refusalProbe', ['ip'], { limits: { points: 1, duration: 60 } }), (ctx) => ctx.body(null, 204));
+  probe.post('/limited', rateLimiter('limit', 'rejectionProbe', ['ip'], { limits: { points: 1, duration: 60 } }), (ctx) => ctx.body(null, 204));
   probe.get('/navigate', () => {
     throw new AppError(403, 'forbidden', 'warn', { entityType: 'user', willRedirect: true });
   });
@@ -97,7 +97,7 @@ describe('rejections on request spans', async () => {
   probe.get('/unavailable', () => {
     throw new AppError(503, 'service_unavailable', 'warn');
   });
-  probe.get('/refused-at-error', () => {
+  probe.get('/rejected-at-error', () => {
     throw new AppError(409, 'resource_already_exists', 'error');
   });
   for (const [index, [, error]] of reasons.entries())
@@ -138,7 +138,7 @@ describe('rejections on request spans', async () => {
 
   beforeAll(async () => {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(org.id, 'refusal-admin', adminRole);
+    const admin = await createFactorOrgUser(org.id, 'rejection-admin', adminRole);
     const [revoked, expired, live] = [
       await serviceAccountWithKey(org, admin.sessionCookie),
       await serviceAccountWithKey(org, admin.sessionCookie),
@@ -161,7 +161,7 @@ describe('rejections on request spans', async () => {
     await read('made-up token', await attachments(org.id, 'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZSJ9.x'));
     await read('foreign', await attachments((await createTestOrganization()).id, live.clientSecret));
 
-    cookie = (await insertTestSession(await createTestUser('refusal-spans@security-test.com'))).cookie;
+    cookie = (await insertTestSession(await createTestUser('rejection-spans@security-test.com'))).cookie;
     await read('csrf', await baseApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example')));
     await read('downstream', await probe.request('/form', formPost(cookie, appConfig.frontendUrl)));
 
@@ -172,12 +172,12 @@ describe('rejections on request spans', async () => {
     await read('limited', await probe.request('/limited', { method: 'POST', ...ip }));
 
     await read('navigate', await probe.request('/navigate'));
-    await read('signed out', await probe.request('/signed-out', { headers: { Cookie: authCookie('device-id', 'device-refusal-spans') } }));
+    await read('signed out', await probe.request('/signed-out', { headers: { Cookie: authCookie('device-id', 'device-rejection-spans') } }));
     await read('fine', await probe.request('/fine'));
     await read('broken', await probe.request('/broken'));
     await read('server error', await probe.request('/server-error'));
     await read('unavailable', await probe.request('/unavailable'));
-    await read('refused at error', await probe.request('/refused-at-error'));
+    await read('rejected at error', await probe.request('/rejected-at-error'));
     for (const index of reasons.keys()) await read(`reason ${index}`, await probe.request(`/reason-${index}`));
     await read('outer', await probe.request('/outer'));
     await read('redirected crash', await redirecting.request('/crash'));
@@ -191,19 +191,19 @@ describe('rejections on request spans', async () => {
 
   it('records a CSRF rejection as csrf, and must not take a 403 further down the chain for one', () => {
     expect(answers.csrf.status).toBe(403);
-    expect(refusalOf(spanOf('csrf'))).toEqual({ status: 403, type: 'forbidden', refusalStatus: 403, reason: 'csrf' });
+    expect(rejectionOf(spanOf('csrf'))).toEqual({ status: 403, type: 'forbidden', rejectionStatus: 403, reason: 'csrf' });
     expect(answers.downstream.status).toBe(403);
-    expect(refusalOf(probeSpan('POST /form'))).toEqual({ status: 403, type: 'forbidden', refusalStatus: 403, reason: undefined });
+    expect(rejectionOf(probeSpan('POST /form'))).toEqual({ status: 403, type: 'forbidden', rejectionStatus: 403, reason: undefined });
   });
 
   it("records a 403 of the tenant's guard by its subject", () => {
-    expect(refusalOf(spanOf('foreign'))).toEqual({ status: 403, type: 'forbidden', refusalStatus: 403, reason: 'tenant' });
+    expect(rejectionOf(spanOf('foreign'))).toEqual({ status: 403, type: 'forbidden', rejectionStatus: 403, reason: 'tenant' });
   });
 
   it('tells a revoked key from an expired one on the span alone: the response is that of an unknown key', () => {
-    expect(refusalOf(spanOf('revoked'))).toEqual({ status: 401, type: 'unauthorized', refusalStatus: 401, reason: 'revoked_api_key' });
-    expect(refusalOf(spanOf('expired'))).toEqual({ status: 401, type: 'unauthorized', refusalStatus: 401, reason: 'expired_api_key' });
-    expect(refusalOf(spanOf('unknown'))).toEqual({ status: 401, type: 'unauthorized', refusalStatus: 401, reason: 'invalid_api_key' });
+    expect(rejectionOf(spanOf('revoked'))).toEqual({ status: 401, type: 'unauthorized', rejectionStatus: 401, reason: 'revoked_api_key' });
+    expect(rejectionOf(spanOf('expired'))).toEqual({ status: 401, type: 'unauthorized', rejectionStatus: 401, reason: 'expired_api_key' });
+    expect(rejectionOf(spanOf('unknown'))).toEqual({ status: 401, type: 'unauthorized', rejectionStatus: 401, reason: 'invalid_api_key' });
 
     const seen = ({ status, headers, body }: Answer) => {
       const { instance: _instance, timestamp: _timestamp, ...rest } = body ?? {};
@@ -232,20 +232,20 @@ describe('rejections on request spans', async () => {
     expect(answers['signed out'].status).toBe(401);
     const span = probeSpan('GET /signed-out');
     expect(callerAttributesOf(span)).toEqual({ proof: undefined, presented: undefined, knownBrowser: true });
-    expect(JSON.stringify(span?.attributes)).not.toContain('device-refusal-spans');
+    expect(JSON.stringify(span?.attributes)).not.toContain('device-rejection-spans');
   });
 
   it("records a 429 by its limiter's key in lower snake case", () => {
     expect([answers['limited first'].status, answers.limited.status]).toEqual([204, 429]);
-    expect(exported.filter((span) => span.name === 'POST /limited').map(refusalOf)).toEqual([
-      { status: 204, type: undefined, refusalStatus: undefined, reason: undefined },
-      { status: 429, type: 'too_many_requests', refusalStatus: 429, reason: 'refusal_probe' },
+    expect(exported.filter((span) => span.name === 'POST /limited').map(rejectionOf)).toEqual([
+      { status: 204, type: undefined, rejectionStatus: undefined, reason: undefined },
+      { status: 429, type: 'too_many_requests', rejectionStatus: 429, reason: 'rejection_probe' },
     ]);
   });
 
   it("records the error's own status for a rejected navigation behind a redirect", () => {
     expect(answers.navigate.status).toBe(302);
-    expect(refusalOf(probeSpan('GET /navigate'))).toEqual({ status: 302, type: 'forbidden', refusalStatus: 403, reason: 'people' });
+    expect(rejectionOf(probeSpan('GET /navigate'))).toEqual({ status: 302, type: 'forbidden', rejectionStatus: 403, reason: 'people' });
   });
 
   it('records no rejection for a response below 400 or for a crash, which records its exception', () => {
@@ -253,7 +253,7 @@ describe('rejections on request spans', async () => {
     for (const name of ['GET /fine', 'GET /broken', 'GET /server-error']) {
       const attributes = Object.keys(probeSpan(name)?.attributes ?? {});
       expect(
-        attributes.filter((key) => key.startsWith('refusal.')),
+        attributes.filter((key) => key.startsWith('rejection.')),
         name,
       ).toEqual([]);
     }
@@ -274,30 +274,30 @@ describe('rejections on request spans', async () => {
   it('marks the log line of a crash its span records, and never that of a rejection logged at error, which opens an issue of its own', () => {
     const lineOf = (path: string) => errorLineMetas.find((meta) => meta?.path === path);
     expect(lineOf('/broken')).toMatchObject({ spanHoldsException: true });
-    expect(answers['refused at error'].status).toBe(409);
-    expect(lineOf('/refused-at-error')).toMatchObject({ type: 'resource_already_exists' });
-    expect(lineOf('/refused-at-error')).not.toHaveProperty('spanHoldsException');
+    expect(answers['rejected at error'].status).toBe(409);
+    expect(lineOf('/rejected-at-error')).toMatchObject({ type: 'resource_already_exists' });
+    expect(lineOf('/rejected-at-error')).not.toHaveProperty('spanHoldsException');
   });
 
   it('records a 5xx of a type the code chose as a rejection, which records no exception', () => {
     expect(answers.unavailable.status).toBe(503);
     const span = probeSpan('GET /unavailable');
-    expect(refusalOf(span)).toEqual({ status: 503, type: 'service_unavailable', refusalStatus: 503, reason: undefined });
+    expect(rejectionOf(span)).toEqual({ status: 503, type: 'service_unavailable', rejectionStatus: 503, reason: undefined });
     expect(span?.events).toEqual([]);
   });
 
   it.each(reasons.map(([name, , reason], index) => [name, index, reason] as const))('records the reason of %s', (_name, index, reason) => {
     const span = probeSpan(`GET /reason-${index}`);
-    expect(span?.attributes['refusal.type']).toBeDefined();
-    expect(refusalOf(span).reason).toBe(reason);
+    expect(span?.attributes['rejection.type']).toBeDefined();
+    expect(rejectionOf(span).reason).toBe(reason);
   });
 
   it("gives a dispatch's internal span no rejection, and the request's server span its own response alone", () => {
     const traceId = probeSpan('GET /outer')?.spanContext().traceId;
     const spans = exported.filter((span) => span.spanContext().traceId === traceId);
-    expect(spans.map((span) => [span.kind, refusalOf(span)])).toEqual([
-      [SpanKind.INTERNAL, { status: 403, type: undefined, refusalStatus: undefined, reason: undefined }],
-      [SpanKind.SERVER, { status: 204, type: undefined, refusalStatus: undefined, reason: undefined }],
+    expect(spans.map((span) => [span.kind, rejectionOf(span)])).toEqual([
+      [SpanKind.INTERNAL, { status: 403, type: undefined, rejectionStatus: undefined, reason: undefined }],
+      [SpanKind.SERVER, { status: 204, type: undefined, rejectionStatus: undefined, reason: undefined }],
     ]);
   });
 });

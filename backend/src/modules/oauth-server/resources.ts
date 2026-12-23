@@ -39,18 +39,18 @@ export function resourceMetadataUrl(ref: ResourceRef): string {
   return `${resourceUri(ref)}/.well-known/oauth-protected-resource`;
 }
 
-type ChallengeRefusal = { error: 'invalid_token'; description: string } | { error: 'insufficient_scope'; scope: string };
+type ChallengeRejection = { error: 'invalid_token'; description: string } | { error: 'insufficient_scope'; scope: string };
 
 /**
  * Builds a `WWW-Authenticate` Bearer challenge header (RFC 6750 §3, RFC 9728 §5.1).
  * @param ref - Target resource, or null outside organization routes (omits `resource_metadata`).
  */
-export function bearerChallenge(ref: ResourceRef | null, refusal?: ChallengeRefusal): string {
+export function bearerChallenge(ref: ResourceRef | null, rejection?: ChallengeRejection): string {
   const initialScope = ref?.type === 'mcp' ? mcpInitialScope : '';
-  const scope = refusal?.error === 'insufficient_scope' ? refusal.scope : initialScope;
+  const scope = rejection?.error === 'insufficient_scope' ? rejection.scope : initialScope;
   const params = [
-    refusal && `error="${refusal.error}"`,
-    refusal?.error === 'invalid_token' && `error_description="${refusal.description}"`,
+    rejection && `error="${rejection.error}"`,
+    rejection?.error === 'invalid_token' && `error_description="${rejection.description}"`,
     ref && `resource_metadata="${resourceMetadataUrl(ref)}"`,
     scope && `scope="${scope}"`,
   ].filter(Boolean);

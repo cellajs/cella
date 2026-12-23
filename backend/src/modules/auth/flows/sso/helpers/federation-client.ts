@@ -8,7 +8,7 @@ import {
   authorizationResponseParams,
   authorizationUrl,
   federationDeadline,
-  isFederationRefusal,
+  isFederationRejection,
 } from '#/modules/auth/flows/sso/helpers/code-flow';
 import { log } from '#/utils/logger';
 
@@ -113,7 +113,7 @@ export const exchangeFederationCode = async (
     return { ...idClaims, ...userinfo, sub: idClaims.sub, iss: idClaims.iss, acr: idClaims.acr, auth_time: idClaims.auth_time };
   } catch (error) {
     if (error instanceof AppError) throw error;
-    if (isFederationRefusal(error)) {
+    if (isFederationRejection(error)) {
       // Stale metadata or keys can fail a valid sign-in: the next sign-in rediscovers.
       forgetFederation(federation.key);
       log.warn('Federation code exchange failed', { authMethod: federation.key, error: error.message });

@@ -10,7 +10,7 @@ const isBlank = (input: unknown) =>
   input === undefined || input === null || (typeof input === 'string' && input.trim() === '') || (Array.isArray(input) && input.length === 0);
 
 // Returns distinct characters in `input` rejected by a single-character-class regex (`/^[...]+$/`).
-const refusedChars = (pattern: string | undefined, input: unknown) => {
+const rejectedChars = (pattern: string | undefined, input: unknown) => {
   const match = pattern && /^\/\^\[(.+)\][+*]\$\/([a-z]*)$/.exec(pattern);
   if (!match || typeof input !== 'string') return [];
   const allowed = new RegExp(`^[${match[1]}]$`, match[2]);
@@ -22,7 +22,7 @@ const formatMessage = (issue: Extract<Issue, { code: 'invalid_format' }>) => {
   if (issue.format === 'url') return t('error:form.url');
   if (issue.format === 'starts_with' && 'prefix' in issue) return t('error:form.starts_with', { prefix: issue.prefix });
 
-  const chars = refusedChars(issue.pattern, issue.input).map((char) => `“${char}”`);
+  const chars = rejectedChars(issue.pattern, issue.input).map((char) => `“${char}”`);
   if (chars.length) return t('error:form.remove_chars', { chars: formatList(chars) });
   return isBlank(issue.input) ? t('error:form.required') : t('error:form.format');
 };

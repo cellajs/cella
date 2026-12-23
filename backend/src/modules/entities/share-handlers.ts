@@ -30,7 +30,7 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
 };
 
 /**
- * The handler app of `~open-share`, which answers `shareNotFound` for every refusal; `presignAttachmentShareUrls` signs the row's files.
+ * The handler app of `~open-share`, which answers `shareNotFound` for every rejection; `presignAttachmentShareUrls` signs the row's files.
  * @throws At boot when the type declares no visitor view or its table lacks the share columns.
  */
 export const visitorHandlers = <S extends z.ZodType>(

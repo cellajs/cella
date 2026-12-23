@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders } from '../fixtures';
-import { expectRefusal } from '../helpers';
+import { expectRejection } from '../helpers';
 import { attachmentBody, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -15,7 +15,7 @@ import { clearSecurityTestData, createTestTenant, type TestTenant } from './help
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-// `tenantGuard` must refuse an authenticated user on another tenant's path.
+// `tenantGuard` must reject an authenticated user on another tenant's path.
 describe('Cross-tenant API isolation', async () => {
   const call = await createAppClient();
   let tenantA: TestTenant;
@@ -40,7 +40,7 @@ describe('Cross-tenant API isolation', async () => {
         path: { organizationId: tenantB.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not read Tenant B's organization via User A's session", async () => {
@@ -48,7 +48,7 @@ describe('Cross-tenant API isolation', async () => {
         path: { organizationId: tenantB.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
   });
 
@@ -58,7 +58,7 @@ describe('Cross-tenant API isolation', async () => {
         path: { organizationId: tenantA.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not read Tenant A's organization via User B's session", async () => {
@@ -66,7 +66,7 @@ describe('Cross-tenant API isolation', async () => {
         path: { organizationId: tenantA.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
   });
 
@@ -77,7 +77,7 @@ describe('Cross-tenant API isolation', async () => {
         body: [attachmentBody('00000000-0000-4000-a000-000000000001', homeB)],
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not rename Tenant B's organization via User A's session", async () => {
@@ -86,7 +86,7 @@ describe('Cross-tenant API isolation', async () => {
         body: { name: 'Hijacked by A' },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not delete Tenant B's organization via User A's session", async () => {
@@ -94,7 +94,7 @@ describe('Cross-tenant API isolation', async () => {
         path: { organizationId: tenantB.organization.id },
         headers: { ...defaultHeaders, Cookie: tenantA.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
       // A delete marks the tenant deleted and keeps the row: the tenant must still be active.
       const [tenantRow] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, tenantB.organization.id));
       expect(tenantRow.status).toBe('active');
@@ -106,7 +106,7 @@ describe('Cross-tenant API isolation', async () => {
         body: [attachmentBody('00000000-0000-4000-a000-000000000002', homeA)],
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not rename Tenant A's organization via User B's session", async () => {
@@ -115,7 +115,7 @@ describe('Cross-tenant API isolation', async () => {
         body: { name: 'Hijacked by B' },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
   });
 
@@ -144,7 +144,7 @@ describe('Cross-tenant API isolation', async () => {
       });
       expect(signed.response.status).toBe(200);
       const result = dataOf(signed);
-      expect(result.refusedIds).toEqual([]);
+      expect(result.rejectedIds).toEqual([]);
       expect(result.results).toHaveLength(1);
       expect(result.results[0]?.url).toContain(storedKey);
     });
@@ -155,7 +155,7 @@ describe('Cross-tenant API isolation', async () => {
         body: { items: [{ attachmentId: presignAttachmentId, variant: 'original' }] },
         headers: { ...defaultHeaders, Cookie: tenantB.sessionCookie },
       });
-      await expectRefusal({ response, error }, 403, 'forbidden');
+      await expectRejection({ response, error }, 403, 'forbidden');
     });
 
     it("must not sign Tenant A's attachment via its id on User B's own tenant path", async () => {
@@ -168,7 +168,7 @@ describe('Cross-tenant API isolation', async () => {
       expect(signed.response.status).toBe(200);
       const result = dataOf(signed);
       expect(result.results).toEqual([]);
-      expect(result.refusedIds).toEqual([presignAttachmentId]);
+      expect(result.rejectedIds).toEqual([presignAttachmentId]);
     });
   });
 });

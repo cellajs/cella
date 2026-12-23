@@ -21,7 +21,7 @@ registry.register('SlugFixture', z.object({ slug: validSlugSchema }));
 const schemas = new OpenApiGeneratorV31(registry.definitions).generateComponents().components?.schemas ?? {};
 
 describe('OpenAPI composition conventions', () => {
-  it('publishes a slug pattern that takes every slug the schema takes, so a client that checks the pattern refuses none', () => {
+  it('publishes a slug pattern that takes every slug the schema takes, so a client that checks the pattern rejects none', () => {
     // A published pattern carries no flags: a case-insensitive regex publishes its lower-case form only.
     const { pattern } = (schemas.SlugFixture as { properties: { slug: { pattern: string } } }).properties.slug;
     for (const slug of ['acme', 'Acme-Team', 'ACME2']) {

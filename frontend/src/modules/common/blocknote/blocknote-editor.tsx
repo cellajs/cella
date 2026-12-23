@@ -172,7 +172,7 @@ export function BlockNote({
   const collaborative = !!collaboration;
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Without an upload, no media block is offered: BlockNote's panel only embeds a URL, which the media grammar refuses.
+  // Without an upload, no media block is offered: BlockNote's panel only embeds a URL, which the media grammar rejects.
   const upload = appConfig.has.uploads ? givenUpload : undefined;
   const uploadingMedia: UploadingMedia | undefined = files && upload ? { organizationId: files.organizationId, upload } : undefined;
   // A boolean, not `upload`: a host builds its upload anew per render, and a new object would rebuild the menus' items.

@@ -181,15 +181,15 @@ describe('MCP on the substrate (Phase E)', async () => {
     // One 403 for the batch would lose the read's result, and a client retrying the batch would run the read again.
     expect(response.status).toBe(200);
     expect(response.headers.get('www-authenticate')).toMatch(/^Bearer error="insufficient_scope", .*scope="attachment:write"/);
-    const [read, refused, invalid, ...rest] = data as Rpc[];
+    const [read, rejected, invalid, ...rest] = data as Rpc[];
     expect(read).toMatchObject({ id: 1, result: { structuredContent: { results: [], totalSize: 0 } } });
-    expect(refused).toMatchObject({ id: 2, error: { code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } } });
+    expect(rejected).toMatchObject({ id: 2, error: { code: -31403, message: 'insufficient_scope', data: { scope: 'attachment:write' } } });
     // A message without a method keeps its id; a response the client posts back gets no answer.
     expect(invalid).toMatchObject({ id: 3, error: { code: -32600 } });
     expect(rest).toEqual([]);
   });
 
-  it('refuses a revision it does not implement with a 400 an MCP client falls back on, and a page on another origin', async () => {
+  it('rejects a revision it does not implement with a 400 an MCP client falls back on, and a page on another origin', async () => {
     const ctx = await serviceToken('attachment:read');
     const send = (headers: Record<string, string>) =>
       call(receiveMcpMessage, {
@@ -238,29 +238,29 @@ describe('MCP on the substrate (Phase E)', async () => {
     expect((await provenance()).updatedBy).toBe(ctx.accountId);
 
     const deleted = await toolCall(ctx, 'batchDeleteAttachments', { ids: [id] });
-    expect(toolResult(deleted).structuredContent).toMatchObject({ refusedIds: [] });
+    expect(toolResult(deleted).structuredContent).toMatchObject({ rejectedIds: [] });
     const row = await provenance();
     expect(row.deletedAt).not.toBeNull();
     expect(row.deletedBy).toBe(ctx.accountId);
   });
 
-  it('showcase 2: a person consents to a registered app, is refused a rename, steps up and renames as themselves', async () => {
+  it('showcase 2: a person consents to a registered app, is rejected a rename, steps up and renames as themselves', async () => {
     const reader = await userToken('attachment:read');
-    expect(reader.consent).toMatchObject({ client: { id: clientId, kind: 'registered' }, scopes: ['attachment:read'], refusal: null });
+    expect(reader.consent).toMatchObject({ client: { id: clientId, kind: 'registered' }, scopes: ['attachment:read'], rejection: null });
 
     const seed = await serviceToken('attachment:write');
     const thesisId = await insertAttachment(seed, 'Thesis', seed.user.id);
 
-    // The reader is in another tenant: the token's audience refuses this organization outright.
+    // The reader is in another tenant: the token's audience rejects this organization outright.
     const wrongTenant = await toolCall({ org: seed.org, jwt: reader.jwt }, 'listAttachments', {});
     expect(wrongTenant.response.status).toBe(401);
 
     const list = await toolCall(reader, 'listAttachments', {});
     expect(list.response.status).toBe(200);
 
-    const refused = await toolCall(reader, 'updateAttachment', { attachmentId: thesisId, ops: { name: 'Thesis v2' } });
-    expect(refused.response.status).toBe(403);
-    expect(refused.response.headers.get('www-authenticate')).toContain('scope="attachment:write"');
+    const rejected = await toolCall(reader, 'updateAttachment', { attachmentId: thesisId, ops: { name: 'Thesis v2' } });
+    expect(rejected.response.status).toBe(403);
+    expect(rejected.response.headers.get('www-authenticate')).toContain('scope="attachment:write"');
 
     // Step up: the same person consents again with the write scope; the grant widens, the write lands as them.
     const writer = await userToken('attachment:read attachment:write', reader);

@@ -39,14 +39,14 @@ async function startInternalService() {
   };
 }
 
-/** The guarded fetch refuses a client id URL on a non-public address before any HTTP request leaves. */
+/** The guarded fetch rejects a client id URL on a non-public address before any HTTP request leaves. */
 describe('client metadata document fetch to an internal address', () => {
   let oauth: TestOauthServer;
-  const refusals: unknown[] = [];
+  const rejections: unknown[] = [];
 
   beforeAll(async () => {
     oauth = await startTestOauthServer();
-    oauth.provider.on('authorization.error', (_ctx, err) => refusals.push(err));
+    oauth.provider.on('authorization.error', (_ctx, err) => rejections.push(err));
   });
   afterAll(async () => await oauth.close());
 
@@ -54,11 +54,11 @@ describe('client metadata document fetch to an internal address', () => {
   const authorize = (clientId: string) =>
     startAuthorization(oauth.issuer, { clientId, redirectUri: redirectUri, scope: accessScopes.all[0], resource });
 
-  it('must refuse a client_id metadata document on a private address', async () => {
+  it('must reject a client_id metadata document on a private address', async () => {
     const { status } = await authorize('https://169.254.169.254/oauth/client.json');
 
     expect(status).toBe(400);
-    expect(causes(refusals.at(-1)).at(-1)).toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'address' } });
+    expect(causes(rejections.at(-1)).at(-1)).toMatchObject({ type: 'outbound_request_rejected', meta: { reason: 'address' } });
   });
 
   it('fetches a client_id metadata document on a public address', async () => {

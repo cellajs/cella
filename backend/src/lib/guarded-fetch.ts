@@ -77,7 +77,7 @@ const allowsLocalHosts = () => appConfig.mode === 'development' || appConfig.mod
 
 const isLoopback = (address: string) => address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.');
 
-const requestRejected = (reason: string) => new AppError(400, 'outbound_request_refused', 'warn', { meta: { reason } });
+const requestRejected = (reason: string) => new AppError(400, 'outbound_request_rejected', 'warn', { meta: { reason } });
 const failed = (reason: string) => new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason } });
 
 /** Whether the backend may fetch a URL by its scheme: HTTPS, or plain HTTP in development and test. */
@@ -183,7 +183,7 @@ export const readCapped = async (response: Response, maxBytes: number, readUntil
 /**
  * Validates URL scheme and verifies every resolved address is public before sending a request.
  * @returns Parsed URL and non-empty list of vetted target addresses.
- * @throws AppError 400 `outbound_request_refused` on rejected scheme/address, `outbound_request_failed` on DNS failure.
+ * @throws AppError 400 `outbound_request_rejected` on rejected scheme/address, `outbound_request_failed` on DNS failure.
  */
 export const requirePublicHost = async (url: string, resolve: HostResolver = systemResolver) => {
   if (!isFetchableUrl(url)) throw requestRejected('scheme');
@@ -197,7 +197,7 @@ export const requirePublicHost = async (url: string, resolve: HostResolver = sys
 
 /**
  * Fetches an untrusted URL using only the vetted addresses (preventing DNS rebinding).
- * @throws AppError 400 `outbound_request_refused` on rejected scheme/address/redirect, `outbound_request_failed` on DNS, timeout, or size failure.
+ * @throws AppError 400 `outbound_request_rejected` on rejected scheme/address/redirect, `outbound_request_failed` on DNS, timeout, or size failure.
  * @throws Reason of `init.signal` when aborted.
  */
 export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> => {

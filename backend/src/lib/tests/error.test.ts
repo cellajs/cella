@@ -85,7 +85,7 @@ describe('toClientError', () => {
     }
   });
 
-  it('answers a refusal by the framework as a fault in the request, with its own message', () => {
+  it('answers a rejection by the framework as a fault in the request, with its own message', () => {
     expect(seenByClient(new HTTPException(400, { message: 'Malformed JSON in request body' }))).toEqual({
       status: 400,
       type: 'invalid_request',
@@ -124,9 +124,14 @@ describe('AppError', () => {
     i18n.addResourceBundle('en', 'error', error, true, true);
 
     try {
-      const refusal = new AppError(409, 'label_mode_locked' as ErrorKey, 'warn');
-      expect(seenByClient(refusal)).toEqual({ status: 409, type: 'label_mode_locked', severity: 'warn', detail: 'A primary label keeps its mode.' });
-      expect(toClientError(refusal).title).toBe('Mode is fixed');
+      const rejection = new AppError(409, 'label_mode_locked' as ErrorKey, 'warn');
+      expect(seenByClient(rejection)).toEqual({
+        status: 409,
+        type: 'label_mode_locked',
+        severity: 'warn',
+        detail: 'A primary label keeps its mode.',
+      });
+      expect(toClientError(rejection).title).toBe('Mode is fixed');
 
       expect(toClientError(new AppError(409, 'slug_exists', 'warn')).title).toBe('Handle taken');
     } finally {

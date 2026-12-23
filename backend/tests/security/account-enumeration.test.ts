@@ -32,7 +32,7 @@ const waitingWrites = async (table: string) => {
  * Sends `request` while every write to `table` waits on a lock this test holds; reads go on.
  * @returns The status answered before the request's write passed the lock, or undefined when the answer waited for it.
  */
-async function answerWhileWriteWaits(table: 'tokens' | 'submissions', request: () => Response | Promise<Response>) {
+async function respondsWhileWriteWaits(table: 'tokens' | 'submissions', request: () => Response | Promise<Response>) {
   let release = () => {};
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -54,10 +54,10 @@ async function answerWhileWriteWaits(table: 'tokens' | 'submissions', request: (
       answered = response.status;
     });
     await vi.waitFor(async () => expect(await waitingWrites(table)).toBe(1));
-    const answeredFirst = answered;
+    const respondedFirst = answered;
     release();
     await sent;
-    return answeredFirst;
+    return respondedFirst;
   } finally {
     release();
     await hold;
@@ -182,7 +182,7 @@ describe('Account enumeration', async () => {
     const stranger = `nobody-${nanoid(8)}@security-test.com`.toLowerCase();
 
     // An address with an account stores no row, so an answer that waited for the row would come later for a stranger.
-    const answered = await answerWhileWriteWaits('submissions', () => post('/submissions', { email: stranger, kind: 'waitlist', message: null }));
+    const answered = await respondsWhileWriteWaits('submissions', () => post('/submissions', { email: stranger, kind: 'waitlist', message: null }));
     expect(answered).toBe(204);
 
     // Stored once the write gets through (positive control).
@@ -197,7 +197,7 @@ describe('Account enumeration', async () => {
     setSelfRegistration(false);
     const { account } = await accountAndStranger();
 
-    const answered = await answerWhileWriteWaits('tokens', () => post('/auth/send-magic-link', { email: account.email }));
+    const answered = await respondsWhileWriteWaits('tokens', () => post('/auth/send-magic-link', { email: account.email }));
     expect(answered).toBe(204);
 
     // The link goes out once the write gets through (positive control).

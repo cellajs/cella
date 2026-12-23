@@ -76,7 +76,7 @@ let maintenanceConnection: DB | undefined;
  */
 export const getMaintenanceDb = (purpose: string, sessionTimeouts = env.SERVICE === 'migrate' ? migrateSessionTimeouts : undefined): DB => {
   if (ambientRequest())
-    throw new Error(`Maintenance database access (${purpose}) refused: a request reads through the runtime pool, never the table owner.`);
+    throw new Error(`Maintenance database access (${purpose}) rejected: a request reads through the runtime pool, never the table owner.`);
   if (env.NODB) throw new Error(`Maintenance database access (${purpose}) attempted while NODB is set.`);
   if (!env.DATABASE_ADMIN_URL) throw new Error(`DATABASE_ADMIN_URL is required for ${purpose}`);
   maintenanceConnection ??= connect(env.DATABASE_ADMIN_URL, 5, sessionTimeouts);

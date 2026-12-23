@@ -2,14 +2,14 @@
 
 import { type Mutation, onlineManager } from '@tanstack/react-query';
 import type { YjsDocKey } from 'shared';
-import type { YjsRefusal } from 'shared/documents/yjs-protocol';
+import type { YjsRejection } from 'shared/documents/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
 import type { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 import { create } from 'zustand';
 import { holdUnload } from '~/hooks/use-before-unload';
 import type { HttpLink } from '~/modules/common/yjs/http-transport';
-import type { FinalAnswer } from '~/modules/common/yjs/query';
+import type { ServerEndReason } from '~/modules/common/yjs/query';
 import type { AppliedRows, StoreProof, YDocWriter } from '~/modules/common/yjs/store-writer';
 import { yDocKeyString } from '~/modules/common/yjs/tab-channel';
 import type { ParkedYDocEntry, YDocEntry } from '~/query/local-user-db';
@@ -18,7 +18,7 @@ import { createRowsOf } from '~/query/writes/mutation-variables';
 
 const gracePeriodMs = 30_000;
 
-export type EndReason = FinalAnswer | 'expired' | 'signed-out';
+export type EndReason = ServerEndReason | 'expired' | 'signed-out';
 
 /** Active transport for a ready document. */
 type Transport = 'none' | 'ws' | 'http';
@@ -38,7 +38,7 @@ interface ConnectionFlags {
   /** True after persistent storage fails permanently; edits remain in memory until synced. */
   storageFailed: boolean;
   /** Relay rejection reason (kept across HTTP fallback, which does not report it). */
-  refusal: YjsRefusal | 'other' | null;
+  rejection: YjsRejection | 'other' | null;
   /** True while the relay WebSocket is synced and delivering presence. */
   presenceLive: boolean;
 }
@@ -105,7 +105,7 @@ export const initialState: ConnectionState = {
   unsaved: false,
   rebuilds: 0,
   storageFailed: false,
-  refusal: null,
+  rejection: null,
   presenceLive: false,
 };
 
@@ -126,11 +126,11 @@ export function writeState(conn: YjsConnection, next: (state: ConnectionState) =
 export const patchFlags = (conn: YjsConnection, flags: Partial<ConnectionFlags>) => writeState(conn, (state) => ({ ...state, ...flags }));
 
 export const setPhase = (conn: YjsConnection, phase: ConnectionPhase) =>
-  writeState(conn, ({ unsaved, rebuilds, storageFailed, refusal, presenceLive }) => ({
+  writeState(conn, ({ unsaved, rebuilds, storageFailed, rejection, presenceLive }) => ({
     unsaved,
     rebuilds,
     storageFailed,
-    refusal,
+    rejection,
     presenceLive,
     ...phase,
   }));

@@ -53,7 +53,7 @@ export const authorizationResponseParams = ({ code, state, iss }: AuthorizationR
 };
 
 /** True when oauth4webapi rejected the federation's response; any other error is an internal fault. */
-export const isFederationRefusal = (error: unknown): error is Error =>
+export const isFederationRejection = (error: unknown): error is Error =>
   error instanceof oauth.ResponseBodyError ||
   error instanceof oauth.AuthorizationResponseError ||
   error instanceof oauth.WWWAuthenticateChallengeError ||

@@ -83,7 +83,7 @@ describe('planVolumes', () => {
     [
       'more volumes than the cap',
       [file('a/1', 60), file('b/1', 60), file('c/1', 60), file('d/1', 60), file('e/1', 60)],
-      { refusal: 'too_many_volumes' },
+      { rejection: 'too_many_volumes' },
     ],
     ['folders up to the text entry cap share a volume', [text('a/1.md'), text('a/2.md'), text('b/1.md')], [['a/1.md', 'a/2.md', 'b/1.md']]],
     [
@@ -102,28 +102,28 @@ describe('planVolumes', () => {
     ['folders up to the text byte cap share a volume', [text('a/1.md', 25), text('b/1.md', 25)], [['a/1.md', 'b/1.md']]],
     ['a folder past the text byte cap starts a volume', [text('a/1.md', 25), text('b/1.md', 26)], [['a/1.md'], ['b/1.md']]],
     ['files beside text past its byte cap share a volume', [text('a/1.md', 50), file('b/1', 50)], [['a/1.md', 'b/1']]],
-    ['more root text entries than a volume holds', [text('a.md'), text('b.md'), text('c.md'), text('d.md')], { refusal: 'too_many_text_entries' }],
-    ['root text past the text byte cap', [text('a.md', 30), text('b.md', 30)], { refusal: 'text_too_large' }],
-    ['one text past the text byte cap', [text('notes/long.md', 51)], { refusal: 'text_too_large', path: 'notes/long.md' }],
-    ['one text larger than a volume', [text('notes/long.md', 101)], { refusal: 'text_too_large', path: 'notes/long.md' }],
-    ['one file larger than a volume', [file('files/a', 10), file('files/big', 101)], { refusal: 'file_too_large', path: 'files/big' }],
-    ['a negative size', [file('files/a', 10), file('files/b', -5)], { refusal: 'invalid_size', path: 'files/b' }],
-    ['a size that is no number', [file('files/a', Number.NaN)], { refusal: 'invalid_size', path: 'files/a' }],
-    ['an endless size', [file('files/a', Number.POSITIVE_INFINITY)], { refusal: 'invalid_size', path: 'files/a' }],
-    ['a size in parts of a byte', [file('files/a', 0.5)], { refusal: 'invalid_size', path: 'files/a' }],
-    ['one path twice in another letter case', [file('files/a.png'), file('files/A.png')], { refusal: 'duplicate_path', path: 'files/a.png' }],
+    ['more root text entries than a volume holds', [text('a.md'), text('b.md'), text('c.md'), text('d.md')], { rejection: 'too_many_text_entries' }],
+    ['root text past the text byte cap', [text('a.md', 30), text('b.md', 30)], { rejection: 'text_too_large' }],
+    ['one text past the text byte cap', [text('notes/long.md', 51)], { rejection: 'text_too_large', path: 'notes/long.md' }],
+    ['one text larger than a volume', [text('notes/long.md', 101)], { rejection: 'text_too_large', path: 'notes/long.md' }],
+    ['one file larger than a volume', [file('files/a', 10), file('files/big', 101)], { rejection: 'file_too_large', path: 'files/big' }],
+    ['a negative size', [file('files/a', 10), file('files/b', -5)], { rejection: 'invalid_size', path: 'files/b' }],
+    ['a size that is no number', [file('files/a', Number.NaN)], { rejection: 'invalid_size', path: 'files/a' }],
+    ['an endless size', [file('files/a', Number.POSITIVE_INFINITY)], { rejection: 'invalid_size', path: 'files/a' }],
+    ['a size in parts of a byte', [file('files/a', 0.5)], { rejection: 'invalid_size', path: 'files/a' }],
+    ['one path twice in another letter case', [file('files/a.png'), file('files/A.png')], { rejection: 'duplicate_path', path: 'files/a.png' }],
   ])('%s', (_name, entries, expected) => {
     expect(layout(planVolumes(entries, limits, []))).toEqual(expected);
   });
 
-  it('plans and refuses the same entries alike in any order, with each volume in path order', () => {
+  it('plans and rejects the same entries alike in any order, with each volume in path order', () => {
     const entries = [text('manifest.json', 5), file('b/2', 30), text('b/1.md', 30), file('a/1', 60), file('c/1', 10), file('c/2', 10)];
     const plan = planVolumes(entries, limits, []);
     expect(planVolumes([...entries].reverse(), limits, [])).toEqual(plan);
     expect('volumes' in plan && plan.volumes.map(({ bytes }) => bytes)).toEqual([85, 60]);
 
-    const refused = [file('files/z', 101), file('files/a', 101), file('files/m', -1)];
-    expect(planVolumes(refused, limits, [])).toEqual(planVolumes([...refused].reverse(), limits, []));
+    const rejected = [file('files/z', 101), file('files/a', 101), file('files/m', -1)];
+    expect(planVolumes(rejected, limits, [])).toEqual(planVolumes([...rejected].reverse(), limits, []));
   });
 
   it('puts the given text into volume 1 wherever its folder is', () => {

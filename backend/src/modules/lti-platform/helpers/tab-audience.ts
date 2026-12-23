@@ -23,7 +23,7 @@ export const opensFor = (audience: LtiAudience, { personId, memberships }: TabOp
       return checkAccess(access, 'update', rowToCheck(channelType, channel)).allowed;
     }
     default:
-      // A stored value outside the union is refused, and a member the switch misses fails the type check here.
+      // A stored value outside the union is rejected, and a member the switch misses fails the type check here.
       audience satisfies never;
       return false;
   }

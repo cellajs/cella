@@ -47,7 +47,7 @@ export const demoLimiter = rateLimiter('limit', 'demo', ['ip'], {
 export const sharedReadLimiter = rateLimiter('fail', 'sharedRead', ['ip'], {
   // Under the 24-hour bucket's 100 failures: a client meets this one-hour block first
   limits: { points: 50, duration: 60 * 60, blockDuration: 60 * 60 },
-  name: 'Refused visitor reads',
+  name: 'Rejected visitor reads',
   description: 'Visitor reads of a row that is not shared, for each IP address.',
 });
 
@@ -171,7 +171,7 @@ export const stepUpLimiter = rateLimiter('failseries', 'stepUp', ['actorId'], {
 /** Magic links per inbox from unrecognized browsers (responses do not distinguish existing from unknown addresses). */
 export const magicLinkLimiter = rateLimiter('limit', 'magicLink', ['email'], {
   limits: { points: 3, duration: 60 * 30 },
-  refusalType: 'magic_link_recently_sent',
+  rejectionType: 'magic_link_recently_sent',
   exempt: (ctx, { email }) => !!email && isRecognizedBrowser(ctx, email),
   name: 'Magic links, new browser',
   description: 'Emails for each address, when the browser has never signed in to it.',
@@ -180,7 +180,7 @@ export const magicLinkLimiter = rateLimiter('limit', 'magicLink', ['email'], {
 /** Links per inbox from recognized browsers, which know the account exists; copied device cookies work from any IP. */
 export const recognizedMagicLinkLimiter = rateLimiter('limit', 'recognizedMagicLink', ['email'], {
   limits: { points: 10, duration: 60 * 30 },
-  refusalType: 'magic_link_recently_sent',
+  rejectionType: 'magic_link_recently_sent',
   exempt: async (ctx, { email }) => !email || !(await isRecognizedBrowser(ctx, email)),
   name: 'Magic links, known browser',
   description: 'Emails for each address, when the browser has signed in to it before.',
@@ -229,14 +229,14 @@ export const clientMetadataFetchLimiter = rateLimiter('limit', 'clientMetadataFe
 export const ltiToolRegistrationLimiter = rateLimiter('limit', 'ltiToolRegistration', ['ip'], {
   limits: { points: 20, duration: 60 * 60 },
   name: 'LTI tool registrations',
-  description: 'Registration requests for each IP address, refused or not.',
+  description: 'Registration requests for each IP address, rejected or not.',
 });
 
 /** Each LTI login stores a one-use nonce; the ceiling fits a class that launches at once behind one school address. */
 export const ltiLoginLimiter = rateLimiter('limit', 'ltiLogin', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI logins',
-  description: 'Login initiations for each IP address, refused or not.',
+  description: 'Login initiations for each IP address, rejected or not.',
 });
 
 /** An app that is its own platform reads each key set from one IP, at most once per OAuth process in five minutes. */
@@ -250,7 +250,7 @@ export const ltiKeySetLimiter = rateLimiter('limit', 'ltiKeySet', ['ip'], {
 export const ltiLaunchLimiter = rateLimiter('limit', 'ltiLaunch', ['ip'], {
   limits: { points: 600, duration: 60 },
   name: 'LTI launches',
-  description: 'Launch steps for each IP address, refused or not.',
+  description: 'Launch steps for each IP address, rejected or not.',
 });
 
 /** Per-second ceiling for machine callers: a runaway integration hits it long before the hourly points budget. */

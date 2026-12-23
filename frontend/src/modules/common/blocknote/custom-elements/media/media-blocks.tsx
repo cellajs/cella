@@ -161,7 +161,7 @@ function ExternalMedia({ block }: MediaRenderProps) {
   if (!url) return <p>{name}</p>;
 
   // A media tag fetches in the page and in the app it is pasted into: any other host would learn who copied the block.
-  // Judged by origin, not media grammar: a headless export knows no organization and would refuse a newsletter's keys.
+  // Judged by origin, not media grammar: a headless export knows no organization and would reject a newsletter's keys.
   let media = <a href={url}>{name || url}</a>;
   if (showsPreview(block) && isOriginIn(url, mediaStorageOrigins())) {
     const box = width && height ? reservedBoxStyle(block.props) : undefined;

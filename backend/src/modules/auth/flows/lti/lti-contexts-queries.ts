@@ -182,7 +182,7 @@ interface RecordLtiImportOpts {
 }
 
 /** These rejections clear the member list URL until a launch provides it again. */
-const addressDroppingIssues = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_refused']);
+const addressDroppingIssues = new Set<LtiImportIssue | null>(['scope_not_granted', 'members_rejected']);
 
 /** Records a context's member import: when it ran, how many people it read and why it stopped short. */
 export const recordLtiImport = async (ctx: DbContext, { id, foundCount, issue, by }: RecordLtiImportOpts) => {

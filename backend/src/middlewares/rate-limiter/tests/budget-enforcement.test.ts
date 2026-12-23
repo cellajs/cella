@@ -72,13 +72,13 @@ describe('points budget enforcement (end to end)', () => {
     expect(state?.consumedPoints).toBe(90);
   });
 
-  it('must not reopen a tenant budget via a bulk request refused after fast-path requests', async () => {
+  it('must not reopen a tenant budget via a bulk request rejected after fast-path requests', async () => {
     const app = buildApp('bulk', 't1', 5000, () => 100);
     await hammer(app, 79);
 
     const bulk = await app.request('http://localhost/t', { method: 'POST', headers: { 'x-cost': '25' } });
     expect(bulk.status).toBe(429);
-    // The 79 the fast path let through reach the store with the refusal; the refused 25 do not.
+    // The 79 the fast path let through reach the store with the rejection; the rejected 25 do not.
     expect((await memoryStores.get('bulk_limit')!.get('organizationId:t1'))?.consumedPoints).toBe(79);
     expect((await hammer(app, 30)).allowed).toBe(21);
   });
@@ -139,7 +139,7 @@ describe('points budget enforcement (end to end)', () => {
       expect((await hammer(app, 130)).allowed).toBe(100);
     });
 
-    it('refuses in-process counting for a window longer than an hour, which the counter would drop an idle limiter key inside', () => {
+    it('rejects in-process counting for a window longer than an hour, which the counter would drop an idle limiter key inside', () => {
       const daily = { points: 10, duration: 60 * 60 * 24 };
       expect(() => rateLimiter('limit', 'daily', ['organizationId'], { limits: daily, countsInProcess: true })).toThrow('at most an hour');
     });
@@ -189,7 +189,7 @@ describe('points budget enforcement (end to end)', () => {
     const res = await small.request('http://localhost/t', { method: 'POST' });
     expect(res.status).toBe(429);
 
-    // 10 points are consumed (a refused request takes none), so 10 remain of the new budget of 20
+    // 10 points are consumed (a rejected request takes none), so 10 remain of the new budget of 20
     budget = 20;
     const { allowed: smallAllowedAfterRaise } = await hammer(small, 20);
     expect(smallAllowedAfterRaise).toBe(10);

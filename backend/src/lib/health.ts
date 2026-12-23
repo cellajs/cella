@@ -5,7 +5,7 @@ import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { createHealthApp } from 'shared/service/health-app';
 import { isPool } from 'shared/telemetry/pool-metrics';
 import { baseDb } from '#/db/db';
-import { databaseAnswers } from '#/db/driver-client';
+import { databaseResponds } from '#/db/driver-client';
 import { env } from '#/env';
 import { cdcSocket } from '#/lib/cdc-socket';
 import { appHealthComponents } from '#/lib/health.app';
@@ -23,7 +23,7 @@ const databaseCache = new TTLCache<boolean>({ maxEntries: 1, defaultTtlMs: 5_000
 function checkDatabase(): Promise<boolean> {
   const pool = baseDb.$client;
   if (!isPool(pool)) return Promise.resolve(false);
-  return databaseCache.load('database', () => databaseAnswers(pool.options));
+  return databaseCache.load('database', () => databaseResponds(pool.options));
 }
 
 function gradeCdcSocket(): HealthComponent {

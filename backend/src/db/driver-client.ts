@@ -8,12 +8,12 @@ import { Client, type ClientConfig, DatabaseError } from 'pg';
 /** Errors a pool's client gave from a connect or a statement: the driver's or the server's, never a caller's own. */
 const driverErrors = new WeakSet<Error>();
 
-/** How long `databaseAnswers` waits for the server, connect included. */
-const answerMs = 2_000;
+/** How long `databaseResponds` waits for the server, connect included. */
+const responseMs = 2_000;
 
-/** Returns whether the server responds within `answerMs` on a fresh connection outside the pool. */
-export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
-  const ask = new Client({ ...config, connectionTimeoutMillis: answerMs, query_timeout: answerMs });
+/** Returns whether the server responds within `responseMs` on a fresh connection outside the pool. */
+export async function databaseResponds(config: ClientConfig): Promise<boolean> {
+  const ask = new Client({ ...config, connectionTimeoutMillis: responseMs, query_timeout: responseMs });
   ask.on('error', () => undefined);
   const asking = (async () => {
     await ask.connect();
@@ -22,7 +22,7 @@ export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
   })().catch(() => false);
   let timer: NodeJS.Timeout | undefined;
   const silence = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), answerMs);
+    timer = setTimeout(() => resolve(false), responseMs);
   });
   try {
     return await Promise.race([asking, silence]);

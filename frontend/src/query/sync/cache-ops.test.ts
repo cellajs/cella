@@ -174,8 +174,8 @@ describe('realtime cache ops', () => {
       },
     ],
     [
-      'refused',
-      'a refusal, which no second try changes',
+      'rejected',
+      'a rejection, which no second try changes',
       { afterSeq: 4, untilSeq: 7 },
       async () => {
         throw new ApiError({ status: 403, type: 'forbidden' });

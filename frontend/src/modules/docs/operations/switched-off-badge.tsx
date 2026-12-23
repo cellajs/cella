@@ -6,7 +6,7 @@ import { type ConfigSwitch, isSwitchOn } from 'shared';
 import { Badge } from '~/modules/ui/badge';
 import { cn } from '~/utils/cn';
 
-/** True when the operation's config switch is off in this app: the API refuses it, but the docs still list it. */
+/** True when the operation's config switch is off in this app: the API rejects it, but the docs still list it. */
 export const isSwitchedOff = (enabledBy?: ConfigSwitch) => !!enabledBy && !isSwitchOn(enabledBy);
 
 export function SwitchedOffBadge({ enabledBy, className }: { enabledBy?: ConfigSwitch; className?: string }) {

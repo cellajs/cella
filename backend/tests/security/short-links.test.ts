@@ -35,7 +35,7 @@ describe('Short links', async () => {
   let code: string;
   let label: string;
   let otherLabels: string[];
-  const refused: Record<string, string> = {};
+  const rejected: Record<string, string> = {};
 
   const storedOf = async (id: string) => {
     const [row] = await maintenanceDb
@@ -85,7 +85,7 @@ describe('Short links', async () => {
     const demoId = generateId();
     await insertAttachmentIn(demoHome, { id: demoId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
 
-    Object.assign(refused, {
+    Object.assign(rejected, {
       'a changed character': `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
       'a row that is not shared': await codeOf(plainId),
       'a row whose share was ended': await codeOf(unsharedId),
@@ -123,13 +123,13 @@ describe('Short links', async () => {
     const reference = await response.text();
     expect(reference).toContain(`/link/${never}`);
 
-    for (const [reason, refusedCode] of Object.entries(refused)) {
-      for (const path of [`/links/+${refusedCode}`, `/links/+${refusedCode}/${label}`]) {
+    for (const [reason, rejectedCode] of Object.entries(rejected)) {
+      for (const path of [`/links/+${rejectedCode}`, `/links/+${rejectedCode}/${label}`]) {
         const answer = await visitor(path);
         expect(answer.status, reason).toBe(200);
         expect(answer.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
         // The page is built from the code alone: with the code swapped, its bytes are those of a code no row holds.
-        expect((await answer.text()).replaceAll(refusedCode, never), reason).toBe(reference);
+        expect((await answer.text()).replaceAll(rejectedCode, never), reason).toBe(reference);
       }
     }
   });
@@ -145,14 +145,14 @@ describe('Short links', async () => {
     const unknown = await locate(demo.sessionCookie, unknownCode);
     expect(unknown.response.status).toBe(404);
     // A request's id, time and path are its own: the rest of the body is the answer about the row.
-    const answerOf = ({ instance, timestamp, path, ...answer }: Partial<ApiError> = {}) => answer;
-    expect(answerOf(unknown.error)).toMatchObject({ type: 'not_found' });
+    const errorBodyOf = ({ instance, timestamp, path, ...answer }: Partial<ApiError> = {}) => answer;
+    expect(errorBodyOf(unknown.error)).toMatchObject({ type: 'not_found' });
 
     // A share opens a row to a visitor's view, never to a user's read of it in the app.
     for (const outsiderCode of [linkCode, code]) {
       const outsider = await locate(demo.sessionCookie, outsiderCode);
       expect(outsider.response.status).toBe(404);
-      expect(answerOf(outsider.error)).toEqual(answerOf(unknown.error));
+      expect(errorBodyOf(outsider.error)).toEqual(errorBodyOf(unknown.error));
     }
   });
 

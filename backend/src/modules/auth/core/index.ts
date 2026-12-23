@@ -21,7 +21,7 @@ export {
   findSession,
   type ResolvedSession,
   resolveSession,
-  sessionRefusal,
+  sessionRejection,
 } from '#/modules/auth/core/sessions/operations/resolve-session';
 export { closeSessions, revokeConnectionSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 export type { SessionFacts, SessionRevocationReason } from '#/modules/auth/core/sessions/sessions-db';

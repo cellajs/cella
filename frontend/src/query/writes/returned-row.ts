@@ -7,7 +7,7 @@ import { queryClient } from '~/query/query-client';
 import { isQueued, rowIdsOfMutations } from '~/query/writes/mutation-queue';
 
 /** Field metadata controlling how a settled mutation response merges onto a cached row. */
-export interface AnswerFields {
+export interface ReturnedRowOptions {
   mutatedKeys: string[];
   /** Server-derived columns to copy alongside each mutated key (description columns are read from the registry). */
   derivedKeys?: Record<string, readonly string[]> & { description?: never };
@@ -16,8 +16,8 @@ export interface AnswerFields {
 }
 
 /** Merges a mutation response onto `cached`, restricting to this mutation's fields when another mutation is queued for the same row. */
-export function mergeAnsweredRow<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
-  options: AnswerFields & { cached?: T; answered: T },
+export function mergeReturnedRow<T extends { id: string; entityType: ProductEntityType; stx?: unknown; updatedAt?: string | null }>(
+  options: ReturnedRowOptions & { cached?: T; answered: T },
 ): T {
   const { cached, answered, mutatedKeys, derivedKeys = {}, skipKeys = [] } = options;
   if (!cached) return answered;

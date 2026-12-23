@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { getIsoDate } from '#/utils/iso-date';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { expectRefusal, maintenanceDb } from '../helpers';
+import { expectRejection, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -60,12 +60,12 @@ describe('Product shares', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('must not let a member who may not update the row share it', async () => {
-    await expectRefusal(await call(shareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
+    await expectRejection(await call(shareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toMatchObject({ shared: false, sharedBy: null });
   });
 
   it('must not share a row in a tenant whose kind shares nothing', async () => {
-    await expectRefusal(await call(shareAttachment, request(demo, demoRowId, demo.sessionCookie)), 403, 'restrict_by_tenant_kind');
+    await expectRejection(await call(shareAttachment, request(demo, demoRowId, demo.sessionCookie)), 403, 'restrict_by_tenant_kind');
     expect(await shareOf(demoRowId)).toMatchObject({ shared: false, sharedBy: null });
   });
 
@@ -79,7 +79,7 @@ describe('Product shares', async () => {
     expect(attachment).toMatchObject({ id: othersRowId, shared: true, linkCode });
     expect(attachment).not.toHaveProperty('sharedBy');
 
-    await expectRefusal(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
+    await expectRejection(await call(unshareAttachment, request(live, othersRowId, member.sessionCookie)), 403, 'forbidden');
     expect(await shareOf(othersRowId)).toEqual({ shared: true, sharedBy: uploader.id, linkCode });
 
     // The organization admin may update the row, and so ends the share.

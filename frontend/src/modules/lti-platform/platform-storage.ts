@@ -29,7 +29,7 @@ const storedBytes = (values: Map<string, string>) => [...values].reduce((sum, [k
  * Answers the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
  * Only the frame's messages count, from any origin but `null`; each origin reads and writes its own values alone.
  */
-export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {
+export function replyToStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {
   const { data, origin, source } = event;
   if (!source || source !== scope.frame || origin === 'null' || !isRecord(data)) return null;
   const { subject, message_id: messageId } = data;
@@ -61,7 +61,7 @@ export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin'
   if (typeof value !== 'string') return replyError('bad_request', 'value must be a string');
 
   const exhausted = () => replyError('storage_exhaustion', 'This origin holds the most platform storage it may');
-  // A string's UTF-8 length is at least its length: a pair past the capacity is refused before anything encodes it.
+  // A string's UTF-8 length is at least its length: a pair past the capacity is rejected before anything encodes it.
   if (key.length + value.length > storageCapacity.bytes) return exhausted();
   const next = new Map(values).set(key, value);
   const originIsNew = !scope.storage.has(origin);

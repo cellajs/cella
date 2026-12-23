@@ -25,7 +25,7 @@ const extensionMap = {
   'x-enabled-by': {
     id: 'xEnabledBy',
     description:
-      'Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; refused before the guards while it is off',
+      'Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while it is off',
     required: false,
     kind: 'metadata',
   },
@@ -33,7 +33,7 @@ const extensionMap = {
   'x-anonymous': {
     id: 'xAnonymous',
     description:
-      'An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`',
+      'An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant rejects one with 403 `anonymous_session_restricted`',
     required: false,
     kind: 'metadata',
   },

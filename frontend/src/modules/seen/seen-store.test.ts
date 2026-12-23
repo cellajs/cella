@@ -16,7 +16,7 @@ vi.stubGlobal('document', { visibilityState: 'visible' });
 
 const tracked: readonly ProductEntityType[] = appConfig.seenTrackedProductTypes;
 const meta = { organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
-const answerAll = () => {
+const resolveAll = () => {
   for (const resolve of answers.splice(0)) resolve();
 };
 
@@ -29,21 +29,21 @@ describe('a seen flush still in flight', () => {
     expect(isSeenLocally('product-1')).toBe(true);
     seenStore.getState().markProductSeen(meta);
 
-    answerAll();
+    resolveAll();
     await flushed;
     expect(isSeenLocally('product-1')).toBe(true);
     expect(applyUnseenDelta).toHaveBeenCalledTimes(1);
   });
 });
 
-// The route takes at most `seenBatchMax` ids: a longer batch was refused on every flush and never sent.
+// The route takes at most `seenBatchMax` ids: a longer batch was rejected on every flush and never sent.
 describe('a seen batch over the route limit', () => {
   it.skipIf(tracked.length === 0)('goes out in parts the route accepts', async () => {
     vi.mocked(markSeen).mockClear();
     for (let i = 0; i <= seenBatchMax; i++) seenStore.getState().markProductSeen({ ...meta, productId: `batch-${i}` });
 
     const flushed = seenStore.getState().flush();
-    answerAll();
+    resolveAll();
     await flushed;
     expect(vi.mocked(markSeen).mock.calls.map(([options]) => options.body.productIds.length)).toEqual([seenBatchMax, 1]);
   });

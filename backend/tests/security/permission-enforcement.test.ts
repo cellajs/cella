@@ -21,7 +21,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, expectRefusal, maintenanceDb } from '../helpers';
+import { createTestOrganization, expectRejection, maintenanceDb } from '../helpers';
 import { attachmentBody, joinAttachmentHome, seedAttachmentHome } from '../hierarchy-helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -52,7 +52,7 @@ interface Row {
   act: string;
   /** The act by `actor` on `fixture.org`; an act aimed at a user aims at the other of `admin` and `member`. */
   attempt: (fixture: Fixture, actor: User) => Promise<TestResult>;
-  /** What a refused attempt must have left as it was. */
+  /** What a rejected attempt must have left as it was. */
   unchanged: (fixture: Fixture) => Promise<void>;
   /** The status the admin gets for the same attempt. */
   okStatus: number;
@@ -165,7 +165,7 @@ describe('Member escalation over HTTP', async () => {
 
   it.each(rows)('must not $act via a member session', async ({ attempt, unchanged }) => {
     const { response, error } = await attempt(shared, shared.member);
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
     await unchanged(shared);
   });
 
@@ -179,7 +179,7 @@ describe('Member escalation over HTTP', async () => {
       headers: headers(own.member),
     });
     expect(deleted.response.status).toBe(200);
-    expect(dataOf(deleted).refusedIds).toEqual([]);
+    expect(dataOf(deleted).rejectedIds).toEqual([]);
     expect((await attachmentRow(mine)).deletedAt).not.toBeNull();
 
     // The last row deletes the organization, which marks its tenant deleted.

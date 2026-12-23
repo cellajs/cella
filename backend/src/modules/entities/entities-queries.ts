@@ -144,7 +144,7 @@ interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
 
 const lookupWhere = (entityType: ChannelEntityType | ProductEntityType, organizationId: string, identity: SQL) => {
   // Guard against an empty organization id matching across organizations.
-  if (!organizationId) throw new Error('Entity lookup refused: no organization');
+  if (!organizationId) throw new Error('Entity lookup rejected: no organization');
   const table: AnyPgTable = getEntityTable(entityType);
   return and(eq(organizationColumnOf(entityType), organizationId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
 };

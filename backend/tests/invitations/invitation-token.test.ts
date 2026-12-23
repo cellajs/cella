@@ -3,7 +3,7 @@
 import { getRedeemedLink } from 'sdk';
 import { afterEach, describe, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { createTestOrganization, createTestUser, expectRefusal } from '../helpers';
+import { createTestOrganization, createTestUser, expectRejection } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
 import { createInvitation } from './helpers';
@@ -27,6 +27,6 @@ describe('Invitation token data', async () => {
     });
 
     // The same answer as without a cookie: the browser holds no token by that id.
-    await expectRefusal({ response, error }, 401, 'invitation_not_found');
+    await expectRejection({ response, error }, 401, 'invitation_not_found');
   });
 });

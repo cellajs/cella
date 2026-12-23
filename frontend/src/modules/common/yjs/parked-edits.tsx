@@ -23,7 +23,7 @@ const reasonTexts: Record<ParkReason, TKey> = {
   deleted: 'c:unsaveable_deleted.text',
   denied: 'c:unsaveable_denied.text',
   replaced: 'c:unsaveable_replaced.text',
-  refused: 'c:unsaveable_refused.text',
+  rejected: 'c:unsaveable_rejected.text',
 };
 
 interface ParkSource {

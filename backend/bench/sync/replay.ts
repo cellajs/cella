@@ -10,7 +10,7 @@ import { createSyncClient, syncCounters, syncHistograms, waitFor } from './clien
 import type { BenchProduct } from './product';
 import { rowDivergence } from './row-divergence';
 
-export const replayCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_refused'] as const;
+export const replayCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_rejected'] as const;
 export const replayHistograms = [...syncHistograms, 'sync.replay_write_ms', 'sync.converged_ms'] as const;
 type ReplayVu = Vu<(typeof replayCounters)[number], (typeof replayHistograms)[number]>;
 
@@ -78,7 +78,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
         const res = await queueClient.http.patch(path, { json, headers: { cookie: benchCookie(queueUser) }, name: `${patchName} (replay)` });
         vu.histogram('sync.replay_write_ms', performance.now() - started);
         if (res.status !== 200) {
-          vu.counter('sync.replay_refused');
+          vu.counter('sync.replay_rejected');
           continue;
         }
         const stored = res.json() as Answer;
@@ -88,10 +88,10 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
       }
       const drainMs = performance.now() - drainStarted;
 
-      const answeredAt = performance.now();
+      const respondedAt = performance.now();
       const ids = [...expected.keys()];
       const waited = await waitFor(() => ids.every((id) => reader.rows.get(id) === expected.get(id)), convergedWithinMs, 10);
-      const convergedMs = waited === null ? null : performance.now() - answeredAt;
+      const convergedMs = waited === null ? null : performance.now() - respondedAt;
       if (convergedMs !== null) vu.histogram('sync.converged_ms', convergedMs);
 
       // `expected` against the database proves the merge; the reader's rows against the database prove the delivery.

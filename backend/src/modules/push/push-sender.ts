@@ -47,7 +47,7 @@ type VapidDetails = NonNullable<RequestOptions['vapidDetails']>;
 /** Undefined until checked; null while sending is off. */
 let vapid: VapidDetails | null | undefined;
 
-/** Checks the VAPID keys and subject on first use: a value web-push refuses turns sending off, logged once. */
+/** Checks the VAPID keys and subject on first use: a value web-push rejects turns sending off, logged once. */
 function getVapid(): VapidDetails | null {
   if (vapid !== undefined) return vapid;
   vapid = null;
@@ -124,8 +124,8 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     const body = JSON.stringify(payload);
     const topic = topicOf(payload.channelId);
     const gone: string[] = [];
-    let refused = 0;
-    // Services that answered 429 in this pass, and per service the pushes dropped, the refused one included.
+    let rejected = 0;
+    // Services that answered 429 in this pass, and per service the pushes dropped, the rejected one included.
     const throttled = new Set<string>();
     const dropped = new Map<string, number>();
     const drop = (service: string) => dropped.set(service, (dropped.get(service) ?? 0) + 1);
@@ -153,7 +153,7 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
             }
             const { statusCode } = error;
             if (statusCode === 404 || statusCode === 410) gone.push(subscription.endpoint);
-            else if (statusCode === 403) refused++;
+            else if (statusCode === 403) rejected++;
             else if (statusCode === 429) {
               throttled.add(service);
               drop(service);
@@ -168,9 +168,9 @@ export async function sendNotificationPush(userIds: string[], payload: Notificat
     }
 
     if (gone.length > 0) await deps.clearGone(withoutStream, gone);
-    if (refused > 0) {
-      log.warn('Push services refused the VAPID token (403): mismatched VAPID keys, or keys changed after these subscriptions', {
-        count: refused,
+    if (rejected > 0) {
+      log.warn('Push services rejected the VAPID token (403): mismatched VAPID keys, or keys changed after these subscriptions', {
+        count: rejected,
         activityId: payload.activityId,
       });
     }

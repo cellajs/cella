@@ -11,10 +11,10 @@ export interface BundleVolume {
   bytes: number;
 }
 
-export type VolumeRefusal = 'too_many_volumes' | 'too_many_text_entries' | 'text_too_large' | 'file_too_large' | 'invalid_size' | 'duplicate_path';
+export type VolumeRejection = 'too_many_volumes' | 'too_many_text_entries' | 'text_too_large' | 'file_too_large' | 'invalid_size' | 'duplicate_path';
 
 /** Planned volumes or rejection reason; `path` identifies the rejected entry, if any. */
-export type VolumePlan = { volumes: BundleVolume[] } | { refusal: VolumeRefusal; path?: string };
+export type VolumePlan = { volumes: BundleVolume[] } | { rejection: VolumeRejection; path?: string };
 
 interface Sized {
   entry: BundleEntry;
@@ -55,16 +55,16 @@ export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimit
     .sort((a, b) => byPath(a.entry, b.entry));
 
   const invalid = sized.find(({ bytes }) => !Number.isSafeInteger(bytes) || bytes < 0);
-  if (invalid) return { refusal: 'invalid_size', path: invalid.entry.path };
+  if (invalid) return { rejection: 'invalid_size', path: invalid.entry.path };
   const keys = new Set<string>();
   for (const { entry } of sized) {
     const key = bundlePathKey(entry.path);
-    if (keys.has(key)) return { refusal: 'duplicate_path', path: entry.path };
+    if (keys.has(key)) return { rejection: 'duplicate_path', path: entry.path };
     keys.add(key);
   }
 
   const oversized = sized.find(({ entry, bytes }) => bytes > limits.bytesPerVolume || (!isFileEntry(entry) && bytes > limits.textBytesPerVolume));
-  if (oversized) return { refusal: isFileEntry(oversized.entry) ? 'file_too_large' : 'text_too_large', path: oversized.entry.path };
+  if (oversized) return { rejection: isFileEntry(oversized.entry) ? 'file_too_large' : 'text_too_large', path: oversized.entry.path };
 
   const empty = tallyOf([]);
   const fits = (held: Tally, added: Tally) =>
@@ -75,8 +75,8 @@ export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimit
 
   const first = sized.filter(({ entry }) => pinned.has(entry) || (!isFileEntry(entry) && !entry.path.includes('/')));
   const firstTally = tallyOf(first);
-  if (firstTally.texts > limits.textEntriesPerVolume) return { refusal: 'too_many_text_entries' };
-  if (!fits(empty, firstTally)) return { refusal: 'text_too_large' };
+  if (firstTally.texts > limits.textEntriesPerVolume) return { rejection: 'too_many_text_entries' };
+  if (!fits(empty, firstTally)) return { rejection: 'text_too_large' };
   const inFirst = new Set(first);
   const groups = new Map<string, Sized[]>();
   for (const item of sized) {
@@ -120,7 +120,7 @@ export function planVolumes(entries: readonly BundleEntry[], limits: BundleLimit
     }
   }
 
-  if (volumes.length > limits.volumesPerBundle) return { refusal: 'too_many_volumes' };
+  if (volumes.length > limits.volumesPerBundle) return { rejection: 'too_many_volumes' };
   for (const volume of volumes) {
     volume.textEntries.sort(byPath);
     volume.fileEntries.sort(byPath);

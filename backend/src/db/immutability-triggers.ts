@@ -41,7 +41,7 @@ export const storedKeysOf = (col: string) =>
   `COALESCE((SELECT jsonb_object_agg(stored.key, stored.value) FROM jsonb_each(OLD.${col}) AS stored
         WHERE stored.value #>> '{}' <> '' AND stored.value #>> '{}' NOT LIKE 'blob:%'), '{}'::jsonb)`;
 
-/** A guard trigger function, run as the writer, that raises an error to refuse a write. */
+/** A guard trigger function, run as the writer, that raises an error to reject a write. */
 const guardFunctionSql = (name: string, body: string) =>
   functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'unpinnedInvoker', body });
 
@@ -73,7 +73,7 @@ END;`,
   );
 }
 
-/** Refuses every update of an append-only table. */
+/** Rejects every update of an append-only table. */
 const appendOnly = 'append_only_immutable_row';
 
 /** Only the owner's privileges admit a write or TRUNCATE, whatever another login holds; a foreign key cascade has them. */

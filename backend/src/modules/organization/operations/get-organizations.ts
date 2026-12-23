@@ -12,7 +12,7 @@ import type { PageSlice } from '#/utils/list-page';
 /**
  * A page of readable organizations, the caller's or `memberUserId`'s, narrowed to an exact `slug` when set,
  * each with the `included` parts `include` asks for.
- * @throws The refusals of `resolveChannelListFilters`.
+ * @throws The rejections of `resolveChannelListFilters`.
  */
 export async function getOrganizationsOp(ctx: UserContext, input: z.infer<typeof organizationListQuerySchema>, page: PageSlice) {
   const { q, slug, orderBy, include } = input;

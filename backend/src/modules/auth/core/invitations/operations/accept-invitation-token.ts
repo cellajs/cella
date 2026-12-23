@@ -3,7 +3,7 @@
 import type { UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';
-import { acceptInvitationByTokenOp } from '#/modules/memberships/operations/answer-invitation';
+import { acceptInvitationByTokenOp } from '#/modules/memberships/operations/decide-invitation';
 import { findUserByEmail } from '#/modules/user/user-queries';
 
 /**

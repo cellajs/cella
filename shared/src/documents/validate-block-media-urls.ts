@@ -53,7 +53,7 @@ const isBlank = (value: unknown) => value === undefined || value === '';
 const asReported = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 /** The first link card prop value a render may not show, for reports; a blank `url` passes: the card shows nothing. */
-const refusedLinkCardValue = (props: unknown): string | undefined => {
+const rejectedLinkCardValue = (props: unknown): string | undefined => {
   if (!isRecord(props)) return '[invalid props]';
   if (!isBlank(props.url) && !isLinkCardUrl(props.url)) return asReported(props.url);
   const external = [props.image, props.icon].find((ref) => !isBlank(ref) && !isAssetRef(ref));
@@ -98,11 +98,11 @@ export const childNodes = (node: DocumentNode): unknown[] => (Array.isArray(node
  * Whether a media block has non-object props or an invalid `url`.
  * Rejected by the validator, blanked by the relay, and dropped by the renderer.
  */
-export const isRefusedMediaBlock = (node: DocumentNode, ctx: MediaRefContext): boolean =>
+export const isRejectedMediaBlock = (node: DocumentNode, ctx: MediaRefContext): boolean =>
   typeof node.type === 'string' && mediaBlockTypes.has(node.type) && !(isRecord(node.props) && isAcceptedMediaUrl(node.props.url, ctx));
 
 /** Rejected block and its reported URL value. */
-interface RefusedMediaBlock {
+interface RejectedMediaBlock {
   block: DocumentNode;
   url: string;
 }
@@ -114,24 +114,24 @@ const reportedReference = (node: DocumentNode): string => {
 };
 
 /** Rejected media blocks and link cards, depth-first; inline link hrefs are ignored because they require a click. */
-export const findRefusedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext): RefusedMediaBlock[] => {
-  const refused: RefusedMediaBlock[] = [];
+export const findRejectedMediaBlocks = (blocks: unknown[], ctx: MediaRefContext): RejectedMediaBlock[] => {
+  const rejected: RejectedMediaBlock[] = [];
 
   for (const node of blocks) {
     if (!isRecord(node)) continue;
-    if (isRefusedMediaBlock(node, ctx)) refused.push({ block: node, url: reportedReference(node) });
-    const linkCardValue = node.type === linkCardBlockType ? refusedLinkCardValue(node.props) : undefined;
-    if (linkCardValue !== undefined) refused.push({ block: node, url: linkCardValue });
-    refused.push(...findRefusedMediaBlocks(childNodes(node), ctx));
+    if (isRejectedMediaBlock(node, ctx)) rejected.push({ block: node, url: reportedReference(node) });
+    const linkCardValue = node.type === linkCardBlockType ? rejectedLinkCardValue(node.props) : undefined;
+    if (linkCardValue !== undefined) rejected.push({ block: node, url: linkCardValue });
+    rejected.push(...findRejectedMediaBlocks(childNodes(node), ctx));
   }
 
-  return refused;
+  return rejected;
 };
 
 /** Blanks a rejected block's references in place. */
-export const blankMediaReference = ({ block }: RefusedMediaBlock): void => {
+export const blankMediaReference = ({ block }: RejectedMediaBlock): void => {
   block.props = block.type === linkCardBlockType ? safeLinkCardProps(block.props) : { ...(isRecord(block.props) ? block.props : {}), url: '' };
 };
 
 /** Whether a description contains a rejected media block or link card. */
-export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRefusedMediaBlocks(blocks, ctx).length > 0;
+export const hasUntrustedMediaUrls = (blocks: unknown[], ctx: MediaRefContext): boolean => findRejectedMediaBlocks(blocks, ctx).length > 0;

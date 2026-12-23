@@ -6,7 +6,7 @@ import { getBlockPendingUpload, type PendingUpload, subscribePendingUploads } fr
 import { useCachedFileVersions } from '~/modules/attachment/query';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
-/** `gone`: the reference resolves to no file (deleted, denied, refused by the media grammar). */
+/** `gone`: the reference resolves to no file (deleted, denied, rejected by the media grammar). */
 export type MediaFile = { status: 'loading' } | { status: 'ready'; src: string } | { status: 'pending'; pending: PendingUpload } | { status: 'gone' };
 
 /** Resolves again when a file still on its uploader's device arrives or the row's file is replaced; `loading` until the current url resolves. */

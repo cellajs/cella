@@ -108,7 +108,7 @@ export const undocumentedErrorStatus = (operationId: string | undefined, status:
   if (!operationId || status >= 500 || type === 'write_conflict') return undefined;
   const documented = documentedErrorStatuses.get(operationId);
   if (!documented || documented.has(status)) return undefined;
-  return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that refuses with it declare it in errors.`;
+  return `${operationId} answered ${status}, which its route does not document: spread errors(${status}) into its responses, or let the guard, limiter or lock that rejects with it declare it in errors.`;
 };
 
 /** Per `operationId`, declared schemas for 2xx JSON responses. */

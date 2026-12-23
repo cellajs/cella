@@ -3,7 +3,7 @@
 import { getMe, signInWithTotp, signOut } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTotpUser, expectRefusal, sessionsOf, tokenRowOf, totpCode } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTotpUser, expectRejection, sessionsOf, tokenRowOf, totpCode } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData } from './helpers';
@@ -24,19 +24,19 @@ describe('Sign-out with a pending MFA challenge', async () => {
     const mfaCookie = authCookie('mfa-challenge', mfaToken);
     const sessionHeaders = { ...defaultHeaders, Cookie: sessionCookie };
 
-    // Cache the session first, so the refusal below also proves the cache entry was dropped.
+    // Cache the session first, so the rejection below also proves the cache entry was dropped.
     expect((await call(getMe, { headers: sessionHeaders })).response.status).toBe(200);
 
     const { response } = await call(signOut, { headers: { ...defaultHeaders, Cookie: `${sessionCookie}; ${mfaCookie}` } });
     expect(response.status).toBe(204);
 
     const afterwards = await call(getMe, { headers: sessionHeaders });
-    await expectRefusal(afterwards, 401, 'session_revoked');
+    await expectRejection(afterwards, 401, 'session_revoked');
 
     // Even the right code no longer completes the spent challenge.
     expect(await tokenRowOf('mfa-challenge', mfaToken)).toBeUndefined();
     const completed = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...defaultHeaders, Cookie: mfaCookie } });
-    await expectRefusal(completed, 401, 'mfa-challenge_not_found');
+    await expectRejection(completed, 401, 'mfa-challenge_not_found');
 
     const sessions = await sessionsOf(user.id);
     expect(sessions.filter((session) => session.revokedAt)).toEqual([expect.objectContaining({ revokedBy: user.id, revocationReason: 'sign_out' })]);

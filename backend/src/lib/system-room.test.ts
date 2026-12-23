@@ -23,8 +23,8 @@ interface SendCall {
   content: Record<string, unknown>;
 }
 
-/** A homeserver whose bot is in an unencrypted room and that answers every send with `sendAnswer`. */
-const homeserver = (sendAnswer: () => Response) => {
+/** A homeserver whose bot is in an unencrypted room and that answers every send with `sendResponse`. */
+const homeserver = (sendResponse: () => Response) => {
   const sends: SendCall[] = [];
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = String(input);
@@ -35,7 +35,7 @@ const homeserver = (sendAnswer: () => Response) => {
       authorization: new Headers(init?.headers).get('authorization'),
       content: JSON.parse(String(init?.body)) as SendCall['content'],
     });
-    return sendAnswer();
+    return sendResponse();
   });
   return sends;
 };
@@ -67,12 +67,12 @@ describe('sendToSystemRoom', () => {
     expect(sentEmails()).toHaveLength(0);
   });
 
-  it('emails the message with the reason when the homeserver refuses the token', async () => {
+  it('emails the message with the reason when the homeserver rejects the token', async () => {
     const sends = homeserver(() => Response.json({ errcode: 'M_UNKNOWN_TOKEN' }, { status: 401 }));
 
     await sendToSystemRoom(submissionReceivedEmail, { ...submission, message: 'Hello' }, submission.email);
 
-    // A refused token is no reason to try again.
+    // A rejected token is no reason to try again.
     expect(sends).toHaveLength(1);
     const emails = emailsTo(appConfig.company.email);
     expect(emails).toHaveLength(1);

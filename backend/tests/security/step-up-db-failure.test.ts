@@ -3,7 +3,7 @@
 import { nanoid } from 'nanoid';
 import { stepUp } from 'sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTotpUser, expectRefusal, sessionRow, totpCode } from '../helpers';
+import { createTotpUser, expectRejection, sessionRow, totpCode } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 import { insertStaleSession } from './session-helpers';
@@ -44,7 +44,7 @@ describe('a database failure while a second factor is checked', async () => {
 
     nextCheck.failure = error();
     const failed = await call(stepUp, { body: { totpCode: totpCode() }, headers: session.headers });
-    await expectRefusal(failed, status, type);
+    await expectRejection(failed, status, type);
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
 
     // Positive control: the same proof steps the session up once the database answers.

@@ -207,7 +207,7 @@ export const captureHandledError = (name: string, error: unknown, attributes: Cl
   if (monitoringEnabled) captureException(error, { tags: { failure: name }, contexts: { failure: attributes } });
 };
 
-export const reportUnanswered = (step: string, ms: number): void => {
+export const reportNoResponse = (step: string, ms: number): void => {
   console.warn(`[${step}] No answer within ${ms} ms`);
   captureHandledError('unanswered', new Error(`${step} did not answer within ${ms} ms`), { step });
 };
@@ -222,6 +222,6 @@ export const settleOrReport = async (step: string, ms: number, promise: Promise<
     },
   );
   if (await settleWithin(ms, succeeded)) return succeeded;
-  reportUnanswered(step, ms);
+  reportNoResponse(step, ms);
   return false;
 };

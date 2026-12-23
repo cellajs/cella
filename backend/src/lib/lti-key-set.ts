@@ -10,7 +10,7 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 const keySetMaxAgeMs = 60 * 60 * 1000;
 
 /** How long the last read is reused, also a failed one: an unknown `kid` cannot make the app fetch per request. */
-const lastReadAnswersMs = 30 * 1000;
+const lastReadReuseMs = 30 * 1000;
 
 const keySetSchema = z.object({ keys: z.array(z.unknown()).max(100) });
 
@@ -63,7 +63,7 @@ export const readLtiKeySet = async (signer: LtiSigner, kid: string | undefined):
   const { good, read } = state;
   const now = Date.now();
   if (good && now - good.readAt < keySetMaxAgeMs && (!kid || good.keySet.keys.some((key) => key.kid === kid))) return good.keySet;
-  if (read && now - read.startedAt < lastReadAnswersMs) return read.promise;
+  if (read && now - read.startedAt < lastReadReuseMs) return read.promise;
 
   const promise = fetchKeySet(signer).then((keySet) => {
     state.good = { keySet, readAt: now };

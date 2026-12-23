@@ -2,9 +2,9 @@
 
 import type { Context } from 'hono';
 import type { DbContext, Env, GuardVariables, UserActor } from '#/core/context';
-import { refusingConnection } from '#/middlewares/guard/sign-in-methods';
+import { rejectingConnection } from '#/middlewares/guard/sign-in-methods';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { statusRefusal } from '#/modules/tenants/tenant-serving';
+import { statusRejection } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 /** How a person signed in, which their tenants' sign-in methods judge. */
@@ -15,23 +15,23 @@ export type SignedInPerson = Pick<UserActor, 'id' | 'authMethod' | 'connectionId
  * @param signIn - Omitted for service accounts and pre-session checks (not subject to sign-in methods).
  * @returns Rejection details (including `connectionId` when sign-in methods reject), or null when admitted.
  */
-export const admissionRefusal = async (
+export const admissionRejection = async (
   ctx: DbContext,
   tenant: TenantModel | undefined,
   signIn?: SignedInPerson,
 ): Promise<{ connectionId?: string } | null> => {
-  if (statusRefusal(tenant) || !tenant) return {};
-  const connection = signIn ? await refusingConnection(ctx, signIn, tenant) : undefined;
+  if (statusRejection(tenant) || !tenant) return {};
+  const connection = signIn ? await rejectingConnection(ctx, signIn, tenant) : undefined;
   return connection ? { connectionId: connection.id } : null;
 };
 
 /** A person's memberships in the tenants that admit this sign-in now. */
 export const admitUserMemberships = async <B extends { organizationId: string }>(ctx: DbContext, signIn: SignedInPerson, held: B[]): Promise<B[]> => {
   const organizationIds = [...new Set(held.map(({ organizationId }) => organizationId))];
-  const refusals = new Map(
-    await Promise.all(organizationIds.map(async (id) => [id, await admissionRefusal(ctx, await loadTenant(id), signIn)] as const)),
+  const rejections = new Map(
+    await Promise.all(organizationIds.map(async (id) => [id, await admissionRejection(ctx, await loadTenant(id), signIn)] as const)),
   );
-  return held.filter(({ organizationId }) => !refusals.get(organizationId));
+  return held.filter(({ organizationId }) => !rejections.get(organizationId));
 };
 
 /** The memberships a session holds: for an embedded (`lti`) session, only those in its connection's organization. */

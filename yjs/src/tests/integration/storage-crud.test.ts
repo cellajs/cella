@@ -215,7 +215,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     const seedId = await insertDocument(adminClient, c, new Uint8Array());
     const otherSeedId = await insertDocument(adminClient, other, new Uint8Array());
     const kept = await appended(c, testUserId, mapUpdate('a', 1), seedId);
-    // Inserted directly because the append refuses an update Yjs cannot decode; older relays logged such rows.
+    // Inserted directly because the append rejects an update Yjs cannot decode; older relays logged such rows.
     const { rows } = await adminClient.query<{ id: string }>(
       'INSERT INTO yjs_updates (entity_type, entity_id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id',
       [c.entityType, c.entityId, c.organizationId, testUserId, Buffer.from(undecodableUpdate)],

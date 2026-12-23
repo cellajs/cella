@@ -16,14 +16,14 @@ import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
 import { resolveRowHome } from '#/permissions/product-home';
-import { answerCreate, splitReplayedItems } from '#/utils/idempotency';
+import { buildCreateResponse, splitReplayedItems } from '#/utils/idempotency';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
 const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachmentsTable, row));
 
 /**
- * Creates a batch of attachments; an id neither created nor the caller's existing row goes in `refusedIds`.
+ * Creates a batch of attachments; an id neither created nor the caller's existing row goes in `rejectedIds`.
  * @returns `created` is true when this request inserted a row; a replayed item comes back as its stored row.
  * @throws AppError 403 `restrict_by_app` past the tenant's attachment quota.
  * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
@@ -32,12 +32,12 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
 export async function createAttachmentsOp(
   ctx: OrgContext,
   rawInput: z.infer<typeof attachmentCreateManyStxBodySchema>,
-): Promise<{ results: AttachmentResponse[]; refusedIds: string[]; created: boolean }> {
+): Promise<{ results: AttachmentResponse[]; rejectedIds: string[]; created: boolean }> {
   const input = await attachmentContract.normalizeCreateItems(ctx, rawInput);
   const { organization } = ctx.var;
 
   const { replayed, fresh } = await splitReplayedItems(ctx, attachmentsTable, input);
-  if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), refusedIds: [], created: false };
+  if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), rejectedIds: [], created: false };
 
   const now = getIsoDate();
   // The upload template decides the bucket, never the client: a row names only storage its upload used.
@@ -78,6 +78,6 @@ export async function createAttachmentsOp(
 
   log.info('Attachments created', { count: createdAttachments.length });
 
-  const { rows, refusedIds, created } = await answerCreate(ctx, attachmentsTable, { replayed, fresh }, createdAttachments);
-  return { results: await withActorRefs(ctx, served(rows)), refusedIds, created };
+  const { rows, rejectedIds, created } = await buildCreateResponse(ctx, attachmentsTable, { replayed, fresh }, createdAttachments);
+  return { results: await withActorRefs(ctx, served(rows)), rejectedIds, created };
 }

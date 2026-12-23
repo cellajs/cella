@@ -65,5 +65,5 @@ shareApp.openapi(attachmentShareRoutes.presignAttachmentShareUrls, async (ctx) =
   return signed ? ctx.json(signed, 200) : shareNotFound(ctx);
 });
 
-/** The visitor's handler app, mounted under `/share`; every refusal answers `shareNotFound`. */
+/** The visitor's handler app, mounted under `/share`; every rejection answers `shareNotFound`. */
 export const attachmentShareHandlers = shareApp;

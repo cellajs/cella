@@ -14,7 +14,7 @@ import type { StreamCatchupResponse, streamCatchupBodySchema } from '#/schemas';
 /** Answers each declared lane from its organization's counter row; only an `ok` lane carries the frontier. */
 export async function streamCatchupOp(ctx: UserContext, { lanes = [] }: z.infer<typeof streamCatchupBodySchema>): Promise<StreamCatchupResponse> {
   const access = accessFrom(ctx);
-  // A tenant that refuses the session now gets no organization entry.
+  // A tenant that rejects the session now gets no organization entry.
   const organizationIds = [...new Set(ctx.var.actor.bindings.map((binding) => binding.organizationId))];
 
   // One read of the counter rows: a client may declare lanes on organizations the session no longer acts in.
@@ -22,7 +22,7 @@ export async function streamCatchupOp(ctx: UserContext, { lanes = [] }: z.infer<
   const counterRows = keys.length > 0 ? await findChannelCountersByKeys(ctx, { keys }) : [];
   const counters = new Map(counterRows.map((row) => [row.channelKey, parseCounterCounts(row.counts)]));
 
-  const laneAnswers = lanes.map(({ organizationId, productType }) => {
+  const laneResults = lanes.map(({ organizationId, productType }) => {
     const status = laneStatus(readGrants(access, productType, organizationId), organizationId);
     if (status !== 'ok') return { organizationId, productType, status };
     return { organizationId, productType, status, frontier: counters.get(organizationId)?.frontiers[productType] };
@@ -40,5 +40,5 @@ export async function streamCatchupOp(ctx: UserContext, { lanes = [] }: z.infer<
 
   await buildPropagationHints(ctx, organizations, lanes, counters);
 
-  return { organizations, lanes: laneAnswers, generation };
+  return { organizations, lanes: laneResults, generation };
 }

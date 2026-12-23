@@ -161,13 +161,13 @@ export async function startTestOauthServer(): Promise<TestOauthServer> {
 export function serveClientMetadataDocuments(documents: Record<string, Record<string, unknown>>): () => void {
   vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
     const document = documents[url];
-    return document ? jsonAnswer(url, 200, { client_id: url, ...document }) : realGuardedFetch(url, init);
+    return document ? jsonResponse(url, 200, { client_id: url, ...document }) : realGuardedFetch(url, init);
   });
   return () => vi.mocked(guardedFetch).mockImplementation(realGuardedFetch);
 }
 
 /** A guarded fetch answer with a JSON body. */
-export const jsonAnswer = (url: string, status: number, document: unknown): GuardedResponse => {
+export const jsonResponse = (url: string, status: number, document: unknown): GuardedResponse => {
   const body = Buffer.from(JSON.stringify(document));
   return { url, status, headers: new Headers({ 'content-type': 'application/json' }), body, text: body.toString() };
 };
@@ -318,7 +318,7 @@ export function refreshAccessToken(issuer: string, input: { clientId: string; re
   return tokenRequest(issuer, { grant_type: 'refresh_token', refresh_token: input.refreshToken, client_id: input.clientId });
 }
 
-/** Consent and code exchange in one go; a refusal on the way comes back as `status` and `body`. */
+/** Consent and code exchange in one go; a rejection on the way comes back as `status` and `body`. */
 export async function authorizationCodeToken(
   issuer: string,
   input: AuthorizationInput,

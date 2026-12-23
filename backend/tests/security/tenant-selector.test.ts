@@ -40,7 +40,7 @@ describe('the organization selector of the tenant helpers', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it("refuses Mallory Acme's organization with 404 before any read", async () => {
+  it("rejects Mallory Acme's organization with 404 before any read", async () => {
     const fn = vi.fn(async () => {});
     await expect(tenantRead(mallory, fn, { organizationId: acmeOrganizationId })).rejects.toMatchObject({ status: 404 });
     expect(fn).not.toHaveBeenCalled();

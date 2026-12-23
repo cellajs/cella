@@ -104,7 +104,7 @@ describe('Button', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses clicks and marks busy while loading, keeping its focus and its content for layout', async () => {
+  it('rejects clicks and marks busy while loading, keeping its focus and its content for layout', async () => {
     const onClick = vi.fn();
     const el = await render(
       <Button loading onClick={onClick}>

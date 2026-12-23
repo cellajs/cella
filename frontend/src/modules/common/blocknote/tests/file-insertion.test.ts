@@ -73,7 +73,7 @@ const createPastingEditor = (maxLines = 2) => {
 
 type CustomBlocks = ReturnType<typeof createPastingEditor>['document'];
 
-/** What "Put in" (`media-actions.tsx`) does with a text file's read content; false when refused. */
+/** What "Put in" (`media-actions.tsx`) does with a text file's read content; false when rejected. */
 const putIn = (editor: ReturnType<typeof createPastingEditor>, id: string, format: Parameters<typeof blocksForText>[1], text: string) => {
   const blocks = blocksForText(editor, format, text);
   return !!blocks && changeWithinLimit(editor, [replaceBlock(id, blocks)]);
@@ -81,7 +81,7 @@ const putIn = (editor: ReturnType<typeof createPastingEditor>, id: string, forma
 
 const heldUploads = () => {
   const rejecters: (() => void)[] = [];
-  uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('refused')))));
+  uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('rejected')))));
   return rejecters;
 };
 
@@ -133,7 +133,7 @@ describe('insertFiles', () => {
 
   it('takes its blocks out again when the upload fails', async () => {
     const editor = createEditor();
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const persist = vi.fn();
 
@@ -146,7 +146,7 @@ describe('insertFiles', () => {
 
   it('must not drop pasted text when its upload fails: it goes in as the blocks a short paste makes', async () => {
     const editor = createPastingEditor();
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     paste(editor, code);
@@ -162,7 +162,7 @@ describe('insertFiles', () => {
   // A 200 KB Markdown paste came back as 3,560 blocks, which the form would not create and its host would not save
   it('must not put a failed paste in past what "Put in" takes, nor parse it', async () => {
     const editor = createPastingEditor();
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const parse = vi.spyOn(editor, 'tryParseMarkdownToBlocks');
 
@@ -269,7 +269,7 @@ describe('insertFiles', () => {
   });
 });
 
-// 42 KB of Markdown in italic words made a description of 1,050,597 characters, refused by the server without a sign
+// 42 KB of Markdown in italic words made a description of 1,050,597 characters, rejected by the server without a sign
 describe('what a failed or waiting upload puts in', () => {
   beforeEach(() => {
     uploadAttachmentFiles.mockReset();
@@ -311,7 +311,7 @@ describe('what a failed or waiting upload puts in', () => {
     ['the same list, a byte past the limit', 'styled', 1, false],
     ['three lines of code, into a document that holds all of the limit but them', 'code', 1, false],
   ] as [string, keyof typeof inserts, number, boolean][])('%s', async (_name, kind, past, fits) => {
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     // Puts the result in once to measure the document's bytes with it
     const alone = await afterFailure(kind, 1);
     expect(alone.wentIn).toBe(true);
@@ -337,7 +337,7 @@ describe('what a failed or waiting upload puts in', () => {
   });
 
   it('must not parse a pasted table whose HTML passes the byte limit, though its CSV does not', async () => {
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const editor = createPastingEditor();
     const parse = vi.spyOn(editor, 'tryParseHTMLToBlocks');
     const rows = Array.from({ length: 3 }, () => ['a'.repeat(8000), 'b'.repeat(8000)]);
@@ -368,7 +368,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect(editor.document.map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
   });
 
-  // 2 KB of table HTML that the editor filled to 6,401 cells made the description refuse every later edit
+  // 2 KB of table HTML that the editor filled to 6,401 cells made the description reject every later edit
   it('must not put in a table past the limit as the editor fills it, though its cells as pasted pass', async () => {
     const { html, text } = raggedTable(30, 30);
     const editor = paddedEditor(800_000);
@@ -428,8 +428,8 @@ describe('what a failed or waiting upload puts in', () => {
     },
   );
 
-  // A measure that reached the Yjs document would send an edit the relay refuses
-  it('must not touch a collaborative document where Put in is refused: no Yjs update, undo step or view update', () => {
+  // A measure that reached the Yjs document would send an edit the relay rejects
+  it('must not touch a collaborative document where Put in is rejected: no Yjs update, undo step or view update', () => {
     const doc = new Doc();
     const editor = BlockNoteEditor.create(
       withCollaboration({
@@ -477,16 +477,16 @@ describe('what a failed or waiting upload puts in', () => {
     ['a paragraph 63 blocks deep', { type: 'paragraph', content: 'a' }, 63, false],
     ['a table 60 blocks deep', { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['a'] }] } }, 60, true],
     ['a table 61 blocks deep', { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['a'] }] } }, 61, false],
-  ] as [string, Block, number, boolean][])('must not put in what the server refuses as nested too deep: %s', (_name, leaf, levels, fits) => {
+  ] as [string, Block, number, boolean][])('must not put in what the server rejects as nested too deep: %s', (_name, leaf, levels, fits) => {
     const editor = createEditor();
     expect(!!withinDocumentLimit(documentState(editor.prosemirrorState), [replaceBlock(editor.document[0].id, [nestedIn(levels, leaf)])])).toBe(fits);
   });
 
-  // A 630 B HTML list nested 70 deep went in after its upload failed, and the server refused every later edit
+  // A 630 B HTML list nested 70 deep went in after its upload failed, and the server rejected every later edit
   it.each([
     [62, 62],
     [63, 1],
-  ])('must not put in a failed paste the server refuses as nested too deep: an HTML list %i deep', async (levels, left) => {
+  ])('must not put in a failed paste the server rejects as nested too deep: an HTML list %i deep', async (levels, left) => {
     const editor = paddedEditor(1);
     const rejecters = heldUploads();
     paste(editor, Array.from({ length: levels }, () => 'a').join('\n'), '<ul><li>a'.repeat(levels));
@@ -500,7 +500,7 @@ describe('what a failed or waiting upload puts in', () => {
 
   // HTML copied from the document's blocks names their ids: a failed paste of it left blocks sharing an id
   it('must not give a failed paste the ids of blocks already in the document', async () => {
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const editor = createPastingEditor();
     const lines = Array.from({ length: 5 }, (_, line) => `line ${line}`);
     editor.replaceBlocks(editor.document, [...lines.map((content) => ({ type: 'paragraph' as const, content })), { type: 'paragraph' }]);
@@ -627,7 +627,7 @@ describe('a paste in the mounted editor', () => {
     await act(async () => root.unmount());
   });
 
-  // A block React draws, made during React's commit, would render through flushSync, which React refuses in a commit.
+  // A block React draws, made during React's commit, would render through flushSync, which React rejects in a commit.
   // biome-ignore format: one case a line reads as a table
   it.each([
     ['code', code, 'a.ts', ['codeBlock', 'paragraph']],

@@ -87,7 +87,7 @@ async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
  * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
  * @throws Naming each command and queue.
  */
-async function refuseRuntimeWrittenCommands(): Promise<void> {
+async function rejectRuntimeWrittenCommands(): Promise<void> {
   const db = getMaintenanceDb('job store install');
   const { rows: present } = await db.execute<{ installed: boolean }>(sql`SELECT to_regclass(${`${jobsSchema}.bam`}) IS NOT NULL AS installed`);
   if (!present[0]?.installed) return;
@@ -104,7 +104,7 @@ async function refuseRuntimeWrittenCommands(): Promise<void> {
 export async function installJobsSchema(): Promise<void> {
   if (!env.DATABASE_ADMIN_URL) throw new Error('DATABASE_ADMIN_URL is required to install the job store');
   const startedAt = performance.now();
-  await refuseRuntimeWrittenCommands();
+  await rejectRuntimeWrittenCommands();
 
   const boss = new PgBoss(
     jobsOptions('producer', {

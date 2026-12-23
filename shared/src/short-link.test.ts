@@ -37,7 +37,7 @@ describe('shortLinkPath', () => {
     for (const path of pages) expect(pattern.test(path), path).toBe(false);
   });
 
-  it('refuses a code of another length, one that starts with a letter and a malformed label', () => {
+  it('rejects a code of another length, one that starts with a letter and a malformed label', () => {
     for (const path of [
       '/+4k9qx2m',
       '/+4k2v9q7m1x',

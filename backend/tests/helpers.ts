@@ -47,10 +47,10 @@ export const maintenanceDb = getMaintenanceDb('test setup');
 type Answer = Response | { response: Response; error?: unknown } | { status: number; body?: unknown };
 
 /**
- * Asserts the app refused with exactly this status and error type; a raw response's body is read from a clone.
+ * Asserts the app rejected with exactly this status and error type; a raw response's body is read from a clone.
  * A raw response is told by its shape: a `fetch` response is no instance of the node server's global `Response`.
  */
-export async function expectRefusal(answer: Answer, status: number, type: string, label?: string) {
+export async function expectRejection(answer: Answer, status: number, type: string, label?: string) {
   const unreadable = () => undefined;
   const [actual, body] =
     'response' in answer
@@ -96,14 +96,14 @@ export function emailedLink(key: string, email?: string) {
 }
 
 /** An error response without the members that differ per request. */
-export const refusalOf = ({
+export const rejectionOf = ({
   instance: _instance,
   version: _version,
   path: _path,
   method: _method,
   timestamp: _timestamp,
-  ...refusal
-}: ErrorResponse) => refusal;
+  ...rejection
+}: ErrorResponse) => rejection;
 
 const problemMembers = new Set(Object.keys(apiErrorSchema.shape));
 
@@ -186,7 +186,7 @@ export async function createSystemAdminUser(email: string) {
   return user;
 }
 
-/** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger refuses its writes. */
+/** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger rejects its writes. */
 export const grantSystemAdmin = (user: { id: string }) =>
   maintenanceDb.insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
 

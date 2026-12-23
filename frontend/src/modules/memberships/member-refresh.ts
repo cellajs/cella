@@ -6,23 +6,23 @@ import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { queryClient } from '~/query/query-client';
 
 /** Membership ids this tab's own request answered with, each to the time its echo stops counting. */
-const answeredMemberships = new Map<string, number>();
+const returnedMemberships = new Map<string, number>();
 // An echo follows its answer within a second or two: a note kept longer would skip a later write's echo.
 const echoMs = 10_000;
 
 /** Notes a membership this tab's own request put in the cache: that request's echo refetches nothing. */
-export function noteAnsweredMembership(id: string): void {
+export function noteReturnedMembership(id: string): void {
   const now = Date.now();
-  for (const [noted, until] of answeredMemberships) {
-    if (until <= now) answeredMemberships.delete(noted);
+  for (const [noted, until] of returnedMemberships) {
+    if (until <= now) returnedMemberships.delete(noted);
   }
-  answeredMemberships.set(id, now + echoMs);
+  returnedMemberships.set(id, now + echoMs);
 }
 
 /** Whether a signal about membership `id` echoes this tab's cached answer; each note matches one signal. */
-export function isAnsweredEcho(id: string, requestId: string | undefined): boolean {
-  const until = answeredMemberships.get(id);
-  answeredMemberships.delete(id);
+export function isReturnedEcho(id: string, requestId: string | undefined): boolean {
+  const until = returnedMemberships.get(id);
+  returnedMemberships.delete(id);
   return until !== undefined && until > Date.now() && requestId !== undefined && isOwnWrite(requestId);
 }
 

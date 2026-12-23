@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders } from '../fixtures';
-import { createTestSession, createTestUser, expectRefusal } from '../helpers';
+import { createTestSession, createTestUser, expectRejection } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 
@@ -34,7 +34,7 @@ describe('Profile image URLs', async () => {
 
     for (const body of [{ thumbnailUrl: `${cdn}@evil.example/pixel.png` }, { bannerUrl: `${cdn}.evil.example/banner.png` }]) {
       const { error, response } = await call(updateMe, { body, headers });
-      await expectRefusal({ response, error }, 400, 'invalid_cdn_url', JSON.stringify(body));
+      await expectRejection({ response, error }, 400, 'invalid_cdn_url', JSON.stringify(body));
     }
     expect(await imageUrlsOf(user.id)).toEqual({ thumbnailUrl: null, bannerUrl: null });
   });

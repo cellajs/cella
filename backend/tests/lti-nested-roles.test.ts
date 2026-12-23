@@ -17,7 +17,7 @@ vi.mock('shared', async (importOriginal) => {
   const editors = new Set(['admin', 'staff', 'owner']);
   const rules = configureDeepPermissions(({ entityType, channels }) => {
     if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
-    // The template sets the participant's cell and refuses a row for it.
+    // The template sets the participant's cell and rejects a row for it.
     for (const roles of Object.values(channels))
       for (const [role, build] of Object.entries(roles)) if (role !== 'participant') build({ read: 1, update: editors.has(role) ? 1 : 0 });
   }, nested);
@@ -40,7 +40,7 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: (channelType: string) => (channelType === 'courseSection' ? null : [lisContextTypes.group]) };
 });
 

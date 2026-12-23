@@ -5,7 +5,7 @@ import { hierarchy } from 'shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { defaultHeaders, memberRole } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal, getUserByEmail, insertOrgMembership } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection, getUserByEmail, insertOrgMembership } from '../helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -92,13 +92,13 @@ describe("Another user's organizations, where the caller sees them (memberUserId
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
 
-    // Before any query, the schema refuses all but a user id, the caller's own slug included, for a system admin too.
+    // Before any query, the schema rejects all but a user id, the caller's own slug included, for a system admin too.
     const junk = await listRaw(reader, 'not-a-user-id');
     const [readerRow] = await getUserByEmail(reader.email);
     const ownSlug = await listRaw(reader, readerRow.slug);
     const sysAdmin = await createSystemAdminUser('relatable-malformed-sysadmin@security-test.com');
     const asAdmin = await listRaw({ sessionCookie: await createTestSession(sysAdmin) }, 'not-a-user-id');
-    for (const answer of [junk, ownSlug, asAdmin]) await expectRefusal(answer, 400, 'form.invalid_format');
+    for (const answer of [junk, ownSlug, asAdmin]) await expectRejection(answer, 400, 'form.invalid_format');
   });
 
   it("must not filter another user's list by their hidden rows or role via memberUserId", async () => {
@@ -122,11 +122,11 @@ describe("Another user's organizations, where the caller sees them (memberUserId
         .results.map((org) => org.id)
         .filter((id) => pair.includes(id));
 
-    // The listed user's hidden rows and role are not the reader's to filter on: refused, never dropped.
-    const refused: Record<string, string>[] = [{ excludeHidden: 'true' }, { role: memberRole }];
-    for (const query of refused) {
+    // The listed user's hidden rows and role are not the reader's to filter on: rejected, never dropped.
+    const rejected: Record<string, string>[] = [{ excludeHidden: 'true' }, { role: memberRole }];
+    for (const query of rejected) {
       const { data, error, response } = await listFor(query);
-      await expectRefusal({ response, error }, 403, 'forbidden', JSON.stringify(query));
+      await expectRejection({ response, error }, 403, 'forbidden', JSON.stringify(query));
       expect(data).toBeUndefined();
     }
 
@@ -144,6 +144,6 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   it('must not list anything for a user who shares no organization', async () => {
     const stranger = await createOrgUser(foreign.id, 'relatable-stranger', memberRole);
     const { error, response } = await listAs(stranger, reader.id);
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
   });
 });

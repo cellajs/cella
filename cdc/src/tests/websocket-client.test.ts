@@ -11,7 +11,7 @@ interface FakeSocket extends EventEmitter {
   /** An open connection is lost. */
   drop: () => void;
   /** A connection attempt fails: no API listens. */
-  refuse: () => void;
+  reject: () => void;
 }
 
 /** Every socket the client made, newest last. */
@@ -42,7 +42,7 @@ vi.mock('ws', async () => {
       this.readyState = 3;
       this.emit('close', 1006, Buffer.from(''));
     }
-    refuse() {
+    reject() {
       this.emit('error', Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }));
       this.drop();
     }
@@ -84,13 +84,13 @@ describe('wsClient: since when the API is away', () => {
   it('counts from the first attempt that failed when no connection was ever open, and keeps that moment', async () => {
     const wsClient = await freshClient();
     wsClient.connect();
-    latest().refuse();
+    latest().reject();
     const since = wsClient.apiAwaySince;
     expect(since).toEqual(new Date());
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await vi.advanceTimersByTimeAsync(6000);
-      latest().refuse();
+      latest().reject();
     }
     expect(sockets.length).toBe(4);
     expect(wsClient.apiAwaySince).toBe(since);
@@ -125,7 +125,7 @@ describe('wsClient: since when the API is away', () => {
     latest().drop();
     for (let attempt = 0; attempt < 4; attempt++) {
       await vi.advanceTimersByTimeAsync(6000);
-      latest().refuse();
+      latest().reject();
     }
     await vi.advanceTimersByTimeAsync(6000);
     latest().open();

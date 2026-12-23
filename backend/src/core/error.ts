@@ -50,7 +50,7 @@ interface AppErrorOpts {
   /** The body's `detail`, in place of the type's text; on a 5xx it reaches a client only in development and test. */
   message?: ApiErrorBody['detail'];
   /** Why the code rejected the request, a lower snake case word for the request span: a client never reads it. */
-  refusalReason?: string;
+  rejectionReason?: string;
 }
 
 /** A structured API error; `name` is the type's title and `message` the detail. */
@@ -62,7 +62,7 @@ export class AppError extends Error {
   willRedirect: boolean;
   entityType?: ApiErrorBody['entityType'];
   meta?: ErrorMeta;
-  refusalReason?: string;
+  rejectionReason?: string;
 
   constructor(status: AppErrorStatus, type: ErrorKey, severity: ApiErrorBody['severity'], opts?: AppErrorOpts) {
     const title = errorTitle(type, status);
@@ -78,7 +78,7 @@ export class AppError extends Error {
     this.severity = severity;
     this.willRedirect = opts?.willRedirect ?? false;
     this.meta = opts?.meta;
-    this.refusalReason = opts?.refusalReason;
+    this.rejectionReason = opts?.rejectionReason;
     this.stack = opts?.originalError?.stack ?? this.stack;
   }
 }

@@ -69,7 +69,7 @@ async function beforeEach(): Promise<PipelineSnapshot | null> {
   return snapshot;
 }
 
-/** Checks what CDC made of a run; a run with rejected responses timed refusals and goes unchecked. */
+/** Checks what CDC made of a run; a run with rejected responses timed rejections and goes unchecked. */
 async function afterEach({ counters, rejected, short }: RunOutcome, before: PipelineSnapshot | null | undefined): Promise<AppChecks> {
   if (!before || rejected) return { checks: [] };
   const written = counters['bench.rows_written'];

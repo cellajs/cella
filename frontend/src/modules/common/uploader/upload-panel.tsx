@@ -22,7 +22,7 @@ import type { UppyEvents } from '~/modules/common/uploader/use-uppy-upload';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** Uppy reports a refused or failed upload through its events: the rejection carries nothing more to show. */
+/** Uppy reports a rejected or failed upload through its events: the rejection carries nothing more to show. */
 const runUpload = (upload: Promise<unknown>) => void upload.catch(() => {});
 
 interface UploadPanelProps {
@@ -48,7 +48,7 @@ export function UploadPanel({ uppy, plugins, cropAspectRatio, link, onClose }: U
   // A queued picture is drawn on and cropped in the viewer
   const openViewer = (fileId: string) => openQueuedFiles({ uppy, fileId, editable: plugins.includes('image-editor') && !cropAspectRatio });
 
-  // Uppy reports refused files and failed sources as info messages
+  // Uppy reports rejected files and failed sources as info messages
   useUppyEvent(uppy, 'info-visible', () => {
     const info = uppy.getState().info.at(-1);
     if (info?.type !== 'error' && info?.type !== 'warning') return;

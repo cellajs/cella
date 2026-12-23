@@ -192,7 +192,7 @@ describe('applyFrame: sync step 1', () => {
     expect(storage.appendUpdate).not.toHaveBeenCalled();
   });
 
-  it('must not open a document over a description that does not convert: nothing is seeded and its socket is refused', async () => {
+  it('must not open a document over a description that does not convert: nothing is seeded and its socket is rejected', async () => {
     const { ctx: c, key, ws } = session();
     storage.descriptions.set(key, JSON.stringify([{ type: 'no-such-block' }]));
 
@@ -493,21 +493,21 @@ describe('applyFrame: Saved', () => {
     expect(ws.sent.slice(4)).toEqual([savedFrame, savedFrame]);
   });
 
-  it('must not answer a Step1: the handshake answer is the seed id, the refusal, a Step2 and a Step1', async () => {
+  it('must not answer a Step1: the handshake answer is the seed id, the rejection, a Step2 and a Step1', async () => {
     const { ctx: c, ws } = session();
     await applyFrame(c, ws, step1());
     expect(ws.sent.map(peekMessageType)).toEqual([4, 6, 0, 0]);
   });
 
-  it('must not answer a frame it refuses: the socket closes with 4400 and is told nothing', async () => {
+  it('must not answer a frame it rejects: the socket closes with 4400 and is told nothing', async () => {
     // An update and a reply Yjs cannot decode, a sync payload cut short, a state vector cut short.
-    const refused = [
+    const rejected = [
       buildSyncUpdate(undecodableUpdate),
       buildSyncStep2(undecodableUpdate),
       new Uint8Array([0, 2, 0x85]),
       buildSyncStep1(new Uint8Array([0x80])),
     ];
-    for (const frame of refused) {
+    for (const frame of rejected) {
       const { ctx: c, ws } = session();
       await applyFrame(c, ws, frame);
       expect(ws.closed?.code).toBe(4400);

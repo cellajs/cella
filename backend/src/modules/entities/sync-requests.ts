@@ -18,11 +18,11 @@ export interface SyncCounterResult {
   generation: number;
 }
 
-const answerPollMs = 500;
+const responsePollMs = 500;
 
 /**
  * Requests CDC to verify or rebuild sync counters (`unlessRequested` preserves any pending request).
- * @returns Database timestamp before the write; a later `answered_at` marks completion.
+ * @returns Database timestamp before the write; a later `responded_at` marks completion.
  */
 export const requestSyncCounters = async (db: DbOrTx, request: SyncCounterRequest, { unlessRequested = false } = {}): Promise<string> => {
   const [{ since }] = (await db.execute<{ since: string }>(sql`SELECT clock_timestamp()::timestamp::text AS since`)).rows;
@@ -52,13 +52,13 @@ export const clearSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRe
 };
 
 /**
- * Marks a CDC request complete by clearing `requested` and stamping `answered_at`.
+ * Marks a CDC request complete by clearing `requested` and stamping `responded_at`.
  * The stamp is the wall clock, as `since` is: the transaction's start can lie before a request made during it.
  */
 export const completeSyncCounterRequest = async (db: DbOrTx, request: SyncCounterRequest): Promise<void> => {
   await db
     .update(syncStateTable)
-    .set({ requested: null, answeredAt: sql`clock_timestamp()` })
+    .set({ requested: null, respondedAt: sql`clock_timestamp()` })
     .where(and(eq(syncStateTable.id, syncStateId), eq(syncStateTable.requested, request)));
 };
 
@@ -74,7 +74,7 @@ export const awaitSyncCounterResult = async (
 
   while (true) {
     const [state] = await db
-      .select({ generation: syncStateTable.generation, answered: sql<boolean>`coalesce(${gt(syncStateTable.answeredAt, since)}, false)` })
+      .select({ generation: syncStateTable.generation, answered: sql<boolean>`coalesce(${gt(syncStateTable.respondedAt, since)}, false)` })
       .from(syncStateTable)
       .where(eq(syncStateTable.id, syncStateId));
     generation = state?.generation ?? generation;
@@ -90,7 +90,7 @@ export const awaitSyncCounterResult = async (
     }
 
     if (Date.now() >= deadline) break;
-    await sleep(answerPollMs);
+    await sleep(responsePollMs);
   }
 
   await clearSyncCounterRequest(db, request);

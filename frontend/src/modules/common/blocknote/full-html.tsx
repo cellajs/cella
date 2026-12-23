@@ -8,7 +8,7 @@ import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useL
 import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { attachmentIdOf } from 'shared/documents/text-from-block';
-import { childNodes, isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { childNodes, isRejectedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveBlockNoteFileRef, resolvePreviewImageUrl } from '~/modules/attachment/helpers/resolve-url';
@@ -43,13 +43,13 @@ const sanitizeConfig = { ALLOWED_URI_REGEXP: allowedUriRegexp, ADD_ATTR: ['targe
 /** `blocksToFullHTML` throws on a type outside the schema; own keys only, which keeps out `toString`. */
 const isSchemaBlockType = (type: string) => Object.hasOwn(customSchema.blockSchema, type);
 
-/** A refused or unknown node renders nothing, in either pass; its nested blocks take its place. */
+/** A rejected or unknown node renders nothing, in either pass; its nested blocks take its place. */
 const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =>
   Array.isArray(nodes)
     ? nodes.flatMap((node) => {
         if (!isRecord(node)) return [];
         const children = renderableBlocks(childNodes(node), ctx);
-        if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRefusedMediaBlock(node, ctx)) return children;
+        if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRejectedMediaBlock(node, ctx)) return children;
         // A node of a schema type keeps its natural shape; BlockNote reads it as the block it names.
         return [{ ...node, children } as CustomBlock];
       })
@@ -156,7 +156,7 @@ async function resolveMediaBlocks(
   return { resolved: await walk(blocks), resolvedUrls, dropped };
 }
 
-// `blocksToFullHTML` renders through flushSync, which React refuses inside a render or a commit. A first pass is
+// `blocksToFullHTML` renders through flushSync, which React rejects inside a render or a commit. A first pass is
 // computed ahead of render (`precomputeDocumentHtml`) or in a microtask a layout effect queues, which runs before paint.
 
 /** First-pass HTML lays out like the resolved pass: a cache hit paints at full height in the first commit. */

@@ -14,7 +14,7 @@ export default defineScenario({
   checks: {
     maxErrorShare: 0,
     expect: ['sync.range_fetches'],
-    forbid: ['sync.lww_violations', 'sync.replay_refused', 'bench.rows_diverged', 'sse.errors'],
+    forbid: ['sync.lww_violations', 'sync.replay_rejected', 'bench.rows_diverged', 'sse.errors'],
   },
   run: (vu) => runReplay(vu, attachmentProduct, scenarioSettings.replay),
 });

@@ -8,7 +8,7 @@ import { baseDb as db } from '#/db/db';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
-import { createTotpUser, emailsTo, expectRefusal, insertPasskey } from '../helpers';
+import { createTotpUser, emailsTo, expectRejection, insertPasskey } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, passkeysOf } from './helpers';
 import { insertStaleSession, insertSteppedUpSession } from './session-helpers';
@@ -33,7 +33,7 @@ describe('MFA toggle step-up', async () => {
   it('must not disable MFA via PUT /me/mfa with a session that has not stepped up', async () => {
     const { user, headers } = await totpUserWithSession(true, { steppedUp: false });
     const { error, response } = await call(toggleMfa, { body: { mfaRequired: false }, headers });
-    await expectRefusal({ response, error }, 403, 'step_up_required');
+    await expectRejection({ response, error }, 403, 'step_up_required');
     expect(await mfaRequiredOf(user.id)).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe('MFA toggle step-up', async () => {
   it('must not turn MFA off by deleting the authenticator app via deleteTotp', async () => {
     const { user, headers } = await totpUserWithSession(true);
     const { error, response } = await call(deleteTotp, { headers });
-    await expectRefusal({ response, error }, 400, 'mfa_factor_in_use');
+    await expectRejection({ response, error }, 400, 'mfa_factor_in_use');
     expect(await mfaRequiredOf(user.id)).toBe(true);
     expect(await db.select().from(totpsTable).where(eq(totpsTable.userId, user.id))).toHaveLength(1);
   });
@@ -66,7 +66,7 @@ describe('MFA toggle step-up', async () => {
   it('must not turn MFA off by deleting the last passkey via deletePasskey', async () => {
     const { user, passkey, headers } = await totpUserWithSession(true);
     const { error, response } = await call(deletePasskey, { path: { passkeyId: passkey!.id }, headers });
-    await expectRefusal({ response, error }, 400, 'mfa_factor_in_use');
+    await expectRejection({ response, error }, 400, 'mfa_factor_in_use');
     expect(await mfaRequiredOf(user.id)).toBe(true);
     expect(await passkeysOf(user.id)).toHaveLength(1);
   });
@@ -74,14 +74,14 @@ describe('MFA toggle step-up', async () => {
   it('must not turn on MFA without both a passkey and an authenticator app', async () => {
     const { user, headers } = await totpUserWithSession(false, { withPasskey: false });
     const { error, response } = await call(toggleMfa, { body: { mfaRequired: true }, headers });
-    await expectRefusal({ response, error }, 400, 'mfa_factors_required');
+    await expectRejection({ response, error }, 400, 'mfa_factors_required');
     expect(await mfaRequiredOf(user.id)).toBe(false);
   });
 
   it('must not turn on MFA via a session an SSO sign-in stepped up, which names no factor for the mfa session', async () => {
     const { user, headers } = await totpUserWithSession(false, { via: 'sso' });
     const { error, response } = await call(toggleMfa, { body: { mfaRequired: true }, headers });
-    await expectRefusal({ response, error }, 403, 'step_up_required');
+    await expectRejection({ response, error }, 403, 'step_up_required');
     expect(await mfaRequiredOf(user.id)).toBe(false);
   });
 

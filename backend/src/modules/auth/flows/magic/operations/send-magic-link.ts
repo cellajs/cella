@@ -89,7 +89,7 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
       mailer
         .sendEmails(ssoRequiredEmail, statics, [{ email, lng: existingUser.languageCode }])
         .catch((err) => log.error('Failed to send SSO-required email', { err }));
-      log.info('Magic link refused by the sign-in methods, institution entry emailed', { userId: existingUser.id, connectionId });
+      log.info('Magic link rejected by the sign-in methods, institution entry emailed', { userId: existingUser.id, connectionId });
       return;
     }
   } else if (!invited && !(await maySignUp(dbCtx, { email, assertedThrough }))) {

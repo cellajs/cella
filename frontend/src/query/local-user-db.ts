@@ -66,7 +66,7 @@ export interface YDocUpdateEntry extends YDocKey {
 }
 
 /** Why edits can never be saved; `replaced` means the server reseeded the document. */
-export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'refused';
+export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'rejected';
 
 /** Parked edits: they can never be saved, and stay until the user copies or discards them. */
 export interface ParkedYDocEntry extends YjsDocKey {

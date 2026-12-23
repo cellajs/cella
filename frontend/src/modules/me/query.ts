@@ -126,7 +126,7 @@ export const useHandleInvitationMutation = () =>
     onSuccess: (_organization, { invitationId, action }) => applySettledInvitation(invitationId, action),
   });
 
-/** A refusal for an invited address the account lacks gets no toast: the accept step offers a link. */
+/** A rejection for an invited address the account lacks gets no toast: the accept step offers a link. */
 export const useAcceptInvitationTokenMutation = () =>
   useMutation<AcceptInvitationTokenResponse, ApiError, void>({
     mutationKey: meKeys.acceptInvitationToken,

@@ -31,7 +31,7 @@ export async function sendSignal(
   about: { organizationId?: string | null; subjectId?: string | null; counter?: number; requestId?: string | null },
 ): Promise<void> {
   if (!isDeclaredSignal(type, audience.kind)) {
-    log.error('Signal refused: no module declared this type for this audience', { type, audience: audience.kind });
+    log.error('Signal rejected: no module declared this type for this audience', { type, audience: audience.kind });
     return;
   }
   const subscribers = audienceSubscribers(audience);

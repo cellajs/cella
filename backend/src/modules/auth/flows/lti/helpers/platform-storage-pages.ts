@@ -4,7 +4,7 @@ import { html } from 'hono/html';
 import { appConfig } from 'shared';
 import type { RequestContext } from '#/core/context';
 import { i18n } from '#/lib/i18n';
-import { anyFrameAncestor, protocolPage, refusalPage } from '#/lib/protocol-page';
+import { anyFrameAncestor, protocolPage, rejectionPage } from '#/lib/protocol-page';
 
 /** Where the launch page posts the launch and the stored value, same-origin. */
 const ltiFinishUrl = () => `${appConfig.apiAuthUrl}/lti/finish`;
@@ -36,7 +36,7 @@ export type StorageExchange = {
 const storageScript = `const output = document.getElementById('status');
 const data = JSON.parse(output.dataset.exchange);
 const put = data.value !== undefined;
-const showFailure = () => { output.textContent = data.refusal; };
+const showFailure = () => { output.textContent = data.rejection; };
 const proceed = (value) => {
   if (put) return window.location.replace(data.next);
   document.forms[0].elements.storage_value.value = value;
@@ -91,7 +91,7 @@ export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
     ...exchange,
     fields: undefined,
     pageOrigin: undefined,
-    refusal: i18n.t('backend:lti.state_not_kept'),
+    rejection: i18n.t('backend:lti.state_not_kept'),
     unframed: i18n.t('backend:lti.not_framed'),
   });
   const form =
@@ -108,4 +108,4 @@ export const storagePage = (ctx: RequestContext, exchange: StorageExchange) => {
 };
 
 /** Error page for a rejected launch step, frameable by any platform: contains no script, form, or session. */
-export const launchStepRefusalPage = (ctx: RequestContext, err: unknown) => refusalPage(ctx, err, anyFrameAncestor);
+export const launchStepRejectionPage = (ctx: RequestContext, err: unknown) => rejectionPage(ctx, err, anyFrameAncestor);

@@ -158,7 +158,7 @@ const resubmission = (request: AuthenticationRequest) => {
 /**
  * Handles the LTI OIDC authorization endpoint (1EdTech Security Framework 5.1.1), returning form-post fields for the signed ID token or OIDC error.
  * Re-posts once from the app origin when the session cookie is absent; signs only for the initiating session.
- * @throws AppError 400 `lti_launch_refused` when `client_id` is unknown or `redirect_uri` is unregistered.
+ * @throws AppError 400 `lti_launch_rejected` when `client_id` is unknown or `redirect_uri` is unregistered.
  */
 export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sessionId: string | null) {
   const parsed = authenticationRequestSchema.safeParse(params);
@@ -167,7 +167,7 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
   const redirectUri = request?.redirect_uri;
   if (!request || !registration || !redirectUri || !registration.redirectUris.includes(redirectUri)) {
     // Include offered clientId and redirectUri in error metadata for tool troubleshooting.
-    throw new AppError(400, 'lti_launch_refused', 'warn', { meta: { clientId: request?.client_id ?? null, redirectUri: redirectUri ?? null } });
+    throw new AppError(400, 'lti_launch_rejected', 'warn', { meta: { clientId: request?.client_id ?? null, redirectUri: redirectUri ?? null } });
   }
 
   // Allow form-action CSP targets across all origins registered by the LTI tool.
@@ -189,7 +189,7 @@ export async function authorizeLtiLaunchOp(params: Record<string, unknown>, sess
     return answer({ id_token: idToken });
   } catch (err) {
     if (!(err instanceof LaunchError)) throw err;
-    log.warn('LTI launch refused', { clientId: registration.id, error: err.error, reason: err.reason });
+    log.warn('LTI launch rejected', { clientId: registration.id, error: err.error, reason: err.reason });
     return answer({ error: err.error, error_description: err.description });
   }
 }

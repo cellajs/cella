@@ -5,7 +5,7 @@ import { asRecord } from 'shared/utils/as-record';
 import { unsavedStore } from '~/modules/common/form/unsaved-store';
 import { longWaitMs } from '~/utils/waits';
 
-// A refused create waits under a key of its own until its form holds no unsaved values.
+// A rejected create waits under a key of its own until its form holds no unsaved values.
 const waitingPrefix = (formId: string) => `${formId}~`;
 
 // Copies of a form between their submit and their unmount: one deletes the unsaved values it sent as it unmounts
@@ -34,7 +34,7 @@ export const unsavedFormIdOf = (meta: MutationMeta | undefined) => {
 };
 
 /** Moves a form's oldest waiting create into its unsaved values, once they are empty and no submitted copy is closing. */
-export const landRefusedValues = (formId: string) => {
+export const landRejectedValues = (formId: string) => {
   if (closingCopies.has(formId)) return;
   const { forms, resetForm, setForm } = unsavedStore.getState();
   const keys = Object.keys(forms).filter((key) => key.startsWith(waitingPrefix(formId)));
@@ -52,7 +52,7 @@ export const landRefusedValues = (formId: string) => {
 };
 
 /** Counts a submitted copy of a form as closing until the returned release, which lets its waiting creates land. */
-export const holdRefusedValues = (formId: string) => {
+export const holdRejectedValues = (formId: string) => {
   closingCopies.set(formId, (closingCopies.get(formId) ?? 0) + 1);
   let isReleased = false;
   return () => {
@@ -61,17 +61,17 @@ export const holdRefusedValues = (formId: string) => {
     const count = (closingCopies.get(formId) ?? 1) - 1;
     if (count > 0) closingCopies.set(formId, count);
     else closingCopies.delete(formId);
-    landRefusedValues(formId);
+    landRejectedValues(formId);
   };
 };
 
-/** Keeps a refused create's values for its form; `settle` hears whether they landed or wait behind unsaved values. */
-export const restoreRefusedValues = (formId: string, values: { id: string } & Record<string, unknown>, settle: (landed: boolean) => void) => {
+/** Keeps a rejected create's values for its form; `settle` hears whether they landed or wait behind unsaved values. */
+export const restoreRejectedValues = (formId: string, values: { id: string } & Record<string, unknown>, settle: (landed: boolean) => void) => {
   const store = () => {
     const key = `${waitingPrefix(formId)}${values.id}`;
     unsavedStore.getState().setForm(key, values);
     settleByUnsavedKey.set(key, settle);
-    landRefusedValues(formId);
+    landRejectedValues(formId);
   };
   if (!readingUnsaved) return store();
   let isStored = false;

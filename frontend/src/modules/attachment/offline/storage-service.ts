@@ -277,7 +277,7 @@ class AttachmentStorageService {
       });
   }
 
-  /** Drops a replacement the server refused: the stored file shows again. */
+  /** Drops a replacement the server rejected: the stored file shows again. */
   async dropReplacement(attachmentId: string): Promise<void> {
     await attachmentsDb.blobs.delete(makeBlobKey(attachmentId, 'raw'));
     this.invalidateSharedBlobUrls(attachmentId);

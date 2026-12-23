@@ -61,9 +61,9 @@ describe('env schema per process mode', () => {
 
   it('must not boot the API without the key that signs Yjs tokens (positive control)', () => {
     const { YJS_TOKEN_PRIVATE_KEY: _, ...withoutSigningKey } = modeBound;
-    const refused = loadEnv({ SERVICE: 'api', ...common, ...withoutSigningKey });
-    expect(refused.status).not.toBe(0);
-    expect(refused.output).toContain('YJS_TOKEN_PRIVATE_KEY');
+    const rejected = loadEnv({ SERVICE: 'api', ...common, ...withoutSigningKey });
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.output).toContain('YJS_TOKEN_PRIVATE_KEY');
 
     expect(loadEnv({ SERVICE: 'api', ...common, ...modeBound }).status).toBe(0);
   });
@@ -91,13 +91,13 @@ const boot = async (mode: 'production' | 'development' | 'tunnel', overrides: Re
 /** A blank or short `COOKIE_SECRET` entry stops the boot and never becomes a signing key. */
 describe('secret env validation', () => {
   it('must not boot with an empty or short cookie secret entry', async () => {
-    const refused = await Promise.all(
+    const rejected = await Promise.all(
       [',', ' ', `${strong()},`, `${strong()}, ,${strong()}`, 'short-secret', `${strong()},short-secret`].map((COOKIE_SECRET) =>
         boot('production', { COOKIE_SECRET }),
       ),
     );
 
-    for (const { loaded, output } of refused) {
+    for (const { loaded, output } of rejected) {
       expect(loaded).toBe(false);
       expect(output).toContain('COOKIE_SECRET');
     }
@@ -108,7 +108,7 @@ describe('secret env validation', () => {
 
     expect(loaded).toBe(false);
     expect(output).toContain('UNSUBSCRIBE_SECRET');
-    // A refused value never reaches the log.
+    // A rejected value never reaches the log.
     expect(output).not.toContain('short-secret');
   });
 
@@ -121,12 +121,12 @@ describe('secret env validation', () => {
 
     expect(rotated.loaded, rotated.output).toBe(true);
     expect(development.loaded, development.output).toBe(true);
-    // An empty entry is refused in every mode.
+    // An empty entry is rejected in every mode.
     expect(blankInDevelopment.loaded).toBe(false);
   });
 });
 
-/** The names tunnel mode refuses at their example value. */
+/** The names tunnel mode rejects at their example value. */
 const secretNames = [
   'COOKIE_SECRET',
   'UNSUBSCRIBE_SECRET',

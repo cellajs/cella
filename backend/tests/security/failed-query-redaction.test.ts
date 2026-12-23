@@ -34,7 +34,7 @@ describe('failed queries in telemetry', () => {
     otel.start();
     const { baseApp } = await import('#/routes');
 
-    // Postgres refuses the insert of this contact message. The query fails with its values bound.
+    // Postgres rejects the insert of this contact message. The query fails with its values bound.
     const response = await baseApp.request('/submissions', {
       method: 'POST',
       headers: defaultHeaders,
@@ -68,12 +68,12 @@ describe('failed queries in telemetry', () => {
     // Positive control: the request span recorded the exception with the database's reason.
     const exception = exported.flatMap((span) => span.events).find((event) => event.attributes?.['exception.type'] === 'DrizzleQueryError');
     expect(exception?.attributes?.['exception.message']).toBe(failedInsertReason);
-    expect(exception?.attributes?.['exception.stacktrace']).toMatch(/^DrizzleQueryError: insert refused/);
+    expect(exception?.attributes?.['exception.stacktrace']).toMatch(/^DrizzleQueryError: insert rejected/);
   });
 });
 
 /** A unique violation's `detail` names the colliding value: the error log line keeps only the code and constraint. */
-describe('refused writes in the error log', () => {
+describe('rejected writes in the error log', () => {
   it("must not log a colliding value via a database error's detail", () => {
     // Built at run time: the test proves this value never reaches a log line.
     const taken = `taken_${nanoid(16)}@example.test`;
@@ -82,9 +82,9 @@ describe('refused writes in the error log', () => {
       constraint: 'emails_email_unique',
       detail: `Key (email)=(${taken}) already exists.`,
     });
-    const refused = new DrizzleQueryError('insert into "emails" ("email") values ($1)', [taken], cause);
+    const rejected = new DrizzleQueryError('insert into "emails" ("email") values ($1)', [taken], cause);
 
-    expect(toClientError(refused)).toMatchObject({ status: 409, type: 'resource_already_exists' });
+    expect(toClientError(rejected)).toMatchObject({ status: 409, type: 'resource_already_exists' });
     const lines = logged.lines.filter((line) => line.includes('resource_already_exists'));
     expect(lines).toHaveLength(1);
     expect(lines.join('\n')).not.toContain(taken);

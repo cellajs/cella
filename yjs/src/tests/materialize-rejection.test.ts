@@ -1,11 +1,11 @@
 // review:unreviewed
 
-import { yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
+import { yjsMessageTypes, yjsRejections } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
   buildSyncStep1,
-  decodeRefusal,
+  decodeRejection,
   fakeStorage,
   frameTypes,
   type MockWebSocket,
@@ -30,11 +30,11 @@ const fetchMock = vi.fn();
 
 let counter = 0;
 async function sessionWithEdits() {
-  const ctx = mockDocKey({ entityId: `refusal-${++counter}` });
+  const ctx = mockDocKey({ entityId: `rejection-${++counter}` });
   const key = storageKey(ctx);
   storage.bases.set(key, mapUpdate('seed', true));
   await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
-  // The last editor lost access mid-session: the backend refuses the write credited to them.
+  // The last editor lost access mid-session: the backend rejects the write credited to them.
   await storage.appendUpdate(ctx, 'user-2', mapUpdate('b', 2));
   const ws = mockWebSocket();
   const collab = joinCollab(ctx, ws);
@@ -55,8 +55,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('a refused materialize keeps the edits', () => {
-  it('must not lose edits via a materialize refused for access (403) in a window and at cleanup: the sweep writes them later', async () => {
+describe('a rejected materialize keeps the edits', () => {
+  it('must not lose edits via a materialize rejected for access (403) in a window and at cleanup: the sweep writes them later', async () => {
     const { ctx, key, ws, collab } = await sessionWithEdits();
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     expect(await runCompaction(collab)).toBe('retry');
@@ -83,7 +83,7 @@ describe('a refused materialize keeps the edits', () => {
     expect(storage.logs.get(key)).toHaveLength(0);
   });
 
-  it('must not lose an orphaned session via a refused materialize in the startup sweep', async () => {
+  it('must not lose an orphaned session via a rejected materialize in the startup sweep', async () => {
     const { ctx, key, ws } = await sessionWithEdits();
     const collab = getCollab(ctx);
     leaveCollab(ctx, ws);
@@ -107,7 +107,7 @@ describe('a refused materialize keeps the edits', () => {
 
 const answer = (status: number, type?: string) => ({ ok: status === 200, status, json: async () => ({ type }) });
 
-const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((code) => code !== null);
+const rejectionsSent = (ws: MockWebSocket) => ws.sent.map(decodeRejection).filter((code) => code !== null);
 
 async function joinWithHandshake(ctx: ReturnType<typeof mockDocKey>) {
   const ws = mockWebSocket();
@@ -116,7 +116,7 @@ async function joinWithHandshake(ctx: ReturnType<typeof mockDocKey>) {
   return ws;
 }
 
-describe('a document the entity refuses as it stands', () => {
+describe('a document the entity rejects as it stands', () => {
   it('tells every socket of the session once, keeps the log as a retry does, tells a joining socket with its handshake, and tells all again once a window is written', async () => {
     const { ctx, key, ws, collab } = await sessionWithEdits();
     const peer = mockWebSocket();
@@ -124,35 +124,35 @@ describe('a document the entity refuses as it stands', () => {
 
     fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
     expect(await runCompaction(collab)).toBe('too-large');
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
-    expect(refusalsSent(peer)).toEqual([yjsRefusals.TooLarge]);
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
+    expect(rejectionsSent(peer)).toEqual([yjsRejections.TooLarge]);
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true });
     expect(storage.logs.get(key)).toHaveLength(2);
 
-    // A repeated refusal and a transient one send the sockets nothing new.
+    // A repeated rejection and a transient one send the sockets nothing new.
     expect(await runCompaction(collab)).toBe('too-large');
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
 
-    // A socket that joins while the refusal holds is told right after the seed id, before the handshake's answer.
+    // A socket that joins while the rejection holds is told right after the seed id, before the handshake's answer.
     const joiner = await joinWithHandshake(ctx);
-    expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.SeedId, yjsMessageTypes.Refusal, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
-    expect(refusalsSent(joiner)).toEqual([yjsRefusals.TooLarge]);
+    expect(frameTypes(joiner.sent)).toEqual([yjsMessageTypes.SeedId, yjsMessageTypes.Rejection, yjsMessageTypes.Sync, yjsMessageTypes.Sync]);
+    expect(rejectionsSent(joiner)).toEqual([yjsRejections.TooLarge]);
 
     fetchMock.mockResolvedValue(answer(400, 'nested_too_deep'));
     expect(await runCompaction(collab)).toBe('too-deep');
-    for (const socket of [ws, peer, joiner]) expect(refusalsSent(socket).at(-1)).toBe(yjsRefusals.TooDeep);
+    for (const socket of [ws, peer, joiner]) expect(rejectionsSent(socket).at(-1)).toBe(yjsRejections.TooDeep);
     expect(storage.logs.get(key)).toHaveLength(2);
 
     fetchMock.mockResolvedValue(answer(200));
     expect(await runCompaction(collab)).toBe('ok');
-    for (const socket of [ws, peer, joiner]) expect(refusalsSent(socket).at(-1)).toBe(yjsRefusals.None);
+    for (const socket of [ws, peer, joiner]) expect(rejectionsSent(socket).at(-1)).toBe(yjsRejections.None);
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1, b: 2 });
     expect(storage.logs.get(key)).toHaveLength(0);
 
     const later = await joinWithHandshake(ctx);
-    expect(refusalsSent(later)).toEqual([yjsRefusals.None]);
+    expect(rejectionsSent(later)).toEqual([yjsRejections.None]);
   });
 
   it('must not keep a line on a document another relay wrote: a window the backend took clears it, and the overlapping fold stays a retry', async () => {
@@ -167,15 +167,15 @@ describe('a document the entity refuses as it stands', () => {
     });
     expect(await runCompaction(collab)).toBe('retry');
     await expect(storage.foldLog.mock.results.at(-1)?.value).resolves.toBe('overlap');
-    expect(collab.refusal).toBeNull();
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge, yjsRefusals.None]);
-    expect(refusalsSent(await joinWithHandshake(ctx))).toEqual([yjsRefusals.None]);
+    expect(collab.rejection).toBeNull();
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge, yjsRejections.None]);
+    expect(rejectionsSent(await joinWithHandshake(ctx))).toEqual([yjsRejections.None]);
   });
 
-  it('must not leave a session that opens on a log not materialized without the refusal: it is posted without an edit, and every socket is told', async () => {
-    const ctx = mockDocKey({ entityId: `refusal-${++counter}` });
+  it('must not leave a session that opens on a log not materialized without the rejection: it is posted without an edit, and every socket is told', async () => {
+    const ctx = mockDocKey({ entityId: `rejection-${++counter}` });
     storage.bases.set(storageKey(ctx), mapUpdate('seed', true));
-    // A session that ended on a refused window left its rows.
+    // A session that ended on a rejected window left its rows.
     await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
     fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
 
@@ -184,7 +184,7 @@ describe('a document the entity refuses as it stands', () => {
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.None, yjsRefusals.TooLarge]);
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.None, yjsRejections.TooLarge]);
     expect(storage.logs.get(storageKey(ctx))).toHaveLength(1);
   });
 });
@@ -197,26 +197,26 @@ describe('a window the backend could not take', () => {
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
 
     fetchMock.mockResolvedValue(answer(200));
     await vi.advanceTimersByTimeAsync(300_000);
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge, yjsRefusals.None]);
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge, yjsRejections.None]);
     expect(storage.logs.get(key)).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('must not hide a first refusal behind a transient failure: the retry tells it', async () => {
+  it('must not hide a first rejection behind a transient failure: the retry tells it', async () => {
     const { ws, collab } = await sessionWithEdits();
     fetchMock.mockResolvedValue(answer(503));
     expect(await runCompaction(collab)).toBe('retry');
-    expect(refusalsSent(ws)).toEqual([]);
+    expect(rejectionsSent(ws)).toEqual([]);
 
     fetchMock.mockResolvedValue(answer(413, 'body_too_large'));
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(refusalsSent(ws)).toEqual([yjsRefusals.TooLarge]);
-    // A refusal only an edit can change: nothing more is posted
+    expect(rejectionsSent(ws)).toEqual([yjsRejections.TooLarge]);
+    // A rejection only an edit can change: nothing more is posted
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -242,7 +242,7 @@ describe("a deleted entity's rows go", () => {
     leaveCollab(ctx, ws);
     await vi.advanceTimersByTimeAsync(grace);
 
-    // Nothing can receive the edits any more, unlike an access refusal (403), which keeps them.
+    // Nothing can receive the edits any more, unlike an access rejection (403), which keeps them.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(storage.retireDocument).toHaveBeenCalledTimes(1);
     expect(storage.bases.has(key)).toBe(false);

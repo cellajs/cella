@@ -45,7 +45,7 @@ interface SecurityEventFacts {
 export async function recordSecurityEvent(type: SecurityEventType, facts: SecurityEventFacts): Promise<void> {
   const declaration = declared.get(type);
   if (!declaration) {
-    log.error('Security event refused: no module declared this type', { type });
+    log.error('Security event rejected: no module declared this type', { type });
     return;
   }
   try {
@@ -91,7 +91,7 @@ const quietUntilByDenial = new Map<string, number>();
 
 /**
  * Records a 403 as `authz.denied` once an hour per actor (else subnet), operation and error type, in this process.
- * The key names no path: ids in a path would give each refusal a key of its own.
+ * The key names no path: ids in a path would give each rejection a key of its own.
  */
 export function recordDenial(ctx: RequestContext, errorType: string): void {
   const { actor, operationId, organizationId } = ctx.var;

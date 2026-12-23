@@ -211,15 +211,15 @@ export function toClientError(
  * A reason a request span records: a lower snake case word, which no UUID, address or free text is. A call site never
  * puts an id in `meta.reason`.
  */
-const refusalReasonPattern = /^[a-z][a-z0-9_]{0,63}$/;
+const rejectionReasonPattern = /^[a-z][a-z0-9_]{0,63}$/;
 
 /**
- * Why a request was rejected, for its span: the `refusalReason` of the rejecting code's `AppError`, else the error's
+ * Why a request was rejected, for its span: the `rejectionReason` of the rejecting code's `AppError`, else the error's
  * `meta.reason`, else for a `forbidden` its subject: `tenant`, `people` for a user, `row` for another entity.
  * @returns Undefined where no reason is a lower snake case word of at most 64 characters and no subject applies.
  */
-const refusalReasonOf = (named: string | undefined, { type, entityType, meta }: ClientError): string | undefined => {
-  const reason = [named, meta?.reason].find((value): value is string => typeof value === 'string' && refusalReasonPattern.test(value));
+const rejectionReasonOf = (named: string | undefined, { type, entityType, meta }: ClientError): string | undefined => {
+  const reason = [named, meta?.reason].find((value): value is string => typeof value === 'string' && rejectionReasonPattern.test(value));
   if (reason || type !== 'forbidden') return reason;
   if (meta?.resource === 'tenant') return 'tenant';
   if (entityType) return entityType === 'user' ? 'people' : 'row';
@@ -246,17 +246,17 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // Rate limiters read this status because redirects below return 302 for any error.
   ctx.set('errorStatus', clientError.status);
   // A 4xx or a 5xx the code typed is a rejection, set on the context for the request span to read once the chain returns.
-  const refused = !isCrash(err, clientError.status, clientError.type);
-  if (refused) {
-    const reason = refusalReasonOf(err instanceof AppError ? err.refusalReason : undefined, clientError);
-    ctx.set('refusal', { type: clientError.type, status: clientError.status, ...(reason && { reason }) });
+  const rejected = !isCrash(err, clientError.status, clientError.type);
+  if (rejected) {
+    const reason = rejectionReasonOf(err instanceof AppError ? err.rejectionReason : undefined, clientError);
+    ctx.set('rejection', { type: clientError.type, status: clientError.status, ...(reason && { reason }) });
   }
   // Only a 403 is recorded here: rate limiters record a 401, and a 404 hides whether its subject exists.
   if (clientError.status === 403) recordDenial(ctx, clientError.type);
 
   // Only a crash is recorded on the request span: by the OpenTelemetry convention a 4xx records no exception, and a typed 5xx crashed nothing.
   const traced = withoutFailedQuery(err);
-  ctx.error = !refused && traced instanceof Error ? traced : undefined;
+  ctx.error = !rejected && traced instanceof Error ? traced : undefined;
 
   // A 429 or 503 that states its wait sends the `Retry-After` its response documents, a redirect included.
   const retryAfter = clientError.status === 429 || clientError.status === 503 ? clientError.meta?.retryAfter : undefined;
@@ -271,14 +271,14 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
     return ctx.redirect(redirectUrl, 302);
   }
 
-  const { willRedirect: _willRedirect, meta, type, title, status, detail, ...refusal } = clientError;
+  const { willRedirect: _willRedirect, meta, type, title, status, detail, ...rejection } = clientError;
   const problem = {
     type,
     title,
     status,
     detail,
     instance: ctx.get('requestId'),
-    ...refusal,
+    ...rejection,
     version: env.RELEASE_SHA,
     path: safePath,
     method: ctx.req.method,

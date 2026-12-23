@@ -45,9 +45,9 @@ describe('query span route', () => {
 
     const items = new Hono<Env>()
       .use('*', instrumentRequest)
-      // A global refusal, such as the CSRF check's: no handler runs.
+      // A global rejection, such as the CSRF check's: no handler runs.
       .use('*', async (ctx, next) => {
-        if (ctx.req.header('x-refuse')) throw new HTTPException(403);
+        if (ctx.req.header('x-reject')) throw new HTTPException(403);
         await next();
       })
       .get('/items/:itemId', guard, (ctx) => {
@@ -74,7 +74,7 @@ describe('query span route', () => {
     // The HTTP instrumentation suppresses tracing on a port of `tracedPorts`; the middleware lifts the suppression.
     const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
     await asTracedPort(() => items.request('/items/i1'));
-    await asTracedPort(() => items.request('/items/i1', { headers: { 'x-refuse': 'yes' } }));
+    await asTracedPort(() => items.request('/items/i1', { headers: { 'x-reject': 'yes' } }));
     await asTracedPort(() => tools.request('/tools/t1', { method: 'POST' }));
     requestEnded.resolve();
     await lateQuery;

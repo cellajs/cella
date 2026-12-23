@@ -65,7 +65,7 @@ const scenarios: { name: string; row: Row; edits: FieldOps[]; expected: Record<s
     expected: { name: 'remote' },
   },
   {
-    name: 'two fields, a remote edit newer than the first: that field is refused and the other is stored',
+    name: 'two fields, a remote edit newer than the first: that field is rejected and the other is stored',
     row: stored({ name: 'remote', status: 'open' }, { name: timestampAt(2, 'other-tab') }),
     edits: [edit(1, { name: 'v1' }), edit(3, { status: 'done' })],
     expected: { name: 'remote', status: 'done' },

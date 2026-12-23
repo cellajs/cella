@@ -93,7 +93,7 @@ const appServiceProxies = Object.fromEntries(
   }),
 );
 
-/** Milliseconds a proxied request waits for the API's port. Past them the proxy forwards it, and Vite logs the refusal. */
+/** Milliseconds a proxied request waits for the API's port. Past them the proxy forwards it, and Vite logs the rejection. */
 const apiWaitMs = 20_000;
 
 /** Resolves once `port` accepts a connection, or after `apiWaitMs`. */
@@ -114,7 +114,7 @@ async function waitForPort(port: number): Promise<void> {
 
 export default defineConfig({
   logLevel: isDev ? 'info' : 'warn',
-  // Vite refuses a second dev server on a live cache folder: a stack at a `DEV_PORT_OFFSET` gets a folder per offset.
+  // Vite rejects a second dev server on a live cache folder: a stack at a `DEV_PORT_OFFSET` gets a folder per offset.
   ...(appConfig.devPortOffset ? { cacheDir: path.resolve(import.meta.dirname, `node_modules/.vite-${appConfig.devPortOffset}`) } : {}),
   server: {
     host: process.env.DEV_HOST || '127.0.0.1',
@@ -124,7 +124,7 @@ export default defineConfig({
     proxy: {
       [segmentKey(servicePaths.backend)]: {
         target: `http://localhost:${appConfig.services.backend.port}`,
-        // A page open while the API starts or restarts waits for it: a refused request shows the page its down alert.
+        // A page open while the API starts or restarts waits for it: a rejected request shows the page its down alert.
         bypass: () => waitForPort(appConfig.services.backend.port),
         // A stream cut off by a stopping API closes without ending, and the proxy would keep its browser side open.
         configure: (proxy) => {
@@ -298,7 +298,7 @@ export default defineConfig({
     alias: {
       '#json': path.resolve(import.meta.dirname, '../shared/json'),
       '~': path.resolve(import.meta.dirname, './src'),
-      // pdf.js refuses a worker of another version: the worker comes from the pdfjs-dist copy react-pdf pins.
+      // pdf.js rejects a worker of another version: the worker comes from the pdfjs-dist copy react-pdf pins.
       '#pdfjs': path.dirname(createRequire(createRequire(import.meta.url).resolve('react-pdf')).resolve('pdfjs-dist/package.json')),
     },
   },

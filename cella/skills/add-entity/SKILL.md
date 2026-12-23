@@ -98,7 +98,7 @@ and the renderers.
     the insert. The insert runs
     through `insertWithinTenantQuota(txCtx, '<name>', insert)`, which checks
     the tenant quota under a lock, and shares that transaction with `dispatchMutation(txCtx, '<name>.created', { after })`.
-    `answerCreate` returns the rows, `refusedIds`, and `created`: the response status is 201 only when this
+    `buildCreateResponse` returns the rows, `rejectedIds`, and `created`: the response status is 201 only when this
     request inserted a row.
   - **Update**: `getValidProduct(txCtx, id, '<name>', 'update', { forUpdate: true })` inside the write
     transaction: the merge starts from a locked row. `<name>Contract.resolveFieldOps` checks the block fields
@@ -110,8 +110,8 @@ and the renderers.
     `dispatchMutation`. Everything after the read is a row writer (`writeAttachmentUpdate`, a `RowWriter`),
     which returns null for that case and rejects a row it may not write with the 403 that `getValidChannel`
     throws. The batch update passes it to `updateProductsOp`, which locks and checks every row first, runs the
-    writer per row in a savepoint, and returns rejected rows in `refusedIds`. A batch that needs another
-    policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateAnswer` and `dispatchUpdated` in its own
+    writer per row in a savepoint, and returns rejected rows in `rejectedIds`. A batch that needs another
+    policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateResponse` and `dispatchUpdated` in its own
     operation. `fieldOps` never specifies an ancestor id column, which the contract rejects at boot: a type whose
     rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
   - **List** (`get-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
@@ -206,15 +206,15 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     waits for another sync write. They set `meta: { suppressGlobalErrorToast: true }` and toast
     through `createEntityError('<name>')`.
   - A create whose form can close before the response, as an offline one, adds `unsavedFormMeta(formId)`
-    (`~/modules/common/form/refused-values`) to that `meta`, and its `onError` returns rejected values to
-    the form `unsavedFormIdOf(meta)` identifies through `restoreRefusedValues`.
+    (`~/modules/common/form/rejected-values`) to that `meta`, and its `onError` returns rejected values to
+    the form `unsavedFormIdOf(meta)` identifies through `restoreRejectedValues`.
   - The update's options come from `productUpdateOptions` and its variables from `productUpdateVariables`
     (`~/query/writes/product-update`). The options take the single request and, where the product has a
     batch route, the batch request: updates queued behind one go as one batch, a row's queued edits as
     one update, and `batchable` sends ops with a block field alone. A column the server derives when
     another one is written goes in `derivedKeys` (a description's columns come from
     `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`
-    and `writeAnsweredRow`, and its `mutationFn` sends through `sendQueuedUpdates`
+    and `writeReturnedRow`, and its `mutationFn` sends through `sendQueuedUpdates`
     (`~/query/writes/batched-update`), which also tells the user when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
     (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows`.

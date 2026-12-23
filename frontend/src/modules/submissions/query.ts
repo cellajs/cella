@@ -74,8 +74,8 @@ export const useApproveSubmissionsMutation = () =>
   useMutation<ApproveSubmissionsResponse, ApiError, Submission[]>({
     mutationKey: submissionsKeys.approve,
     mutationFn: (submissions) => withStepUp(() => approveSubmissions({ body: { ids: submissions.map(({ id }) => id) } })),
-    onSuccess: ({ refusedIds }, submissions) => {
-      const approved = submissions.filter(({ id }) => !refusedIds.includes(id));
+    onSuccess: ({ rejectedIds }, submissions) => {
+      const approved = submissions.filter(({ id }) => !rejectedIds.includes(id));
       cacheUpdate(
         submissionsKeys.table.base,
         approved.map((submission) => ({ ...submission, invited: true })),

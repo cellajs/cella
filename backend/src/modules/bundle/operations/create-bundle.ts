@@ -13,7 +13,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleResponse, bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
-import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { resolveRowHome } from '#/permissions/product-home';

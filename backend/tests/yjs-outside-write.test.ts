@@ -24,7 +24,7 @@ import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-d
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
-import { expectRefusal, maintenanceDb } from './helpers';
+import { expectRejection, maintenanceDb } from './helpers';
 import { clearSecurityTestData, createTestTenant, orgContextOf, type TestTenant } from './security/helpers';
 import { holdAttachmentRow, lockWaiters, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
@@ -218,7 +218,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     const undrawable = description({ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] });
     const { attachment } = await arrange(initial);
 
-    await expectRefusal(await put(attachment.id, undrawable), 400, 'invalid_request');
+    await expectRejection(await put(attachment.id, undrawable), 400, 'invalid_request');
     expect((await attachment.read())?.description).toBe(initial);
     expect((await stored(attachment.id)).rows).toEqual([]);
     await barrier();

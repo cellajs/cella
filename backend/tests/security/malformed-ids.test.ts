@@ -2,13 +2,13 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-// Postgres refuses a NUL character in any text value with SQLSTATE 22021.
+// Postgres rejects a NUL character in any text value with SQLSTATE 22021.
 const nul = encodeURIComponent('x\u0000y');
 
 // Not a UUID: a word, a 6-character id, a quote, an id longer than any id, a NUL character.
@@ -38,7 +38,7 @@ describe('Malformed ids in a path', async () => {
   it('must not reveal the failed query via a malformed organization id', async () => {
     for (const id of malformedIds) {
       const { status, text } = await get(`/organizations/${id}/attachments`);
-      await expectRefusal({ status, body: JSON.parse(text) }, 403, 'forbidden', id);
+      await expectRejection({ status, body: JSON.parse(text) }, 403, 'forbidden', id);
       expect(text.toLowerCase(), id).not.toMatch(sqlLeak);
     }
   });

@@ -86,7 +86,7 @@ export async function inviteToOrganization(organization: { id: string }, emails:
   });
 }
 
-/** Lists the organization's members with `cookie`; the tenant guard refuses a user who is only invited. */
+/** Lists the organization's members with `cookie`; the tenant guard rejects a user who is only invited. */
 export async function readMembersAs(organization: { id: string }, cookie: string) {
   const call = await createAppClient();
   return call(listMembers, {

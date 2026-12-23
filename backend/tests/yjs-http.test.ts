@@ -23,7 +23,7 @@ import type { AppendYjsUpdateOpts } from '#/modules/yjs/operations/append-yjs-up
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { defaultHeaders } from './fixtures';
-import { createSystemAdminUser, createTestSession, expectRefusal, maintenanceDb, membersOf, rawJsonRequest } from './helpers';
+import { createSystemAdminUser, createTestSession, expectRejection, maintenanceDb, membersOf, rawJsonRequest } from './helpers';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './security/helpers';
 import { lockWaiters, paragraph, seedAttachment } from './security/yjs-helpers';
 import { createAppClient } from './test-client';
@@ -272,31 +272,31 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     it('must not take a state vector Yjs cannot decode: 400, and nothing is seeded', async () => {
       const attachment = await arrange(paragraph('original'));
-      await expectRefusal(await pull(owner.sessionCookie, attachment.id, new Uint8Array([5, 1])), 400, 'invalid_request');
+      await expectRejection(await pull(owner.sessionCookie, attachment.id, new Uint8Array([5, 1])), 400, 'invalid_request');
       expect((await stored(attachment.id)).seedId).toBeNull();
     });
 
     it('must not open a document over a description that does not convert: 400, and nothing is seeded', async () => {
       // A block type only a newer client knows: an empty seed would replace that block at the next write.
       const attachment = await arrange(JSON.stringify([{ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] }]));
-      await expectRefusal(await pull(owner.sessionCookie, attachment.id), 400, 'invalid_request');
+      await expectRejection(await pull(owner.sessionCookie, attachment.id), 400, 'invalid_request');
       expect((await stored(attachment.id)).seedId).toBeNull();
     });
   });
 
-  describe('refusals (31)', () => {
+  describe('rejections (31)', () => {
     it('must not pull or push without a session', async () => {
       const attachment = await arrange(paragraph('original'));
-      await expectRefusal(await pull(undefined, attachment.id), 401, 'unauthorized', 'pull');
-      await expectRefusal(await push(undefined, attachment.id, randomUUID(), new Uint8Array([0, 0])), 401, 'unauthorized', 'push');
+      await expectRejection(await pull(undefined, attachment.id), 401, 'unauthorized', 'pull');
+      await expectRejection(await push(undefined, attachment.id, randomUUID(), new Uint8Array([0, 0])), 401, 'unauthorized', 'push');
     });
 
     it('must not let a member who may read but not update the entity pull or push: 403, view only', async () => {
       // Members update their own attachments only ('own' in the permission config).
       const attachment = await arrange(paragraph('original'));
       const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
-      await expectRefusal(await pull(member.sessionCookie, attachment.id), 403, 'forbidden', 'pull');
-      await expectRefusal(await push(member.sessionCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
+      await expectRejection(await pull(member.sessionCookie, attachment.id), 403, 'forbidden', 'pull');
+      await expectRejection(await push(member.sessionCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
 
       // Positive control: a member edits what they created.
       const own = await arrange(paragraph('theirs'), { createdBy: member.id });
@@ -309,8 +309,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
       const admin = await createSystemAdminUser('yjs-http-sysadmin@security-test.com');
       const adminCookie = await createTestSession(admin);
-      await expectRefusal(await pull(adminCookie, attachment.id), 403, 'forbidden', 'pull');
-      await expectRefusal(await push(adminCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
+      await expectRejection(await pull(adminCookie, attachment.id), 403, 'forbidden', 'pull');
+      await expectRejection(await push(adminCookie, attachment.id, seedId, new Uint8Array([0, 0])), 403, 'forbidden', 'push');
     });
 
     it('answers 404, deleted, for a missing, a soft-deleted and an out-of-scope entity, and seeds nothing for them', async () => {
@@ -326,8 +326,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
         ['soft-deleted', deleted.id],
         ['in another tenant and organization', theirs.id],
       ]) {
-        await expectRefusal(await pull(owner.sessionCookie, entityId), 404, 'not_found', `pull ${label}`);
-        await expectRefusal(await push(owner.sessionCookie, entityId, randomUUID(), new Uint8Array([0, 0])), 404, 'not_found', `push ${label}`);
+        await expectRejection(await pull(owner.sessionCookie, entityId), 404, 'not_found', `pull ${label}`);
+        await expectRejection(await push(owner.sessionCookie, entityId, randomUUID(), new Uint8Array([0, 0])), 404, 'not_found', `push ${label}`);
       }
       expect((await stored(deleted.id)).seedId).toBeNull();
       expect((await stored(theirs.id)).seedId).toBeNull();
@@ -336,8 +336,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     it("must not pull or push through another tenant's path: the tenant guard answers 403", async () => {
       const theirs = await arrange(paragraph('theirs'), { tenant: other });
       const theirScope = { organizationId: other.organization.id };
-      await expectRefusal(await pull(owner.sessionCookie, theirs.id, emptyVector, theirScope), 403, 'forbidden', 'pull');
-      await expectRefusal(await push(owner.sessionCookie, theirs.id, randomUUID(), new Uint8Array([0, 0]), theirScope), 403, 'forbidden', 'push');
+      await expectRejection(await pull(owner.sessionCookie, theirs.id, emptyVector, theirScope), 403, 'forbidden', 'pull');
+      await expectRejection(await push(owner.sessionCookie, theirs.id, randomUUID(), new Uint8Array([0, 0]), theirScope), 403, 'forbidden', 'push');
       expect((await stored(theirs.id)).seedId).toBeNull();
     });
   });
@@ -413,7 +413,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
     it('must not log an update Yjs cannot decode: 400', async () => {
       const attachment = await arrange(paragraph('original'));
       const { seedId } = await pulled(pull(owner.sessionCookie, attachment.id));
-      await expectRefusal(await push(owner.sessionCookie, attachment.id, seedId, new Uint8Array([255, 255, 255])), 400, 'invalid_request');
+      await expectRejection(await push(owner.sessionCookie, attachment.id, seedId, new Uint8Array([255, 255, 255])), 400, 'invalid_request');
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
 
@@ -421,7 +421,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const attachment = await arrange(paragraph('original'));
       const { seedId, update } = await pulled(pull(owner.sessionCookie, attachment.id));
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), typeInto(docOf(update), 'stale '));
-      await expectRefusal(answer, 409, 'document_reseeded');
+      await expectRejection(answer, 409, 'document_reseeded');
       expect(membersOf(answer.error)).toEqual({ seedId });
       expect((await stored(attachment.id)).rows).toEqual([]);
     });
@@ -431,7 +431,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
       const offline = docOf();
       offline.getXmlFragment(yjsFragmentName).insert(0, [new Y.XmlText('offline')]);
       const answer = await push(owner.sessionCookie, attachment.id, randomUUID(), Y.encodeStateAsUpdate(offline));
-      await expectRefusal(answer, 409, 'document_reseeded');
+      await expectRejection(answer, 409, 'document_reseeded');
       expect(membersOf(answer.error)).toEqual({ seedId: null });
       expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
 
@@ -449,8 +449,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
         });
       const chunk = (bytes: number) => Buffer.alloc(bytes).toString('base64url');
 
-      await expectRefusal(await pushOf(chunk(yjsHttpChunkBytes + 1)), 400, 'form.too_big');
-      await expectRefusal(await pushOf(chunk(800 * 1024)), 413, 'body_too_large');
+      await expectRejection(await pushOf(chunk(yjsHttpChunkBytes + 1)), 400, 'form.too_big');
+      await expectRejection(await pushOf(chunk(800 * 1024)), 413, 'body_too_large');
       // A full chunk passes validation (positive control): zeros decode as an update that carries nothing.
       const full = await pushOf(chunk(yjsHttpChunkBytes));
       expect(full).toEqual({ status: 200, body: { status: 'empty' } });
@@ -469,8 +469,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
         .returning({ key: rateLimitsTable.key });
       expect(bucket?.key).toBe(key);
 
-      await expectRefusal(await pull(limited.sessionCookie, own.id), 429, 'too_many_requests', 'pull');
-      await expectRefusal(await push(limited.sessionCookie, own.id, randomUUID(), new Uint8Array([0, 0])), 429, 'too_many_requests', 'push');
+      await expectRejection(await pull(limited.sessionCookie, own.id), 429, 'too_many_requests', 'pull');
+      await expectRejection(await push(limited.sessionCookie, own.id, randomUUID(), new Uint8Array([0, 0])), 429, 'too_many_requests', 'push');
     });
   });
 
@@ -494,8 +494,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
 
     expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
     // The client is told the entity is gone, and nothing seeds it again.
-    await expectRefusal(await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'later ')), 404, 'not_found');
-    await expectRefusal(await pull(owner.sessionCookie, attachment.id), 404, 'not_found');
+    await expectRejection(await push(owner.sessionCookie, attachment.id, seedId, typeInto(docOf(update), 'later ')), 404, 'not_found');
+    await expectRejection(await pull(owner.sessionCookie, attachment.id), 404, 'not_found');
     expect((await stored(attachment.id)).seedId).toBeNull();
   });
 

@@ -4,11 +4,11 @@ import { hashKey, onlineManager, type QueryState } from '@tanstack/react-query';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { appConfig, type YjsDocKey } from 'shared';
-import { type YjsRefusal, yjsCloseCodes, yjsMessageTypes, yjsRefusals, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
+import { type YjsRejection, yjsCloseCodes, yjsMessageTypes, yjsRejections, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
 import { WebsocketProvider } from 'y-websocket';
 import { HttpLink, type HttpLinkPort } from '~/modules/common/yjs/http-transport';
-import { type FinalAnswer, usableToken, yjsTokenKeys, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
+import { type ServerEndReason, usableToken, yjsTokenKeys, yjsTokenQueryOptions, yjsTokenRejection } from '~/modules/common/yjs/query';
 import type { StoreProof } from '~/modules/common/yjs/store-writer';
 import { queryClient } from '~/query/query-client';
 
@@ -19,15 +19,15 @@ const maxTokenFailures = 5;
 const tokenCheckMs = yjsTokenRenewMs / 2;
 
 // Terminal WebSocket close codes (1009 = frame too large).
-const finalCloses: ReadonlyMap<number, FinalAnswer> = new Map<number, FinalAnswer>([
+const finalCloses: ReadonlyMap<number, ServerEndReason> = new Map<number, ServerEndReason>([
   [yjsCloseCodes.EntityDeleted, 'deleted'],
-  [yjsCloseCodes.BadRequest, 'refused'],
-  [1009, 'refused'],
+  [yjsCloseCodes.BadRequest, 'rejected'],
+  [1009, 'rejected'],
 ]);
 
-const refusalOfCode: ReadonlyMap<number, YjsRefusal> = new Map<number, YjsRefusal>([
-  [yjsRefusals.TooLarge, 'too-large'],
-  [yjsRefusals.TooDeep, 'too-deep'],
+const rejectionOfCode: ReadonlyMap<number, YjsRejection> = new Map<number, YjsRejection>([
+  [yjsRejections.TooLarge, 'too-large'],
+  [yjsRejections.TooDeep, 'too-deep'],
 ]);
 
 // Per-socket confirmation counters; reset on every reconnect.
@@ -93,7 +93,7 @@ export interface SocketPort extends HttpLinkPort {
   /** Called when opening a socket to arm the HTTP fallback deadline. */
   onConnecting: () => void;
   onSync: (synced: boolean) => void;
-  onRefusal: (refusal: YjsRefusal | 'other' | null) => void;
+  onRejection: (rejection: YjsRejection | 'other' | null) => void;
   /** Called after `maxTokenFailures` consecutive token rejections. */
   onExpired: () => void;
 }
@@ -158,8 +158,8 @@ export function bindSocket(port: SocketPort): SocketBinding {
       if (!provider.shouldConnect) port.connect();
       return;
     }
-    const refusal = yjsTokenRefusal(state.error);
-    if (refusal) port.onEnd(refusal);
+    const rejection = yjsTokenRejection(state.error);
+    if (rejection) port.onEnd(rejection);
   });
 
   // Keep renewing unobserved connections; editor refetches share the cached token.
@@ -168,9 +168,9 @@ export function bindSocket(port: SocketPort): SocketBinding {
   }, tokenCheckMs);
 
   // Clear on sync (not open) because invalid-token closes happen after the handshake.
-  const refusedTokens = new Set<string>();
+  const rejectedTokens = new Set<string>();
   provider.on('sync', (synced: boolean) => {
-    if (synced) refusedTokens.clear();
+    if (synced) rejectedTokens.clear();
     port.onSync(synced);
   });
 
@@ -180,9 +180,9 @@ export function bindSocket(port: SocketPort): SocketBinding {
 
     // Pause reconnect until a fresh token arrives if the current token was rejected.
     if (event.code === yjsCloseCodes.TokenInvalid) {
-      refusedTokens.add(socketToken);
-      if (refusedTokens.size >= maxTokenFailures) {
-        console.warn(`[yjs] Circuit breaker: ${refusedTokens.size} tokens refused in a row for ${docRef.entityId}`);
+      rejectedTokens.add(socketToken);
+      if (rejectedTokens.size >= maxTokenFailures) {
+        console.warn(`[yjs] Circuit breaker: ${rejectedTokens.size} tokens rejected in a row for ${docRef.entityId}`);
         return port.onExpired();
       }
       if (provider.params.token !== socketToken) return;
@@ -220,10 +220,10 @@ export function bindSocket(port: SocketPort): SocketBinding {
   };
 
   // Drop broadcasts arriving before `SeedId`.
-  provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
+  provider.messageHandlers[yjsMessageTypes.Rejection] = (_encoder, decoder) => {
     if (!ledger.seedIdSeen) return;
     const code = decoding.readVarUint(decoder);
-    port.onRefusal(code === yjsRefusals.None ? null : (refusalOfCode.get(code) ?? 'other'));
+    port.onRejection(code === yjsRejections.None ? null : (rejectionOfCode.get(code) ?? 'other'));
   };
 
   return {

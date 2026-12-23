@@ -152,7 +152,7 @@ export function resolveChannelTabs(entityType: ChannelEntityType, channelParams:
   }));
 }
 
-/** `beforeLoad` guard: sends the bare parent and a hidden or refused tab to the landing tab; reads no role pairs. */
+/** `beforeLoad` guard: sends the bare parent and a hidden or rejected tab to the landing tab; reads no role pairs. */
 export function guardNavTabs(
   matches: readonly { routeId: string; fullPath: string; params: unknown }[],
   parentRouteId: string,

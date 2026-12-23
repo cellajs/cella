@@ -19,7 +19,7 @@ vi.mock('../collab/relay', () => ({
     if (data[0] === 0xff) throw new Error('relay failure');
     return data.length === 0 ? null : data[0];
   },
-  refuseFrame: (_doc: unknown, _userId: string, ws: { close: (code: number, reason: string) => void }) => ws.close(4400, 'Malformed frame'),
+  rejectFrame: (_doc: unknown, _userId: string, ws: { close: (code: number, reason: string) => void }) => ws.close(4400, 'Malformed frame'),
   applyFrame: vi.fn(async (_ctx: unknown, _ws: unknown, data: Uint8Array) => {
     if (applyGate.hold) await applyGate.hold;
     applied.push({ type: data[0], body: data[2] });
@@ -81,7 +81,7 @@ describe('setupUpgradeHandler', () => {
   });
 
   it('must not open a connection via a token another key signed: it closes with 4001 after the handshake', async () => {
-    // Every signature verifyYjsToken refuses (a relay-secret MAC included, yjs-token.test.ts) takes this one path.
+    // Every signature verifyYjsToken rejects (a relay-secret MAC included, yjs-token.test.ts) takes this one path.
     const token = createSignedToken({ userId: 'user-1', keyMaterial: 'another-key-material-of-32-characters' });
     const { closeCode, closeReason } = await connect(`/entity-1?token=${token}`);
 
@@ -89,7 +89,7 @@ describe('setupUpgradeHandler', () => {
     expect(closeReason).toBe('Invalid or expired token');
   });
 
-  it('still refuses a missing token at the HTTP level', async () => {
+  it('still rejects a missing token at the HTTP level', async () => {
     const { error, closeCode } = await connect('/entity-1');
 
     expect(closeCode).toBeUndefined();
@@ -210,13 +210,13 @@ describe('setupUpgradeHandler: a peer that resets or garbles the handshake', () 
     await expectStillServing();
   });
 
-  it('must not crash the process via a connection reset after a refused upgrade', async () => {
+  it('must not crash the process via a connection reset after a rejected upgrade', async () => {
     const seen = upgradeSockets.length;
-    // No token: refused at the HTTP level, to a peer that never closes its side of the connection.
+    // No token: rejected at the HTTP level, to a peer that never closes its side of the connection.
     const { client, response } = rawUpgrade('/entity-1', { halfOpen: true });
     expect((await response).split('\r\n')[0]).toBe('HTTP/1.1 400 Bad Request');
     const serverSide = upgradeSockets[seen];
-    // The refusal ends the connection itself: a peer that never closes cannot hold the socket open.
+    // The rejection ends the connection itself: a peer that never closes cannot hold the socket open.
     await until(() => serverSide.destroyed);
 
     client.resetAndDestroy();
@@ -226,12 +226,12 @@ describe('setupUpgradeHandler: a peer that resets or garbles the handshake', () 
     await expectStillServing();
   });
 
-  it('must not crash the process via a malformed frame on a socket refused for its token', async () => {
+  it('must not crash the process via a malformed frame on a socket rejected for its token', async () => {
     const token = createExpiredToken('user-1');
     const { client, response } = rawUpgrade(`/entity-1?token=${token}`);
     expect((await response).split('\r\n')[0]).toBe('HTTP/1.1 101 Switching Protocols');
 
-    // An unmasked frame: `ws` refuses every client frame without a mask and emits 'error' on the socket.
+    // An unmasked frame: `ws` rejects every client frame without a mask and emits 'error' on the socket.
     client.write(Buffer.from([0x82, 0x00]));
     await settle();
 
@@ -311,10 +311,10 @@ describe('setupConnectionHandler: queued frames', () => {
     lowerParts.set(resourceLimits.relay.maxSockets, 1);
     const open = (organizationId: string) => connect(`/entity-1?token=${createSignedToken({ userId: 'user-1', organizationId })}`);
     const first = await open('org-many');
-    const refused = await open('org-many');
+    const rejected = await open('org-many');
     const other = await open('org-few');
 
-    expect(refused.error?.message).toContain('429');
+    expect(rejected.error?.message).toContain('429');
     expect([first.error, first.closeCode, other.error, other.closeCode]).toEqual([undefined, undefined, undefined, undefined]);
     first.ws.close();
     other.ws.close();

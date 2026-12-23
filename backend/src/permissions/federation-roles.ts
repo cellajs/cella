@@ -28,7 +28,7 @@ export const administersNothing = (
 ) => administeredBy(channelType, role, entityHierarchy, policies).length === 0;
 
 /**
- * Refuses a config whose least privileged organization role administers anything: a federation gives that role.
+ * Rejects a config whose least privileged organization role administers anything: a federation gives that role.
  * @throws Error naming the role and what it administers.
  */
 export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {

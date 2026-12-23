@@ -18,7 +18,7 @@ import {
   createTestSession,
   createTestUser,
   emailedLink,
-  expectRefusal,
+  expectRejection,
 } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
@@ -182,12 +182,12 @@ describe('Membership Invitation', async () => {
     expect(submission.emailedAt).not.toBeNull();
   });
 
-  it('refuses a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {
+  it('rejects a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {
     const organization = await createTestOrganization();
     const sysAdmin = await createSystemAdminUser('sysadmin@example.com');
 
     const answer = await makeInviteRequest(organization.id, { emails: [sysAdmin.email], role: memberRole }, await createTestSession(sysAdmin));
 
-    await expectRefusal(answer, 403, 'forbidden');
+    await expectRejection(answer, 403, 'forbidden');
   });
 });

@@ -40,8 +40,8 @@ export const productListResponseSchema = <T extends z.ZodObject>(entityType: Pro
 export const batchResponseSchema = <T extends z.ZodType>(itemSchema?: T) =>
   z.object({
     results: itemSchema ? z.array(itemSchema) : z.array(z.unknown()).max(0),
-    refusedIds: z.array(z.string()).describe('IDs rejected by the batch operation.'),
-    refusalReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of rejection reason codes to rejected IDs.'),
+    rejectedIds: z.array(z.string()).describe('IDs rejected by the batch operation.'),
+    rejectionReasons: z.record(z.string(), z.array(z.string())).optional().describe('Map of rejection reason codes to rejected IDs.'),
   });
 
 /**

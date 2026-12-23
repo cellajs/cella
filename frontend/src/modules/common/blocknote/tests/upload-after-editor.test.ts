@@ -78,7 +78,7 @@ const heldUploads = () => {
     (files: File[]) =>
       new Promise((resolve, reject) => {
         held.push({
-          failUpload: () => reject(new Error('refused')),
+          failUpload: () => reject(new Error('rejected')),
           release: () => {
             const rows = files.map(
               (file) =>
@@ -305,14 +305,14 @@ describe('an upload whose editor closed before it ended', () => {
   });
 
   // Pasted content goes in as text when its editor closes, and nothing of its upload is lost
-  it.each(['refused', 'released'] as const)('must not toast about a paste put in as text as its editor closed, its upload %s', async (end) => {
+  it.each(['rejected', 'released'] as const)('must not toast about a paste put in as text as its editor closed, its upload %s', async (end) => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
     await act(async () => pasteText(me.editor, code));
     expect(references(me.editor.document as AnyBlock[])).toEqual([['a.ts', '']]);
     await me.unmount();
-    if (end === 'refused') held[0].failUpload();
+    if (end === 'rejected') held[0].failUpload();
     const rows = end === 'released' ? held[0].release() : [];
     await settle();
 

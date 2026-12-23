@@ -33,7 +33,7 @@ if (!email) throw new Error('No admin email: set EMAIL, or ADMIN_EMAIL in .env.'
 const bootMs = 5 * 60_000;
 // The first signed-in page of a dev server compiles most of the app on demand
 const pageMs = 120_000;
-// The sign-in routes refuse a user agent that names a headless browser
+// The sign-in routes reject a user agent that names a headless browser
 const browserUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 const t0 = Date.now();

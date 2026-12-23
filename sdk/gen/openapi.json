@@ -12,7 +12,7 @@
       {
         "key": "x-enabled-by",
         "id": "xEnabledBy",
-        "description": "Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; refused before the guards while it is off",
+        "description": "Config switch the endpoint belongs to: a service, a feature flag, a product or a sign-in method; rejected before the guards while it is off",
         "required": false,
         "kind": "metadata"
       },
@@ -80,7 +80,7 @@
       {
         "key": "x-anonymous",
         "id": "xAnonymous",
-        "description": "An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant refuses one with 403 `anonymous_session_restricted`",
+        "description": "An anonymous session (an unproven account, such as a demo takes) may call the endpoint. Without it, an endpoint that binds the session to no tenant rejects one with 403 `anonymous_session_restricted`",
         "required": false,
         "kind": "metadata"
       },
@@ -187,7 +187,7 @@
           },
           "ltiLaunchLimiter": {
             "name": "LTI launches",
-            "description": "Launch steps for each IP address, refused or not.",
+            "description": "Launch steps for each IP address, rejected or not.",
             "policy": {
               "mode": "limit",
               "points": 600,
@@ -196,7 +196,7 @@
           },
           "ltiLoginLimiter": {
             "name": "LTI logins",
-            "description": "Login initiations for each IP address, refused or not.",
+            "description": "Login initiations for each IP address, rejected or not.",
             "policy": {
               "mode": "limit",
               "points": 600,
@@ -205,7 +205,7 @@
           },
           "ltiToolRegistrationLimiter": {
             "name": "LTI tool registrations",
-            "description": "Registration requests for each IP address, refused or not.",
+            "description": "Registration requests for each IP address, rejected or not.",
             "policy": {
               "mode": "limit",
               "points": 20,
@@ -312,7 +312,7 @@
             }
           },
           "sharedReadLimiter": {
-            "name": "Refused visitor reads",
+            "name": "Rejected visitor reads",
             "description": "Visitor reads of a row that is not shared, for each IP address.",
             "policy": {
               "mode": "fail",
@@ -5204,7 +5204,7 @@
         "operationId": "presignAttachmentUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs",
-        "description": "Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.",
+        "description": "Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -5280,7 +5280,7 @@
                       "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
-                  "refusedIds": []
+                  "rejectedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -5305,14 +5305,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -5323,7 +5323,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -5755,7 +5755,7 @@
         },
         "responses": {
           "200": {
-            "description": "Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.",
+            "description": "Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.",
             "content": {
               "application/json": {
                 "example": {
@@ -5859,7 +5859,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "refusedIds": []
+                  "rejectedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -5870,14 +5870,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -5888,7 +5888,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -5998,7 +5998,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "refusedIds": []
+                  "rejectedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6009,14 +6009,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6027,7 +6027,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -6072,7 +6072,7 @@
         "operationId": "batchUpdateAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Batch rename attachments",
-        "description": "Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.",
+        "description": "Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6251,7 +6251,7 @@
                       "organizationId": "044316a1-c906-4c0e-9632-932306ebef5b"
                     }
                   ],
-                  "refusedIds": []
+                  "rejectedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -6262,14 +6262,14 @@
                         "$ref": "#/components/schemas/Attachment"
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6280,7 +6280,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -6634,7 +6634,7 @@
         "operationId": "batchDeleteAttachments",
         "tags": ["attachments", "cella", "product"],
         "summary": "Delete attachments",
-        "description": "Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.",
+        "description": "Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -6713,14 +6713,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -6731,7 +6731,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -7130,7 +7130,7 @@
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs for a share",
-        "description": "Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.",
+        "description": "Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `rejectedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.",
         "x-enabled-by": {
           "product": "attachment"
         },
@@ -7207,14 +7207,14 @@
                         "required": ["attachmentId", "variant", "url"]
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -7225,7 +7225,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -8028,14 +8028,14 @@
                         ]
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -8046,7 +8046,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -10627,10 +10627,10 @@
                             "type": ["string", "null"],
                             "enum": [
                               "register_again",
-                              "address_refused",
+                              "address_rejected",
                               "scope_not_granted",
-                              "token_refused",
-                              "members_refused",
+                              "token_rejected",
+                              "members_rejected",
                               "retrying",
                               "failed",
                               "too_many_members",
@@ -11837,14 +11837,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -11855,7 +11855,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -12026,7 +12026,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel archived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
+            "description": "Channel archived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12037,14 +12037,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -12055,7 +12055,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -12141,7 +12141,7 @@
         },
         "responses": {
           "200": {
-            "description": "Channel unarchived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
+            "description": "Channel unarchived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12152,14 +12152,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -12170,7 +12170,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -15820,7 +15820,7 @@
         "operationId": "inviteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Invite members",
-        "description": "Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.",
+        "description": "Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `rejectedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
@@ -15903,7 +15903,7 @@
                       "role": "member"
                     }
                   ],
-                  "refusedEmails": [],
+                  "rejectedEmails": [],
                   "draft": false
                 },
                 "schema": {
@@ -15959,7 +15959,7 @@
                         "$ref": "#/components/schemas/InviteOutcome"
                       }
                     },
-                    "refusedEmails": {
+                    "rejectedEmails": {
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -15972,7 +15972,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["results", "outcomes", "refusedEmails", "draft"]
+                  "required": ["results", "outcomes", "rejectedEmails", "draft"]
                 }
               }
             }
@@ -16142,7 +16142,7 @@
         "operationId": "batchDeleteMembers",
         "tags": ["memberships", "cella"],
         "summary": "Remove members",
-        "description": "Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.",
+        "description": "Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `rejectedIds`.",
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -16210,14 +16210,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -16228,7 +16228,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -17920,7 +17920,7 @@
                       }
                     }
                   ],
-                  "refusedIds": []
+                  "rejectedIds": []
                 },
                 "schema": {
                   "type": "object",
@@ -18100,14 +18100,14 @@
                         "x-tags": ["data", "organizations", "cella"]
                       }
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -18118,7 +18118,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -20684,7 +20684,7 @@
         "operationId": "approveSubmissions",
         "tags": ["submissions", "cella"],
         "summary": "Approve submissions",
-        "description": "Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.",
+        "description": "Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `rejectedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "requestBody": {
@@ -20723,14 +20723,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20741,7 +20741,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -20777,7 +20777,7 @@
         "operationId": "batchDeleteSubmissions",
         "tags": ["submissions", "cella"],
         "summary": "Delete submissions",
-        "description": "Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.",
+        "description": "Deletes one or more submissions by ID. IDs that match no submission are returned in `rejectedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -20816,14 +20816,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20834,7 +20834,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
@@ -20870,7 +20870,7 @@
         "operationId": "batchDeleteUsers",
         "tags": ["system", "cella"],
         "summary": "Delete users",
-        "description": "Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `refusedIds`.",
+        "description": "Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `rejectedIds`.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "requestBody": {
@@ -20909,14 +20909,14 @@
                       "items": {},
                       "maxItems": 0
                     },
-                    "refusedIds": {
+                    "rejectedIds": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       },
                       "description": "IDs rejected by the batch operation."
                     },
-                    "refusalReasons": {
+                    "rejectionReasons": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "array",
@@ -20927,7 +20927,7 @@
                       "description": "Map of rejection reason codes to rejected IDs."
                     }
                   },
-                  "required": ["results", "refusedIds"]
+                  "required": ["results", "rejectedIds"]
                 }
               }
             }
