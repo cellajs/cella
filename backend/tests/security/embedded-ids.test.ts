@@ -3,6 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { inArray } from 'drizzle-orm';
 import { batchCreateAttachments } from 'sdk';
+import { hierarchy } from 'shared';
 import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { generateId } from 'shared/utils/entity-id';
@@ -129,12 +130,14 @@ describe('Embedded ids and create homes', async () => {
     const unreadablePlan = homeKey ? await seedAttachmentHome(organization, admin.id) : undefined;
     if (unreadablePlan) plans.push(unreadablePlan);
     const unreadable = homeKey ? unreadablePlan?.channelIdColumns[homeKey] : (await createTestOrganization()).id;
+    // Where an organization member reads every channel below it, only the organization's least role leaves a home unread.
+    const caller = homeKey ? await createOrgUser(organization.id, 'embedded-least', hierarchy.getLeastPrivilegedRole('organization')) : member;
 
     const createIn = async (homeId = generateId()) => {
       const { error, response } = await call(batchCreateAttachments, {
         path: { organizationId: homeKey ? organization.id : homeId },
         body: [attachmentBody(generateId(), plan, homeKey ? { [homeKey]: homeId } : {})],
-        headers: headers(member),
+        headers: headers(caller),
       });
       // The members a request echoes or stamps: its id, its path and its time.
       const { instance: _instance, path: _path, timestamp: _timestamp, ...body } = error!;

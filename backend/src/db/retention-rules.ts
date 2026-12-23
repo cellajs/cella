@@ -227,10 +227,12 @@ export interface HostReference {
   column: string;
 }
 
-/** Owned embedding table and every host column referencing its rows. */
+/** Owned embedding table, every host column referencing its rows, and the channel types whose homed rows stay unreferenced. */
 export interface UnreferencedRule {
+  entityType: string;
   table: string;
   hosts: HostReference[];
+  keptHomes: readonly string[];
 }
 
 /** One rule per product type embedded with lifecycle `owned`; throws on a host column its host table lacks. */
@@ -239,7 +241,10 @@ function resolveUnreferencedRules(): UnreferencedRule[] {
   const ownedTypes = new Set(embeddings.filter(({ lifecycle }) => lifecycle === 'owned').map(({ embeddedProductType }) => embeddedProductType));
 
   return [...ownedTypes].map((embeddedType) => ({
+    entityType: embeddedType,
     table: getTableName(productTables[embeddedType]()),
+    // People upload attachments to these homes directly: there an unreferenced file belongs to the list.
+    keptHomes: embeddedType === 'attachment' ? appConfig.attachmentUploadTargets : [],
     hosts: embeddings
       .filter(({ embeddedProductType }) => embeddedProductType === embeddedType)
       .map(({ hostProductType, hostColumn }) => {

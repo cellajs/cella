@@ -28,18 +28,23 @@ const notNamedBy = ({ table, column }: HostReference): string =>
           WHERE h.deleted_at IS NULL AND h.organization_id = e.organization_id AND named.id = e.id)`;
 
 /**
- * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period.
+ * Soft-deletes one batch of unreferenced owned embeddings past the unused-items period, except rows homed at a kept home.
  * Assigns new `stx` ids to prevent the last writer's tab from treating the delete as an echo.
  */
-export const unreferencedBatchSql = ({ table, hosts }: UnreferencedRule): string => `UPDATE ${table} t
+export const unreferencedBatchSql = ({ entityType, table, hosts, keptHomes }: UnreferencedRule, h: EntityHierarchy = hierarchy): string => {
+  const homeId = h.homeIdSql(entityType, 'e');
+  if (!homeId) throw new Error(`Owned embedding "${entityType}" has no home channel`);
+  return `UPDATE ${table} t
     SET deleted_at = now(), deleted_by = NULL, updated_at = now(), updated_by = NULL,
         stx = t.stx || jsonb_build_object('mutationId', gen_random_uuid()::text, 'sourceId', 'retention')
     WHERE t.deleted_at IS NULL AND t.id IN (
       SELECT e.id FROM ${table} e
       WHERE e.deleted_at IS NULL AND e.created_at < now() - ${intervalOf(lifecyclePeriods.unreferenced.period)}
         ${hosts.map(notNamedBy).join('\n        ')}
+        ${keptHomes.map((home) => `AND ${homeId} IS DISTINCT FROM e.${entityIdColumnName(home)}`).join('\n        ')}
       LIMIT ${batchSize}
     )`;
+};
 
 /** Soft-deletes one batch an expiry rule ages out and queues its files: a soft delete fires no delete trigger. */
 export const expiryBatchSql = (rule: ExpiryRule): string => {
@@ -152,14 +157,17 @@ export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy 
 /** Channel types below the organization, a parent before its children. */
 export const channelTypesBelowOrganization = hierarchy.getOrderedDescendants('organization').filter(hierarchy.isChannel);
 
+/** Channel types below the organization the job archives when quiet: a type nothing sits below shows no sign of use. */
+export const quietChannelTypes = channelTypesBelowOrganization.filter((channelType) => hierarchy.getChildren(channelType).length > 0);
+
 /**
  * Nightly retention statements in execution order (each repeated until 0 rows affected):
  * unreferenced owned embeddings, expired rows, tombstones, sweeps, then quiet channels parent-first.
  */
 export const retentionBatches: string[] = [
-  ...unreferencedRules.map(unreferencedBatchSql),
+  ...unreferencedRules.map((rule) => unreferencedBatchSql(rule)),
   ...expiryRules.map(expiryBatchSql),
   ...tombstoneTables.map(tombstoneBatchSql),
   ...sweepRules.map(sweepBatchSql),
-  ...channelTypesBelowOrganization.map((channelType) => quietChannelBatchSql(channelType)),
+  ...quietChannelTypes.map((channelType) => quietChannelBatchSql(channelType)),
 ];

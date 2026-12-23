@@ -9,8 +9,7 @@ interface AppLike {
 
 /** SDK call result under throwOnError: false and responseStyle: 'fields'. */
 export type TestResult<TData = unknown, TError = unknown> =
-  | { data: TData; error: undefined; request: Request; response: Response }
-  | { data: undefined; error: TError; request: Request; response: Response };
+  { data: TData; error: undefined; request: Request; response: Response } | { data: undefined; error: TError; request: Request; response: Response };
 
 /** SDK client that calls Hono's in-process `app.fetch()`; no HTTP server. */
 export function createTestClient(app: AppLike): Client {

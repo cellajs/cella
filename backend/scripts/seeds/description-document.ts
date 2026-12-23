@@ -4,8 +4,7 @@ import { parseBlocks } from 'shared/documents/text-from-block';
 import { generateId } from 'shared/utils/entity-id';
 
 type InlineContent =
-  | { type: 'text'; text: string; styles: Record<string, never> }
-  | { type: 'mention'; props: { id: string; slug: string; name: string } };
+  { type: 'text'; text: string; styles: Record<string, never> } | { type: 'mention'; props: { id: string; slug: string; name: string } };
 
 /** Every prop, defaults too, in BlockNote's key order: else the first open of a seeded document writes an update. */
 const paragraphProps = { backgroundColor: 'default', textColor: 'default', textAlignment: 'left' } as const;

@@ -98,7 +98,7 @@ Invalidated lists remain readable offline and refetch when opened (or on reconne
 A product can reference other products via an ID array column declared in `appConfig.productEmbeddings` (**host** → **embedded**). Host and embedded rows sync independently, and embedded updates patch cached host copies. When an embedded row is deleted, CDC strips its ID from hosts, and `lifecycle` controls cleanup:
 
 - `shared`: Embedded rows live independently.
-- `owned`: Nightly retention soft-deletes embedded rows no longer referenced by any host.
+- `owned`: Nightly retention soft-deletes embedded rows no host references. Attachments homed at an `attachmentUploadTargets` channel stay, as people upload them there directly. Visitors of a shared host can also download its owned attachments.
 
 For side effects outside embeddings (such as seeding rows on create or restricting who can join a channel), register a handler with `onMutation` on the mutation bus. API writes for channels, products, standalone memberships (`membership.created`, `membership.deleted`), and invitations (`invitation.created`) dispatch inside the write's transaction, and throwing rejects the write.
 

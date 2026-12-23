@@ -128,21 +128,14 @@ export function ExpandableTileDetail({ label, wide, children }: ExpandableTileDe
 
 interface TileListHeadingProps {
   title: string;
-  /** Shown from one up. */
-  count: number;
   /** Opens from a help toggle beside the title. */
   help?: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
-export function TileListHeading({ title, count, help, className, children }: TileListHeadingProps) {
-  const heading = (
-    <h3 className="group-label">
-      {title}
-      {count > 0 && <span className="text-muted-foreground ml-3 font-normal">{count}</span>}
-    </h3>
-  );
+export function TileListHeading({ title, help, className, children }: TileListHeadingProps) {
+  const heading = <h3 className="text-sm font-medium">{title}</h3>;
 
   if (help)
     return (

@@ -162,7 +162,7 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
 
   return (
     <Accordion value={openTile} onValueChange={setOpenTile} className="flex flex-col gap-3">
-      <TileListHeading title={t('c:api_keys')} count={active.length} help={t('c:api_keys.text')}>
+      <TileListHeading title={t('c:api_keys')} help={t('c:api_keys.text')}>
         <Button ref={addButtonRef} className="-mr-2" variant="ghost" size="sm" onClick={openCreateDialog}>
           <PlusIcon />
           {t('c:add_resource', { resource: t('c:api_key') })}
@@ -189,7 +189,7 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
 
       {ended.length > 0 && (
         <>
-          <TileListHeading className="mt-3" title={t('c:ended')} count={ended.length} />
+          <TileListHeading className="mt-3" title={t('c:ended')} />
           <div className="flex flex-col gap-2">
             <ExpandableList
               items={ended}

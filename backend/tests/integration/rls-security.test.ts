@@ -653,7 +653,8 @@ const rlsSuiteReady = await (async () => {
           const seedChannelRows = [{ ...local.row, id: randomUUID(), ancestorColumns }];
           return seedEntityHierarchy({ ...local.plan, seedChannelRows }, userAId, 'rls-fk');
         };
-        return referenceCase(local.row.tableName, column.columnName, column.channelType, insert, { rowId: local.row.id, channelId: column.id });
+        // No move: the immutability trigger freezes a channel's ancestor ids.
+        return referenceCase(local.row.tableName, column.columnName, column.channelType, insert, null);
       }),
     );
 

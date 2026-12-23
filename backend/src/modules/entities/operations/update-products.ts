@@ -24,9 +24,7 @@ export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, ro
 
 /** Per-item batch update result using the request's original `id` spelling. */
 type RowOutcome<M> =
-  | { outcome: 'written'; id: string; before: M; row: M }
-  | { outcome: 'unchanged'; id: string; row: M }
-  | { outcome: 'refused'; id: string };
+  { outcome: 'written'; id: string; before: M; row: M } | { outcome: 'unchanged'; id: string; row: M } | { outcome: 'refused'; id: string };
 
 /**
  * Locks updatable rows for `ids` in id order until the transaction ends; missing or unauthorized ids are omitted.

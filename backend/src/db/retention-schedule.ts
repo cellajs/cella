@@ -3,6 +3,7 @@
 import { getTableName } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
 import type { RetentionAnchor, RetentionDataKind, RetentionEntity, RetentionKey, RetentionRule, RetentionSchedule } from 'shared/retention-schedule';
+import { quietChannelTypes } from '#/db/retention-batches';
 import { copyRules, expiryRules, expiryTableOf, lifecyclePeriods, sweepRules, unreferencedRules } from '#/db/retention-rules';
 import { appRetentionSteps } from '#/db/retention-steps.app';
 import { storageColumnsOf } from '#/db/storage-columns';
@@ -68,7 +69,7 @@ export function describeRetention(): RetentionSchedule {
       return {
         entityType,
         kind: 'channel',
-        quiet: rule(lifecyclePeriods.quietChannel, 'retention'),
+        ...(quietChannelTypes.includes(entityType) && { quiet: rule(lifecyclePeriods.quietChannel, 'retention') }),
         archived: rule(lifecyclePeriods.archivedChannel, 'retention'),
         ...storage,
       };

@@ -75,7 +75,7 @@ const pasteBlocks = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks, even
   view.someProp('transformPasted', (transform) => {
     slice = transform(slice, view, false);
   });
-  if (view.someProp('handlePaste', (handle) => handle(view, event, slice))) return;
+  if (view.someProp('handlePaste', (handle) => handle(view, event, slice, false))) return;
   // No `uiEvent` meta: it would run Tiptap's paste rules over text the Markdown parse already read
   view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true));
 };

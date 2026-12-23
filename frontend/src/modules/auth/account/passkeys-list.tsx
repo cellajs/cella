@@ -76,7 +76,7 @@ export function PasskeysList() {
           )
         }
       >
-        <h3 className="group-label">{t('c:passkeys')}</h3>
+        <h3 className="text-sm font-medium">{t('c:passkeys')}</h3>
       </HelpText>
       <div className="mb-8">
         {passkeys.length > 0 ? (
