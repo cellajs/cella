@@ -24,6 +24,17 @@ export function LinkPanel({ uppy, hasFiles, onLink }: LinkPanelProps) {
   const isMobile = useBreakpointBelow('sm');
   const [link, setLink] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+  const [pageUnread, setPageUnread] = useState(false);
+
+  // Where pages become links, a page the card could not read is no file to add: Companion would import its HTML.
+  const addFile = async (url: string) => {
+    const fileId = await addLinkFile(uppy, url);
+    if (!fileId) return false;
+    if (!onLink || !/html/i.test(uppy.getFile(fileId).type)) return true;
+    uppy.removeFile(fileId);
+    setPageUnread(true);
+    return false;
+  };
 
   // Uppy reports a link it cannot fetch through its info messages, and the field keeps it
   const add = async (event: FormEvent) => {
@@ -31,28 +42,40 @@ export function LinkPanel({ uppy, hasFiles, onLink }: LinkPanelProps) {
     // React passes a submit up to the dialog's opener: a form around an editor would save with it.
     event.stopPropagation();
     setIsAdding(true);
+    setPageUnread(false);
     const url = link.trim();
-    const added = (await onLink?.(url, !hasFiles)) || !!(await addLinkFile(uppy, url));
+    const added = (await onLink?.(url, !hasFiles)) || (await addFile(url));
     setIsAdding(false);
     if (added) setLink('');
   };
 
   const form = (
-    <form className={cn('flex items-center gap-2', hasFiles && 'bg-muted rounded-md p-3')} onSubmit={add}>
-      <Input
-        type="url"
-        required
-        // A phone opens its keyboard once the field is tapped
-        autoFocus={!isMobile}
-        aria-label={t('c:link')}
-        placeholder={t('c:placeholder.link')}
-        value={link}
-        onChange={(event) => setLink(event.target.value)}
-      />
-      <Button type="submit" variant={hasFiles ? 'outline' : 'default'} loading={isAdding}>
-        {t('c:add')}
-      </Button>
-    </form>
+    <div className="grid gap-2">
+      <form className={cn('flex items-center gap-2', hasFiles && 'bg-muted rounded-md p-3')} onSubmit={add}>
+        <Input
+          type="url"
+          required
+          // A phone opens its keyboard once the field is tapped
+          autoFocus={!isMobile}
+          aria-label={t('c:link')}
+          aria-invalid={pageUnread || undefined}
+          placeholder={t('c:placeholder.link')}
+          value={link}
+          onChange={(event) => {
+            setLink(event.target.value);
+            setPageUnread(false);
+          }}
+        />
+        <Button type="submit" variant={hasFiles ? 'outline' : 'default'} loading={isAdding}>
+          {t('c:add')}
+        </Button>
+      </form>
+      {pageUnread && (
+        <p role="alert" className="text-destructive text-sm">
+          {t('c:link_page_unread')}
+        </p>
+      )}
+    </div>
   );
 
   if (hasFiles) return form;

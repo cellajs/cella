@@ -8,9 +8,6 @@ import { mockImageAsset } from '#/modules/link-cards/link-cards-mocks';
 import { translatedError, validUrlSchema } from '#/schemas';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
-const imageAssetContentTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
-export type ImageAssetContentType = (typeof imageAssetContentTypes)[number];
-
 export type LinkCardType = (typeof linkCardTypes)[number];
 
 /** True for a URL on the default port, without sign-in details, whose host is a name or a public address. */
@@ -28,18 +25,14 @@ export const linkCardBodySchema = z.object({
   refresh: z.boolean().optional().describe('Refetch the page, bypassing any cached link card or cached failure.'),
 });
 
-export const linkImageBodySchema = z.object({ url: linkUrlSchema.describe('Target image HTTPS URL on the default port.') });
-
-export const imageAssetSchema = z
+const imageAssetSchema = z
   .object({
-    url: z.string().describe('Immutable URL on the media asset origin, keyed by the SHA-256 hash of the image bytes.'),
+    url: z.string().describe('Immutable WebP URL on the media asset origin, keyed by the SHA-256 hash of the copy.'),
     width: z.number().int().describe('Image width in pixels.'),
     height: z.number().int().describe('Image height in pixels.'),
-    contentType: z.enum(imageAssetContentTypes),
   })
   .openapi('ImageAsset', {
-    description:
-      'External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.',
+    description: 'External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.',
     example: mockImageAsset(),
     'x-tags': schemaTags('embedded', 'link-cards', 'cella'),
   });
@@ -52,5 +45,8 @@ export const linkCardSchema = z.object({
   publisher: z.string().describe('Site name from `og:site_name`, or the page hostname.'),
   image: z.union([imageAssetSchema, z.null()]).describe('Cached copy of the page preview image, or null.'),
   icon: z.union([imageAssetSchema, z.null()]).describe('Cached copy of the page site icon, or null.'),
+  playerUrl: z
+    .union([z.string(), z.null()])
+    .describe('HTTPS page of the video player a `video` page declares on its own site (`og:video` or `twitter:player`), or null.'),
   fetchedAt: z.string().describe('Timestamp when the API fetched the page metadata.'),
 });

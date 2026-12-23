@@ -47,6 +47,7 @@ export const readLinkAttachment = async (
     width: card.image?.width ?? 0,
     height: card.image?.height ?? 0,
     fetchedAt: card.fetchedAt,
+    playerUrl: card.playerUrl,
   };
   const row = createOptimisticRow(zAttachment, {
     name: (card.title || hostname).slice(0, nameMaxLength),

@@ -1,14 +1,15 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { isPlayerOfPage } from 'shared/documents/validate-block-media-urls';
 import { AppError } from '#/core/error';
-import { isObjectStorageConfigured } from '#/lib/object-storage';
+import { copyLinkImages, isTransloaditConfigured, TransloaditError } from '#/lib/transloadit';
 import { TTLCache } from '#/lib/ttl-cache';
 import { extractHead } from '#/modules/link-cards/helpers/extract-head';
 import { fetchLink, linkUnavailable } from '#/modules/link-cards/helpers/fetch-link';
 import type { linkCardSchema } from '#/modules/link-cards/link-cards-schema';
-import { importImage } from '#/modules/link-cards/operations/import-image';
 import { getIsoDate } from '#/utils/iso-date';
+import { log } from '#/utils/logger';
 
 type LinkCard = z.infer<typeof linkCardSchema>;
 
@@ -16,24 +17,27 @@ type LinkCard = z.infer<typeof linkCardSchema>;
 const cards = new TTLCache<LinkCard>({ maxEntries: 2000, defaultTtlMs: 60 * 60 * 1000 });
 const failures = new TTLCache<AppError>({ maxEntries: 2000, defaultTtlMs: 5 * 60 * 1000 });
 
-/** Time for the whole card; an image or icon not copied within it stays null. */
-const cardBudgetMs = 12_000;
+/** Time Transloadit gets to copy the picture and icon; one not copied within it stays null. */
+const imagesBudgetMs = 12_000;
 
-/** A page's head sits in its first kilobytes; a page past this cap is not read at all. */
-const pageMaxBytes = 1024 * 1024;
+/** Reading stops at `</head>` or here: a video site's head can end past 800 KB, behind its inline scripts. */
+const pageMaxBytes = 2 * 1024 * 1024;
+
+const copyImages = async (urls: { image: string | null; icon: string }, organizationId: string) => {
+  if (!isTransloaditConfigured()) return {};
+  return copyLinkImages(urls, organizationId, AbortSignal.timeout(imagesBudgetMs)).catch((err: unknown) => {
+    log.warn('Link card images not copied', { code: err instanceof TransloaditError ? err.code : 'unknown' });
+    return {};
+  });
+};
 
 const readCard = async (url: string, organizationId: string): Promise<LinkCard> => {
-  const budget = AbortSignal.timeout(cardBudgetMs);
-  const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes });
+  const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes, readUntil: '</head>' });
   const contentType = page.headers.get('content-type') ?? '';
   if (!/html/i.test(contentType)) throw linkUnavailable('not_html', url);
 
   const head = extractHead(page.body, contentType, page.url);
-  const iconUrl = head.icon ?? new URL('/favicon.ico', page.url).href;
-  const copies = isObjectStorageConfigured()
-    ? await Promise.allSettled([head.image ? importImage(head.image, organizationId, budget) : null, importImage(iconUrl, organizationId, budget)])
-    : [];
-  const [image, icon] = copies.map((copy) => (copy.status === 'fulfilled' ? copy.value : null));
+  const copies = await copyImages({ image: head.image, icon: head.icon ?? new URL('/favicon.ico', page.url).href }, organizationId);
 
   return {
     url: page.url,
@@ -41,8 +45,9 @@ const readCard = async (url: string, organizationId: string): Promise<LinkCard> 
     title: head.title,
     description: head.description,
     publisher: head.siteName || new URL(page.url).hostname,
-    image: image ?? null,
-    icon: icon ?? null,
+    image: copies.image ?? null,
+    icon: copies.icon ?? null,
+    playerUrl: head.type === 'video' && isPlayerOfPage(head.player, page.url) ? head.player : null,
     fetchedAt: getIsoDate(),
   };
 };

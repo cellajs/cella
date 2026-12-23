@@ -68,7 +68,7 @@ export const linkCardTypes = ['link', 'article', 'video'] as const;
 
 /**
  * Link attachment rendered as a tile with metadata fetched by the API.
- * Writes and renders sanitize props via `safeLinkCardProps` (`image`/`icon` as asset URLs, `url` as http/https).
+ * Writes and renders sanitize props via `safeLinkCardProps` (`image`/`icon` as asset URLs, `url` as http/https, `playerUrl` on the page's site).
  */
 export const linkCardConfig = {
   type: 'linkCard' as const,
@@ -90,6 +90,10 @@ export const linkCardConfig = {
     height: { default: 0 },
     /** When the API read the page, an ISO date. */
     fetchedAt: { default: '' },
+    /** The video player the page declares on its own site (`isPlayerOfPage`), empty without one: a click loads it in a frame. */
+    playerUrl: { default: '' },
+    /** A card with a player may show in the text; any other card is a tile. */
+    look: { default: 'tile', values: mediaLooks },
   },
   content: 'none' as const,
 };

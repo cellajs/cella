@@ -49,6 +49,8 @@ export interface GuardedFetchInit {
   signal?: AbortSignal;
   /** Largest body in bytes, counted after decompression: past it the request fails `too_large`. Defaults to 256 KB. */
   maxBytes?: number;
+  /** An ASCII marker, any case: reading stops at the chunk holding it, and past `maxBytes` the bytes read are kept. */
+  readUntil?: string;
   /** From the request until the last byte of the body, across redirects. Defaults to 10 seconds. */
   timeoutMs?: number;
   /**
@@ -145,13 +147,16 @@ const addressesOf = async (url: URL, resolve: HostResolver): Promise<ResolvedAdd
 };
 
 /**
- * Reads the body up to the cap; past it the stream is cancelled, which closes the connection.
- * @throws AppError 400 `outbound_request_failed` past `maxBytes`.
+ * Reads the body up to the cap; past it, or at `readUntil`, the stream is cancelled, which closes the connection.
+ * @throws AppError 400 `outbound_request_failed` past `maxBytes`, unless `readUntil` is given.
  */
-export const readCapped = async (response: Response, maxBytes: number): Promise<Buffer> => {
+export const readCapped = async (response: Response, maxBytes: number, readUntil?: string): Promise<Buffer> => {
   if (!response.body) return Buffer.alloc(0);
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
+  const marker = readUntil?.toLowerCase();
+  // The last bytes of the previous chunk: a marker may span two chunks.
+  let tail = '';
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -159,9 +164,18 @@ export const readCapped = async (response: Response, maxBytes: number): Promise<
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel();
-      throw failed('too_large');
+      if (!marker) throw failed('too_large');
+      chunks.push(value.subarray(0, value.byteLength - (size - maxBytes)));
+      break;
     }
     chunks.push(value);
+    if (!marker) continue;
+    const window = tail + Buffer.from(value).toString('latin1').toLowerCase();
+    if (window.includes(marker)) {
+      await reader.cancel();
+      break;
+    }
+    tail = window.slice(-marker.length);
   }
   return Buffer.concat(chunks);
 };
@@ -187,7 +201,7 @@ export const requirePublicHost = async (url: string, resolve: HostResolver = sys
  * @throws Reason of `init.signal` when aborted.
  */
 export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Promise<GuardedResponse> => {
-  const { method = 'GET', headers = {}, body, maxBytes = defaultMaxBytes, maxRedirects = 0 } = init;
+  const { method = 'GET', headers = {}, body, maxBytes = defaultMaxBytes, maxRedirects = 0, readUntil } = init;
   const { resolve = systemResolver, transport = nodeTransport } = init;
 
   const timeout = AbortSignal.timeout(init.timeoutMs ?? defaultTimeoutMs);
@@ -198,7 +212,7 @@ export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Pr
       const { parsed, targets } = await requirePublicHost(next, resolve);
       const response = await transport({ url: parsed, targets, method, headers, body, signal });
       if (response.status < 300 || response.status >= 400) {
-        const bytes = await readCapped(response, maxBytes);
+        const bytes = await readCapped(response, maxBytes, readUntil);
         return {
           url: parsed.href,
           status: response.status,

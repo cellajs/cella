@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { importLinkImage, resolveLinkCard } from 'sdk';
+import { resolveLinkCard } from 'sdk';
 import { appConfig } from 'shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GuardedTransport, guardedFetch, type ResolvedAddress } from '#/lib/guarded-fetch';
@@ -19,10 +19,17 @@ const publicAddress: ResolvedAddress = { address: '93.184.215.14', family: 4 };
 const privateAddress: ResolvedAddress = { address: '10.0.0.5', family: 4 };
 
 const html = (head: string) => new Response(`<html><head>${head}</head><body></body></html>`, { headers: { 'Content-Type': 'text/html' } });
-const bytes = (body: Buffer, contentType: string) => new Response(new Uint8Array(body), { headers: { 'Content-Type': contentType } });
-const png = (size: number) => {
-  const header = Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001', 'hex');
-  return Buffer.concat([header, Buffer.alloc(size - header.length)]);
+/** A page that never ends: its head opens and padding follows for as long as anyone reads. */
+const endless = () => {
+  const encoder = new TextEncoder();
+  let opened = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(encoder.encode(opened ? '<!-- padding -->'.repeat(4096) : '<html><head><title>Endless</title>'));
+      opened = true;
+    },
+  });
+  return new Response(body, { headers: { 'Content-Type': 'text/html' } });
 };
 
 /** The sites a test serves: the real guarded fetch runs, with its caps, over a fake network of public hosts. */
@@ -114,47 +121,41 @@ describe('Link cards', async () => {
     expect(fetches()).toBe(2);
   });
 
-  it('must not read a page past 1 MB', async () => {
-    site['https://example.org/large'] = () => html(`<title>${'x'.repeat(1024 * 1024)}</title>`);
+  it("reads a page's head that ends past 1 MB", async () => {
+    // A video site's tags follow about 800 KB of inline script.
+    site['https://example.org/video'] = () => html(`<script>${'x'.repeat(1024 * 1024)}</script><meta property="og:title" content="Late title">`);
 
-    const { response, error } = await call(resolveLinkCard, { path, body: { url: 'https://example.org/large' }, headers });
+    const { response, data } = await call(resolveLinkCard, { path, body: { url: 'https://example.org/video' }, headers });
 
-    expect(response.status).toBe(400);
-    expect(error).toMatchObject({ type: 'outbound_request_failed', reason: 'too_large' });
+    expect(response.status).toBe(200);
+    expect(data).toMatchObject({ title: 'Late title' });
+  });
+
+  it('stops reading a page that never ends', async () => {
+    site['https://example.org/endless'] = endless;
+
+    const { response, data } = await call(resolveLinkCard, { path, body: { url: 'https://example.org/endless' }, headers });
+
+    expect(response.status).toBe(200);
+    expect(data).toMatchObject({ title: 'Endless' });
   });
 
   it.each([
-    {
-      name: 'an image download past 8 MB',
-      url: 'https://example.org/huge.png',
-      body: () => bytes(png(9 * 1024 * 1024), 'image/png'),
-      reason: 'too_large',
-    },
-    {
-      name: 'an image past 2 MB to store',
-      url: 'https://example.org/large.png',
-      body: () => bytes(png(3 * 1024 * 1024), 'image/png'),
-      reason: 'too_large',
-    },
-    {
-      name: 'SVG bytes sent as a PNG',
-      url: 'https://example.org/logo.png',
-      body: () => bytes(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), 'image/png'),
-      reason: 'not_image',
-    },
-    {
-      name: 'an HTML page at a .png path',
-      url: 'https://example.org/page.png',
-      body: () => html('<title>Not an image</title>'),
-      reason: 'not_image',
-    },
-  ])('must not store $name', async ({ url, body, reason }) => {
-    site[url] = body;
+    { name: 'its own site', player: 'https://www.example.org/embed/1', kept: true },
+    { name: 'a host below its own', player: 'https://player.example.org/video/1', kept: true },
+    { name: 'another site', player: 'https://login.example.net/embed/1', kept: false },
+    { name: 'a site ending in its name', player: 'https://evilexample.org/embed/1', kept: false },
+    { name: 'plain HTTP', player: 'http://www.example.org/embed/1', kept: false },
+  ])('keeps the player a video page declares on $name only when it is HTTPS on that site', async ({ player, kept }) => {
+    const url = `https://www.example.org/watch/${encodeURIComponent(player)}`;
+    site[url] = () =>
+      html(
+        `<meta property="og:type" content="video.other"><meta property="og:video:type" content="text/html"><meta property="og:video:url" content="${player}">`,
+      );
 
-    const { response, error } = await call(importLinkImage, { path, body: { url }, headers });
+    const { data } = await call(resolveLinkCard, { path, body: { url }, headers });
 
-    expect(response.status).toBe(400);
-    expect(error).toMatchObject({ reason });
+    expect(data).toMatchObject({ type: 'video', playerUrl: kept ? player : null });
   });
 
   it('answers 429 at the 31st request of a member in a minute', async () => {

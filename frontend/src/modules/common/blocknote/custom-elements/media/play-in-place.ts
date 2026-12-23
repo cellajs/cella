@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef } from 'react';
+import { mountLinkPlayer } from '~/modules/common/link-player';
 
 const showPlaying = (tile: Element, video: HTMLVideoElement) => {
   video.dataset.view = tile.getAttribute('data-view') ?? '';
@@ -33,6 +34,17 @@ const playInPlace = (button: HTMLElement) => {
   return video;
 };
 
+/** Loads a link card's player in place of its picture; a later render shows the picture again. */
+const loadPlayerInPlace = (button: HTMLElement) => {
+  const tile = button.closest('.bn-file-tile');
+  const { playPlayer: src, playTitle: title = '' } = button.dataset;
+  if (!tile || !src) return;
+  const container = Object.assign(document.createElement('div'), { className: 'bn-file-tile-image' });
+  mountLinkPlayer(container, src, title);
+  tile.querySelector('.bn-file-tile-face')?.after(container);
+  tile.setAttribute('data-view', 'playing');
+};
+
 interface PlayingVideo {
   video: HTMLVideoElement;
   /** Whether the video held focus when the HTML last rendered: a render removes it from the page and blurs it. */
@@ -40,7 +52,7 @@ interface PlayingVideo {
 }
 
 /**
- * The static render's twin of `LiveTile`'s play state: a click on a `PlayButton` plays its `data-play-src` in place.
+ * The static render's twin of `LiveTile`'s play state: a click on a `PlayButton` plays its `data-play-src` or loads its `data-play-player` in place.
  * After a render, each playing video moves into its new tile before the browser pauses it for leaving the page.
  */
 export function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html: string) {
@@ -79,6 +91,13 @@ export function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>
 
   /** True when the click was a play or landed on a playing video. */
   const onClick = (event: MouseEvent, target: Element) => {
+    const player = target.closest<HTMLElement>('[data-play-player]');
+    if (player) {
+      event.preventDefault();
+      event.stopPropagation();
+      loadPlayerInPlace(player);
+      return true;
+    }
     const play = target.closest<HTMLElement>('[data-play-src]');
     if (play) {
       event.preventDefault();

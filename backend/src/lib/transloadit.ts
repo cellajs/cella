@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import crypto from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from '@hono/zod-openapi';
 import { appConfig, type UploadTemplateId } from 'shared';
 import { transloaditService, uploadTemplates } from 'shared/transloadit-config';
@@ -8,7 +9,7 @@ import { uploadStorage } from 'shared/upload-visibility';
 import { nanoid } from 'shared/utils/nanoid';
 import { parseJson } from 'shared/utils/parse-json';
 import { env } from '#/env';
-import { guardedFetch, readCapped } from '#/lib/guarded-fetch';
+import { guardedFetch, readCapped, requirePublicHost } from '#/lib/guarded-fetch';
 import { safeEqual } from '#/utils/safe-equal';
 
 /** The same signed params create another assembly until they expire; the uploader needs them only minutes. */
@@ -167,6 +168,13 @@ const assemblyStatusSchema = z.object({
   tus_url: z.string().optional(),
   ignored_error_count: z.number().optional(),
   ignored_errors: z.array(z.object({ step: z.string().optional() })).optional(),
+  /** Each step's files by their metadata only: the files' own links stay out. */
+  results: z
+    .record(
+      z.string(),
+      z.array(z.object({ meta: z.object({ width: z.number().optional(), height: z.number().optional(), hash: z.string().optional() }).optional() })),
+    )
+    .optional(),
 });
 
 export type AssemblyStatus = z.infer<typeof assemblyStatusSchema>;
@@ -208,10 +216,26 @@ export async function createBundleAssembly(input: BundleAssemblyInput): Promise<
   const paramsText = JSON.stringify(bundleAssemblyParams(input, { key: keys.key, expires, nonce: nanoid(16) }));
   if (Buffer.byteLength(paramsText) > bundleParamsMaxBytes) throw new RangeError('The params of this volume are too large for one Assembly');
 
+  const {
+    assembly_id: assemblyId,
+    assembly_ssl_url: statusUrl,
+    tus_url: tusUrl,
+  } = await postAssembly(paramsText, keys.secret, {
+    num_expected_upload_files: String(input.textCount),
+  });
+  if (!assemblyId || !statusUrl || !tusUrl) throw new TransloaditError('incomplete_status');
+  return { assemblyId, statusUrl, tusUrl };
+}
+
+/**
+ * Creates an Assembly from signed params.
+ * @throws TransloaditError when Transloadit rejects the Assembly or does not respond.
+ */
+const postAssembly = async (paramsText: string, secret: string, fields: Record<string, string> = {}): Promise<AssemblyStatus> => {
   const form = new FormData();
   form.set('params', paramsText);
-  form.set('signature', signParams(paramsText, keys.secret));
-  form.set('num_expected_upload_files', String(input.textCount));
+  form.set('signature', signParams(paramsText, secret));
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
 
   let response: Response;
   let text: string;
@@ -223,10 +247,9 @@ export async function createBundleAssembly(input: BundleAssemblyInput): Promise<
   }
   const status = parseAssemblyStatus(text);
   if (!status) throw new TransloaditError(`http_${response.status}`);
-  const { error, assembly_id: assemblyId, assembly_ssl_url: statusUrl, tus_url: tusUrl } = status;
-  if (error || !response.ok || !assemblyId || !statusUrl || !tusUrl) throw new TransloaditError(error ?? `http_${response.status}`);
-  return { assemblyId, statusUrl, tusUrl };
-}
+  if (status.error || !response.ok) throw new TransloaditError(status.error ?? `http_${response.status}`);
+  return status;
+};
 
 const isAssemblyUrl = (url: string): boolean => {
   if (!URL.canParse(url)) return false;
@@ -284,4 +307,126 @@ export function assemblyOutcome(status: AssemblyStatus): AssemblyOutcome {
   if (status.ok !== 'ASSEMBLY_COMPLETED') return { kind: 'running' };
   const steps = status.ignored_errors?.flatMap(({ step }) => (step && importStepPattern.test(step) ? [step] : []));
   return { kind: 'completed', filesMissing: steps ? new Set(steps).size : (status.ignored_error_count ?? 0) };
+}
+
+const linkImageKinds = ['image', 'icon'] as const;
+
+/** The pictures a link card shows: the page's preview and its site's icon. */
+export type LinkImageKind = (typeof linkImageKinds)[number];
+
+/** An image copied into the public bucket as WebP, named by the SHA-256 of the copy. */
+export interface LinkImageCopy {
+  url: string;
+  width: number;
+  height: number;
+}
+
+interface LinkImageImport {
+  kind: LinkImageKind;
+  url: string;
+}
+
+/** Longest side of each copy in pixels: a card shows its picture at most 640 wide and its icon at 10. */
+const linkImageSides: Record<LinkImageKind, number> = { image: 1200, icon: 64 };
+
+/** Most bytes an import downloads; a photo straight off a camera often passes it. */
+const linkImageMaxBytes = 8 * 1024 * 1024;
+
+const sha256Pattern = /^[0-9a-f]{64}$/;
+
+const assemblyPollMs = 500;
+
+/** Per image: import, re-encode as stripped WebP within its side (a file no image robot reads yields nothing), hash, store. */
+const linkImageParams = (images: LinkImageImport[], organizationId: string, auth: { key: string; expires: string }) => {
+  const steps = Object.fromEntries(
+    images.flatMap(({ kind, url }) => [
+      [`${kind}_import`, { robot: '/http/import', url, max_file_size: linkImageMaxBytes, ignore_errors: ['meta', 'import'] }],
+      [
+        `${kind}_webp`,
+        {
+          use: `${kind}_import`,
+          robot: '/image/resize',
+          format: 'webp',
+          strip: true,
+          width: linkImageSides[kind],
+          height: linkImageSides[kind],
+          resize_strategy: 'fit',
+          zoom: false,
+        },
+      ],
+      [`${kind}_hash`, { use: `${kind}_webp`, robot: '/file/hash', algorithm: 'sha256', result: true }],
+      [
+        kind,
+        {
+          use: `${kind}_hash`,
+          robot: '/s3/store',
+          credentials: appConfig.s3.publicBucketName,
+          host: appConfig.s3.host,
+          no_vhost: true,
+          url_prefix: '',
+          acl: 'public-read',
+          headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+          // `file.meta.hash` is Transloadit's own variable, which it fills per file
+          path: `/${organizationId}/link-cards/\${file.meta.hash}.webp`,
+        },
+      ],
+    ]),
+  );
+  return { auth: { ...auth, max_number_of_files: images.length }, nonce: nanoid(16), steps };
+};
+
+/** Follows an Assembly until it ends; `signal` ends the wait. */
+const awaitAssembly = async (statusUrl: string, signal: AbortSignal): Promise<AssemblyStatus> => {
+  for (;;) {
+    const status = await readAssemblyStatus(statusUrl);
+    if (status.error || (status.ok !== 'ASSEMBLY_UPLOADING' && status.ok !== 'ASSEMBLY_EXECUTING')) return status;
+    await delay(assemblyPollMs, undefined, { signal });
+  }
+};
+
+/**
+ * Copies a page's preview picture and icon into the organization's `link-cards` folder through Transloadit, which
+ * downloads and re-encodes them: the API never reads their bytes, and no metadata or other payload survives.
+ * @param urls The images to copy; a URL that is no public HTTPS address is dropped before Transloadit sees it.
+ * @returns Each kind copied; a kind is missing when its import failed, its file was no image, or `signal` ended the wait.
+ * @throws TransloaditError when Transloadit is unconfigured, rejects the Assembly, or does not respond.
+ */
+export async function copyLinkImages(
+  urls: Record<LinkImageKind, string | null>,
+  organizationId: string,
+  signal: AbortSignal,
+): Promise<Partial<Record<LinkImageKind, LinkImageCopy>>> {
+  const keys = transloaditKeys();
+  if (!keys) throw new TransloaditError('not_configured');
+
+  const wanted = linkImageKinds.flatMap((kind) => {
+    const url = urls[kind];
+    return url ? [{ kind, url }] : [];
+  });
+  const vetted = await Promise.all(
+    wanted.map((image) =>
+      requirePublicHost(image.url).then(
+        () => image,
+        () => null,
+      ),
+    ),
+  );
+  const images = vetted.filter((image) => image !== null);
+  if (!images.length) return {};
+
+  const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
+  const paramsText = JSON.stringify(linkImageParams(images, organizationId, { key: keys.key, expires }));
+  const { assembly_ssl_url: statusUrl } = await postAssembly(paramsText, keys.secret);
+  if (!statusUrl) throw new TransloaditError('incomplete_status');
+
+  const status = await awaitAssembly(statusUrl, signal).catch(() => null);
+  if (status?.ok !== 'ASSEMBLY_COMPLETED') return {};
+  const copies: Partial<Record<LinkImageKind, LinkImageCopy>> = {};
+  for (const { kind } of images) {
+    // The hash step reports the copy; a completed Assembly stored it, since the store step ignores no error.
+    const { hash = '', width = 0, height = 0 } = status.results?.[`${kind}_hash`]?.[0]?.meta ?? {};
+    if (!sha256Pattern.test(hash) || width <= 0 || height <= 0) continue;
+    copies[kind] = { url: `${appConfig.mediaAssetOrigin}/${organizationId}/link-cards/${hash}.webp`, width, height };
+  }
+  return copies;
 }

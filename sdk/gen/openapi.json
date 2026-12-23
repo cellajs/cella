@@ -1933,9 +1933,21 @@
                     "type": "string",
                     "format": "date-time",
                     "description": "Timestamp when the API fetched the page metadata."
+                  },
+                  "playerUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2048
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
                   }
                 },
-                "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+                "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"]
               },
               {
                 "type": "null"
@@ -3085,7 +3097,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "description": "Immutable URL on the media asset origin, keyed by the SHA-256 hash of the image bytes."
+            "description": "Immutable WebP URL on the media asset origin, keyed by the SHA-256 hash of the copy."
           },
           "width": {
             "type": "integer",
@@ -3094,19 +3106,14 @@
           "height": {
             "type": "integer",
             "description": "Image height in pixels."
-          },
-          "contentType": {
-            "type": "string",
-            "enum": ["image/jpeg", "image/png", "image/gif", "image/webp"]
           }
         },
-        "required": ["url", "width", "height", "contentType"],
-        "description": "External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.",
+        "required": ["url", "width", "height"],
+        "description": "External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.",
         "example": {
-          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
           "width": 1200,
-          "height": 630,
-          "contentType": "image/jpeg"
+          "height": 630
         },
         "x-tags": ["embedded", "link-cards", "cella"]
       },
@@ -5905,9 +5912,21 @@
                           "type": "string",
                           "format": "date-time",
                           "description": "Timestamp when the API fetched the page metadata."
+                        },
+                        "playerUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
                         }
                       },
-                      "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"],
+                      "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"],
                       "description": "Creates a link attachment with no `keys` and the link content type."
                     },
                     "draft": {
@@ -7394,9 +7413,21 @@
                               "type": "string",
                               "format": "date-time",
                               "description": "Timestamp when the API fetched the page metadata."
+                            },
+                            "playerUrl": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 2048
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
                             }
                           },
-                          "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt"]
+                          "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"]
                         },
                         {
                           "type": "null"
@@ -12875,7 +12906,7 @@
         "operationId": "resolveLinkCard",
         "tags": ["link-cards", "cella"],
         "summary": "Resolve link card",
-        "description": "Fetches page metadata for a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, and public-bucket copies of its preview image and icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.",
+        "description": "Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, the video player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -12939,17 +12970,16 @@
                   "description": "Three teams, one board and a weekly review: what changed after a quarter.",
                   "publisher": "Example",
                   "image": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
                     "width": 1200,
-                    "height": 630,
-                    "contentType": "image/jpeg"
+                    "height": 630
                   },
                   "icon": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.png",
-                    "width": 180,
-                    "height": 180,
-                    "contentType": "image/png"
+                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.webp",
+                    "width": 64,
+                    "height": 64
                   },
+                  "playerUrl": null,
                   "fetchedAt": "2026-10-21T09:03:11.000Z"
                 },
                 "schema": {
@@ -12998,111 +13028,23 @@
                       ],
                       "description": "Cached copy of the page site icon, or null."
                     },
+                    "playerUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "HTTPS page of the video player a `video` page declares on its own site (`og:video` or `twitter:player`), or null."
+                    },
                     "fetchedAt": {
                       "type": "string",
                       "description": "Timestamp when the API fetched the page metadata."
                     }
                   },
-                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "fetchedAt"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFoundError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "importLinkImage",
-        "tags": ["link-cards", "cella"],
-        "summary": "Import image",
-        "description": "Copies a remote image into the organization's folder in the public bucket and returns its asset URL for use in media blocks. Sniffs image bytes to allow JPEG, PNG, GIF, or WebP up to 2 MB; unsupported or oversized files return `link_card_unavailable` with a `reason`.",
-        "x-enabled-by": {
-          "feature": "linkCards"
-        },
-        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
-        "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "organizationId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "example": {
-                "url": "https://example.org/photo.jpg"
-              },
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Target image HTTPS URL on the default port."
-                  }
-                },
-                "required": ["url"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Image asset",
-            "content": {
-              "application/json": {
-                "example": {
-                  "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.jpg",
-                  "width": 1200,
-                  "height": 630,
-                  "contentType": "image/jpeg"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ImageAsset"
+                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "playerUrl", "fetchedAt"]
                 }
               }
             }

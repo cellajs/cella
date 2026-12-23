@@ -14,16 +14,17 @@ export const linkUnavailable = (reason: string, url: string) =>
 interface FetchLinkOpts {
   accept: string;
   maxBytes: number;
-  signal?: AbortSignal;
+  /** Stops reading at this marker; see `GuardedFetchInit.readUntil`. */
+  readUntil?: string;
 }
 
 /**
- * Fetches a page or an image a member linked, with the app's bot `User-Agent` and no cookie or referrer.
+ * Fetches a page a member linked, with the app's bot `User-Agent` and no cookie or referrer.
  * @throws AppError 400 `link_card_unavailable` for an answer other than 200, and what `guardedFetch` throws.
  */
-export const fetchLink = async (url: string, { accept, maxBytes, signal }: FetchLinkOpts) => {
+export const fetchLink = async (url: string, { accept, maxBytes, readUntil }: FetchLinkOpts) => {
   const headers = { Accept: accept, 'User-Agent': `${appConfig.slug}-bot/1.0 (+${appConfig.frontendUrl})` };
-  const answer = await guardedFetch(url, { headers, maxBytes, maxRedirects, signal });
+  const answer = await guardedFetch(url, { headers, maxBytes, maxRedirects, readUntil });
   if (answer.status !== 200) throw linkUnavailable(`status_${answer.status}`, url);
   return answer;
 };

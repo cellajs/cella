@@ -72,7 +72,7 @@ export interface FeaturesConfig {
   publicCounts: boolean;
   /** User profile sheets; when off, people show by name and avatar and `getUser` returns 404. */
   userProfiles: boolean;
-  /** Web pages added through upload dialogs become link attachments; when off, `resolveLinkCard` and `importLinkImage` return 404. */
+  /** Web pages added through upload dialogs become link attachments, whose video players may load in a frame (`frame-src https:`); when off, `resolveLinkCard` returns 404. */
   linkCards: boolean;
 }
 

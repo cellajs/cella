@@ -672,6 +672,7 @@
   "link_added": "Link added",
   "link_count_one": "{{count, number}} link",
   "link_count_other": "{{count, number}} links",
+  "link_page_unread": "Could not read this page, so nothing was added. Check the address, or add the file itself from Files.",
   "list_view": "List view",
   "live": "Live",
   "live_changes": "Live changes",

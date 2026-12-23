@@ -223,6 +223,10 @@ export type Attachment = {
      * Timestamp when the API fetched the page metadata.
      */
     fetchedAt: string;
+    /**
+     * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
+     */
+    playerUrl: string | null;
   } | null;
   /**
    * Timestamp when the file was last replaced, or null for the original upload. Clients caching the file should refetch when this changes.
@@ -584,11 +588,11 @@ export type StreamError = {
 };
 
 /**
- * External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.
+ * External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.
  */
 export type ImageAsset = {
   /**
-   * Immutable URL on the media asset origin, keyed by the SHA-256 hash of the image bytes.
+   * Immutable WebP URL on the media asset origin, keyed by the SHA-256 hash of the copy.
    */
   url: string;
   /**
@@ -599,7 +603,6 @@ export type ImageAsset = {
    * Image height in pixels.
    */
   height: number;
-  contentType: 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
 };
 
 /**
@@ -1504,6 +1507,10 @@ export type BatchCreateAttachmentsData = {
        * Timestamp when the API fetched the page metadata.
        */
       fetchedAt: string;
+      /**
+       * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
+       */
+      playerUrl: string | null;
     };
     /**
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
@@ -2168,6 +2175,10 @@ export type OpenAttachmentShareResponses = {
        * Timestamp when the API fetched the page metadata.
        */
       fetchedAt: string;
+      /**
+       * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
+       */
+      playerUrl: string | null;
     } | null;
     /**
      * Stored file variants a visitor can presign, with `original` first; empty for a link.
@@ -5605,6 +5616,10 @@ export type ResolveLinkCardResponses = {
      */
     icon: ImageAsset | null;
     /**
+     * HTTPS page of the video player a `video` page declares on its own site (`og:video` or `twitter:player`), or null.
+     */
+    playerUrl: string | null;
+    /**
      * Timestamp when the API fetched the page metadata.
      */
     fetchedAt: string;
@@ -5612,63 +5627,6 @@ export type ResolveLinkCardResponses = {
 };
 
 export type ResolveLinkCardResponse = ResolveLinkCardResponses[keyof ResolveLinkCardResponses];
-
-export type ImportLinkImageData = {
-  body: {
-    /**
-     * Target image HTTPS URL on the default port.
-     */
-    url: string;
-  };
-  path: {
-    tenantId: string;
-    organizationId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image';
-};
-
-export type ImportLinkImageErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Not found
-   */
-  404: NotFoundError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type ImportLinkImageError = ImportLinkImageErrors[keyof ImportLinkImageErrors];
-
-export type ImportLinkImageResponses = {
-  /**
-   * Image asset
-   */
-  200: ImageAsset;
-};
-
-export type ImportLinkImageResponse = ImportLinkImageResponses[keyof ImportLinkImageResponses];
 
 export type LocateLinkData = {
   body?: never;

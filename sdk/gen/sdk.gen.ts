@@ -214,9 +214,6 @@ import type {
   GetYjsTokenData,
   GetYjsTokenErrors,
   GetYjsTokenResponses,
-  ImportLinkImageData,
-  ImportLinkImageErrors,
-  ImportLinkImageResponses,
   InitiateLtiLaunchLoginData,
   InitiateLtiLaunchLoginErrors,
   InitiateLtiLaunchLoginResponses,
@@ -561,7 +558,6 @@ import {
   zGetUploadTokenResponse,
   zGetUserResponse,
   zGetYjsTokenResponse,
-  zImportLinkImageResponse,
   zInviteMembersResponse,
   zJoinOrganizationResponse,
   zLeaveMembershipResponse,
@@ -2456,7 +2452,7 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Resolve link card
  *
- * Fetches page metadata for a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, and public-bucket copies of its preview image and icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
+ * Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, the video player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *
@@ -2474,33 +2470,6 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zResolveLinkCardResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Import image
- *
- * Copies a remote image into the organization's folder in the public bucket and returns its asset URL for use in media blocks. Sniffs image bytes to allow JPEG, PNG, GIF, or WebP up to 2 MB; unsupported or oversized files return `link_card_unavailable` with a `reason`.
- *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image** ·· [importLinkImage](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image) ·· _link-cards · cella_
- *
- * @param {importLinkImageData} options
- * @param {string} options.path.tenantId - `string`
- * @param {string} options.path.organizationId - `string`
- * @param {string} options.body.url - `string`
- * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
- */
-export const importLinkImage = <ThrowOnError extends boolean = true>(
-  options: Options<ImportLinkImageData, ThrowOnError>,
-): RequestResult<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<ImportLinkImageResponses, ImportLinkImageErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zImportLinkImageResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:import-image',
     ...options,
     headers: {
       'Content-Type': 'application/json',

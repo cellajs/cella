@@ -48,7 +48,7 @@ const pixelProp = (props: GroupedBlock['props'], name: string) => {
 
 // Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
 const lookOf = ({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null => {
-  if (type === linkCardBlockType) return !hasChildren && isLinkCardUrl(props.url) ? 'tile' : null;
+  if (type === linkCardBlockType) return hasChildren || !isLinkCardUrl(props.url) ? null : props.look === 'inline' ? 'inline' : 'tile';
   const name = stringProp(props, 'name');
   if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return null;
   if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';

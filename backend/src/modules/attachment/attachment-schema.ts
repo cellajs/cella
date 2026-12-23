@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { linkCardTypes } from 'shared/documents/blocknote-schema-configs';
 import { parseMediaRef } from 'shared/documents/media-ref';
-import { isLinkCardUrl, linkCardTextMax } from 'shared/documents/validate-block-media-urls';
+import { isLinkCardUrl, isPlayerOfPage, linkCardTextMax } from 'shared/documents/validate-block-media-urls';
 import { attachmentKinds, linkContentType } from 'shared/file-kind';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
@@ -50,17 +50,25 @@ const assetUrlSchema = z
   .refine((ref) => parseMediaRef(ref, {}).kind === 'asset', translatedError('error:invalid_link_url'));
 
 /** What a link attachment keeps of its page, as `resolveLinkCard` answered it; the page's title is the row's `name`. */
-const attachmentLinkCardSchema = z.object({
-  url: z.string().max(maxLength.url).refine(isLinkCardUrl, translatedError('error:invalid_link_url')).describe('Target URL of the link.'),
-  description: z.string().max(linkCardTextMax.description).describe('Plain-text page description; empty when none is provided.'),
-  publisher: z.string().max(linkCardTextMax.publisher).describe('Site name reported by the page, or its hostname.'),
-  type: z.enum(linkCardTypes).describe('Link card type derived from the page `og:type`.'),
-  image: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the preview image, or null.'),
-  icon: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the site icon, or null.'),
-  width: z.number().int().min(0).describe('Width of `image` in pixels, or 0 when unknown.'),
-  height: z.number().int().min(0).describe('Height of `image` in pixels, or 0 when unknown.'),
-  fetchedAt: z.iso.datetime().describe('Timestamp when the API fetched the page metadata.'),
-});
+const attachmentLinkCardSchema = z
+  .object({
+    url: z.string().max(maxLength.url).refine(isLinkCardUrl, translatedError('error:invalid_link_url')).describe('Target URL of the link.'),
+    description: z.string().max(linkCardTextMax.description).describe('Plain-text page description; empty when none is provided.'),
+    publisher: z.string().max(linkCardTextMax.publisher).describe('Site name reported by the page, or its hostname.'),
+    type: z.enum(linkCardTypes).describe('Link card type derived from the page `og:type`.'),
+    image: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the preview image, or null.'),
+    icon: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the site icon, or null.'),
+    width: z.number().int().min(0).describe('Width of `image` in pixels, or 0 when unknown.'),
+    height: z.number().int().min(0).describe('Height of `image` in pixels, or 0 when unknown.'),
+    fetchedAt: z.iso.datetime().describe('Timestamp when the API fetched the page metadata.'),
+    playerUrl: z
+      .union([z.string().max(maxLength.url), z.null()])
+      .describe('HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.'),
+  })
+  .refine((card) => card.playerUrl === null || isPlayerOfPage(card.playerUrl, card.url), {
+    ...translatedError('error:invalid_link_url'),
+    path: ['playerUrl'],
+  });
 export type AttachmentLinkCard = z.infer<typeof attachmentLinkCardSchema>;
 
 const attachmentFieldDescriptions = {

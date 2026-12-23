@@ -175,6 +175,7 @@ export const zAttachment = z.object({
       width: z.int().gte(0),
       height: z.int().gte(0),
       fetchedAt: z.iso.datetime(),
+      playerUrl: z.string().max(2048).nullable(),
     })
     .nullable(),
   fileReplacedAt: z.string().nullable(),
@@ -410,13 +411,12 @@ export const zStreamError = z.object({
 });
 
 /**
- * External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.
+ * External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.
  */
 export const zImageAsset = z.object({
   url: z.string(),
   width: z.int(),
   height: z.int(),
-  contentType: z.enum(['image/jpeg', 'image/png', 'image/gif', 'image/webp']),
 });
 
 /**
@@ -957,6 +957,7 @@ export const zBatchCreateAttachmentsBody = z
           width: z.int().gte(0),
           height: z.int().gte(0),
           fetchedAt: z.iso.datetime(),
+          playerUrl: z.string().max(2048).nullable(),
         })
         .optional(),
       draft: z.boolean().optional(),
@@ -1196,6 +1197,7 @@ export const zOpenAttachmentShareResponse = z.object({
       width: z.int().gte(0),
       height: z.int().gte(0),
       fetchedAt: z.iso.datetime(),
+      playerUrl: z.string().max(2048).nullable(),
     })
     .nullable(),
   variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform'])),
@@ -2227,25 +2229,9 @@ export const zResolveLinkCardResponse = z.object({
   publisher: z.string(),
   image: zImageAsset.nullable(),
   icon: zImageAsset.nullable(),
+  playerUrl: z.string().nullable(),
   fetchedAt: z.string(),
 });
-
-export const zImportLinkImageBody = z.object({
-  url: z.string().max(2048),
-});
-
-export const zImportLinkImagePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
-  organizationId: z.string().max(50),
-});
-
-/**
- * Image asset
- */
-export const zImportLinkImageResponse = zImageAsset;
 
 export const zLocateLinkPath = z.object({
   code: z

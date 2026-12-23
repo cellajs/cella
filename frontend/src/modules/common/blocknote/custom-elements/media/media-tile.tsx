@@ -161,11 +161,26 @@ const holdPlayingVideo = (video: HTMLVideoElement | null) => {
   return () => video.removeEventListener('mousedown', keep);
 };
 
-// In the static render, `usePlayingInPlace` plays the source in `data-play-src`.
-function PlayButton({ onClick, src }: { onClick?: () => void; src?: string }) {
+interface PlayButtonProps {
+  onClick?: () => void;
+  /** In the static render, `usePlayingInPlace` plays this video file in place. */
+  src?: string;
+  /** In the static render, `usePlayingInPlace` loads this link card's player in place. */
+  player?: { url: string; title: string };
+}
+
+export function PlayButton({ onClick, src, player }: PlayButtonProps) {
   const { t } = useTranslation();
   return (
-    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
+    <button
+      type="button"
+      className="bn-file-tile-play"
+      aria-label={t('c:play')}
+      data-play-src={src}
+      data-play-player={player?.url}
+      data-play-title={player?.title}
+      onClick={onClick}
+    >
       <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
     </button>
   );
