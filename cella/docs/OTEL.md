@@ -72,7 +72,7 @@ The backend sends the few named events no captured table holds, through [send-na
 The record leaves through the OpenTelemetry Logs API to the same destination as the log lines. Its event name and its body are the type. Its attributes are:
 
 - the detail a count splits by, under its own key, and `event.split_by`, which holds its key
-- the place's ids, under the names a log record gives them: `tenant.id`, `tenant.kind`, `organization.id`, `user.id` and `request.id`
+- the place's ids, under the names a log record gives them: `tenant.kind`, `organization.id`, `user.id` and `request.id`
 
 A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. A security event's record holds neither its subject nor its other details: its activity keeps them. A record CDC sends carries the moment of its change and links to the span its write ran in.
 
@@ -100,7 +100,7 @@ A record holds no email address, name, IP address or sign-in session. Its `user.
 | `cdc.*` | CDC | WAL messages, recorded activities, replication status, API socket health |
 | `yjs.*` | Yjs | Open connections, documents, and active clients |
 
-**Logs:** Log records attach their active trace/span IDs, map logged errors to `exception.*`, and keep request log bodies free of raw paths (path/query go into redacted attributes). CamelCase IDs (`tenantId`, `tenantKind`, `organizationId`, `userId`, `requestId`) map automatically to dotted OTel keys (`tenant.id`, `organization.id`, `user.id`, `request.id`), **except `sessionId`**, which is never mapped to `session.id` because `session.id` identifies the browser page load.
+**Logs:** Log records attach their active trace/span IDs, map logged errors to `exception.*`, and keep request log bodies free of raw paths (path/query go into redacted attributes). CamelCase IDs (`tenantKind`, `organizationId`, `userId`, `requestId`) map automatically to dotted OTel keys (`tenant.kind`, `organization.id`, `user.id`, `request.id`), **except `sessionId`**, which is never mapped to `session.id` because `session.id` identifies the browser page load.
 
 A log line whose sampled span records its exception carries `spanHoldsException`, and repeats of it are counted apart from other lines: a monitor counts that exception from the span alone.
 
@@ -115,7 +115,7 @@ An edit produces two traces joined by its activity row:
 - **Request trace:** Started by the API server span (or continued from the browser's `traceparent` when a DSN is configured).
 - **Change trace:** Started by CDC per change and continued via `_trace` in `sync.activitybus.receive`; the activity row records the originating request's trace ID. SSE frames carry no trace context.
 
-Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.id`/`kind`, `organization.id`/`name`/`timezone`, and `request.background`.
+Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.kind`, `organization.id`/`name`/`timezone`, and `request.background`.
 
 A request span also records three facts about who asked:
 

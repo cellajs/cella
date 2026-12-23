@@ -36,7 +36,7 @@ Organization admins generate a short-lived, single-use registration link for the
 
 An admin pastes the external tool's Dynamic Registration URL, completes its flow, and approves the installation (requiring MFA to approve, enable, reject, or delete). An installed LTI tool is a tenant-scoped service account without API keys. Approval grants nothing until scopes are explicitly enabled:
 
-- **Personal fields:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and tenant ID are always sent.
+- **Personal fields:** Choose which requested fields (name, email, picture) release on launches and NRPS. User ID (consistent across tools), role, language, channel name/short name, and organization ID are always sent.
 - **API access:** Currently NRPS (`member:read` scope) to list context members.
 - **Channel types:** Which context-enabled channel types may add a tab for this tool.
 
@@ -70,7 +70,7 @@ Every tab click starts a new launch and re-checks standing. Login and launch pag
 As a platform, Cella serves context memberships via [NRPS 2.0](https://www.imsglobal.org/spec/lti-nrps/v2p0) when the tool has `member:read` and the launch includes a context:
 
 1. Launches include the NRPS claim (context membership URL + version `2.0`).
-2. The tool exchanges a `private_key_jwt` assertion at `/oauth` for a tenant API token carrying `member:read` ([OAuth](./OAUTH.md#installed-lti-tools)).
+2. The tool exchanges a `private_key_jwt` assertion at `/oauth` for its organization's API token carrying `member:read` ([OAuth](./OAUTH.md#installed-lti-tools)).
 3. The token queries the membership URL, returning active members with their user ID, context roles, and released personal fields (paginated via `limit` ≥ 25 and `Link` headers; `role` filter supported; resource-link `rlid` requests rejected).
 
 Tool access is computed dynamically per request from currently enabled tabs: an enabled tab grants the least-privileged role on that context channel only (nothing above or below). Switching off/removing the tab, disabling the tool, withdrawing the channel type, or archiving/deleting the channel revokes that access immediately.

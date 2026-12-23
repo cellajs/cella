@@ -56,7 +56,7 @@ Each approved LTI tool has a tenant-private row in `oauth_clients` and uses the 
 
 ## Tokens and storage
 
-Every access token is scoped to one tenant API resource (`RFC 8707`): `<apiUrl>/tenants/<tenant>` or `<mcpUrl>/tenants/<tenant>/organizations/<org>/mcp` (other targets or missing targets fail with `invalid_target`; installed LTI tools omit `resource` and receive a tenant API token).
+Every access token is scoped to one organization's API resource (`RFC 8707`): `<apiUrl>/organizations/<org>` or `<mcpUrl>/organizations/<org>/mcp` (other targets or missing targets fail with `invalid_target`; installed LTI tools omit `resource` and receive their organization's API token).
 
 | Component | Details |
 | --- | --- |

@@ -9,7 +9,7 @@ The application enforces tenant isolation on its own by authenticating actors, s
 
 ## Security contract
 
-Application authorization must remain sound even if RLS is disabled: removing RLS must never broaden any query. Every lookup filters by tenant (from the route guard or parent row), and every organization-bound product query filters by both tenant and organization.
+Application authorization must remain sound even if RLS is disabled: removing RLS must never broaden any query. Every lookup filters by tenant (from the route guard or parent row), and every organization-bound product query filters by its organization, whose ID is also its tenant's ID.
 
 Channel, membership, and account tables rely solely on application checks. On product and collaborative-document tables, application checks and RLS backstop each other **across tenants**, never within one tenant:
 
@@ -19,9 +19,9 @@ Channel, membership, and account tables rely solely on application checks. On pr
 
 ## What RLS covers
 
-Every table with `tenant_id` is under RLS (product tables, `yjs_documents` and `yjs_updates` in the template) unless an allowlist lists it. Channel, membership, and account tables have no RLS and rely on guards and permissions.
+Every table with `organization_id` is under RLS (product tables, `yjs_documents` and `yjs_updates` in the template) unless an allowlist lists it. Channel, membership, and account tables have no RLS and rely on guards and permissions.
 
-A table outside RLS is allowlisted with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/product-tables.app.ts`); release verification requires the tenant policy on every other table with `tenant_id`. Every table with `organization_id` or a foreign key to a tenant-scoped table must carry its own `tenant_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
+A table outside RLS is allowlisted with a documented reason (apps register exclusions in `appTenantTablesOutsideRls` in `backend/src/db/product-tables.app.ts`); release verification requires the tenant policy on every other table with `organization_id`. Every table with a foreign key to an organization or a tenant-scoped table must carry its own `organization_id` (only a few allowlisted cross-tenant template tables omit it; app tables never do), and every product must declare a channel parent.
 
 ## Tenant helpers
 
@@ -35,15 +35,15 @@ Keep all queries inside the callback; product queries filter soft-deleted rows t
 
 ## Tenant policy
 
-Each RLS table carries one policy across all commands (declared via `backend/src/db/rls-helpers.ts`): `runtime_role` reads and writes only rows matching the transaction's tenant, and none when unset. **RLS checks only the tenant, never the actor.**
+Each RLS table carries one policy across all commands (declared via `backend/src/db/rls-helpers.ts`): `runtime_role` reads and writes only rows whose `organization_id` matches the transaction's tenant, and none when unset. **RLS checks only the tenant, never the actor.**
 
 Database constraints and triggers backstop guards and RLS:
 
 | Guarantee | Enforced by | Caveat |
 | --- | --- | --- |
-| Tenant and organization match | Composite `(tenant_id, organization_id)` FKs on product and membership tables; unique `organizations.tenant_id` (one org per tenant, created with it) | Does not authorize the actor |
-| Channel references stay in-tenant | Composite `(tenant_id, <channel>_id)` FKs plus a check binding `channel_id` to its `channel_type` column | Excludes host ID arrays, polymorphic IDs, and nulls |
-| Immutable product identity | Triggers lock `tenant_id`, `organization_id`, tombstones once set, and stored file buckets/keys | Nested ancestors may still move inside the tenant |
+| Tenant and organization match | `organization_id` FKs to `organizations` on product and membership tables; `organizations.id` keys to `tenants.id` (one org per tenant, same ID, created with it) | Does not authorize the actor |
+| Channel references stay in-tenant | Composite `(organization_id, <channel>_id)` FKs plus a check binding `channel_id` to its `channel_type` column | Excludes host ID arrays, polymorphic IDs, and nulls |
+| Immutable product identity | Triggers lock `organization_id`, tombstones once set, and stored file buckets/keys | Nested ancestors may still move inside the tenant |
 | Immutable auth and machine records | Triggers lock tenant kind, session account, identity provider/subject, API key hash/scopes, and LTI context/tab channel; revocation is write-once and expiry only moves earlier | Does not block `runtime_role` delete-and-reinsert |
 | Membership identity and audit history | Triggers lock membership identity and restrict writes or truncates on `system_roles`, `activities`, and sync tables to `admin_role` | `admin_role` can still delete activities |
 
