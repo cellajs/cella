@@ -44,7 +44,7 @@ const templateLeaves: readonly TemplateLeaf[] = [
     path: 'federations',
     value: '{} as Record<string, FederationConfig>',
     comment:
-      "Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's connection names one entry and the institution behind it. A new app starts with none; the template's own config declares `surfconext` as a worked example.",
+      "Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's connection identifies one entry and the institution behind it. A new app starts with none; the template's own config declares `surfconext` as a worked example.",
   },
   { path: 'gleapToken', value: "''" },
   {
@@ -250,7 +250,7 @@ export const channelShapeEdits: readonly ShapeEdit[] = [
 
 /**
  * The channel shape's files after its edits, by path.
- * @throws Error naming the edit whose `from` its file holds no longer, or more than once.
+ * @throws Error stating the edit whose `from` its file holds no longer, or more than once.
  */
 export function applyShapeEdits(edits: readonly ShapeEdit[], read: (file: string) => string): Map<string, string> {
   const files = new Map<string, string>();
@@ -295,6 +295,6 @@ if (import.meta.main) {
     };
     const manifestPaths: string[] = [...remove, ...empty, ...Object.keys(copy), ...Object.keys(link), ...Object.values<string>(edit)];
     const missing = manifestPaths.filter((path) => !existsSync(join(repoRoot, path)));
-    if (missing.length) throw new Error(`cella/create-cella.json names paths the template lacks: ${missing.join(', ')}.`);
+    if (missing.length) throw new Error(`cella/create-cella.json lists paths the template lacks: ${missing.join(', ')}.`);
   }
 }

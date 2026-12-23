@@ -73,7 +73,7 @@ describe('sendSignal: who hears it', () => {
     expect(otherOrg).toEqual([]);
   });
 
-  it('carries the counter a counted signal was given, and no counter field otherwise', async () => {
+  it('carries the counter a durable signal was given, and no counter field otherwise', async () => {
     const frames = openStream('user-a');
 
     await sendSignal(testSignalType, toUser('user-a'), { organizationId: org, counter: 5 });

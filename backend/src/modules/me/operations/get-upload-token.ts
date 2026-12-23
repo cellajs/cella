@@ -98,7 +98,7 @@ export async function getUploadTokenOp(ctx: UserContext, { organizationId, templ
   }
 
   const signed = signedUploadParams(templateId, sub, maxFiles);
-  // No row names a system upload: a sent newsletter does.
+  // No row holds a system upload: a sent newsletter does.
   if (signed && !isSystemUpload) await scheduleUnusedUploads({ bucketName, sub, organizationId: organizationId ?? null });
   return { sub, publicBucket, s3: !!env.S3_ACCESS_KEY_ID, params: signed?.params ?? null, signature: signed?.signature ?? null };
 }

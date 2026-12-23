@@ -229,7 +229,7 @@ describe('Bundles', async () => {
     await clearSecurityTestData();
   });
 
-  it('must not start a volume that names a file the caller may not read, of another organization or none at all', async () => {
+  it('must not start a volume that lists a file the caller may not read, of another organization or none at all', async () => {
     const { id } = await create();
     for (const attachmentId of [draftId, foreignId, generateId()]) {
       const result = await start(id, { volume: 1, files: [fileOf(readableId), fileOf(attachmentId)], textCount: 0, textBytes: 0 });
@@ -240,7 +240,7 @@ describe('Bundles', async () => {
     expect((await rowOf(id))?.volumes[0]?.status).toBe('pending');
   });
 
-  it('must not start a volume that names a file the caller may not read, though another of its files is only unsignable', async () => {
+  it('must not start a volume that lists a file the caller may not read, though another of its files is only unsignable', async () => {
     const { id } = await create();
     const result = await start(id, {
       volume: 1,
@@ -283,7 +283,7 @@ describe('Bundles', async () => {
     expect((await rowOf(id))?.volumes[0]).toMatchObject({ status: 'pending', startedAt: null });
   });
 
-  it('must not start a volume with a path that leaves the zip, repeats another, takes a written file or names a template variable', async () => {
+  it('must not start a volume with a path that leaves the zip, repeats another, takes a written file or holds a template variable', async () => {
     const { id } = await create();
     const rejectedPaths = [
       ['../escape.pdf'],
@@ -295,14 +295,14 @@ describe('Bundles', async () => {
       ['files/${assembly.id}.pdf'],
     ];
     for (const paths of rejectedPaths) {
-      // A file of its own per path: a path taken twice is rejected as a path, not as one file named twice
+      // A file of its own per path: a path taken twice is rejected as a path, not as one file listed twice
       const files = paths.map((filePath, index) => fileOf(index ? hugeId : readableId, filePath));
       await expectRejection(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request', paths.join(', '));
     }
     expect(sentAssemblies()).toEqual([]);
   });
 
-  it('must not start a volume that names one file twice, which would pack its bytes twice', async () => {
+  it('must not start a volume that lists one file twice, which would pack its bytes twice', async () => {
     const { id } = await create();
     const files = [fileOf(readableId, 'a/one.pdf'), fileOf(readableId, 'b/two.pdf')];
     await expectRejection(await start(id, { volume: 1, files, textCount: 0, textBytes: 0 }), 400, 'invalid_request');
@@ -419,7 +419,7 @@ describe('Bundles', async () => {
     expect(await rowOf(id)).toEqual(deleted);
   });
 
-  it('tells the creator a bundle settled, though its settle names no writer', async () => {
+  it('tells the creator a bundle settled, though its settle identifies no writer', async () => {
     const { id, volume } = await started();
     await notify(id, 1, volume.token, completed(volume.assemblyId));
 
@@ -661,7 +661,7 @@ describe('Bundles', async () => {
       expect(text).not.toContain(token);
       expect(text).not.toContain('X-Amz-Signature');
     }
-    // The upload target names the Assembly on purpose: the browser's uploads join it.
+    // The upload target identifies the Assembly on purpose: the browser's uploads join it.
     expect(JSON.stringify(target.data)).toContain(assemblyId);
   });
 });

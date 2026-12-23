@@ -9,13 +9,13 @@ import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /**
- * Removes all institution identities and secondary emails for a target user and revokes their sessions.
+ * Deletes all institution identities and secondary emails for a target user and revokes their sessions.
  * @throws Same errors as `findRecoveryTarget`.
  */
 export async function deleteUserIdentitiesOp(ctx: UserContext, userId: string) {
   const user = await findRecoveryTarget(ctx, userId);
 
-  const removed = await ctx.var.db.transaction(async (tx) => {
+  const deleted = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     const identities = await deleteSsoIdentities(txCtx, { userId });
     const emails = await deleteSecondaryEmails(txCtx, { userId, primary: user.email });
@@ -23,8 +23,8 @@ export async function deleteUserIdentitiesOp(ctx: UserContext, userId: string) {
     return { identities: identities.length, emails: emails.length };
   });
 
-  if (removed.identities + removed.emails > 0) sendAccountSecurityEmail(user, 'admin-identities-removed');
+  if (deleted.identities + deleted.emails > 0) sendAccountSecurityEmail(user, 'admin-identities-removed');
   await revokeUserSessionsOp(ctx, userId);
 
-  return removed;
+  return deleted;
 }

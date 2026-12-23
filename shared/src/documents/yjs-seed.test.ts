@@ -28,7 +28,7 @@ describe('buildYjsSeed', () => {
     expect(a.seedId).toBe(b.seedId);
   });
 
-  it('names a seed with a UUID the seed id column and its schemas take', () => {
+  it('identifies a seed with a UUID the seed id column and its schemas take', () => {
     expect(z.uuid().safeParse(buildYjsSeed(task, description('Hello')).seedId).success).toBe(true);
     expect(z.uuid().safeParse(buildYjsSeed(task, null).seedId).success).toBe(true);
   });

@@ -71,7 +71,7 @@ export const useColumns = () => {
   const columns: TableColumn<Tenant>[] = [
     checkboxColumn(),
     {
-      // A tenant is named by the organization it holds.
+      // A tenant takes its name from the organization it holds.
       key: 'organization',
       name: t('c:organization'),
       sortable: true,

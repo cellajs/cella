@@ -27,11 +27,11 @@ export const notificationSchema = notificationRowSchema.extend({
   channel: channelMinimalBaseSchema.nullable(),
   /** The row's organization; null once deleted. */
   organization: minimalBaseSchema('organization').nullable(),
-  /** The thread's name, as the digest names it: for a comment or reply the row it belongs to, else the subject's own. */
+  /** The thread's name, as the digest states it: for a comment or reply the row it belongs to, else the subject's own. */
   subjectName: z.string(),
 });
 
-/** A page of the inbox holds at most 100 rows: each one names its actor, channel and subject. */
+/** A page of the inbox holds at most 100 rows: each one identifies its actor, channel and subject. */
 export const notificationListQuerySchema = pageQuerySchema.extend({
   maxPageSize: maxPageSizeSchema(100),
   unread: booleanTransformSchema.describe('Return only unread notifications.'),

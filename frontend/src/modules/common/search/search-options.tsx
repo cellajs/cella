@@ -158,7 +158,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
             <span className={cn('truncate', option.labelClassName)}>
               <HighlightText text={option.label} />
             </span>
-            {/* Names the filter, whose heading is out of view here; a match icon already marks it */}
+            {/* Labels the filter, whose heading is out of view here; a match icon already marks it */}
             {!group.matchIcon && <span className="text-muted-foreground shrink-0 text-xs">{group.label}</span>}
             {option.count !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{option.count}</span>}
           </ComboboxItem>

@@ -59,7 +59,7 @@ export async function runCatchup(
       written.set(product.rowId(row), value);
     }
 
-    // A frame names a row once per interval with its latest change: the witness is judged by the values it holds.
+    // A frame lists a row once per interval with its latest change: the witness is judged by the values it holds.
     const witnessed = () => [...written].every(([id, value]) => witness.rows.get(id) === value);
     if ((await waitFor(() => witnessed() && !witness.busy, caughtUpWithinMs)) === null) throw new Error('the witness never held every written row');
     const target = witness.cursor ?? 0;

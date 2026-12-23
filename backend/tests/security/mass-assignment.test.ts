@@ -17,7 +17,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 interface Row {
   route: string;
-  /** The update, naming columns the caller may not set beside one they may. */
+  /** The update, specifying columns the caller may not set beside one they may. */
   send: () => Promise<TestResult>;
   row: () => Promise<Record<string, unknown>>;
   /** The permitted field, as sent: proof that the update ran. */

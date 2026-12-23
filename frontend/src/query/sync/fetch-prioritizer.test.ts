@@ -81,7 +81,7 @@ describe('fetch-prioritizer', () => {
     expect(isListInvalidated()).toBe(true);
     expect(syncedRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1', rows });
 
-    // The row's next change names its new position, and its range starts where the cursor moved to.
+    // The row's next change holds its new position, and its range starts where the cursor moved to.
     fetchRange.mockResolvedValue({ status: 'ok', rows: [], complete: true });
     cacheList();
     enqueueRange({ ...base, afterSeq: 8, untilSeq: 9 });

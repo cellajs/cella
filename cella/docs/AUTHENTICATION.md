@@ -72,7 +72,7 @@ Actions that modify account security or grant persistent access require verifica
 | Action | Holds passkey or TOTP | No factor, recent sign-in | No factor, older sign-in |
 | --- | --- | --- | --- |
 | Read a system route | Factor (anytime in session) | Set up a factor | Set up a factor |
-| Mint an API key, create/re-enable a service account, grant OAuth consent, write on a system route | Factor | Set up a factor | Set up a factor |
+| Generate an API key, create/re-enable a service account, grant OAuth consent, write on a system route | Factor | Set up a factor | Set up a factor |
 | Link an SSO identity, invite or promote to a role that administers | Factor | Emailed code | Emailed code |
 | Add a passkey or TOTP, end another session, delete the account | Factor | Passes | Emailed code |
 | Delete a passkey or TOTP, toggle MFA | Factor | | |

@@ -60,8 +60,8 @@ describe('CSV', () => {
     ['short rows, padded', 'a,b,c\nd', [['a', 'b', 'c'], ['d', '', '']]],
     ['blank lines, skipped', 'a,b\n\nc,d', [['a', 'b'], ['c', 'd']]],
     ['a blank line in one column, skipped', 'a\n\nb', [['a'], ['b']]],
-    ['an Excel line naming the delimiter', 'sep=;\nName;Value\na;1,5', [['Name', 'Value'], ['a', '1,5']]],
-    ['an Excel line naming a tab, after a byte order mark', '\uFEFFsep=\t\r\na\tb', [['a', 'b']]],
+    ['an Excel line specifying the delimiter', 'sep=;\nName;Value\na;1,5', [['Name', 'Value'], ['a', '1,5']]],
+    ['an Excel line specifying a tab, after a byte order mark', '\uFEFFsep=\t\r\na\tb', [['a', 'b']]],
     ['sep= in a cell of the first line', 'sep=;x,y', [['sep=;x', 'y']]],
     ['nothing', '', []],
   ])('reads %s', (_name, csv, rows) => {

@@ -209,7 +209,7 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     await retireDocument(c);
   });
 
-  it('discardLogRows deletes exactly the rows it was given, in the document it names', async () => {
+  it('discardLogRows deletes exactly the rows it was given, in the given document', async () => {
     const c = ctx(ids.discard);
     const other = ctx(ids.compaction);
     const seedId = await insertDocument(adminClient, c, new Uint8Array());

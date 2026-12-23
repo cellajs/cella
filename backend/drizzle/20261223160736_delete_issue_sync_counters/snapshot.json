@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "aa4d3046-62fb-463a-99f4-6c7c09f19c3d",
+  "prevIds": [
+    "50365cb2-ce58-4a55-9713-c6000546aad6"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "sync_incidents"
+      ],
+      "writes": [
+        "s|ck|public.sync_incidents.sync_incidents_reason_check"
+      ],
+      "reads": [
+        "n|tbl|public.sync_incidents",
+        "n|sch|public",
+        "n|col|public.sync_incidents.reason",
+        "e|col|public.sync_incidents.reason"
+      ],
+      "sqlHash": "6112a703ab5cca8f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"sync_incidents\",\"sync_incidents_reason_check\"]",
+      "set": {
+        "value": "\"reason\" IN ('requested', 'lost_slot', 'lost_counters', 'wrong_counters', 'interrupted', 'bulk_write')"
+      }
+    }
+  ]
+}

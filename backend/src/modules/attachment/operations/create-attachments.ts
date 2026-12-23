@@ -27,7 +27,7 @@ const served = (rows: AttachmentModel[]) => rows.map((row) => servedRow(attachme
  * @returns `created` is true when this request inserted a row; a replayed item comes back as its stored row.
  * @throws AppError 403 `restrict_by_app` past the tenant's attachment quota.
  * @throws AppError 400 `storage_key` for a key outside the uploader's prefix.
- * @throws AppError 400 `missing_object` for a key that names no stored object.
+ * @throws AppError 400 `missing_object` for a key that identifies no stored object.
  */
 export async function createAttachmentsOp(
   ctx: OrgContext,
@@ -40,7 +40,7 @@ export async function createAttachmentsOp(
   if (fresh.length === 0) return { results: await withActorRefs(ctx, served(replayed)), rejectedIds: [], created: false };
 
   const now = getIsoDate();
-  // The upload template decides the bucket, never the client: a row names only storage its upload used.
+  // The upload template decides the bucket, never the client: a row identifies only storage its upload used.
   const storage = uploadStorage('attachment');
   // The backend later signs these keys: they must name the caller's uploads, checked before the bucket is asked.
   if (fresh.some(({ keys }) => !liesInUploaderStorage(keys, organization.id, ctx.var.actor.id, { allowLocal: true }))) {

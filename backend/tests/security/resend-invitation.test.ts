@@ -95,7 +95,7 @@ describe('Resend an invitation', async () => {
     await expectRejection(old, 401, 'invitation_not_found');
   });
 
-  it('names an expired invitation on the error page by its token id, so the page can ask for a new link', async () => {
+  it('identifies an expired invitation on the error page by its token id, so the page can ask for a new link', async () => {
     const { token, rawToken } = await expiredInvitation();
 
     // Outside test mode the rejection is the redirect a browser opening the link sees.
@@ -117,7 +117,7 @@ describe('Resend an invitation', async () => {
     expect(mailer.sendEmails).toHaveBeenCalledTimes(1);
   });
 
-  it('must not re-mint a declined invitation via resend-invitation', async () => {
+  it('must not reissue a declined invitation via resend-invitation', async () => {
     const { token, invitation } = await expiredInvitation();
     await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
 
@@ -128,7 +128,7 @@ describe('Resend an invitation', async () => {
     expect(await invitationTokensOf(invitedEmail)).toEqual([token]);
   });
 
-  it('must not re-mint an accepted or revoked invitation via resend-invitation', async () => {
+  it('must not reissue an accepted or revoked invitation via resend-invitation', async () => {
     const { token, invitation } = await expiredInvitation();
     // Accepting the invitation or deleting its channel deletes the row, and its tokens with it.
     await db.delete(invitationsTable).where(eq(invitationsTable.id, invitation.id));
@@ -225,7 +225,7 @@ describe('Resend an invitation', async () => {
     await expectRejection(invited, 400, 'form.invalid_type');
     await expectRejection(unknown, 400, 'form.invalid_type');
 
-    // An id that names no invitation also returns 204.
+    // An id that identifies no invitation also returns 204.
     const { response } = await resend({ tokenId: generateId() });
     expect(response.status).toBe(204);
 
@@ -276,7 +276,7 @@ describe('Resend a pending invitation from the pending list', async () => {
     expect(await emailedAt()).not.toBeNull();
   });
 
-  it('must not re-mint a declined invitation via the pending list', async () => {
+  it('must not reissue a declined invitation via the pending list', async () => {
     const { headers, path, token, invitation } = await setup();
     await db.update(invitationsTable).set({ status: 'declined', declinedAt: getIsoDate() }).where(eq(invitationsTable.id, invitation.id));
 

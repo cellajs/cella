@@ -4,7 +4,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { type GetPublicCountsResponse, getPublicCounts } from 'sdk';
 import { appConfig } from 'shared';
 
-// The counted types: users and channel types, as the response names them.
+// The counted types: users and channel types, as the response lists them.
 const zeroCounts = Object.fromEntries(['user', ...appConfig.channelEntityTypes].map((type) => [type, 0])) as GetPublicCountsResponse;
 
 export const publicCountsQueryOptions = () =>

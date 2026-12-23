@@ -44,7 +44,7 @@ vi.mock('#/lib/pg-boss', async (importOriginal) => {
   return { ...actual, getPgBoss: vi.fn(async () => producer) };
 });
 
-// No test reaches object storage: by default every key names a stored 1-byte object and every delete succeeds.
+// No test reaches object storage: by default every key identifies a stored 1-byte object and every delete succeeds.
 // Its client sends over `node:https`, which the `fetch` stub below does not cover.
 vi.mock('#/lib/object-storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/lib/object-storage')>();

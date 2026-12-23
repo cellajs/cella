@@ -48,7 +48,7 @@ function seatSheet(sheet: HTMLDivElement) {
   };
 }
 
-/** The box of a suggestion menu, in the dropdown menu's look and below `sm` in a bottom sheet; the editor's `aria-controls` names its id. */
+/** The box of a suggestion menu, in the dropdown menu's look and below `sm` in a bottom sheet; the editor's `aria-controls` holds its id. */
 export function SuggestionList({ children }: { children: ReactNode }) {
   const isMobile = useBreakpointBelow('sm');
   const suggestionMenu = useExtension(SuggestionMenu);
@@ -88,7 +88,7 @@ export function SuggestionList({ children }: { children: ReactNode }) {
 }
 
 interface SuggestionRowProps {
-  /** Place in the list: the editor's `aria-activedescendant` names the row by it. */
+  /** Place in the list: the editor's `aria-activedescendant` identifies the row by it. */
   index: number;
   icon: ReactNode;
   title: string;

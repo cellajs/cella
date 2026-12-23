@@ -13,7 +13,7 @@ interface AboutSectionHeaderProps {
   text?: TKey;
   /** Elements `<Trans>` interpolates into `text`, such as links. */
   textComponents?: readonly ReactElement[] | Record<string, ReactElement>;
-  /** Section id the title's copy-link button names: a title without one gets no button. */
+  /** Section id the title's copy-link button links to: a title without one gets no button. */
   hash?: string;
   className?: string;
 }

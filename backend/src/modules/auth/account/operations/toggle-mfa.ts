@@ -27,7 +27,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
   const { updatedUser, changed } = await mfaFactorRules.locked(user.id, async (txCtx) => {
     if (mfaRequired) {
       await mfaFactorRules.requireCanEnable(txCtx, user.id);
-      // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
+      // `factor` steps up the mfa session issued below; an SSO-proven session has none and must step up first.
       if (!factor) throw stepUpRequired(methods);
     }
     // Read under lock to send security email and event only when this request flips the flag.
@@ -47,7 +47,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
 
   if (updatedUser.mfaRequired && factor) {
     // Overwrite the session cookie (one Set-Cookie per name, RFC 6265bis 4.1.1).
-    // Current session is already revoked; clear the cookie if minting the new session throws (e.g., admin IP check).
+    // Current session is already revoked; clear the cookie if issuing the new session throws (e.g., admin IP check).
     await setUserSession(ctx, user, session.authMethod, { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;

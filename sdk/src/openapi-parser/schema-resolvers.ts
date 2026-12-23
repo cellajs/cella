@@ -136,7 +136,7 @@ function resolveNode(
     return merged;
   }
 
-  // A schema that names no type and no alternatives allows any value.
+  // A schema that specifies no type and no alternatives allows any value.
   const result = node(schema.type ?? (schema.anyOf || schema.oneOf ? undefined : 'any'));
 
   if (schema.description) result.description = schema.description;

@@ -339,7 +339,7 @@ describe('collectMessage: a bulk transaction', () => {
     vi.useRealTimers();
   });
 
-  it('records none of its changes: the pending flush goes first, then one rebuild naming the transaction, then its commit is acknowledged', async () => {
+  it('records none of its changes: the pending flush goes first, then one rebuild identifying the transaction, then its commit is acknowledged', async () => {
     const { acknowledge } = serviceWith();
 
     // A committed transaction waits in the flush buffer for the window of the one before it to end.
@@ -461,7 +461,7 @@ describe('collectMessage: a message of the API that does not hold', () => {
       securityEventPrefix,
     ]);
     expect(flushHasFailed()).toBe(false);
-    // The change alone is recorded, with the actor its row names.
+    // The change alone is recorded, with the actor its row holds.
     expect(recordAndHandOver).toHaveBeenCalledOnce();
     const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.actorId : 'event'))).toEqual(['user-1']);

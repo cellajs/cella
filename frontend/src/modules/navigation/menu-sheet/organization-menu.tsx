@@ -21,7 +21,7 @@ const hasTabsInMenu = showsChannelTabsInMenu('organization');
 interface MenuSheetOrganizationProps {
   organization: UserMenuItem;
   menu: UserMenu;
-  /** True when the organization switcher above already names the organization. */
+  /** True when the organization switcher above already identifies the organization. */
   hasSwitcher: boolean;
 }
 

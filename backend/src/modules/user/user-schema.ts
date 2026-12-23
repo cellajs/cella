@@ -25,7 +25,7 @@ const userFlagKeys = objectKeys(appConfig.defaultUserFlags);
 export const userFlagsSchema = z.object(recordFromKeys(userFlagKeys, () => z.boolean()));
 
 export const userSchema = createSelectSchema(usersTable, { email: z.email().nullable(), languageCode: languageSchema, userFlags: userFlagsSchema })
-  // A profile, which names no writers: who last changed it stays in the database.
+  // A profile, which holds no writers: who last changed it stays in the database.
   .omit({ updatedBy: true })
   .extend({
     isAnonymous: z.boolean().openapi({

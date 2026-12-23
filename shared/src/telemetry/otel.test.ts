@@ -73,7 +73,7 @@ describe('createOtelSDK', () => {
   });
 
   it.each(['variable', 'config'] as const)(
-    'exports every signal to the endpoint the %s names, with the key of the headers variable',
+    'exports every signal to the endpoint the %s specifies, with the key of the headers variable',
     async (source) => {
       const requests: { path?: string; key?: string | string[] }[] = [];
       const server = createServer((req, res) => {

@@ -58,7 +58,7 @@ export interface ViewMenuProps<TRow extends object> {
   lead?: ReactNode;
   /** Short text the button shows in place of its label, such as the period "14d". */
   value?: string;
-  /** A state the menu holds that stays on, such as a live follow: the button takes the brand's color, and this text names it to a screen reader. */
+  /** A state the menu holds that stays on, such as a live follow: the button takes the brand's color, and this text labels it for a screen reader. */
   highlight?: string;
   /** App rows after the built-in sections, made of dropdowner items like `DropdownToggleItem`. */
   children?: ReactNode;

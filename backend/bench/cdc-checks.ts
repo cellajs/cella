@@ -109,10 +109,10 @@ export async function syncCounterFindings(waitSeconds = 60): Promise<string[]> {
   try {
     const since = await requestSyncCounters(db, 'verify');
     const { responded, differences } = await awaitSyncCounterResult(db, 'verify', since, waitSeconds);
-    if (!responded) return [`CDC did not verify its books within ${waitSeconds} s`];
+    if (!responded) return [`CDC did not verify its sync counters within ${waitSeconds} s`];
     if (differences.length === 0) return [];
     return [
-      `${differences.length} counter(s) differed from the tables, and CDC rebuilt its books`,
+      `${differences.length} counter(s) differed from the tables, and CDC rebuilt its sync counters`,
       ...differences.slice(0, 5).map(({ channelKey, key, stored, counted }) => `${key} of ${channelKey} held ${stored}, the tables give ${counted}`),
     ];
   } finally {

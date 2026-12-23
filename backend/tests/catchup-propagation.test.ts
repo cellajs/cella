@@ -30,7 +30,7 @@ vi.mock('shared', async (importOriginal) => {
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
 /**
- * A propagation hint names only rows the caller may read, and never tells that a hidden row exists.
+ * A propagation hint lists only rows the caller may read, and never tells that a hidden row exists.
  * The hint read runs in the caller's tenant, tombstones included.
  */
 describe('Catchup propagation hints', async () => {
@@ -88,11 +88,11 @@ describe('Catchup propagation hints', async () => {
   });
 
   // The client patches every host column its config declares: one hint per embedded product is the contract.
-  it('must not name a changed row the caller cannot read in a hint, and names the embedded product once however many hosts embed it', async () => {
+  it('must not list a changed row the caller cannot read in a hint, and lists the embedded product once however many hosts embed it', async () => {
     expect(await hintsOf(member)).toEqual([{ embeddedProductType: 'attachment', update: [readable], remove: [removed], untilSeq: cursor + 3 }]);
   });
 
-  it('names every changed row, the soft-deleted one as removed, to a caller who reads them all (positive control)', async () => {
+  it('lists every changed row, the soft-deleted one as removed, to a caller who reads them all (positive control)', async () => {
     const [hint] = (await hintsOf(admin)) ?? [];
     expect(hint?.update.toSorted()).toEqual([readable, hidden].toSorted());
     expect(hint?.remove).toEqual([removed]);
@@ -108,7 +108,7 @@ describe('Catchup propagation hints', async () => {
     expect((await hintsOf(admin))?.map(({ untilSeq }) => untilSeq)).toEqual([cursor + 4]);
   });
 
-  it('names no row of an organization where more changed than one hint names, and says so: the client refetches the host lists', async () => {
+  it('lists no row of an organization where more changed than one hint lists, and says so: the client refetches the host lists', async () => {
     const bulk = await createTestOrganization();
     const bulkAdmin = await createOrgUser(bulk.id, 'hints-bulk-admin', adminRole);
     const bulkPlan = await seedAttachmentHome(bulk, bulkAdmin.id);

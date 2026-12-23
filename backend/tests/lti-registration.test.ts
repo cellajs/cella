@@ -250,7 +250,7 @@ describe('LTI registration', async () => {
     });
   });
 
-  // A configuration naming another platform's issuer would let launches signed by that platform pass.
+  // A configuration specifying another platform's issuer would let launches signed by that platform pass.
   it('rejects a configuration whose issuer is not the address it is served from', async () => {
     const { link } = await createRegistrationLink();
     const platform = fakePlatform(platformConfiguration({ issuer: 'https://other-platform.example.edu' }));
@@ -333,8 +333,8 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(1);
   });
 
-  // Attack: a client id another tenant holds for this issuer is rejected without naming that tenant or its connection.
-  it('rejects a client id the platform gave before, naming the connection only to its own tenant', async () => {
+  // Attack: a client id another tenant holds for this issuer is rejected without identifying that tenant or its connection.
+  it('rejects a client id the platform gave before, identifying the connection only to its own tenant', async () => {
     const own = await createRegistrationLink();
     const ownPlatform = fakePlatform();
     await db.insert(connectionsTable).values(heldConnection(own.org.id, issuer, ownPlatform.clientId));

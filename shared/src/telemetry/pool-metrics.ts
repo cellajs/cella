@@ -24,7 +24,7 @@ export const isPool = (value: unknown): value is PoolCounts =>
 /** Reports a pool's connections by the database client conventions. */
 export function registerPoolMetrics(meter: Meter, { name, load }: ObservedPool): void {
   const count = meter.createObservableUpDownCounter('db.client.connection.count', {
-    description: 'Connections of the pool in the state the state attribute names.',
+    description: 'Connections of the pool in the state the state attribute holds.',
     unit: '{connection}',
     valueType: ValueType.INT,
   });

@@ -18,7 +18,7 @@ describe('createActivity actor', () => {
     expect(activity).toMatchObject({ resourceType: 'api_key', type: 'api_key.created', organizationId: 'o1', actorId: 'p-owner' });
   });
 
-  it('names no actor for a system role assignment without context, not the assignee', () => {
+  it('identifies no actor for a system role assignment without context, not the assignee', () => {
     const row = { id: 'r1', userId: 'u-assignee', role: 'admin' };
     const activity = createActivity(metaFor('system_roles'), row, 'create');
     expect(activity).toMatchObject({ resourceType: 'system_role', kind: 'access', source: 'none', actorId: null });
@@ -30,14 +30,14 @@ describe('createActivity actor', () => {
     expect(activity).toMatchObject({ resourceType: 'service_account', actorId: 'p-editor', organizationId: 'o1' });
   });
 
-  it('names no actor for a server-driven update, not the row creator', () => {
+  it('identifies no actor for a server-driven update, not the row creator', () => {
     const row = { id: 's1', organizationId: 'o1', createdBy: 'p-owner', updatedAt: '2026-11-27T10:00:00.000Z', updatedBy: null };
     const activity = createActivity(metaFor('service_accounts'), row, 'update');
-    // Naming the creator makes the server's write an own echo to the creator's browser tab whose stx the row still holds.
+    // Identifying the creator as the actor makes the server's write an own echo to the creator's browser tab whose stx the row still holds.
     expect(activity.actorId).toBeNull();
   });
 
-  it('names no actor for a hard delete, not the last writer', () => {
+  it('identifies no actor for a hard delete, not the last writer', () => {
     const row = { id: 'm1', organizationId: 'o1', userId: 'u1', createdBy: 'p-admin', updatedBy: 'p-editor' };
     expect(createActivity(metaFor('memberships'), row, 'delete').actorId).toBeNull();
   });

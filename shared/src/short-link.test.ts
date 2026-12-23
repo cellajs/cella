@@ -60,7 +60,7 @@ describe('shortLinkPath', () => {
 describe('linkCodePathname', () => {
   const pathname = new RegExp(linkCodePathname);
 
-  it('names the link code of a short link', () => {
+  it('matches the link code of a short link', () => {
     expect(pathname.exec('/+4k2v9q7m1x0b3z')?.[1]).toBe('4k2v9q7m1x0b3z');
     expect(pathname.exec('/+4K2V9Q7M1X0B3Z/a7')?.[1]).toBe('4K2V9Q7M1X0B3Z');
     for (const path of ['/4k2v9q7m1x0b3z', '/+4k2v9q7m1x', '/+4k2v9q7m1x0b', '/link/4k2v9q7m1x0b3z', '/+4k2v9q7m1x0b3z/a7/cover']) {

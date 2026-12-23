@@ -26,7 +26,7 @@ const membershipChannelTables = ['memberships', 'invitations', 'lti_resource_lin
 type ChannelReference = [table: string, column: string, channelTable: string];
 const referenceTo = (table: string, channelType: string): ChannelReference => [table, entityIdColumnName(channelType), tableOf(channelType)];
 
-/** Every column that names a channel below the organization. */
+/** Every column that identifies a channel below the organization. */
 const channelReferenceColumns: ChannelReference[] = [
   ...[...appConfig.productEntityTypes, ...subOrganizationTypes].flatMap((entityType) =>
     hierarchy

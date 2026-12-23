@@ -70,7 +70,7 @@ export const securityEventMessageSchema = writeProvenanceSchema.extend({
   resourceType: z.enum(appConfig.resourceTypes).nullable().default(null),
   subjectId: z.string().max(maxLength.id).nullable().default(null),
   organizationId: z.uuid().nullable().default(null),
-  // More keys than any declaration names.
+  // More keys than any declaration lists.
   details: boundedRecord(detailValueSchema, 20).nullable().default(null),
 });
 

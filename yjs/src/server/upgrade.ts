@@ -20,7 +20,7 @@ import { checkConnectionRate } from './rate-limiter';
 /** Per-socket state tracked across upgrade and frame handling. */
 export interface SocketContext {
   userId: string;
-  /** The document the verified Yjs token names; the API signs its claims from the entity row. */
+  /** The document the verified Yjs token identifies; the API signs its claims from the entity row. */
   doc: YjsDocKey;
   /** Yjs token expiry timestamp in epoch ms; extended by Renewal frames. */
   expiresAt: number;

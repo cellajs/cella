@@ -18,14 +18,14 @@ async function main(): Promise<void> {
     console.error(`No response from CDC in ${waitSeconds} s. It responds while it reads the stream: is it running, and is the API reachable?`);
     process.exitCode = 1;
   } else if (request === 'rebuild') {
-    console.info(`Books rebuilt from the tables. Generation ${generation}: clients refetch.`);
+    console.info(`Sync counters rebuilt from the tables. Generation ${generation}: clients refetch.`);
   } else if (differences.length === 0) {
-    console.info('Books verified: the counters agree with the tables.');
+    console.info('Sync counters verified: the counters agree with the tables.');
   } else {
-    console.error(`Books were wrong: ${differences.length} counter(s) differed from the tables.`);
+    console.error(`Sync counters were wrong: ${differences.length} counter(s) differed from the tables.`);
     for (const { channelKey, key, stored, counted } of differences.slice(0, 50))
       console.error(`  ${channelKey} ${key}: held ${stored}, counted ${counted}`);
-    console.error(`CDC rebuilt the books from the tables. Generation ${generation}: clients refetch.`);
+    console.error(`CDC rebuilt the sync counters from the tables. Generation ${generation}: clients refetch.`);
     process.exitCode = 1;
   }
 }

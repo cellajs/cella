@@ -40,7 +40,7 @@ function DeleteSelf() {
   const overlay = useOverlayClose();
 
   const { mutate: deleteSelf, isPending, error } = useDeleteSelfMutation();
-  // The toast explains a `last_admin` rejection; the dialog names the organizations it applies to.
+  // The toast explains a `last_admin` rejection; the dialog lists the organizations it applies to.
   const lastAdminOf = error?.type === 'last_admin' && Array.isArray(error.organizationNames) ? error.organizationNames : [];
 
   const deleteAndSignOut = () =>

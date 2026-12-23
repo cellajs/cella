@@ -307,7 +307,7 @@ describe('OAuth grants', async () => {
       expect(read.error?.reason).toBe('app_not_installed');
     });
 
-    it("must not delete a person's grant via an authorization request that names no resource", async () => {
+    it("must not delete a person's grant via an authorization request that specifies no resource", async () => {
       const ctx = await tenantWithApp();
       const browser = new CookieJar([ctx.member.sessionCookie]);
       const first = await authorizationCode(oauth.issuer, { ...authorization(ctx), browser });
@@ -420,22 +420,22 @@ describe('OAuth grants', async () => {
       const orgPath = { organizationId: org.id };
       const { clientId: accountId, clientSecret, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
       const resource = resourceUri({ type: 'api', organizationId: org.id });
-      const mint = (clientSecret: string) =>
+      const issue = (clientSecret: string) =>
         clientCredentialsToken(oauth.issuer, { clientId: accountId, clientSecret }, { scope: 'attachment:read', resource });
       const tokenFor = async (clientSecret: string) => {
-        const minted = await mint(clientSecret);
-        expect(minted.status).toBe(200);
-        return String(minted.body.access_token);
+        const issued = await issue(clientSecret);
+        expect(issued.status).toBe(200);
+        return String(issued.body.access_token);
       };
       const read = (jwt: string) => call(listAttachments, { path: orgPath, headers: bearerHeaders(jwt) });
       const key = { id: keyId, secret: clientSecret };
-      return { accountId, path: { ...orgPath, serviceAccountId: accountId }, headers, key, mint, tokenFor, read };
+      return { accountId, path: { ...orgPath, serviceAccountId: accountId }, headers, key, issue, tokenFor, read };
     }
 
     /** The token endpoint's response to a key that no longer authenticates its account: no token. */
     const noClient = { status: 401, body: { error: 'invalid_client' } };
 
-    it('must not act or mint via a service token after its API key is revoked', async () => {
+    it('must not act via a service token or issue one after its API key is revoked', async () => {
       const bot = await botWithKey();
       const secondKey = dataOf(await call(createApiKey, { path: bot.path, body: { name: 'second', scopes: 'all' }, headers: bot.headers }));
 
@@ -448,7 +448,7 @@ describe('OAuth grants', async () => {
       const rejected = await bot.read(jwt);
       expect(rejected.response.status).toBe(401);
       expect(rejected.error?.reason).toBe('invalid_api_key');
-      expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
+      expect(await bot.issue(bot.key.secret)).toMatchObject(noClient);
       // Positive control: the account and its other key are untouched.
       expect((await bot.read(await bot.tokenFor(secondKey.secret))).response.status).toBe(200);
     });
@@ -479,7 +479,7 @@ describe('OAuth grants', async () => {
       expect(rejected.error?.reason).toBe('invalid_api_key');
     });
 
-    it('must not mint a service token once another process disabled its account', async () => {
+    it('must not issue a service token once another process disabled its account', async () => {
       const bot = await botWithKey();
       // Positive control.
       await bot.tokenFor(bot.key.secret);
@@ -487,10 +487,10 @@ describe('OAuth grants', async () => {
       // A disable this process has not heard of: a write by another process or outside the API.
       await db.update(serviceAccountsTable).set({ status: 'disabled' }).where(eq(serviceAccountsTable.id, bot.accountId));
 
-      expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
+      expect(await bot.issue(bot.key.secret)).toMatchObject(noClient);
     });
 
-    it('must not act or mint via an API key past its expiry', async () => {
+    it('must not act or issue tokens via an API key past its expiry', async () => {
       const bot = await botWithKey();
       const jwt = await bot.tokenFor(bot.key.secret);
 
@@ -503,7 +503,7 @@ describe('OAuth grants', async () => {
       const rejected = await bot.read(jwt);
       expect(rejected.response.status).toBe(401);
       expect(rejected.error?.reason).toBe('invalid_api_key');
-      expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
+      expect(await bot.issue(bot.key.secret)).toMatchObject(noClient);
     });
 
     it("must not act via a service token past its API key's expiry, even while its verdict is cached", async () => {
@@ -532,10 +532,10 @@ describe('OAuth grants', async () => {
       }
     });
 
-    it('must not skip the grant check via a token that names no grant or API key', async () => {
+    it('must not skip the grant check via a token that identifies no grant or API key', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
-      // Positive control: the server's own token names its grant and passes.
+      // Positive control: the server's own token identifies its grant and passes.
       expect((await readAttachments(ctx, grant.access)).response.status).toBe(200);
 
       const created = dataOf(
@@ -708,7 +708,7 @@ describe('OAuth grants', async () => {
       expect(unbound.redirect?.get('error_description')).toContain('PKCE');
     });
 
-    it('must not mint tokens twice via a replayed code, and the replay revokes the grant', async () => {
+    it('must not issue tokens twice via a replayed code, and the replay revokes the grant', async () => {
       const ctx = await tenantWithApp();
       const { code, verifier } = await authorizationCode(oauth.issuer, authorization(ctx));
       const exchange = () => exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
@@ -730,7 +730,7 @@ describe('OAuth grants', async () => {
       expect((await refresh(String(first.body.refresh_token))).body.error).toBe('invalid_grant');
     });
 
-    it('must not mint tokens via a rotated refresh token, and the replay revokes the grant', async () => {
+    it('must not issue tokens via a rotated refresh token, and the replay revokes the grant', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
 
@@ -759,7 +759,7 @@ describe('OAuth grants', async () => {
       });
     }
 
-    it('must not mint tokens twice via two concurrent exchanges of one code', async () => {
+    it('must not issue tokens twice via two concurrent exchanges of one code', async () => {
       const ctx = await tenantWithApp();
       const { code, verifier } = await authorizationCode(oauth.issuer, authorization(ctx));
       const exchange = () => exchangeCode(oauth.issuer, { clientId: appId, redirectUri: redirectUri, code: code ?? '', verifier });
@@ -773,7 +773,7 @@ describe('OAuth grants', async () => {
       expect((await readAttachments(ctx, winner)).response.status).toBe(401);
     });
 
-    it('must not mint tokens twice via two concurrent refreshes with one refresh token', async () => {
+    it('must not issue tokens twice via two concurrent refreshes with one refresh token', async () => {
       const ctx = await tenantWithApp();
       const grant = await consent(ctx);
 
@@ -804,7 +804,7 @@ describe('OAuth grants', async () => {
   });
 
   describe('client_credentials is for service accounts only', () => {
-    it('must not mint a service token via the client_credentials grant of a registered app', async () => {
+    it('must not issue a service token via the client_credentials grant of a registered app', async () => {
       const org = await createTestOrganization();
       const secret = `partner-secret-${nanoid(16)}`;
       await db
@@ -820,19 +820,19 @@ describe('OAuth grants', async () => {
       expect(rejected.status).toBe(400);
       expect(rejected.body.error).toBe('unauthorized_client');
 
-      // Positive control: a service account's key still mints a service token.
+      // Positive control: the server still issues a service token to a service account's key.
       const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
-      const minted = await clientCredentialsToken(oauth.issuer, client, { scope: 'organization:write', resource });
-      expect(minted.status).toBe(200);
+      const issued = await clientCredentialsToken(oauth.issuer, client, { scope: 'organization:write', resource });
+      expect(issued.status).toBe(200);
     });
 
-    it("must not mint a service token via client_credentials for another organization's resource", async () => {
+    it("must not issue a service token via client_credentials for another organization's resource", async () => {
       const org = await createTestOrganization();
       const other = await createTestOrganization();
       const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
       const client = await serviceAccountWithKey(org, admin.sessionCookie);
-      const mint = (resource: string) => clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
+      const issue = (resource: string) => clientCredentialsToken(oauth.issuer, client, { scope: 'attachment:read', resource });
 
       for (const resource of [
         resourceUri({ type: 'api', organizationId: other.id }),
@@ -840,19 +840,19 @@ describe('OAuth grants', async () => {
         // The account's own organization in a resource shape no route serves.
         `${appConfig.apiUrl}/tenants/${org.id}`,
       ]) {
-        const rejected = await mint(resource);
+        const rejected = await issue(resource);
         expect(rejected.status).toBe(400);
         expect(rejected.body).toMatchObject({ error: 'invalid_target' });
         expect(rejected.body.access_token).toBeUndefined();
       }
 
       // Positive control: the account's own organization.
-      expect((await mint(resourceUri({ type: 'api', organizationId: org.id }))).status).toBe(200);
+      expect((await issue(resourceUri({ type: 'api', organizationId: org.id }))).status).toBe(200);
     });
 
-    it('must not mint a service token via the client_credentials grant of a client that describes itself', async () => {
+    it('must not issue a service token via the client_credentials grant of a client that describes itself', async () => {
       const org = await createTestOrganization();
-      const mint = async (clientId: string) => {
+      const issue = async (clientId: string) => {
         const response = await fetch(`${oauth.issuer}/token`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -865,12 +865,12 @@ describe('OAuth grants', async () => {
         });
         return { status: response.status, body: (await response.json()) as Record<string, unknown> };
       };
-      const described = await mint(cimdId);
+      const described = await issue(cimdId);
       expect(described.status).toBe(400);
       expect(described.body.error).toBe('unauthorized_client');
 
       // The kind comes from the adapter's table: a metadata document that sets `client_kind` is rejected.
-      const claimed = await mint(serviceClaimId);
+      const claimed = await issue(serviceClaimId);
       expect(claimed.status).toBe(400);
       expect(claimed.body).toMatchObject({
         error: 'invalid_client',
@@ -944,7 +944,7 @@ describe('OAuth grants', async () => {
       expect(consent.client).toEqual({ id: outsideLogoAppId, name: 'Tracker', logoUri: null, kind: 'registered' });
     });
 
-    it('names the organization a grant reaches on the consent page', async () => {
+    it('states the organization a grant reaches on the consent page', async () => {
       const ctx = await tenantWithApp();
 
       const onMcp = await authorizationCode(oauth.issuer, authorization(ctx));

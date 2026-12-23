@@ -18,9 +18,9 @@ Use when a live-sync symptom needs runtime evidence ("create doesn't show up in 
 - Postgres probes: `psql <DATABASE_ADMIN_URL from .env>` (e.g. a row's `seq`, `deleted_at` or `description` after an action).
 - Never act in the org a human is testing in (watch the request log for their active org); pick another seeded org.
 
-## Auth: a minted session
+## Auth: an issued session
 
-The driver mints a session for each user and signs it out when it ends ([verify, Drive](../verify/SKILL.md#drive-browser)).
+The driver issues a session for each user and signs it out when it ends ([verify, Drive](../verify/SKILL.md#drive-browser)).
 
 - **Default, the bench user** (needs `pnpm --filter backend bench:seed` once): `xbench-user-0000@xbench.local` is admin of `@xbench-org`. The seed sets that tenant's attachment quota to unlimited; every experiment runs there, creates included.
 - **Any other seeded org**: pick an admin and pass `EMAIL` and `ORG_PATH`.
@@ -108,7 +108,7 @@ The description driver's experiments, by their `ONLY` name:
 - Caret: the editor reads a moved caret a moment later; text typed straight after a click or `Meta+ArrowDown` goes to the caret before it (two users clicking the same spot then type into each other's text). Set the DOM selection (`selectAllChildren` + `collapseToEnd`) and wait about 150ms. A fresh editor also places its own caret right after it shows: wait half a second before the first key.
 - Cursors: typing moves no cursor, which sticks to its neighboring character; clicks, arrow keys and selections do. A peer's view trails a move by up to half a second: poll for it. The relay rate-limits awareness (`resourceLimits.awareness.framesPerSecond`).
 - Relay outage: DevTools "Block request URL" and CDP `Network.setBlockedURLs` do not stop WebSocket handshakes. Route the socket with playwright (`context.routeWebSocket(/\/yjs\//, …)`: `connectToServer()` passes it through, closing the routed sockets drops it) or stop the relay process. A routed socket that is bridged by hand, with no `connectToServer()`, shows in no `page.on('websocket')` event: count sockets in the route handler. `setBlockedURLs` does block the HTTP pull and push. `context.setOffline(true)` leaves an open socket open; the app's own online handler disconnects the editor.
-- Two users (cursors, a member who may only read): one browser context per user, each with its own minted cookie, as `description-driver.mjs` does. The two tabs of `two-tab-driver.mjs` share one session.
+- Two users (cursors, a member who may only read): one browser context per user, each with its own issued cookie, as `description-driver.mjs` does. The two tabs of `two-tab-driver.mjs` share one session.
 - Offline console noise: S3 thumbnail CORS failures + `[DownloadService] … marked as failed` are harmless. Thumbnail fetches in a large org also use up the presigned URL rate limit.
 - Backend request logging is off for the xbench tenant (bench identity); use DB probes there.
 - Leftovers: the two-tab driver renames one row, soft-deletes one pre-seeded row, leaves a probe row tombstoned and a probe line in one description. The description driver leaves probe lines in the description of `ROW` and soft-deletes `DELETE_ROW` (the second row by default; `ONLY` without `delete` keeps it). `pnpm --filter backend bench:seed` restores xbench; faker orgs are throwaway.

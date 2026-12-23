@@ -43,7 +43,7 @@ interface UserStoreState {
   isSystemAdmin: boolean;
   /** The last user signed in on this browser, kept after sign-out. */
   lastUser: Pick<MeUser, 'id' | 'email'> | null;
-  /** The session `/me` last named; an anonymous session past `expiresAt` signs nobody in. */
+  /** The session `/me` last returned; an anonymous session past `expiresAt` signs nobody in. */
   session: Me['session'] | null;
   setMe: (me: Me) => void;
   updateUser: (user: User) => void;

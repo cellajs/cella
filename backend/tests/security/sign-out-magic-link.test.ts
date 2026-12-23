@@ -136,7 +136,7 @@ describe('Sign-out after a magic-link sign-in', async () => {
   });
 });
 
-/** An opened invitation names its address, organization and inviter to the browser holding its single-use cookie. */
+/** An opened invitation states its address, organization and inviter to the browser holding its single-use cookie. */
 describe('Sign-out after opening an invitation', async () => {
   const call = await createAppClient();
 

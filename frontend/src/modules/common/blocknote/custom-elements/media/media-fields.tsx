@@ -120,7 +120,7 @@ interface MediaFieldProps extends MediaRenderProps {
   onDone: () => void;
 }
 
-/** The field `editing` names, if any; a saved caption is written to the block. */
+/** The field `editing` identifies, if any; a saved caption is written to the block. */
 export function MediaField({ block, editor, editing, onDone }: MediaFieldProps) {
   const { t } = useTranslation();
   if (editing === 'name') return <NameField block={block} editor={editor} onDone={onDone} />;

@@ -37,7 +37,7 @@ export const sharedRowPage = ({ title, description, image = '/thumbnail.jpg' }: 
   </html>
 `;
 
-/** A page that names no row and sends a browser to `address`. */
+/** A page that identifies no row and sends a browser to `address`. */
 const forwardingPage = (address: string) => html`
   <!DOCTYPE html>
   <html lang="${appConfig.defaultLanguageCode}">

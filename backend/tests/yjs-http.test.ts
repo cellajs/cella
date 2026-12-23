@@ -377,7 +377,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs over HTTP', async
         { organizationId: owner.organization.id, entityType: 'attachment', entityId: attachment.id, logIds: [first.id] },
       ]);
 
-      // Two pushes send two notifications, each naming its own row.
+      // Two pushes send two notifications, each identifying its own row.
       expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'two '))).response.status).toBe(200);
       expect((await push(owner.sessionCookie, attachment.id, seedId, typeInto(client, 'three '))).response.status).toBe(200);
       const rows = (await stored(attachment.id)).rows;

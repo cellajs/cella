@@ -38,13 +38,13 @@ async function countTenantRows(organizationId: string): Promise<string[]> {
 
 /**
  * Hard-deletes tenants past `deletedDays` or `expiresAt`, along with orphaned unproven accounts.
- * @returns Count of removed tenants; throws after all tenants are processed if any failed.
+ * @returns Count of deleted tenants; throws after all tenants are processed if any failed.
  */
 export async function deleteDueTenants(): Promise<number> {
   const due = { deletedBefore: isoDateAgo(new TimeSpan(appConfig.retention.deletedDays, 'd')), now: getIsoDate() };
   const tenants = await findDueTenants(dbCtx, due);
 
-  let removed = 0;
+  let deletedCount = 0;
   const failed: string[] = [];
   for (const tenant of tenants) {
     const { operatorEmails } = appConfig.tenantKinds[tenant.kind];
@@ -55,10 +55,10 @@ export async function deleteDueTenants(): Promise<number> {
       const deleted = await deleteDueTenant({ var: { db: getMaintenanceDb('tenant removal') } }, { id: tenant.id });
       // Restored, deleted again or given more time since the listing: kept, and no email.
       if (!deleted) continue;
-      removed += 1;
+      deletedCount += 1;
       const orphaned = await findOrphanedAnonymousUserIds(dbCtx, { ids: memberIds });
       if (orphaned.length > 0) await deleteOrphanedAccounts(dbCtx, { userIds: orphaned });
-      log.info('Tenant removed', { organizationId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
+      log.info('Tenant deleted', { organizationId: tenant.id, kind: tenant.kind, counts, orphanedAccounts: orphaned.length });
       if (!operatorEmails) continue;
       const deletedAt = tenant.status === 'deleted' ? tenant.statusChangedAt : (tenant.expiresAt ?? due.now);
       const statics = { organizationId: tenant.id, organizationName: tenant.organizationName, deletedAt, removedAt: getIsoDate(), counts };
@@ -67,10 +67,10 @@ export async function deleteDueTenants(): Promise<number> {
       );
     } catch (error) {
       failed.push(tenant.id);
-      log.error('Removing a due tenant failed', { organizationId: tenant.id, err: error });
+      log.error('Deleting a due tenant failed', { organizationId: tenant.id, err: error });
     }
   }
 
-  if (failed.length > 0) throw new Error(`Removing due tenants failed for ${failed.length} tenant(s)`);
-  return removed;
+  if (failed.length > 0) throw new Error(`Deleting due tenants failed for ${failed.length} tenant(s)`);
+  return deletedCount;
 }

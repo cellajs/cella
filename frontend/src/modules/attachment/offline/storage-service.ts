@@ -21,7 +21,7 @@ import { getLocalUserDb, type LocalUserDatabase } from '~/query/local-user-db';
 /** The replace stamp of the attachment's row in this browser tab's cache; undefined for a row it does not hold. */
 const cachedFileStamp = (attachmentId: string) => findInCache<Attachment>('attachment', attachmentId)?.fileReplacedAt;
 
-/** Whether a blob holds the file its attachment's row names: a replace moves the row's stamp, and a file that waits to replace it is the newest. */
+/** Whether a blob holds the file its attachment's row identifies: a replace moves the row's stamp, and a file that waits to replace it is the newest. */
 const holdsNamedFile = (blob: AttachmentBlob): boolean => {
   if (blob.replacesKey !== undefined) return true;
   const stamp = cachedFileStamp(blob.attachmentId);
@@ -209,7 +209,7 @@ class AttachmentStorageService {
     }
   }
 
-  /** Deletes the blobs of a file the row no longer names; a file that waits to replace it stays. */
+  /** Deletes the blobs of a file the row no longer identifies; a file that waits to replace it stays. */
   async dropReplacedBlobs({ id, fileReplacedAt }: Pick<Attachment, 'id' | 'fileReplacedAt'>): Promise<void> {
     const dropped = await attachmentsDb.blobs
       .where('attachmentId')
@@ -444,7 +444,7 @@ class AttachmentStorageService {
 
 export const attachmentStorage = new AttachmentStorageService();
 
-/** Drops the stored blobs and queued downloads of gone attachments: none is uploaded, linked or downloaded again. */
+/** Deletes the stored blobs and queued downloads of gone attachments: none is uploaded, linked or downloaded again. */
 export function deleteStoredFiles(attachmentIds: string[]): void {
   if (!attachmentIds.length || !getLocalUserDb()) return;
   attachmentStorage.deleteBlobs(attachmentIds).catch((error) => console.error('[AttachmentStorage] Failed to delete local blobs:', error));

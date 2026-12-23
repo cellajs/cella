@@ -174,7 +174,7 @@ OAuth rotates access token and LTI launch signing keys every 30 days (checked ho
    ```
 
 2. Close the database (`pnpm cella infra db-close`).
-3. Reboot the machine serving `/oauth` at [Scaleway console](https://console.scaleway.com/instance/servers) → `<machine>` → **Reboot** to mint fresh keys.
+3. Reboot the machine serving `/oauth` at [Scaleway console](https://console.scaleway.com/instance/servers) → `<machine>` → **Reboot** to issue fresh signing keys.
 
 Without rebooting, OAuth keeps signing with the deleted in-memory key until its hourly check. The API rejects deleted-key tokens within 5 minutes; LTI tools reject launches until JWKS refresh.
 

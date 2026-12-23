@@ -44,7 +44,7 @@ export function yjsTokenVerifyKey(publicKey: string): KeyObject {
   return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' });
 }
 
-/** Signs a token proving one user may edit one entity; the relay holds the public key alone and can never mint one. */
+/** Signs a token proving one user may edit one entity; the relay holds the public key alone and can never issue one. */
 export function signYjsToken(params: Omit<YjsTokenPayload, 'exp'>, signingKey: KeyObject, ttlMs: number): string {
   const payload: YjsTokenPayload = { ...params, exp: Date.now() + ttlMs };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');

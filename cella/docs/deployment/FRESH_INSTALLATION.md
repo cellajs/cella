@@ -42,9 +42,9 @@ pnpm cella infra
 
 1. Selects or creates the Scaleway project.
 2. Creates deploy and uploads IAM apps, policies, and keys, and grants operator access.
-3. Mints a one-day `<app>-operator` key in memory, saves a read-only `<app>-observer` key to `~/.config/<app>/observer.env`, and offers to revoke the Owner API key.
+3. Creates a one-day `<app>-operator` key in memory, saves a read-only `<app>-observer` key to `~/.config/<app>/observer.env`, and offers to revoke the Owner API key.
 
-**Operator phase** (in-memory operator key, or prompts if minting failed; see [Operator key](./MANAGING_DEPLOYMENT.md#operator-key)):
+**Operator phase** (in-memory operator key, or prompts if creating it failed; see [Operator key](./MANAGING_DEPLOYMENT.md#operator-key)):
 
 1. Prompts for the required admin email (Brevo API key is optional here; set later via `pnpm cella infra env`).
 2. Provisions Pulumi state storage and initializes the stack.

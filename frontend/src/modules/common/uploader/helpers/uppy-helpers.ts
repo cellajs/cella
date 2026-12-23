@@ -124,7 +124,7 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
 const onBeforeFileAdded = (file: CustomUppyFile) => {
   // Uppy's own file id only has to be unique within this Uppy instance
   file.id = nanoid();
-  // Mint the attachment id up front so the local blob is stored under the id its row will get
+  // Generate the attachment id up front so the local blob is stored under the id its row will get
   file.meta.attachmentId = generateId();
   return file;
 };

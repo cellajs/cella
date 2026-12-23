@@ -89,7 +89,7 @@ function NotificationRow({ notification, showOrganization, onOpen }: Notificatio
   };
 
   const { actor, channel, organization, subjectName } = notification;
-  // A subject homed in the organization names no channel
+  // A subject homed in the organization identifies no channel
   const hasChannel = notification.channelType !== 'organization';
   const home = hasChannel ? channel : showOrganization && organization;
   const content = (

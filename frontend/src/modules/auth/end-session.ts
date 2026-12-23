@@ -99,7 +99,7 @@ async function end(reason: SessionEnd, user: MeUser | null, redirect?: string): 
 let running: Promise<void> | null = null;
 
 /**
- * With no stored user only a sign-out runs: the server may hold a session the store never named.
+ * With no stored user only a sign-out runs: the server may hold a session the store never held.
  * @throws when a sign-out's request failed or got no response: the session may still work, and nothing was cleared.
  */
 export function endSession(reason: SessionEnd, { redirect }: { redirect?: string } = {}): Promise<void> {

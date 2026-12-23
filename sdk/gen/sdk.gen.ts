@@ -1319,9 +1319,9 @@ export const revokeUserSessions = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove user's lost factor
+ * Delete user's lost factor
  *
- * Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
+ * Deletes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
  * **DELETE /auth/users/{userId}/factors/{factor}** ·· [deleteUserFactor](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/factors/{factor}) ·· _auth · cella_
  *
@@ -1341,9 +1341,9 @@ export const deleteUserFactor = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove institution identity
+ * Delete institution identity
  *
- * Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
+ * Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
  *
  * **DELETE /auth/identities/{identityId}** ·· [deleteMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
  *
@@ -1362,9 +1362,9 @@ export const deleteMyIdentity = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove sign-in email
+ * Delete sign-in email
  *
- * Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.
+ * Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.
  *
  * **DELETE /auth/emails/{emailId}** ·· [deleteMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
  *
@@ -1383,9 +1383,9 @@ export const deleteMyEmail = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove user's identities
+ * Delete user's identities
  *
- * Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
+ * Deletes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
  * **DELETE /auth/users/{userId}/identities** ·· [deleteUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
  *

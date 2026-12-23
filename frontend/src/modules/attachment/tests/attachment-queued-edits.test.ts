@@ -225,7 +225,7 @@ describe('a remote change of a row with a pending mutation', () => {
     expect(homeList()).toMatchObject([{ name: 'Renamed offline', contentType: 'application/pdf' }]);
   });
 
-  it('keeps the optimistic row of a queued create when a range fetch names its id', async () => {
+  it('keeps the optimistic row of a queued create when a range fetch lists its id', async () => {
     primeHomeList();
     goOffline(batchCreateAttachments);
     hooks().create.mutate([attachment(att1, { name: 'Typed offline' })] as never);

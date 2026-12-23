@@ -46,7 +46,7 @@ describe('checkAccess with a scoped API key or access token', () => {
     expect(checkAccess(admin(['organization:write']), 'read', row()).allowed).toBe(false);
   });
 
-  it('must not let an access that names the system role act without a binding', () => {
+  it('must not let an access that holds the system role act without a binding', () => {
     // An app's call site that passes the field compiles through a variable: the engine reads no such field.
     const stale = { actorId: 'u1', isSystemAdmin: true, bindings: [], scopes: null };
     const memberless: Access = stale;

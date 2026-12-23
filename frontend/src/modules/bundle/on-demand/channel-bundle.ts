@@ -63,7 +63,7 @@ const isPackable = (row: RowBase, organizationId: string) => {
   return isSignableFile({ keys: { ...keys, original: keys.original }, bucketName, organizationId }, 'original');
 };
 
-/** A writer or another person a row names, as `ActorRef` or a user object. */
+/** A writer or another person a row identifies, as `ActorRef` or a user object. */
 const isPerson = (value: unknown): value is ManifestPerson =>
   isRecord(value) &&
   typeof value.id === 'string' &&
@@ -132,7 +132,7 @@ async function readListedChannels(scope: ChannelBundleScope, signal: AbortSignal
   return channels;
 }
 
-/** The listed channels, plus each channel below the scope a row names, e.g. one an admin reads without membership. */
+/** The listed channels, plus each channel below the scope a row identifies, e.g. one an admin reads without membership. */
 async function manifestChannels(
   scope: ChannelBundleScope,
   rowsByType: ReadonlyMap<ProductEntityType, readonly RowBase[]>,
@@ -251,8 +251,8 @@ export async function* rowsBundleEntries(
   // A row's documents link a file homed elsewhere only once its attachment row is read here
   if (includeFiles) {
     const known = new Set((rowsByType.get('attachment') ?? []).map(({ id }) => id));
-    const named = [...rowsByType].flatMap(([entityType, rows]) => rows.flatMap((row) => fileIdsOf(entityType, row)));
-    const missing = [...new Set(named.filter((id) => !known.has(id)))];
+    const linkedIds = [...rowsByType].flatMap(([entityType, rows]) => rows.flatMap((row) => fileIdsOf(entityType, row)));
+    const missing = [...new Set(linkedIds.filter((id) => !known.has(id)))];
     const read = missing.length > 0 ? await readAttachmentRows(scope, missing, signal) : [];
     if (read.length > 0) rowsByType.set('attachment', uniqueRows([...(rowsByType.get('attachment') ?? []), ...read]));
   }
@@ -323,7 +323,7 @@ export async function* rowsBundleEntries(
     yield* data;
 
     const context = { entityType, scope, folder: uniquePath(safeFileName(section.folder ?? entityType), folders), file, channel };
-    // Two sections naming one table write two files, the second numbered
+    // Two sections specifying one table write two files, the second numbered
     const table =
       section.table && rows.length > 0
         ? { path: uniquePath(safePath(`${section.table.name}.csv`), taken), text: tableCsv(section.table, rows, context, failed) }

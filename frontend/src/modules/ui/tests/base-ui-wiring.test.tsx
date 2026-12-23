@@ -120,7 +120,7 @@ describe('Button', () => {
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(button.textContent).toBe('Create');
     expect(button.querySelector('.animate-spin')).not.toBeNull();
-    // visibility:hidden content drops out of the accessible name; transparent content keeps naming the button.
+    // visibility:hidden content drops out of the accessible name; transparent content keeps labeling the button.
     expect(button.querySelector('.invisible')).toBeNull();
     await act(async () => button.click());
     expect(onClick).not.toHaveBeenCalled();
@@ -260,7 +260,7 @@ describe('role selectors in a form field', () => {
       .join(' ')
       .trim();
 
-  it('names the group by its field label and each option by its own label', async () => {
+  it('labels the group by its field label and each option by its own label', async () => {
     const el = await render(<RoleForm />);
     const group = el.querySelector('[role="radiogroup"]') as HTMLElement;
     const radios = [...el.querySelectorAll('[role="radio"]')];
@@ -270,7 +270,7 @@ describe('role selectors in a form field', () => {
     expect(new Set(radios.map(nameOf)).size).toBe(radios.length);
   });
 
-  it('names each role checkbox by its own label inside a form field', async () => {
+  it('labels each role checkbox by its own label inside a form field', async () => {
     function RolesForm() {
       const form = useForm<{ roles: OrganizationRole[] }>({ defaultValues: { roles: [] } });
       return (

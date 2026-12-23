@@ -34,7 +34,7 @@ describe('syncWriteRetry', () => {
     for (const error of undecided.slice(1)) expect(retry(0, error)).toBe(false);
   });
 
-  it('waits as long as a rate limit names', () => {
+  it('waits as long as a rate limit specifies', () => {
     expect(retryDelayMs(0, undecided[2])).toBe(12_000);
   });
 });

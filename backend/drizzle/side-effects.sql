@@ -711,10 +711,10 @@ REVOKE ALL ON FUNCTION public."memberships_bump_bindings_version"() FROM PUBLIC;
 CREATE OR REPLACE TRIGGER "memberships_bump_bindings_version" AFTER INSERT OR UPDATE OR DELETE ON public."memberships" FOR EACH ROW EXECUTE FUNCTION public."memberships_bump_bindings_version"();
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
--- [tenant_removal] Tenant removal, remove_due_tenant
+-- [tenant_removal] Tenant removal, delete_due_tenant
 -- ══════════════════════════════════════════════════════════════════════════
--- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-CREATE OR REPLACE FUNCTION public."remove_due_tenant"(p_tenant_id uuid) RETURNS boolean
+-- Tenant removal: delete_due_tenant(id), called by the owner of tenants and organizations
+CREATE OR REPLACE FUNCTION public."delete_due_tenant"(p_tenant_id uuid) RETURNS boolean
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
@@ -730,8 +730,8 @@ BEGIN
   RETURN true;
 END;
 $$;
-ALTER FUNCTION public."remove_due_tenant"(p_tenant_id uuid) OWNER TO admin_role;
-REVOKE ALL ON FUNCTION public."remove_due_tenant"(p_tenant_id uuid) FROM PUBLIC;
+ALTER FUNCTION public."delete_due_tenant"(p_tenant_id uuid) OWNER TO admin_role;
+REVOKE ALL ON FUNCTION public."delete_due_tenant"(p_tenant_id uuid) FROM PUBLIC;
 --> statement-breakpoint
 -- ══════════════════════════════════════════════════════════════════════════
 -- [product_numbering] Product numbering, assign_product_number trigger per numbered table

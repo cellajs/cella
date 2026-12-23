@@ -6,5 +6,5 @@ import { type FileKind, fileKindView } from '~/modules/common/file-placeholder';
 
 const linkKind: FileKind = { icon: LinkIcon, label: 'c:link' };
 
-/** The icon and label of a kind the attachments table names. */
+/** The icon and label of a kind the attachments table lists. */
 export const attachmentKindView = (kind: AttachmentKind) => (kind === 'link' ? linkKind : fileKindView(kind));

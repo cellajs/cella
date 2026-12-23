@@ -148,7 +148,7 @@ describe('uploadService: a file that waits to replace a stored one', () => {
   });
 
   // A link would be rejected for a row that holds a file, and this device alone would keep showing the replacement.
-  it('takes the place of the file it names through the replace route, never through a link', async () => {
+  it('takes the place of the file it identifies through the replace route, never through a link', async () => {
     await storeBlob('pending', { replacesKey, storedAt: new Date() });
 
     await uploadService.processPendingUploads();

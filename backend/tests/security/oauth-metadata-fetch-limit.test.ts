@@ -22,7 +22,7 @@ vi.unmock('#/middlewares/rate-limiter/core');
 
 const floodedHost = 'metadata-flood.example';
 const cimdId = 'https://mcp-client.example/oauth/client.json';
-/** A client whose document also names a sector identifier, and that sector document. */
+/** A client whose document also specifies a sector identifier, and that sector document. */
 const sectorClientId = 'https://sector-client.example/oauth/client.json';
 const sectorUri = 'https://sector-target.example/sector.json';
 const appId = 'fetch-budget-portfolio';

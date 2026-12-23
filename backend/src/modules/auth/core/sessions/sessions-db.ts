@@ -83,7 +83,7 @@ export const sessionsTable = defineTable(
   ],
 );
 
-// `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
+// `revokedBy` stays in the table for the audit trail: a response identifies no writer by its raw id.
 const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(sessionsTable);
 /** Every column but the secrets and `revokedBy`: what any response may carry. */
 export const servedSessionColumns = responseColumns;

@@ -24,7 +24,7 @@ interface SigningKey {
   privateKey: CryptoKey | Uint8Array;
 }
 
-/** A key minted like the keystore's keys but with no row: a key taken out of the keystore. */
+/** A key generated like the keystore's keys but with no row: a key taken out of the keystore. */
 async function removedKey(): Promise<SigningKey> {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const kid = await calculateJwkThumbprint({ ...(await exportJWK(publicKey)), alg: 'RS256', use: 'sig' });

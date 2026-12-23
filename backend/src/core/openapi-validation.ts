@@ -16,7 +16,7 @@ export const requireNoAncestorColumns = (entityType: string, body: string, field
   const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
   const named = fields.filter((field) => ancestorColumns.includes(field));
   if (named.length) {
-    throw new Error(`[bodies] The ${entityType} ${body} names ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`);
+    throw new Error(`[bodies] The ${entityType} ${body} specifies ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`);
   }
 };
 

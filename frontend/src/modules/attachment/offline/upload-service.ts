@@ -227,7 +227,7 @@ class AttachmentUploadService {
     await attachmentStorage.dropReplacement(blob.attachmentId);
     toaster.error(i18n.t(changedSince ? 'c:file_replaced_elsewhere.text' : 'c:file_not_replaced.text'));
 
-    // The cached row names the file that waited on this device; a row that is gone leaves through sync.
+    // The cached row identifies the file that waited on this device; a row that is gone leaves through sync.
     const path = { organizationId: blob.organizationId, attachmentId: blob.attachmentId };
     await getAttachment({ path }).then(
       (attachment) => writeRows([attachment]),

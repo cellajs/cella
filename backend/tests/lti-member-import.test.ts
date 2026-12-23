@@ -105,15 +105,15 @@ type Page = { members: Member[]; next?: string } | Response;
 /** A fake platform whose tokens identify the assertion's client and whose `page` results become NRPS containers. */
 function fakePlatformApi(page: (url: URL) => Page | Promise<Page>, tokenError?: string) {
   const requests: { url: URL; authorization?: string; accept?: string; params?: URLSearchParams }[] = [];
-  let minted = 0;
+  let issued = 0;
   const transport: GuardedTransport = async ({ url, method, headers, body }) => {
     const params = method === 'POST' ? new URLSearchParams(body) : undefined;
     requests.push({ url, authorization: headers.Authorization, accept: headers.Accept, params });
     if (params) {
       if (tokenError) return Response.json({ error: tokenError }, { status: 400 });
-      minted += 1;
+      issued += 1;
       return Response.json({
-        access_token: `${decodeJwt(params.get('client_assertion') ?? '').sub}:${minted}`,
+        access_token: `${decodeJwt(params.get('client_assertion') ?? '').sub}:${issued}`,
         token_type: 'Bearer',
         expires_in: 3600,
       });
@@ -167,7 +167,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     return { ...side, issuer, clientId, connection, context: await addCourse(side, connection, `${issuer}/api/lti/courses/course-1/memberships`) };
   }
 
-  /** A context of the side's organization whose launch through `connection` named `membershipsUrl`. */
+  /** A context of the side's organization whose launch through `connection` specified `membershipsUrl`. */
   const addCourse = async (side: LtiSide, connection: { id: string; issuer: string | null }, membershipsUrl: string, contextId = 'course-1') => {
     const context = await upsertLtiContext(
       { var: { db } },
@@ -316,7 +316,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       expect(await toolSideState(connected)).toEqual(before);
     });
 
-    // Without the grant, a launch names no membership address and an import clears the stored one.
+    // Without the grant, a launch specifies no membership address and an import clears the stored one.
     it('stores no membership address without a grant, records a grant withdrawn since, and makes no account', async () => {
       const ungranted = await connectThroughRegistration({ grantedScopes: [] });
       await launch(ungranted, ungranted.platformSide.admin.sessionCookie);
@@ -392,7 +392,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   };
 
   // Contract: a whole list holds a context's current members (NRPS 2.0, sections 2.3 and 2.4.1).
-  it('ends what a context gave the people a list held and its whole list leaves out or names inactive, and keeps what holds them another way', async () => {
+  it('ends what a context gave the people a list held and its whole list leaves out or lists as inactive, and keeps what holds them another way', async () => {
     const side = await connectToFakePlatform();
     const invited = await createFactorOrgUser(side.org.id, `lti-${nanoid(8)}`, memberRole);
     await db
@@ -497,7 +497,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 5, importIssue: 'member_limit' });
   });
 
-  // Contract: the NRPS 2.0 example (section 2.1) and a Canvas page, whose `Link` header names more than the next.
+  // Contract: the NRPS 2.0 example (section 2.1) and a Canvas page, whose `Link` header lists more than the next.
   it("imports the active members of the spec's example and a Canvas page, asking with the NRPS scope and no resource", async () => {
     const side = await connectToFakePlatform();
     const membershipsUrl = side.context.membershipsUrl ?? '';
@@ -595,7 +595,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(context.id)).toMatchObject({ importFoundCount: 2, importIssue: null });
   });
 
-  // Contract: Moodle names no `authorization_server` and lists institution and system roles beside the context role.
+  // Contract: Moodle specifies no `authorization_server` and lists institution and system roles beside the context role.
   it('reads a course of a Moodle site by its own responses', async () => {
     const side = await orgWithAdmin();
     const moodle = moodlePlatform('moodle.school.edu', 'moodle-client');
@@ -641,7 +641,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Contract: Sakai rejects a token without the roster scope with 400, a rejection that is never retried.
-  // A rejected list clears the membership address until a launch names it again; a throttle is retried and keeps it.
+  // A rejected list clears the membership address until a launch specifies it again; a throttle is retried and keeps it.
   it.each([
     { status: 400, issue: 'members_rejected', kept: false },
     { status: 429, issue: 'retrying', kept: true },
@@ -671,7 +671,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
 
   // Attack: a name the platform lists never replaces the name of an account someone signs in to.
   // Invitations, launches and imports share one seat rule: who needs a seat when none is left stays out.
-  it('leaves out who needs a seat at the member limit, goes on with the rest, and names only a placeholder account', async () => {
+  it('leaves out who needs a seat at the member limit, goes on with the rest, and renames only a placeholder account', async () => {
     const side = await connectToFakePlatform();
     await db
       .insert(identitiesTable)
@@ -767,7 +767,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Attack: a platform copies the victim's client id, token endpoint and audience, for an assertion the victim accepts.
-  it("signs for a platform that names another registration's client id and token endpoint with its own connection's key", async () => {
+  it("signs for a platform that specifies another registration's client id and token endpoint with its own connection's key", async () => {
     const victim = await registerAt(await orgWithAdmin(), moodlePlatform('victim.example.com', 'victim-client'));
     const side = await orgWithAdmin();
     const own = moodlePlatform('attacker.example.com', victim.clientId);

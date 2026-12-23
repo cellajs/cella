@@ -29,7 +29,7 @@ export function invalidateChannelDetails(organizationId: string | null, refetchT
   }
 }
 
-/** Refreshes each list and detail once, however many channels are named; organization lists are the caller's. */
+/** Refreshes each list and detail once, however many channels are listed; organization lists are the caller's. */
 export function invalidateChannelsInside(...channelIds: string[]): void {
   for (const channelType of hierarchy.channelTypes) {
     if (channelType !== 'organization') invalidateChannelList(channelType);

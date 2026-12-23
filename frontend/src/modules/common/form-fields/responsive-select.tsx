@@ -39,9 +39,9 @@ export interface ResponsiveSelectProps<TValue extends string> {
   value?: TValue;
   onChange: (value: TValue) => void;
   placeholder?: string;
-  /** The id of the label that names the phone's trigger ahead of its choice: Base UI's `Field` names only the select. */
+  /** The id of the label that labels the phone's trigger ahead of its choice: Base UI's `Field` labels only the select. */
   labelId?: string;
-  /** Names a select without a visible label. */
+  /** Labels a select without a visible label. */
   'aria-label'?: string;
   /** Marks the phone's trigger: Base UI's `Field` marks only the select. */
   'aria-invalid'?: boolean;

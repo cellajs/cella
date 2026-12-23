@@ -171,8 +171,8 @@ describe('a pasted table the editor cannot build as it was written, built as the
 });
 
 describe("a picture in an email's layout", () => {
-  // The picture went with the table it was laid out in, and no line named it
-  it('must not drop it: it becomes the line that names it, as a picture of another site does, and nothing fetches it', async () => {
+  // The picture went with the table it was laid out in, and no line identified it
+  it('must not drop it: it becomes the line that identifies it, as a picture of another site does, and nothing fetches it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);

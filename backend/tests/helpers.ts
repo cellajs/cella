@@ -229,7 +229,7 @@ export const insertOrgMembership = (
     ...columns,
   });
 
-/** Creates a tenant and its organization under one minted id; a demo tenant expires a day later. */
+/** Creates a tenant and its organization under one generated id; a demo tenant expires a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
   tenantKind: TenantKind = 'live',
@@ -257,7 +257,7 @@ export interface TestSessionOpts {
   steppedUpVia?: StepUpProof;
   /** The SSO connection a federation sign-in came through. */
   connectionId?: string;
-  /** The browser signed in from, recorded as a device; left out, the session names none, as an embedded one. */
+  /** The browser signed in from, recorded as a device; left out, the session holds none, as an embedded one. */
   deviceIdHash?: string;
 }
 
@@ -343,7 +343,7 @@ export async function insertTestToken(
 
 export const tokenRow = async (id: string) => (await db.select().from(tokensTable).where(eq(tokensTable.id, id)))[0];
 
-/** The row of `kind` a raw token names, found by its hash; undefined once the token is spent. */
+/** The row of `kind` a raw token identifies, found by its hash; undefined once the token is spent. */
 export const tokenRowOf = async (kind: TokenKind, raw: string) =>
   (
     await db

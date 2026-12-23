@@ -64,7 +64,7 @@ export function useSsoAlternatives(connectionId?: string, federations: GetSignIn
     federations: federations
       .filter((federation) => federation.key !== contextual?.federation.key)
       .map((federation) => {
-        // A logo names the federation; without one the label does.
+        // A logo identifies the federation; without one the label does.
         const logo = federationLogos[federation.key];
         return {
           id: federation.key,

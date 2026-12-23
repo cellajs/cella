@@ -49,7 +49,7 @@ describe('last organization admin', async () => {
   it('must not leave an organization without an admin via removing its only admin', async () => {
     const { org, admin, headers, membershipOf } = await orgWithOneAdmin();
 
-    // This route names members by user id.
+    // This route identifies members by user id.
     await expectLastAdmin(
       await call(batchDeleteMembers, {
         path: { organizationId: org.id },

@@ -52,7 +52,7 @@ function Strong({ lists, name, children }: StrongProps) {
 }
 
 interface NamedTextProps {
-  /** A sentence whose translation wraps what it names in `<strong>`. */
+  /** A sentence whose translation wraps the names it holds in `<strong>`. */
   i18nKey: TKey;
   name?: string;
   /** A list of names shows the first three and counts the rest. */

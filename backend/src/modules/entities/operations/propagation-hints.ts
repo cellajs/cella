@@ -10,11 +10,11 @@ import { getEntityTable } from '#/tables';
 
 const embeddedProductTypes = new Set(appConfig.productEmbeddings.map(({ embeddedProductType }) => embeddedProductType));
 
-/** The most rows one hint names, the size of one range fetch; with more, the client refetches the host lists. */
+/** The most rows one hint lists, the size of one range fetch; with more, the client refetches the host lists. */
 export const maxHintRows = 1000;
 
 /**
- * Sets each organization's `propagation` hints for embedded products; a hint names no row the caller cannot read.
+ * Sets each organization's `propagation` hints for embedded products; a hint lists no row the caller cannot read.
  * @param orgCounters - The parsed counter row of each organization in `organizations`.
  */
 export async function buildPropagationHints(

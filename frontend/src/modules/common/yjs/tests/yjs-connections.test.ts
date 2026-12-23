@@ -606,7 +606,7 @@ describe('yjs connection: ending for good', () => {
       expect(provider.disconnect).toHaveBeenCalledTimes(1);
       expect(state()).toMatchObject({ phase: 'ended', reason });
       expect(state()?.unsaved).toBe(false);
-      // The notice names the reason, so the stop's own toast stays away.
+      // The notice states the reason, so the stop's own toast stays away.
       expect(warning).not.toHaveBeenCalled();
       expect(unloadAsks()).toBe(false);
 

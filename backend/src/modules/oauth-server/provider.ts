@@ -226,7 +226,7 @@ export async function createProvider(): Promise<Provider> {
     extraTokenClaims: async (ctx, token) => {
       const aud = Array.isArray(token.aud) ? token.aud[0] : token.aud;
       const resource = parseResource(aud ?? '');
-      // Reject unrecognized resource audiences before minting a token.
+      // Reject unrecognized resource audiences before issuing a token.
       if (!resource) throw new errors.InvalidTarget();
       if ('accountId' in token && token.accountId) {
         // Include consenting session sign-in metadata for tenant auth-method checks.

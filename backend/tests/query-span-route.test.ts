@@ -88,12 +88,12 @@ describe('query span route', () => {
     ['transaction in handler', '/items/:itemId', 'GET'],
     ['query in error handler', '/items/:itemId', 'GET'],
     ['query in dispatched request', '/tools/:toolId', 'POST'],
-  ])('names on a %s the request its server span names', (name, route, method) => {
+  ])('holds on a %s the request its server span holds', (name, route, method) => {
     expect(requestOf(name)).toEqual([route, method]);
     expect(serverRequestOf(name)).toEqual([route, method]);
   });
 
-  it.each(['span of no database', 'query after its request', 'query in job'])('names no request on a %s', (name) => {
+  it.each(['span of no database', 'query after its request', 'query in job'])('holds no request on a %s', (name) => {
     expect(named(name)).toBeDefined();
     expect(requestOf(name)).toEqual([undefined, undefined]);
   });

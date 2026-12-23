@@ -28,7 +28,7 @@ vi.mock('@sentry/browser', async (importOriginal) => {
     logger: { ...real.logger, info: sentry.logInfo },
   };
 });
-// The test config names no DSN: this one and the flag turn reporting on, and the transport above sends nothing.
+// The test config specifies no DSN: this one and the flag turn reporting on, and the transport above sends nothing.
 vi.mock('shared/monitoring-dsn', () => ({ monitoringDsn: 'http://public@localhost:9/1' }));
 vi.stubEnv('VITE_MONITORING', 'true');
 vi.stubGlobal('__APP_VERSION__', 'test');
@@ -100,7 +100,7 @@ describe('share page', () => {
     expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
     expect(cachedText()).not.toContain(code);
 
-    // An uncaught error without a stack after a recorded navigation: the SDK names the page as its file.
+    // An uncaught error without a stack after a recorded navigation: the SDK specifies the page as its file.
     window.history.pushState(null, '', pageUrl);
     const error = new Error('Failed in an inline script');
     error.stack = '';

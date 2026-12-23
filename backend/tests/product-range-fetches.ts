@@ -20,7 +20,7 @@ export interface ProductRangeFetch {
   /** The keys the spec declares on a tombstone item. */
   declaredKeys: string[];
   queryNames: string[];
-  /** The `orderBy` the route applies when a query names none. */
+  /** The `orderBy` the route applies when a query specifies none. */
   defaultOrderBy: string;
 }
 
@@ -50,7 +50,7 @@ export async function readProductRangeFetches(): Promise<ProductRangeFetch[]> {
     if (!entityType) throw new Error(`${operationId}: its items name no product entity type`);
     const orderBy = parameters.find(({ name }) => name === 'orderBy')?.schema;
     const defaultOrderBy: unknown = orderBy && 'default' in orderBy ? orderBy.default : undefined;
-    if (typeof defaultOrderBy !== 'string') throw new Error(`${operationId}: its orderBy names no default`);
+    if (typeof defaultOrderBy !== 'string') throw new Error(`${operationId}: its orderBy specifies no default`);
     return [
       {
         operationId,

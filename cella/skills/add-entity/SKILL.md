@@ -81,7 +81,7 @@ and the renderers.
   with `organization_id` below the organization, and an index per ancestor below it), adds an index for the list's default
   order, and ends with `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
-  the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
+  the one shape the delete trigger queues; a file held in any other column is deleted as an unused upload.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with

@@ -14,7 +14,7 @@ export type TextFormat = { type: 'table' } | { type: 'markdown' } | { type: 'for
 /** Tells a formatted-text file from HTML code and makes a browser read it as UTF-8. Stored files start with it. */
 export const formattedTextHeader = '<!doctype html><meta charset="utf-8"><meta name="generator" content="BlockNote">';
 
-/** Decides by extension before content type; an extension that names no table, Markdown or plain text means code. */
+/** Decides by extension before content type; an extension that identifies no table, Markdown or plain text means code. */
 export const textFormatOf = (name: string, mimeType?: string, excerpt?: string): TextFormat | undefined => {
   if (!isTextFile(mimeType, name)) return undefined;
   const type = textFileTypeOf(name) ?? mimeType ?? '';

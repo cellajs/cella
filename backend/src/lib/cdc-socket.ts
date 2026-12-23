@@ -175,7 +175,7 @@ class CdcSocket {
     const moved = this.generation !== null;
     this.generation = generation;
     if (!moved) return;
-    log.warn('The sync books moved to another generation: clients reconnect and refetch', { generation });
+    log.warn('The sync counters moved to another generation: clients reconnect and refetch', { generation });
     void resyncStreams();
   }
 

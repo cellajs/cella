@@ -25,7 +25,7 @@ export interface ChannelTable extends AnyPgTable {
   organizationId?: PgColumn;
 }
 
-/** The columns of a table that names channels: its `organizationId` and an id column per channel type it names. */
+/** The columns of a table that identifies channels: its `organizationId` and an id column per channel type it identifies. */
 type ChannelNamingColumns = Record<string, PgColumn>;
 
 /** Called only while drizzle builds constraints, which makes the channel-product import cycle harmless. */

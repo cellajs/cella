@@ -134,7 +134,7 @@ export function DrawerRowSeparator({ className, ...props }: ComponentProps<'hr'>
 
 export const DrawerLeadContext = createContext(false);
 
-/** The line above a drawer's rows that names what they act on. */
+/** The line above a drawer's rows that states what they act on. */
 export function DrawerLead({ className, ...props }: ComponentProps<'p'>) {
   return (
     <DrawerLeadContext value={true}>

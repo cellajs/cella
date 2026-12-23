@@ -77,7 +77,7 @@ describe('the home a create and a move take', () => {
     expect(columns).toEqual({ projectId: p1 });
   });
 
-  // The key names the home; the scope mask decides what it may do with the product type.
+  // The key identifies the home; the scope mask decides what it may do with the product type.
   it('places a key scoped to the write of the product alone in a project its actor reads, and nowhere its actor does not', async () => {
     const { columns } = await resolveRowHome(cleoKey(['task:write']), task, { projectId: p1 }, { ...stored, id: 'task-3' }, { hierarchy });
     expect(columns).toEqual({ projectId: p1 });

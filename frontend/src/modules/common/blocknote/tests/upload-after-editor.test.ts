@@ -232,7 +232,7 @@ describe('an upload whose editor closed before it ended', () => {
   });
 
   // A colleague who saw no claim removed a file still uploading: it was deleted and nobody was told
-  it('must not delete a file another client took out while it uploaded without telling: a toast names it, and Put back puts it at the end', async () => {
+  it('must not delete a file another client took out while it uploaded without telling: a toast states it, and Put back puts it at the end', async () => {
     const { mine, theirs } = syncedDocs();
     const held = heldUploads();
     const me = await mountWithCaret(mine, { holdDocument: holdOf(() => mine.getXmlFragment('document-store')) });
@@ -275,7 +275,7 @@ describe('an upload whose editor closed before it ended', () => {
     expect([holds[0].released, mediaIn(me.editor.document as AnyBlock[])]).toEqual([true, []]);
   });
 
-  it('must not drop a file whose upload failed without a word: its block goes, and a toast names the file and the document and opens it', async () => {
+  it('must not drop a file whose upload failed without a word: its block goes, and a toast states the file and the document and opens it', async () => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
@@ -291,7 +291,7 @@ describe('an upload whose editor closed before it ended', () => {
     expect(openEntity).toHaveBeenCalledOnce();
   });
 
-  it('must not write into a document that can no longer be saved: the file is named as lost and its row deleted', async () => {
+  it('must not write into a document that can no longer be saved: the file is listed as lost and its row deleted', async () => {
     const doc = new Doc();
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => null) });
@@ -337,7 +337,7 @@ describe('an upload whose editor closed before it ended', () => {
   });
 
   // A token that ran out leaves the editor mounted and read-only: what the editor took in could never be saved
-  it('must not keep a file in a document that can no longer be saved while its editor stays: it is named as lost and its row deleted', async () => {
+  it('must not keep a file in a document that can no longer be saved while its editor stays: it is listed as lost and its row deleted', async () => {
     const doc = new Doc();
     const held = heldUploads();
     let saves = true;

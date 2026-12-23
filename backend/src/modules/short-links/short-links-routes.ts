@@ -6,7 +6,7 @@ import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { publicGuard, userGuard } from '#/middlewares/guard';
 import { channelEntityTypeSchema, productEntityTypeSchema, validIdSchema } from '#/schemas';
 
-// A shorter code passes and names no row; a longer one fails validation
+// A shorter code passes and matches no row; a longer one fails validation
 const linkCodeSchema = z.string().max(linkCodeLength).toLowerCase().regex(linkCodePattern);
 // The short link's path segment: a `+`, then a link code in any case; the handler reads the lowercased code alone
 const markedLinkCodeSchema = z

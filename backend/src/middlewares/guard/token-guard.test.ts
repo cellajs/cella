@@ -68,7 +68,7 @@ const publicKeyBytes = async () => {
 };
 
 describe('tokenGuard', () => {
-  // A fresh test database holds no signing key until the authorization server boots or `issueMissingSigningKeys` mints one.
+  // A fresh test database holds no signing key until the authorization server boots or `issueMissingSigningKeys` issues one.
   beforeAll(() => issueMissingSigningKeys());
 
   it('must name only read scopes in the challenge, so a client starts minimal (RFC 9728)', async () => {
@@ -120,7 +120,7 @@ describe('tokenGuard', () => {
   it("passes the server's own token for this organization on to the grant policy (positive control)", async () => {
     const ctx = mockCtx(`Bearer ${await signed()}`);
     expect((await runExpectingError(ctx)).status).toBe(401);
-    // The verifier accepted it: the rejection is the policy's, about the grant the token names.
+    // The verifier accepted it: the rejection is the policy's, about the grant the token identifies.
     expect(ctx.header).toHaveBeenCalledWith(
       'WWW-Authenticate',
       `Bearer error="invalid_token", error_description="grant_revoked", resource_metadata="${metadata}", scope="${mcpInitialScope}"`,

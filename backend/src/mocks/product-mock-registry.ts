@@ -23,7 +23,7 @@ export function buildInsertableProduct(
   key?: string,
 ): Record<string, unknown> {
   const columns = getTableColumns(getEntityTable(entityType));
-  // The insert drops a key that names no column: a renamed column would leave a test reading a row it never wrote.
+  // The insert drops a key that matches no column: a renamed column would leave a test reading a row it never wrote.
   const unknownProps = Object.keys(overrides).filter((prop) => !(prop in columns));
   if (unknownProps.length) throw new Error(`No ${entityType} column for override ${unknownProps.join(', ')}`);
 

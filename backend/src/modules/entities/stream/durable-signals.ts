@@ -8,7 +8,7 @@ export interface DurableSignal {
   type: StreamSignalType;
   /** Actions that move the counter; every action when absent. */
   actions?: ActivityAction[];
-  /** The live signal names the changed channel row and goes to that channel's readers; else to the organization's. */
+  /** The live signal identifies the changed channel row and goes to that channel's readers; else to the organization's. */
   identifiesRow?: boolean;
 }
 
@@ -28,9 +28,9 @@ const channelDeleted: DurableSignal = { type: 'channel.deleted', actions: ['dele
 const channelUpdated: DurableSignal = { type: 'channel.updated', actions: ['update'], identifiesRow: true };
 
 /**
- * The counted signals a change moves; via catchup, a client that missed the live signal still runs its handler once.
+ * The durable signals a change moves; via catchup, a client that missed the live signal still runs its handler once.
  * CDC imports this file: nothing of the API may be imported here.
- * @returns An empty list for a table without counted signals.
+ * @returns An empty list for a table without durable signals.
  */
 export function durableSignalsOf(table: EntityType | ResourceType, action: ActivityAction, h: EntityHierarchy = hierarchy): DurableSignal[] {
   const channelSignals = h.isChannel(table) ? (table === 'organization' ? [channelUpdated] : [channelDeleted, channelUpdated]) : [];

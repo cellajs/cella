@@ -174,7 +174,7 @@ export const useRevokeSessionsMutation = () =>
 /** An institution identity or an address besides the primary, by its id. */
 export type SignInPath = { identityId: string } | { emailId: string };
 
-/** Removes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
+/** Deletes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
 export const useDeleteSignInPathMutation = () =>
   useMutation<void, ApiError, SignInPath>({
     mutationKey: accountKeys.delete.signInPath,

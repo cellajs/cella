@@ -16,27 +16,27 @@ import { updateUserMfa } from '#/modules/user/user-queries';
 type RecoverableFactor = z.infer<typeof recoverableFactorParamSchema>['factor'];
 
 /**
- * Removes all passkeys or the TOTP factor for a target user, disabling MFA if a required factor is removed.
+ * Deletes all passkeys or the TOTP factor for a target user, disabling MFA if a required factor is deleted.
  * @throws Same errors as `findRecoveryTarget`.
  */
 export async function deleteUserFactorOp(ctx: UserContext, userId: string, factor: RecoverableFactor) {
   const user = await findRecoveryTarget(ctx, userId);
 
-  const { removed, mfaDisabled } = await mfaFactorRules.locked(userId, async (txCtx) => {
-    const removed = factor === 'passkey' ? await deletePasskeysByUser(txCtx, { userId }) : (await deleteTotp(txCtx, { userId })) ? 1 : 0;
+  const { deleted, mfaDisabled } = await mfaFactorRules.locked(userId, async (txCtx) => {
+    const deleted = factor === 'passkey' ? await deletePasskeysByUser(txCtx, { userId }) : (await deleteTotp(txCtx, { userId })) ? 1 : 0;
     const held = await findHeldFactors(txCtx, { userId });
     const mfaDisabled = !!held.mfaRequired && (!held.passkey || !held.totp);
     if (mfaDisabled) await updateUserMfa(txCtx, { id: userId, mfaRequired: false });
-    return { removed, mfaDisabled };
+    return { deleted, mfaDisabled };
   });
 
   if (mfaDisabled) invalidateCache.user(userId);
-  if (removed > 0) sendAccountSecurityEmail(user, factor === 'passkey' ? 'admin-passkeys-removed' : 'admin-totp-removed');
+  if (deleted > 0) sendAccountSecurityEmail(user, factor === 'passkey' ? 'admin-passkeys-removed' : 'admin-totp-removed');
   if (mfaDisabled) sendAccountSecurityEmail(user, 'mfa-disabled');
 
   const subject = { entityType: 'user', id: userId } as const;
-  if (removed > 0) await recordSecurityEvent('auth.factor_removed', { outcome: 'success', subject, details: { factor } });
+  if (deleted > 0) await recordSecurityEvent('auth.factor_removed', { outcome: 'success', subject, details: { factor } });
   if (mfaDisabled) await recordSecurityEvent('auth.mfa_disabled', { outcome: 'success', subject, details: { factor } });
 
-  return { removed, mfaDisabled };
+  return { deleted, mfaDisabled };
 }

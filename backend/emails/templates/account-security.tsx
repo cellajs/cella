@@ -42,7 +42,7 @@ const inboxTypes: AccountSecurityType[] = [
 interface AccountSecurityStatic {
   name: string;
   type: AccountSecurityType;
-  /** Values the type's text names; `timestamp` (ISO) and `duration` (seconds) show in the reader's language. */
+  /** Values the type's text states; `timestamp` (ISO) and `duration` (seconds) show in the reader's language. */
   details?: Record<string, string | number>;
 }
 

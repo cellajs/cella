@@ -18,7 +18,7 @@ const cssText = repoFiles(repoRoot)
   .map(read)
   .join('\n');
 
-/** `data-*` attributes named in runtime dependencies' code, each with the packages that name it. */
+/** `data-*` attributes in runtime dependencies' code, each with the packages that hold it. */
 function libraryAttributes() {
   const { dependencies } = JSON.parse(read('frontend/package.json'));
   const found = new Map();
@@ -31,7 +31,7 @@ function libraryAttributes() {
         maxBuffer: 1e9,
       });
     } catch {
-      // grep exits 1 on no match; a workspace or missing package names nothing.
+      // grep exits 1 on no match; a workspace or missing package matches nothing.
     }
     for (const attribute of new Set(output.split('\n').filter(Boolean))) found.set(attribute, [...(found.get(attribute) ?? []), name]);
   }
@@ -82,7 +82,7 @@ function findLeads(rows) {
           const library = libraries.get(name);
           if (!library) add('no emitter', row, token);
           else if (value)
-            add('value form, only a library names it', row, token, `does ${library.join(', ')} write ${name} with this value on this element?`);
+            add('value form, only a library holds it', row, token, `does ${library.join(', ')} write ${name} with this value on this element?`);
         }
         const group = /^(?:not-|in-)*(group|peer)-.*\/([\w-]+)$/.exec(variant);
         if (group && !groupNames.has(`${group[1]}/${group[2]}`)) add('group or peer nothing declares', row, token, `${group[1]}/${group[2]}`);

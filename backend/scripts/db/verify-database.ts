@@ -21,7 +21,7 @@ type SideEffectObjects = ReturnType<typeof createdObjects>;
 
 const dmlPrivileges: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
 
-/** The `search_path` of every definer function, as `proconfig` stores it: a definer body names its tables as `public.`. */
+/** The `search_path` of every definer function, as `proconfig` stores it: a definer body qualifies its tables with `public.`. */
 const definerSearchPath = 'search_path=pg_catalog, pg_temp';
 
 /** The `search_path` of every owner session, as `pg_db_role_setting` stores it. */
@@ -34,7 +34,7 @@ const tenantPolicyExpression =
 /** Tables with an organization_id and no key to that organization, each with its reason. */
 const tablesWithoutOrganizationKey: Record<string, string> = {
   [getTableName(deletedStorageTable)]: "queues what a deleted organization stored, after the organization's row is gone",
-  activities: 'history CDC writes, which outlives the organization it names',
+  activities: 'history CDC writes, which outlives the organization it identifies',
   ...appTablesWithoutOrganizationKey,
 };
 
@@ -275,7 +275,7 @@ async function relationFindings(db: DbOrTx, { rlsTables, runtimePrivileges, rela
   );
   const byName = new Map(relations.map((relation) => [relation.relname, relation]));
 
-  /** The DML a login holds on every relation against its map, in both directions, and each map entry names a relation. */
+  /** The DML a login holds on every relation against its map, in both directions, and each map entry identifies a relation. */
   const privilegeMapFindings = (held: 'runtime' | 'relay', privileges: Record<string, RuntimePrivilege[]>, finding: string) => [
     ...relations.flatMap((relation) =>
       dmlPrivileges

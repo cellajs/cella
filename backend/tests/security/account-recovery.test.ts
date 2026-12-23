@@ -55,13 +55,13 @@ describe('account recovery by a system administrator', async () => {
     const { headers } = await signedInAdmin();
 
     const passkeys = await call(deleteUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers });
-    expect(passkeys.data).toEqual({ removed: 1, mfaDisabled: true });
+    expect(passkeys.data).toEqual({ deleted: 1, mfaDisabled: true });
     expect((await getUserByEmail(user.email))[0].mfaRequired).toBe(false);
     await waitForEmail(() => expect(emailTypesTo(user.email)).toEqual(expect.arrayContaining(['admin-passkeys-removed', 'mfa-disabled'])));
 
     // With MFA off already, removing the authenticator changes nothing else.
     const totp = await call(deleteUserFactor, { path: { userId: user.id, factor: 'totp' }, headers });
-    expect(totp.data).toEqual({ removed: 1, mfaDisabled: false });
+    expect(totp.data).toEqual({ deleted: 1, mfaDisabled: false });
     await waitForEmail(() => expect(emailTypesTo(user.email)).toContain('admin-totp-removed'));
   });
 

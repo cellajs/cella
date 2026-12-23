@@ -27,7 +27,7 @@ const meta = { title: 'navigation/PreferencesGroup', component: Groups, paramete
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A group title is a heading for assistive tech only, and each switch is named by its label. */
+/** A group title is a heading for assistive tech only, and each switch takes its accessible name from its label. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

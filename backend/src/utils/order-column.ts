@@ -25,6 +25,6 @@ export const getOrderColumns = <T extends Record<string, AnyColumn | SQLWrapper>
   return [orderFunc(selected), ...stableOrder, ...append];
 };
 
-/** The `.orderBy()` expressions of a list whose request names no field: by creation, then by id. */
+/** The `.orderBy()` expressions of a list whose request specifies no field: by creation, then by id. */
 export const creationOrder = ({ createdAt, id }: { createdAt: AnyColumn; id: AnyColumn }, direction: OrderDirection): SQL[] =>
   getOrderColumns({ field: 'createdAt', direction, columns: { createdAt }, tieBreaker: id });

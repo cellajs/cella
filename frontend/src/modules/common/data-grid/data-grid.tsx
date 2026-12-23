@@ -175,7 +175,7 @@ export function DataGrid<TRow>(props: DataGridProps<TRow>) {
     if (window.getSelection()?.isCollapsed === false) return;
 
     const value = cellValue(rows[activePosition.rowIdx], columns[activePosition.idx].key);
-    // A column whose key names no row field copies what it renders.
+    // A column whose key matches no row field copies what it renders.
     const text = cellValueToText(value) || (event.target instanceof Element ? event.target.closest('.dg-cell')?.textContent : '');
     if (!text) return;
     event.clipboardData.setData('text/plain', text);

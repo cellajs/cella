@@ -14,12 +14,12 @@ import { parseEnv } from 'node:util';
 // No `@cellajs/cli/drive`: create-cella's nightly runs this from an uninstalled clone, on apps whose CLI may lack it.
 const { chromium } = createRequire(join(process.cwd(), 'frontend/package.json'))('playwright');
 
-/** A two-hour session; the mint prints the cookie and a curl line holding this checkout's API URL. */
+/** A two-hour session; the script prints the cookie and a curl line holding this checkout's API URL. */
 function issueSession(email) {
-  const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:issue', email, '2'], { encoding: 'utf8' });
-  const cookieMatch = /^([\w-]+-session-v\d+)=(\S+)$/m.exec(minted.stdout);
-  const apiMatch = /^curl (\S+)\/me /m.exec(minted.stdout);
-  if (!cookieMatch || !apiMatch) throw new Error(`Could not mint a session for ${email}:\n${minted.stdout}\n${minted.stderr}`);
+  const issued = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:issue', email, '2'], { encoding: 'utf8' });
+  const cookieMatch = /^([\w-]+-session-v\d+)=(\S+)$/m.exec(issued.stdout);
+  const apiMatch = /^curl (\S+)\/me /m.exec(issued.stdout);
+  if (!cookieMatch || !apiMatch) throw new Error(`Could not issue a session for ${email}:\n${issued.stdout}\n${issued.stderr}`);
   const base = new URL(apiMatch[1]).origin;
   return { base, api: apiMatch[1], cookie: { name: cookieMatch[1], value: cookieMatch[2], url: base, httpOnly: true, sameSite: 'Strict' } };
 }
@@ -33,7 +33,7 @@ if (!email) throw new Error('No admin email: set EMAIL, or ADMIN_EMAIL in .env.'
 const bootMs = 5 * 60_000;
 // The first signed-in page of a dev server compiles most of the app on demand
 const pageMs = 120_000;
-// The sign-in routes reject a user agent that names a headless browser
+// The sign-in routes reject a user agent that identifies a headless browser
 const browserUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 const t0 = Date.now();
@@ -59,7 +59,7 @@ const responds = (url, accept) =>
     () => false,
   );
 
-// The session is a database row: the mint needs no running stack, and its output names the API URL.
+// The session is a database row: issuing one needs no running stack, and its output holds the API URL.
 const session = issueSession(email);
 const { base, api } = session;
 log('target', { base, api, email: email, start: startCommand || '(attached)' });
@@ -85,7 +85,7 @@ process.on('SIGINT', () => {
   process.exit(130);
 });
 
-// The Quickstart's sign-in for a new app, which a minted session skips: the magic link the backend prints.
+// The Quickstart's sign-in for a new app, which an issued session skips: the magic link the backend prints.
 const signInWithPrintedLink = async () => {
   const context = await browser.newContext({ userAgent: browserUserAgent, serviceWorkers: 'block' });
   const page = await context.newPage();

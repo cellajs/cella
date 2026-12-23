@@ -48,7 +48,7 @@ const ownKey = `${organizationId}/user-1/photo.webp`;
 // Requests for media from another site or organization; a test empties the list before its render
 const outsideMedia = watchPageMedia(new RegExp(`evil\\.example|imgur|${otherOrganizationId}`));
 
-// With the file's type and size the way an upload writes them; the block's element still names the block type.
+// With the file's type and size the way an upload writes them; the block's element still identifies the block type.
 const image = (url: string, id: string) => ({
   id,
   type: 'image',
@@ -127,7 +127,7 @@ describe('BlockNoteFullHtml media', () => {
     expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([asset]);
     const links = [...container.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]);
     expect(links).toEqual([['https://www.example.com/post', '_blank', 'noopener noreferrer']]);
-    // The card names the host it links to, never the page's own claim.
+    // The card states the host it links to, never the page's own claim.
     expect(container.textContent).toContain('example.com');
     expect(container.textContent).not.toContain('Bank');
     expect(container.textContent).toContain('javascript:alert(1)');
@@ -328,7 +328,7 @@ describe('BlockNoteFullHtml: text file previews', () => {
     },
   );
 
-  it('must not crash on a file name or a code language that names a member of Object.prototype', async () => {
+  it('must not crash on a file name or a code language that matches a member of Object.prototype', async () => {
     const ids = Object.getOwnPropertyNames(Object.prototype);
     const document = JSON.stringify([
       ...ids.map((id, index) => textFile(`file-${index}`, `notes.${id}`, 'first line\nsecond line\n', 4096)),

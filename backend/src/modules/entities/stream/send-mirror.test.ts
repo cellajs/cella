@@ -99,13 +99,13 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
     expect(otherOrg.received).toHaveLength(0);
   });
 
-  it('names to each reader the rows it may read, also when that is not the first', async () => {
+  it('lists to each reader the rows it may read, also when that is not the first', async () => {
     // A stale topic registration after membership removal: sending must still evaluate each row.
     const moved = fakeSubscriber([membership(orgA, memberRole, 'moved-user')], 'moved-user', [orgA, orgB], orgB);
     const adminB = fakeSubscriber([membership(orgB, 'admin', 'admin-b')], 'admin-b', [orgB], orgB);
     for (const { subscriber } of [moved, adminB]) streamSubscriberManager.register(subscriber);
 
-    // Each may read one row only: judging the first row alone skips the moved user, and naming every row leaks one.
+    // Each may read one row only: judging the first row alone skips the moved user, and listing every row leaks one.
     await sendChange(
       attachmentEvent(orgB, [
         { seq: 20, rowData: attachmentRow('attachment-a', orgB) },
@@ -147,7 +147,7 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
     );
   });
 
-  it('gives deleted rows, which hold no seq, a notification without one, every row named', async () => {
+  it('gives deleted rows, which hold no seq, a notification without one, every row listed', async () => {
     const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
     streamSubscriberManager.register(member.subscriber);
     const deleted = { type: 'attachment.deleted', action: 'delete' };
@@ -168,7 +168,7 @@ describe('send mirror: org membership, live snapshots, events of several rows', 
     ]);
   });
 
-  it('names a created or updated row only with its seq, which the client fetches it by, and a deleted row without one', async () => {
+  it('identifies a created or updated row only by its seq, which the client fetches it by, and a deleted row without one', async () => {
     const member = fakeSubscriber([membership(orgA, 'admin', 'admin-user')], 'admin-user', [orgA], orgA);
     streamSubscriberManager.register(member.subscriber);
     // A change delivered again after its row left the table: CDC finds no seq to read back.

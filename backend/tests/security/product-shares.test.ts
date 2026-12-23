@@ -75,7 +75,7 @@ describe('Product shares', async () => {
     const { linkCode } = await shareOf(othersRowId);
     const { link, attachment } = dataOf(shared);
     expect(link).toContain(linkCode);
-    // The response row names no sharer.
+    // The response row identifies no sharer.
     expect(attachment).toMatchObject({ id: othersRowId, shared: true, linkCode });
     expect(attachment).not.toHaveProperty('sharedBy');
 

@@ -32,7 +32,7 @@ In [tools/](./tools/), run with `node`:
 | `flip-scan.mjs <origin> [--session <email>] <path> ...` | How many elements each class flip on body or html restyles, with controls | `HIGH` is a lead; a theme or focus view flip may stay high by design |
 | `touch-probe.mjs <origin> [--session <email>] <path> ...` | Controls invisible and tappable at a touch viewport | Few lines, nearly all true |
 
-The two browser tools need a running stack and run from the repo root (`verify` owns stack setup). `--session` mints a session and signs it out afterwards; it writes a session row to the database it runs against. For class compile proofs, [tw-check.mjs](../consistency-sweep/tw-check.mjs) compiles any class list against the real theme.
+The two browser tools need a running stack and run from the repo root (`verify` owns stack setup). `--session` issues a session and signs it out afterwards; it writes a session row to the database it runs against. For class compile proofs, [tw-check.mjs](../consistency-sweep/tw-check.mjs) compiles any class list against the real theme.
 
 ## How far to trust a finding
 
@@ -41,7 +41,7 @@ The two browser tools need a running stack and run from the repo root (`verify` 
 | What the CSS or `cn` does | One independent run: a compile, a `cn` run, a grep |
 | "Nothing uses this" | The same grep in every app checkout that `cella/cella.config.ts` lists, stories excluded as emitters. A story can be the only thing that makes a class work |
 | "This renders differently" | Computed values on the real element, in both modes. Reasoning that stops at the selector misses tokens with equal values and a `dark:` variant that outranks the state |
-| "This is faster" | A before and after on the named page and metric, with a no-op control ([measuring.md](./measuring.md)). A true mechanism does not prove a gain on another metric |
+| "This is faster" | A before and after on the specified page and metric, with a no-op control ([measuring.md](./measuring.md)). A true mechanism does not prove a gain on another metric |
 | A new general rule | Provisional until someone has tried to break it, written in terms of what triggers it and with its counterexamples |
 
 An example with no `file:line` is unverified. A wrong "improvement" costs more than a missed one: decline a lead you cannot prove, and record it in the report.

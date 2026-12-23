@@ -38,7 +38,7 @@ describe('route helpers', () => {
     }),
   });
 
-  it('names a route by its key and tags it with its module, ahead of the definition’s own keys', () => {
+  it('gives a route its key as operationId and tags it with its module, ahead of the definition’s own keys', () => {
     const keys = Object.keys(routes.getThing).filter((key) => key !== 'security');
     expect(keys.slice(0, 3)).toEqual(['operationId', 'tags', 'method']);
     expect(routes.getThing).toMatchObject({ operationId: 'getThing', tags: ['things', 'app'] });
@@ -204,11 +204,11 @@ describe('route helpers', () => {
     const whole = await app.request('/rows/whole');
     expect(whole.status).toBe(500);
     expect(await whole.json()).toMatchObject({ detail: expect.stringMatching(/returnsRows returned 200 with body\.results\[\]\.secretHash/) });
-    // Positive control: a record, a catchall and a union option that names every member.
+    // Positive control: a record, a catchall and a union option that lists every member.
     expect((await app.request('/rows/declared')).status).toBe(200);
   });
 
-  it('rejects a route at boot whose guard, cache or limiter reads what no guard before it sets, and names the route', () => {
+  it('rejects a route at boot whose guard, cache or limiter reads what no guard before it sets, and identifies the route', () => {
     const guarded =
       (xGuard: XMiddlewareHandler[], path = '/organizations/{organizationId}', xCache: XMiddlewareHandler[] = []) =>
       () =>
@@ -263,7 +263,7 @@ describe('route helpers', () => {
     expect(guarded([userGuard])).not.toThrow();
   });
 
-  it('rejects at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and names the route', () => {
+  it('rejects at boot a cached route with middleware of its own or a precondition, which a cache hit would skip, and identifies the route', () => {
     const cacheHit = xMiddleware({ functionName: 'cacheHit', type: 'x-cache' }, async (_ctx, next) => next());
     const ownCheck: MiddlewareHandler<Env> = async (_ctx, next) => next();
     const cached = (path: string, middleware?: MiddlewareHandler<Env>) => () =>
@@ -377,7 +377,7 @@ describe('route helpers', () => {
     expect(() => createXRoute({ ...route, responses: { 204: { description: 'Done' } } })).not.toThrow();
   });
 
-  it('rejects a tool route whose guards take no access token, and names it', () => {
+  it('rejects a tool route whose guards take no access token, and identifies it', () => {
     const toolRoute = (guard: XMiddlewareHandler) =>
       createXRoute({
         operationId: 'getThings',

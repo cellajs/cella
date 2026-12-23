@@ -143,7 +143,7 @@ describe('sendMoveOuts', () => {
     expect(member.received[0]).toMatchObject({ action: 'moveOut', rows: [{ subjectId: 'att-2', seq: 8 }] });
   });
 
-  it('sends each reader one frame for a reparent of 80 rows, naming them by id past the row cap', async () => {
+  it('sends each reader one frame for a reparent of 80 rows, listing them by id past the row cap', async () => {
     const admins = ['admin-a', 'admin-b'].map((userId) => fakeSubscriber([organizationMembership(org, 'admin', userId)], userId));
     const author = fakeSubscriber([organizationMembership(org, memberRole, 'member-user')], 'member-user');
     for (const { subscriber } of [...admins, author]) streamSubscriberManager.register(subscriber);

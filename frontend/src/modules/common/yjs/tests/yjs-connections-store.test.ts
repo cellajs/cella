@@ -404,7 +404,7 @@ describe('yjs connection with the store: the unload guard', () => {
 });
 
 describe('yjs connection with the store: an upload that outlives its editor', () => {
-  it('must not let a document go while an upload into it runs: a hold keeps it past its grace period and names its blocks in the presence', async () => {
+  it('must not let a document go while an upload into it runs: a hold keeps it past its grace period and lists its blocks in the presence', async () => {
     const { entityId, provider, state, conn } = await mountConnection();
     await handshake(provider);
     const held = conn();
@@ -475,7 +475,7 @@ describe('yjs connection with the store: an upload that outlives its editor', ()
     await announce(provider, 'gen-2');
     const rebuilt = providers.at(-1)!;
     expect(rebuilt).not.toBe(provider);
-    // The new document's presence names the block too
+    // The new document's presence lists the block too
     expect((conn().parts.awareness as unknown as MockAwareness).setLocalStateField).toHaveBeenLastCalledWith('uploads', {
       by: null,
       blocks: ['block-1'],

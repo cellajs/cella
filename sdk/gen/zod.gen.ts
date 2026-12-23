@@ -1318,10 +1318,10 @@ export const zDeleteUserFactorPath = z.object({
 });
 
 /**
- * Factor removed
+ * Factor deleted
  */
 export const zDeleteUserFactorResponse = z.object({
-  removed: z.number(),
+  deleted: z.number(),
   mfaDisabled: z.boolean(),
 });
 
@@ -1330,7 +1330,7 @@ export const zDeleteMyIdentityPath = z.object({
 });
 
 /**
- * Identity removed
+ * Identity deleted
  */
 export const zDeleteMyIdentityResponse = z.void();
 
@@ -1339,7 +1339,7 @@ export const zDeleteMyEmailPath = z.object({
 });
 
 /**
- * Email address removed
+ * Email address deleted
  */
 export const zDeleteMyEmailResponse = z.void();
 
@@ -1348,7 +1348,7 @@ export const zDeleteUserIdentitiesPath = z.object({
 });
 
 /**
- * Identities removed
+ * Identities deleted
  */
 export const zDeleteUserIdentitiesResponse = z.object({
   identities: z.number(),

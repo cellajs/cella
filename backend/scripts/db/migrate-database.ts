@@ -42,7 +42,7 @@ async function recordBaseline(db: DbOrTx, baseline: Migration | undefined): Prom
 
 /**
  * The side effects as the last migration, in the transaction of the schema changes they follow.
- * Its first statement drops the record of the side effects it replaces: the one record names the SQL the database holds,
+ * Its first statement drops the record of the side effects it replaces: the one record identifies the SQL the database holds,
  * and SQL that returns to an earlier text runs again.
  */
 function sideEffectsMigration(migrationsFolder: string): Migration[] {

@@ -64,7 +64,7 @@ describe('Unused uploads', async () => {
     await clearSecurityTestData();
   });
 
-  it('deletes a stored file no row names, and never one a row, a tombstone or an export names', async () => {
+  it('deletes a stored file no row holds, and never one a row, a tombstone or an export holds', async () => {
     const { organization, user, plan, sub, keyOf } = await seed('unused-uploads');
     const attachment = { bucketName: privateBucketName, createdBy: user.id };
     await insertAttachmentIn(plan, { ...attachment, id: generateId(), keys: { original: keyOf('kept.pdf'), preview: `/${keyOf('slash.webp')}` } });

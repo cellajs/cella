@@ -135,7 +135,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
   it.each([
     { cookie: 'of an opened invitation to another address', other: true },
-    { cookie: 'signed by the app but naming no token', other: false },
+    { cookie: 'signed by the app but identifying no token', other: false },
   ])('must not accept an unopened invitation through an invitation cookie $cookie', async ({ other }) => {
     const { organization, inviter } = await setup();
     const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });

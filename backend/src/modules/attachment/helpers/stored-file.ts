@@ -6,9 +6,9 @@ import { isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storag
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 
 /**
- * Checks that each variant key names an object in `bucketName` and reads the original's size from the bucket.
+ * Checks that each variant key identifies an object in `bucketName` and reads the original's size from the bucket.
  * @returns The original's size in bytes; null for an offline upload's local keys, or when the backend holds no S3 keys.
- * @throws AppError 400 when a variant key names no stored object.
+ * @throws AppError 400 when a variant key identifies no stored object.
  */
 export async function storedFileSize(keys: AttachmentKeys, bucketName: string): Promise<number | null> {
   if (!hasCloudFile(keys) || !isObjectStorageConfigured()) return null;

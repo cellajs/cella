@@ -19,7 +19,7 @@ describe('arrangePlacements', () => {
     { id: 'c', label: key('c:c'), order: 30 },
   ];
 
-  it("puts the app's ordered ids first, the rest after them in declared order, and skips an id that names no placement", () => {
+  it("puts the app's ordered ids first, the rest after them in declared order, and skips an id that matches no placement", () => {
     withArrangement(slot, { order: ['c', 'ghost', 'b'] }, () => {
       expect(arrangePlacements(slot, items).map((i) => i.id)).toEqual(['c', 'b', 'a']);
     });

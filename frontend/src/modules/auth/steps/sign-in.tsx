@@ -72,7 +72,7 @@ export function SignInStep() {
 
   const { mutate: sendLink, isPending: isSending } = useSendMagicLinkMutation();
 
-  // Without magic links a passkey signs in: the passkey the browser offers names the account.
+  // Without magic links a passkey signs in: the passkey the browser offers identifies the account.
   const onSubmit = () => {
     if (magicLinkEnabled) return sendLink({ email: form.getValues('email'), mode: restrictedMode ? 'neutral' : 'signin' });
     startMediation();

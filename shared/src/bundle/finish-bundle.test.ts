@@ -37,7 +37,7 @@ const manifestOf = (finished: ReturnType<typeof finishBundle>): unknown => JSON.
 
 // What an import reads to put each file back on its attachment, and what the packer writes into each volume.
 describe('finishBundle', () => {
-  it('adds to volume 1 a manifest of the true volume and file counts, and a file list naming the volume of each file', () => {
+  it('adds to volume 1 a manifest of the true volume and file counts, and a file list holding the volume of each file', () => {
     const finished = finishBundle(entries, content, limits);
     if (!('volumes' in finished)) throw new Error(finished.rejection);
 

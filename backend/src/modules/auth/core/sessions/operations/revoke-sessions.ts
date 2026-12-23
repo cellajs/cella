@@ -10,7 +10,7 @@ import { updateSessionsRevoked } from '#/modules/auth/core/sessions/sessions-que
 import { deleteProviderSessionsByUser } from '#/modules/oauth-server/oauth-server-queries';
 import { log } from '#/utils/logger';
 
-/** `except` names a session that stays. */
+/** `except` specifies a session that stays. */
 type SessionSelection = { sessionIds: string[] } | { all: true; kind?: SessionKind; except?: string };
 
 /** These reasons also end the user's OAuth server sessions and the pushes: a browser the user left serves no OAuth client and shows no notification. */

@@ -37,7 +37,7 @@ const columns: Record<'phone' | 'wide', Record<NodeKey, number>> = {
 };
 
 interface Edge {
-  /** Names a second line between the same two nodes. */
+  /** Identifies a second line between the same two nodes. */
   id?: string;
   from: NodeKey;
   to: NodeKey;
@@ -516,7 +516,7 @@ export function SyncDiagram() {
               // Part 4 is the whole picture, so all its lines flow, starting together once its last line is drawn.
               const flows = isVm ? Boolean(drawn['vm-wal'] && drawn['vm-socket']) : isIntroduced;
               const animateDashes = flows && inView && !reducedMotion;
-              // Part 4 names none of its lines by itself, so no line stands out; hover and the label toggle still reveal each name.
+              // No line stands out in part 4: it labels none by itself, and hover and the label toggle still reveal each name.
               const labelsItself = isIntroduced && !isVm;
               const directions = bidirectional ? splitDirections(line) : [{ direction: 'flow', seg: line }];
               return (

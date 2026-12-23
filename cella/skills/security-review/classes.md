@@ -84,7 +84,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Search:** start in `backend/src/modules/oauth-server/`, `backend/src/modules/service-accounts/` and `backend/src/middlewares/guard/`; grep `jose`, `jwtVerify`, `issueMissingSigningKeys`, `createProvider`, `tokenGuard`, `actorGuard`, `hasApiKeyHeader`, `setActorFromToken`.
 - **Holds:**
   - `token-guard.test.ts` (`it.each(forgeries)`): other issuer, expired, another organization's audience each give 401 and set no actor, with a positive control.
-  - `api-key-scope`: a read-only API key cannot mint write scopes through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot issue write scopes through `client_credentials`.
   - `oauth-metadata-fetch-limit`: bounds metadata document and sector fetches per address.
   - `route-guards`: each route's guard chain. `csrf`: cross-site form posts are rejected.
   - `oauth-server.test.ts`: a wrong client secret, an API resource outside the deployment (`invalid_target`), a token acts as the service account masked by scopes, revoking an authorized app revokes its tokens.
@@ -151,7 +151,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Holds:**
   - `last-admin`: demote, remove, leave, delete the account, two admins removed concurrently: all 409 `last_admin`, with a positive control. Deleting the organization frees the account; a system admin's batch rejects only the last admin; a demo's sign-out deletes the demo organization first.
   - `membership-update`: a member cannot promote self. `permission-enforcement`: a member session cannot update the org, invite as admin, resend or delete memberships.
-  - `pending-invitations`: no account oracle on list, resend, invite, check; a member cannot withdraw. `declined-invitations`: a declined invitation cannot be accepted by id, token or inbox proof. `resend-invitation`: no re-mint of rejected, revoked, accepted or used invitations.
+  - `pending-invitations`: no account oracle on list, resend, invite, check; a member cannot withdraw. `declined-invitations`: a declined invitation cannot be accepted by id, token or inbox proof. `resend-invitation`: no reissue of rejected, revoked, accepted or used invitations.
   - `tests/invitations/*`: draft invites held, only `prepareRoles` dispatch, a member cannot publish; invite and accept flows.
   - `tests/service-accounts`: a member cannot create an account, key scopes mask grants, revoke through another account, no grant at the tenant door, quota.
   - `tests/integration/admin-only-write-guard`: `runtime_role` cannot insert, update or delete `system_roles`, nor write `activities`, `sync_state` or `sync_incidents`, even with the privilege given; the maintenance connection and the user-delete cascade still work.
@@ -206,7 +206,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeYjsEditor`, `postMaterialize`, `internalSourceRejection`, `recordYjsOutsideWrite`.
 - **Holds:**
   - A token for another document, tenant or type: the URL entity type, tenant and entity id must equal the signed claims (403) (`yjs/src/tests/upgrade-handler.test.ts`).
-  - A forged or edited token: Ed25519 verify with the public key only, the relay cannot mint (`auth.test.ts`).
+  - A forged or edited token: Ed25519 verify with the public key only, the relay cannot issue one (`auth.test.ts`).
   - A revoked member: a new token is rejected at the route; an open or reconnected socket closes at the `exp` of its last token (`revocation.test.ts`).
   - Scope forgery: the API signs the tenant and organization claims from the row, never the request (`authorizeYjsEditor`); the materialize route checks them against the row again.
   - Materialize: a wrong or missing secret, a public address peer, a public listener path, a wrong tenant or organization, no eligible editor, a suspended tenant, a stale merge against an outside write (`yjs-materialize`, `internal-listener`).
@@ -223,11 +223,11 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Holds:**
   - `token-guard.test.ts`: forged, expired, other-issuer, `alg:none` and HS256-with-public-key tokens never set an actor; a token for another organization's MCP API resource is rejected.
   - `tests/mcp.test.ts`: a token for another tenant gives 401; a read token calling a write tool gets the scope to step up to (single and batch); a tool call charges the route's own limiters once.
-  - `api-key-scope`: a read-only API key cannot mint a write token through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot issue a write token through `client_credentials`.
   - `mcp-server.test.ts`: arguments the route schema rejects never reach the route; a tool outcome never carries SQL or a 5xx message.
   - `oauth-grants`: a member-less user, a revoked grant, a removed membership or a revoked API key stops an existing token at the next request.
   - `tests/mcp-service`: the MCP service serves the routes and runs in-process.
-- **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token minted for another organization's endpoint.
+- **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token issued for another organization's endpoint.
 - **Not this class:** token signing, key rollover and revoke caches belong to A5. Object-level reads behind a tool belong to B1. Consent, redirect URI matching, CIMD fetch, PKCE and mix-up `iss` belong to the OAuth server (A5, with `oauth-metadata-fetch-ssrf` and `oauth-grants` tests). Batch size, HLC in tool stx and body size belong to C1. Process-local caches in a split worker belong to C8. Prompt injection through returned content is the MCP client's problem.
 
 ## C. What goes in
@@ -305,7 +305,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 
 ### C6 Files and storage
 - **Gain:** cross-tenant read, code execution in a browser.
-- **Merges:** storage keys (traversal, one key space per tenant), presigned URL lifetime and scope per variant, public against private bucket, a content type trusted from the client, filenames in headers, size caps, image conversion, replaced-image release, the deleted-storage sweep, upload token minting, uploads by service accounts (open), the offline file cache in the browser, bucket policies and hashed asset paths (infra G1).
+- **Merges:** storage keys (traversal, one key space per tenant), presigned URL lifetime and scope per variant, public against private bucket, a content type trusted from the client, filenames in headers, size caps, image conversion, replaced-image release, the deleted-storage sweep, upload token issuing, uploads by service accounts (open), the offline file cache in the browser, bucket policies and hashed asset paths (infra G1).
 - **Advisories:** none.
 - **Search:** start in `backend/src/modules/attachment/` and `frontend/src/modules/attachment/offline/`; grep `getSignedUrlFromKey`, `signedUploadParams`, `getUploadTokenOp`, `deleteStoredObjects`, `deleteStoredPrefix`, `storedObjectSize`, `deleteReplacedImages`, `deletedStorageTable`, `storageColumns`, `isSignableKey`, `variantKeyOf`, `getPublicFileUrl`, `freshAssemblyOptions`, `transloadit`.
 - **Holds:**

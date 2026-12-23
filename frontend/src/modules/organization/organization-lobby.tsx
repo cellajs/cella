@@ -21,7 +21,7 @@ import { Button } from '~/modules/ui/button';
 
 const lobbyRouteApi = getRouteApi('/_app/@{$organizationSlug}/');
 
-/** The organization's page while nothing of it is open: names the organization the user moved to. */
+/** The organization's page while nothing of it is open: states the organization the user moved to. */
 export function OrganizationLobby() {
   const { t } = useTranslation();
   const menuButtonRef = useRef<HTMLButtonElement>(null);

@@ -170,7 +170,7 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
     }
   };
   const renewTimer = setInterval(() => void refreshToken(), yjsTokenRenewMs);
-  // y-websocket reads the params as it opens a socket: a token minted while it connected goes out on open.
+  // y-websocket reads the params as it opens a socket: a token issued while it connected goes out on open.
   provider.on('status', ({ status }) => {
     if (status === 'connecting') socketToken = provider.params.token;
     else if (status === 'connected') renew();

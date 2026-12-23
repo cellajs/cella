@@ -26,7 +26,7 @@ async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<
   const publicJwk = { ...(await exportJWK(publicKey)), alg, use: 'sig' };
   const kid = await calculateJwkThumbprint(publicJwk);
   const privateJwk = { ...(await exportJWK(privateKey)), kid, alg, use: 'sig' };
-  // Concurrent startups race to mint; the unique status index keeps the first key.
+  // Concurrent startups race to issue; the unique status index keeps the first key.
   const inserted = await db
     .insert(signingKeysTable)
     .values({
@@ -37,10 +37,10 @@ async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<
     })
     .onConflictDoNothing()
     .returning({ id: signingKeysTable.id });
-  if (inserted.length > 0) log.info('Signing key minted', { kid, status });
+  if (inserted.length > 0) log.info('Signing key issued', { kid, status });
 }
 
-/** Mints missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
+/** Issues missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
 export async function issueMissingSigningKeys(): Promise<void> {
   const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
   const have = new Set(rows.map((row) => row.status));

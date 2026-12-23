@@ -153,14 +153,14 @@ describe('Emails as Brevo fills them', () => {
     const typed = '{{params.email}} {{params.unsubscribeLink}} {{params.link}}';
     const { body, html } = await send(mentionEmail, { actorName: typed, channelName: typed }, mentionRecipient);
 
-    // A param key cannot be named without the send's nonce: the address shows only where the footer names it.
+    // A param key cannot be written without the send's nonce: the address shows only where the footer states it.
     expect(html.split(mentionRecipient.email)).toHaveLength(2);
     expect(html.split(unsubscribeLink)).toHaveLength(2);
     expect(body.htmlContent).toContain('&#123;{params.email}}');
     expect(body.subject).not.toMatch(tagOpener);
   });
 
-  it('fills the params a template names in its translated text (positive control)', async () => {
+  it('fills the params a template holds in its translated text (positive control)', async () => {
     const invite = await send(
       memberInviteEmail,
       { senderName: '{{params.name}}', entityName: 'Acme', role: memberRole },

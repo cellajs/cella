@@ -93,7 +93,7 @@ export function useInviteCheck(
     const outcome = byEmail.get(email.toLowerCase()) ?? people.get(email.toLowerCase())?.outcome;
     if (outcome) {
       const view = outcomeView(outcome, t, { draft });
-      // An invite never changes a member's role: the chip names the role they keep
+      // An invite never changes a member's role: the chip states the role they keep
       if (outcome.outcome === 'member' && outcome.role && hierarchy.outranks(channel.entityType, role, outcome.role)) {
         view.fact = lowercaseLabel(t('c:invite_state_keeps_role', { role: t(`c:${outcome.role}`) }));
       }

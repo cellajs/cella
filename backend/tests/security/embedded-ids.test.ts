@@ -27,7 +27,7 @@ import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, orgContextOf } from './helpers';
 
-// The template declares no embedding: here an attachment names others by an id array.
+// The template declares no embedding: here an attachment identifies others by an id array.
 vi.mock('shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared')>();
   const productEmbeddings = [{ embeddedProductType: 'attachment', hostProductType: 'attachment', hostColumn: 'attachments' }];
@@ -125,7 +125,7 @@ describe('Embedded ids and create homes', async () => {
   });
 
   it('responds to a create in a home the caller cannot read as to one in a home that does not exist', async () => {
-    // The home a create names: a channel below the organization in the body, or else the organization in the path.
+    // The home a create specifies: a channel below the organization in the body, or else the organization in the path.
     const [homeKey] = Object.keys(homeColumns(plan));
     const unreadablePlan = homeKey ? await seedAttachmentHome(organization, admin.id) : undefined;
     if (unreadablePlan) plans.push(unreadablePlan);

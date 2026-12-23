@@ -97,7 +97,7 @@ export function SearchChipsDialog({
             className="pl-[calc((var(--search-icon-size)-1.25rem)/2)] text-base sm:text-lg"
             wrapClassName="pl-[calc(var(--search-icon-start)+(var(--search-icon-size)-1.25rem)/2)]"
           />
-          {/* A phone field's list names the count in its text row; a dialog with results shows it here */}
+          {/* A phone field's list states the count in its text row; a dialog with results shows it here */}
           <span
             role="status"
             className={cn('text-muted-foreground shrink-0 pl-2 text-sm whitespace-nowrap tabular-nums', hasResults ? 'max-sm:sr-only' : 'sr-only')}

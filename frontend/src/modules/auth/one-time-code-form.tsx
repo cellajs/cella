@@ -18,7 +18,7 @@ type FormValues = z.infer<typeof formSchema>;
 interface OneTimeCodeFormProps {
   onSubmit: (data: FormValues) => void;
   onCancel: () => void;
-  /** Names the code the form asks for: an authenticator's or an emailed one. */
+  /** Labels the code the form asks for: an authenticator's or an emailed one. */
   label: string;
   loading?: boolean;
   /** 'page' draws the auth page's block buttons on glass (default: 'dialog'). */

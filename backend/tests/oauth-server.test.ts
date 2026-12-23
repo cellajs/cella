@@ -171,7 +171,7 @@ describe('OAuth authorization server', async () => {
         resource,
         sessionCookie: user.sessionCookie,
       });
-      // The page names where the authorization goes, which the client's own host does not tell.
+      // The page states where the authorization goes, which the client's own host does not tell.
       expect(result.consent).toMatchObject({ client: { id: clientId, kind: 'cimd' }, redirectHost: 'localhost:9999', rejection: null });
       expect(result.status).toBe(200);
       const token = await verifyAccessToken(String(result.body.access_token), [{ type: 'mcp', organizationId: org.id }]);

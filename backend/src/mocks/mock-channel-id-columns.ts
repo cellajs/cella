@@ -42,7 +42,7 @@ export const generateMockActivityChannelIdColumns = (): MockActivityChannelIdCol
 type CreateItemHomeIds<E extends ProductEntityType> = EntityIdColumns<Exclude<HomeChannelType<E>, NullableAncestorType<E>> & EntityType, string> &
   Partial<EntityIdColumns<Extract<HomeChannelType<E>, NullableAncestorType<E>> & EntityType, string>>;
 
-/** The home id a create item names for `row`: its deepest home below the organization, and none for a row in the organization. */
+/** The home id a create item specifies for `row`: its deepest home below the organization, and none for a row in the organization. */
 export const homeIdsOf = <E extends ProductEntityType>(entityType: E, row: Record<string, unknown>): CreateItemHomeIds<E> => {
   const homes = hierarchy.possibleHomeChannels(entityType).filter((type) => type !== 'organization');
   const key = homes.map((type) => appConfig.entityIdColumnKeys[type]).find((idKey) => typeof row[idKey] === 'string');

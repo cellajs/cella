@@ -277,17 +277,17 @@ describe('account-security routes need a step-up', async () => {
     };
   };
 
-  it('must not mint an API key without a second factor proven on the session', async () => {
-    const minting = await keyIssuing('key-issuer');
-    const session = await insertSession(minting.admin);
+  it('must not generate an API key without a second factor proven on the session', async () => {
+    const issuing = await keyIssuing('key-issuer');
+    const session = await insertSession(issuing.admin);
 
     // A fresh sign-in and an emailed code prove presence, not a factor: the user is asked to set a factor up.
-    const fresh = await minting.createAccount(session);
+    const fresh = await issuing.createAccount(session);
     await expectStepUpRequired(fresh);
     expect(membersOf(fresh.error)).toEqual({ methods: ['enroll'] });
     await stepUpByEmail(session);
-    await expectStepUpRequired(await minting.createAccount(session));
-    expect(await minting.accounts()).toHaveLength(0);
+    await expectStepUpRequired(await issuing.createAccount(session));
+    expect(await issuing.accounts()).toHaveLength(0);
 
     // Setting up a passkey counts as a factor proven on this session.
     const issued = await passkeyChallenge('registration');
@@ -297,44 +297,44 @@ describe('account-security routes need a step-up', async () => {
     });
     expect(registered.response.status).toBe(201);
     keepCookiesOf(session, registered.response);
-    const created = await minting.createAccount(session);
+    const created = await issuing.createAccount(session);
     expect(created.response.status).toBe(201);
     const accountId = dataOf(created).serviceAccount.id;
 
     // A further key for the account needs the step-up as well.
-    await expectStepUpRequired(await minting.createKey(await insertStaleSession(minting.admin), accountId));
-    expect(await minting.keys()).toHaveLength(1);
-    expect((await minting.createKey(session, accountId)).response.status).toBe(201);
-    expect(await minting.keys()).toHaveLength(2);
+    await expectStepUpRequired(await issuing.createKey(await insertStaleSession(issuing.admin), accountId));
+    expect(await issuing.keys()).toHaveLength(1);
+    expect((await issuing.createKey(session, accountId)).response.status).toBe(201);
+    expect(await issuing.keys()).toHaveLength(2);
   });
 
-  it('must not mint an API key via an SSO sign-in whose institution asserted no MFA', async () => {
-    const minting = await keyIssuing('sso-key-issuer');
+  it('must not generate an API key via an SSO sign-in whose institution asserted no MFA', async () => {
+    const issuing = await keyIssuing('sso-key-issuer');
     const signedIn = async (steppedUpVia?: 'sso') => {
-      const { id, cookie } = await insertTestSession(minting.admin, { authMethod: 'surfconext', ageMs: 60 * 1000, steppedUpVia });
+      const { id, cookie } = await insertTestSession(issuing.admin, { authMethod: 'surfconext', ageMs: 60 * 1000, steppedUpVia });
       return asSession(id, cookie);
     };
 
-    await expectStepUpRequired(await minting.createAccount(await signedIn()));
-    expect(await minting.accounts()).toHaveLength(0);
+    await expectStepUpRequired(await issuing.createAccount(await signedIn()));
+    expect(await issuing.accounts()).toHaveLength(0);
     // Positive control: the institution asserted MFA at the sign-in a minute ago.
-    expect((await minting.createAccount(await signedIn('sso'))).response.status).toBe(201);
+    expect((await issuing.createAccount(await signedIn('sso'))).response.status).toBe(201);
   });
 
   it('must not re-enable a disabled service account without a second factor proven on the session', async () => {
-    const minting = await keyIssuing('re-enabler');
-    await insertPasskey(minting.admin);
-    const factor = await insertSteppedUpSession(minting.admin, 'passkey');
-    const created = await minting.createAccount(factor);
+    const issuing = await keyIssuing('re-enabler');
+    await insertPasskey(issuing.admin);
+    const factor = await insertSteppedUpSession(issuing.admin, 'passkey');
+    const created = await issuing.createAccount(factor);
     const accountId = dataOf(created).serviceAccount.id;
     const setStatus = (session: TestSession, status: 'active' | 'disabled') =>
-      call(updateServiceAccount, { path: { ...minting.path, serviceAccountId: accountId }, body: { status }, headers: session.headers });
+      call(updateServiceAccount, { path: { ...issuing.path, serviceAccountId: accountId }, body: { status }, headers: session.headers });
 
     // Disabling takes access away and needs no step-up; re-enabling gives the keys their access back.
-    const stale = await insertStaleSession(minting.admin);
+    const stale = await insertStaleSession(issuing.admin);
     expect((await setStatus(stale, 'disabled')).response.status).toBe(200);
     await expectStepUpRequired(await setStatus(stale, 'active'));
-    expect((await minting.accounts())[0]?.status).toBe('disabled');
+    expect((await issuing.accounts())[0]?.status).toBe('disabled');
     expect((await setStatus(factor, 'active')).response.status).toBe(200);
   });
 

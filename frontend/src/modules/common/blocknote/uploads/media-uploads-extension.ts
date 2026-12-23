@@ -16,7 +16,7 @@ type Fallback = () => InsertedBlocks | undefined;
 /** Who uploads a block's file in another editor: `tab` is this tab, `you` this user on another tab or device. */
 export interface Uploader {
   by: 'tab' | 'you' | 'colleague';
-  /** A colleague's first name; empty otherwise, or when their presence names none. */
+  /** A colleague's first name; empty otherwise, or when their presence holds none. */
   name: string;
 }
 

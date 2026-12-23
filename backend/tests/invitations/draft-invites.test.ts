@@ -75,7 +75,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const [row] = await getInactiveRows(organization.id);
     expect(row).toBeDefined();
     expect(row.role).toBe(memberRole);
-    expect(await linksOf(row.id)).toHaveLength(0); // the publish mints the link it emails
+    expect(await linksOf(row.id)).toHaveLength(0); // the publish issues the link it emails
     expect(row.status).toBe('draft');
     expect(row.emailedAt).toBeNull();
     expect(mailer.sendEmails).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(emailsTo('draft@example.com')).toHaveLength(1);
   });
 
-  it("names the inviter in a draft invitation's email, whoever publishes", async () => {
+  it("states the inviter in a draft invitation's email, whoever publishes", async () => {
     const { organization, admin, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['draft@example.com'], memberRole, sessionCookie);
     const publisher = await createOrganizationAdminUser('publisher@example.com', organization.id, adminRole);
@@ -180,7 +180,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(emailsTo('draft@example.com').map(({ recipient }) => recipient.lng)).toEqual([otherLanguage]);
   });
 
-  it("dispatch mints a draft invitation's first link, stamps emailedAt and the waitlist submission, and sends it once", async () => {
+  it("dispatch issues a draft invitation's first link, stamps emailedAt and the waitlist submission, and sends it once", async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     await insertSubmission({ var: { db } }, { email: 'deferred@example.com', kind: 'waitlist' });
     const waitlistInvitedAt = async () =>
@@ -324,7 +324,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(links[0].secretHash).toBe(hashToken(emailedLink('inviteLink').token));
   });
 
-  it('dispatches a draft invite to an invitee who signed up meanwhile as one to an account, minting no link', async () => {
+  it('dispatches a draft invite to an invitee who signed up meanwhile as one to an account, issuing no link', async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     const newcomer = 'newcomer@example.com';
     await inviteToOrganization(organization, [newcomer], memberRole, sessionCookie);

@@ -384,7 +384,7 @@
       }
     },
     {
-      // A module opens a tenant by id only where no request input names it; each file that does is excluded here.
+      // A module opens a tenant by id only where no request input identifies it; each file that does is excluded here.
       "includes": [
         "backend/src/modules/**",
         "!**/*.test.ts",

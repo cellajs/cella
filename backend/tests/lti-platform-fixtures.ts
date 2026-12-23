@@ -7,7 +7,7 @@ export interface PlatformFixture {
   configurationUrl: string;
   configuration: Record<string, unknown> & { issuer: string; registration_endpoint: string; token_endpoint: string };
   registration: Record<string, unknown>;
-  /** Where a course's members are, as a launch's NRPS claim names it. */
+  /** Where a course's members are, as a launch's NRPS claim specifies it. */
   membershipsUrl: (courseId: string) => string;
 }
 
@@ -85,7 +85,7 @@ export const canvasMember = (userId: string, name: string) => ({
 
 /**
  * A Moodle site, after mod/lti/openid-configuration.php and ltiservice_memberships `contextmemberships`.
- * Its configuration names no `authorization_server`: an assertion names the token endpoint.
+ * Its configuration specifies no `authorization_server`: an assertion identifies the token endpoint.
  */
 export const moodlePlatform = (host: string, clientId: string): PlatformFixture => ({
   configurationUrl: `https://${host}/mod/lti/openid-configuration.php`,

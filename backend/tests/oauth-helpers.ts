@@ -192,7 +192,7 @@ export interface AuthorizationInput {
   clientId: string;
   redirectUri: string;
   scope: string;
-  /** Left out, the request names no resource. */
+  /** Left out, the request specifies no resource. */
   resource?: string;
   /** The app session a fresh browser starts with; ignored with `browser`. */
   sessionCookie?: string;

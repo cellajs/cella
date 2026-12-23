@@ -89,7 +89,7 @@ describe('account security email escapes its details', () => {
     expect(html).toContain('<strong>');
   });
 
-  it('names the added institution account in the header, escaped', async () => {
+  it('states the added institution account in the header, escaped', async () => {
     const statics = { name: 'Emily', type: 'identity-added', details: { provider: 'R&D <Lab>' } } as const;
     expect(accountSecurityEmail.translate('en', statics)).toMatchObject({ headerHtml: 'R&amp;D &lt;Lab&gt; account added' });
   });

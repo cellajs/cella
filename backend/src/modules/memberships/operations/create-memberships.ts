@@ -110,7 +110,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
   for (const { userId } of adds) invalidateCache.user(userId);
 
   if (!draft) {
-    // New invitations and resends go out alike: a resend names the role its invitation holds now, and its inviter.
+    // New invitations and resends go out alike: a resend states the role its invitation holds now, and its inviter.
     const invitations = [...inserted, ...resends.map(({ invitation }) => invitation)];
     await emailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
 

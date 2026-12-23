@@ -26,7 +26,7 @@ if (squash && !newest) {
   console.error('Nothing to squash: drizzle/ holds no migration folder');
   process.exit(1);
 }
-// A second squash names the folder the first baseline replaced: a database that applied the history holds that one.
+// A second squash identifies the folder the first baseline replaced: a database that applied the history holds that one.
 const squashed = newest && (squashedFolder(migrationSql(newest)) ?? newest);
 if (squashed) for (const folder of migrationFolders()) rmSync(join(drizzleDir, folder), { recursive: true });
 const foldersBefore = new Set(migrationFolders());

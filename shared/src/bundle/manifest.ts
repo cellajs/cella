@@ -67,7 +67,7 @@ This zip is an export. It holds what the account that made it could read.
 
 ## What is in this zip
 
-- \`${bundleManifestPath}\`: what this export holds. It names the app, the exported channel and the moment of the export, has one section per kind of row, and says what was left out.
+- \`${bundleManifestPath}\`: what this export holds. It states the app, the exported channel and the moment of the export, has one section per kind of row, and says what was left out.
 - \`data/\`: the rows as JSON Lines, one JSON object per line. A section of the manifest lists its data files in the order to read them.
 - A \`.csv\` file: the rows of one section as a spreadsheet.
 - \`${bundleFileListPath}\`: each file's path, the id of its attachment row and the zip it is in.

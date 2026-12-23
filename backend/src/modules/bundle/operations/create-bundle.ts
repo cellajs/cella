@@ -30,7 +30,7 @@ export const activeBundlesPerCreator = 10;
  * @throws AppError 404 for a channel the caller does not read or outside the organization.
  * @throws AppError 503 `bundle_unavailable` on a server that cannot pack or store a bundle.
  * @throws AppError 403 `restrict_by_app` past the tenant's quota, `bundle_limit_reached` past `activeBundlesPerCreator`.
- * @throws AppError 409 `resource_already_exists` when the id names a row that is not the caller's active bundle.
+ * @throws AppError 409 `resource_already_exists` when the id identifies a row that is not the caller's active bundle.
  */
 export async function createBundleOp(
   ctx: OrgContext,

@@ -112,7 +112,7 @@ export const attachmentContract = evolutionContract.product('attachment', {
   blockFields: ['description'],
 });
 
-/** A link item names the link content type and no storage; a file item names its original. */
+/** A link item specifies the link content type and no storage; a file item specifies its original. */
 const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) => {
   for (const [index, { linkCard, contentType, keys }] of items.entries()) {
     const linkShaped = contentType === linkContentType && Object.values(keys).every((key) => key === undefined);
@@ -180,7 +180,7 @@ export const attachmentListQuerySchema = productListQuerySchema({
 export const attachmentVariantSchema = attachmentKeysSchema.keyof();
 
 /**
- * The most attachments one `presignAttachmentUrls` request names.
+ * The most attachments one `presignAttachmentUrls` request lists.
  * @public
  */
 export const presignedUrlsCap = 50;
@@ -195,7 +195,7 @@ export const attachmentPresignedUrlsBodySchema = z.object({
 
 export const attachmentPresignedUrlSchema = z.object({ attachmentId: validUuidSchema, variant: attachmentVariantSchema, url: z.string() });
 
-/** The files of a shared row a visitor asks to sign, with the link code they present and the type of the row it names. */
+/** The files of a shared row a visitor asks to sign, with the link code they present and the type of the row it identifies. */
 export const presignShareUrlsBodySchema = linkCodeBodySchema.extend({
   entityType: productEntityTypeSchema.openapi({ description: 'Entity type of the shared item, from the short-link page path.' }),
   ...attachmentPresignedUrlsBodySchema.shape,

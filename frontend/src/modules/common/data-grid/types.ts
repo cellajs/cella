@@ -59,7 +59,7 @@ export interface Column<TRow> {
   readonly cellClass?: string | ((row: TRow) => string | undefined);
   readonly headerCellClass?: string;
 
-  /** Without it the cell shows the row field named by `key`, which holds text or a number. */
+  /** Without it the cell shows the row field under `key`, which holds text or a number. */
   readonly renderCell?: (props: RenderCellProps<TRow>) => ReactNode;
   readonly renderHeaderCell?: (props: RenderHeaderCellProps<TRow>) => ReactNode;
 

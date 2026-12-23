@@ -204,7 +204,7 @@ describe('redeemToken', () => {
 });
 
 describe('readCookieToken', () => {
-  it('reads the redeemed link its cookie names, and spends nothing', async () => {
+  it('reads the redeemed link its cookie identifies, and spends nothing', async () => {
     const { token, rawToken } = await invitationLink();
     const cookie = setCookiePair(await request(`/open/invitation/${rawToken}`), 'invitation');
 
@@ -249,7 +249,7 @@ describe('spendCookieToken', () => {
     expect(await rowOf(token.id)).toBeUndefined();
   });
 
-  it('spends only the token its cookie names', async () => {
+  it('spends only the token its cookie identifies', async () => {
     const user = await createTestUser(address());
     const mine = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });
     const other = await issueToken(ctx, { kind: 'mfa-challenge', email: user.email, userId: user.id });

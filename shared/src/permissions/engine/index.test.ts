@@ -433,7 +433,7 @@ describe('grants stay in their channel', () => {
         break;
     }
   });
-  // Memberships carry their organization, as the app's rows do: it names where the row lives, never a grant there.
+  // Memberships carry their organization, as the app's rows do: it identifies where the row lives, never a grant there.
   const adminOf = (channelType: WideChannelType, channelId: string): Binding & { organizationId: string } => ({
     ...wideBinding(channelType, channelId, 'admin'),
     organizationId: 'org1',

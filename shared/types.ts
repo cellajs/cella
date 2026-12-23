@@ -33,7 +33,7 @@ export const menuSections: readonly MenuSection[] = appConfig.menuStructure;
 
 export type FederationKey = keyof typeof appConfig.federations & string;
 
-/** Whether the key names a federation of `appConfig.federations`; this deployment may still lack its client. */
+/** Whether the key identifies a federation of `appConfig.federations`; this deployment may still lack its client. */
 export const isFederationKey = (key: string | null): key is FederationKey => key !== null && Object.hasOwn(appConfig.federations, key);
 
 export type UploadTemplateId = (typeof appConfig.uploadTemplateIds)[number];

@@ -8,7 +8,7 @@ import { spreadMoment } from '~/query/sync/fetch-prioritizer';
 const burstMs = 100;
 
 interface PendingRefresh {
-  /** Named by their own update, or by a missed signal that may be about anything in them. */
+  /** Identified by their own update, or by a missed signal that may be about anything in them. */
   organizationIds: Set<string>;
   /** Channels below the organization. */
   channelIds: Set<string>;

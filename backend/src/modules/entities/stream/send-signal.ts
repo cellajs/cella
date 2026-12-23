@@ -22,7 +22,7 @@ function audienceSubscribers(audience: Audience): StreamSubscriber[] {
 /**
  * Tells an audience's open streams, with ids only, that something changed: call it after the write commits.
  * Never throws: a type no module declared for this audience is logged and dropped, since the write stands.
- * @param about - Leave `subjectId` out for a signal about many rows; a counted signal adds its change's `counter`.
+ * @param about - Leave `subjectId` out for a signal about many rows; a durable signal adds its change's `counter`.
  *   A signal of one request's write adds its `requestId`.
  */
 export async function sendSignal(

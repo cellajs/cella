@@ -24,7 +24,7 @@ describe('cross-site form posts', async () => {
 
   it.each([
     ['another site', 'https://evil.example'],
-    ['a page that names no origin', undefined],
+    ['a page that specifies no origin', undefined],
   ])('must not sign the user out via a form posted from %s', async (_source, origin) => {
     const user = await createTestUser('csrf-target@security-test.com');
     const { id, cookie } = await insertTestSession(user);
@@ -43,7 +43,7 @@ describe('cross-site form posts', async () => {
   const examined: Record<string, { proof: string; admits: string[]; rejects: string[] }[]> = {
     notifications: [
       {
-        proof: "an email provider's one-click unsubscribe (RFC 8058) carries no Origin; the HMAC token in its URL names the user",
+        proof: "an email provider's one-click unsubscribe (RFC 8058) carries no Origin; the HMAC token in its URL identifies the user",
         admits: ['/notifications/unsubscribe'],
         rejects: ['/notifications:resubscribe'],
       },

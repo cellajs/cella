@@ -64,7 +64,7 @@ describe('the echo of a tab’s own write', () => {
     handleStreamChange(change({ rows: [row(7, { actorId: 'user-b' })] }));
     expect(enqueueRange).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ afterSeq: 6, untilSeq: 7 }));
 
-    // A row that names no writer cannot be the tab's either.
+    // A row that holds no writer cannot be the tab's either.
     handleStreamChange(change({ rows: [row(7, { actorId: null })] }));
     expect(enqueueRange).toHaveBeenCalledTimes(2);
 
@@ -144,7 +144,7 @@ describe('a frame past the row cap', () => {
     expect(invalidateQueries).not.toHaveBeenCalled();
   });
 
-  it('clears each of 25 deleted rows it names by id; past the id bound it refetches the lists and drops the details below the channel', () => {
+  it('clears each of 25 deleted rows it lists by id; past the id bound it refetches the lists and drops the details below the channel', () => {
     const removed: RemovedRows[] = [];
     const stop = onRowsRemoved((event) => void removed.push(event));
 
@@ -161,11 +161,11 @@ describe('a frame past the row cap', () => {
     expect(removed).toHaveLength(1);
     expect(invalidateQueries).not.toHaveBeenCalled();
     expect(invalidateUndelivered).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1', 'org-1', true);
-    // The frame names no channel: the call falls back to the organization.
+    // The frame identifies no channel: the call falls back to the organization.
     expect(removeEntityDetailsBelow).toHaveBeenCalledExactlyOnceWith('attachment', 'org-1');
   });
 
-  it('drops each row a move-out names by id from the cache, and past the id bound every detail below the old home', () => {
+  it('drops each row a move-out lists by id from the cache, and past the id bound every detail below the old home', () => {
     handleStreamChange(change({ action: 'moveOut', rows: [], overflow: { afterSeq: null, untilSeq: null, subjectIds: ids(30) } }));
 
     expect(dropRows).toHaveBeenCalledExactlyOnceWith({ productType: 'attachment', organizationId: 'org-1' }, ids(30));

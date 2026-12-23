@@ -42,7 +42,7 @@ interface Operation {
   path: string;
   pathParameters: Parameter[];
   isPublic: boolean;
-  /** True for a route that names a channel in its query, on the caller's own organization path. */
+  /** True for a route that specifies a channel in its query, on the caller's own organization path. */
   channelInQuery: boolean;
   /** A product update's ops: the probe writes one string field, which the last test expects unwritten. */
   ops?: Record<string, { type?: string | string[]; enum?: unknown[] }>;
@@ -78,15 +78,15 @@ interface Caller {
 
 /** Operations that may return an id the caller cannot read, each with the reason it reads no row. */
 const routesWithForeignIds: Record<string, string> = {
-  getApiProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
-  getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it names the resource URL the caller sent and reads no row',
+  getApiProtectedResourceMetadata: 'RFC 9728 metadata: it holds the resource URL the caller sent and reads no row',
+  getMcpProtectedResourceMetadata: 'RFC 9728 metadata: it holds the resource URL the caller sent and reads no row',
 };
 
 const idKeys: Record<string, string> = appConfig.entityIdColumnKeys;
 const tableOf = new Map(Object.entries(entityTables));
 
-/** A row the caller may not read gets the response of a missing row on every route that names it, and appears in no response. */
-describe('Read sweep of every route that names a row', async () => {
+/** A row the caller may not read gets the response of a missing row on every route that identifies it, and appears in no response. */
+describe('Read sweep of every route that identifies a row', async () => {
   const { baseApp } = await import('#/routes');
   const maintenanceDb = getMaintenanceDb('test setup');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
@@ -166,7 +166,7 @@ describe('Read sweep of every route that names a row', async () => {
       .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => queryUrlOf(operation, caller, target, id) })),
   ];
 
-  /** A channel update of no field returns the stored row: a read. A product update names one field. */
+  /** A channel update of no field returns the stored row: a read. A product update specifies one field. */
   const updateBody = ({ ops }: Operation) => {
     if (!ops) return {};
     const field = Object.keys(ops).find((name) => [ops[name]?.type].flat().includes('string'));
@@ -231,7 +231,7 @@ describe('Read sweep of every route that names a row', async () => {
     const insider = await createOrgUser(globex.organization.id, 'sweep-insider', memberRole);
     await insertOrgMembership(insider.id, organization, { role: adminRole, displayOrder: 2 });
     for (const plan of plans.values()) await joinAttachmentHome(organization, plan, insider.id, (type) => hierarchy.getMostPrivilegedRole(type));
-    // A path naming Acme's organization is Acme's own path, which Ian reads as its admin.
+    // A path identifying Acme's organization is Acme's own path, which Ian reads as its admin.
     callers.push({
       kind: callerKinds[1],
       name: 'Ian',
@@ -274,12 +274,12 @@ describe('Read sweep of every route that names a row', async () => {
 
   afterAll(async () => await clearSecurityTestData());
 
-  it('names only operations of the document in its exceptions', () => {
+  it('lists only operations of the document in its exceptions', () => {
     const operationIds = new Set(operations.map(({ operationId }) => operationId));
     expect(Object.keys(routesWithForeignIds).filter((operationId) => !operationIds.has(operationId))).toEqual([]);
   });
 
-  it("reads each of Acme's rows for Acme's admin on the route that names it and in its list (positive control)", async () => {
+  it("reads each of Acme's rows for Acme's admin on the route that identifies it and in its list (positive control)", async () => {
     for (const target of targets) {
       const suffix = `/{${idKeys[target.entityType]}}`;
       for (const operation of swept.filter(({ method, path }) => method === 'get' && path.endsWith(suffix))) {
@@ -321,7 +321,7 @@ describe('Read sweep of every route that names a row', async () => {
           const [probe, missing] = [await resultFor(target.id), await resultFor(generateId())];
           if (probe.status !== 404 && !probe.beforeAnyRow) failures.push(`${label} returns ${probe.status}`);
           else if (probe.rejection !== missing.rejection) failures.push(`${label} responds otherwise than for a missing id`);
-          if (probe.leaked.length) failures.push(`${label} names ${probe.leaked.join(', ')}`);
+          if (probe.leaked.length) failures.push(`${label} returns ${probe.leaked.join(', ')}`);
         }
       }
 
@@ -336,7 +336,7 @@ describe('Read sweep of every route that names a row', async () => {
         const response = await request(caller, 'get', url);
         const leaked = leaks(await response.text(), url);
         if (response.status >= 500) failures.push(`${caller.name}: GET ${operation.operationId} returns ${response.status}`);
-        if (leaked.length) failures.push(`${caller.name}: GET ${operation.operationId} names ${leaked.join(', ')}`);
+        if (leaked.length) failures.push(`${caller.name}: GET ${operation.operationId} returns ${leaked.join(', ')}`);
       }
     }
     expect(failures).toEqual([]);

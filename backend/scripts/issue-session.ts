@@ -14,7 +14,7 @@ import { newHashedToken } from '#/utils/hash-token';
 import { getIsoDate } from '#/utils/iso-date';
 
 /**
- * Mints a session for a local user and prints its signed cookie: a hand-built cookie never authenticates.
+ * Issues a session for a local user and prints its signed cookie: a hand-built cookie never authenticates.
  * A held passkey or authenticator app stamps the session as an MFA sign-in does: with the printed step-up cookie, it
  * proves that factor for the step-up window.
  */
@@ -35,11 +35,11 @@ if (!owner) {
   process.exit(1);
 }
 
-// The user's sessions list shows a minted row; the name tells it apart from their own browsers
+// The user's sessions list shows an issued row; the name tells it apart from their own browsers
 const deviceName = 'session:issue';
 const now = getIsoDate();
 
-// Ended mints of earlier runs would otherwise fill the user's sessions list for the retention period
+// Ended sessions of earlier runs would otherwise fill the user's sessions list for the retention period
 await db
   .delete(sessionsTable)
   .where(and(eq(sessionsTable.userId, owner.userId), eq(sessionsTable.deviceName, deviceName), not(activeSessionWhere(now))));

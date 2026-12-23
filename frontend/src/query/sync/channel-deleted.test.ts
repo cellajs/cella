@@ -171,7 +171,7 @@ describe('channel.deleted', () => {
     expect(invalidateMemberQueries.mock.calls).toEqual([['org-1']]);
   });
 
-  it('missed while away, it names no channel: the lists of every type below a channel are invalidated, and no row is dropped', () => {
+  it('missed while away, it identifies no channel: the lists of every type below a channel are invalidated, and no row is dropped', () => {
     primeCache();
 
     handleChannelDeleted(signal({ subjectId: null }));
@@ -185,7 +185,7 @@ describe('channel.deleted', () => {
   it('missed while away, must not refetch a list when a start-over refetch is due', () => {
     primeCache();
     const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
-    // A new generation runs every counted signal once and makes the start-over refetch due.
+    // A new generation runs every durable signal once and makes the start-over refetch due.
     startOver(10_000);
     invalidated.mockClear();
 

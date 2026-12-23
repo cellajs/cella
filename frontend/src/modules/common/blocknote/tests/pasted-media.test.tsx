@@ -236,7 +236,7 @@ describe('long formatted text with pictures', () => {
   });
 
   // A `blob:` picture whose read failed left no trace in the file
-  it('must not lose a picture of a long paste without a word: one whose bytes cannot be read is named as not copied in the file', async () => {
+  it('must not lose a picture of a long paste without a word: one whose bytes cannot be read is listed as not copied in the file', async () => {
     const read = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     const editor = await renderEditor();
     await paste(editor, {
@@ -268,7 +268,7 @@ describe('a picture from another site in a short paste', () => {
   // The picture went in as an image block that showed nothing and warned at every opening of the document
   // biome-ignore format: one case a line reads as a table
   it.each([
-    ['named by its alternative text', { 'text/html': '<p>Read this.</p><img src="https://outside.test/a.png" alt="Release chart"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Release chart https://outside.test/a.png', 'paragraph Source']],
+    ['labeled by its alternative text', { 'text/html': '<p>Read this.</p><img src="https://outside.test/a.png" alt="Release chart"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Release chart https://outside.test/a.png', 'paragraph Source']],
     ['without one, by its host', { 'text/html': '<p>Read this.</p><img src="https://outside.test/a.png"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Image from outside.test https://outside.test/a.png', 'paragraph Source']],
     ['its caption on the line after', { 'text/html': '<figure><img src="https://outside.test/w.png" alt="Weekly load"><figcaption>Figure 1</figcaption></figure><p>end</p>' }, ['paragraph Weekly load https://outside.test/w.png', 'paragraph Figure 1', 'paragraph end']],
     ['a video', { 'text/html': '<p>Watch.</p><video src="https://outside.test/v.mp4"></video><p>end</p>' }, ['paragraph Watch.', 'paragraph Video from outside.test https://outside.test/v.mp4', 'paragraph end']],
@@ -459,7 +459,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     ]);
   });
 
-  it('must not upload again a picture this page shows of an attachment: its block names that attachment', async () => {
+  it('must not upload again a picture this page shows of an attachment: its block identifies that attachment', async () => {
     const attachment = { ...rowOf(new File(['x'], 'shown.png', { type: 'image/png' }), 8), organizationId } as Attachment;
     cachedAttachments.push(attachment);
     const shown = `blob:${location.origin}/1b2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d63`;

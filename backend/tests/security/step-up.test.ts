@@ -107,7 +107,7 @@ describe('step-up', async () => {
     expect(response.status).toBe(204);
     keepCookiesOf(owner, response);
 
-    // The copy names the stamped session row but lacks the step-up cookie the stamp went out with.
+    // The copy identifies the stamped session row but lacks the step-up cookie the stamp went out with.
     expect(await stateOf(copy)).toEqual({ steppedUp: false, methods: ['totp'] });
     await expectRejection(await endOtherDevice(copy), 403, 'step_up_required');
     expect((await sessionRow(otherDevice.id)).revokedAt).toBeNull();

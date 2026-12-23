@@ -88,9 +88,9 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
     });
   }
   if (!short) {
-    const books = await syncCounterFindings();
-    if (books.length === 0) results.push({ id: 'books', ok: true, text: "CDC's books match the tables" });
-    else results.push(...books.map((text) => ({ id: 'books', ok: false, text })));
+    const counterFindings = await syncCounterFindings();
+    if (counterFindings.length === 0) results.push({ id: 'sync-counters', ok: true, text: "CDC's sync counters match the tables" });
+    else results.push(...counterFindings.map((text) => ({ id: 'sync-counters', ok: false, text })));
   }
   // The table of `--all` gives a column eight characters.
   if (!cost) return { checks: results };

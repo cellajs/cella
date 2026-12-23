@@ -156,7 +156,7 @@ const envSchema = z
 
     SERVICE: z.enum(processServices).default('api'),
 
-    // CDC's replication slot; a test names a slot of its own.
+    // CDC's replication slot; a test specifies a slot of its own.
     CDC_SLOT_NAME: z.string().default(defaultCdcSlotName),
 
     PINO_LOG_LEVEL: z

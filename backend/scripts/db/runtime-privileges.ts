@@ -67,7 +67,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   const read: RuntimePrivilege[] = ['SELECT'];
   const withoutDelete: RuntimePrivilege[] = ['SELECT', 'INSERT', 'UPDATE'];
   const withoutUpdate: RuntimePrivilege[] = ['SELECT', 'INSERT', 'DELETE'];
-  // A table no entry names gets no privilege, and an entry of the app's map overrides the one here.
+  // A table no entry lists gets no privilege, and an entry of the app's map overrides the one here.
   const runtimePrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries([...rlsTables, ...channelTableNames, ...membershipTableNames].map((t) => [t, crud])),
     // A request deletes a product row by its tombstone; the retention run hard-deletes it as the owner.
@@ -122,7 +122,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   };
 
   // The relay trusts the API-signed token: it reads the product row a document belongs to and lists tenants to sweep.
-  // A table no entry names gets no privilege.
+  // A table no entry lists gets no privilege.
   const relayPrivileges: Record<string, RuntimePrivilege[]> = {
     ...Object.fromEntries(productTableNames.map((t) => [t, read])),
     tenants: read,
@@ -136,7 +136,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   // Tables without an organization_id that key to a tenant table; the release verify rejects any other.
   // A table that holds a tenant's rows carries an organization_id.
   const tablesWithoutTenant: Record<string, string> = {
-    sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
+    sessions: "a user's sign-in spans tenants; its connection identifies the trust it came through",
     lti_installations: "extends its service account, one tenant's row, and is read only through it",
     lti_context_memberships: "extends its LTI context and membership, one tenant's rows, and is read only through them",
   };
@@ -163,7 +163,7 @@ export const runtimeFunctions = [
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
   // The function returns organization, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
-  // The same for a link code, which names a row of any product type and opens none.
+  // The same for a link code, which identifies a row of any product type and opens none.
   { name: 'find_linked_row', definer: true },
 ];
 
@@ -198,7 +198,7 @@ BEGIN
     BEGIN
       EXECUTE format('REVOKE CREATE ON SCHEMA %I FROM runtime_role, yjs_role', schema_name);
     EXCEPTION WHEN insufficient_privilege THEN
-      -- The owner holds nothing on this schema: the verify names what stays.
+      -- The owner holds nothing on this schema: the verify lists what stays.
       NULL;
     END;
   END LOOP;

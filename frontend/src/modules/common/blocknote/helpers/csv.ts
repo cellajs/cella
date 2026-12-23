@@ -2,7 +2,7 @@
 
 const delimiters: readonly string[] = [',', ';', '\t'];
 
-// Excel's first line naming the delimiter, `sep=;`, which is no row of the table.
+// Excel's first line specifying the delimiter, `sep=;`, which is no row of the table.
 const separatorLine = /^sep=([^"\r\n])(?:\r\n|\r|\n|$)/i;
 
 const quote = (field: string) => `"${field.replaceAll('"', '""')}"`;

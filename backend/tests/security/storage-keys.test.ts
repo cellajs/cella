@@ -186,7 +186,7 @@ describe('Attachment storage keys', async () => {
   });
 
   // Every reader of a link row loads its card's picture: one from another site would learn who read the row.
-  it("must not store a link that loads another site's picture or player, opens a script, names storage or passes as a file", async () => {
+  it("must not store a link that loads another site's picture or player, opens a script, identifies storage or passes as a file", async () => {
     const linkCard = { url: 'https://example.com/post', kind: 'page', description: '', image: null, icon: null, playerUrl: null };
     const link = { contentType: linkContentType, size: 0, keys: {}, filename: 'example.com', linkCard };
     const rejected = [
@@ -341,7 +341,7 @@ describe('Attachment storage keys', async () => {
 
     beforeEach(() => vi.mocked(deleteStoredObjects).mockClear());
 
-    it('stores the new file once, names who replaced it and deletes the old file (positive control)', async () => {
+    it('stores the new file once, identifies who replaced it and deletes the old file (positive control)', async () => {
       const { id, original } = await createStored('picture.png');
       const cropped = keyOf(attacker, 'cropped.png');
 
@@ -371,7 +371,7 @@ describe('Attachment storage keys', async () => {
       expect(deletedKeys()).toEqual([]);
     });
 
-    it('must not delete a file another attachment still names', async () => {
+    it('must not delete a file another attachment still holds', async () => {
       const { id, original } = await createStored('twice.png');
       expect((await create(bodyFor(generateId(), { original }))).response.status).toBe(201);
 

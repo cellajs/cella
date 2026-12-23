@@ -23,7 +23,7 @@ defineBackendModule({
   ],
   product: {
     entityType: 'bundle',
-    // The creator hears once a bundle settles: the settle names no actor, and the fan-out skips nobody as its writer.
+    // The creator hears once a bundle settles: the settle identifies no actor, and the fan-out skips nobody as its writer.
     notifications: {
       resolveRecipients: async (_tx, row: BundleSubjectRow): Promise<NotificationCandidate[]> => {
         if (!row.createdBy) return [];

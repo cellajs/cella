@@ -44,7 +44,7 @@ function storedObjectsOf({ entityType, entityId, organizationId, storage }: Dele
 }
 
 // Retires Yjs documents and deletes unreferenced files for an organization's queue rows (user rows have null `organizationId`).
-async function clearOrganization(organizationId: string | null, rows: DeletedStorageModel[]): Promise<void> {
+async function deleteOrganizationFiles(organizationId: string | null, rows: DeletedStorageModel[]): Promise<void> {
   const objects = rows.flatMap(storedObjectsOf);
   let released = objects;
   const documents = new Map<ProductEntityType, string[]>();
@@ -79,12 +79,12 @@ async function clearOrganization(organizationId: string | null, rows: DeletedSto
 
 /**
  * Processes the `deleted_storage` queue to retire Yjs documents and delete unreferenced S3 objects.
- * @returns Number of queue rows cleared.
+ * @returns Number of queue rows deleted.
  * @throws Error after the last batch if any organization failed.
  */
 export async function deleteQueuedStorage(): Promise<number> {
   const deadline = Date.now() + runBudgetMs;
-  let cleared = 0;
+  let deleted = 0;
   // Advance cursor past failed organization rows so they remain queued for the next run.
   let afterId = 0;
   const failed = new Set<string | null>();
@@ -101,19 +101,19 @@ export async function deleteQueuedStorage(): Promise<number> {
 
     for (const [organizationId, organizationRows] of Map.groupBy(rows, (row) => row.organizationId)) {
       try {
-        await clearOrganization(organizationId, organizationRows);
+        await deleteOrganizationFiles(organizationId, organizationRows);
         const ids = organizationRows.map(({ id }) => id);
         await baseDb.delete(deletedStorageTable).where(inArray(deletedStorageTable.id, ids));
-        cleared += organizationRows.length;
+        deleted += organizationRows.length;
       } catch (error) {
         failed.add(organizationId);
-        log.error('Clearing deleted storage failed for an organization', { organizationId, error });
+        log.error('Deleting queued storage failed for an organization', { organizationId, error });
       }
     }
     if (rows.length < batchSize) break;
   }
 
-  if (cleared > 0) log.info('Deleted storage cleared', { rows: cleared });
-  if (failed.size > 0) throw new Error(`Clearing deleted storage failed for ${failed.size} organization(s)`);
-  return cleared;
+  if (deleted > 0) log.info('Queued storage deleted', { rows: deleted });
+  if (failed.size > 0) throw new Error(`Deleting queued storage failed for ${failed.size} organization(s)`);
+  return deleted;
 }

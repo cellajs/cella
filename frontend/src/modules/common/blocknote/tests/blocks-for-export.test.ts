@@ -82,7 +82,7 @@ describe('blocksForExport', () => {
 
 // A copy, cut or drag builds media in the page: fetching an outside picture tells its host who copied it and when
 describe('media from another site in an export', () => {
-  it('must not build it as media in the page or in the app it is pasted into: it is a link, named by it or else by its address', () => {
+  it('must not build it as media in the page or in the app it is pasted into: it is a link, labeled by it or else by its address', () => {
     fetched.length = 0;
     const html = getHeadlessEditor().blocksToHTMLLossy([
       media('image', 'https://outside.test/chart.png', 'Release chart'),

@@ -169,7 +169,7 @@ describe('federation client', () => {
     expect(server.calls['/oidc/token']).toBe(2);
   });
 
-  it('rejects an id_token minted for another nonce, another client, or a userinfo of another subject', async () => {
+  it('rejects an id_token issued for another nonce, another client, or a userinfo of another subject', async () => {
     const rejection = async (server: ReturnType<typeof federationServer>, nonce = roundTrip.nonce) => {
       const attempt = exchangeFederationCode(federation, { ...roundTrip, nonce, code: 'the-code' }, server);
       await expect(attempt).rejects.toBeInstanceOf(AppError);
@@ -184,7 +184,7 @@ describe('federation client', () => {
   });
 
   // Mix-up (RFC 9700 §4.4): the shared callback rejects a code from another issuer's response before its exchange.
-  it('rejects an authorization response that names another issuer, or none where the federation announces the parameter', async () => {
+  it('rejects an authorization response that identifies another issuer, or none where the federation announces the parameter', async () => {
     const server = federationServer({ nonce: roundTrip.nonce, issParameter: true });
     const exchange = (iss?: string) => exchangeFederationCode(federation, { ...roundTrip, code: 'the-code', iss }, server);
 

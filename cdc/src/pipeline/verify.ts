@@ -98,7 +98,7 @@ const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): bo
 function reportRebuild(reason: IncidentReason, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
   sendHealthReport();
-  log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync books rebuilt from the tables: clients refetch', {
+  log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync counters rebuilt from the tables: clients refetch', {
     reason,
     generation,
     ...details,
@@ -219,7 +219,7 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
     const differences = compareSyncCounters(stored, counted, fence.close());
     if (differences.length > 0) await rebuildSyncCounters('wrong_counters', { corrections: differences });
     await completeSyncCounterRequest(cdcDb, 'verify');
-    log.info('Sync books verified', { channels: counted.size, differences: differences.length });
+    log.info('Sync counters verified', { channels: counted.size, differences: differences.length });
     return differences;
   } catch (error) {
     log.warn('Verify failed', { err: error });
@@ -293,7 +293,7 @@ export async function processSyncCounterRequests(): Promise<void> {
 export function startCounterVerifySchedule(): void {
   if (scheduleTimer) return;
   scheduleTimer = setInterval(() => {
-    void processSyncCounterRequests().catch((error) => log.warn('Sync books schedule failed', { err: error }));
+    void processSyncCounterRequests().catch((error) => log.warn('Sync counters schedule failed', { err: error }));
   }, requestPollMs);
   scheduleTimer.unref?.();
 }

@@ -55,7 +55,7 @@ export interface ShareAttachmentVars extends QueryOrgContext {
   shareEndsAt?: string | null;
 }
 
-// Minting the stx here is minting it at the edit: a share never queues.
+// Creating the stx here creates it at the edit: a share never queues.
 // Its variables carry no stx: the persister stores no share to replay.
 export const shareAttachmentMutationFn = async ({ organizationId, id, shareEndsAt }: ShareAttachmentVars) =>
   shareAttachment({ path: { organizationId, attachmentId: id }, body: { shareEndsAt, stx: createStxForUpdate() } });

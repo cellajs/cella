@@ -163,7 +163,7 @@ export async function insertNotificationsIgnoringDuplicates(
 /** Always the identified variant: these are known users, never a visitor. */
 type UserAccess = Extract<Access<MembershipBase>, { actorId: string }>;
 
-/** Builds `Access` for any user, connected or not; an id that names no user, such as a service account, gets none. */
+/** Builds `Access` for any user, connected or not; an id that identifies no user, such as a service account, gets none. */
 export async function getUserAccess(ctx: DbContext, { userIds }: { userIds: string[] }): Promise<Map<string, UserAccess>> {
   const result = new Map<string, UserAccess>();
   if (userIds.length === 0) return result;

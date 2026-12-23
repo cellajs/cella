@@ -16,7 +16,7 @@ interface IssueApiKeyOpts {
 }
 
 /**
- * Mints a secret key within the tenant's `apiKey` quota and stores its hash, prefix and last four; `all` stores the offered scopes that exist at issue.
+ * Generates a secret key within the tenant's `apiKey` quota and stores its hash, prefix and last four; `all` stores the offered scopes that exist at issue.
  * @returns The stored key, and the plaintext for the response that shows it once.
  * @throws AppError 409 `installation_takes_no_api_key` for an account with an `oauthClientId` or a `connectionId`.
  * @throws AppError 403 `restrict_by_app` when the tenant already holds its quota of active API keys.

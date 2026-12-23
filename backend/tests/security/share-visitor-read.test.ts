@@ -148,7 +148,7 @@ describe('Share visitor read', async () => {
     }
   });
 
-  it('must not open a shared row named by its id without its code', async () => {
+  it('must not open a shared row identified by its id without its code', async () => {
     const reference = await bodyOf(await open(newCode()));
     expect(await bodyOf(await presign(newCode(), [sharedId]))).toBe(reference);
 

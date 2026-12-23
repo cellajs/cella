@@ -31,7 +31,7 @@ describe('who this browser is, as /me returns it', () => {
     dropPushSubscription.mockClear();
   });
 
-  it("must not hand one account's caches to another: /me naming another user than the current one ends the session as replaced", async () => {
+  it("must not hand one account's caches to another: /me identifying another user than the current one ends the session as replaced", async () => {
     server.me = { user: first, isSystemAdmin: false };
     await getAndSetMe();
     expect(state()).toMatchObject({ user: first, lastUser: lastUserOf(first) });

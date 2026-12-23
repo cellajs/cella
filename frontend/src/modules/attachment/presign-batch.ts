@@ -41,7 +41,7 @@ let localUserSubscribed = false;
 
 const pairKey = (attachmentId: string, variant: CloudFileVariant) => `${attachmentId}:${variant}`;
 
-/** A signed URL names the file of its moment: a row whose file was replaced since then asks for another. */
+/** A signed URL identifies the file of its moment: a row whose file was replaced since then asks for another. */
 const memoKey = (attachmentId: string, variant: CloudFileVariant) =>
   `${pairKey(attachmentId, variant)}:${findInCache<Attachment>('attachment', attachmentId)?.fileReplacedAt ?? ''}`;
 

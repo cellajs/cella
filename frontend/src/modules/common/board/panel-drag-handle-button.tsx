@@ -55,7 +55,7 @@ export function PanelDragHandleButton({ name, className, icon, preview, children
     return (
       <Button
         variant="ghost"
-        // aria-expanded names the panel's state here; ghost's open-menu fill would mark every open panel
+        // aria-expanded holds the panel's state here; ghost's open-menu fill would mark every open panel
         className={cn('aria-expanded:bg-transparent', className)}
         aria-label={name}
         aria-expanded={panel ? !isCollapsed : undefined}

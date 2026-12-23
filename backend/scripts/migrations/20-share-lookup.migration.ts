@@ -37,7 +37,7 @@ const lookupFunctionSql = (name: string, where: string, types: readonly ProductE
 };
 
 /**
- * `find_linked_row(code)` finds the row a link code names, `find_shared_row(code)` only where that row is shared.
+ * `find_linked_row(code)` finds the row a link code identifies, `find_shared_row(code)` only where that row is shared.
  * Neither opens a row: the read under the tenant it returns decides.
  */
 function run(): SideEffectBlock {

@@ -18,10 +18,10 @@ export interface InviteResultData {
   draft: boolean;
 }
 
-// Up to this many left-out addresses are named; more are counted
+// Up to this many left-out addresses are listed; more are counted
 const namedLeftOut = 3;
 
-/** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not named again. */
+/** A send's result as a title and notes; an address the list showed as left out (`shownOut`) is not listed again. */
 export const describeInviteResult = ({ outcomes, rejected, draft }: InviteResultData, shownOut: string[], t: TFunction, channelName: string) => {
   let invited = 0;
   let resent = 0;

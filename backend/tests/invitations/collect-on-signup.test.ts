@@ -77,7 +77,7 @@ describe('Pending invitations are collected by an inbox proof', async () => {
     expect(await tokensFor(invitedEmail)).toHaveLength(1);
   });
 
-  it('names a taken address as email_exists', async () => {
+  it('rejects a taken address as email_exists', async () => {
     const newUser = { email: 'taken@example.com', slug: 'taken', name: 'Taken', givenName: 'Taken' };
     await createAccount({ var: { db } }, { newUser, via: 'magic' });
 

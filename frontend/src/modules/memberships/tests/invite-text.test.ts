@@ -89,9 +89,9 @@ describe('parseInviteText', () => {
     ['quoted addresses', '"jane@x.com","bob@x.com"', ['jane@x.com', 'bob@x.com'], []],
     ['repeats in any case', 'a@x.com\nA@X.COM', ['a@x.com'], []],
     ['an apostrophe in the address', "o'brien@x.ie", ["o'brien@x.ie"], []],
-    ['a line with no address is named', 'a@x.com\ndfgdfgd\ndfgdfg dgfdfg', ['a@x.com'], ['dfgdfgd', 'dfgdfg dgfdfg']],
-    ['a near-miss is named', 'jan@bartoletti', [], ['jan@bartoletti']],
-    ['an address the submit rejects is named', 'us..er@gmail.com', [], ['us..er@gmail.com']],
+    ['a line with no address is listed', 'a@x.com\ndfgdfgd\ndfgdfg dgfdfg', ['a@x.com'], ['dfgdfgd', 'dfgdfg dgfdfg']],
+    ['a near-miss is listed', 'jan@bartoletti', [], ['jan@bartoletti']],
+    ['an address the submit rejects is listed', 'us..er@gmail.com', [], ['us..er@gmail.com']],
     ['a character no address holds never leaves a shorter address', 'jöhn@example.com', [], ['jöhn@example.com']],
     ['a typed address and a pasted one on one line', 'typed@x.com\npasted@x.com', ['typed@x.com', 'pasted@x.com'], []],
   ])('reads %s', (_, text, emails, unparsed) => {

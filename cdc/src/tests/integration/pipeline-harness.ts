@@ -34,7 +34,7 @@ export async function slotActive(): Promise<boolean> {
 export interface AttachmentHome {
   /** Ancestor columns below the organization: a seeded channel's id, or null for an optional ancestor. */
   columns: Record<string, string | null>;
-  /** Removes the seeded channels with their activities and counters, once the attachments in them are gone. */
+  /** Deletes the seeded channels with their activities and counters, once the attachments in them are gone. */
   remove: () => Promise<void>;
 }
 

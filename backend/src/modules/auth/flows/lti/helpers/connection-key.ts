@@ -19,7 +19,7 @@ export const keyOverlap = new TimeSpan(7, 'd');
 /** Per connection: a private key copied onto another row fails to decrypt and reads as no key. */
 const encryptionPurpose = (connectionId: string) => `lti-connection-key:${connectionId}`;
 
-/** A private JWK with `kid`, `alg` and `use`, minted and published at `generatedAt`. */
+/** A private JWK with `kid`, `alg` and `use`, generated and published at `generatedAt`. */
 interface ConnectionKey {
   jwk: JWK;
   /** An ISO 8601 moment in UTC. */

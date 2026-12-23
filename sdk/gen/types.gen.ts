@@ -2797,13 +2797,13 @@ export type DeleteUserFactorError = DeleteUserFactorErrors[keyof DeleteUserFacto
 
 export type DeleteUserFactorResponses = {
   /**
-   * Factor removed
+   * Factor deleted
    */
   200: {
     /**
-     * Number of passkeys removed, or 1 when removing TOTP.
+     * Number of passkeys deleted, or 1 when deleting TOTP.
      */
-    removed: number;
+    deleted: number;
     /**
      * Whether MFA was disabled because no required second factor remains.
      */
@@ -2845,7 +2845,7 @@ export type DeleteMyIdentityError = DeleteMyIdentityErrors[keyof DeleteMyIdentit
 
 export type DeleteMyIdentityResponses = {
   /**
-   * Identity removed
+   * Identity deleted
    */
   204: void;
 };
@@ -2884,7 +2884,7 @@ export type DeleteMyEmailError = DeleteMyEmailErrors[keyof DeleteMyEmailErrors];
 
 export type DeleteMyEmailResponses = {
   /**
-   * Email address removed
+   * Email address deleted
    */
   204: void;
 };
@@ -2927,15 +2927,15 @@ export type DeleteUserIdentitiesError = DeleteUserIdentitiesErrors[keyof DeleteU
 
 export type DeleteUserIdentitiesResponses = {
   /**
-   * Identities removed
+   * Identities deleted
    */
   200: {
     /**
-     * Number of institution identities removed.
+     * Number of institution identities deleted.
      */
     identities: number;
     /**
-     * Number of secondary email addresses removed.
+     * Number of secondary email addresses deleted.
      */
     emails: number;
   };

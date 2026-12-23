@@ -92,7 +92,7 @@ describe('tenantGuard', () => {
       connectionId,
     });
 
-    it('rejects a member who holds an identity through the connection but signed in another way, naming the entry', async () => {
+    it('rejects a member who holds an identity through the connection but signed in another way, stating the entry', async () => {
       setTenantCache(testOrgId, tenantRow('active', ['surfconext']));
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
 
@@ -101,7 +101,7 @@ describe('tenantGuard', () => {
       expect(error.type).toBe('sso_required');
       expect(error.meta).toMatchObject({ connectionId: 'conn-1', entryPath: '/auth/sso/conn-1' });
 
-      // A token minted before the claim existed carries no method: rejected the same way.
+      // A token issued before the claim existed carries no method: rejected the same way.
       expect((await runExpectingError(await mockCtx({ actor: member(null), organizationId: testOrgId }))).type).toBe('sso_required');
 
       // The system role exempts no member from the policy.

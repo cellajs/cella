@@ -441,7 +441,7 @@ async function probeReady(): Promise<boolean> {
 const ready = await probeReady();
 
 /** Runs on synthetic tables because the template has one channel level and no embedding. */
-describe.skipIf(!ready)('The books on a deep hierarchy with an embedding (integration)', () => {
+describe.skipIf(!ready)('The sync counters on a deep hierarchy with an embedding (integration)', () => {
   it.each([11, 23, 47, 101])(
     'agree with a recount from the tables after a random workload (seed %i)',
     async (seed) => {
@@ -454,7 +454,7 @@ describe.skipIf(!ready)('The books on a deep hierarchy with an embedding (integr
           const organizationId = organizations[workload.random.int(organizations.length)];
           await (workload.random.pick(workload.steps) as (typeof workload.steps)[number])(organizationId);
 
-          // Compared often, so a difference names the step that made it.
+          // Compared often, so a difference identifies the step that made it.
           if (step % 12 === 0) {
             const wrong = await workload.differences();
             if (wrong.length > 0) throw new Error(`step ${step}: ${JSON.stringify(wrong)}\n${workload.log.slice(-14).join('\n')}`);

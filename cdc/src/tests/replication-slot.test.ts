@@ -281,7 +281,7 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     return client;
   };
 
-  it('keeps the slot and turns unhealthy, naming the slot; one an operator drops is made anew as a lost case', async () => {
+  it('keeps the slot and turns unhealthy, identifying the slot; one an operator drops is made anew as a lost case', async () => {
     postgres.stale = true;
     vi.mocked(log.error).mockClear();
     const client = staleClient();

@@ -175,7 +175,7 @@ describe('channelBundleEntries files', () => {
 
 const cleo = { id: 'u-cleo', name: 'Cleo', kind: 'user', slug: 'cleo', thumbnailUrl: null };
 
-// The channels an export names are data too: their rows, never what the exporter's own read adds to them.
+// The channels an export lists are data too: their rows, never what the exporter's own read adds to them.
 describe('channelBundleEntries channel sections', () => {
   it("writes the scope's row as its type's section, without the reader's fields, and its writer among the people", async () => {
     organizationRead.row = {
@@ -249,7 +249,7 @@ describe('channelBundleEntries document folders', () => {
   });
 });
 
-// Each section's table of values becomes a CSV file, named in the manifest.
+// Each section's table of values becomes a CSV file, listed in the manifest.
 describe('rowsBundleEntries tables', () => {
   const bom = String.fromCharCode(0xfeff);
   const created = new Date('2026-11-01T09:00:00Z');
@@ -288,7 +288,7 @@ describe('rowsBundleEntries tables', () => {
     ]);
   });
 
-  it('numbers a table name two sections share, each section naming its own file', async () => {
+  it('numbers a table name two sections share, each section with its own file', async () => {
     declared.attachment = tableSection('organizations');
     const { entries, sections } = await exportRows();
     expect(sections.map(({ table }) => table)).toEqual(['organizations.csv', 'organizations (2).csv']);

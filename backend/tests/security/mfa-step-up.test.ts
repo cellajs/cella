@@ -78,7 +78,7 @@ describe('MFA toggle step-up', async () => {
     expect(await mfaRequiredOf(user.id)).toBe(false);
   });
 
-  it('must not turn on MFA via a session an SSO sign-in stepped up, which names no factor for the mfa session', async () => {
+  it('must not turn on MFA via a session an SSO sign-in stepped up, which holds no factor for the mfa session', async () => {
     const { user, headers } = await totpUserWithSession(false, { via: 'sso' });
     const { error, response } = await call(toggleMfa, { body: { mfaRequired: true }, headers });
     await expectRejection({ response, error }, 403, 'step_up_required');

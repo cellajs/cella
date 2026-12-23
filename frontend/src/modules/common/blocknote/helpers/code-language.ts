@@ -13,7 +13,7 @@ const findLanguage = (id: string) => languages.find((key) => key === id || codeB
 /** The `supportedLanguages` key for an id, VS Code mode or extension, matched like BlockNote matches a typed fence. */
 export const supportedLanguage = (language: string): CodeLanguage => findLanguage(language.trim().toLowerCase()) ?? codeBlockConfig.defaultLanguage;
 
-/** The supported key an id names, else the id cleaned: shown as plain text, it is kept for a later grammar. */
+/** The supported key an id matches, else the id cleaned: shown as plain text, it is kept for a later grammar. */
 export const codeBlockLanguage = (language: string) => {
   const id = language
     .trim()

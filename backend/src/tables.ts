@@ -85,7 +85,7 @@ export type RetentionCap = Extract<keyof typeof appConfig, `max${string}PerUser`
 /** Rows of one table the nightly retention run deletes; `after` in `aged` is an interval literal. */
 export interface SweepRule {
   table: string;
-  /** What the rows are, as the retention schedule names them. */
+  /** What the rows are, as the retention schedule lists them. */
   what: string;
   /** The `appConfig.retention` key; null for a rule bound to its anchor alone, whose `after` is 0 days. */
   period: RetentionKey | null;
@@ -104,7 +104,7 @@ export interface ExpiryRule {
   aged: (limits: { after: string }) => string;
 }
 
-/** SQL the nightly retention run executes before anything ages out; `what` names the work in the retention schedule. */
+/** SQL the nightly retention run executes before anything ages out; `what` describes the work in the retention schedule. */
 export interface RetentionStep {
   what: string;
   /** Runs in its own transaction as a write of the job: a statement that rejects a transaction block does not fit here. */

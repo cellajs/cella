@@ -79,7 +79,7 @@ const rollApiKeyBodySchema = z.object({
   rollOverlapDays: z.number().int().min(0).max(30).default(7),
 });
 
-// The roll comes first in the union: any body that names `rollFrom` is a roll.
+// The roll comes first in the union: any body that specifies `rollFrom` is a roll.
 export const createApiKeyBodySchema = z.union([rollApiKeyBodySchema, apiKeyInputSchema]);
 
 export const createServiceAccountBodySchema = z.object({

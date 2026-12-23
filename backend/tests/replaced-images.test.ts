@@ -58,7 +58,7 @@ describe('Replaced images', async () => {
     await clearSecurityTestData();
   });
 
-  it("deletes an organization's replaced and cleared images, never a key an attachment still names", async () => {
+  it("deletes an organization's replaced and cleared images, never a key an attachment still holds", async () => {
     const path = { organizationId: tenant.organization.id };
     const body = { thumbnailUrl: urlOf(orgKey('old.webp')), bannerUrl: urlOf(orgKey('shared.webp')) };
     expect((await call(updateOrganization, { path, body, headers })).response.status).toBe(200);
@@ -82,7 +82,7 @@ describe('Replaced images', async () => {
     expect(deletedKeys()).toEqual([own]);
   });
 
-  it("deletes an organization's cleared image even when a row it does not hold names it", async () => {
+  it("deletes an organization's cleared image even when a row it does not hold identifies it", async () => {
     const path = { organizationId: tenant.organization.id };
     const banner = orgKey('banner.webp');
     expect((await call(updateOrganization, { path, body: { bannerUrl: urlOf(banner) }, headers })).response.status).toBe(200);

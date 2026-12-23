@@ -139,7 +139,7 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
   const openCreateDialog = async () => {
     if (!onlineManager.isOnline()) return toastOffline();
 
-    // Minting a key needs a second factor proven on this session, asked before the form opens so the form submits once.
+    // Generating a key needs a second factor proven on this session, asked before the form opens so the form submits once.
     const steppedUp = await ensureStepUp('factor').then(
       () => true,
       () => false,

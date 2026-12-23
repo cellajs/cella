@@ -116,7 +116,7 @@ export function CreateNewsletterForm({ organizationIds }: { organizationIds: str
               files: { organizationId: systemUploadPrefix },
               upload: { mediaMode: 'public-no-attachment', templateId: 'newsletter' },
               excludeBlockTypes: ['video', 'audio', 'file'],
-              // The fill status line names a description, which a newsletter is not.
+              // The fill status line states a description, which a newsletter is not.
               showFillStatus: false,
             }}
           />

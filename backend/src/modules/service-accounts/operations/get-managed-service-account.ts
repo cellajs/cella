@@ -8,7 +8,7 @@ import { accessFrom } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
 /**
- * The service account a management route names and its organization, checked for update before the account is read.
+ * The service account a management route identifies and its organization, checked for update before the account is read.
  * A key, a roll or a re-enable never hands out more than the caller holds.
  * @throws AppError 404 `not_found` (`meta.resource: 'serviceAccount'`) for an account of another organization or none.
  * @throws AppError 403 `forbidden` (`meta.reason: 'role_exceeds_actor'`) when the account's role outranks the caller's.

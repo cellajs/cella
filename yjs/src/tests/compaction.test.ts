@@ -92,7 +92,7 @@ describe('compactDocument', () => {
     expect(storage.logs.get(key)).toHaveLength(0);
   });
 
-  it('must not lose an outside write committed during the POST: the 409 is a retry, and the next window names its row', async () => {
+  it('must not lose an outside write committed during the POST: the 409 is a retry, and the next window identifies its row', async () => {
     await storage.appendUpdate(doc, 'user-1', mapUpdate('typed', 1));
     let outside = 0;
     vi.mocked(postMaterialize).mockImplementationOnce(async () => {
@@ -176,7 +176,7 @@ describe('compactDocument', () => {
     expect(readMap(storage.bases.get(key)!)).toEqual({ seed: true, a: 1 });
   });
 
-  it('names at most twenty editors, the most recent', async () => {
+  it('lists at most twenty editors, the most recent', async () => {
     for (let i = 0; i < 25; i++) await storage.appendUpdate(doc, `user-${i}`, mapUpdate(`k${i}`, i));
     expect(await compactDocument(doc, null)).toBe('ok');
     const editors = vi.mocked(postMaterialize).mock.calls[0]?.[1];

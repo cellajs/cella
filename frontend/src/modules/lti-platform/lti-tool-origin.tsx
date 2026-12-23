@@ -6,7 +6,7 @@ import { dateStamp } from '~/utils/format-date';
 
 interface LtiToolOriginProps {
   createdAt: string;
-  /** Left out where the line beside it names them already. */
+  /** Left out where the line beside it states them already. */
   launchOrigins?: string[];
 }
 

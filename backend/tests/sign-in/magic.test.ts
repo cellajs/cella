@@ -164,7 +164,7 @@ describe('Magic link authentication', async () => {
       // Session must not be set before the MFA challenge completes
       expect(cookieChange(res, 'session')).toBeUndefined();
 
-      // The challenge cookie alone names the account: the MFA page has nothing else in a browser without local state.
+      // The challenge cookie alone identifies the account: the MFA page has nothing else in a browser without local state.
       const { data: pending } = await call(getMfaChallenge, { headers: { ...defaultHeaders, Cookie: setCookiePair(res, 'mfa-challenge') } });
       expect(pending).toEqual({ email: user.email });
     });

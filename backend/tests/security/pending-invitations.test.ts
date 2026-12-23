@@ -83,7 +83,7 @@ describe('Pending invitations list', async () => {
     const { status, items } = await listPending(inviter);
     expect(status).toBe(200);
 
-    // Each row names the address the invitation went to, never the address or avatar of an account holding it.
+    // Each row holds the address the invitation went to, never the address or avatar of an account holding it.
     expect(items.map((item) => item.email).sort()).toEqual([accountAlternate, newcomer].sort());
     expect(JSON.stringify(items)).not.toContain(accountPrimary);
     expect(JSON.stringify(items)).not.toContain(accountAvatar);

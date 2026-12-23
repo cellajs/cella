@@ -181,7 +181,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     ]);
     homes[organizationId] = await seedAttachmentHome(organizationId);
     homes[smallOrganizationId] = await seedAttachmentHome(smallOrganizationId);
-    // Other suites leave rows and counters of their own: the books start from what the tables hold.
+    // Other suites leave rows and counters of their own: the sync counters start from what the tables hold.
     await recountChannelCounters({ var: { db: cdcDb } });
     await cdcDb.update(syncStateTable).set({ fence: null, requested: null }).where(eq(syncStateTable.id, 'sync'));
 
@@ -212,7 +212,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   }, 60_000);
 
   describe('verify', () => {
-    it('finds the books right while rows are written, and writes nothing', async () => {
+    it('finds the sync counters right while rows are written, and writes nothing', async () => {
       const first = await insertAttachments(3);
       await recorded(first);
       const before = await generation();
@@ -229,7 +229,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
-    it('must not leave a wrong count or a low sequence counter standing: it rebuilds the books and records what differed', async () => {
+    it('must not leave a wrong count or a low sequence counter standing: it rebuilds the sync counters and records what differed', async () => {
       await readingWithNoFence();
       const existing = await existingAttachments();
       const highest = await highestSeq();
@@ -256,7 +256,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(incidents).toHaveLength(1);
       expect(incidents[0]).toMatchObject({ reason: 'wrong_counters', corrections: differences, generation: rebuilt });
 
-      // Positive control: right books again.
+      // Positive control: right sync counters again.
       await fencePassed();
       expect(await verifySyncCounters()).toEqual([]);
       expect(await generation()).toBe(rebuilt);
@@ -301,7 +301,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   });
 
   describe('rebuild', () => {
-    it('must not count a row twice when the books are rebuilt while CDC reads and rows are written', async () => {
+    it('must not count a row twice when the sync counters are rebuilt while CDC reads and rows are written', async () => {
       await readingWithNoFence();
       const replicationClient = replicationState.client;
       // Rows arrive faster than a flush records them: a flush is in flight whenever the rebuild starts.
@@ -351,7 +351,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await verifySyncCounters()).toEqual([]);
     }, 90_000);
 
-    it('must not replace the books without their incident and their generation: a rebuild is one transaction', async () => {
+    it('must not replace the sync counters without their incident and their generation: a rebuild is one transaction', async () => {
       await readingWithNoFence();
       await stopReading();
       const before = await generation();
@@ -411,7 +411,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await rebuildsSince(since)).toEqual([]);
     }, 60_000);
 
-    it('must not start a verify while a rebuild runs: one books operation at a time', async () => {
+    it('must not start a verify while a rebuild runs: one counter operation at a time', async () => {
       await readingWithNoFence();
 
       const rebuilding = rebuildSyncCounters('requested');
@@ -424,7 +424,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await verifySyncCounters()).toEqual([]);
     }, 60_000);
 
-    it('leaves a verify that is asked for waiting when the books are rebuilt meanwhile', async () => {
+    it('leaves a verify that is asked for waiting when the sync counters are rebuilt meanwhile', async () => {
       await readingWithNoFence();
       await requestSyncCounters(cdcDb, 'verify');
 
@@ -511,7 +511,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await waitFor(() => replicationState.failure === null, 10_000, 'the failure behind CDC');
     }, 90_000);
 
-    it('drops the slot once the WAL reaches its bound, as of a CDC process stuck on a change, and rebuilds the books as for a lost slot', async () => {
+    it('drops the slot once the WAL reaches its bound, as of a CDC process stuck on a change, and rebuilds the sync counters as for a lost slot', async () => {
       await readingWithNoFence();
       await stopReading();
       const backlog = await insertAttachments(2);
@@ -635,7 +635,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await verifySyncCounters()).toEqual([]);
     }, 60_000);
 
-    it('must not start a rebuild that is asked for while a verify is open: one books operation at a time', async () => {
+    it('must not start a rebuild that is asked for while a verify is open: one counter operation at a time', async () => {
       await readingWithNoFence();
       const since = await dbNow();
 

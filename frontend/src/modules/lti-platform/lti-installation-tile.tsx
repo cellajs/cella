@@ -273,7 +273,7 @@ function InstallationApiAccess({ installation, context }: { installation: LtiIns
   );
 }
 
-/** Withdrawing a channel type names how many tabs of that type stop opening. */
+/** Withdrawing a channel type states how many tabs of that type stop opening. */
 function InstallationChannelTypes({ installation, context }: { installation: LtiInstallation; context: QueryOrgContext }) {
   const { t } = useTranslation();
   const { mutate, isPending } = useUpdateLtiInstallationMutation();

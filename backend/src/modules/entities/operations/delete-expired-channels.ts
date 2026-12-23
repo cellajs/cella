@@ -13,17 +13,17 @@ import type { CapturedModel } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** Channels one transaction removes at most: each goes with all it holds, which CDC reads as one transaction. */
+/** Channels one transaction deletes at most: each goes with all it holds, which CDC reads as one transaction. */
 const batchSize = 10;
 
 /**
- * Removes the archived channels below the organization past their `expiresAt` in an active tenant, a parent before its
+ * Deletes the archived channels below the organization past their `expiresAt` in an active tenant, a parent before its
  * children, with all they hold, and dispatches `<type>.deleted` in each batch's transaction.
  */
 export async function deleteExpiredChannels(ctx: DbContext): Promise<void> {
   for (const channelType of channelTypesBelowOrganization) {
     const table = channelTables[channelType]();
-    let removed = 0;
+    let deletedCount = 0;
     let batch: number;
     do {
       batch = await writeTransaction(ctx, async (txCtx) => {
@@ -43,8 +43,8 @@ export async function deleteExpiredChannels(ctx: DbContext): Promise<void> {
         if (deleted.length) await dispatchMutation(txCtx, `${channelType}.deleted`, { before: deleted as CapturedModel<ChannelEntityType>[] });
         return deleted.length;
       });
-      removed += batch;
+      deletedCount += batch;
     } while (batch > 0);
-    if (removed) log.info('Expired channels removed', { channelType, count: removed });
+    if (deletedCount) log.info('Expired channels deleted', { channelType, count: deletedCount });
   }
 }

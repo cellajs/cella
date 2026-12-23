@@ -300,7 +300,7 @@ describe('a channel delete that takes rows with it', () => {
     ]);
 
     expect(kept.map(({ result: { activity } }) => activity.entityType)).toEqual(['course', 'courseSection', 'project']);
-    // Only the organization remains above: the three channels are gone, and so are their books.
+    // Only the organization remains above: the three channels are gone, and so are their sync counters.
     expect(kept.map(counts)).toEqual([{ o1: { 'e:c:item': -1 } }, {}, {}]);
   });
 
