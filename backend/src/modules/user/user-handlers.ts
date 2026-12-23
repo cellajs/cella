@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { getUserOp } from '#/modules/user/operations/get-user';
-import { getUsersOp } from '#/modules/user/operations/get-users';
+import { getUsersOp } from '#/modules/user/operations/list-users';
 import { userRoutes } from '#/modules/user/user-routes';
 import { readListPage } from '#/utils/list-page';
 

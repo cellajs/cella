@@ -3,8 +3,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { bundleRoutes } from '#/modules/bundle/bundle-routes';
+import { deleteBundlesOp } from '#/modules/bundle/operations/batch-delete-bundles';
 import { createBundleOp } from '#/modules/bundle/operations/create-bundle';
-import { deleteBundlesOp } from '#/modules/bundle/operations/delete-bundles';
 import { downloadBundleOp } from '#/modules/bundle/operations/download-bundle';
 import { getBundleOp } from '#/modules/bundle/operations/get-bundle';
 import { getBundlesOp } from '#/modules/bundle/operations/get-bundles';

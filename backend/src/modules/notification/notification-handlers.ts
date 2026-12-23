@@ -6,7 +6,7 @@ import type { Env } from '#/core/context';
 import '#/modules/notification/notification-listeners';
 import { notificationRoutes } from '#/modules/notification/notification-routes';
 import { getNotificationsOp } from '#/modules/notification/operations/get-notifications';
-import { markReadOp } from '#/modules/notification/operations/mark-read';
+import { markReadOp } from '#/modules/notification/operations/mark-notifications-read';
 import { getPreferencesOp, updatePreferencesOp } from '#/modules/notification/operations/preferences';
 import { setEmailCategoryOp } from '#/modules/notification/operations/unsubscribe';
 import { readListPage } from '#/utils/list-page';

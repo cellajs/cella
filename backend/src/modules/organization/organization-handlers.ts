@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { checkSlugOp } from '#/modules/entities/operations/check-slug';
-import { createOrganizationsOp } from '#/modules/organization/operations/create-organizations';
+import { createOrganizationsOp } from '#/modules/organization/operations/batch-create-organizations';
 import { deleteOrganizationOp } from '#/modules/organization/operations/delete-organization';
 import { getOrganizationOp } from '#/modules/organization/operations/get-organization';
 import { getOrganizationsOp } from '#/modules/organization/operations/get-organizations';

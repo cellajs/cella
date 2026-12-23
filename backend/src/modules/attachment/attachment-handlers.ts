@@ -3,8 +3,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { attachmentRoutes, attachmentShareRoutes } from '#/modules/attachment/attachment-routes';
-import { createAttachmentsOp } from '#/modules/attachment/operations/create-attachments';
-import { deleteAttachmentsOp } from '#/modules/attachment/operations/delete-attachments';
+import { createAttachmentsOp } from '#/modules/attachment/operations/batch-create-attachments';
+import { deleteAttachmentsOp } from '#/modules/attachment/operations/batch-delete-attachments';
 import { getAttachmentOp } from '#/modules/attachment/operations/get-attachment';
 import { getAttachmentsOp } from '#/modules/attachment/operations/get-attachments';
 import { getPresignedUrlsOp, presignSharedFilesOp } from '#/modules/attachment/operations/get-presigned-urls';

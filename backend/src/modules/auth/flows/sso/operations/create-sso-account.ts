@@ -7,7 +7,7 @@ import { maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-u
 import { newUserFromProfile } from '#/modules/auth/flows/sso/helpers/transform-sso-claims';
 import type { SsoSignInFacts } from '#/modules/auth/flows/sso/operations/complete-sso-sign-in';
 import { insertSsoMembership } from '#/modules/auth/flows/sso/operations/insert-sso-membership';
-import { rememberSsoCollision } from '#/modules/auth/flows/sso/operations/sso-recovery';
+import { rememberSsoCollision } from '#/modules/auth/flows/sso/operations/send-sso-recovery-link';
 import { findOpenOrganizationInvitation } from '#/modules/memberships/invitations-queries';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import type { UserWithActorTimes } from '#/modules/user/helpers/select';

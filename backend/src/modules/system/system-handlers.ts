@@ -2,7 +2,7 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { deleteUsersOp } from '#/modules/system/operations/delete-users';
+import { deleteUsersOp } from '#/modules/system/operations/batch-delete-users';
 import { joinOrganizationOp } from '#/modules/system/operations/join-organization';
 import { sendNewsletterOp } from '#/modules/system/operations/send-newsletter';
 import { updateUserOp } from '#/modules/system/operations/update-user';

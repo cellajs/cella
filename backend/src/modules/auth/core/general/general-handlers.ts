@@ -12,7 +12,7 @@ import { authGeneralRoutes } from '#/modules/auth/core/general/general-routes';
 import { acceptInvitationTokenOp } from '#/modules/auth/core/invitations/operations/accept-invitation-token';
 import { confirmInvitationAddressOp } from '#/modules/auth/core/invitations/operations/confirm-invitation-address';
 import { getRedeemedLinkOp } from '#/modules/auth/core/invitations/operations/get-redeemed-link';
-import { resendInvitationByTokenOp } from '#/modules/auth/core/invitations/operations/resend-invitation';
+import { resendInvitationByTokenOp } from '#/modules/auth/core/invitations/operations/resend-invitation-with-token';
 import { signOutOp } from '#/modules/auth/core/sessions/operations/sign-out';
 import '#/modules/auth/core/sessions/session-listeners';
 import { confirmHeldLink, openLinkToken } from '#/modules/auth/core/tokens/operations/open-link-token';
