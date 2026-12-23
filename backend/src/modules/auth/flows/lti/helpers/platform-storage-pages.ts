@@ -36,7 +36,7 @@ export type StorageExchange = {
 const storageScript = `const output = document.getElementById('status');
 const data = JSON.parse(output.dataset.exchange);
 const put = data.value !== undefined;
-const refuse = () => { output.textContent = data.refusal; };
+const showFailure = () => { output.textContent = data.refusal; };
 const proceed = (value) => {
   if (put) return window.location.replace(data.next);
   document.forms[0].elements.storage_value.value = value;
@@ -64,14 +64,14 @@ const targetFrame = () => {
 };
 const platformStorage = () => {
   const frame = targetFrame();
-  if (!frame || frame === window) return refuse();
+  if (!frame || frame === window) return showFailure();
   const messageId = crypto.randomUUID();
-  const timer = setTimeout(refuse, 10000);
+  const timer = setTimeout(showFailure, 10000);
   window.addEventListener('message', (event) => {
     const reply = event.data;
     if (event.origin !== data.origin || !reply || reply.subject !== data.subject + '.response' || reply.message_id !== messageId) return;
     clearTimeout(timer);
-    if (reply.error || reply.key !== data.key || (!put && typeof reply.value !== 'string')) return refuse();
+    if (reply.error || reply.key !== data.key || (!put && typeof reply.value !== 'string')) return showFailure();
     proceed(reply.value);
   });
   const message = { subject: data.subject, message_id: messageId, key: data.key };

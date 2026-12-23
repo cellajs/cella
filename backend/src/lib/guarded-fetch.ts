@@ -77,7 +77,7 @@ const allowsLocalHosts = () => appConfig.mode === 'development' || appConfig.mod
 
 const isLoopback = (address: string) => address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.');
 
-const refused = (reason: string) => new AppError(400, 'outbound_request_refused', 'warn', { meta: { reason } });
+const requestRejected = (reason: string) => new AppError(400, 'outbound_request_refused', 'warn', { meta: { reason } });
 const failed = (reason: string) => new AppError(400, 'outbound_request_failed', 'warn', { meta: { reason } });
 
 /** Whether the backend may fetch a URL by its scheme: HTTPS, or plain HTTP in development and test. */
@@ -186,12 +186,12 @@ export const readCapped = async (response: Response, maxBytes: number, readUntil
  * @throws AppError 400 `outbound_request_refused` on rejected scheme/address, `outbound_request_failed` on DNS failure.
  */
 export const requirePublicHost = async (url: string, resolve: HostResolver = systemResolver) => {
-  if (!isFetchableUrl(url)) throw refused('scheme');
+  if (!isFetchableUrl(url)) throw requestRejected('scheme');
   const parsed = new URL(url);
 
   const addresses = await addressesOf(parsed, resolve);
   const allowed = (address: string) => isPublicDestination(address) || (allowsLocalHosts() && isLoopback(address));
-  if (!addresses.length || !addresses.every(({ address }) => allowed(address))) throw refused('address');
+  if (!addresses.length || !addresses.every(({ address }) => allowed(address))) throw requestRejected('address');
   return { parsed, targets: addresses };
 };
 
@@ -225,7 +225,7 @@ export const guardedFetch = async (url: string, init: GuardedFetchInit = {}): Pr
       }
       await response.body?.cancel();
       const location = response.headers.get('location');
-      if (redirects >= maxRedirects || !location) throw refused('redirect');
+      if (redirects >= maxRedirects || !location) throw requestRejected('redirect');
       next = new URL(location, parsed).href;
     }
   } catch (err) {

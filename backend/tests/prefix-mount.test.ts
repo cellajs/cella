@@ -98,7 +98,7 @@ describe('Prefix mounts', () => {
     expect(await response.json()).toMatchObject({ type: 'route_not_found' });
   });
 
-  // `fetch` refuses to send TRACE, so it goes out through `node:http`.
+  // `fetch` will not send TRACE, so it goes out through `node:http`.
   it.each(prefixes.slice(1))('must not answer TRACE under "%s" with a server error', async (prefix) => {
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
       request(`${origin}${prefix}/probe/a`, { method: 'TRACE' }, resolve).on('error', reject).end();

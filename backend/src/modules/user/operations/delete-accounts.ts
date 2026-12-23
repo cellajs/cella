@@ -10,7 +10,7 @@ import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organi
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 
 /**
- * Refuses to delete an organization's last admin: another member becomes admin, or the organization goes, first.
+ * Rejects deleting an organization's last admin: another member becomes admin, or the organization goes, first.
  * @throws AppError 409 `last_admin` with those organizations in `organizationIds` and `organizationNames`.
  */
 async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {

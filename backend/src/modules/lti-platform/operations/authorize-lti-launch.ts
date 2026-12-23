@@ -10,7 +10,7 @@ import { env } from '#/env';
 import { ltiClaims, ltiNrps } from '#/lib/lti-vocabulary';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
 import { spendHandoffToken } from '#/modules/auth/core';
-import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { linkContext, ltiTabBlockReason } from '#/modules/lti-platform/helpers/context-channel';
 import { signLtiIdToken } from '#/modules/lti-platform/helpers/id-token';
 import { launchCustom, launchNamesRoleService, launchOrigins, launchTargetLinkUri } from '#/modules/lti-platform/helpers/launch-message';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
@@ -95,9 +95,9 @@ const spendLaunchRecord = async ({ loginHint, messageHint, clientId, sessionId }
 const requireLaunchAllowed = async ({ personId, target }: { personId: string; target: LaunchTarget }) => {
   const { resourceLink } = target;
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, resourceLink.organizationId);
-  const refusal = ltiTabRefusal({ ...target, link: resourceLink, archivedChannelIds });
-  if (refusal === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
-  if (refusal) throw new LaunchError('access_denied', `the tab does not open: ${refusal}`);
+  const blockReason = ltiTabBlockReason({ ...target, link: resourceLink, archivedChannelIds });
+  if (blockReason === 'lti_installation_not_active') throw new LaunchError('unauthorized_client', 'the installation is not active');
+  if (blockReason) throw new LaunchError('access_denied', `the tab does not open: ${blockReason}`);
 
   const person = await findServedUserById(dbCtx, { id: personId });
   const launcher =

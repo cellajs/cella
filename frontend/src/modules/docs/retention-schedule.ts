@@ -18,7 +18,7 @@ export const retentionAnchorLabels: Record<RetentionAnchor, TKey> = {
   use: 'c:retention_anchor.use',
   lastSignIn: 'c:retention_anchor.last_sign_in',
   lastSeen: 'c:retention_anchor.last_seen',
-  refusal: 'c:retention_anchor.refusal',
+  decline: 'c:retention_anchor.refusal',
   windowEnd: 'c:retention_anchor.window_end',
   removal: 'c:retention_anchor.removal',
   cap: 'c:retention_anchor.cap',

@@ -72,49 +72,49 @@ if (!isConfigMode(mode)) {
 
 /** Throws on the first rule the config of mode `name` breaks. */
 const validateConfig = (config: BaseConfig, name: ConfigMode) => {
-  const refuse = (rule: string) => {
+  const rejectConfig = (rule: string) => {
     throw new Error(`Invalid config in ${name} mode: ${rule}`);
   };
   const { services, has, retention, productEmbeddings } = config;
 
   if (services.mcp.enabled && !services.oauth.enabled) {
-    refuse('services.mcp is enabled while services.oauth is off: that breaks the authorization flow.');
+    rejectConfig('services.mcp is enabled while services.oauth is off: that breaks the authorization flow.');
   }
   if (has.ltiPlatform && !services.oauth.enabled) {
-    refuse('has.ltiPlatform is on while services.oauth is off: that breaks the authorization flow.');
+    rejectConfig('has.ltiPlatform is on while services.oauth is off: that breaks the authorization flow.');
   }
   // The proxies, mounts and service worker read `servicePaths`, the default config's paths: a mode's own path is served nowhere.
   for (const [slug, service] of objectEntries(services)) {
     const { path }: AppServiceConfig = service;
     const { path: defaultPath }: AppServiceConfig = defaultConfig.services[slug];
-    if (path !== defaultPath) refuse(`services.${slug}.path differs from the default config's: a service keeps one path in every mode.`);
+    if (path !== defaultPath) rejectConfig(`services.${slug}.path differs from the default config's: a service keeps one path in every mode.`);
   }
 
   // The slug namespaces resource names, the VM's config dir and shell markers: invalid slugs are rejected.
   for (const slug of [config.slug, defaultConfig.slug]) {
     if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slug)) {
-      refuse(`slug "${slug}" must be lowercase alphanumeric, hyphen-separated and start with a letter (e.g. "my-app").`);
+      rejectConfig(`slug "${slug}" must be lowercase alphanumeric, hyphen-separated and start with a letter (e.g. "my-app").`);
     }
     if (slug.replace(/-/g, '').length < 4) {
-      refuse(`slug "${slug}" must be at least 4 characters (excluding hyphens) for Scaleway registry naming.`);
+      rejectConfig(`slug "${slug}" must be at least 4 characters (excluding hyphens) for Scaleway registry naming.`);
     }
   }
 
   // With `deletedDays` at or under the margin, every catchup would trigger a full reset.
-  if (retention.deletedDays <= syncAwayMarginDays) refuse(`retention.deletedDays must be more than ${syncAwayMarginDays}.`);
+  if (retention.deletedDays <= syncAwayMarginDays) rejectConfig(`retention.deletedDays must be more than ${syncAwayMarginDays}.`);
 
   // Rows are created before the host write that references them; retention must not run between the two.
-  if (retention.unusedDays < 1) refuse('retention.unusedDays must be at least 1.');
+  if (retention.unusedDays < 1) rejectConfig('retention.unusedDays must be at least 1.');
 
   // Nightly retention would delete every unreferenced row of a self-embedded owned type.
   if (productEmbeddings.some((embedding) => embedding.lifecycle === 'owned' && embedding.hostProductType === embedding.embeddedProductType)) {
-    refuse('productEmbeddings: an owned embedding cannot embed a product type in itself.');
+    rejectConfig('productEmbeddings: an owned embedding cannot embed a product type in itself.');
   }
 
   // Short links identify a product by a single lowercase letter (`/{code}/a7`).
   const linkLetters = Object.values(config.numberedProducts);
   if (linkLetters.some((letter) => !/^[a-z]$/.test(letter)) || new Set(linkLetters).size !== linkLetters.length) {
-    refuse('numberedProducts: each letter must be one distinct lowercase letter.');
+    rejectConfig('numberedProducts: each letter must be one distinct lowercase letter.');
   }
 };
 

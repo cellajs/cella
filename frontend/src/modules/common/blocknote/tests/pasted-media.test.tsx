@@ -482,19 +482,19 @@ describe('pictures whose bytes the clipboard holds', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(() => new Promise((resolve) => (release = () => resolve({ ok: true, blob: async () => picture } as Response))));
     const editor = await renderEditor(40);
-    let refuse = false;
+    let atLimit = false;
     await act(async () => {
       const view = editor.prosemirrorView;
       // Mimics a document guard near its limit: a change that makes the document larger is refused
       const bytes = (doc: { toJSON: () => unknown }) => JSON.stringify(doc.toJSON()).length;
-      const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || bytes(tr.doc) <= bytes(tr.before) });
+      const guard = new Plugin({ filterTransaction: (tr) => !atLimit || !tr.docChanged || bytes(tr.doc) <= bytes(tr.before) });
       view?.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, guard] }));
     });
     const first = `blob:${location.origin}/1b2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d64`;
     await paste(editor, {
       'text/html': `<p>a</p><img src="${first}" alt="first"><p>b</p><p>c</p><p>d</p><img src="data:image/png;base64,${png(300)}" alt="second"><p>e</p>`,
     });
-    refuse = true;
+    atLimit = true;
     await act(async () => release());
     await settle();
     read.mockRestore();

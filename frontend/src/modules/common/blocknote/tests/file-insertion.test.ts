@@ -80,9 +80,9 @@ const putIn = (editor: ReturnType<typeof createPastingEditor>, id: string, forma
 };
 
 const heldUploads = () => {
-  const refusals: (() => void)[] = [];
-  uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => refusals.push(() => reject(new Error('refused')))));
-  return refusals;
+  const rejecters: (() => void)[] = [];
+  uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('refused')))));
+  return rejecters;
 };
 
 /** A first row of `width` cells, then `rows` rows of one; the editor fills the table to `(rows + 1) * width` cells. */
@@ -159,7 +159,7 @@ describe('insertFiles', () => {
     logged.mockRestore();
   });
 
-  // A 200 KB Markdown paste came back as 3,560 blocks, which the form refused to create and its host refused to save
+  // A 200 KB Markdown paste came back as 3,560 blocks, which the form would not create and its host would not save
   it('must not put a failed paste in past what "Put in" takes, nor parse it', async () => {
     const editor = createPastingEditor();
     uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
@@ -357,13 +357,13 @@ describe('what a failed or waiting upload puts in', () => {
   // A pasted table with a column span of -1 makes BlockNote's parse throw: its failed upload kept an empty file block
   it.each(['-1', '2.5'])('must not keep a block nor throw where the pasted table cannot be parsed as written: a column span of %s', async (span) => {
     const editor = paddedEditor(1);
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     const rows = Array.from({ length: 6 }, (_, row) => `<tr><td>r${row}</td><td>x</td></tr>`).join('');
     paste(editor, 'a\tb\nr0\tx\nr1\tx', `<table><tr><td colspan="${span}">a</td><td>b</td></tr>${rows}</table>`);
     expect(mediaProps(editor).map(({ name }) => name.endsWith('.csv'))).toEqual([true]);
     expect(settledDocument(editor).map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
 
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
     expect(editor.document.map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
   });
@@ -372,11 +372,11 @@ describe('what a failed or waiting upload puts in', () => {
   it('must not put in a table past the limit as the editor fills it, though its cells as pasted pass', async () => {
     const { html, text } = raggedTable(30, 30);
     const editor = paddedEditor(800_000);
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     paste(editor, text, html);
 
     expect(tableCells(settledDocument(editor))).toEqual([]);
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
     expect([tableCells(editor.document), documentRequestBytes(JSON.stringify(editor.document)) <= maxDocumentRequestBytes]).toEqual([[], true]);
 
@@ -408,11 +408,11 @@ describe('what a failed or waiting upload puts in', () => {
     'must store what was measured: %s',
     async (_name, pasted, file, made, expected) => {
       const editor = paddedEditor(1);
-      const refusals = heldUploads();
+      const rejecters = heldUploads();
       paste(editor, pasted.text, pasted.html);
       const draft = settledDocument(editor);
 
-      for (const refuse of refusals) refuse();
+      for (const failUpload of rejecters) failUpload();
       await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
       expect(made(editor.document)).toEqual(expected);
       expect([editor.document, documentRequestBytes(JSON.stringify(editor.document))]).toEqual([draft, documentRequestBytes(JSON.stringify(draft))]);
@@ -488,12 +488,12 @@ describe('what a failed or waiting upload puts in', () => {
     [63, 1],
   ])('must not put in a failed paste the server refuses as nested too deep: an HTML list %i deep', async (levels, left) => {
     const editor = paddedEditor(1);
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     paste(editor, Array.from({ length: levels }, () => 'a').join('\n'), '<ul><li>a'.repeat(levels));
     expect(mediaProps(editor).map(({ name }) => name.endsWith('.md'))).toEqual([true]);
     const draft = settledDocument(editor);
 
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
     expect([levelsOf(editor.document), editor.document]).toEqual([left, draft]);
   });
@@ -635,14 +635,14 @@ describe('a paste in the mounted editor', () => {
   ])('must not lose a waiting paste when its collaborative editor goes: %s stays in the document', async (_name, text, name, types) => {
     const fragment = new Doc().getXmlFragment('document-store');
     const editor = await renderEditor({ provider: {} as never, fragment, user: { name: 'a', color: '#000000' } });
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     await act(async () => paste(editor, text));
     expect(mediaProps(editor).map((props) => props.name)).toEqual([name]);
 
     await act(async () => root.unmount());
     const stored = () => yXmlFragmentToBlocks(editor, fragment).map(({ type }) => type);
     expect(stored()).toEqual(types);
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect([stored(), vi.mocked(console.error).mock.calls.flat().filter((arg) => String(arg).includes('flushSync'))]).toEqual([types, []]);
   });
@@ -661,7 +661,7 @@ describe('what a file block put in or taken out keeps', () => {
     const editor = createPastingEditor();
     editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'intro' }, { type: 'paragraph' }]);
     editor.setTextCursorPosition(editor.document[1], 'start');
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     paste(editor, code);
     editor.nestBlock();
     editor.insertInlineContent(typed);
@@ -677,7 +677,7 @@ describe('what a file block put in or taken out keeps', () => {
     // Past the history's grouping of steps by their time: the failure is a step of its own
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 600 });
     onTestFinished(() => void vi.useRealTimers());
-    for (const refuse of refusals.reverse()) refuse();
+    for (const failUpload of rejecters.reverse()) failUpload();
     await vi.waitFor(() => expect(JSON.stringify(editor.document)).not.toContain('"url":""'));
     expect(editor.document).toEqual(draft);
     expect(texts(editor.document).filter((text) => text === typed || text.includes('export'))).toEqual([
@@ -693,13 +693,13 @@ describe('what a file block put in or taken out keeps', () => {
   it('must not drop text nested under a waiting file when its upload fails and it is taken out', async () => {
     const editor = createPastingEditor();
     editor.replaceBlocks(editor.document, [{ type: 'paragraph', content: 'intro' }]);
-    const refusals = heldUploads();
+    const rejecters = heldUploads();
     void insertFiles(editor, [files[1]], media, { at: { blockId: editor.document[0].id, placement: 'after' } });
     const file = editor.document[1];
     editor.updateBlock(file, { children: [{ type: 'paragraph', content: typed }] });
     expect(tops(settledDocument(editor))).toEqual(['paragraph', 'paragraph']);
 
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
     expect([tops(editor.document), texts(editor.document)]).toEqual([
       ['paragraph', 'paragraph'],

@@ -28,7 +28,7 @@ const refusalOf = (entity: AttachmentModel, replacesKey: string) => {
   return entity.keys.original === replacesKey ? null : 'file_changed';
 };
 
-/** A moment after the stored stamp, which the database refuses to move back; another API's clock may run behind this one. */
+/** A moment after the stored stamp, which the database will not move back; another API's clock may run behind this one. */
 const stampAfter = (stored: string | null): string => {
   const now = getIsoDate();
   return stored && Date.parse(stored) >= Date.parse(now) ? new Date(Date.parse(stored) + 1).toISOString() : now;

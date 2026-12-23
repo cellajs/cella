@@ -71,14 +71,14 @@ const media = { organizationId, upload: { mediaMode: 'private-attachment' as con
 const label = '“Login fails on Safari”';
 
 let rowCounter = 0;
-/** Uploads that wait until the test refuses or releases them. */
+/** Uploads that wait until the test makes them fail or releases them. */
 const heldUploads = () => {
-  const held: { refuse: () => void; release: () => Attachment[] }[] = [];
+  const held: { failUpload: () => void; release: () => Attachment[] }[] = [];
   uploadAttachmentFiles.mockImplementation(
     (files: File[]) =>
       new Promise((resolve, reject) => {
         held.push({
-          refuse: () => reject(new Error('refused')),
+          failUpload: () => reject(new Error('refused')),
           release: () => {
             const rows = files.map(
               (file) =>
@@ -281,7 +281,7 @@ describe('an upload whose editor closed before it ended', () => {
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
     await act(async () => pasteFiles(me.editor, [png('shot.png')]));
     await me.unmount();
-    held[0].refuse();
+    held[0].failUpload();
     await settle();
 
     expect(mediaIn(yXmlFragmentToBlocks(me.editor, doc.getXmlFragment('document-store')) as AnyBlock[])).toEqual([]);
@@ -312,7 +312,7 @@ describe('an upload whose editor closed before it ended', () => {
     await act(async () => pasteText(me.editor, code));
     expect(references(me.editor.document as AnyBlock[])).toEqual([['a.ts', '']]);
     await me.unmount();
-    if (end === 'refused') held[0].refuse();
+    if (end === 'refused') held[0].failUpload();
     const rows = end === 'released' ? held[0].release() : [];
     await settle();
 
@@ -329,7 +329,7 @@ describe('an upload whose editor closed before it ended', () => {
     const held = heldUploads();
     const me = await mountWithCaret(doc, { holdDocument: holdOf(() => doc.getXmlFragment('document-store')) });
     await act(async () => pasteText(me.editor, code));
-    held[0].refuse();
+    held[0].failUpload();
     await settle();
 
     expect(me.editor.document.map((block) => block.type)).toEqual(['paragraph', 'codeBlock', 'paragraph']);
@@ -364,7 +364,7 @@ describe('an upload whose editor closed before it ended', () => {
     await act(async () => void insertFiles(me.editor, [png('one.png')], media));
     await act(async () => void insertFiles(me.editor, [png('two.png')], media));
     expect(unloadAsks()).toBe(true);
-    held[0].refuse();
+    held[0].failUpload();
     await settle();
     expect(unloadAsks()).toBe(true);
     held[1].release();

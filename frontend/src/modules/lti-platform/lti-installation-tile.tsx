@@ -53,8 +53,8 @@ const statusLabels = { pending: 'c:waiting_for_approval', active: 'c:active', di
 type LtiInstallationTab = ListLtiInstallationTabsResponse['results'][number];
 
 /** Why a tab that is on does not open, in the Tabs card's words; null for a tab that opens or is off. */
-const refusalText = (t: TFunction, { refusal, channelType }: LtiInstallationTab) =>
-  refusal && refusal !== 'lti_tab_switched_off' ? t(`error:${refusal}.text`, { resource: t(`c:${channelType}`) }) : null;
+const blockReasonText = (t: TFunction, { blockReason, channelType }: LtiInstallationTab) =>
+  blockReason && blockReason !== 'lti_tab_switched_off' ? t(`error:${blockReason}.text`, { resource: t(`c:${channelType}`) }) : null;
 
 function FieldList({ fields }: { fields: PersonalField[] }) {
   const { t } = useTranslation();
@@ -172,7 +172,7 @@ function InstallationTabs({ installation, context }: { installation: LtiInstalla
                 {!tab.enabled && <span className="text-muted-foreground">{t('c:lti_tab_off')}</span>}
               </div>
               <span className="text-muted-foreground text-xs">{t(`c:lti_audience.${tab.audience}`)}</span>
-              {refusalText(t, tab) && <span className="text-muted-foreground text-xs">{refusalText(t, tab)}</span>}
+              {blockReasonText(t, tab) && <span className="text-muted-foreground text-xs">{blockReasonText(t, tab)}</span>}
             </div>
             {tab.deletable && (
               <Button
@@ -284,7 +284,7 @@ function InstallationChannelTypes({ installation, context }: { installation: Lti
   const tabs = data?.results ?? [];
 
   const openWithdrawConfirm = (event: MouseEvent<HTMLButtonElement>, channelType: TabChannelType) => {
-    const count = tabs.filter((tab) => !tab.refusal && tab.channelType === channelType).length;
+    const count = tabs.filter((tab) => !tab.blockReason && tab.channelType === channelType).length;
     const i18nKey =
       count > 1
         ? 'c:confirm.withdraw_lti_channel_type_tab_counted'
@@ -387,7 +387,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
   const { t } = useTranslation();
   const approveRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
-  const { mutate: reject } = useDeleteLtiInstallationMutation();
+  const { mutate: deleteInstallation } = useDeleteLtiInstallationMutation();
   const { mutate: setStatus, isPending: settingStatus } = useSetLtiInstallationStatusMutation();
   const context = { organizationId: organization.id };
   const isPending = installation.status === 'pending';
@@ -409,7 +409,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
       variant: 'destructive',
       icon: XIcon,
       onConfirm: () =>
-        reject(
+        deleteInstallation(
           { path: { ...context, ltiInstallationId: installation.id } },
           { onSuccess: () => toaster.success(t('c:success.reject_lti_tool', { name: installation.name })) },
         ),

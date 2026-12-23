@@ -2175,7 +2175,7 @@ export const zListLtiInstallationTabsResponse = z.object({
       channelName: z.string(),
       enabled: z.boolean(),
       audience: z.enum(['members', 'editors']),
-      refusal: z
+      blockReason: z
         .enum([
           'lti_tab_switched_off',
           'lti_installation_not_active',
@@ -2265,7 +2265,7 @@ export const zListLtiTabsResponse = z.object({
       createdAt: z.string(),
       status: z.enum(['pending', 'active', 'disabled']),
       readsMembers: z.boolean(),
-      refusal: z
+      blockReason: z
         .enum([
           'lti_tab_switched_off',
           'lti_installation_not_active',

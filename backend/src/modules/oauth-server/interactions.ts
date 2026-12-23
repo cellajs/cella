@@ -71,7 +71,7 @@ export function createInteractionsApp(provider: Provider): Hono<Env> {
       const redirectUrl = await provider.interactionResult(
         c.env.incoming,
         c.env.outgoing,
-        { error: 'access_denied', error_description: details.refusal ?? 'The user refused' },
+        { error: 'access_denied', error_description: details.refusal ?? 'The user denied access' },
         { mergeWithLastSubmission: false },
       );
       return c.json({ redirectUrl });

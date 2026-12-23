@@ -130,7 +130,7 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(8);
   });
 
-  it('stops at a short page under a total far above the list, reads the list again, and refuses to return short', async () => {
+  it('stops at a short page under a total far above the list, reads the list again, and never returns short', async () => {
     const endpoint = backend(rowsOf(1500), { reportedTotal: 10_000_000 });
     await expect(read(endpoint)).rejects.toMatchObject({ name: 'IncompleteReadError' });
     // Four passes of two pages

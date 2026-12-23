@@ -15,7 +15,7 @@ import { defaultAdminUser } from './fixtures';
  * Usage: pnpm --filter backend admin-factors:export
  */
 if (appConfig.mode !== 'development') {
-  console.error(`Refusing to export the admin's factors in ${appConfig.mode} mode.`);
+  console.error(`Will not export the admin's factors in ${appConfig.mode} mode.`);
   process.exit(1);
 }
 

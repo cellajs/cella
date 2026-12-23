@@ -73,7 +73,7 @@ describe('resolveBlockNoteFileRef', () => {
     expect(getPresignedUrlBatched).toHaveBeenCalledWith(attachmentId);
   });
 
-  it('renders nothing for an attachment the server refuses to sign, such as a row that is gone, and passes a failed request on', async () => {
+  it('renders nothing for an attachment the server will not sign, such as a row that is gone, and passes a failed request on', async () => {
     const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2d';
     getPresignedUrlBatched.mockRejectedValueOnce(new PresignRejectedError(attachmentId));
     expect(await resolveBlockNoteFileRef(attachmentId, ctx)).toBe('');
@@ -91,7 +91,7 @@ describe('resolveBlockNoteFileRef', () => {
       createdBy: uploader,
     });
 
-    it('tells an uncached pending row apart from a gone one after the server refuses to sign', async () => {
+    it('tells an uncached pending row apart from a gone one when the server will not sign it', async () => {
       const pendingId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1b02';
       fetchedRows.set(pendingId, localRow(pendingId));
       getPresignedUrlBatched.mockRejectedValueOnce(new PresignRejectedError(pendingId));

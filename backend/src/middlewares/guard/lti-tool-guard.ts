@@ -10,7 +10,7 @@ import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/g
 import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { linkContext, ltiTabBlockReason } from '#/modules/lti-platform/helpers/context-channel';
 import { findLtiChannelTabs, findLtiInstallation } from '#/modules/lti-platform/lti-platform-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
@@ -43,7 +43,7 @@ const contextBindings = async (installationId: string, organizationId: string, c
   );
   if (!tab || !linkContext(tab.resourceLink)) return [];
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, organizationId);
-  if (ltiTabRefusal({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
+  if (ltiTabBlockReason({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
   return [{ channelType, channelId, organizationId, role: hierarchy.getLeastPrivilegedRole(channelType) }];
 };
 

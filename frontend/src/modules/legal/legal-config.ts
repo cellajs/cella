@@ -131,7 +131,7 @@ const templateDataTypes: SharedDataType[] = [
   {
     slug: 'submissions',
     name: 'Submissions',
-    purpose: `Answer your contact messages${appConfig.has.waitlist ? ', waitlist entries' : ''} and requests for information.`,
+    purpose: `Reply to your contact messages${appConfig.has.waitlist ? ', waitlist entries' : ''} and requests for information.`,
     legalBasis: 'Legitimate interest',
     dataCategories: ['name', 'email address', 'message'],
   },

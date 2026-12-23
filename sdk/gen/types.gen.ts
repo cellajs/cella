@@ -5777,7 +5777,7 @@ export type ListLtiInstallationTabsResponses = {
       /**
        * Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.
        */
-      refusal:
+      blockReason:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'
@@ -6058,13 +6058,13 @@ export type ListLtiTabsResponses = {
        */
       status: 'pending' | 'active' | 'disabled';
       /**
-       * Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `refusal`).
+       * Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`).
        */
       readsMembers: boolean;
       /**
        * Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.
        */
-      refusal:
+      blockReason:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'

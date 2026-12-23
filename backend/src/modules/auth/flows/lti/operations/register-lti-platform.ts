@@ -50,11 +50,11 @@ const isUnder = (url: URL, base: URL) => {
  * @throws AppError 400 `lti_configuration_address_refused` with the reason in `meta.reason`.
  */
 const vetConfigurationUrl = async (href: string, options: PlatformFetchOpts) => {
-  const refused = (reason: unknown) => new AppError(400, 'lti_configuration_address_refused', 'warn', { meta: { reason: String(reason) } });
+  const addressRejected = (reason: unknown) => new AppError(400, 'lti_configuration_address_refused', 'warn', { meta: { reason: String(reason) } });
   const configurationUrl = URL.canParse(href) ? new URL(href) : null;
-  if (!configurationUrl || configurationUrl.hash) throw refused('address');
+  if (!configurationUrl || configurationUrl.hash) throw addressRejected('address');
   await requirePublicHost(href, options.resolve).catch((err) => {
-    throw err instanceof AppError ? refused(err.meta?.reason) : err;
+    throw err instanceof AppError ? addressRejected(err.meta?.reason) : err;
   });
   return configurationUrl;
 };
@@ -95,12 +95,12 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
     },
     body: JSON.stringify(ltiRegistrationRequest(connectionId, configuration[ltiPlatformConfigurationMember].product_family_code)),
   });
-  const refused = (reason: string) =>
+  const registrationRejected = (reason: string) =>
     new AppError(400, 'lti_registration_refused', 'warn', { meta: { reason, platformStatus: response.status, issuer: configuration.issuer } });
-  if (response.status !== 200 && response.status !== 201) throw refused('status');
+  if (response.status !== 200 && response.status !== 201) throw registrationRejected('status');
 
   const parsed = ltiRegistrationResponseSchema.safeParse(parseJson(response.text));
-  if (!parsed.success) throw refused('members');
+  if (!parsed.success) throw registrationRejected('members');
   return parsed.data;
 };
 

@@ -53,7 +53,7 @@ export interface ConditionalMediationResult {
 }
 
 export const getPasskeyRegistrationCredential = async () => {
-  // The user's passkeys, so an authenticator that holds one already refuses to register a second.
+  // The user's passkeys, so an authenticator that holds one already will not register a second.
   const { challenge, credentials } = await getChallenge({ purpose: 'registration' });
 
   const userHandle = bufferToBase64URLString(crypto.getRandomValues(new Uint8Array(20)).buffer);

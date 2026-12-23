@@ -21,7 +21,7 @@ import { getIsoDate } from '#/utils/iso-date';
 const [email, hoursArg] = process.argv.slice(2);
 
 if (appConfig.mode !== 'development' && appConfig.mode !== 'test') {
-  console.error(`Refusing to mint a session in ${appConfig.mode} mode.`);
+  console.error(`Will not issue a session in ${appConfig.mode} mode.`);
   process.exit(1);
 }
 if (!email) {

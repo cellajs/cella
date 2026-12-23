@@ -135,31 +135,32 @@ const namesVerb = (operationId: string, verb: string) => {
 
 /** Rejects at boot any route violating aep.dev resource conventions. */
 const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
-  const refuse = (problem: string): never => {
+  const rejectRoute = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
   };
   if (method === 'put')
-    refuse('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
+    rejectRoute('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
   if ((method === 'get' || method === 'delete') && request?.body)
-    refuse(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
+    rejectRoute(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
   const segments = path.split('/').filter(Boolean);
   for (const [index, segment] of segments.entries()) {
     if (/^\{\w+\}$/.test(segment) || segment === '-' || segment === '.well-known') continue;
     if (segment.startsWith('~')) {
       const verb = segment.slice(1);
-      if (index < segments.length - 1) refuse(`the custom method ${segment} is not the last segment. End the path with it.`);
-      if (!kebabCase.test(verb)) refuse(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
-      if (method !== 'post' && method !== 'get') refuse(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
+      if (index < segments.length - 1) rejectRoute(`the custom method ${segment} is not the last segment. End the path with it.`);
+      if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
+      if (method !== 'post' && method !== 'get')
+        rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
       if (!namesVerb(operationId, verb)) {
-        refuse(
+        rejectRoute(
           `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
         );
       }
       continue;
     }
     if (segment.includes(':'))
-      refuse(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
-    if (!kebabCase.test(segment)) refuse(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+      rejectRoute(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
+    if (!kebabCase.test(segment)) rejectRoute(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
   }
 };
 
@@ -170,25 +171,25 @@ const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
 export const validateMountPath = (path: string, routePaths: string[]) => {
-  const refuse = (problem: string): never => {
+  const rejectMount = (problem: string): never => {
     throw new Error(`[routes] The mount path ${path}: ${problem}`);
   };
   if (firstSegment(path).startsWith(':')) {
-    refuse(
+    rejectMount(
       'it starts with a param, which would answer for the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
     );
   }
   if (firstSegment(path) === '') {
     const shadowing = routePaths.find((routePath) => firstSegment(routePath).startsWith(':'));
     if (shadowing) {
-      refuse(
+      rejectMount(
         `its route ${shadowing} starts with a param, which would answer for the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
       );
     }
   }
   for (const segment of path.split('/').filter(Boolean)) {
     if (segment.startsWith(':') || segment === '-' || kebabCase.test(segment)) continue;
-    refuse(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+    rejectMount(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
   }
 };
 

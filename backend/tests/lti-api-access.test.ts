@@ -566,14 +566,14 @@ describe('LTI installation API access', async () => {
       const tab = { name: 'Peer review', description: null, launchOrigins: [`https://${ltiToolHost}`], createdAt: expect.any(String) };
       const placed = (resourceLinkId: string) => ({ id: resourceLinkId, enabled: true, audience: 'members' });
       expect(dataOf(tabs).results).toEqual([
-        { ...tab, id: reader.installationId, status: 'active', readsMembers: true, refusal: null, resourceLink: placed(reader.resourceLinkId) },
-        { ...tab, id: silent.installationId, status: 'active', readsMembers: false, refusal: null, resourceLink: null },
+        { ...tab, id: reader.installationId, status: 'active', readsMembers: true, blockReason: null, resourceLink: placed(reader.resourceLinkId) },
+        { ...tab, id: silent.installationId, status: 'active', readsMembers: false, blockReason: null, resourceLink: null },
         {
           ...tab,
           id: disabled.installationId,
           status: 'disabled',
           readsMembers: false,
-          refusal: 'lti_installation_not_active',
+          blockReason: 'lti_installation_not_active',
           resourceLink: placed(disabled.resourceLinkId),
         },
       ]);
@@ -589,7 +589,7 @@ describe('LTI installation API access', async () => {
           channelName: org.org.name,
           enabled: true,
           audience: 'members',
-          refusal: null,
+          blockReason: null,
           archived: false,
           isLtiContext: true,
           deletable: true,
@@ -628,13 +628,13 @@ describe('LTI installation API access', async () => {
       expect(await bar()).toEqual([]);
       await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
       const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
-      expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ refusal: 'lti_tab_type_not_allowed' })]);
+      expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ blockReason: 'lti_tab_type_not_allowed' })]);
       const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
       expect(await authorizeLaunch(launchToken, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
       expect(await tabs()).toEqual([
         expect.objectContaining({
           id: ltiTool.installationId,
-          refusal: 'lti_tab_type_not_allowed',
+          blockReason: 'lti_tab_type_not_allowed',
           resourceLink: expect.objectContaining({ enabled: true }),
         }),
       ]);

@@ -165,7 +165,7 @@ export async function findLtiResourceLinks(ctx: DbContext, { organizationId, dir
     .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
-/** A channel's resource links, each with the facts `ltiTabRefusal` reads and its LTI tool's name. */
+/** A channel's resource links, each with the facts `ltiTabBlockReason` reads and its LTI tool's name. */
 export async function findLtiChannelTabs(
   ctx: DbContext,
   { organizationId, channelId, direction }: { organizationId: string; channelId: string; direction: OrderDirection },

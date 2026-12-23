@@ -124,7 +124,7 @@ describe('a role rank the cells contradict', () => {
 });
 
 describe('a channel managed from above', () => {
-  it('is refused to a role that is not elevated, which would hand out every role of the channel', () => {
+  it('is rejected for a role that is not elevated, which would hand out every role of the channel', () => {
     const renames = { project: { admin: manages, member: { read: 1, update: 'own' } } } as const;
     expect(loadOrder(['admin', 'member'], renames, { elevated: ['admin'] })).toThrow(
       `"organization.member" holds update: "own" on 'project', a channel below its own, and is not elevated`,

@@ -83,7 +83,7 @@ async function waitForBackgroundMigrations(boss: PgBoss): Promise<void> {
 }
 
 /**
- * Refuses to start pg-boss as owner over a row `runtime_role` could have written for the owner to run.
+ * Throws before pg-boss starts as owner over a row `runtime_role` could have written for the owner to run.
  * Such a row is a `bam` command not completed, or a queue whose `table_name` pg-boss would not derive.
  * @throws Naming each command and queue.
  */
@@ -97,7 +97,7 @@ async function refuseRuntimeWrittenCommands(): Promise<void> {
     UNION ALL
     SELECT format('queue %s (%s)', name, table_name) FROM ${schema}.queue WHERE table_name !~ '^(job_common|j[0-9a-f]{56})$'`);
   if (!rows.length) return;
-  throw new Error(`job store: refusing to install over rows the owner would run: ${rows.map((row) => row.found).join('; ')}`);
+  throw new Error(`job store: will not install over rows the owner would run: ${rows.map((row) => row.found).join('; ')}`);
 }
 
 /** Installs or upgrades the job store as table owner; runtime processes run pg-boss with `migrate: false`. */

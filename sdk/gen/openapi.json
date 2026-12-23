@@ -813,7 +813,7 @@
         "what": "Declined invitations",
         "period": "declinedInvitationHoldDays",
         "days": 30,
-        "anchor": "refusal",
+        "anchor": "decline",
         "job": "retention"
       },
       {
@@ -13053,7 +13053,7 @@
                       "channelName": "Biology department",
                       "enabled": true,
                       "audience": "members",
-                      "refusal": null,
+                      "blockReason": null,
                       "archived": false,
                       "isLtiContext": true,
                       "deletable": true
@@ -13092,7 +13092,7 @@
                             "enum": ["members", "editors"],
                             "description": "Who can open the tab: `members` (channel members, matching NRPS visibility) or `editors` (users who can update the channel). Restricts tab access only, not which members the tool can read."
                           },
-                          "refusal": {
+                          "blockReason": {
                             "type": ["string", "null"],
                             "enum": [
                               "lti_tab_switched_off",
@@ -13124,7 +13124,7 @@
                           "channelName",
                           "enabled",
                           "audience",
-                          "refusal",
+                          "blockReason",
                           "archived",
                           "isLtiContext",
                           "deletable"
@@ -13600,7 +13600,7 @@
                       "createdAt": "2024-09-19T11:48:50.276Z",
                       "status": "active",
                       "readsMembers": true,
-                      "refusal": null,
+                      "blockReason": null,
                       "resourceLink": {
                         "id": "3e3a0b8f-0277-4a58-b194-e7f5a5dc9874",
                         "enabled": true,
@@ -13647,9 +13647,9 @@
                           },
                           "readsMembers": {
                             "type": "boolean",
-                            "description": "Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `refusal`)."
+                            "description": "Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`)."
                           },
-                          "refusal": {
+                          "blockReason": {
                             "type": ["string", "null"],
                             "enum": [
                               "lti_tab_switched_off",
@@ -13680,7 +13680,17 @@
                             "description": "Placed tab configuration (enabled or disabled), or null if never placed in this channel."
                           }
                         },
-                        "required": ["id", "name", "description", "launchOrigins", "createdAt", "status", "readsMembers", "refusal", "resourceLink"]
+                        "required": [
+                          "id",
+                          "name",
+                          "description",
+                          "launchOrigins",
+                          "createdAt",
+                          "status",
+                          "readsMembers",
+                          "blockReason",
+                          "resourceLink"
+                        ]
                       }
                     },
                     "nextPageToken": {

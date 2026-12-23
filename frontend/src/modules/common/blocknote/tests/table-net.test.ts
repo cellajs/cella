@@ -89,13 +89,13 @@ describe('a paste the editor cannot build, past what the repair reaches', () => 
   });
 
   it('past the line limit: a table alone keeps its cells in the stored document and after a failed upload', async () => {
-    const refusals: (() => void)[] = [];
-    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => refusals.push(() => reject(new Error('refused')))));
+    const rejecters: (() => void)[] = [];
+    uploadAttachmentFiles.mockImplementation(() => new Promise((_, reject) => rejecters.push(() => reject(new Error('refused')))));
     const editor = createPastingEditor(1);
     paste(editor, tableText, pastedTable);
     expect(shown(settledDocument(editor))).toEqual([tableCells]);
 
-    for (const refuse of refusals) refuse();
+    for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(editor.document.filter(isMediaBlock)).toEqual([]));
     expect(shown(editor.document)).toEqual([tableCells]);
   });
