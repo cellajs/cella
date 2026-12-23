@@ -58,7 +58,7 @@ export interface RetentionEntity {
   kind: 'account' | 'tenant' | 'channel' | 'product';
   /** From the delete to the removal of the row. */
   hold?: RetentionRule;
-  /** Quiet this long, a channel below the organization is archived and a tenant deleted; `archived` or `hold` follows. */
+  /** Quiet this long, a tenant is deleted and a channel whose type has types below it archived; `archived` or `hold` follows. */
   quiet?: RetentionRule;
   /** From a channel's archive to its removal with all it holds. */
   archived?: RetentionRule;

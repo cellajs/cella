@@ -37,6 +37,8 @@ export interface SearchWords {
   takeBackLastWord: () => boolean;
   /** Forgets every word; the caller's reset writes the empty search. */
   clearWords: () => void;
+  /** Takes a search applied from outside in place of the field's words, also one equal to the search sent last. */
+  takeQuery: (next: string) => void;
 }
 
 /** Finished words become chips; the word being typed filters until a separator or a commit finishes it. */
@@ -62,13 +64,15 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     if (typedQuery !== sentRef.current) sendTyped(typedQuery);
   }, [typedQuery]);
 
-  // A `value` this hook did not send: a reset, a recent search or the back button
-  const takeValue = useEffectEvent((next: string) => {
+  const takeQuery = (next: string) => {
     sentRef.current = next;
     setWords(splitWords(next));
     setTypedText('');
     setTakenBack(null);
-  });
+  };
+
+  // A `value` this hook did not send: a reset or the back button
+  const takeValue = useEffectEvent(takeQuery);
   useEffect(() => {
     if (value !== sentRef.current) takeValue(value);
   }, [value]);
@@ -146,5 +150,6 @@ export function useSearchWords({ value, onSearch, split = splitOnSeparators }: S
     takeBackWord,
     takeBackLastWord,
     clearWords,
+    takeQuery,
   };
 }

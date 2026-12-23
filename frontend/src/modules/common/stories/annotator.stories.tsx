@@ -116,13 +116,16 @@ export const SquareCrop: Story = { args: { tool: 'crop', cropAspectRatio: 1 } };
 const pointer = (target: EventTarget, type: string, x: number, y: number) =>
   target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, isPrimary: true }));
 
+// Encoding and decoding a picture wait on a free main thread, which a busy runner can delay past the default 1s
+const pictureWait = { timeout: 10_000 };
+
 export const DrawsABox: Story = {
   name: 'when dragging with Box, saves a picture of the source type and size and a layer with one box',
   tags: ['!dev', '!autodocs'],
   play: async ({ canvasElement, canvas, step }) => {
-    const surface = await canvas.findByRole('application');
+    const surface = await canvas.findByRole('application', undefined, pictureWait);
     // The picture takes the focus once it has decoded: a press before that draws nothing
-    await waitFor(() => expect(surface).toHaveFocus());
+    await waitFor(() => expect(surface).toHaveFocus(), pictureWait);
 
     await step('pick Box and drag over the picture', async () => {
       const boxButton = canvasElement.querySelector('button[data-tool="box"]');
@@ -137,8 +140,7 @@ export const DrawsABox: Story = {
 
     await step('save', async () => {
       (await canvas.findByTestId('annotator-save')).click();
-      // The PNG encode waits on a free main thread, which a busy runner can delay past the default 1s
-      await waitFor(() => expect(onSave).toHaveBeenCalled(), { timeout: 10_000 });
+      await waitFor(() => expect(onSave).toHaveBeenCalled(), pictureWait);
       const [saved] = onSave.mock.lastCall ?? [];
       if (!saved) throw new Error('No saved picture');
 

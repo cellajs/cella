@@ -68,8 +68,8 @@
         "src/modules/common/list-skeleton.tsx",
         "src/modules/common/page/local-tab-nav.tsx",
         "src/modules/entities/entity-grid/view-mode.ts",
-        "src/modules/marketing/about/counters.tsx",
-        "src/modules/marketing/about/faq.tsx",
+        // App-owned (`maintainer: 'app'`): an app keeps, renders or deletes its sections without an edit here.
+        "src/modules/marketing/**/*.{ts,tsx}",
         "src/hooks/use-organization-layout-context.ts",
         "src/utils/is-in-range.ts",
         "src/utils/stable-array.ts",

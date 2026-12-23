@@ -12,7 +12,8 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     // A `project` filter would make vitest match `coverage.include` per project root, where these globs match nothing.
-    projects: ['backend', 'shared', 'yjs', 'cdc', 'cella', 'frontend', 'sdk'],
+    // Every package with a config of its own joins, an app's own packages too.
+    projects: ['*/vitest.config.ts'],
     coverage: {
       provider: 'v8',
       reportsDirectory: '.coverage',
