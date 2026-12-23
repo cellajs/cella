@@ -7,7 +7,7 @@ import { withSuspense } from '~/routes/-route-utils';
 import { tabHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/system/tenants')({
-  staticData: { navTab: { id: 'tenants', label: 'c:tenant_other', description: 'c:tab_tenants.text' } },
+  staticData: { navTab: { id: 'tenants', label: 'c:tenant_other', description: 'c:tab_tenants.text', order: 10 } },
   validateSearch: tenantsRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(tenantsSearchDefaults)] },
   head: ({ match }) => tabHead(match),

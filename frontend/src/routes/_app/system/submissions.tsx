@@ -7,7 +7,7 @@ import { withSuspense } from '~/routes/-route-utils';
 import { tabHead } from '~/utils/app-title';
 
 export const Route = createFileRoute('/_app/system/submissions')({
-  staticData: { navTab: { id: 'submissions', label: 'c:submission_other', description: 'c:tab_submissions.text' } },
+  staticData: { navTab: { id: 'submissions', label: 'c:submission_other', description: 'c:tab_submissions.text', order: 30 } },
   validateSearch: submissionsRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(submissionsSearchDefaults)] },
   head: ({ match }) => tabHead(match),

@@ -59,9 +59,9 @@ Every upload path stores the raw file in IndexedDB before Tus upload. Row creati
 
 ## Editing images
 
-The viewer offers Draw and Crop for JPEG, PNG, BMP, and WebP images when the user has `update` permission. One edit mode provides cropping, 90-degree rotation, labels, pen strokes, arrows, boxes, and redaction masks, with undo/redo and touch/keyboard support. Saving writes the edited image in its original MIME type; discarding unsaved edits prompts for confirmation.
+The viewer's menu offers Crop & rotate and Annotate for JPEG, PNG, BMP, and WebP images when the user has `update` permission. Crop & rotate crops the image and turns it by 90 degrees; Annotate adds black or white labels, and pen strokes, arrows, and boxes in red, blue, or green. Both have undo and touch/keyboard support. Saving writes the edited image in its original MIME type; discarding unsaved edits prompts for confirmation.
 
-Images waiting in an upload dialog keep their original bytes and editable vector shapes alongside the rendered file until upload. Editing a stored image replaces the stored file and flattens all annotations permanently. Redaction masks paint over the underlying pixels completely.
+Images waiting in an upload dialog keep their original bytes and editable vector shapes alongside the rendered file until upload. Editing a stored image replaces the stored file and flattens all annotations permanently.
 
 ## Replacing a file
 

@@ -1,11 +1,13 @@
 // review:unreviewed
 
+import { useQuery } from '@tanstack/react-query';
 import { InfoIcon, TrashIcon, UploadIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { DeleteAttachments } from '~/modules/attachment/delete-attachments';
 import { useCanUploadAttachments } from '~/modules/attachment/helpers/use-can-upload-attachments';
+import { attachmentsCanonicalOptions } from '~/modules/attachment/query';
 import type { AttachmentsTableProps } from '~/modules/attachment/table/attachments-table';
 import { useAttachmentKindFilter } from '~/modules/attachment/table/use-attachment-kind-filter';
 import { useAttachmentsUploadDialog } from '~/modules/attachment/table/use-attachments-upload-dialog';
@@ -17,6 +19,7 @@ import { TableBarShell } from '~/modules/common/data-table/table-bar-shell';
 import type { BaseTableBarProps } from '~/modules/common/data-table/types';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import { useCan } from '~/modules/entities/use-can';
+import { countOpenShares, useShareFilter } from '~/modules/share/use-share-filter';
 import { useListQueryTotal } from '~/query/lists/use-list-query-total';
 
 type AttachmentsTableBarProps = AttachmentsTableProps & BaseTableBarProps<Attachment, AttachmentsSearch>;
@@ -27,12 +30,15 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
   const { open, keptCount } = useAttachmentsUploadDialog(channel);
   const can = useCan();
 
-  const searchFilters = useAttachmentKindFilter({
+  const organizationId = channelOrganizationId(channel);
+  const kindFilter = useAttachmentKindFilter({
     tenantId: channel.tenantId,
-    organizationId: channelOrganizationId(channel),
+    organizationId,
     value: searchVars.kinds,
     onChange: (kinds) => setSearch({ kinds }),
   });
+  const { data: sharedCount } = useQuery({ ...attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId }), select: countOpenShares });
+  const shareFilter = useShareFilter({ count: sharedCount, value: searchVars.shared, onChange: (shared) => setSearch({ shared }) });
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -58,7 +64,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
       viewMenu={columnState}
       resource="c:attachment"
       searchName="attachmentSearch"
-      searchFilters={searchFilters}
+      searchFilters={{ groups: [...kindFilter.groups, ...shareFilter.groups], chips: [...kindFilter.chips, ...shareFilter.chips] }}
       allowOfflineSearch
       action={canUpload ? { icon: UploadIcon, label: t('c:upload'), badge: keptCount, onClick: () => open() } : undefined}
       selection={selection}

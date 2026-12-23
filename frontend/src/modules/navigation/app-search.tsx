@@ -263,21 +263,7 @@ export function AppSearch() {
           );
         })}
     </SearchScope>
-  ) : (
-    recentlyOpened.length > 0 && (
-      <ComboboxGroup className="p-1">
-        <ComboboxGroupLabel>{t('c:recently_opened')}</ComboboxGroupLabel>
-        {recentlyOpened.map((item) => (
-          <ResultRow
-            key={item.id}
-            item={item}
-            onPick={() => openItem(item)}
-            onRemove={() => navigationStore.getState().removeRecentSelection(item.id)}
-          />
-        ))}
-      </ComboboxGroup>
-    )
-  );
+  ) : null;
 
   return (
     <SearchChipsDialog
@@ -289,6 +275,22 @@ export function AppSearch() {
       resultCount={resultCount}
       isSearching={runningLists.some((list) => list.isFetching)}
       results={results}
+      recentlyOpened={
+        !showsResults &&
+        recentlyOpened.length > 0 && (
+          <ComboboxGroup className="p-1">
+            <ComboboxGroupLabel>{t('c:recently_opened')}</ComboboxGroupLabel>
+            {recentlyOpened.map((item) => (
+              <ResultRow
+                key={item.id}
+                item={item}
+                onPick={() => openItem(item)}
+                onRemove={() => navigationStore.getState().removeRecentSelection(item.id)}
+              />
+            ))}
+          </ComboboxGroup>
+        )
+      }
       placeholder={
         isLoading && shownLists.every((list) => list.items.length === 0) ? (
           <SearchResultsSkeleton />

@@ -65,8 +65,12 @@ export function ResponsiveSelect<TValue extends string>({
   const triggerId = useId();
 
   const selectedOption = options.find((option) => option.value === value);
+  // One child: the trigger's justify-between would set an icon apart from its label.
   const triggerContent = selectedOption ? (
-    <span className="truncate">{labelOf(selectedOption)}</span>
+    <span className="flex min-w-0 items-center gap-2">
+      {selectedOption.icon}
+      <span className="truncate">{labelOf(selectedOption)}</span>
+    </span>
   ) : (
     <span className="text-muted-foreground truncate">{placeholder}</span>
   );
@@ -83,7 +87,6 @@ export function ResponsiveSelect<TValue extends string>({
           className={className}
           onClick={() => setDrawerOpen(true)}
         >
-          {selectedOption?.icon}
           {triggerContent}
         </InputTriggerButton>
 
@@ -106,7 +109,6 @@ export function ResponsiveSelect<TValue extends string>({
   return (
     <Select value={value ?? null} onValueChange={onChange}>
       <SelectTrigger disabled={disabled} aria-label={ariaLabel} className={cn('w-auto', className)}>
-        {selectedOption?.icon}
         {triggerContent}
       </SelectTrigger>
       <SelectContent align="end" className="min-w-52">

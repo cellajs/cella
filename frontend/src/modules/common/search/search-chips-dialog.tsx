@@ -23,6 +23,8 @@ interface SearchChipsDialogProps
   onPick?: () => void;
   /** Rows after the options, each picking a `result` selection; with them, even empty, the count shows in the bar. */
   results?: ReactNode;
+  /** Rows opened lately, each picking a `result` selection: at rest they follow the latest recent search, above the filters. */
+  recentlyOpened?: ReactNode;
   /** Shown under the list, for a search that found nothing. */
   placeholder?: ReactNode;
   /** Sets `--search-icon-size` and `--search-icon-start`, the rows' icon column, which the field's icon centers on. */
@@ -35,6 +37,7 @@ export function SearchChipsDialog({
   open = true,
   onPick,
   results,
+  recentlyOpened,
   placeholder,
   className,
   groups,
@@ -135,7 +138,7 @@ export function SearchChipsDialog({
         >
           <ComboboxList className="h-full max-h-none overflow-visible p-0">
             <SearchOptionsList
-              {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, resultCount, fold }}
+              {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, resultCount, fold, recentlyOpened }}
               isResultPending={isSearching || search.isPending}
               hideTextRow={hasResults}
             />

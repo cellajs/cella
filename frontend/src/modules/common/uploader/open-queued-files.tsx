@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { TrashIcon } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { textFileTypeOf } from 'shared/file-kind';
 import type { CarouselItemData } from '~/modules/attachment/attachment-viewer';
 import { openAttachmentDialog, updateAttachmentDialog } from '~/modules/attachment/dialog/open-attachment-dialog';
@@ -10,12 +9,11 @@ import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { previewKindOf, recordedLevelsOf } from '~/modules/common/uploader/queued-media';
 import { queuedPictureEdit } from '~/modules/common/uploader/queued-picture-edit';
 import type { CustomUppy, CustomUppyFile } from '~/modules/common/uploader/types';
-import { Button } from '~/modules/ui/button';
 
 interface OpenQueuedFilesOptions {
   uppy: CustomUppy;
   fileId: string;
-  /** Pictures take Draw and Crop, which edit the queued file. */
+  /** Pictures take Crop & rotate and Annotate, which edit the queued file. */
   editable: boolean;
 }
 
@@ -63,7 +61,7 @@ export function openQueuedFiles({ uppy, fileId, editable }: OpenQueuedFilesOptio
       items.findIndex((item) => item.id === fileId),
       0,
     ),
-    actions: (item) => <RemoveQueuedFile uppy={uppy} fileId={item.id} />,
+    actions: (item) => [{ label: 'c:remove', icon: TrashIcon, onSelect: () => uppy.removeFile(item.id) }],
     pictureEdit: editable ? (item) => queuedPictureEdit(uppy, item.id, showEdited) : undefined,
     onClose: () => {
       uppy.off('file-removed', onRemoved);
@@ -71,14 +69,4 @@ export function openQueuedFiles({ uppy, fileId, editable }: OpenQueuedFilesOptio
     },
   });
   uppy.on('file-removed', onRemoved);
-}
-
-function RemoveQueuedFile({ uppy, fileId }: { uppy: CustomUppy; fileId: string }) {
-  const { t } = useTranslation();
-
-  return (
-    <Button variant="ghost" size="icon-xs" aria-label={t('c:remove')} className="-my-1 shrink-0" onClick={() => uppy.removeFile(fileId)}>
-      <TrashIcon className="size-5" />
-    </Button>
-  );
 }

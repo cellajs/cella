@@ -4179,6 +4179,8 @@ export const zListUsersResponse = z.object({
         lastSeenAt: z.string().nullable(),
         role: z.enum(['admin']).nullish(),
         sharesOrganization: z.boolean().optional(),
+        givenName: z.string().max(255).nullish(),
+        familyName: z.string().max(255).nullish(),
       }),
     ),
   ),

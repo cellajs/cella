@@ -4621,7 +4621,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
 /**
  * Get list of users
  *
- * Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.
+ * Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `givenName`, `familyName` and `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.
  *
  * **GET /users** ·· [listUsers](https://www.cellajs.com/docs/operations?operationTag=users#tag/users/GET/users) ·· _users · cella_
  *

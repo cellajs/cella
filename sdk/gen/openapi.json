@@ -5054,10 +5054,10 @@
             "schema": {
               "type": "string",
               "enum": ["true", "false"],
-              "description": "Filter to shared items (`true`) or unshared items (`false`); omit to return both."
+              "description": "Filter to items whose share link opens now (`true`) or items it does not open, unshared or ended (`false`); omit to return both."
             },
             "required": false,
-            "description": "Filter to shared items (`true`) or unshared items (`false`); omit to return both.",
+            "description": "Filter to items whose share link opens now (`true`) or items it does not open, unshared or ended (`false`); omit to return both.",
             "name": "shared",
             "in": "query"
           },
@@ -23888,7 +23888,7 @@
         "operationId": "listUsers",
         "tags": ["users", "cella"],
         "summary": "Get list of users",
-        "description": "Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.",
+        "description": "Returns a paginated list of users. Only system admins receive the system `role` field or can filter and sort by it. System admins also receive `givenName`, `familyName` and `sharesOrganization`: false for an account outside every organization in which they may read its membership, whose profile lists no organizations.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -24076,6 +24076,14 @@
                               },
                               "sharesOrganization": {
                                 "type": "boolean"
+                              },
+                              "givenName": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
+                              },
+                              "familyName": {
+                                "type": ["string", "null"],
+                                "maxLength": 255
                               }
                             },
                             "required": ["lastSeenAt"]

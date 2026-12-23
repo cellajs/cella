@@ -12,6 +12,7 @@ import { cn } from '~/utils/cn';
 export type BlockNoteContentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps<TFieldValues> & {
   baseBlockNoteProps: Omit<EditorProps, 'defaultValue'>;
   autoFocus?: boolean;
+  /** Draws the input box and its focus ring; without it the text keeps the side menu's gutter. */
   framed?: boolean;
   contentApiRef?: RefObject<BlockNoteContentApi | null>;
 };
@@ -58,8 +59,8 @@ export function BlockNoteContentFormField<TFieldValues extends FieldValues>({
               contentApiRef={contentApiRef}
               {...baseBlockNoteProps}
               className={cn(
-                'text-sm',
-                framed && 'bn-field focus-within-effect border-input bg-background rounded-md border',
+                'bn-field text-sm',
+                framed && 'focus-within-effect border-input bg-background rounded-md border',
                 framed && invalid && 'border-destructive',
                 baseBlockNoteProps.className,
               )}

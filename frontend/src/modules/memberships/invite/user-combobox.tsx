@@ -5,6 +5,7 @@ import { CheckIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChannelBase } from 'sdk';
+import { isRecord } from 'shared/utils/as-record';
 import { useDebounce } from '~/hooks/use-debounce';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
 import { variantTextClasses } from '~/modules/common/expandable-tile';
@@ -27,6 +28,11 @@ import { isComposingKey } from '~/utils/is-composing-key';
 
 // How long the badge for the last add or remove stays in the field
 const noticeShownMs = 5000;
+// One letter matches nearly everyone
+const minSearchLength = 2;
+
+/** Whether a users list query key holds a search: the empty search's list is the users table's, never results. */
+const isSearchKey = (queryKey: readonly unknown[]) => queryKey.some((part) => isRecord(part) && !!part.q);
 
 interface UserComboboxProps {
   /** Addresses already in the list, lowercased, which the results show checked. */
@@ -43,10 +49,11 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
   const { t } = useTranslation();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const debouncedSearchQuery = useDebounce(searchQuery, typingPause);
-  // Results wait for the first typed character: an empty field suggests nobody
+  const typedSearch = searchQuery.trim();
+  const hasSearch = typedSearch.length >= minSearchLength;
+  const debouncedSearchQuery = useDebounce(hasSearch ? typedSearch : '', typingPause);
+  // Results wait for a search: a shorter field suggests nobody
   const [open, setOpen] = useState(false);
-  const hasSearch = !!searchQuery.trim();
   const [highlighted, setHighlighted] = useState<string>();
   // The row a press just changed shows its new state until the highlight leaves it
   const [toggled, setToggled] = useState<string>();
@@ -60,11 +67,12 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
   }, [notice]);
 
   // Keeping the last results while the next arrive holds the popup's height when the search changes
-  const { data, isFetching } = useInfiniteQuery({
+  const { data: found, isFetching } = useInfiniteQuery({
     ...usersListQueryOptions({ q: debouncedSearchQuery }),
-    enabled: !!debouncedSearchQuery.trim(),
-    placeholderData: keepPreviousData,
+    enabled: !!debouncedSearchQuery,
+    placeholderData: (previous, previousQuery) => (previousQuery && isSearchKey(previousQuery.queryKey) ? previous : undefined),
   });
+  const data = debouncedSearchQuery ? found : undefined;
   // Leaves out anonymous accounts, which have no address to invite by
   const items = (data?.pages.flatMap((page) => page.results) ?? []).flatMap((user) =>
     user.email ? [{ ...user, email: user.email.toLowerCase() }] : [],
@@ -149,7 +157,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
           // Enter without a highlighted result would submit the surrounding form
           event.preventDefault();
           // Results arrive after the typing stops, too late for the combobox to highlight the first result
-          const isCurrent = searchQuery && searchQuery === debouncedSearchQuery && !isFetching;
+          const isCurrent = hasSearch && typedSearch === debouncedSearchQuery && !isFetching;
           if (isCurrent && !highlighted) pick(items.find(({ email }) => !isLeftOut(email) && !chosen.includes(email)));
         }}
       >
@@ -162,7 +170,7 @@ export function UserCombobox({ chosen, onPick, onRemove, channel, autoFocus, onT
         {!data && <SearchResultsSkeleton />}
         <ComboboxList>
           <ComboboxEmpty>
-            {data && !!debouncedSearchQuery.trim() && (
+            {data && (
               <p className="p-2">
                 {t('c:invite_search_none')} <InlineLinkButton onClick={onToEmail}>{t('c:invite_by_email')}</InlineLinkButton>
               </p>

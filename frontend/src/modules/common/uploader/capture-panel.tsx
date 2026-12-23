@@ -7,6 +7,7 @@ import { type ComponentProps, useEffect, useEffectEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { takesVideo } from '~/modules/common/uploader/helpers/uppy-helpers';
 import type { CustomUppy } from '~/modules/common/uploader/types';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
@@ -74,7 +75,7 @@ export function ScreenPanel({ uppy, hasFiles }: { uppy: CustomUppy; hasFiles: bo
         kind: 'screen',
         source: plugin.id,
         status: screen.state.status,
-        canRecord: true,
+        canRecord: takesVideo(uppy),
         stillLabel: 'c:take_screenshot',
         addCapture: () => {
           plugin.submit();

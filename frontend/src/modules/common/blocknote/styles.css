@@ -257,7 +257,7 @@
   width: 100%;
 }
 
-/* `BlockNoteContentFormField`: a press anywhere inside the border reaches the contenteditable and starts editing. */
+/* `BlockNoteContentFormField`: a press anywhere inside the field reaches the contenteditable and starts editing. */
 .bn-shadcn.bn-field .bn-editor {
   min-height: 5rem;
   padding: 0.75rem 1.5rem 0.75rem var(--bn-field-inset, 2rem);

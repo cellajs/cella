@@ -95,7 +95,8 @@ export function ChannelTileBanner({ overlay, children }: { overlay?: ReactNode; 
           style={entity.bannerUrl ? { backgroundImage: `url(${entity.bannerUrl})` } : {}}
         >
           {!entity.bannerUrl && <PlaceholderCover id={entity.id} />}
-          <div className="bg-background/50 group-hover/tile-link:bg-background/70 dark:bg-background/75 dark:group-hover/tile-link:bg-background/85 mt-auto flex min-h-14 items-center gap-3 px-4 py-2 backdrop-blur-xs transition-colors">
+          {/* Reaches past the cover's edge: a subpixel press offset would show a row of unblurred cover */}
+          <div className="bg-background/50 group-hover/tile-link:bg-background/70 dark:bg-background/75 dark:group-hover/tile-link:bg-background/85 mt-auto -mb-px flex min-h-14 items-center gap-3 px-4 py-2 backdrop-blur-xs transition-colors">
             {children ?? <ChannelTileHeading />}
           </div>
         </div>

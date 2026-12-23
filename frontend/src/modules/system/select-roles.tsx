@@ -1,10 +1,13 @@
 // review:unreviewed
 
+import { CheckboxGroup } from '@base-ui/react/checkbox-group';
+import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
-import { type ReactNode, useId } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type EntityRole, roles } from 'shared';
 import { Checkbox } from '~/modules/ui/checkbox';
+import { FieldContent, FieldLabel, FieldLayout, FieldTitle } from '~/modules/ui/field';
 import { RequiredAsterisk } from '~/modules/ui/form';
 import { cn } from '~/utils/cn';
 
@@ -20,32 +23,11 @@ interface SelectRolesProps extends RoleGroupProps {
   required?: boolean;
 }
 
-interface RoleCheckboxProps {
-  role: EntityRole;
-  checked: boolean;
-  onToggle: () => void;
-}
-
-/** Labelled by its own span: inside a form `Field`, every control would take the field's label. */
-function RoleCheckbox({ role, checked, onToggle }: RoleCheckboxProps) {
-  const { t } = useTranslation();
-  const labelId = useId();
-
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the Base UI control renders the hidden input this label wraps
-    <label className="inline-flex cursor-pointer items-center gap-2">
-      <Checkbox checked={checked} onCheckedChange={onToggle} aria-labelledby={labelId} />
-      <span id={labelId} className="text-sm leading-none font-normal peer-data-disabled:cursor-not-allowed peer-data-disabled:opacity-70">
-        {t(role)}
-      </span>
-    </label>
-  );
-}
-
 const emptyRoles: EntityRole[] = [];
 
+/** Card tiles, one per role. Each checkbox sits in a `Field.Item`, so it takes its own tile's label. */
 export function SelectRoles({ onChange, value = emptyRoles, label, required, className }: SelectRolesProps) {
-  const toggleRole = (role: EntityRole) => onChange(value.includes(role) ? value.filter((selectedRole) => selectedRole !== role) : [...value, role]);
+  const { t } = useTranslation();
 
   return (
     <Fieldset.Root className="flex flex-col gap-2">
@@ -55,11 +37,22 @@ export function SelectRoles({ onChange, value = emptyRoles, label, required, cla
           {required && <RequiredAsterisk />}
         </Fieldset.Legend>
       )}
-      <div className={cn('inline-flex items-center gap-2', className)}>
+      <CheckboxGroup
+        value={value}
+        onValueChange={(checked) => onChange(roles.all.filter((role) => checked.includes(role)))}
+        className={cn('grid gap-3 sm:grid-cols-2', className)}
+      >
         {roles.all.map((role) => (
-          <RoleCheckbox key={role} role={role} checked={value.includes(role)} onToggle={() => toggleRole(role)} />
+          <FieldLabel key={role} card>
+            <Field.Item render={<FieldLayout />}>
+              <Checkbox value={role} />
+              <FieldContent>
+                <FieldTitle>{t(role)}</FieldTitle>
+              </FieldContent>
+            </Field.Item>
+          </FieldLabel>
         ))}
-      </div>
+      </CheckboxGroup>
     </Fieldset.Root>
   );
 }

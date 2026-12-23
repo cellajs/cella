@@ -1,12 +1,10 @@
 // review:unreviewed
 
-import i18n from 'i18next';
 import type { Attachment } from 'sdk';
 import { useAttachmentShareMutation, useAttachmentUnshareMutation, useCachedAttachment } from '~/modules/attachment/query';
-import { dialoger } from '~/modules/common/dialoger/dialoger-store';
-import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
 import { productLink } from '~/modules/entities/product-link';
+import { openShareDialog } from '~/modules/share/share-dialog';
 import { ShareLinkForm } from '~/modules/share/share-link-form';
 
 function ShareAttachment({ attachment }: { attachment: Attachment }) {
@@ -26,10 +24,10 @@ function ShareAttachment({ attachment }: { attachment: Attachment }) {
 }
 
 export const openShareAttachmentDialog = (attachment: Attachment, triggerRef: TriggerRef) =>
-  dialoger.getState().create(<ShareAttachment attachment={attachment} />, {
-    id: `share-attachment-${attachment.id}`,
+  openShareDialog({
+    entityType: 'attachment',
+    rowId: attachment.id,
+    name: attachment.name,
     triggerRef,
-    className: 'sm:max-w-xl',
-    title: i18n.t('c:share'),
-    description: <NamedText i18nKey="c:share.text" name={attachment.name} />,
+    content: <ShareAttachment attachment={attachment} />,
   });

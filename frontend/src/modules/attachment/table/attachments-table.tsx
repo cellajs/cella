@@ -19,6 +19,7 @@ import { useRowSelection } from '~/modules/common/data-table/use-row-selection';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
+import { useSharingRowId } from '~/modules/share/share-dialog';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 const [defaultField, defaultOrder = 'asc'] = attachmentsSearchDefaults.orderBy.split(' ');
@@ -42,18 +43,18 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const organizationId = channelOrganizationId(channel);
   const updateAttachment = useAttachmentUpdateMutation(channel.tenantId, organizationId);
 
-  const { q, orderBy, kinds } = search;
+  const { q, orderBy, kinds, shared } = search;
 
   const columnState = useColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // The unfiltered list uses the canonical query, which the background fill prefetches.
-  const unfiltered = !q && kinds.length === 0 && orderBy === attachmentsSearchDefaults.orderBy;
+  const unfiltered = !q && kinds.length === 0 && !shared && orderBy === attachmentsSearchDefaults.orderBy;
 
   const canonicalOptions = attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId });
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
-  const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy, kinds });
+  const queryOptions = attachmentsListQueryOptions({ tenantId: channel.tenantId, organizationId, q, orderBy, kinds, shared });
   // No placeholder: after the unfiltered list it would be an earlier search's answer. The table keeps the rows it showed.
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
 
@@ -61,8 +62,9 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const { isLoading, isFetching, error } = canonical;
   const paging = unfiltered ? { isLoading, isFetching, error, hasNextPage: false } : filtered.paging;
   const rows = unfiltered ? canonical.data : filtered.rows;
-  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kinds: [] } });
+  const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kinds: [], shared: undefined } });
   const selection = useRowSelection(rows);
+  const sharingId = useSharingRowId('attachment');
 
   const onCellEdit = (attachment: Attachment, { columnKey }: CellEdit) => {
     if (columnKey === 'name') updateAttachment.mutate({ id: attachment.id, ops: { name: attachment.name } });
@@ -73,7 +75,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   return (
     <>
       <AttachmentsTableBar
-        searchVars={{ q, orderBy, kinds }}
+        searchVars={{ q, orderBy, kinds, shared }}
         queryKey={unfiltered ? canonicalOptions.queryKey : queryOptions.queryKey}
         {...{ channel, selection, filters, setSearch, columnState }}
       />
@@ -88,6 +90,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
             selection,
+            currentRowKey: sharingId,
             sortColumns,
             onSortColumnsChange,
             emptyContent,

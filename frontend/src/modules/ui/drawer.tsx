@@ -34,8 +34,8 @@ function DrawerOverlay({ className, ...props }: DrawerPrimitive.Backdrop.Props) 
         'bg-overlay fixed inset-0 transition-opacity transition-discrete duration-300',
         // No `data-open:` opacity: it would outrank `starting:`.
         'data-closed:opacity-0',
-        // Hidden under a drawer opened later: one scrim dims the page.
-        'group-[:has(~[data-slot=drawer-portal]_[data-slot=drawer-content][data-open])]/drawer-portal:opacity-0',
+        // Hidden under the scrim of a drawer opened later: one scrim dims the page.
+        'group-[:has(~[data-slot=drawer-portal]_[data-slot=drawer-overlay][data-open])]/drawer-portal:opacity-0',
         'data-starting-style:opacity-0 starting:opacity-0',
         'data-ending-style:opacity-0',
         'data-swiping:opacity-[calc(1-var(--drawer-swipe-progress,0))] data-swiping:transition-none',
@@ -50,16 +50,19 @@ export function DrawerContent({
   className,
   children,
   keepMounted,
+  hideOverlay,
   ...props
 }: DrawerPrimitive.Popup.Props & {
   keepMounted?: boolean;
+  /** Leaves the page undimmed, for a sheet that serves a field outside it. */
+  hideOverlay?: boolean;
 }) {
   return (
     <DrawerPortal
       keepMounted={keepMounted}
       className="group/drawer-portal relative z-118 has-data-[overlay=dialog]:z-126 has-data-[overlay=dropdown]:z-300"
     >
-      <DrawerOverlay />
+      {!hideOverlay && <DrawerOverlay />}
       <DrawerPrimitive.Viewport className="fixed inset-0 flex pb-(--drawer-keyboard-inset,0px) has-data-[swipe-direction=down]:items-end has-data-[swipe-direction=down]:justify-center has-data-[swipe-direction=left]:items-stretch has-data-[swipe-direction=left]:justify-start has-data-[swipe-direction=right]:items-stretch has-data-[swipe-direction=right]:justify-end has-data-[swipe-direction=up]:items-start has-data-[swipe-direction=up]:justify-center">
         <DrawerPrimitive.Popup
           data-slot="drawer-content"

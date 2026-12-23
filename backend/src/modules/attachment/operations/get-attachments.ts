@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { eq, type SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { rowsBelowWhere } from '#/db/utils/rows-below';
+import { sharedQueryWhere } from '#/db/utils/share-columns';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { attachmentKindsWhere, findAttachmentsPage } from '#/modules/attachment/attachment-queries';
@@ -25,7 +26,8 @@ export async function getAttachmentsOp(ctx: OrgContext, input: z.infer<typeof at
   const narrowed = !!channelId && channelId !== organizationId;
   const belowWhere = narrowed ? rowsBelowWhere(attachmentsTable, 'attachment', channelId) : undefined;
   if (belowWhere) filters.push(belowWhere);
-  if (shared !== undefined) filters.push(eq(attachmentsTable.shared, shared));
+  const sharedWhere = sharedQueryWhere(attachmentsTable, shared);
+  if (sharedWhere) filters.push(sharedWhere);
   if (kinds.length) filters.push(attachmentKindsWhere(kinds));
 
   const { items: rawItems, total } = await tenantRead(ctx, (readCtx) =>

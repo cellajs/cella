@@ -65,12 +65,10 @@ export function UpdateUserForm({ user }: UpdateUserFormProps) {
     <FormProvider {...form}>
       <form noValidate onSubmit={form.handleChanges(onSubmit)} className="flex w-full flex-col gap-6">
         <AvatarFormField control={form.control} name="thumbnailUrl" entity={{ ...user, entityType: 'user' }} />
-        {isSelf && (
-          <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
-            <InputFormField control={form.control} name="givenName" label={t('c:given_name')} autoComplete="given-name" />
-            <InputFormField control={form.control} name="familyName" label={t('c:family_name')} autoComplete="family-name" />
-          </div>
-        )}
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
+          <InputFormField control={form.control} name="givenName" label={t('c:given_name')} autoComplete={isSelf ? 'given-name' : 'off'} />
+          <InputFormField control={form.control} name="familyName" label={t('c:family_name')} autoComplete={isSelf ? 'family-name' : 'off'} />
+        </div>
 
         <SlugFormField label={t('c:resource_handle', { resource: t('c:user') })} description={t('c:user_handle.text')} />
 

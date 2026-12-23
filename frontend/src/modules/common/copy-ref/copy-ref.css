@@ -1,9 +1,19 @@
 /* review:unreviewed */
-/* ProductRef's letter slot: the icons lie centred over the letter, which stays in the text. */
+/* CopyRef's icon slot: ahead of the text the icons lie centred over the letter, which stays in the text. */
 [data-ref-slot] {
   position: relative;
   display: inline-block;
+}
+
+[data-ref-slot="prefix"] {
   margin-right: 1px;
+}
+
+/* After the text the slot holds only the icons, shown on hover and after a copy. */
+[data-ref-slot="after"] {
+  width: 0.833em;
+  height: 1em;
+  margin-left: 0.4em;
 }
 
 [data-ref-slot] > * {
@@ -34,40 +44,40 @@
   transition: stroke-dashoffset 0s 200ms;
 }
 
-[data-product-ref]:not([data-copied]):focus-visible [data-ref-prefix] {
+[data-copy-ref]:not([data-copied]):focus-visible [data-ref-prefix] {
   opacity: 0;
   transform: scale(0.6);
 }
 
-[data-product-ref]:not([data-copied]):focus-visible [data-ref-copy] {
+[data-copy-ref]:not([data-copied]):focus-visible [data-ref-copy] {
   opacity: 1;
 }
 
 @media (hover: hover) {
-  [data-product-ref]:not([data-copied]):hover [data-ref-prefix] {
+  [data-copy-ref]:not([data-copied]):hover [data-ref-prefix] {
     opacity: 0;
     transform: scale(0.6);
   }
 
-  [data-product-ref]:not([data-copied]):hover [data-ref-copy] {
+  [data-copy-ref]:not([data-copied]):hover [data-ref-copy] {
     opacity: 1;
   }
 }
 
 /* In a table cell the button fills the cell, whose outline shows the focus */
-.dg-cell > [data-product-ref] {
+.dg-cell > [data-copy-ref] {
   display: flex;
   align-items: center;
   width: 100%;
   height: 100%;
 }
 
-.dg-cell > [data-product-ref]:focus-visible {
+.dg-cell > [data-copy-ref]:focus-visible {
   box-shadow: none;
 }
 
 /* Unlayered to outrank the button's hover utility */
-[data-product-ref][data-copied] {
+[data-copy-ref][data-copied] {
   color: var(--success);
 }
 

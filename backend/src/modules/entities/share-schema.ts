@@ -37,7 +37,9 @@ export const sharedQuerySchema = z
   .enum(['true', 'false'])
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'))
-  .openapi({ description: 'Filter to shared items (`true`) or unshared items (`false`); omit to return both.' });
+  .openapi({
+    description: 'Filter to items whose share link opens now (`true`) or items it does not open, unshared or ended (`false`); omit to return both.',
+  });
 
 /** The link code a visitor presents. */
 export const linkCodeBodySchema = z.object({

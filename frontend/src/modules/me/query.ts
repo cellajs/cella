@@ -29,7 +29,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { getAndSetMe } from '~/modules/me/helpers';
 import { userQueryKeys } from '~/modules/user/query';
 import { userStore } from '~/modules/user/user-store';
-import { cacheRemove } from '~/query/lists/cache-mutations';
+import { cacheRemove, cacheUpdate } from '~/query/lists/cache-mutations';
 import { getEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { fetchAllPages } from '~/query/lists/fetch-all-pages';
 import { queryClient } from '~/query/query-client';
@@ -85,6 +85,9 @@ export const useDeleteSelfMutation = () =>
 
 export const applyUpdatedSelf = (updatedUser: User) => {
   queryClient.setQueryData(userQueryKeys.detail.byId(updatedUser.id), updatedUser);
+  // The system users table opens its edit sheet from its row, and only a refetch restores the row's system role.
+  cacheUpdate(userQueryKeys.list.base, [updatedUser]);
+  void queryClient.invalidateQueries({ queryKey: userQueryKeys.list.base });
   userStore.getState().updateUser(updatedUser);
 };
 
