@@ -24,8 +24,8 @@ Every app that imports a template operation or wraps `readOne`, `readAllRows`, `
 No script: the upgrade applies `renames.json` and commits the result on the upgrade branch with the trailer `Cella-Renames`. To apply the table outside an upgrade:
 
 ```sh
-pnpm cella align rename 20261223T1714-operation-names-and-lookups           # report only
-pnpm cella align rename 20261223T1714-operation-names-and-lookups --write   # apply to the tracked files
+pnpm cella align rename 20261223T1614-operation-names-and-lookups           # report only
+pnpm cella align rename 20261223T1614-operation-names-and-lookups --write   # apply to the tracked files
 ```
 
 ## Manual steps
