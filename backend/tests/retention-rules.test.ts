@@ -458,7 +458,7 @@ describe('runRetention() row rules', () => {
  * It runs against rows because the statement soft-deletes files.
  */
 describe('runRetention() collection of unreferenced owned rows', () => {
-  const rule = { table: 'attachments', hosts: [{ table: 'retention_test_hosts', column: 'files' }] };
+  const rule = { entityType: 'attachment', table: 'attachments', hosts: [{ table: 'retention_test_hosts', column: 'files' }], keptHomes: [] };
   const cleanups: (() => Promise<void>)[] = [];
 
   afterAll(async () => {
@@ -518,6 +518,29 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     expect(collected.map((row) => row.id).sort()).toEqual([rows.unnamed, rows.namedByDeletedHost, rows.namedElsewhere].sort());
     // The run's own `sourceId`: a delete carrying the last writer's ids reads as an echo in that writer's tab.
     for (const row of collected) expect(row.stx).toMatchObject({ sourceId: 'retention' });
+  });
+
+  // An app's direct uploads are homed at an upload target and its editor uploads deeper: a wrong condition deletes the first.
+  it('keeps an unreferenced row homed at a kept home and collects rows homed deeper', async () => {
+    const keptRule = { ...rule, entityType: 'item', table: 'retention_test_files', keptHomes: ['organization'] };
+    const [organizationId, courseId, sectionId, projectId] = [generateId(), generateId(), generateId(), generateId()];
+    const [listed, inCourse, inProject] = [generateId(), generateId(), generateId()];
+    const old = outside(retention.unusedDays).toISOString();
+
+    const collected = await db.transaction(async (tx) => {
+      await tx.execute(sql`CREATE TEMP TABLE retention_test_hosts (organization_id uuid, deleted_at timestamptz, files uuid[]) ON COMMIT DROP`);
+      await tx.execute(sql`CREATE TEMP TABLE retention_test_files (id uuid, organization_id uuid, course_id uuid, course_section_id uuid,
+        project_id uuid, created_at timestamptz, deleted_at timestamptz, deleted_by uuid, updated_at timestamptz, updated_by uuid, stx jsonb) ON COMMIT DROP`);
+      await tx.execute(sql`INSERT INTO retention_test_files (id, organization_id, course_id, course_section_id, project_id, created_at, stx) VALUES
+        (${listed}, ${organizationId}, NULL, NULL, NULL, ${old}, '{}'),
+        (${inCourse}, ${organizationId}, ${courseId}, NULL, NULL, ${old}, '{}'),
+        (${inProject}, ${organizationId}, ${courseId}, ${sectionId}, ${projectId}, ${old}, '{}')`);
+      await tx.execute(sql.raw(unreferencedBatchSql(keptRule, deepHierarchy)));
+      const { rows } = await tx.execute<{ id: string }>(sql`SELECT id FROM retention_test_files WHERE deleted_at IS NOT NULL`);
+      return rows.map(({ id }) => id);
+    });
+
+    expect(collected.sort()).toEqual([inCourse, inProject].sort());
   });
 });
 

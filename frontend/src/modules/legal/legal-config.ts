@@ -214,7 +214,11 @@ const templateRetentionRows: RetentionRow[] = [
     data: 'c:retention.unreferenced',
     removed: 'c:retention.days_after_creation',
     count: retention.unusedDays + retention.deletedDays,
-    notes: [{ text: 'c:retention.unreferenced_hold', count: retention.unusedDays }],
+    notes: [
+      { text: 'c:retention.unreferenced_hold', count: retention.unusedDays },
+      // Retention keeps unreferenced files homed at an upload target.
+      ...(appConfig.attachmentUploadTargets.length ? [{ text: 'c:retention.unreferenced_listed_note' as const }] : []),
+    ],
   },
   {
     slug: 'exports',
