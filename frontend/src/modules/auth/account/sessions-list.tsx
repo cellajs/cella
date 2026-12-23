@@ -51,7 +51,7 @@ export function SessionsList() {
 
   return (
     <Accordion>
-      <TileListHeading title={t('c:active')} count={sessions.length}>
+      <TileListHeading title={t('c:active')}>
         {revocable.length > 0 && (
           <Button
             className="-mr-2"
@@ -82,7 +82,7 @@ export function SessionsList() {
       </div>
       {history.length > 0 && (
         <>
-          <TileListHeading className="mt-6 mb-3" title={t('c:ended')} count={history.length} />
+          <TileListHeading className="mt-6 mb-3" title={t('c:ended')} />
           <div className="flex flex-col gap-2">
             <ExpandableList
               items={history}

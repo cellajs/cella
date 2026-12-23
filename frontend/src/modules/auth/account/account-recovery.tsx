@@ -57,7 +57,7 @@ export function AccountRecovery({ user }: { user: BaseUser }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="account-recovery">
-      <h3 id="account-recovery" className="group-label">
+      <h3 id="account-recovery" className="text-sm font-medium">
         {t('c:account_recovery')}
       </h3>
       <p className="text-muted-foreground text-sm">{t('c:account_recovery.text')}</p>
