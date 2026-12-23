@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CountryFlag } from '~/modules/common/country-flag';
 import { ExternalArrow } from '~/modules/common/external-arrow';
 import { cards } from '~/modules/marketing/marketing-config';
-import { ScrollArea, ScrollBar } from '~/modules/ui/scroll-area';
+import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
 
 export interface InfoCard {
@@ -21,7 +21,7 @@ export function InfoCards() {
   const { t } = useTranslation();
 
   return (
-    <ScrollArea className="w-full" disableViewportTabStop>
+    <ScrollArea className="w-full" scrollbar="horizontal" disableViewportTabStop>
       <div className="flex w-max gap-4 px-2 py-8">
         {cards.map(({ url, id, name, invert, country }: InfoCard & (typeof cards)[number]) => {
           const text = `about:cards.${id}.text` as const;
@@ -59,8 +59,6 @@ export function InfoCards() {
           );
         })}
       </div>
-
-      <ScrollBar orientation="horizontal" />
     </ScrollArea>
   );
 }

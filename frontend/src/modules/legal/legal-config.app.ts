@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, 3cb3adfc)
 
-import type { AccessibilityReview, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
+import type { AccessibilityReview, AppPrivacyText, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
 /** Processors of the app's own, listed after the template's. */
 export const appSubprocessors: Subprocessor[] = [
@@ -19,6 +19,9 @@ export const appSubprocessors: Subprocessor[] = [
 
 /** Personal data the app's own modules process as controller, listed after the template's. */
 export const appDataTypes: SharedDataType[] = [];
+
+/** Paragraphs and sections the app adds to the privacy text; none replaces or removes a template sentence. */
+export const appPrivacyText: AppPrivacyText[] = [];
 
 /** Retention rows for personal data the app's own `appSweepRules` remove, listed after the template's. Their words are keys of `common.app.json`. */
 export const appRetentionRows: RetentionRow[] = [];
