@@ -18,6 +18,7 @@ vi.mock('@sentry/browser', () => ({
   getIsolationScope: () => ({ getSession: () => sentry.session }),
   init: vi.fn(),
   setAttribute: vi.fn(),
+  setTag: vi.fn(),
   setUser: vi.fn(),
   captureException: sentry.captureException,
   captureSession: sentry.captureSession,

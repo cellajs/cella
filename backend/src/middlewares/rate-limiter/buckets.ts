@@ -198,10 +198,11 @@ export const blockSpentBucket = async (store: LimiterStore, rateLimitKey: string
 /**
  * Throws 429 with `retryAfter` only (omits the limiter key identifier from responses and logs).
  * @param type - Custom error key for a more specific client message than `too_many_requests`.
+ * @param refusalReason - The limiter's name for the request span, which no client reads.
  */
-export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests') => {
+export const refuseRateLimited = (limitState: RateLimiterRes, type: ErrorKey = 'too_many_requests', refusalReason?: string) => {
   const retryAfter = getRetryAfter(limitState.msBeforeNext);
-  throw new AppError(429, type, 'warn', { meta: { retryAfter } });
+  throw new AppError(429, type, 'warn', { meta: { retryAfter }, refusalReason });
 };
 
 /** Seconds to wait, at least 1: clients read `Retry-After: 0` as "retry immediately". */

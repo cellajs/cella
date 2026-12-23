@@ -27,7 +27,7 @@ export function FilterChip({ chip, isPicking = false, onPress, size, className }
       pressLabel={t('c:change_resource', { resource: chip.label })}
       isExpanded={isPicking}
       className={cn(
-        'bg-foreground-soft text-background [&_button]:hover:bg-background/20 [&_button]:hover:text-background max-w-48 border-transparent',
+        'bg-foreground-soft text-background [&_button]:hover:bg-background/20 [&_button]:hover:text-background max-w-[min(12rem,100%)] border-transparent',
         isPicking && 'outline-foreground-soft outline-2 outline-offset-1',
         chip.className,
         className,

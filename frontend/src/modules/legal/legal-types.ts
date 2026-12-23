@@ -17,6 +17,9 @@ export interface LegalTextConfig {
 
 export type LegalTexts = Record<string, LegalTextConfig>;
 
+/** Text an app adds to the privacy policy: paragraphs at the end of a section, or a section after one of the template's. */
+export type AppPrivacyText = { section: string; paragraphs: string[] } | { after: string; id: string; label: string; paragraphs: string[] };
+
 export interface Subprocessor {
   slug: string;
   name: string;

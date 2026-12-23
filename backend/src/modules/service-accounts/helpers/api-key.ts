@@ -87,8 +87,8 @@ export function apiKeyFrom(ctx: RequestContext): string | null {
 /** Checks the headers only: no parsing, no lookup. */
 export const hasApiKeyHeader = (ctx: RequestContext): boolean => apiKeyFrom(ctx) !== null;
 
-/** Why a key does not authenticate its service account. */
-export type ApiKeyRefusal = 'invalid_api_key' | 'service_account_disabled';
+/** Why a key does not authenticate its service account; the response to a revoked or expired key holds `invalid_api_key`. */
+export type ApiKeyRefusal = 'invalid_api_key' | 'revoked_api_key' | 'expired_api_key' | 'service_account_disabled';
 
 /** A key, its service account, the organizations the account is bound in and the creator's memberships there. */
 export interface KeyWithCreator {
@@ -104,7 +104,8 @@ export interface KeyWithCreator {
  * @returns Why the key does not authenticate, or null while it does.
  */
 export function apiKeyRefusal({ apiKey, account, organizations, creatorMemberships }: KeyWithCreator): ApiKeyRefusal | null {
-  if (apiKey.revokedAt || (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt))) return 'invalid_api_key';
+  if (apiKey.revokedAt) return 'revoked_api_key';
+  if (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt)) return 'expired_api_key';
   if (account.status !== 'active') return 'service_account_disabled';
   if (!apiKey.createdBy) return 'invalid_api_key';
   const creator = sessionAccess(apiKey.createdBy, creatorMemberships);

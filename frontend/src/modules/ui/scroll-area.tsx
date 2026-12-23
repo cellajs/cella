@@ -8,6 +8,8 @@ import { cn } from '~/utils/cn';
 interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
   viewportRef?: RefObject<HTMLDivElement | null>;
   viewportClassName?: string;
+  /** The axis of the one scrollbar it draws. */
+  scrollbar?: 'vertical' | 'horizontal';
   autoScrollOnDrag?: boolean | 'vertical' | 'horizontal';
   disableTrackClick?: boolean;
   /** Takes the viewport out of the tab order: only for content whose own tab stops scroll it. */
@@ -20,6 +22,7 @@ export function ScrollArea({
   id,
   viewportRef: externalViewportRef,
   viewportClassName,
+  scrollbar = 'vertical',
   autoScrollOnDrag,
   disableTrackClick,
   disableViewportTabStop,
@@ -70,13 +73,13 @@ export function ScrollArea({
           {children}
         </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar disableTrackClick={disableTrackClick} />
+      <ScrollBar orientation={scrollbar} disableTrackClick={disableTrackClick} />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   );
 }
 
-export function ScrollBar({
+function ScrollBar({
   className,
   orientation = 'vertical',
   disableTrackClick,

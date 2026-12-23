@@ -2,15 +2,16 @@
 
 import { httpInstrumentationMiddleware } from '@hono/otel';
 import { OpenAPIHono } from '@hono/zod-openapi';
-import { context, type Context as OtelContext, type Span, SpanKind, type SpanOptions, trace } from '@opentelemetry/api';
+import { context, type Context as OtelContext, type Span, SpanKind, type SpanOptions, SpanStatusCode, trace } from '@opentelemetry/api';
 import { unsuppressTracing } from '@opentelemetry/core';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler, Next } from 'hono';
 import { csrf } from 'hono/csrf';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { appConfig } from 'shared';
 import { releaseHeader } from 'shared/release-header';
 import type { Env, RequestContext } from '#/core/context';
+import { AppError } from '#/core/error';
 import { env } from '#/env';
 import { getCrossSiteRequests } from '#/lib/module';
 import { setRequestSpanAttributes } from '#/lib/request-span';
@@ -78,9 +79,18 @@ const internalSpans = new Proxy(trace.getTracer('@hono/otel'), {
 });
 const openDispatchSpan = httpInstrumentationMiddleware({ ...requestSpanConfig, tracer: internalSpans });
 
+/** Runs the rest of the chain, then records on the open span a crash behind a redirect: `@hono/otel` records a 5xx alone. */
+const nextRecordingCrash = async (ctx: Context<Env>, next: Next) => {
+  await next();
+  const span = trace.getActiveSpan();
+  if (!span || !ctx.error || ctx.res.status >= 500) return;
+  span.recordException(ctx.error);
+  span.setStatus({ code: SpanStatusCode.ERROR, message: ctx.error.message });
+};
+
 /** Opens a request's server span, or an internal span for a request dispatched in process inside another. */
 export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
-  if (context.active().getValue(tracedRequestKey)) return openDispatchSpan(ctx, next);
+  if (context.active().getValue(tracedRequestKey)) return openDispatchSpan(ctx, () => nextRecordingCrash(ctx, next));
   const request = new TracedRequest(handlerRoute(ctx), ctx.req.method);
   const lifted = unsuppressTracing(context.active()).setValue(tracedRequestKey, request);
   return context.with(lifted, () =>
@@ -88,7 +98,7 @@ export const instrumentRequest: MiddlewareHandler<Env> = (ctx, next) => {
       // Records who the guards say the request acts as before the span ends; the request's start time picks its day.
       const startedAt = new Date();
       try {
-        await next();
+        await nextRecordingCrash(ctx, next);
         setRequestSpanAttributes(ctx, startedAt);
       } finally {
         request.open = false;
@@ -109,7 +119,15 @@ app.use('*', (ctx, next) => (isUntraced(ctx) ? next() : loggerMiddleware(ctx, ne
 const csrfMiddleware = csrf({ origin: appConfig.frontendUrl });
 const carriesMachineProof = (ctx: RequestContext) => hasApiKeyHeader(ctx) || bearerJwtFrom(ctx) !== null;
 const isCrossSiteRequest = (ctx: RequestContext) => getCrossSiteRequests().some((request) => request.matches(ctx));
-app.use('*', (ctx, next) => (carriesMachineProof(ctx) || isCrossSiteRequest(ctx) ? next() : csrfMiddleware(ctx, next)));
+/** The CSRF check of a request that needs one, run apart from the chain: only its own 403 becomes the `csrf` rejection. */
+export const csrfCheck: MiddlewareHandler<Env> = async (ctx, next) => {
+  if (!carriesMachineProof(ctx) && !isCrossSiteRequest(ctx))
+    await csrfMiddleware(ctx, async () => {}).catch(() => {
+      throw new AppError(403, 'forbidden', 'warn', { refusalReason: 'csrf' });
+    });
+  await next();
+};
+app.use('*', csrfCheck);
 
 app.use('*', dynamicBodyLimit);
 

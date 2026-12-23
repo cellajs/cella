@@ -11,6 +11,7 @@ import {
   init,
   logger,
   setAttribute,
+  setTag,
   setUser,
 } from '@sentry/browser';
 import { type AnyRouter, isNotFound, isRedirect } from '@tanstack/react-router';
@@ -165,7 +166,10 @@ export const trackPageViews = (router: AnyRouter) => {
     if (!pathChanged) return;
     const { matches } = router.state;
     const route = matches.at(-1);
-    if (!route || matches.some((match) => match.status === 'notFound' || match._notFound)) return;
+    const notFound = !route || matches.some((match) => match.status === 'notFound' || match._notFound);
+    // An error carries the route pattern of the page shown, by which an issue counts pages.
+    setTag('url.template', notFound ? undefined : route.fullPath);
+    if (notFound) return;
     const boundary = boundaryOf(matches.map((match) => match.staticData));
     logger.info(pageViewEvent, {
       'event.name': pageViewEvent,

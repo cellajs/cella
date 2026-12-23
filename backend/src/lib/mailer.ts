@@ -6,6 +6,7 @@ import { asRecord } from 'shared/utils/as-record';
 import { chunks } from 'shared/utils/chunks';
 import { env } from '#/env';
 import { currentRequestDetails } from '#/lib/request-details';
+import { sendNamedEvent } from '#/lib/send-named-event';
 import { ambientRequest, log } from '#/utils/logger';
 import { type SafeHtmlPolicy, sanitizeEmailHtml } from '../../emails/components/safe-html';
 import { emailFrame } from '../../emails/frame';
@@ -103,6 +104,8 @@ function sanitizeEmailSubject(value: string): string {
 }
 
 interface Batch {
+  /** The template's name, which a monitor counts each mail of the batch under. */
+  name: string;
   subject: string;
   html: string;
   versions: { to: { email: string }[]; params: Record<string, unknown> }[];
@@ -113,7 +116,7 @@ interface Batch {
   headers: Record<string, string>;
 }
 
-async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers }: Batch): Promise<void> {
+async function sendBatch({ name, subject, html, versions, replyTo, htmlParams, headers }: Batch): Promise<void> {
   if (!env.BREVO_API_KEY) return;
 
   const params = Object.keys(versions[0]?.params ?? {});
@@ -130,6 +133,8 @@ async function sendBatch({ subject, html, versions, replyTo, htmlParams, headers
       return { ...version, params: versionParams, textContent: plainTextPart(htmlContent, versionParams) };
     }),
   });
+  // One named event per mail Brevo accepted.
+  for (const _version of versions) sendNamedEvent('email.sent', { key: 'template', value: name });
 }
 
 /** An anonymous account's address ends in `.invalid`, which RFC 2606 reserves for names that resolve nowhere. */
@@ -193,7 +198,7 @@ export const mailer = {
           ...(requestId ? { 'X-Request-Id': requestId } : {}),
           ...(unsubscribeUrl ? { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } : {}),
         };
-        sends.push(() => sendBatch({ subject, html, versions, replyTo, htmlParams, headers }));
+        sends.push(() => sendBatch({ name: template.name, subject, html, versions, replyTo, htmlParams, headers }));
       }
 
       for (const batch of chunks(sends, parallelSends)) {

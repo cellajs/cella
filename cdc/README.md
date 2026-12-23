@@ -27,6 +27,8 @@ wait for API socket → persist activities, seq, and counters in one transaction
 forward batched messages to API → acknowledge last transaction's LSN
 ```
 
+Once a flush commits, CDC sends a monitor one record for each newly recorded change and security event on its export list ([Named events](../cella/docs/OTEL.md#named-events)).
+
 Oversized transactions are discarded without recording, logged in `sync_incidents`, and followed by a counter rebuild. When forwarding deletes of embedded products, CDC also strips their IDs from host rows.
 
 Code layout: `cdc/src/` (service), `cdc/src/pipeline/` (stages), `cdc/src/constants.ts` (limits), `backend/src/lib/cdc-socket.ts` (API receiver). See [Sync engine](../cella/docs/SYNC_ENGINE.md) for SSE fan-out.

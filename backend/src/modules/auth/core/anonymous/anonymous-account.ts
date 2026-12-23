@@ -1,12 +1,10 @@
 // review:unreviewed
 
 import type { DbContext, RequestContext } from '#/core/context';
+import { anonymousAddressOf } from '#/modules/auth/core/anonymous/anonymous-address';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import type { UserModel } from '#/modules/user/user-db';
 import { insertUsers } from '#/modules/user/user-queries';
-
-/** RFC 2606 reserves `.invalid`: an anonymous account's placeholder address resolves nowhere. */
-const anonymousAddressDomain = 'anonymous.invalid';
 
 interface InsertAnonymousUserOpts {
   id: string;
@@ -19,7 +17,7 @@ interface InsertAnonymousUserOpts {
 /** Inserts an unproven account; only its anonymous session signs it in, and it collects no invitation. */
 export const insertAnonymousUser = async (ctx: DbContext, { id, name, slug, givenName, familyName }: InsertAnonymousUserOpts) => {
   const [user] = await insertUsers(ctx, {
-    users: [{ id, name, givenName, familyName, slug, email: `${id}@${anonymousAddressDomain}` }],
+    users: [{ id, name, givenName, familyName, slug, email: anonymousAddressOf(id) }],
   });
   return user;
 };

@@ -31,6 +31,8 @@ const sensitiveQueryKeys = [
   'x-amz-signature',
   'x-amz-credential',
   'x-amz-security-token',
+  // A Sentry project's secret key, which a misconfigured Sentry SDK sends in the query.
+  'sentry_secret',
 ];
 
 /** Route templates whose `{token}` segment is a secret; a mount prefix such as `/api` may precede the route. */

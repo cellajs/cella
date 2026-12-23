@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { context, propagation, trace } from '@opentelemetry/api';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collectingLogger, failedLookup } from '../testing/telemetry.ts';
 import { createOtelSDK } from './otel.ts';
 import { toLogRecord } from './otel-log-transport.ts';
@@ -61,6 +61,27 @@ describe('createLogger', () => {
     const [line] = parsed();
     expect(JSON.stringify(line)).not.toMatch(/facade_secret|code_secret/);
     expect(line?.msg).toBe('oauth callback failed');
+  });
+
+  it('repeats a line whose span holds its exception apart: the `repeated` of another line of its message counts no crash', () => {
+    vi.useFakeTimers();
+    try {
+      const { logger, parsed } = collectingLogger([]);
+      const log = createLog(logger);
+      log.error('Error: server_error', { spanHoldsException: true });
+      log.error('Error: server_error');
+      log.error('Error: server_error', { spanHoldsException: true });
+      vi.advanceTimersByTime(30_000);
+      log.error('Error: server_error');
+
+      expect(parsed().map(({ spanHoldsException, repeated }) => [spanHoldsException, repeated])).toEqual([
+        [true, undefined],
+        [undefined, undefined],
+        [undefined, undefined],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

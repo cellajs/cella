@@ -8,6 +8,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { mailer } from '#/lib/mailer';
+import { sendNamedEvent } from '#/lib/send-named-event';
 import { isRecognizedBrowser } from '#/modules/auth/core/devices/operations/recognized-browser';
 import { findFollowedInvitation } from '#/modules/auth/core/invitations/operations/accept-followed-invitation';
 import { hasPendingInvitation, maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-up';
@@ -110,6 +111,8 @@ const emailMagicLink = async ({ email, redirectPath, assertedThrough, knowsAccou
     connectionId: assertedThrough,
   };
   const { rawToken } = await issueToken(dbCtx, magicToken);
+  // A sign-up link for an address without an account: the event holds no user and no tenant.
+  if (!existingUser) sendNamedEvent('sign_up.started', { key: 'method', value: 'magic' });
 
   const magicLinkUrl = tokenLinkUrl('magic', rawToken);
 

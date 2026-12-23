@@ -4,7 +4,7 @@ import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { hrTimeToMilliseconds } from '@opentelemetry/core';
 import type { SpanProcessor } from '@opentelemetry/sdk-trace';
 import { createOtelSDK, type OtelSDK } from 'shared/telemetry/otel';
-import type { CleanSpanAttributes, TraceContext } from 'shared/telemetry/tracing';
+import { activeSpanIsSampled, type CleanSpanAttributes, type TraceContext } from 'shared/telemetry/tracing';
 import { log, service } from './pino';
 
 /** Logs ended spans at trace level and ensures `createOtelSDK` creates a tracer provider without an exporter. */
@@ -65,6 +65,12 @@ meter
 
 const tracer = trace.getTracer(service.name);
 
+/** The errors a sampled span of `withSpan` recorded: their log lines carry `spanHoldsException`. */
+const recordedOnSpans = new WeakSet<object>();
+
+/** Whether a sampled span of `withSpan` recorded `error`; never for a thrown value that is no object. */
+export const recordedOnSpan = (error: unknown) => typeof error === 'object' && error !== null && recordedOnSpans.has(error);
+
 /** Runs `fn` inside a CDC span and passes its W3C `TraceContext` for cross-service propagation. */
 export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: (traceContext: TraceContext) => Promise<T>): Promise<T> {
   return tracer.startActiveSpan(name, async (span) => {
@@ -81,6 +87,7 @@ export async function withSpan<T>(name: string, attrs: CleanSpanAttributes, fn: 
     } catch (error) {
       span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
       span.recordException(error instanceof Error ? error : new Error(String(error)));
+      if (typeof error === 'object' && error !== null && activeSpanIsSampled()) recordedOnSpans.add(error);
       throw error;
     } finally {
       span.end();

@@ -15,6 +15,7 @@ import { wsClient } from '../network/websocket-client';
 import type { CounterDeltas, PendingChange, PendingEntry } from '../types';
 import { applyFlushDeltas } from '../utils/apply-flush-deltas';
 import { isSequenceable, planFlushDeltas, signalCountersOf } from '../utils/plan-flush-deltas';
+import { sendNamedEvents } from './send-named-events';
 
 interface PreparedChange {
   change: PendingChange;
@@ -56,11 +57,16 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
 
 /**
  * Records a flush in commit order within one transaction; redeliveries keep existing activity ids and are no-ops.
- * @returns Durable signal counters per newly recorded change; redelivered changes are omitted.
+ * @returns The changes and security events recorded for the first time, and durable signal counters per newly recorded change.
  */
-async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityModel[]): Promise<Map<PendingChange, Record<string, number>>> {
+async function recordFlush(
+  prepared: PreparedChange[],
+  securityEvents: ActivityModel[],
+): Promise<{ fresh: PendingChange[]; freshSecurityEvents: ActivityModel[]; signalCounters: Map<PendingChange, Record<string, number>> }> {
   let counted: CounterDeltas = new Map();
   let signalCounters = new Map<PendingChange, Record<string, number>>();
+  let fresh: PendingChange[] = [];
+  let freshSecurityEvents: ActivityModel[] = [];
   const rows = [...prepared.map((item) => item.activity), ...securityEvents];
   await cdcDb.transaction(async (tx) => {
     const insertedIds = new Set<string>();
@@ -69,7 +75,8 @@ async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityM
       for (const row of inserted) insertedIds.add(row.id);
     }
 
-    const fresh = prepared.filter((item) => insertedIds.has(item.activity.id)).map((item) => item.change);
+    fresh = prepared.filter((item) => insertedIds.has(item.activity.id)).map((item) => item.change);
+    freshSecurityEvents = securityEvents.filter(({ id }) => insertedIds.has(id));
     if (fresh.length > 0) {
       const plan = planFlushDeltas(fresh);
       // Exclude transactions already visible to an active recount snapshot.
@@ -102,7 +109,7 @@ async function recordFlush(prepared: PreparedChange[], securityEvents: ActivityM
   });
   // Report only committed counts to the active fence.
   fence.addCounted(counted);
-  return signalCounters;
+  return { fresh, freshSecurityEvents, signalCounters };
 }
 
 /**
@@ -121,7 +128,11 @@ export async function recordAndHandOver(transactions: PendingEntry[][]): Promise
   }
 
   const first = prepared[0]?.activity ?? securityEvents[0];
-  const signalCounters = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () => recordFlush(prepared, securityEvents));
+  const { fresh, freshSecurityEvents, signalCounters } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () =>
+    recordFlush(prepared, securityEvents),
+  );
+  // Sent before the hand-over, which the API may reject.
+  await sendNamedEvents(fresh, freshSecurityEvents);
 
   // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {

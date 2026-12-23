@@ -5,25 +5,29 @@ import { requestSpanAttributes } from '#/lib/request-span';
 
 // A monitor reads these names to count usage per organization and day, and the users an error reached.
 describe('requestSpanAttributes', () => {
-  it('names the tenant, the organization, the user, the proof, the browser and the days', () => {
+  const requestId = '019a8f2c-7d41-7a3b-9c12-5e6f7a8b9c0d';
+
+  it('records the request, the tenant, the organization, the user with their role, the proof, the browser and the days before', () => {
     const attributes = requestSpanAttributes({
+      requestId,
       tenant: { id: 'tenant-1', kind: 'live' },
-      organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam' },
+      organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam', membership: { role: 'member' } },
       user: { id: 'user-1' },
       proof: { type: 'session' },
       userAgent: 'Mozilla/5.0',
-      usage: { day: '2026-12-01', previousDay: '2026-11-28', previousProjectDay: '2026-11-30' },
+      usage: { previousDay: '2026-11-28', previousProjectDay: '2026-11-30' },
     });
     expect(attributes).toEqual({
+      'request.id': requestId,
       'tenant.id': 'tenant-1',
       'tenant.kind': 'live',
       'organization.id': 'org-1',
       'organization.name': 'Org',
       'organization.timezone': 'Europe/Amsterdam',
       'user.id': 'user-1',
+      'user.roles': ['member'],
       'proof.type': 'session',
       'user_agent.original': 'Mozilla/5.0',
-      'usage.day': '2026-12-01',
       'usage.previous_day': '2026-11-28',
       'usage.previous_project_day': '2026-11-30',
     });
@@ -44,37 +48,71 @@ describe('requestSpanAttributes', () => {
     ['no day before after a failed stamp, and no zone it lacks', {}, {}],
   ])('names %s', (_name, before, named) => {
     const attributes = requestSpanAttributes({
-      organization: { id: 'org-1', name: 'Org', timeZone: null },
+      requestId,
+      organization: { id: 'org-1', name: 'Org', timeZone: null, membership: null },
       user: { id: 'user-1' },
       proof: { type: 'access_token' },
-      usage: { day: '2026-12-01', ...before },
+      usage: before,
     });
     expect(attributes).toEqual({
+      'request.id': requestId,
       'organization.id': 'org-1',
       'organization.name': 'Org',
       'user.id': 'user-1',
       'proof.type': 'access_token',
-      'usage.day': '2026-12-01',
       ...named,
     });
   });
 
   it('names the proof a request presented and a known browser, for a request no proof verified', () => {
-    expect(requestSpanAttributes({ presented: 'api_key', fromKnownBrowser: true })).toEqual({
+    const attributes = requestSpanAttributes({
+      requestId,
+      presented: 'api_key',
+      fromKnownBrowser: true,
+      refusal: { type: 'unauthorized', status: 401, reason: 'revoked_api_key' },
+    });
+    expect(attributes).toEqual({
+      'request.id': requestId,
       'proof.presented': 'api_key',
       'request.known_browser': true,
+      'refusal.type': 'unauthorized',
+      'refusal.status': 401,
+      'refusal.reason': 'revoked_api_key',
+    });
+  });
+
+  it("records a system admin's request in an organization they joined", () => {
+    expect(
+      requestSpanAttributes({
+        requestId,
+        organization: { id: 'org-1', name: 'Org', timeZone: null, membership: { role: 'admin' } },
+        user: { id: 'user-1' },
+        systemAdmin: true,
+        proof: { type: 'session' },
+      }),
+    ).toEqual({
+      'request.id': requestId,
+      'organization.id': 'org-1',
+      'organization.name': 'Org',
+      'user.id': 'user-1',
+      'user.roles': ['admin'],
+      'user.system_admin': true,
+      'proof.type': 'session',
     });
   });
 
   it('marks a read the browser made on its own', () => {
-    expect(requestSpanAttributes({ organization: { id: 'org-1', name: 'Org', timeZone: null }, background: true })).toEqual({
+    expect(
+      requestSpanAttributes({ requestId, organization: { id: 'org-1', name: 'Org', timeZone: null, membership: null }, background: true }),
+    ).toEqual({
+      'request.id': requestId,
       'organization.id': 'org-1',
       'organization.name': 'Org',
       'request.background': true,
     });
   });
 
-  it('names nothing for a request no guard scoped', () => {
-    expect(requestSpanAttributes({})).toEqual({});
+  it('records only its id for a request no guard scoped', () => {
+    expect(requestSpanAttributes({ requestId })).toEqual({ 'request.id': requestId });
   });
 });

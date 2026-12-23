@@ -155,7 +155,11 @@ const toError = (err: unknown): Error => {
   }
 };
 
-export type LogMeta = { err?: unknown } & Record<string, unknown>;
+export type LogMeta = {
+  err?: unknown;
+  /** Set where the line's span records its exception, which a monitor counts from the span alone. */
+  spanHoldsException?: true;
+} & Record<string, unknown>;
 
 export type LogFn = (msg: string, meta?: LogMeta) => void;
 export type Log = Record<Severity, LogFn>;
@@ -165,9 +169,10 @@ export const createLog = (logger: pino.Logger): Log => {
   const recent = new Map<string, { lastEmitAt: number; suppressed: number }>();
 
   // Warn and above only: level filtering already handles heartbeats and progress messages.
-  const shouldEmit = (severity: Severity, msg: string): { emit: boolean; repeated?: number } => {
+  // A line whose span holds its exception repeats under its own key: a monitor counts `repeated` of the other lines alone.
+  const shouldEmit = (severity: Severity, msg: string, onSpan: boolean): { emit: boolean; repeated?: number } => {
     if (severity !== 'warn' && severity !== 'error' && severity !== 'fatal') return { emit: true };
-    const key = `${severity}:${msg}`;
+    const key = `${severity}:${onSpan ? 'span:' : ''}${msg}`;
     const now = Date.now();
     const entry = recent.get(key);
     if (entry && now - entry.lastEmitAt < dedupWindowMs) {
@@ -186,7 +191,7 @@ export const createLog = (logger: pino.Logger): Log => {
   const emitAt =
     (severity: Severity): LogFn =>
     (msg, meta) => {
-      const { emit, repeated } = shouldEmit(severity, msg);
+      const { emit, repeated } = shouldEmit(severity, msg, meta?.spanHoldsException === true);
       if (!emit) return;
       const { err, ...rest } = meta ?? {};
       logger[severity]({

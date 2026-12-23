@@ -1,7 +1,12 @@
 // review:unreviewed
 
+import { context, trace } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
+import { TracerProvider } from '@opentelemetry/sdk-trace';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlushBuffer } from '../lib/flush-buffer';
+import { log } from '../lib/pino';
+import { withSpan } from '../lib/tracing';
 import type { PendingEntry } from '../types';
 import { mockPendingChange } from './factories';
 
@@ -302,6 +307,29 @@ describe('FlushBuffer', () => {
       expect(onFailed).toHaveBeenCalledExactlyOnceWith(failure, '0/7');
       expect(recordAndHandOver).toHaveBeenCalledOnce();
       expect(acknowledged).toEqual(['0/0']);
+    });
+
+    it('marks the line of a failure its span recorded, which a monitor counts from the span alone', async () => {
+      // A sampled span, as the started SDK makes one
+      trace.setGlobalTracerProvider(new TracerProvider());
+      context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+      vi.mocked(log.error).mockClear();
+      try {
+        const failure = new Error('constraint violated');
+        const buffer = new FlushBuffer(() => withSpan('flush', {}, () => Promise.reject(failure)), acknowledge, 10);
+        await buffer.enqueue(transaction(1));
+        await vi.advanceTimersByTimeAsync(10);
+        const unread = new Error('unreadable message');
+        new FlushBuffer(recordAndHandOver, acknowledge, 10).fail(unread, '0/7');
+
+        expect(vi.mocked(log.error).mock.calls.map(([, meta]) => meta)).toEqual([
+          { err: failure, changeCount: 1, position: '0/1', spanHoldsException: true },
+          { err: unread, changeCount: 0, position: '0/7' },
+        ]);
+      } finally {
+        trace.disable();
+        context.disable();
+      }
     });
 
     it('takes no changes until it is reset: they are read again from the acknowledged position', async () => {

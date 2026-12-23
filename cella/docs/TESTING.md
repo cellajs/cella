@@ -81,7 +81,7 @@ pnpm test
 | --- | --- |
 | `pnpm test` | Runs the `full` suite with a coverage summary |
 | `pnpm test:storybook` | Runs Storybook component tests in headless Chromium. Excluded from `pnpm test` ([Storybook](#storybook)) |
-| `pnpm shape:check app` | Re-runs core suites under an app-shaped config (release PRs and nightly) |
+| `pnpm shape:check app` | Re-runs core suites under an app-shaped config (every ready PR and nightly) |
 | `pnpm test:registry` | Iterates the app's own routes, types, tables, and policies (review-ready PRs touching any service or `shared`) |
 
 `TEST_SUITE` selects `core` or `full`. `core` skips each package's `integration/` folder.
