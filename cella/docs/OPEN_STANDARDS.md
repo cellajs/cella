@@ -13,7 +13,7 @@ This page lists the open standards a Cella app implements and how much of each i
 | [OAuth 2.1](https://oauth.net/2.1/) | Built-in authorization server ([OAuth](./OAUTH.md)) | Full |
 | [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) | PKCE on every authorization code | Full |
 | [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) & [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) | Authorization server and protected-resource discovery metadata | Full |
-| [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) | Resource indicators scoping access tokens to one tenant API or org MCP endpoint | Full |
+| [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) | Resource indicators scoping access tokens to one organization's API or MCP endpoint | Full |
 | [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/) (IETF draft) | MCP clients identify themselves by HTTPS metadata URL | Full (RFC 7591 dynamic registration is not served) |
 
 ## APIs and embedding

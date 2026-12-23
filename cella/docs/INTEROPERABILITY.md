@@ -19,11 +19,11 @@ Machine-accessible routes accept an **API key** or an **access token**, evaluate
 
 ### API keys
 
-API keys authenticate service accounts and are shown once at creation (only the hash is stored). Send them via `Authorization: Bearer <key>` or `x-api-key`. Keys are bound to their tenant URL, reject requests carrying a browser `Origin` header (server-to-server only), and support expiration, revocation, and zero-downtime rotation with an overlap window.
+API keys authenticate service accounts and are shown once at creation (only the hash is stored). Send them via `Authorization: Bearer <key>` or `x-api-key`. Keys are bound to their organization's URLs, reject requests carrying a browser `Origin` header (server-to-server only), and support expiration, revocation, and zero-downtime rotation with an overlap window.
 
 ### Access tokens
 
-The built-in [OAuth service](./OAUTH.md) (`/oauth`) issues single-tenant RS256 JWT access tokens for consented users, service accounts (`client_credentials`), and installed LTI tools (signed assertions). Tokens never cross tenants: a tenant API token also works on MCP, an organization's MCP token works on that organization's REST routes (since MCP tools execute them in-process), and an LTI tool token works only on LTI tool routes. Revocations and membership changes take effect on the next request.
+The built-in [OAuth service](./OAUTH.md) (`/oauth`) issues single-tenant RS256 JWT access tokens for consented users, service accounts (`client_credentials`), and installed LTI tools (signed assertions). Tokens never cross tenants: an organization's API token also works on MCP, an organization's MCP token works on that organization's REST routes (since MCP tools execute them in-process), and an LTI tool token works only on LTI tool routes. Revocations and membership changes take effect on the next request.
 
 ### Access scopes
 
@@ -55,8 +55,8 @@ Breaking field changes ship only in releases marked breaking in the changelog; t
 
 ## Links and shares
 
-Every product row receives an immutable `linkCode` at creation, exposed at `/{linkCode}` (an optional trailing label like `/a7` is display-only and ignored). For row-level share rules and `~share`/`~unshare` permissions, see [Row conditions](./PERMISSIONS.md#row-conditions).
+Every product row receives an immutable `linkCode` at creation, exposed at `/+{linkCode}` (an optional trailing label like `/a7` is display-only and ignored). For row-level share rules and `~share`/`~unshare` permissions, see [Row conditions](./PERMISSIONS.md#row-conditions).
 
-- **Open Graph unfurling:** While shared, `/{linkCode}` serves Open Graph metadata (title, description, image) from the module's `visitorHandlers` view and redirects browsers to the app's share page with the code in the URL fragment.
+- **Open Graph unfurling:** While shared, `/+{linkCode}` serves Open Graph metadata (title, description, image) from the module's `visitorHandlers` view and redirects browsers to the app's share page with the code in the URL fragment.
 - **Visitor access:** The share page fetches the visitor view using the link code and signs only the row's own files (a row ID without its code opens nothing, and a user session does not widen a visitor view). Unrecognized or unshared codes return a single redirect to the app so signed-in readers can open the row and visitors land on sign-in.
 - **Signed file expiry:** File URLs signed under a share live at most 15 minutes (and never past the share's end date). URLs signed just before `~unshare` or deletion remain valid until they expire.
