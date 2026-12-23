@@ -16,7 +16,7 @@ import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
 import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
-import { parseResource, resourceUri } from '#/modules/oauth-server/resources';
+import { parseResource, type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
 import { apiKeyRefusal } from '#/modules/service-accounts/helpers/api-key';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
@@ -34,7 +34,7 @@ const maxAssertionLifetimeSeconds = 5 * 60;
 const authorizationRoutes = new Set(['authorization', 'pushed_authorization_request']);
 
 /** Per-request API key authenticated in `compareClientSecret`, read during scope and claim assembly. */
-const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; tenantId: string }>();
+const presentedKeys = new WeakMap<object, { id: string; scopes: readonly AccessScope[]; organizationId: string }>();
 
 /** Returns the maximum scopes grantable to a token for the authenticated client. */
 function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
@@ -47,11 +47,11 @@ function grantableScopes(ctx: object, client: object): readonly AccessScope[] {
   return accessScopes.offered.filter((scope) => accessScopes.covers(key.scopes, scope));
 }
 
-/** Validates an LTI tool token request against its tenant API and granted scopes, mapping NRPS scope to `accessScope`. */
-function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: { type: string; tenantId: string }) {
+/** Validates an LTI tool token request against its organization API and granted scopes, mapping NRPS scope to `accessScope`. */
+function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: ResourceRef) {
   const installation = ltiInstallationOf(client);
   if (!installation) return;
-  if (resource.type !== 'api' || resource.tenantId !== installation.tenant_id) throw new errors.InvalidTarget();
+  if (resource.type !== 'api' || resource.organizationId !== installation.organization_id) throw new errors.InvalidTarget();
   if (!ctx.oidc.params) return;
   const asked = String(ctx.oidc.params.scope ?? '')
     .split(' ')
@@ -66,15 +66,15 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
 type IssuedTokenClaims =
   | {
       actor_kind: 'user';
-      tenant_id: string;
+      organization_id: string;
       gid: string;
       auth_method: string | null;
       connection_id: string | null;
       amr: string[];
       auth_time?: number;
     }
-  | { actor_kind: 'service_account'; tenant_id: string; key_id: string }
-  | { actor_kind: 'installation'; tenant_id: string; installation_id: string };
+  | { actor_kind: 'service_account'; organization_id: string; key_id: string }
+  | { actor_kind: 'installation'; organization_id: string; installation_id: string };
 
 /** Computes RFC 8176 `amr` values from recorded grant sign-in metadata. */
 const amrOfStamp = (authMethod: string | null, proof: string | null) => {
@@ -96,13 +96,13 @@ async function userMayUseGrant(sub: string, source: GrantSource | undefined): Pr
     const [user] = await baseDb.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, sub)).limit(1);
     return !!user;
   }
-  const tenantIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.tenantId : null));
-  if (!tenantIds.every((tenantId): tenantId is string => !!tenantId)) return false;
+  const organizationIds = [source.resource].flat().map((uri) => (typeof uri === 'string' ? parseResource(uri)?.organizationId : null));
+  if (!organizationIds.every((organizationId): organizationId is string => !!organizationId)) return false;
 
   const { connectionId } = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : { connectionId: null };
   let refusal: string | null = null;
-  for (const tenantId of tenantIds) {
-    refusal ??= await usedGrantRefusal({ userId: sub, clientId: source.clientId ?? '', tenantId }, connectionId);
+  for (const organizationId of organizationIds) {
+    refusal ??= await usedGrantRefusal({ userId: sub, clientId: source.clientId ?? '', organizationId }, connectionId);
   }
   if (!refusal) return true;
   if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
@@ -183,18 +183,19 @@ export async function createProvider(): Promise<Provider> {
       clientIdMetadataDocument: { enabled: true, ack: 'draft-03', allowFetch: allowClientMetadataFetch, allowClient },
       resourceIndicators: {
         enabled: true,
-        // Require an explicit RFC 8707 resource on authorization routes; default LTI tools to their tenant API.
+        // Require an explicit RFC 8707 resource on authorization routes; default LTI tools to their organization API.
         defaultResource: (ctx, client, oneOf) => {
           if (!oneOf && authorizationRoutes.has(ctx.oidc.route)) throw new errors.InvalidTarget('resource indicator is required');
           const installation = ltiInstallationOf(client);
-          return installation ? resourceUri({ type: 'api', tenantId: installation.tenant_id }) : undefined;
+          return installation ? resourceUri({ type: 'api', organizationId: installation.organization_id }) : undefined;
         },
         useGrantedResource: () => true,
         getResourceServerInfo: (ctx, resourceIndicator, client) => {
           const resource = parseResource(resourceIndicator);
           if (!resource) throw new errors.InvalidTarget();
-          // Restrict service accounts to resources within their own tenant.
-          if (clientKindOf(client) === 'service' && presentedKeys.get(ctx)?.tenantId !== resource.tenantId) throw new errors.InvalidTarget();
+          // Restrict service accounts to resources of their own organization.
+          if (clientKindOf(client) === 'service' && presentedKeys.get(ctx)?.organizationId !== resource.organizationId)
+            throw new errors.InvalidTarget();
           readLtiTokenRequest(ctx, client, resource);
           const scope = grantableScopes(ctx, client).join(' ');
           // Canonicalize `audience` to match guard verification regardless of input casing.
@@ -232,7 +233,7 @@ export async function createProvider(): Promise<Provider> {
         const signIn = await findGrantSignIn({ var: { db: baseDb } }, { grantId: token.grantId });
         return {
           actor_kind: 'user',
-          tenant_id: resource.tenantId,
+          organization_id: resource.organizationId,
           gid: token.grantId,
           auth_method: signIn.authMethod,
           connection_id: signIn.connectionId,
@@ -240,14 +241,14 @@ export async function createProvider(): Promise<Provider> {
           ...(signIn.authTime && { auth_time: Math.floor(Date.parse(signIn.authTime) / 1000) }),
         } satisfies IssuedTokenClaims;
       }
-      // Installed LTI tools authenticate as their tenant-scoped installation.
+      // Installed LTI tools authenticate as their organization's installation.
       const installation = ltiInstallationOf(ctx.oidc.client ?? {});
       if (installation)
-        return { actor_kind: 'installation', tenant_id: resource.tenantId, installation_id: installation.id } satisfies IssuedTokenClaims;
+        return { actor_kind: 'installation', organization_id: resource.organizationId, installation_id: installation.id } satisfies IssuedTokenClaims;
       // Service account tokens require an API key authenticated in `compareClientSecret`.
       const key = presentedKeys.get(ctx);
       if (!key) throw new errors.UnauthorizedClient('client_credentials is for service accounts and their API keys');
-      return { actor_kind: 'service_account', tenant_id: resource.tenantId, key_id: key.id } satisfies IssuedTokenClaims;
+      return { actor_kind: 'service_account', organization_id: resource.organizationId, key_id: key.id } satisfies IssuedTokenClaims;
     },
     renderError: async (ctx, out, error) => {
       // Log 5xx provider faults at warn and 4xx client errors at info.
@@ -278,7 +279,7 @@ export async function createProvider(): Promise<Provider> {
       if (!found || apiKeyRefusal(found)) return false;
       const { apiKey, account } = found;
       const ctx = Provider.ctx;
-      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, tenantId: account.tenantId });
+      if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, organizationId: account.organizationId });
       return true;
     }
     return typeof this.clientSecret === 'string' && safeEqual(this.clientSecret, presented);

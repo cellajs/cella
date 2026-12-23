@@ -10,5 +10,5 @@ defineBackendModule({
   description: `Endpoints for managing organization-scoped service accounts and their API keys. Service accounts act as
     non-deletable machine actors with an assigned role and audit provenance, and each opaque API key can restrict its
     account's permissions via scopes.`,
-  routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/service-accounts', app: serviceAccountHandlers }],
+  routes: [{ path: '/organizations/:organizationId/service-accounts', app: serviceAccountHandlers }],
 });

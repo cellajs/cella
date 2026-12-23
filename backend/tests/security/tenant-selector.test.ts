@@ -7,39 +7,35 @@ import { baseDb, type DbOrTx } from '#/db/db';
 import { tenantRead } from '#/db/tenant-transaction';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
 import { membershipActorVars } from '#/permissions/access';
-import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createTestTenant } from './helpers';
 
-const tenantOfTransaction = async (db: DbOrTx) => {
-  const { rows } = await db.execute<{ tenantId: string }>(sql`SELECT current_setting('app.tenant_id') AS "tenantId"`);
-  return rows[0].tenantId;
+const organizationOfTransaction = async (db: DbOrTx) => {
+  const { rows } = await db.execute<{ organizationId: string }>(sql`SELECT current_setting('app.organization_id') AS "organizationId"`);
+  return rows[0].organizationId;
 };
 
 /** A client's organization id only selects among the tenants its actor is admitted to. */
 describe('the organization selector of the tenant helpers', async () => {
-  const call = await createAppClient();
   let acmeOrganizationId: string;
-  let acmeTenantId: string;
   let ada: ActorContext;
   let mallory: ActorContext;
 
   // Test mock: a route without `tenantGuard` hands the helpers its actor alone, with no tenant model or preconditions.
-  const contextOf = async (userId: string, ownTenantId: string) =>
+  const contextOf = async (userId: string, ownOrganizationId: string) =>
     ({
       var: {
         db: baseDb,
-        tenantId: ownTenantId,
+        organizationId: ownOrganizationId,
         ...membershipActorVars(userId, await findMembershipsByUserIds({ var: { db: baseDb } }, { userIds: [userId] })),
       },
     }) as unknown as ActorContext;
 
   beforeAll(async () => {
-    const acme = await createTestTenant(call, 'selector-acme');
-    const globex = await createTestTenant(call, 'selector-globex');
+    const acme = await createTestTenant('selector-acme');
+    const globex = await createTestTenant('selector-globex');
     acmeOrganizationId = acme.organization.id;
-    acmeTenantId = acme.tenantId;
-    ada = await contextOf(acme.user.id, acme.tenantId);
-    mallory = await contextOf(globex.user.id, globex.tenantId);
+    ada = await contextOf(acme.user.id, acme.organization.id);
+    mallory = await contextOf(globex.user.id, globex.organization.id);
   });
 
   afterAll(async () => await clearSecurityTestData());
@@ -51,7 +47,7 @@ describe('the organization selector of the tenant helpers', async () => {
   });
 
   it("opens Acme's tenant for Acme's admin (positive control)", async () => {
-    const opened = await tenantRead(ada, (readCtx) => tenantOfTransaction(readCtx.var.db), { organizationId: acmeOrganizationId });
-    expect(opened).toBe(acmeTenantId);
+    const opened = await tenantRead(ada, (readCtx) => organizationOfTransaction(readCtx.var.db), { organizationId: acmeOrganizationId });
+    expect(opened).toBe(acmeOrganizationId);
   });
 });

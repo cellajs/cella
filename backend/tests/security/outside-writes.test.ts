@@ -29,10 +29,10 @@ describe('access written outside this process', async () => {
   /** A member whose first read caches their memberships in this process. */
   async function memberReading() {
     const org = await createTestOrganization();
-    const member = await createOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`, memberRole);
+    const member = await createOrgUser(org.id, `member-${nanoid(8)}`, memberRole);
     const read = () =>
       call(listAttachments, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
+        path: { organizationId: org.id },
         headers: { ...defaultHeaders, Cookie: member.sessionCookie },
       });
     expect((await read()).response.status).toBe(200);

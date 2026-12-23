@@ -87,9 +87,9 @@ async function readStored(db: LocalUserDatabase, key: YDocKey): Promise<{ update
 /** Moves a stored document to `unsaveableYDocs`; caller must hold a rw transaction over all four tables. */
 export async function parkStored(Yjs: typeof Y, db: LocalUserDatabase, entry: YDocEntry, reason: ParkReason, extra: Uint8Array[]) {
   const { updates } = await readStored(db, entry);
-  const { entityType, entityId, tenantId, organizationId } = entry;
+  const { entityType, entityId, organizationId } = entry;
   const state = Yjs.mergeUpdates([...updates, ...extra]);
-  const parked = { entityType, entityId, tenantId, organizationId, reason, state, at: Date.now() };
+  const parked = { entityType, entityId, organizationId, reason, state, at: Date.now() };
   const id = await db.unsaveableYDocs.add(parked);
   await deleteStored(db, entry);
   return { ...parked, id };

@@ -125,13 +125,15 @@ async function loadInteraction(provider: Provider, c: RequestContext) {
 
   const signedIn = await findSession(c);
   const user = signedIn?.user ?? null;
-  const refusal = user ? await grantRefusal({ userId: user.id, clientId, tenantId: resource.tenantId }) : null;
+  const refusal = user ? await grantRefusal({ userId: user.id, clientId, organizationId: resource.organizationId }) : null;
   // User was deleted after session lookup; restart from sign-in.
   if (refusal === 'unknown_user') throw new AppError(401, 'no_session', 'warn');
 
-  // Omit organization name for users outside the tenant.
+  // Omit organization name for users outside the organization.
   const organization =
-    user && refusal !== 'not_a_member' ? await findConsentOrganizationName({ var: { db: baseDb } }, { userId: user.id, resource }) : null;
+    user && refusal !== 'not_a_member'
+      ? await findConsentOrganizationName({ var: { db: baseDb } }, { organizationId: resource.organizationId })
+      : null;
 
   const shown: Omit<ConsentDetails, 'user'> = {
     // For CIMD clients, show only the URL host and omit logos to prevent spoofing and viewer IP leaks.

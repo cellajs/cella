@@ -2,7 +2,7 @@
 
 import { and, asc, eq, getColumns, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
+import type { ProductEntityType, YjsDocKey } from 'shared';
 import type { DbContext } from '#/core/context';
 import { productTables } from '#/db/product-tables.app';
 import type { UserId } from '#/db/utils/ids';
@@ -12,13 +12,13 @@ import { getIsoDate } from '#/utils/iso-date';
 
 // No `#/env` and no pool in this module's files the relay imports: the relay passes its transaction as `ctx.var.db`.
 
-/** Matches `(entity_type, entity_id)` scoped to the document's tenant for consistent reads with or without RLS. */
-export const docWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
-  and(eq(yjsDocumentsTable.entityType, entityType), eq(yjsDocumentsTable.entityId, entityId), eq(yjsDocumentsTable.tenantId, tenantId));
+/** Matches `(entity_type, entity_id)` scoped to the document's organization for consistent reads with or without RLS. */
+export const docWhere = ({ entityType, entityId, organizationId }: YjsDocKey) =>
+  and(eq(yjsDocumentsTable.entityType, entityType), eq(yjsDocumentsTable.entityId, entityId), eq(yjsDocumentsTable.organizationId, organizationId));
 
 /** The document's log rows, by the same key as `docWhere`. */
-export const logWhere = ({ entityType, entityId, tenantId }: YjsDocKey) =>
-  and(eq(yjsUpdatesTable.entityType, entityType), eq(yjsUpdatesTable.entityId, entityId), eq(yjsUpdatesTable.tenantId, tenantId));
+export const logWhere = ({ entityType, entityId, organizationId }: YjsDocKey) =>
+  and(eq(yjsUpdatesTable.entityType, entityType), eq(yjsUpdatesTable.entityId, entityId), eq(yjsUpdatesTable.organizationId, organizationId));
 
 /** The document's log, oldest first. */
 export const findYjsLog = async (ctx: DbContext, { doc }: { doc: YjsDocKey }): Promise<LogRow[]> => {
@@ -42,7 +42,7 @@ export const findYjsDocument = async (ctx: DbContext, { doc }: { doc: YjsDocKey 
 };
 
 interface InsertYjsDocumentOpts {
-  doc: YjsDocRef;
+  doc: YjsDocKey;
   /** The seed: the base state under a new seed id. */
   state: Uint8Array;
   /** The seed id, which a client that seeded the same state offline holds too. */
@@ -51,10 +51,10 @@ interface InsertYjsDocumentOpts {
 
 /** Inserts the document row unless a row exists: concurrent seeds on any relay or the API converge on the first. */
 export const insertYjsDocument = async (ctx: DbContext, { doc, state, seedId }: InsertYjsDocumentOpts) => {
-  const { entityType, entityId, tenantId, organizationId } = doc;
+  const { entityType, entityId, organizationId } = doc;
   await ctx.var.db
     .insert(yjsDocumentsTable)
-    .values({ entityType, entityId, tenantId, organizationId, state: Buffer.from(state), seedId, updatedAt: getIsoDate() })
+    .values({ entityType, entityId, organizationId, state: Buffer.from(state), seedId, updatedAt: getIsoDate() })
     .onConflictDoNothing({ target: [yjsDocumentsTable.entityType, yjsDocumentsTable.entityId] });
 };
 
@@ -76,7 +76,7 @@ export const findYjsDocumentBytes = async (ctx: DbContext, { doc }: { doc: YjsDo
 };
 
 interface InsertYjsUpdateOpts {
-  doc: YjsDocRef;
+  doc: YjsDocKey;
   /** The seed id the update extends: the row is inserted only while the document holds it. */
   seedId: string;
   /** The sender, or null for an outside write. */
@@ -89,13 +89,13 @@ interface InsertYjsUpdateOpts {
  * @returns Current stored seed id (or null if missing) and inserted row id (or null if not inserted).
  */
 export const insertYjsUpdate = async (ctx: DbContext, { doc, seedId, userId, payload }: InsertYjsUpdateOpts) => {
-  const { entityType, entityId, tenantId, organizationId } = doc;
+  const { entityType, entityId, organizationId } = doc;
   const { rows } = await ctx.var.db.execute<{ seedId: string | null; id: string | null }>(sql`
     WITH document AS (
       SELECT seed_id FROM ${yjsDocumentsTable} WHERE ${docWhere(doc)} FOR KEY SHARE
     ), inserted AS (
-      INSERT INTO ${yjsUpdatesTable} (entity_type, entity_id, tenant_id, organization_id, user_id, payload)
-      SELECT ${entityType}, ${entityId}::uuid, ${tenantId}, ${organizationId}::uuid, ${userId}::uuid, ${Buffer.from(payload)}::bytea
+      INSERT INTO ${yjsUpdatesTable} (entity_type, entity_id, organization_id, user_id, payload)
+      SELECT ${entityType}, ${entityId}::uuid, ${organizationId}::uuid, ${userId}::uuid, ${Buffer.from(payload)}::bytea
       FROM document WHERE seed_id = ${seedId}::uuid
       RETURNING id
     )
@@ -126,7 +126,7 @@ export const deleteYjsDocuments = async (ctx: DbContext, { entityType, entityIds
   ctx.var.db
     .delete(yjsDocumentsTable)
     .where(and(eq(yjsDocumentsTable.entityType, entityType), inArray(yjsDocumentsTable.entityId, entityIds)))
-    .returning({ entityId: yjsDocumentsTable.entityId, tenantId: yjsDocumentsTable.tenantId });
+    .returning({ entityId: yjsDocumentsTable.entityId, organizationId: yjsDocumentsTable.organizationId });
 
 /** Deletes the update log of these entities' documents. */
 export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }: { entityType: ProductEntityType; entityIds: string[] }) => {
@@ -134,7 +134,7 @@ export const deleteYjsUpdates = async (ctx: DbContext, { entityType, entityIds }
 };
 
 /** Reads an entity description FOR SHARE after access verification, in its tenant; returns null if absent or deleted. */
-export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocRef }) => {
+export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsDocKey }) => {
   const table = productTables[doc.entityType]();
   // Not every product has a description: the row is locked and read as an empty one
   const columns: Record<string, AnyPgColumn | undefined> = getColumns(table);
@@ -142,7 +142,7 @@ export const findEntityDescription = async (ctx: DbContext, { doc }: { doc: YjsD
   const rows = await ctx.var.db
     .select({ description })
     .from(table)
-    .where(and(eq(table.id, doc.entityId), eq(table.tenantId, doc.tenantId), isNull(table.deletedAt)))
+    .where(and(eq(table.id, doc.entityId), eq(table.organizationId, doc.organizationId), isNull(table.deletedAt)))
     .for('share');
   return rows.at(0) ?? null;
 };

@@ -22,9 +22,9 @@ describe.skipIf(!second)('Organization default language', async () => {
 
   const seed = async (languageCodes: Language[], defaultLanguageCode: Language) => {
     const organization = await createTestOrganization({ languageCodes, defaultLanguageCode });
-    const admin = await createOrganizationAdminUser('default-language-admin@example.test', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('default-language-admin@example.test', organization.id, adminRole);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    return { path: { tenantId: organization.tenantId, organizationId: organization.id }, headers };
+    return { path: { organizationId: organization.id }, headers };
   };
 
   it('refuses languages that leave the default out, and keeps the row', async () => {

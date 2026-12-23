@@ -4,7 +4,6 @@ import { type Attributes, type Context, type LogRecord, SeverityNumber } from '@
 
 /** The ids a named event holds, null for one it has none of. Never an email address, a name or an IP address. */
 export interface NamedEventIds {
-  tenantId: string | null;
   /** The tenant's kind, by which a monitor counts the events of a live tenant alone. */
   tenantKind: string | null;
   organizationId: string | null;
@@ -26,10 +25,9 @@ export interface NamedEvent {
 
 /** The log record of a named event: a monitor counts it by its event name, its split value and its ids. */
 export function namedEventRecord({ type, split, ids, at, context }: NamedEvent): LogRecord {
-  const { tenantId, tenantKind, organizationId, userId, requestId } = ids;
+  const { tenantKind, organizationId, userId, requestId } = ids;
   const named = {
     [split.key]: split.value,
-    'tenant.id': tenantId,
     'tenant.kind': tenantKind,
     'organization.id': organizationId,
     'user.id': userId,

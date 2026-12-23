@@ -5,7 +5,7 @@ import { boolean, foreignKey, index, uniqueIndex, uuid, varchar } from 'drizzle-
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { organizationForeignKey } from '#/db/utils/organization-foreign-key';
@@ -42,7 +42,6 @@ export const notificationsTable = defineTable(
     channelId: uuid().notNull(),
     channelType: varchar({ length: maxLength.field, enum: appConfig.channelEntityTypes }).notNull(),
     organizationId: uuid().notNull(),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     /** The CDC activity of the write that told the user. */
     activityId: varchar({ length: 64 }).notNull(),
     readAt: isoTimestamp(),

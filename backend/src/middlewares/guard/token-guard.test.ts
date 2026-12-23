@@ -8,10 +8,13 @@ import { mcpInitialScope, resourceMetadataUrl, resourceUri } from '#/modules/oau
 import { thrownBy } from './tests/thrown-by';
 import { tokenGuard } from './token-guard';
 
+const orgId = '0193e2c1-7a00-7000-8000-000000000001';
+const otherOrgId = '0193e2c1-7a00-7000-8000-000000000002';
+
 // Verification uses the real keystore; tests/mcp.test.ts is the end-to-end positive control.
 const mockCtx = (authorization?: string) => ({
   req: {
-    param: (name: string) => ({ tenantId: 'tenant1', organizationId: 'org1' })[name],
+    param: (name: string) => ({ organizationId: orgId })[name],
     header: (name: string) => (name === 'authorization' ? authorization : undefined),
   },
   var: {},
@@ -21,10 +24,10 @@ const mockCtx = (authorization?: string) => ({
 
 const runExpectingError = (ctx: ReturnType<typeof mockCtx>) => thrownBy(() => tokenGuard(ctx as never, vi.fn()), 'tokenGuard');
 
-const metadata = resourceMetadataUrl({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
-const resource = resourceUri({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org1' });
+const metadata = resourceMetadataUrl({ type: 'mcp', organizationId: orgId });
+const resource = resourceUri({ type: 'mcp', organizationId: orgId });
 
-const claims = { tenant_id: 'tenant1', scope: 'attachment:read', actor_kind: 'user', gid: 'grant1', client_id: 'app' };
+const claims = { organization_id: orgId, scope: 'attachment:read', actor_kind: 'user', gid: 'grant1', client_id: 'app' };
 
 interface Forgery {
   /** The signing key; the server's current key unless given. */
@@ -95,7 +98,7 @@ describe('tokenGuard', () => {
     ['an expired token', () => signed({ expiresAt: Math.floor(Date.now() / 1000) - 3600 }), 'token_expired'],
     [
       "the server's own token for another organization",
-      () => signed({ audience: resourceUri({ type: 'mcp', tenantId: 'tenant1', organizationId: 'org2' }) }),
+      () => signed({ audience: resourceUri({ type: 'mcp', organizationId: otherOrgId }) }),
       'invalid_token',
     ],
     ['an unsigned token (`alg: none`)', unsigned, 'invalid_token'],

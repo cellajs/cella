@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { appConfig } from 'shared';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
 import { ssoStartUrl } from '~/modules/auth/sso-method';
@@ -26,13 +25,12 @@ export function SsoEntryPage() {
   if (!data) return error ? <ErrorNotice error={error} boundary="auth" /> : <Spinner size="lg" />;
 
   const { institution, organization, federation, status } = data;
-  const organizationName = organization?.name ?? appConfig.name;
 
   return (
     <>
       <AuthHeader
-        image={organization && <EntityAvatar entity={{ entityType: 'organization', ...organization }} className="size-14" />}
-        title={t('c:sso_entry', { organization: organizationName })}
+        image={<EntityAvatar entity={{ entityType: 'organization', ...organization }} className="size-14" />}
+        title={t('c:sso_entry', { organization: organization.name })}
         description={t('c:sso_entry.text', { institution: institution.name })}
       />
 

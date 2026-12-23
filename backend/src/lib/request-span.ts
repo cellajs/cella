@@ -22,7 +22,8 @@ const isBackgroundRead = (method: string, pageOrganizationId: string | undefined
 
 /** Who a request acts as and where, as the guards set them; a guard that never ran leaves its field unset. */
 interface ActingAs {
-  tenant?: Pick<GuardVariables['tenant'], 'id' | 'kind'>;
+  organizationId?: string;
+  tenant?: Pick<GuardVariables['tenant'], 'kind'>;
   organization?: Pick<GuardVariables['organization'], 'id' | 'name' | 'timeZone'> & {
     membership: Pick<NonNullable<GuardVariables['organization']['membership']>, 'role'> | null;
   };
@@ -64,6 +65,7 @@ const presentedProof = (ctx: RequestContext): ProofType | undefined => {
  */
 export const requestSpanAttributes = ({
   requestId,
+  organizationId,
   tenant,
   organization,
   user,
@@ -87,8 +89,9 @@ export const requestSpanAttributes = ({
     refusal?: Env['Variables']['refusal'];
   }): Attributes => ({
   'request.id': requestId,
-  ...(tenant && { 'tenant.id': tenant.id, 'tenant.kind': tenant.kind }),
-  ...(organization && { 'organization.id': organization.id, 'organization.name': organization.name }),
+  ...(organizationId && { 'organization.id': organizationId }),
+  ...(tenant && { 'tenant.kind': tenant.kind }),
+  ...(organization && { 'organization.name': organization.name }),
   ...(organization?.timeZone && { 'organization.timezone': organization.timeZone }),
   ...(user && { 'user.id': user.id }),
   // OpenTelemetry's `user.roles` lists the roles a user holds: here the organization's alone.
@@ -115,7 +118,7 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
   const span = trace.getActiveSpan();
   if (!span?.isRecording()) return;
 
-  const { tenant, organization, user, proof }: ActingAs = ctx.var;
+  const { organizationId, tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   // A rejection behind a redirect counts by its own status: it is no usage and stamps no active day.
   const { refusal, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
@@ -128,6 +131,19 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
   const systemAdmin = isSystemAdmin || !!systemRoleStepUpMethods;
   const { requestId } = ctx.var;
   span.setAttributes(
-    requestSpanAttributes({ requestId, tenant, organization, user, systemAdmin, proof, ...presented, background, userAgent, usage, refusal }),
+    requestSpanAttributes({
+      requestId,
+      organizationId,
+      tenant,
+      organization,
+      user,
+      systemAdmin,
+      proof,
+      ...presented,
+      background,
+      userAgent,
+      usage,
+      refusal,
+    }),
   );
 };

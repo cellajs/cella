@@ -29,7 +29,6 @@ const { parseSecurityEvent } = await import('../pipeline/parse-activity-message'
 const { parseMessage } = await import('../pipeline/parse-message');
 const { recordAndHandOver } = await import('../pipeline/record-flush');
 
-const tenantId = 'tenant01';
 const organizationId = '0193aa20-0000-7000-8000-000000000001';
 const userId = '0193aa20-0000-7000-8000-000000000002';
 const adminId = '0193aa20-0000-7000-8000-000000000003';
@@ -40,7 +39,7 @@ const spanId = '00f067aa0ba902b7';
 const committedAt = '2026-12-14T09:30:00.000Z';
 const channelBelow = hierarchy.channelTypes.find((type) => type !== 'organization');
 
-const facts = { tenantKinds: new Map([[tenantId, 'live']]), userIds: new Set([userId, adminId]) };
+const facts = { tenantKinds: new Map([[organizationId, 'live']]), userIds: new Set([userId, adminId]) };
 
 type Write = Pick<CdcActivity, 'actorId' | 'proofType' | 'sourceDetails'>;
 const signUp: Write = { actorId: null, proofType: null, sourceDetails: { operationId: 'signUpWithToken', spanId } };
@@ -51,7 +50,6 @@ const byToken: Write = { actorId: serviceAccountId, proofType: 'access_token', s
 
 const membership = {
   id: 'm1',
-  tenant_id: tenantId,
   channel_type: 'organization',
   channel_id: organizationId,
   organization_id: organizationId,
@@ -60,14 +58,13 @@ const membership = {
 };
 const invitation = {
   id: 'i1',
-  tenant_id: tenantId,
   channel_type: 'organization',
   channel_id: organizationId,
   organization_id: organizationId,
   role: 'member',
   status: 'pending',
 };
-const tenant = { id: tenantId, name: 'Tenant', status: 'active', kind: 'live' };
+const tenant = { id: organizationId, name: 'Tenant', status: 'active', kind: 'live' };
 
 /** A change as the pipeline records it: parsed from its row, with its transaction's provenance and commit time. */
 function changeOf(tag: 'insert' | 'update' | 'delete', table: string, row: Record<string, unknown>, write: Write, old?: Record<string, unknown>) {
@@ -77,9 +74,8 @@ function changeOf(tag: 'insert' | 'update' | 'delete', table: string, row: Recor
   return result;
 }
 
-/** The ids of a change in an organization, of one in a tenant alone, and of a sign-up, which has no tenant. */
-const inOrganization = { 'tenant.id': tenantId, 'tenant.kind': 'live', 'organization.id': organizationId, 'request.id': requestId };
-const inTenant = { 'tenant.id': tenantId, 'tenant.kind': 'live', 'request.id': requestId };
+/** The ids of a change in an organization or of its tenant row, and of a sign-up, which has no tenant. */
+const inOrganization = { 'tenant.kind': 'live', 'organization.id': organizationId, 'request.id': requestId };
 const noTenant = { 'request.id': requestId };
 
 const user = { id: userId, email: 'ada@example.com' };
@@ -189,7 +185,7 @@ describe('what a recorded change or security event sends a monitor', () => {
       'a suspended tenant',
       changeOf('update', 'tenants', { ...tenant, status: 'suspended' }, byAdmin, tenant),
       ['status', 'suspended'],
-      inTenant,
+      inOrganization,
       adminId,
     ],
   ])('sends %s', (_case, change, [splitBy, value], place, named) => {

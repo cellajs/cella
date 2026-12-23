@@ -3,7 +3,7 @@
 import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { challengeRefusal, setActorFromToken, unauthorized } from '#/middlewares/guard/machine-guard';
-import { missingRouteParam, routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom } from '#/modules/oauth-server/verify-access-token';
 
@@ -25,9 +25,8 @@ export const tokenGuard = xMiddleware(
     description: 'Works only with an access token. The request acts as the service account, or the user who gave consent, within the scopes granted.',
   },
   async (ctx, next) => {
-    const target = routeTarget(ctx);
-    if (!target.organizationId) throw missingRouteParam('organizationId');
-    const ref: ResourceRef = { type: 'mcp', tenantId: target.tenantId, organizationId: target.organizationId };
+    const organizationId = routeOrganizationId(ctx);
+    const ref: ResourceRef = { type: 'mcp', organizationId };
 
     const jwt = bearerJwtFrom(ctx);
     if (!jwt && !presentsProof(ctx)) {
@@ -36,7 +35,7 @@ export const tokenGuard = xMiddleware(
     }
     await challengeRefusal(ctx, ref, async () => {
       if (!jwt) throw unauthorized('access_token_required');
-      await setActorFromToken(ctx, jwt, target);
+      await setActorFromToken(ctx, jwt, [{ type: 'api', organizationId }, ref]);
     });
     await next();
   },

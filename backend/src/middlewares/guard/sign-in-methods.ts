@@ -18,6 +18,6 @@ export const refusingConnection = async (
   const method = actor.authMethod ?? null;
   const allowed = !!method && tenant.authMethods.includes(method);
   if (allowed && !isFederationKey(method)) return undefined;
-  const connection = await findUserSsoConnection(ctx, { userId: actor.id, tenantId: tenant.id });
+  const connection = await findUserSsoConnection(ctx, { userId: actor.id, organizationId: tenant.id });
   return connection && (!allowed || actor.connectionId !== connection.id) ? connection : undefined;
 };

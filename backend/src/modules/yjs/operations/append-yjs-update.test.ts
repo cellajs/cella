@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -21,14 +21,12 @@ import { createTestOrganization, maintenanceDb } from '../../../../tests/helpers
 /** Transactions run like the relay's: the suite holds under `runtime_role` too. */
 describe('the Yjs log', () => {
   const entityType = 'attachment' as const;
-  let tenantId: string;
   let organizationId: string;
   let listener: pg.Client;
   const heard: string[] = [];
 
   beforeAll(async () => {
     const organization = await createTestOrganization();
-    tenantId = organization.tenantId;
     organizationId = organization.id;
     listener = new pg.Client({ connectionString: testDatabaseUrl });
     await listener.connect();
@@ -40,20 +38,20 @@ describe('the Yjs log', () => {
 
   afterAll(async () => {
     await listener.end();
-    await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.tenantId, tenantId));
-    await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.tenantId, tenantId));
+    await maintenanceDb.delete(yjsUpdatesTable).where(eq(yjsUpdatesTable.organizationId, organizationId));
+    await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.organizationId, organizationId));
     await maintenanceDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
-    await maintenanceDb.delete(tenantsTable).where(eq(tenantsTable.id, tenantId));
+    await maintenanceDb.delete(tenantsTable).where(eq(tenantsTable.id, organizationId));
   });
 
-  const docOf = (): YjsDocRef => ({ entityType, entityId: randomUUID(), tenantId, organizationId });
+  const docOf = (): YjsDocKey => ({ entityType, entityId: randomUUID(), organizationId });
 
   const ctxOf = (tx: Tx): DbContext => ({ var: { db: tx } });
 
   /** A transaction under the document's tenant with no user, as the relay's storage opens one. */
   const asSystem = <T>(fn: (tx: Tx) => Promise<T>) =>
     baseDb.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`);
+      await tx.execute(sql`SELECT set_config('app.organization_id', ${organizationId}, true)`);
       return fn(tx);
     });
 
@@ -92,7 +90,7 @@ describe('the Yjs log', () => {
     return { done, waitsForLock };
   };
 
-  const seed = async (doc: YjsDocRef, state: Uint8Array = new Uint8Array()) => {
+  const seed = async (doc: YjsDocKey, state: Uint8Array = new Uint8Array()) => {
     const [row] = await maintenanceDb
       .insert(yjsDocumentsTable)
       .values({ ...doc, state: Buffer.from(state) })
@@ -106,12 +104,12 @@ describe('the Yjs log', () => {
     return Y.encodeStateAsUpdate(doc);
   };
 
-  const rowsOf = async ({ entityId }: YjsDocRef) => ({
+  const rowsOf = async ({ entityId }: YjsDocKey) => ({
     docs: (await maintenanceDb.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, entityId))).length,
     log: (await maintenanceDb.select().from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, entityId))).length,
   });
 
-  const heardFor = ({ entityId }: YjsDocRef) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
+  const heardFor = ({ entityId }: YjsDocKey) => heard.map(decodeLogNotice).filter((notice) => notice?.entityId === entityId);
 
   /** Waits for a notice sent now; notices arrive in commit order, and every earlier one arrives first. */
   const barrier = async () => {
@@ -216,7 +214,7 @@ describe('the Yjs log', () => {
     await barrier();
     for (const doc of [first, second]) {
       expect(await rowsOf(doc)).toEqual({ docs: 0, log: 0 });
-      expect(heardFor(doc)).toEqual([{ tenantId, entityType, entityId: doc.entityId, retired: true }]);
+      expect(heardFor(doc)).toEqual([{ organizationId, entityType, entityId: doc.entityId, retired: true }]);
     }
     expect(heardFor(unseeded)).toEqual([]);
   });

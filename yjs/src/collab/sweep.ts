@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { docKey, resourceLimits } from '../constants';
 import { findOrphanedLogs } from '../data/storage';
 import { log } from '../lib/pino';
@@ -18,7 +18,7 @@ export function materializeOrphanedLogs(): Promise<void> {
 }
 
 async function sweepOnce(): Promise<void> {
-  let orphaned: YjsDocRef[];
+  let orphaned: YjsDocKey[];
   try {
     orphaned = await findOrphanedLogs(resourceLimits.session.finishDelayMs);
   } catch (err) {

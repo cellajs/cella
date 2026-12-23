@@ -3,7 +3,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DbOrTx } from '#/db/create-connection';
@@ -15,16 +15,14 @@ import { mapUpdate, readMap, undecodableUpdate } from '../helpers';
 import { cleanupSeed, insertDocument, seedOrg } from './seed';
 
 // A dedicated tenant/user so parallel tests do not collide.
-const testTenantId = 'yjs-integ-tenant';
 const testUserId = '00000000-0000-4000-a000-0000000000aa';
 const testOrgId = '00000000-0000-4000-a000-000000000001';
 
-function ctx(entityId: string): YjsDocRef {
+function ctx(entityId: string): YjsDocKey {
   return {
     // The Yjs tables have no FK to the entity table, so any product type works.
     entityType: appConfig.productEntityTypes[0],
     entityId,
-    tenantId: testTenantId,
     organizationId: testOrgId,
   };
 }
@@ -41,7 +39,7 @@ const ids = {
   consistent: '10000000-0000-4000-a000-000000000009',
 };
 
-async function appended(doc: YjsDocRef, userId: string | null, payload: Uint8Array, seedId: string): Promise<number> {
+async function appended(doc: YjsDocKey, userId: string | null, payload: Uint8Array, seedId: string): Promise<number> {
   const result = await appendUpdate(doc, userId, payload, seedId, 0);
   if (result.status !== 'appended') throw new Error(`append ${result.status}`);
   return result.id;
@@ -53,13 +51,13 @@ describe('6.1 Storage: session row, update log, compaction', () => {
   beforeAll(async () => {
     adminClient = new pg.Client({ connectionString: testDatabaseUrl });
     await adminClient.connect();
-    await cleanupSeed(adminClient, { tenantIds: [testTenantId] });
+    await cleanupSeed(adminClient, { organizationIds: [testOrgId] });
     // The rows the tenant rows' foreign keys need.
-    await seedOrg(adminClient, testTenantId, testOrgId, 'yjs-integ-org');
+    await seedOrg(adminClient, testOrgId, 'yjs-integ-org');
   });
 
   afterAll(async () => {
-    await cleanupSeed(adminClient, { tenantIds: [testTenantId] });
+    await cleanupSeed(adminClient, { organizationIds: [testOrgId] });
     await adminClient.end();
   });
 
@@ -219,8 +217,8 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     const kept = await appended(c, testUserId, mapUpdate('a', 1), seedId);
     // Inserted directly because the append refuses an update Yjs cannot decode; older relays logged such rows.
     const { rows } = await adminClient.query<{ id: string }>(
-      'INSERT INTO yjs_updates (entity_type, entity_id, tenant_id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-      [c.entityType, c.entityId, c.tenantId, c.organizationId, testUserId, Buffer.from(undecodableUpdate)],
+      'INSERT INTO yjs_updates (entity_type, entity_id, organization_id, user_id, payload) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [c.entityType, c.entityId, c.organizationId, testUserId, Buffer.from(undecodableUpdate)],
     );
     const bad = Number(rows[0].id);
     const elsewhere = await appended(other, testUserId, mapUpdate('elsewhere', true), otherSeedId);
@@ -246,18 +244,18 @@ describe('6.1 Storage: session row, update log, compaction', () => {
     await appended(c, testUserId, mapUpdate('a', 1), seedId);
 
     // Selected by entity id alone on the relay's own (yjs_role) pool: the RLS policies alone decide what comes back.
-    const rowsVisible = async (tenantId: string | null): Promise<[number, number]> => {
+    const rowsVisible = async (organizationId: string | null): Promise<[number, number]> => {
       const read = async (conn: DbOrTx): Promise<[number, number]> => {
         const docs = await conn.select({ id: yjsDocumentsTable.entityId }).from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, ids.rls));
         const log = await conn.select({ id: yjsUpdatesTable.id }).from(yjsUpdatesTable).where(eq(yjsUpdatesTable.entityId, ids.rls));
         return [docs.length, log.length];
       };
-      return tenantId === null ? read(db) : withRlsTx(tenantId, read);
+      return organizationId === null ? read(db) : withRlsTx(organizationId, read);
     };
-    expect(await rowsVisible('some-other-tenant')).toEqual([0, 0]);
+    expect(await rowsVisible('00000000-0000-4000-a000-0000000000ff')).toEqual([0, 0]);
     expect(await rowsVisible(null)).toEqual([0, 0]);
     // Positive control: the document's own tenant sees both rows, as the superuser does.
-    expect(await rowsVisible(testTenantId)).toEqual([1, 1]);
+    expect(await rowsVisible(testOrgId)).toEqual([1, 1]);
     const docs = await adminClient.query('SELECT 1 FROM yjs_documents WHERE entity_id = $1', [ids.rls]);
     const log = await adminClient.query('SELECT 1 FROM yjs_updates WHERE entity_id = $1', [ids.rls]);
     expect(docs.rowCount).toBe(1);

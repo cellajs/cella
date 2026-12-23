@@ -27,7 +27,7 @@ interface LtiPersonOpts {
 
 /** Reads a person's `lti` identity and seat under the lock that a launch and an import of them both take. */
 const lockLtiPerson = async (ctx: DbContext, { connection, organization, person }: LtiPersonOpts) => {
-  const key = { kind: 'lti', tenantId: connection.tenantId, provider: connection.issuer, subject: person.sub } as const;
+  const key = { kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.sub } as const;
   await lockIdentityKey(ctx, key);
   const identity = await findIdentityBySubject(ctx, key);
   const seats = identity ? await findMembershipsByUserIdsAndChannel(ctx, { userIds: [identity.userId], channelId: organization.id }) : [];
@@ -71,7 +71,7 @@ export const provisionLtiPerson = async (
   { connection, organization, memberQuota, person, provisioning }: ProvisionLtiPersonOpts,
 ): Promise<{ userId: UserId; seat?: Seat } | undefined> => {
   const { identity, seat } = await lockLtiPerson(ctx, { connection, organization, person });
-  if (!seat && !(await hasFreeSeats(ctx, { tenantId: organization.tenantId, organizationId: organization.id, quota: memberQuota }))) return;
+  if (!seat && !(await hasFreeSeats(ctx, { organizationId: organization.id, quota: memberQuota }))) return;
   if (!identity) return { userId: await createLtiAccount(ctx, { connection, person, signedInAt: signedInAtOf(provisioning) }) };
   await updateLtiPerson(ctx, identity, { connection, person, provisioning });
   return { userId: identity.userId, seat };

@@ -23,8 +23,8 @@ function InvitationRow({ item: { entity, invitation, organizationName } }: { ite
   const { mutate, isPending, variables } = useHandleInvitationMutation();
 
   // After an accept, `/n` resolves the joined channel's route and opens it
-  const { tenantId, organizationId, channelId, channelType } = invitation;
-  const open = () => navigate({ to: '/n', search: { tenantId, organizationId, channelId, channelType } });
+  const { organizationId, channelId, channelType } = invitation;
+  const open = () => navigate({ to: '/n', search: { organizationId, channelId, channelType } });
   const values = {
     inviterName: invitation.createdBy.name,
     channelName: entity.name,

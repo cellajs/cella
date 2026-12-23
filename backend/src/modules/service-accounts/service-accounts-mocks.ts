@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import { appConfig, hierarchy, type OrganizationRole } from 'shared';
-import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import { checksumOf } from '#/modules/service-accounts/helpers/api-key';
@@ -18,7 +18,7 @@ export const mockServiceAccountResponse = (
     const createdAt = mockPastIsoDate();
     return {
       id: mockUuid(),
-      tenantId: mockTenantId(),
+      organizationId: mockUuid(),
       name: `${faker.hacker.noun()} bot`,
       status: 'active',
       bindings: [{ channelType: 'organization', channelId: organizationId, organizationId, role }],
@@ -41,7 +41,7 @@ export const mockApiKeyResponse = (key = 'apiKey:default'): Omit<WithActorRefs<A
   const apiKey = withFakerSeed<Omit<ApiKeyModel, 'createdBy' | 'revokedBy'>>(key, () => ({
     id: mockUuid(),
     actorId: mockUuid(),
-    tenantId: mockTenantId(),
+    organizationId: mockUuid(),
     name: `${faker.hacker.verb()} key`,
     prefix: exampleSecret.slice(0, `${appConfig.slug}_sk_test_`.length + 4),
     last4: exampleSecret.slice(-10, -6),

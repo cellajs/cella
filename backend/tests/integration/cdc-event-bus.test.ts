@@ -22,7 +22,7 @@ import { clearDatabase, startInProcessCdcWorker, waitFor, waitForEvent } from '.
 
 describe('Full CDC Flow', () => {
   let cdcHarness: Awaited<ReturnType<typeof startInProcessCdcWorker>>;
-  let testOrg: { id: string; slug: string; tenantId: string };
+  let testOrg: { id: string; slug: string };
   let testUser: { id: string; email: string };
   let plan: TestEntityHierarchyPlan;
 
@@ -30,14 +30,13 @@ describe('Full CDC Flow', () => {
     cdcHarness = await startInProcessCdcWorker();
     await clearDatabase();
 
-    // Orgs require the tenant FK.
-    const [tenant] = await db.insert(tenantsTable).values({}).returning({ id: tenantsTable.id });
-
-    const orgData = mockOrganization();
+    // An organization's id is its tenant's, which exists first.
+    const organizationId = crypto.randomUUID();
+    await db.insert(tenantsTable).values({ id: organizationId });
     [testOrg] = await db
       .insert(organizationsTable)
-      .values({ ...orgData, tenantId: tenant.id })
-      .returning({ id: organizationsTable.id, slug: organizationsTable.slug, tenantId: organizationsTable.tenantId });
+      .values(mockOrganization({ id: organizationId }))
+      .returning({ id: organizationsTable.id, slug: organizationsTable.slug });
 
     const userData = mockUser();
     const [insertedUser] = await insertUsers({ var: { db } }, { users: [userData] });
@@ -115,7 +114,6 @@ describe('Full CDC Flow', () => {
       'attachment',
       {
         id: attachmentId,
-        tenantId: testOrg.tenantId,
         ...plan.channelIdColumns,
         createdBy: testUser.id,
         updatedBy: testUser.id,
@@ -150,7 +148,7 @@ describe('Full CDC Flow', () => {
     const attachmentId = crypto.randomUUID();
     const attachment = buildInsertableProduct(
       'attachment',
-      { id: attachmentId, tenantId: testOrg.tenantId, ...plan.channelIdColumns, createdBy: testUser.id, updatedBy: testUser.id, seq: 0 },
+      { id: attachmentId, ...plan.channelIdColumns, createdBy: testUser.id, updatedBy: testUser.id, seq: 0 },
       'cdc-seq-test-attachment',
     );
     await db.insert(attachmentsTable).values(attachment as never);

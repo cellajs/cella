@@ -34,13 +34,13 @@ const { sourceId } = await import('~/query/writes/stx');
 const { userStore } = await import('~/modules/user/user-store');
 const { registerDescriptionColumns } = await import('~/modules/common/description/description-columns');
 
-const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
+const ctx = { organizationId: 'org-1' };
 const home = requiredAttachmentHome(ctx.organizationId);
 const homeKey = attachmentQueryKeys.list.home(ctx.organizationId, home.homeChannelId);
 
 /** Reads the range after 0 and writes its rows, as a flush does. */
 async function readRange() {
-  const { rows } = await fetchRange({ organizationId: ctx.organizationId, productType: 'attachment', afterSeq: 0, untilSeq: 2 }, ctx.tenantId);
+  const { rows } = await fetchRange({ organizationId: ctx.organizationId, productType: 'attachment', afterSeq: 0, untilSeq: 2 });
   writeServerRows('attachment', rows, ctx.organizationId);
 }
 
@@ -67,9 +67,9 @@ const settled = async (operation: 'create' | 'update' | 'delete') =>
   vi.waitFor(() => expect(mutationsOf('attachment', operation).every(({ state }) => state.status === 'success')).toBe(true));
 
 const hooks = () => ({
-  create: callHook(() => useAttachmentCreateMutation(ctx.tenantId, ctx.organizationId)),
-  update: callHook(() => useAttachmentUpdateMutation(ctx.tenantId, ctx.organizationId)),
-  remove: callHook(() => useAttachmentDeleteMutation(ctx.tenantId, ctx.organizationId)),
+  create: callHook(() => useAttachmentCreateMutation(ctx.organizationId)),
+  update: callHook(() => useAttachmentUpdateMutation(ctx.organizationId)),
+  remove: callHook(() => useAttachmentDeleteMutation(ctx.organizationId)),
 });
 
 /** The server stores what a create sends and answers an update with the changed row. */

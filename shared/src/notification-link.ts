@@ -9,7 +9,6 @@ const notificationLinkPath = '/n';
 
 /** A notification link's search: the subject's location from the notification row, and `nid` to mark read on open. */
 export const notificationLinkSearchSchema = z.object({
-  tenantId: z.string(),
   organizationId: z.string(),
   channelId: z.string(),
   channelType: z.enum(appConfig.channelEntityTypes),

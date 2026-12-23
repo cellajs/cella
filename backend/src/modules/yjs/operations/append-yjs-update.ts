@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import type { DbContext } from '#/core/context';
 import type { UserId } from '#/db/utils/ids';
 import { yjsMaxDocumentBytes, yjsMaxUpdateBytes } from '#/modules/yjs/helpers/yjs-log';
@@ -15,7 +15,7 @@ export type AppendResult =
   | { status: 'reseeded'; seedId: string };
 
 export interface AppendYjsUpdateOpts {
-  doc: YjsDocRef;
+  doc: YjsDocKey;
   update: Uint8Array;
   /** The update's sender, whom a materialization may credit; null for an outside write. */
   userId: UserId | null;

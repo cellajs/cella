@@ -43,8 +43,6 @@ export type MediaUpload =
 export interface DocumentFiles {
   /** Storage prefix of the document's media: its organization id, or `systemUploadPrefix` for a system document. */
   organizationId: string;
-  /** Resolves private files; an attachment upload mode needs it. */
-  tenantId?: string;
   /** A file group's download name, without `.zip`; when absent, the date names it. */
   zipName?: string;
   /** Separates the file groups and open text files of two documents that share block ids; editor and read-only render share it. */
@@ -54,7 +52,7 @@ export interface DocumentFiles {
 }
 
 /** The file context an editor hands its upload panels and paste handlers. */
-export interface EditorMedia extends Pick<DocumentFiles, 'organizationId' | 'tenantId'> {
+export interface EditorMedia extends Pick<DocumentFiles, 'organizationId'> {
   upload?: MediaUpload;
 }
 

@@ -96,4 +96,10 @@ export const organizationPublishResponseSchema = z.object({
   invitationCount: z.number().int().min(0).openapi({ description: 'Number of draft invitations sent upon publishing.' }),
 });
 
-export const organizationListQuerySchema = channelListQuerySchema;
+export const organizationListQuerySchema = channelListQuerySchema.extend({
+  slug: validSlugSchema
+    .optional()
+    .describe('Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.'),
+});
+
+export const organizationCheckSlugBodySchema = z.object({ slug: validSlugSchema });

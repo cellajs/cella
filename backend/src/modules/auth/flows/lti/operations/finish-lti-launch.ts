@@ -34,7 +34,7 @@ import type { MembershipModel } from '#/modules/memberships/memberships-db';
 import { findMembershipsByUserIdsAndChannel } from '#/modules/memberships/memberships-queries';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { connectionServes } from '#/modules/tenants/tenant-serving';
 import { type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
@@ -69,14 +69,13 @@ const contextChannelCreator = async (connection: LtiConnection) => {
 
 /** Resolves the channel linked to a context row, even when another registration of the platform launched it first. */
 const storedLtiContextChannel = async (ctx: DbContext, { connection, context }: { connection: LtiConnection; context: LtiContext }) => {
-  const row = await findLtiContext(ctx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId: context.id });
-  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, tenantId: connection.tenantId }));
+  const row = await findLtiContext(ctx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId: context.id });
+  return row && (await resolveEntity(ctx, { entityType: row.channelType, identifier: row.channelId, organizationId: connection.organizationId }));
 };
 
 /** The frontend resolves `/embed` before a channel's link path to the channel's embedded page. */
 const embeddedPageUrl = (channel: MembershipChannel) =>
   `${appConfig.frontendUrl}/embed${buildNotificationPath({
-    tenantId: channel.tenantId,
     organizationId: channelIdColumnsOf(channel).organizationId,
     channelId: channel.id,
     channelType: channel.entityType,
@@ -118,7 +117,7 @@ interface CreateContextChannelOpts extends Pick<EnterLtiContextOpts, 'connection
  */
 const createContextChannel = async (txCtx: DbContext, { connection, organization, tenant, userId, setup }: CreateContextChannelOpts) => {
   const { create: context, channelType, createdBy } = setup;
-  await takeAdvisoryLock(txCtx, ['lti-context', connection.tenantId, connection.issuer, context.id].join(':'));
+  await takeAdvisoryLock(txCtx, ['lti-context', connection.organizationId, connection.issuer, context.id].join(':'));
   const stored = await storedLtiContextChannel(txCtx, { connection, context });
   if (stored?.entityType === channelType) return { channel: stored, created: false };
   if (stored) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId: context.id } });
@@ -152,7 +151,7 @@ const enterLtiContext = async (
   const contextRow = await upsertLtiContext(txCtx, {
     values: {
       ...channelIdColumnsOf(channel),
-      tenantId: connection.tenantId,
+      organizationId: connection.organizationId,
       issuer: connection.issuer,
       connectionId: connection.id,
       contextId,
@@ -173,7 +172,7 @@ const enterLtiContext = async (
     if (!membership) throw new AppError(403, 'channel_archived', 'warn', { entityType: channel.entityType });
   } else {
     // A context row another registration of the platform holds still records the memberships this launch gives.
-    const heldRow = contextRow ?? (await findLtiContext(txCtx, { tenantId: connection.tenantId, issuer: connection.issuer, contextId }));
+    const heldRow = contextRow ?? (await findLtiContext(txCtx, { organizationId: connection.organizationId, issuer: connection.issuer, contextId }));
     if (!heldRow) throw new AppError(409, 'write_conflict', 'warn', { meta: { contextId } });
     await applyLtiRole(txCtx, { organization, contextId: heldRow.id, channel, userId, seat, role, provisioning });
   }
@@ -214,8 +213,8 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const { launch, claims } = await validateLtiLaunch({ token, connection, state, storageValue });
 
   const [organization, tenant] = await Promise.all([
-    findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),
-    findTenant(dbCtx, { where: eq(tenantsTable.id, connection.tenantId) }),
+    findOrganizationById(dbCtx, { id: connection.organizationId }),
+    findTenant(dbCtx, { where: eq(tenantsTable.id, connection.organizationId) }),
   ]);
   if (!organization || !tenant) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 
@@ -238,7 +237,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const { sub, name, given_name: givenName, family_name: familyName, email } = launch;
   const person = { sub, name, givenName, familyName, email };
 
-  const { userId, channel, contextRow } = await tenantWriteById(connection.tenantId, async (tx) => {
+  const { userId, channel, contextRow } = await tenantWriteById(connection.organizationId, async (tx) => {
     const txCtx = { var: { db: tx } };
     const facts = { connection, organization, person, signedInAt: getIsoDate() };
     return entry
@@ -251,7 +250,7 @@ export async function finishLtiLaunchOp(ctx: RequestContext, form: z.infer<typeo
   const browserKeyHash = hashToken(keepBrowserKey(ctx));
   const handoff = await issueHandoffToken(dbCtx, {
     kind: 'lti-handoff',
-    tenantId: connection.tenantId,
+    organizationId: connection.organizationId,
     userId,
     connectionId: connection.id,
     browserKeyHash,

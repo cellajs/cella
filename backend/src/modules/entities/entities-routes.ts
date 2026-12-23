@@ -6,8 +6,8 @@ import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { actorGuard, orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter, streamConnectLimiter } from '#/middlewares/rate-limiter/limiters';
 import { mockCatchupResponse } from '#/modules/entities/entities-mocks';
-import { channelArchiveBodySchema, checkSlugBodySchema } from '#/modules/entities/entities-schema';
-import { batchResponseSchema, streamCatchupBodySchema, streamCatchupResponseSchema, tenantOnlyParamSchema, tenantOrgParamSchema } from '#/schemas';
+import { channelArchiveBodySchema, checkSlugBodySchema, slugAvailabilitySchema } from '#/modules/entities/entities-schema';
+import { batchResponseSchema, organizationParamSchema, streamCatchupBodySchema, streamCatchupResponseSchema } from '#/schemas';
 import { streamChangeSchema, streamErrorSchema, streamSignalSchema } from '#/schemas/stream-schemas';
 
 // Allow update scope for any channel type; the handler validates the specific channel type from the body.
@@ -16,26 +16,27 @@ const channelWriteScopes = appConfig.channelEntityTypes.map((type) => accessScop
 export const entityRoutes = createXRoutes(['entities', 'cella'], {
   checkSlug: xRoute({
     method: 'post',
-    path: '/tenants/{tenantId}/~check-slug',
+    // On the channels below the organization: a custom method on `/{organizationId}` itself would be a conditional write of it.
+    path: '/organizations/{organizationId}/channels/~check-slug',
     xGuard: [userGuard, tenantGuard],
     xRateLimiter: [singlePointsLimiter],
     summary: 'Check slug',
     description:
-      'Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.',
-    request: { params: tenantOnlyParamSchema, body: jsonBody(checkSlugBodySchema) },
-    responses: { 200: json('Slug availability', z.object({ available: z.boolean() })) },
+      'Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.',
+    request: { params: organizationParamSchema, body: jsonBody(checkSlugBodySchema) },
+    responses: { 200: json('Slug availability', slugAvailabilitySchema) },
   }),
 
   archiveChannel: xRoute({
     method: 'post',
-    path: '/tenants/{tenantId}/organizations/{organizationId}/channels/~archive',
+    path: '/organizations/{organizationId}/channels/~archive',
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: channelWriteScopes,
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Archive channel',
     description:
       'Archives a channel under an organization, making it and its child channels read-only until unarchived (members can still leave or be removed, and reads/streams continue). Child channels keep their own archived flag unless `includeDescendants` is set. Requires update permission on the channel; organizations are archived at the tenant level instead.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
+    request: { params: organizationParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
         'Channel archived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
@@ -46,14 +47,14 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
 
   unarchiveChannel: xRoute({
     method: 'post',
-    path: '/tenants/{tenantId}/organizations/{organizationId}/channels/~unarchive',
+    path: '/organizations/{organizationId}/channels/~unarchive',
     xGuard: [actorGuard, tenantGuard, orgGuard],
     xScope: channelWriteScopes,
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Unarchive channel',
     description:
       'Reopens an archived channel under an organization. Descendant channels keep their own archived flag unless `includeDescendants` clears it, and any descendant still flagged remains read-only. Requires update permission on the channel.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(channelArchiveBodySchema) },
+    request: { params: organizationParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
         'Channel unarchived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',

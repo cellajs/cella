@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
-import { hierarchy, type YjsDocRef } from 'shared';
+import { hierarchy, type YjsDocKey } from 'shared';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
 import { testDatabaseUrl } from 'shared/testing/test-db';
@@ -18,12 +18,11 @@ vi.mock('../../collab/materialize', async (importOriginal) => ({
   postMaterialize: vi.fn(async () => 'ok'),
 }));
 
-const tenantId = 'yjs-revoke-tenant';
 const organizationId = '50000000-0000-4000-a000-000000000001';
 const member = randomUUID();
 const attachmentId = randomUUID();
 const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: () => randomUUID() }));
-const doc: YjsDocRef = { entityType: 'attachment', entityId: attachmentId, tenantId, organizationId };
+const doc: YjsDocKey = { entityType: 'attachment', entityId: attachmentId, organizationId };
 
 let admin: pg.Client;
 const relay = await startRelayServer();
@@ -32,17 +31,17 @@ beforeAll(async () => {
   admin = new pg.Client({ connectionString: testDatabaseUrl });
   await admin.connect();
   await seedUser(admin, member, 'revoke');
-  await seedOrg(admin, tenantId, organizationId, 'yjs-revoke');
-  await seedEntityHierarchy(admin, plan, tenantId, member, 'yjs-revoke');
+  await seedOrg(admin, organizationId, 'yjs-revoke');
+  await seedEntityHierarchy(admin, plan, member, 'yjs-revoke');
   // A plain member, who may edit what they created: the attachment is theirs.
-  await seedMembership(admin, tenantId, organizationId, member, hierarchy.getLeastInviteRole('organization'));
-  await joinAttachmentHome(admin, tenantId, organizationId, plan, member);
-  await seedAttachment(admin, attachmentId, tenantId, plan, member);
+  await seedMembership(admin, organizationId, member, hierarchy.getLeastInviteRole('organization'));
+  await joinAttachmentHome(admin, organizationId, plan, member);
+  await seedAttachment(admin, attachmentId, plan, member);
 });
 
 afterAll(async () => {
   await relay.close([doc]);
-  await cleanupSeed(admin, { tenantIds: [tenantId], userIds: [member], plans: [plan] });
+  await cleanupSeed(admin, { organizationIds: [organizationId], userIds: [member], plans: [plan] });
   await admin.end();
 });
 
@@ -51,7 +50,6 @@ const tokenFor = (ttlMs: number, claims: { userId?: string; entityId?: string; k
     userId: member,
     entityType: 'attachment',
     entityId: attachmentId,
-    tenantId,
     organizationId,
     exp: Date.now() + ttlMs,
     ...claims,

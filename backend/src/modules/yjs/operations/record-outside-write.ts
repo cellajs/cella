@@ -13,7 +13,7 @@ import type { EntityModel } from '#/tables';
 interface RecordYjsOutsideWriteOpts {
   entityType: ProductEntityType;
   /** The rows as the write left them. */
-  rows: readonly Pick<EntityModel<ProductEntityType>, 'id' | 'tenantId' | 'organizationId' | 'description'>[];
+  rows: readonly Pick<EntityModel<ProductEntityType>, 'id' | 'organizationId' | 'description'>[];
 }
 
 /**
@@ -23,7 +23,7 @@ interface RecordYjsOutsideWriteOpts {
 export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }: RecordYjsOutsideWriteOpts): Promise<void> {
   const notices: LogNotice[] = [];
   for (const row of rows) {
-    const doc = { entityType, entityId: row.id, tenantId: row.tenantId, organizationId: row.organizationId };
+    const doc = { entityType, entityId: row.id, organizationId: row.organizationId };
     const document = await findYjsDocument(ctx, { doc });
     if (!document) continue;
 
@@ -42,7 +42,7 @@ export async function recordYjsOutsideWrite(ctx: DbContext, { entityType, rows }
     if (!update) continue;
 
     const result = await appendYjsUpdate(ctx, { doc, update, userId: null, seedId: document.seedId });
-    if (result.status === 'appended') notices.push({ tenantId: doc.tenantId, entityType, entityId: doc.entityId, logIds: [result.id] });
+    if (result.status === 'appended') notices.push({ ...doc, logIds: [result.id] });
     if (result.status === 'appended' || result.status === 'empty') continue;
     if (result.status === 'too-large') {
       throw new AppError(400, 'invalid_request', 'warn', {

@@ -24,7 +24,6 @@ export type PagedList<TItem, TPageParam = PageParam> = InfiniteData<ListPage<TIt
 export type ListData<TItem, TPageParam = PageParam> = ListPage<TItem> | PagedList<TItem, TPageParam>;
 
 export interface QueryOrgContext {
-  tenantId: string;
   organizationId: string;
 }
 

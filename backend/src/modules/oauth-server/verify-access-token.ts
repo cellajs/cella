@@ -7,11 +7,11 @@ import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type AuthMethod, knownAuthMethods } from '#/modules/auth/core';
 import { getPublicJwkSet } from '#/modules/oauth-server/keystore';
-import { resourceUri } from '#/modules/oauth-server/resources';
+import { type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 
 interface VerifiedToken {
   actorId: string;
-  tenantId: string;
+  organizationId: string;
   /** Explicit scope mask carried by the token; never implicitly expands to full actor bindings. */
   scopes: AccessScope[];
   clientId: string;
@@ -26,10 +26,10 @@ export type VerifiedAccessToken =
 /** Coerces unknown auth method claims to null; tenant auth-method policies reject null methods. */
 const authMethodClaimSchema = z.enum(knownAuthMethods).nullable().catch(null);
 
-/** Expected JWT claim shape for issued access tokens, including legacy claim names for one release. */
+/** Expected JWT claim shape for issued access tokens. */
 const accessTokenClaimsSchema = z.object({
   sub: z.string().optional(),
-  tenant_id: z.string().optional(),
+  organization_id: z.string().optional(),
   client_id: z.string().optional(),
   scope: z.string().optional(),
   actor_kind: z.string().optional(),
@@ -37,8 +37,6 @@ const accessTokenClaimsSchema = z.object({
   key_id: z.string().optional(),
   installation_id: z.string().optional(),
   auth_method: z.string().nullable().optional(),
-  /** Legacy alias for `auth_method`; remove after prior-release tokens expire. */
-  auth_strategy: z.string().nullable().optional(),
   connection_id: z.string().nullable().optional(),
 });
 
@@ -52,34 +50,34 @@ export function bearerJwtFrom(ctx: RequestContext): string | null {
 
 /**
  * Verifies an access token locally: its audience must be one of the route's resources (RFC 8707).
+ * @param audiences - The resources the route serves, all of one organization.
  * @throws AppError 401 `unauthorized` with `meta.reason` `token_expired` for an expired token, else `invalid_token`.
  */
-export async function verifyAccessToken(jwt: string, route: { tenantId: string; organizationId?: string }): Promise<VerifiedAccessToken> {
-  const audiences = [resourceUri({ type: 'api', tenantId: route.tenantId })];
-  if (route.organizationId) audiences.push(resourceUri({ type: 'mcp', tenantId: route.tenantId, organizationId: route.organizationId }));
-
+export async function verifyAccessToken(jwt: string, audiences: ResourceRef[]): Promise<VerifiedAccessToken> {
   try {
+    // An empty list never means any audience: a route without a resource accepts no token.
+    if (!audiences.length) throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'invalid_token' } });
     // Enforce `at+jwt` to distinguish access tokens from other issuer JWTs (RFC 9068 §4).
-    const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), { issuer: appConfig.oauthUrl, audience: audiences, typ: 'at+jwt' });
+    const { payload } = await jwtVerify(jwt, await getPublicJwkSet(), {
+      issuer: appConfig.oauthUrl,
+      audience: audiences.map(resourceUri),
+      typ: 'at+jwt',
+    });
     const claims = accessTokenClaimsSchema.parse(payload);
-    if (claims.sub && claims.tenant_id && claims.client_id) {
+    if (claims.sub && claims.organization_id && claims.client_id) {
       const scopes = accessScopes.parse(claims.scope);
-      const token = { actorId: claims.sub, tenantId: claims.tenant_id, scopes, clientId: claims.client_id };
+      const token = { actorId: claims.sub, organizationId: claims.organization_id, scopes, clientId: claims.client_id };
       if (claims.actor_kind === 'user' && claims.gid) {
         return {
           ...token,
           kind: 'user',
           grantId: claims.gid,
-          authMethod: authMethodClaimSchema.parse(claims.auth_method ?? claims.auth_strategy),
+          authMethod: authMethodClaimSchema.parse(claims.auth_method),
           connectionId: claims.connection_id ?? null,
         };
       }
-      // Legacy `actor_kind: 'service'` from prior release; remove alongside `auth_strategy`.
-      const legacy = claims.actor_kind === 'service';
-      if ((legacy || claims.actor_kind === 'service_account') && claims.key_id) return { ...token, kind: 'service_account', keyId: claims.key_id };
-      if ((legacy || claims.actor_kind === 'installation') && claims.installation_id) {
-        return { ...token, actorId: claims.installation_id, kind: 'installation' };
-      }
+      if (claims.actor_kind === 'service_account' && claims.key_id) return { ...token, kind: 'service_account', keyId: claims.key_id };
+      if (claims.actor_kind === 'installation' && claims.installation_id) return { ...token, actorId: claims.installation_id, kind: 'installation' };
     }
     throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: 'invalid_token' } });
   } catch (error) {

@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findUserSsoConnection } from '#/modules/connections/connections-queries';
 import { holdsMembershipInTenant } from '#/modules/memberships/memberships-queries';
+import { loadTenant } from '#/modules/tenants/load-tenant';
 import { setAdmittedUserActor } from './admitted-bindings';
 import { setServiceActor } from './machine-guard';
 import { clearTenantCache, setTenantCache } from './tenant-cache';
@@ -11,32 +12,39 @@ import { thrownBy } from './tests/thrown-by';
 
 vi.mock('#/modules/connections/connections-queries', () => ({ findUserSsoConnection: vi.fn() }));
 vi.mock('#/modules/memberships/memberships-queries', () => ({ holdsMembershipInTenant: vi.fn() }));
+// Spied, not replaced: a case asserts that no lookup ran.
+vi.mock('#/modules/tenants/load-tenant', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('#/modules/tenants/load-tenant')>();
+  return { loadTenant: vi.fn(actual.loadTenant) };
+});
 
 // The tenant row comes from the cache: these cases never reach the database lookup.
-const testTenantId = 'tenant1';
-const otherTenantId = 'tenant2';
+const testOrgId = '0193e2c1-7a00-7000-8000-000000000001';
+const otherOrgId = '0193e2c1-7a00-7000-8000-000000000002';
 
+// A test mock: the row holds only the fields the guard reads.
 const tenantRow = (status = 'active', authMethods: string[] = []) =>
-  ({ id: testTenantId, status, createdBy: 'founder', restrictions: {}, authMethods }) as never;
+  ({ id: testOrgId, status, createdBy: 'founder', restrictions: {}, authMethods }) as never;
 
-const membership = (tenantId: string) =>
-  ({ tenantId, channelType: 'organization', channelId: 'org-1', organizationId: 'org-1', role: 'member', userId: 'u1' }) as never;
+// A test mock: a binding without its ids and stamps.
+const membership = (organizationId: string) =>
+  ({ channelType: 'organization', channelId: organizationId, organizationId, role: 'member', userId: 'u1' }) as never;
 
 interface Actor {
   kind: 'user' | 'service_account';
   id: string;
   bindings: unknown[];
   scopes: null;
-  tenantId?: string;
+  organizationId?: string;
   authMethod?: string | null;
   connectionId?: string;
 }
 
 /** The context the actor's guard leaves behind, with its bindings admitted per tenant. */
-const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; tenantId?: string | undefined }) => {
+const mockCtx = async (opts: { actor?: Actor; isSystemAdmin?: boolean; organizationId?: string | undefined }) => {
   const vars: Record<string, unknown> = { isSystemAdmin: opts.isSystemAdmin ?? false };
   const ctx = {
-    req: { param: (name: string) => (name === 'tenantId' ? opts.tenantId : undefined) },
+    req: { param: (name: string) => (name === 'organizationId' ? opts.organizationId : undefined) },
     var: vars,
     set: vi.fn((key: string, value: unknown) => {
       vars[key] = value;
@@ -60,10 +68,10 @@ const run = async (ctx: Awaited<ReturnType<typeof mockCtx>>) => {
 const runExpectingError = (ctx: Awaited<ReturnType<typeof mockCtx>>) => thrownBy(() => run(ctx), 'tenantGuard');
 
 const user = (bindings: unknown[]): Actor => ({ kind: 'user', id: 'u1', bindings, scopes: null });
-const service = (tenantId: string, bindings: unknown[] = [membership(tenantId)]): Actor => ({
+const service = (organizationId: string, bindings: unknown[] = [membership(organizationId)]): Actor => ({
   kind: 'service_account',
   id: 'sa1',
-  tenantId,
+  organizationId,
   bindings,
   scopes: null,
 });
@@ -71,7 +79,7 @@ const service = (tenantId: string, bindings: unknown[] = [membership(tenantId)])
 describe('tenantGuard', () => {
   beforeEach(() => {
     clearTenantCache();
-    setTenantCache(testTenantId, tenantRow());
+    setTenantCache(testOrgId, tenantRow());
     vi.mocked(findUserSsoConnection).mockReset().mockResolvedValue(undefined);
     vi.mocked(holdsMembershipInTenant).mockReset().mockResolvedValue(true);
   });
@@ -79,100 +87,110 @@ describe('tenantGuard', () => {
   describe('sign-in methods (tenants.authMethods)', () => {
     const bound = { id: 'conn-1' };
     const member = (authMethod: string | null, connectionId?: string): Actor => ({
-      ...user([membership(testTenantId)]),
+      ...user([membership(testOrgId)]),
       authMethod,
       connectionId,
     });
 
     it('refuses a member who holds an identity through the connection but signed in another way, naming the entry', async () => {
-      setTenantCache(testTenantId, tenantRow('active', ['surfconext']));
+      setTenantCache(testOrgId, tenantRow('active', ['surfconext']));
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
 
-      const error = await runExpectingError(await mockCtx({ actor: member('magic'), tenantId: testTenantId }));
+      const error = await runExpectingError(await mockCtx({ actor: member('magic'), organizationId: testOrgId }));
       expect(error.status).toBe(403);
       expect(error.type).toBe('sso_required');
       expect(error.meta).toMatchObject({ connectionId: 'conn-1', entryPath: '/auth/sso/conn-1' });
 
       // A token minted before the claim existed carries no method: refused the same way.
-      expect((await runExpectingError(await mockCtx({ actor: member(null), tenantId: testTenantId }))).type).toBe('sso_required');
+      expect((await runExpectingError(await mockCtx({ actor: member(null), organizationId: testOrgId }))).type).toBe('sso_required');
 
       // The system role exempts no member from the policy.
-      expect((await runExpectingError(await mockCtx({ actor: member('magic'), isSystemAdmin: true, tenantId: testTenantId }))).type).toBe(
+      expect((await runExpectingError(await mockCtx({ actor: member('magic'), isSystemAdmin: true, organizationId: testOrgId }))).type).toBe(
         'sso_required',
       );
 
       // An identity without a membership learns nothing of the tenant's sign-in methods.
       vi.mocked(holdsMembershipInTenant).mockResolvedValue(false);
-      const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authMethod: 'magic' }, tenantId: testTenantId }));
+      const former = await runExpectingError(await mockCtx({ actor: { ...user([]), authMethod: 'magic' }, organizationId: testOrgId }));
       expect(former.type).toBe('forbidden');
       expect(former.meta).toEqual({ resource: 'tenant' });
     });
 
     it('admits an allowed method without a lookup, a federation sign-in through the connection, an external without an identity, a service account, and every tenant without a policy', async () => {
-      setTenantCache(testTenantId, tenantRow('active', ['surfconext', 'passkey']));
-      expect(await run(await mockCtx({ actor: member('passkey'), tenantId: testTenantId }))).toHaveBeenCalled();
+      setTenantCache(testOrgId, tenantRow('active', ['surfconext', 'passkey']));
+      expect(await run(await mockCtx({ actor: member('passkey'), organizationId: testOrgId }))).toHaveBeenCalled();
       expect(findUserSsoConnection).not.toHaveBeenCalled();
 
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
-      expect(await run(await mockCtx({ actor: member('surfconext', 'conn-1'), tenantId: testTenantId }))).toHaveBeenCalled();
+      expect(await run(await mockCtx({ actor: member('surfconext', 'conn-1'), organizationId: testOrgId }))).toHaveBeenCalled();
 
       vi.mocked(findUserSsoConnection).mockResolvedValue(undefined);
-      expect(await run(await mockCtx({ actor: member('magic'), tenantId: testTenantId }))).toHaveBeenCalled();
-      expect(findUserSsoConnection).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', tenantId: testTenantId });
+      expect(await run(await mockCtx({ actor: member('magic'), organizationId: testOrgId }))).toHaveBeenCalled();
+      expect(findUserSsoConnection).toHaveBeenCalledWith(expect.anything(), { userId: 'u1', organizationId: testOrgId });
 
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
-      expect(await run(await mockCtx({ actor: service(testTenantId), tenantId: testTenantId }))).toHaveBeenCalled();
+      expect(await run(await mockCtx({ actor: service(testOrgId), organizationId: testOrgId }))).toHaveBeenCalled();
 
-      setTenantCache(testTenantId, tenantRow('active', []));
-      expect(await run(await mockCtx({ actor: member('magic'), tenantId: testTenantId }))).toHaveBeenCalled();
+      setTenantCache(testOrgId, tenantRow('active', []));
+      expect(await run(await mockCtx({ actor: member('magic'), organizationId: testOrgId }))).toHaveBeenCalled();
     });
   });
 
-  it('admits a member of the tenant and sets tenant context', async () => {
-    const ctx = await mockCtx({ actor: user([membership(testTenantId)]), tenantId: 'TENANT1' });
+  it('admits a member of the organization and sets the tenant and the lowercased organization id', async () => {
+    const ctx = await mockCtx({ actor: user([membership(testOrgId)]), organizationId: testOrgId.toUpperCase() });
     const next = await run(ctx);
     expect(next).toHaveBeenCalled();
-    expect(ctx.set).toHaveBeenCalledWith('tenantId', testTenantId);
+    expect(ctx.set).toHaveBeenCalledWith('organizationId', testOrgId);
+    expect(ctx.set).toHaveBeenCalledWith('tenant', tenantRow());
   });
 
-  it('refuses a user with no membership in the tenant', async () => {
-    const error = await runExpectingError(await mockCtx({ actor: user([membership(otherTenantId)]), tenantId: testTenantId }));
+  it('refuses a user with no membership in the organization', async () => {
+    const error = await runExpectingError(await mockCtx({ actor: user([membership(otherOrgId)]), organizationId: testOrgId }));
     expect(error.status).toBe(403);
   });
 
   it("refuses a system admin and the tenant's creator without a membership", async () => {
-    const systemAdmin = await runExpectingError(await mockCtx({ actor: user([]), isSystemAdmin: true, tenantId: testTenantId }));
+    const systemAdmin = await runExpectingError(await mockCtx({ actor: user([]), isSystemAdmin: true, organizationId: testOrgId }));
     expect(systemAdmin.status).toBe(403);
     expect(systemAdmin.meta).toEqual({ resource: 'tenant' });
 
     const creator: Actor = { kind: 'user', id: 'founder', bindings: [], scopes: null };
-    const error = await runExpectingError(await mockCtx({ actor: creator, tenantId: testTenantId }));
+    const error = await runExpectingError(await mockCtx({ actor: creator, organizationId: testOrgId }));
     expect(error.status).toBe(403);
     expect(error.meta).toEqual({ resource: 'tenant' });
   });
 
-  it('refuses a service account whose API key belongs to another tenant, before any lookup', async () => {
-    // No cache entry for the URL tenant: a lookup would have to hit the database.
-    const error = await runExpectingError(await mockCtx({ actor: service(testTenantId), tenantId: otherTenantId }));
+  it('refuses a service account whose API key belongs to another organization, before any lookup', async () => {
+    const ctx = await mockCtx({ actor: service(testOrgId), organizationId: otherOrgId });
+    vi.mocked(loadTenant).mockClear();
+    const error = await runExpectingError(ctx);
     expect(error.status).toBe(403);
+    expect(loadTenant).not.toHaveBeenCalled();
   });
 
-  it('admits a service account in its own tenant only when it holds a grant there', async () => {
-    expect(await run(await mockCtx({ actor: service(testTenantId), tenantId: testTenantId }))).toHaveBeenCalled();
-    const error = await runExpectingError(await mockCtx({ actor: service(testTenantId, []), tenantId: testTenantId }));
+  it('admits a service account in its own organization only when it holds a grant there', async () => {
+    expect(await run(await mockCtx({ actor: service(testOrgId), organizationId: testOrgId }))).toHaveBeenCalled();
+    const error = await runExpectingError(await mockCtx({ actor: service(testOrgId, []), organizationId: testOrgId }));
     expect(error.status).toBe(403);
+    const elsewhere = await runExpectingError(await mockCtx({ actor: service(testOrgId, [membership(otherOrgId)]), organizationId: testOrgId }));
+    expect(elsewhere.status).toBe(403);
   });
 
-  it('refuses an inactive tenant alike for a member and an outsider, and a missing tenant id', async () => {
-    setTenantCache(testTenantId, tenantRow('suspended'));
-    const member = await runExpectingError(await mockCtx({ actor: user([membership(testTenantId)]), tenantId: testTenantId }));
+  it('refuses an inactive tenant alike for a member and an outsider, an id of another shape, and a missing id', async () => {
+    setTenantCache(testOrgId, tenantRow('suspended'));
+    const member = await runExpectingError(await mockCtx({ actor: user([membership(testOrgId)]), organizationId: testOrgId }));
     expect(member.status).toBe(403);
     expect(member.meta).toEqual({ resource: 'tenant' });
 
-    const outsider = await runExpectingError(await mockCtx({ actor: user([membership(otherTenantId)]), tenantId: testTenantId }));
+    const outsider = await runExpectingError(await mockCtx({ actor: user([membership(otherOrgId)]), organizationId: testOrgId }));
     expect(outsider.status).toBe(403);
     expect(outsider.meta).toEqual({ resource: 'tenant' });
 
-    expect((await runExpectingError(await mockCtx({ actor: user([]), tenantId: undefined }))).status).toBe(400);
+    // An id that is no UUID never reaches the uuid column: the same 403 as an unknown tenant.
+    const malformed = await runExpectingError(await mockCtx({ actor: user([]), organizationId: 'acme' }));
+    expect(malformed.status).toBe(403);
+    expect(malformed.meta).toEqual({ resource: 'tenant' });
+
+    expect((await runExpectingError(await mockCtx({ actor: user([]), organizationId: undefined }))).status).toBe(400);
   });
 });

@@ -39,7 +39,7 @@ const tenantColumns = pick(tenantsTable, [
 
 const tenantOrderColumns = { organization: organizationsTable.name, createdAt: tenantsTable.createdAt };
 
-/** Tenant rows joined with the organization each holds (organizations.tenant_id is unique). */
+/** Tenant rows joined with the organization each holds, which shares the tenant's id. */
 const selectTenants = (ctx: DbContext) =>
   ctx.var.db
     .select({
@@ -47,7 +47,7 @@ const selectTenants = (ctx: DbContext) =>
       organization: minimalBaseColumns(organizationsTable),
     })
     .from(tenantsTable)
-    .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
+    .leftJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .$dynamic();
 
 type TenantRow = Awaited<ReturnType<typeof selectTenants>>[number];
@@ -59,14 +59,14 @@ const toTenant = ({ organization, ...tenant }: TenantRow) => ({
   organization: organization && toMinimalBase('organization', organization),
 });
 
-/** Admits a row whose tenant (the `tenantId` column) is of one of `kinds`; an empty `kinds` admits no row. */
-export const tenantKindWhere = (tenantId: AnyPgColumn, kinds: TenantKind[]): SQL =>
+/** Admits a row whose tenant (the `organizationId` column) is of one of `kinds`; an empty `kinds` admits no row. */
+export const tenantKindWhere = (organizationId: AnyPgColumn, kinds: TenantKind[]): SQL =>
   kinds.length === 0
     ? sql`false`
-    : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${tenantId} AND ${inArray(tenantsTable.kind, kinds)})`;
+    : sql`EXISTS (SELECT 1 FROM ${tenantsTable} WHERE ${tenantsTable.id} = ${organizationId} AND ${inArray(tenantsTable.kind, kinds)})`;
 
 interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
-  /** Searches the organization's name and the tenant id. */
+  /** Searches the organization's name and slug. */
   q?: string;
   status?: TenantModel['status'];
   kinds: TenantKind[];
@@ -77,7 +77,7 @@ interface FindTenantsPageOpts extends OrderBy<typeof tenantListQuerySchema> {
 /** A page of tenants of `kinds`, each with its organization, and the total. */
 export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field, direction, limit, offset }: FindTenantsPageOpts) => {
   const filter = and(
-    searchFilter([organizationsTable.name, tenantsTable.id], q),
+    searchFilter([organizationsTable.name, organizationsTable.slug], q),
     status ? eq(tenantsTable.status, status) : undefined,
     inArray(tenantsTable.kind, kinds),
   );
@@ -94,7 +94,7 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field,
   const totalQuery = ctx.var.db
     .select({ total: count() })
     .from(tenantsTable)
-    .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
+    .leftJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .where(filter);
   return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
 };
@@ -125,7 +125,10 @@ interface TenantCreatorOpts {
 
 /** The demo tenant the user is a member of, also one they did not create: an app may seat guests in a demo. */
 export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: string }) => {
-  const memberOf = ctx.var.db.select({ tenantId: membershipsTable.tenantId }).from(membershipsTable).where(eq(membershipsTable.userId, userId));
+  const memberOf = ctx.var.db
+    .select({ organizationId: membershipsTable.organizationId })
+    .from(membershipsTable)
+    .where(eq(membershipsTable.userId, userId));
   // A demo past its end or deleted is over before the sweep removes it
   return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), tenantServesWhere()) });
 };
@@ -214,15 +217,15 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
   ctx.var.db
     .select({ ...pick(tenantsTable, ['id', 'kind', 'status', 'statusChangedAt', 'expiresAt']), organizationName: organizationsTable.name })
     .from(tenantsTable)
-    .leftJoin(organizationsTable, eq(organizationsTable.tenantId, tenantsTable.id))
+    .leftJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .where(dueForRemoval(opts));
 
 /**
  * Removes a due tenant, its owned records, and queues its stored files after re-checking dueness under row lock.
  * @returns Whether the tenant was still due and removed.
  */
-export const removeDueTenant = async (ctx: DbContext, { tenantId }: { tenantId: string }): Promise<boolean> =>
+export const removeDueTenant = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
-    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${tenantId}) AS removed`);
+    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${id}) AS removed`);
     return rows[0].removed;
   });

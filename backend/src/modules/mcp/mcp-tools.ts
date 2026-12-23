@@ -34,7 +34,7 @@ export interface McpTool {
 }
 
 /** Route parameters the MCP endpoint already resolved; never model input. */
-const routeParams = ['tenantId', 'organizationId'];
+const routeParams = ['organizationId'];
 
 /** Sync-engine range-fetch cursors on product lists; never model input. */
 const syncQueryParams = ['afterSeq', 'untilSeq'];
@@ -173,7 +173,7 @@ function buildTool(app: OpenAPIHono<Env>, route: RouteConfig & { 'x-enabled-by'?
       const unroutable = paramKeys.find((key) => unroutableSegments.has(String(rawParams[key] ?? '')));
       if (unroutable) return { ok: false, type: 'invalid_request', detail: `${unroutable}: not an id` };
 
-      const values: Record<string, unknown> = { ...rawParams, tenantId: ctx.var.tenantId, organizationId: ctx.var.organizationId };
+      const values: Record<string, unknown> = { ...rawParams, organizationId: ctx.var.organizationId };
       const path = route.path.replace(/\{(\w+)\}/g, (_, key: string) => encodeURIComponent(String(values[key] ?? '')));
       const search = new URLSearchParams();
       for (const [key, value] of Object.entries(rawQuery)) {

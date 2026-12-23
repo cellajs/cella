@@ -77,7 +77,7 @@ const { runExport } = await import('~/modules/bundle/on-demand/run-export');
 
 const options = (level: ExportLevel, signal = new AbortController().signal) => ({ level, signal, onProgress: () => {} });
 
-const scope = { tenantId: 't', organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
+const scope = { organizationId: 'o', entityType: 'organization' as const, id: 'o', name: 'Acme' };
 const content: BundleManifestContent = {
   createdAt: '2026-11-30T10:00:00.000Z',
   scope: { entityType: 'organization', id: 'o', name: 'Acme' },
@@ -108,7 +108,6 @@ const definition = (entries: BundleEntry[]) => ({
 const row = (id: string, volumeCount: number, status = 'building') => ({
   id,
   entityType: 'bundle',
-  tenantId: 't',
   organizationId: 'o',
   name: 'Acme export',
   status,

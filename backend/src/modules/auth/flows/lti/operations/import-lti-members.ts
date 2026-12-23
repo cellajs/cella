@@ -24,7 +24,7 @@ import { findConnectionById, holdConnection } from '#/modules/connections/connec
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
@@ -97,9 +97,9 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
 
   try {
     const [tenant, organization, channel] = await Promise.all([
-      findTenant(dbCtx, { where: eq(tenantsTable.id, connection.tenantId) }),
-      findOrganizationByTenant(dbCtx, { tenantId: connection.tenantId }),
-      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, tenantId: connection.tenantId }),
+      findTenant(dbCtx, { where: eq(tenantsTable.id, connection.organizationId) }),
+      findOrganizationById(dbCtx, { id: connection.organizationId }),
+      resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, organizationId: connection.organizationId }),
     ]);
     if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || (await archiveClosesJoin(dbCtx, channel)))
       return record(0, 'inactive');

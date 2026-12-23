@@ -43,7 +43,7 @@ export async function readMemberships(userId: string): Promise<{ version?: strin
       membership: { ...membershipBaseSelect, createdAt: membershipsTable.createdAt, createdBy: membershipsTable.createdBy },
     })
     .from(actorsTable)
-    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, actorsTable.id), undeletedTenantWhere(membershipsTable.tenantId)))
+    .leftJoin(membershipsTable, and(eq(membershipsTable.userId, actorsTable.id), undeletedTenantWhere(membershipsTable.organizationId)))
     .where(eq(actorsTable.id, userId));
   const rows = await executeNamed(query);
 

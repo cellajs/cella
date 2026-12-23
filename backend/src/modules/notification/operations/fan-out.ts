@@ -27,11 +27,6 @@ import { sendInstantEmails } from '#/modules/notification/operations/send-instan
 import { isPushSendConfigured, sendNotificationPush } from '#/modules/push/push-sender';
 import { log } from '#/utils/logger';
 
-interface EventIds {
-  organizationId: string;
-  tenantId: string;
-}
-
 /** Runs off the activity bus, outside any request. */
 const dbCtx = { var: { db: baseDb } };
 
@@ -42,7 +37,7 @@ const dbCtx = { var: { db: baseDb } };
 export async function fanOutNotifications(event: ProductActivityEvent): Promise<void> {
   const source = getNotificationSource(event.entityType);
   if (!source) return;
-  const { organizationId, tenantId } = event;
+  const { organizationId } = event;
 
   // A row notifies only through mentions or the source's recipient rule: a row with neither is not re-read.
   const changes = event.rows.flatMap((row) => {
@@ -54,10 +49,9 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
   // An event carries only the rows' permission columns: the rows are re-read with their body.
   const subjectIds = [...new Set(changes.map(({ subjectId }) => subjectId))];
   const subjects = new Map(
-    (await tenantReadById(tenantId, (tx) => findSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
+    (await tenantReadById(organizationId, (tx) => findSubjectRows(source, tx, subjectIds, { body: true }))).map((subject) => [subject.id, subject]),
   );
 
-  const ids: EventIds = { organizationId, tenantId };
   const told: WrittenNotification[] = [];
   // In commit order: a later write of a subject sees who an earlier write told.
   for (const { row, subjectId, readsMentions } of changes) {
@@ -65,7 +59,7 @@ export async function fanOutNotifications(event: ProductActivityEvent): Promise<
     if (!subject) continue;
     const mentionsAreNew = event.action !== 'create' || source.declaration.readsMentionsOnCreate?.(subject) !== false;
     try {
-      told.push(...(await fanOutRow(ids, row, source, subject, readsMentions && mentionsAreNew)));
+      told.push(...(await fanOutRow(organizationId, row, source, subject, readsMentions && mentionsAreNew)));
     } catch (error) {
       log.error('Notification fan-out failed for row', { error, activityId: row.activityId, subjectId });
     }
@@ -82,7 +76,7 @@ function mayAddMentions(action: ActivityAction, { changedFields }: ActivityRow):
 
 /** Writes one row's notifications, then signals and pushes the recipients written; returns their rows. */
 async function fanOutRow(
-  { organizationId, tenantId }: EventIds,
+  organizationId: string,
   { activityId, actorId }: ActivityRow,
   source: NotificationSource,
   row: NotificationSubjectRow,
@@ -101,13 +95,13 @@ async function fanOutRow(
 
   const { resolveRecipients, resolveThreadId } = source.declaration;
   if (resolveRecipients) {
-    const recipients = await tenantReadById(tenantId, (tx) => resolveRecipients(tx, row));
+    const recipients = await tenantReadById(organizationId, (tx) => resolveRecipients(tx, row));
     for (const recipient of recipients) add(recipient.userId, recipient.kind);
   }
 
   if (candidates.size === 0) return [];
 
-  const place = { ...productLocationOf(entityType, { ...row, tenantId }), threadId: resolveThreadId?.(row) ?? row.id };
+  const place = { ...productLocationOf(entityType, row), threadId: resolveThreadId?.(row) ?? row.id };
   const allowed = await filterByReadAccess(entityType, row, place.channelId, [...candidates.values()]);
   if (allowed.length === 0) return [];
 

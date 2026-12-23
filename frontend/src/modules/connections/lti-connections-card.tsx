@@ -156,7 +156,7 @@ function LtiConnectionTile({ connection, path }: { connection: Connection; path:
 /** The LTI platforms the organization is connected to, a list of the Integrations card. */
 export function LtiConnectionsList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
-  const path = { tenantId: organization.tenantId, organizationId: organization.id };
+  const path = { organizationId: organization.id };
   const connections = useSuspenseQuery(ltiConnectionsQueryOptions(path)).data.results;
   const { mutate: createLink, isPending } = useCreateLtiRegistrationLinkMutation();
   // Component state only, never the persisted query cache: the link registers a platform for this tenant

@@ -2,15 +2,16 @@
 
 import { faker } from '@faker-js/faker';
 import { config } from 'shared/config/config.default';
-import { mockListPage, mockTenantId, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockTimestamps, mockUuid, withFakerSeed } from '#/mocks';
 import { mockActorRef } from '#/schemas/entity-base-mocks';
 
 export const mockTenantResponse = (key = 'tenant:default') =>
   withFakerSeed(key, () => {
     const name = faker.company.name();
     const timestamps = mockTimestamps();
+    const id = mockUuid();
     return {
-      id: mockTenantId(),
+      id,
       kind: 'live' as const,
       status: 'active' as const,
       statusChangedAt: timestamps.createdAt,
@@ -22,7 +23,7 @@ export const mockTenantResponse = (key = 'tenant:default') =>
       updatedBy: null,
       ...timestamps,
       organization: {
-        id: mockUuid(),
+        id,
         name,
         slug: faker.helpers.slugify(name).toLowerCase(),
         thumbnailUrl: null,

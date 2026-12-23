@@ -122,7 +122,7 @@ export async function updateProductsOp<K extends ProductEntityType, I extends { 
 }
 
 /** Product table columns required for server-driven updates. */
-export type UpdatableTable = PgTable & Record<'id' | 'tenantId' | 'organizationId' | 'updatedAt', PgColumn>;
+export type UpdatableTable = PgTable & Record<'id' | 'organizationId' | 'updatedAt', PgColumn>;
 
 interface ProductWrite<K extends ProductEntityType> {
   entityType: K;
@@ -132,7 +132,7 @@ interface ProductWrite<K extends ProductEntityType> {
 
 /**
  * Writes `ops` (and extra non-clocked `columns`) to a locked product row, returning whether any fields changed.
- * @throws AppError 404 when the row is no longer in the request's tenant and organization.
+ * @throws AppError 404 when the row is no longer in the request's organization.
  */
 export async function writeServerUpdate<K extends ProductEntityType>(
   txCtx: ActorContext,

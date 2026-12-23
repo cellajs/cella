@@ -34,8 +34,8 @@ vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () =
 const { getCollab } = await import('../collab/sessions');
 
 const entityType = 'attachment';
-/** A document of tenant-1, identified as the relay identifies its session and rows. */
-const docOf = (entityId: string): YjsDocKey => ({ entityType, entityId, tenantId: 'tenant-1' });
+/** A document of org-1, identified as the relay identifies its session and rows. */
+const docOf = (entityId: string): YjsDocKey => ({ entityType, entityId, organizationId: 'org-1' });
 const relay = await startRelayServer();
 const usedDocs = new Set<string>();
 
@@ -49,7 +49,7 @@ const socketCount = (entityId: string) => getCollab(docOf(entityId))?.sockets.si
 
 function open(userId: string, entityId: string) {
   usedDocs.add(entityId);
-  const token = createSignedToken({ userId, entityType, entityId, tenantId: 'tenant-1' });
+  const token = createSignedToken({ userId, entityType, entityId, organizationId: 'org-1' });
   return openSocket(`${relay.baseUrl}/${entityId}?token=${token}`);
 }
 
@@ -165,7 +165,7 @@ describe('upgrade: presence leave', () => {
     const doc = 'doc-presence-leave';
     usedDocs.add(doc);
     // A real y-websocket client: its awareness applies the relay's frames like the app's client does.
-    const token = createSignedToken({ userId: 'user-p', entityType, entityId: doc, tenantId: 'tenant-1' });
+    const token = createSignedToken({ userId: 'user-p', entityType, entityId: doc, organizationId: 'org-1' });
     const peer = new WebsocketProvider(relay.baseUrl, doc, new Y.Doc(), {
       params: { token },
       WebSocketPolyfill: WsWebSocket as never,

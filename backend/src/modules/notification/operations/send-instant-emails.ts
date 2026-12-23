@@ -66,7 +66,7 @@ export async function sendInstantEmails(rows: WrittenNotification[], subjects: M
         subjectName: threadNames.get(notification.threadId) ?? '',
         excerpt: htmlToExcerpt(descriptionText(subject.description), excerptLength),
         link: buildNotificationLink(appConfig.frontendUrl, {
-          ...pick(notification, ['tenantId', 'organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'threadId']),
+          ...pick(notification, ['organizationId', 'channelId', 'channelType', 'productType', 'subjectId', 'threadId']),
           nid: notification.id,
         }),
       };

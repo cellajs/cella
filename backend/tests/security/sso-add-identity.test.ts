@@ -93,7 +93,7 @@ describe('starting an institution sign-in', async () => {
     const [connection] = await db
       .insert(connectionsTable)
       .values({
-        tenantId: organization.tenantId,
+        organizationId: organization.id,
         kind: 'sso',
         federation: 'surfconext',
         name: 'Hogeschool Utrecht',

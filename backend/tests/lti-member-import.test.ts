@@ -149,7 +149,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       .values({
         id,
         privateJwk: await mintConnectionKey(id),
-        tenantId: side.org.tenantId,
+        organizationId: side.org.id,
         kind: 'lti',
         issuer,
         clientId,
@@ -173,7 +173,6 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       { var: { db } },
       {
         values: {
-          tenantId: side.org.tenantId,
           organizationId: side.org.id,
           issuer: connection.issuer ?? '',
           connectionId: connection.id,
@@ -192,8 +191,8 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const contextRow = async (id: string) => (await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.id, id)))[0];
 
   /** Sets the tenant's member limit to the seats its organization holds now, plus `free`. */
-  const limitSeats = async ({ org }: { org: { id: string; tenantId: string } }, free: number) => {
-    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
+  const limitSeats = async ({ org }: { org: { id: string } }, free: number) => {
+    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, org.id));
     const user = (await countTakenSeats({ var: { db } }, { organizationId: org.id })) + free;
     await db
       .update(tenantsTable)
@@ -233,9 +232,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     /** Tenant A as the platform with two learners, tenant B as an LTI tool approved and placed in A's organization. */
     async function connectThroughRegistration({ grantedScopes = ['member:read'] }: { grantedScopes?: AccessScope[] } = {}) {
       const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
-      const learners = await Promise.all(
-        [1, 2].map(() => createFactorOrgUser(call, platformSide.org.tenantId, platformSide.org.id, `lti-${nanoid(8)}`, memberRole)),
-      );
+      const learners = await Promise.all([1, 2].map(() => createFactorOrgUser(platformSide.org.id, `lti-${nanoid(8)}`, memberRole)));
       // The LTI tool's key set lives on the API's listener.
       await maintenanceDb
         .update(oauthClientsTable)
@@ -359,10 +356,10 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   // Attack: a platform's list tries to lower a member's role or remove someone the connection never provisioned.
   it('lowers no organization role and removes no one it did not provision, listed or not', async () => {
     const side = await connectToFakePlatform();
-    const unlisted = await createFactorOrgUser(call, side.org.tenantId, side.org.id, `lti-${nanoid(8)}`, memberRole);
+    const unlisted = await createFactorOrgUser(side.org.id, `lti-${nanoid(8)}`, memberRole);
     await db
       .insert(identitiesTable)
-      .values({ userId: side.admin.id, kind: 'lti', tenantId: side.org.tenantId, provider: side.issuer, subject: 'lms-teacher', email: null });
+      .values({ userId: side.admin.id, kind: 'lti', organizationId: side.org.id, provider: side.issuer, subject: 'lms-teacher', email: null });
     const api = fakePlatformApi(() => ({
       members: [
         { user_id: 'lms-teacher', roles: [lisContextRoles.learner] },
@@ -397,10 +394,10 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   // Contract: a whole list holds a context's current members (NRPS 2.0, sections 2.3 and 2.4.1).
   it('ends what a context gave the people a list held and its whole list leaves out or names inactive, and keeps what holds them another way', async () => {
     const side = await connectToFakePlatform();
-    const invited = await createFactorOrgUser(call, side.org.tenantId, side.org.id, `lti-${nanoid(8)}`, memberRole);
+    const invited = await createFactorOrgUser(side.org.id, `lti-${nanoid(8)}`, memberRole);
     await db
       .insert(identitiesTable)
-      .values({ userId: invited.id, kind: 'lti', tenantId: side.org.tenantId, provider: side.issuer, subject: 'lms-invited', email: null });
+      .values({ userId: invited.id, kind: 'lti', organizationId: side.org.id, provider: side.issuer, subject: 'lms-invited', email: null });
     const other = await addCourse(side, side.connection, `${side.issuer}/api/lti/courses/course-2/memberships`, 'course-2');
     const first = ['lms-left', 'lms-inactive', 'lms-both', 'lms-invited', 'lms-stays'].map((subject) => learner(subject));
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members: first })).options);
@@ -678,7 +675,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const side = await connectToFakePlatform();
     await db
       .insert(identitiesTable)
-      .values({ userId: side.admin.id, kind: 'lti', tenantId: side.org.tenantId, provider: side.issuer, subject: 'lms-teacher', email: null });
+      .values({ userId: side.admin.id, kind: 'lti', organizationId: side.org.id, provider: side.issuer, subject: 'lms-teacher', email: null });
     await importLtiMembersOp(
       side.context.id,
       fakePlatformApi(() => ({ members: [{ user_id: 'lms-early', roles: [lisContextRoles.learner] }] })).options,
@@ -882,7 +879,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const elsewhere = await orgWithAdmin();
     await db
       .insert(identitiesTable)
-      .values({ userId: elsewhere.admin.id, kind: 'lti', tenantId: side.org.tenantId, provider: side.issuer, subject: 'lms-returning', email: null });
+      .values({ userId: elsewhere.admin.id, kind: 'lti', organizationId: side.org.id, provider: side.issuer, subject: 'lms-returning', email: null });
     const api = fakePlatformApi(async () => {
       const deleted = await call(deleteLtiConnection, { path: { ...side.path, connectionId: side.connection.id }, headers: side.headers });
       expect(deleted.response.status).toBe(204);
@@ -1009,7 +1006,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       expect.objectContaining({ id: own.context.id, channel: expect.objectContaining({ id: own.org.id }), importFoundCount: 1, importIssue: null }),
     ]);
 
-    const member = await createFactorOrgUser(call, own.org.tenantId, own.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(own.org.id, `lti-${nanoid(8)}`, memberRole);
     await expectRefusal(
       await call(listLtiContexts, { path: own.path, headers: { ...defaultHeaders, Cookie: member.sessionCookie } }),
       403,

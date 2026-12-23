@@ -5,9 +5,9 @@ import { type TOptions, t } from 'i18next';
 import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
-import { tenantIdPattern } from 'shared/utils/nanoid';
+import { isUuid } from 'shared/utils/entity-id';
 import type { TemplateErrorKey } from '#/core/error';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import countries from '#json/countries.json';
 
 export { maxLength };
@@ -72,13 +72,11 @@ export const timeZoneSchema = z
   .refine(isTimeZone, translatedError('error:invalid_timezone'))
   .openapi({ description: 'IANA time zone identifier.', example: 'Europe/Amsterdam' });
 
-/** Lowercased before the pattern: a URL may spell the id in capitals, as the guards read it. */
-const tenantIdSchema = z.string().max(tenantIdLength).toLowerCase().regex(tenantIdPattern);
+/** The organization param of every route inside an organization, lowercased like the stored id; the guards read the raw param and lowercase it too. */
+export const organizationParamSchema = z.object({ organizationId: validIdSchema.toLowerCase() });
 
-export const tenantOnlyParamSchema = z.object({ tenantId: tenantIdSchema });
-
-/** Tenant and organization params, for RLS-enabled routes. */
-export const tenantOrgParamSchema = z.object({ tenantId: tenantIdSchema, organizationId: validIdSchema });
+/** The tenant param of the system admin routes `/tenants/{tenantId}`: the id of the tenant's organization. */
+export const tenantParamSchema = z.object({ tenantId: validUuidSchema.toLowerCase() });
 
 /** Cross-tenant user path param; visibility is enforced by caller access or system admin role. */
 export const userIdParamSchema = z.object({ userId: validIdSchema });
@@ -347,12 +345,13 @@ export const validDomainSchema = z
 
 // Explicit character ranges satisfy flagless OpenAPI patterns; dash-prefixed groups prevent catastrophic backtracking.
 const slugPattern = /^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/;
-/** Slug of 2 to 255 characters, lowercased after validation. */
+/** Slug of 2 to 255 characters, lowercased after validation; never UUID-shaped, since a URL reads a UUID in a slug position as an id. */
 export const validSlugSchema = z
   .string()
   .min(2, lengthError('Slug', 2))
   .max(maxLength.field, lengthError('Slug', 2))
   .regex(slugPattern, translatedError('error:invalid_slug'))
+  .refine((str) => !isUuid(str), translatedError('error:invalid_slug'))
   .transform((str) => str.toLowerCase().trim());
 
 /** Trimmed URL validated against allowed CDN hosts from runtime config. */

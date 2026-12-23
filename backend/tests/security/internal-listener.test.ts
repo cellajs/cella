@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'v
 import { env, serviceSecret } from '#/env';
 import { overrideConfig } from '../fixtures';
 import { expectRefusal } from '../helpers';
-import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
@@ -88,7 +87,6 @@ function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers
 
 /** The CDC socket and the materialize route serve only on the internal listener, to private peers with their secret. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const { internalApp, isCdcUpgradePath, servePublic, serveInternal } = await import('#/lib/listeners');
   const original = paragraph('original');
@@ -102,7 +100,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   const materializeBody = (text: string) => ({
     entityType: 'attachment',
     entityId: attachment.id,
-    tenantId: owner.tenantId,
     organizationId: owner.organization.id,
     editors: [owner.user.id],
     editedAt: new Date().toISOString(),
@@ -111,7 +108,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
 
   beforeAll(async () => {
     vi.unstubAllGlobals();
-    owner = await createTestTenant(call, 'internal-listener');
+    owner = await createTestTenant('internal-listener');
     attachment = await seedAttachment(owner, { description: original });
     publicServer = servePublic({ fetch: baseApp.fetch, port: 0, hostname: '127.0.0.1' });
     internal = serveInternal({ port: 0, hostname: '127.0.0.1' });

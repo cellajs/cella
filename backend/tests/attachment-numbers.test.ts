@@ -25,7 +25,7 @@ describe('attachment numbers', () => {
 
   const insertFile = async () => {
     const id = generateId();
-    await insertAttachmentIn(plan, { id, tenantId: organization.tenantId, createdBy: userId, name: 'report.pdf', filename: 'report.pdf' });
+    await insertAttachmentIn(plan, { id, createdBy: userId, name: 'report.pdf', filename: 'report.pdf' });
     return id;
   };
 

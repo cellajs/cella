@@ -28,9 +28,7 @@ const messageTraceSchema = z.object({
 /** A CDC message: the product rows one audience may read, or the whole row of a change that is no product. */
 const cdcMessageSchema = z.union([
   z.object({
-    activity: activitySchema
-      .omit(perRowActivityColumns)
-      .extend({ entityType: z.enum(appConfig.productEntityTypes), organizationId: z.string(), tenantId: z.string() }),
+    activity: activitySchema.omit(perRowActivityColumns).extend({ entityType: z.enum(appConfig.productEntityTypes), organizationId: z.string() }),
     rows: z.array(activityRowSchema).min(1),
     _trace: messageTraceSchema.optional(),
   }),

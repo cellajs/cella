@@ -6,17 +6,21 @@ import { AppError } from '#/core/error';
 import { type SlugLookup, slugTaken } from '#/modules/entities/entities-queries';
 import type { RefusalState } from '#/utils/batch-refusals';
 
-/** Returns true if `slug` is unused within the lookup scope (per-tenant for channels, global for users). */
+/** The slug scope of a channel type: an organization's slug is its name in the URL, a channel below it stays private to the organization. */
+const channelSlugLookup = (entityType: ChannelEntityType, organizationId: string): SlugLookup =>
+  entityType === 'organization' ? { entityType } : { entityType, organizationId };
+
+/** Returns true if `slug` is unused within the lookup scope. */
 export async function slugIsFree(ctx: DbContext, slug: string, lookup: SlugLookup) {
   return !(await slugTaken(ctx, { ...lookup, slug }));
 }
 
 /**
- * Splits create items into those with a free slug in the tenant and rejects taken slugs as `slug_exists`.
+ * Splits create items into those with a free slug in the slug scope of `entityType` and rejects taken slugs as `slug_exists`.
  * @public
  */
 export async function keepItemsWithFreeSlug<T extends { id: string; slug: string }>(ctx: TenantDbContext, entityType: ChannelEntityType, items: T[]) {
-  const lookup = { entityType, tenantId: ctx.var.tenantId };
+  const lookup = channelSlugLookup(entityType, ctx.var.organizationId);
   const taken = new Set<string>();
   await Promise.all(
     items.map(async ({ slug }) => {
@@ -30,21 +34,19 @@ export async function keepItemsWithFreeSlug<T extends { id: string; slug: string
 }
 
 /**
- * Rejects a channel slug update if another row in the tenant uses `slug`; skips querying when unchanged.
+ * Rejects a channel slug update if another row in the slug scope of `row`, inside the context's organization, uses `slug`; skips querying when unchanged.
  * @throws AppError 409 (`slug_exists`).
  * @public
  */
-export async function requireSlugFree(
-  ctx: DbContext,
-  row: { entityType: ChannelEntityType; tenantId: string; slug: string },
-  slug: string | undefined,
-) {
+export async function requireSlugFree(ctx: TenantDbContext, row: { entityType: ChannelEntityType; slug: string }, slug: string | undefined) {
   if (!slug || slug === row.slug) return;
-  const { entityType, tenantId } = row;
-  if (await slugTaken(ctx, { entityType, tenantId, slug })) throw new AppError(409, 'slug_exists', 'warn', { entityType, meta: { slug } });
+  const { entityType } = row;
+  if (await slugTaken(ctx, { ...channelSlugLookup(entityType, ctx.var.organizationId), slug })) {
+    throw new AppError(409, 'slug_exists', 'warn', { entityType, meta: { slug } });
+  }
 }
 
-/** Checks whether a channel slug is available in the request's tenant. */
-export async function checkSlugOp(ctx: TenantDbContext, slug: string, entityType: ChannelEntityType): Promise<{ available: boolean }> {
-  return { available: await slugIsFree(ctx, slug, { entityType, tenantId: ctx.var.tenantId }) };
+/** Checks whether a slug is available in the lookup scope. */
+export async function checkSlugOp(ctx: DbContext, slug: string, lookup: SlugLookup): Promise<{ available: boolean }> {
+  return { available: await slugIsFree(ctx, slug, lookup) };
 }

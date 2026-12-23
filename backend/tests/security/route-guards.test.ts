@@ -83,16 +83,12 @@ describe('Route guards', async () => {
   const nonPublic = operations.filter(({ guards }) => !guards.includes('publicGuard'));
   const sysAdminOnly = operations.filter(({ guards }) => guards.includes('sysAdminGuard'));
 
-  let tenant: { id: string; organizationId: string };
+  let organization: { id: string };
   let user: { sessionCookie: string };
   let sysAdmin: { sessionCookie: string };
 
-  /** Fills the path: the tenant and organization exist, every other id names nothing. */
-  const pathOf = ({ path }: Operation) =>
-    path
-      .replace('{tenantId}', tenant.id)
-      .replace('{organizationId}', tenant.organizationId)
-      .replace(/\{[^}]+\}/g, () => generateId());
+  /** Fills the path: the organization (and its tenant, under the same id) exists, every other id names nothing. */
+  const pathOf = ({ path }: Operation) => path.replace(/\{(tenantId|organizationId)\}/g, organization.id).replace(/\{[^}]+\}/g, () => generateId());
 
   const request = (operation: Operation, cookie?: string) =>
     baseApp.request(pathOf(operation), {
@@ -104,8 +100,7 @@ describe('Route guards', async () => {
   const nameOf = ({ method, path, operationId }: Operation) => `${method} ${path} (${operationId})`;
 
   beforeAll(async () => {
-    const organization = await createTestOrganization();
-    tenant = { id: organization.tenantId, organizationId: organization.id };
+    organization = await createTestOrganization();
     user = { sessionCookie: await createTestSession(await createTestUser('route-guards-user@security-test.com')) };
     sysAdmin = { sessionCookie: await createTestSession(await createSystemAdminUser('route-guards-sysadmin@security-test.com')) };
   });
@@ -152,10 +147,10 @@ describe('Route guards', async () => {
   });
 
   it('must not take an API key on any route its scopes leave out', async () => {
-    const admin = await createFactorOrgUser(call, tenant.id, tenant.organizationId, 'route-guards-key-admin', adminRole);
+    const admin = await createFactorOrgUser(organization.id, 'route-guards-key-admin', adminRole);
     const keys = await Promise.all(
       (['attachment:read', 'bundle:read'] as const).map(async (scope) => {
-        const { clientSecret } = await serviceAccountWithKey({ id: tenant.organizationId, tenantId: tenant.id }, admin.sessionCookie, {
+        const { clientSecret } = await serviceAccountWithKey(organization, admin.sessionCookie, {
           scopes: [scope],
         });
         return { scope, headers: bearerHeaders(clientSecret) };
@@ -196,7 +191,7 @@ describe('Route guards', async () => {
     let reached = 0;
     for (const [index, operation] of swept.entries()) {
       // A member per route: one route deletes the account that calls it.
-      const member = await createOrgUser(call, tenant.id, tenant.organizationId, `route-guards-member-${index}`);
+      const member = await createOrgUser(organization.id, `route-guards-member-${index}`);
       const { status } = await request(operation, member.sessionCookie);
       expect(status, nameOf(operation)).toBeLessThan(500);
       if (status !== 401) reached++;
@@ -208,7 +203,7 @@ describe('Route guards', async () => {
   it('must not answer a server error for a NUL character in any parameter of a path', async () => {
     // Postgres refuses a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
     // No such id names a row: one member serves every route.
-    const member = await createOrgUser(call, tenant.id, tenant.organizationId, 'route-guards-nul-member');
+    const member = await createOrgUser(organization.id, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');
     const withParameters = nonPublic.filter(({ path, streams }) => !streams && path.includes('{'));
     expect(withParameters.length).toBeGreaterThan(20);

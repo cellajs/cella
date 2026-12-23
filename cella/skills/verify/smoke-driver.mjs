@@ -178,7 +178,7 @@ try {
   check('the seeded admin signs in', Boolean(user?.id), { email: user?.email ?? email });
 
   const [{ results: organizations }, { results: memberships }] = await Promise.all([
-    call('/tenants/-/organizations?maxPageSize=50'),
+    call('/organizations?maxPageSize=50'),
     call('/me/memberships?maxPageSize=1000'),
   ]);
   check('the seed created organizations', organizations.length > 0, { count: organizations.length });
@@ -216,7 +216,7 @@ try {
   check('the home page renders', landed === '/home', { landed });
 
   if (organization) {
-    const orgPath = `/${organization.tenantId}/${organization.slug}`;
+    const orgPath = `/@${organization.slug}`;
     await open(`${orgPath}/organization/attachments`);
     const rows = page.locator('.dg-row');
     await rows

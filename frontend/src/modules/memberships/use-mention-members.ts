@@ -8,8 +8,8 @@ import type { Member } from '~/modules/memberships/types';
 import { listRows } from '~/query/lists/list-data';
 
 /** Mention candidates come from the row's home channel, its deepest ancestor; none when the user may not read its people. */
-export function useMentionMembers(entityType: ProductEntityType, row: { tenantId: string; organizationId: string }) {
-  const { tenantId, organizationId } = row;
+export function useMentionMembers(entityType: ProductEntityType, row: { organizationId: string }) {
+  const { organizationId } = row;
   const [deepest] = hierarchy.resolveNonNullAncestors(entityType, row);
   const homeId = deepest?.id ?? organizationId;
   const homeType = deepest?.type ?? 'organization';
@@ -19,7 +19,7 @@ export function useMentionMembers(entityType: ProductEntityType, row: { tenantId
   const readsPeople = can('read', 'user', { ...row, id: homeId, entityType: homeType });
 
   const membersQuery = useInfiniteQuery({
-    ...membersListQueryOptions({ channelId: homeId, channelType: homeType, tenantId, organizationId }),
+    ...membersListQueryOptions({ channelId: homeId, channelType: homeType, organizationId }),
     enabled: readsPeople,
   });
   return listRows<Member>(membersQuery.data);

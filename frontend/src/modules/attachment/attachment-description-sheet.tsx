@@ -19,10 +19,10 @@ import { tw } from '~/utils/tw';
 
 /** With Yjs off, the mutation saves. */
 function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Attachment }) {
-  const { tenantId, organizationId } = openedRow;
+  const { organizationId } = openedRow;
   // Read live: the sheet content is built once, and the editor and the save compare with the stored text.
   const { data: liveRow } = useQuery({
-    ...attachmentsCanonicalOptions({ tenantId, organizationId }),
+    ...attachmentsCanonicalOptions({ organizationId }),
     select: ({ results }) => results.find((item) => item.id === openedRow.id),
   });
   const attachment = liveRow ?? openedRow;
@@ -31,7 +31,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
   const canEdit = can('update', 'attachment', attachment);
   const members = useMentionMembers('attachment', attachment);
 
-  const { mutate } = useAttachmentUpdateMutation(tenantId, organizationId);
+  const { mutate } = useAttachmentUpdateMutation(organizationId);
   const onCommit = (description: string, collaborative: boolean) =>
     saveDescription('attachment', attachment, description, collaborative, (ops) => mutate({ id: attachment.id, ops }));
 
@@ -40,7 +40,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     <div className={cn('min-h-40', canEdit && 'pointer-events-none opacity-50 select-none')}>
       {attachment.description && (
         <Suspense fallback={null}>
-          <BlockNoteFullHtml id={`blocknote-${attachment.id}-preview`} defaultValue={attachment.description} files={{ tenantId, organizationId }} />
+          <BlockNoteFullHtml id={`blocknote-${attachment.id}-preview`} defaultValue={attachment.description} files={{ organizationId }} />
         </Suspense>
       )}
     </div>
@@ -56,7 +56,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
         autoFocus={canEdit && !isTouchInteraction()}
         className="min-h-40"
         trailingBlock
-        {...{ tenantId, organizationId, canEdit, onCommit, members, waitingFallback }}
+        {...{ organizationId, canEdit, onCommit, members, waitingFallback }}
       />
     </Suspense>
   );

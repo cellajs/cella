@@ -21,17 +21,17 @@ describe('Membership updates', async () => {
 
   async function orgWithAdminAndMember() {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
-    const member = await createOrgUser(call, org.tenantId, org.id, `member-${nanoid(8)}`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
+    const member = await createOrgUser(org.id, `member-${nanoid(8)}`, memberRole);
     const membershipOf = (userId: string) => orgMembershipOf(userId, org.id);
     const update = (as: { sessionCookie: string }, membershipId: string, body: Record<string, unknown>) =>
       call(updateMembership, {
-        path: { tenantId: org.tenantId, organizationId: org.id, membershipId },
+        path: { organizationId: org.id, membershipId },
         body: body as never,
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
     const updateRaw = (as: { sessionCookie: string }, membershipId: string, body: Record<string, unknown>) =>
-      rawJsonRequest(`/tenants/${org.tenantId}/organizations/${org.id}/memberships/${membershipId}`, as.sessionCookie, { method: 'PATCH', body });
+      rawJsonRequest(`/organizations/${org.id}/memberships/${membershipId}`, as.sessionCookie, { method: 'PATCH', body });
     return { org, admin, member, membershipOf, update, updateRaw };
   }
 
@@ -51,7 +51,7 @@ describe('Membership updates', async () => {
     const { baseApp } = await import('#/routes');
     const { 'Content-Type': _json, ...headers } = defaultHeaders;
 
-    const response = await baseApp.request(`/tenants/${org.tenantId}/organizations/${org.id}/memberships/${target.id}`, {
+    const response = await baseApp.request(`/organizations/${org.id}/memberships/${target.id}`, {
       method: 'PATCH',
       headers: { ...headers, Cookie: member.sessionCookie },
     });

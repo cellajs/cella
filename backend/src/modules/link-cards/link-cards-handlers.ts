@@ -9,7 +9,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(linkCardRoutes.resolveLinkCard, async (ctx) => {
   const { url, refresh } = ctx.req.valid('json');
-  return ctx.json(await resolveCard(url, { tenantId: ctx.var.tenantId, organizationId: ctx.var.organization.id }, refresh), 200);
+  return ctx.json(await resolveCard(url, ctx.var.organizationId, refresh), 200);
 });
 
 export const linkCardHandlers = app;

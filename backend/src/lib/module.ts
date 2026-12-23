@@ -56,7 +56,7 @@ type BackendRouteApp = Hono<Env>;
 
 /** Handler app and mount path; when routes overlap, the first registered handles the request. */
 export interface BackendRoute {
-  /** Mount path, e.g. `/me` or `/tenants/:tenantId/organizations/:organizationId/attachments`. */
+  /** Mount path, e.g. `/me` or `/organizations/:organizationId/attachments`. */
   path: string;
   app: BackendRouteApp;
 }

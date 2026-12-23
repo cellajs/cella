@@ -6,7 +6,7 @@ import { SlotTabHost } from '~/modules/common/page/slot-tab-host';
 import { PageSpinner } from '~/modules/common/spinner';
 import { useRouteOrganization } from '~/modules/organization/use-route-organization';
 
-const orgToolApi = getRouteApi('/_app/$tenantId/$organizationSlug/organization/$tool');
+const orgToolApi = getRouteApi('/_app/@{$organizationSlug}/organization/$tool');
 
 export function OrganizationToolComponent() {
   const organization = useRouteOrganization();

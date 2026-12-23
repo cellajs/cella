@@ -113,7 +113,6 @@ const renderHost = (props: HostProps) =>
       <CollaborativeBlockNote
         entityType="attachment"
         entityId="attachment-1"
-        tenantId="tenant-1"
         organizationId="org-1"
         canEdit
         description={stored}

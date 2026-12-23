@@ -16,6 +16,6 @@ export async function retireYjsDocuments(ctx: DbContext, { entityType, entityIds
   if (entityIds.length === 0) return;
   const retired = await deleteYjsDocuments(ctx, { entityType, entityIds });
   await deleteYjsUpdates(ctx, { entityType, entityIds });
-  const notices = retired.map(({ entityId, tenantId }) => ({ tenantId, entityType, entityId, retired: true as const }));
+  const notices = retired.map(({ entityId, organizationId }) => ({ organizationId, entityType, entityId, retired: true as const }));
   await notifyYjsLog(ctx, { notices });
 }

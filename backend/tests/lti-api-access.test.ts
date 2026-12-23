@@ -244,7 +244,7 @@ describe('LTI installation API access', async () => {
   // Contract: ltijs and pylti1.3 read the membership container (spec section 2.1) and page it by the `Link` header.
   it('names the members in the NRPS claim, and a token for the registered key pages them as an NRPS membership container', async () => {
     const org = await orgWithAdmin();
-    const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const ltiTool = await installLtiTool(org);
 
     const claim = (await launch(ltiTool))[ltiClaims.namesRoleService];
@@ -256,7 +256,7 @@ describe('LTI installation API access', async () => {
     const accessToken = String(answer.body.access_token);
     expect(decodeJwt(accessToken)).toMatchObject({
       scope: 'member:read',
-      aud: resourceUri({ type: 'api', tenantId: org.org.tenantId }),
+      aud: resourceUri({ type: 'api', organizationId: org.org.id }),
       actor_kind: 'installation',
       installation_id: ltiTool.installationId,
       client_id: ltiTool.clientId,
@@ -374,7 +374,7 @@ describe('LTI installation API access', async () => {
   // Attack and contract: an app whose organization is no LTI context still holds organization tabs.
   it('launches an organization tab without a context where the organization is none, and lets the LTI tool read no one there', async () => {
     const org = await orgWithAdmin();
-    const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
+    const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     vi.mocked(ltiContextTypes).mockImplementation(() => null);
     try {
       const ltiTool = await installLtiTool(org);
@@ -468,9 +468,9 @@ describe('LTI installation API access', async () => {
       const org = await orgWithAdmin();
       const other = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const elsewhere = resourceUri({ type: 'api', tenantId: other.org.tenantId });
+      const elsewhere = resourceUri({ type: 'api', organizationId: other.org.id });
       expect(await requestToken(ltiTool, { resource: elsewhere })).toMatchObject({ status: 400, body: { error: 'invalid_target' } });
-      expect((await requestToken(ltiTool, { resource: resourceUri({ type: 'api', tenantId: org.org.tenantId }) })).status).toBe(200);
+      expect((await requestToken(ltiTool, { resource: resourceUri({ type: 'api', organizationId: org.org.id }) })).status).toBe(200);
       await expectRefusal(await readMembers(other, await tokenOf(ltiTool)), 401, 'unauthorized');
     });
   });
@@ -488,7 +488,7 @@ describe('LTI installation API access', async () => {
       expect((await readMembers(org, token)).response.status).toBe(200);
       expect((await readMembers(org, token, org.org.id.toUpperCase())).response.status).toBe(200);
       await expectRefusal(await readMembers(org, token, other.org.id), 403, 'forbidden');
-      const unknownType = `/tenants/${org.org.tenantId}/organizations/${org.org.id}/lti-members/no-such-type/${org.org.id}`;
+      const unknownType = `/organizations/${org.org.id}/lti-members/no-such-type/${org.org.id}`;
       await expectRefusal(await baseApp.request(unknownType, { headers: bearerHeaders(token) }), 403, 'forbidden');
 
       await call(deleteLtiResourceLink, { path: { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId }, headers: org.headers });
@@ -501,7 +501,7 @@ describe('LTI installation API access', async () => {
       await installLtiTool(org);
       const key = await serviceAccountWithKey(org.org, org.admin.sessionCookie, { role: memberRole });
       await expectRefusal(await readMembers(org, key.clientSecret), 401, 'unauthorized');
-      const resource = resourceUri({ type: 'api', tenantId: org.org.tenantId });
+      const resource = resourceUri({ type: 'api', organizationId: org.org.id });
       const serviceToken = await clientCredentialsToken(oauth.issuer, key, { scope: 'member:read', resource });
       await expectRefusal(await readMembers(org, String(serviceToken.body.access_token)), 401, 'unauthorized');
 
@@ -677,7 +677,7 @@ describe('LTI installation API access', async () => {
       const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
 
-      const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
+      const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
       await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember }), 403, 'forbidden');
       const other = await orgWithAdmin();
@@ -706,7 +706,7 @@ describe('LTI installation API access', async () => {
     it('refuses a member who may not update the channel', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const member = await createFactorOrgUser(call, org.org.tenantId, org.org.id, `lti-${nanoid(8)}`, memberRole);
+      const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
       const channel = { channelType: 'organization' as const, channelId: org.org.id };
 

@@ -19,7 +19,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
   let otherOrgId: string;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'catchup-baseline');
+    tenant = await createTestTenant('catchup-baseline');
     otherOrgId = (await createTestOrganization()).id;
     await maintenanceDb
       .insert(channelCountersTable)

@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { activityKinds, activityOutcomes, activitySources, proofTypes } from '#/modules/activities/activities-db';
 import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import { boundedRecord } from '#/schemas/common-schemas';
@@ -69,7 +69,6 @@ export const securityEventMessageSchema = writeProvenanceSchema.extend({
   entityType: z.enum(appConfig.entityTypes).nullable().default(null),
   resourceType: z.enum(appConfig.resourceTypes).nullable().default(null),
   subjectId: z.string().max(maxLength.id).nullable().default(null),
-  tenantId: z.string().max(tenantIdLength).nullable().default(null),
   organizationId: z.uuid().nullable().default(null),
   // More keys than any declaration names.
   details: boundedRecord(detailValueSchema, 20).nullable().default(null),

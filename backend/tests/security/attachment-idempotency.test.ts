@@ -26,10 +26,10 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 describe('Idempotent attachment creates and deletes', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let plan: TestEntityHierarchyPlan;
   /** An organization in another tenant that the owner is a member of too. */
-  let elsewhere: { id: string; tenantId: string };
+  let elsewhere: { id: string };
   let planElsewhere: TestEntityHierarchyPlan;
   let owner: { id: string; sessionCookie: string };
   let other: { id: string; sessionCookie: string };
@@ -43,10 +43,10 @@ describe('Idempotent attachment creates and deletes', async () => {
   const create = async (
     as: { sessionCookie: string },
     body: ReturnType<typeof bodyFor> | ReturnType<typeof bodyFor>[],
-    home: { id: string; tenantId: string } = organization,
+    home: { id: string } = organization,
   ) => {
     const { data, error, response } = await call(batchCreateAttachments, {
-      path: { tenantId: home.tenantId, organizationId: home.id },
+      path: { organizationId: home.id },
       body: (Array.isArray(body) ? body : [body]) as never,
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
@@ -55,7 +55,7 @@ describe('Idempotent attachment creates and deletes', async () => {
 
   const remove = async (as: { sessionCookie: string }, ids: string[], mutationId: string) => {
     const { data, response } = await call(batchDeleteAttachments, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       body: { ids, stx: { mutationId, sourceId: 'idempotency-test' } },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
@@ -68,16 +68,15 @@ describe('Idempotent attachment creates and deletes', async () => {
     const [{ total }] = await maintenanceDb
       .select({ total: count() })
       .from(attachmentsTable)
-      .where(and(eq(attachmentsTable.tenantId, organization.tenantId), isNull(attachmentsTable.deletedAt)));
+      .where(and(eq(attachmentsTable.organizationId, organization.id), isNull(attachmentsTable.deletedAt)));
     return total;
   };
 
   const limitAttachments = async (quota: number) => {
-    const { tenantId } = organization;
-    const [tenant] = await maintenanceDb.select().from(tenantsTable).where(eq(tenantsTable.id, tenantId));
+    const [tenant] = await maintenanceDb.select().from(tenantsTable).where(eq(tenantsTable.id, organization.id));
     const setRestrictions = async (restrictions: typeof tenant.restrictions) => {
-      await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, tenantId));
-      dropCachedTenant(tenantId);
+      await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, organization.id));
+      dropCachedTenant(organization.id);
     };
     onTestFinished(() => setRestrictions(tenant.restrictions));
     await setRestrictions({ ...tenant.restrictions, quotas: { ...tenant.restrictions.quotas, attachment: quota } });
@@ -85,8 +84,8 @@ describe('Idempotent attachment creates and deletes', async () => {
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    owner = await createOrgUser(call, organization.tenantId, organization.id, 'idempotency-owner');
-    other = await createOrgUser(call, organization.tenantId, organization.id, 'idempotency-other');
+    owner = await createOrgUser(organization.id, 'idempotency-owner');
+    other = await createOrgUser(organization.id, 'idempotency-other');
     plan = await seedAttachmentHome(organization, owner.id);
     for (const user of [owner, other]) await joinAttachmentHome(organization, plan, user.id);
 
@@ -97,8 +96,8 @@ describe('Idempotent attachment creates and deletes', async () => {
   });
 
   afterAll(async () => {
-    for (const { tenantId } of [organization, elsewhere]) {
-      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, tenantId));
+    for (const { id } of [organization, elsewhere]) {
+      await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, id));
     }
     await cleanupEntityHierarchy(maintenanceDb, plan, planElsewhere);
     await clearSecurityTestData();
@@ -138,7 +137,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     // The same user sends the same row in the other tenant they belong to: nothing of this tenant comes back.
     const { data } = await create(owner, bodyFor(hereId, mutationId, planElsewhere), elsewhere);
     expect(data).toEqual([]);
-    expect(await storedRow(hereId)).toMatchObject({ tenantId: organization.tenantId, organizationId: organization.id });
+    expect(await storedRow(hereId)).toMatchObject({ organizationId: organization.id });
   });
 
   it("answers a replay of the caller's own create with its rows before the CDC worker saw them (positive control)", async () => {
@@ -206,7 +205,7 @@ describe('Idempotent attachment creates and deletes', async () => {
     await limitAttachments(2);
 
     const overQuota = await call(batchCreateAttachments, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       body: [bodyFor(generateId(), generateId()), bodyFor(generateId(), generateId())] as never,
       headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
     });

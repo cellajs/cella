@@ -29,7 +29,7 @@ vi.mock('~/modules/me/memberships-cache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/me/memberships-cache')>()),
   refetchMemberships: vi.fn(async () => []),
 }));
-vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1', getRouteOrganizationId: () => 'org-1' }));
+vi.mock('~/query/lists/route-organization', () => ({ getRouteOrganizationId: () => 'org-1' }));
 vi.mock('~/query/sync/on-screen', () => ({ getSyncTier: () => ({ min: 0, max: 0 }), isPathOnScreen: () => true }));
 vi.mock('~/query/writes/stx', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/query/writes/stx')>()),

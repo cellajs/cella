@@ -10,13 +10,12 @@ vi.mock('~/routes/-router-instance', () => ({ getRouter: () => ({ state: { match
 const { matchesCanonicalHome } = await import('~/query/lists/write-rows');
 const { attachmentsCanonicalOptions } = await import('~/modules/attachment/query');
 
-const tenantId = 'tenant-1';
 const organizationId = 'org-1';
 
 /** The splice places rows only under `keys.list.home`, and the registry never sees which key a module caches under. */
 describe('product canonical options cache under a splice-able home key', () => {
   const attachmentsLiveBelowOrganization = hierarchy.possibleHomeChannels('attachment').some((type) => type !== 'organization');
-  const attachmentKey = attachmentsCanonicalOptions({ tenantId, organizationId }).queryKey;
+  const attachmentKey = attachmentsCanonicalOptions({ organizationId }).queryKey;
 
   it.runIf(!attachmentsLiveBelowOrganization)('attachment at org depth', () => {
     expect(matchesCanonicalHome(attachmentKey, organizationId, organizationId)).toBe(true);

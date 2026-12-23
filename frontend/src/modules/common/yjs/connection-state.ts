@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type Mutation, onlineManager } from '@tanstack/react-query';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import type { Awareness } from 'y-protocols/awareness';
 import type { WebsocketProvider } from 'y-websocket';
@@ -72,7 +72,7 @@ export interface PendingRebase {
 
 /** Collaborative document connection and sync/storage state for one entity. */
 export interface YjsConnection {
-  docRef: YjsDocRef;
+  docRef: YjsDocKey;
   parts: DocParts;
   /** True once persisted in the per-user database (opened for editing). */
   stored: boolean;

@@ -71,10 +71,11 @@ function CreateOrganizationForm({ onCreated }: CreateOrganizationFormProps) {
           required
         />
         <SlugFormField
+          checkIn={{ entityType: 'organization' }}
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
           nameValue={name}
-          prefix="/~/"
+          prefix="/@"
         />
         {hierarchy.canDraft('organization') && (
           <FormField

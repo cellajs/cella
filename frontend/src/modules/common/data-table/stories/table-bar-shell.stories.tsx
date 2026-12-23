@@ -38,7 +38,6 @@ const memberships = {
 const channel = {
   id: 'org-1',
   entityType: 'organization',
-  tenantId: 'tenant-1',
   organizationId: 'org-1',
 } as unknown as EnrichedChannel;
 // The attachments bar offers an upload only in a channel type the app uploads into.

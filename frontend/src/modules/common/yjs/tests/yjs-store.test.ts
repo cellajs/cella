@@ -35,9 +35,9 @@ let owner = '';
 let db: Db;
 
 const key = { entityType: 'attachment', entityId: 'doc-1' } as const;
-const tenant = { tenantId: 'tenant-1', organizationId: 'org-1' };
-const scope = { ...tenant, seedId: 'gen-1' };
-const docScope = { ...key, tenantId: scope.tenantId, organizationId: scope.organizationId };
+const organization = { organizationId: 'org-1' };
+const scope = { ...organization, seedId: 'gen-1' };
+const docScope = { ...key, organizationId: scope.organizationId };
 const keyPath = ['attachment', 'doc-1'] as ['attachment', string];
 
 beforeEach(() => {
@@ -188,7 +188,7 @@ describe('yjs store: writing and loading', () => {
     expect((await entry())?.seedId).toBe('gen-2');
     expect(await storedText()).toBe('reseeded');
     const [parked] = await db.unsaveableYDocs.toArray();
-    expect(parked).toMatchObject({ reason: 'replaced', tenantId: 'tenant-1' });
+    expect(parked).toMatchObject({ reason: 'replaced', organizationId: 'org-1' });
     const check = new Y.Doc();
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('never saved');
@@ -302,7 +302,7 @@ describe('yjs store: eviction', () => {
     for (let i = 0; i < total; i++) await seed(`d${String(i).padStart(3, '0')}`, 3 * hour + (total - i) * 1_000);
     await seed('unsynced', 10 * hour, { unsynced: 1 });
     await seed('recent', 10 * 60_000);
-    await db.unsaveableYDocs.add({ ...key, ...tenant, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
+    await db.unsaveableYDocs.add({ ...key, ...organization, reason: 'deleted', state: new Uint8Array([0, 0]), at: 0 });
     // Open in this tab: its writer started, and its `lastOpenedAt` is then older than an hour.
     const doc = new Y.Doc();
     startWriter(doc);
@@ -380,7 +380,7 @@ describe('yjs store: parking', () => {
     expect(await rows()).toHaveLength(0);
     expect(await db.yDocStates.get(keyPath)).toBeUndefined();
     const [parked] = await db.unsaveableYDocs.toArray();
-    expect(parked).toMatchObject({ ...key, ...tenant, reason: 'denied' });
+    expect(parked).toMatchObject({ ...key, ...organization, reason: 'denied' });
     const check = new Y.Doc();
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('stored in memory');

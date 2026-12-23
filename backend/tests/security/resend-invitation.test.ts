@@ -54,7 +54,7 @@ describe('Resend an invitation', async () => {
   /** A membership invitation whose emailed link expired: the state in which an invitee asks for a new link. */
   const expiredInvitation = async () => {
     const organization = await createTestOrganization();
-    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole);
     const created = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const [token] = await db
       .update(tokensTable)
@@ -150,8 +150,8 @@ describe('Resend an invitation', async () => {
     await db
       .update(tenantsTable)
       .set({ restrictions: { ...restrictions, rateLimits: { ...restrictions.rateLimits, invitationEmailsPerDay: 1 } } })
-      .where(eq(tenantsTable.id, organization.tenantId));
-    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole, organization.tenantId);
+      .where(eq(tenantsTable.id, organization.id));
+    const inviter = await createOrganizationAdminUser('inviter@example.com', organization.id, adminRole);
     const first = await createInvitation({ organization, email: invitedEmail, createdBy: inviter.id });
     const second = await createInvitation({ organization, email: 'second-invitee@example.com', createdBy: inviter.id });
 
@@ -168,7 +168,7 @@ describe('Resend an invitation', async () => {
 
   it('must not leave an active link to an invitation answered while it is emailed again', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole);
     const { invitation } = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
 
     // `answer` deletes the row and holds its transaction open until the reminder waits on the row's lock.
@@ -194,7 +194,7 @@ describe('Resend an invitation', async () => {
 
     // Inviting the address again still reads the row: `answer` has not committed its delete.
     const reminder = call(inviteMembers, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
       body: { emails: [invitedEmail], role: memberRole },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
@@ -239,10 +239,10 @@ describe('Resend a pending invitation from the pending list', async () => {
 
   const setup = async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('org-admin@example.com', organization.id, adminRole);
     const created = await createInvitation({ organization, email: invitedEmail, createdBy: admin.id });
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const path = { tenantId: organization.tenantId, organizationId: organization.id, invitationId: created.invitation.id };
+    const path = { organizationId: organization.id, invitationId: created.invitation.id };
     return { organization, headers, path, ...created };
   };
 

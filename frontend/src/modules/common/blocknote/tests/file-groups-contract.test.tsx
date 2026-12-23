@@ -20,9 +20,8 @@ vi.mock('~/modules/attachment/offline/storage-service', () => ({
 }));
 vi.mock('~/modules/attachment/offline/download-service', () => ({ downloadService: { queueForDownload: vi.fn() } }));
 
-const tenantId = 'tenant-1';
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
-const rows = new Map<string, { id: string; tenantId: string; organizationId: string; contentType: string; keys: { original: string } }>();
+const rows = new Map<string, { id: string; organizationId: string; contentType: string; keys: { original: string } }>();
 vi.mock('~/modules/attachment/query', () => ({
   findAttachmentInCache: (id: string) => rows.get(id),
   fetchAttachment: async () => null,
@@ -39,7 +38,7 @@ const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-e
 let counter = 0;
 const media = (type: string, name: string, mimeType: string, more: Record<string, unknown> = {}) => {
   const id = `0199a1b2-c3d4-7e5f-8a6b-${String(++counter).padStart(12, '0')}`;
-  rows.set(id, { id, tenantId, organizationId, contentType: mimeType, keys: { original: `${organizationId}/user-1/${name}` } });
+  rows.set(id, { id, organizationId, contentType: mimeType, keys: { original: `${organizationId}/user-1/${name}` } });
   return { id: `block-${counter}`, type, props: { url: id, attachmentId: id, name, mimeType, size: 1000, ...more }, children: [] };
 };
 const paragraph = (id: string, children: unknown[] = []) => ({
@@ -109,13 +108,13 @@ describe('file groups', () => {
   });
 
   it('groups the same blocks in the editor and in the static render', async () => {
-    const rendered = await mount(<BlockNoteFullHtml id="static" defaultValue={document} files={{ tenantId, organizationId }} />);
+    const rendered = await mount(<BlockNoteFullHtml id="static" defaultValue={document} files={{ organizationId }} />);
     // The resolved pass replaces the first: wait for its signed URLs.
     await vi.waitFor(() => expect(rendered.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     // Behind the "+N" tile nothing is signed or loaded
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);
     expect(rendered.container.querySelectorAll('[data-file-group-hidden-4] img[src], [data-file-group-hidden-4] video[src]')).toHaveLength(0);
-    const editor = await mount(<BlockNote id="editor" defaultValue={document} onCommit={() => {}} files={{ tenantId, organizationId }} />);
+    const editor = await mount(<BlockNote id="editor" defaultValue={document} onCommit={() => {}} files={{ organizationId }} />);
 
     const classes = groupClasses(editor.container);
     expect(classes).toEqual(groupClasses(rendered.container));
@@ -154,7 +153,7 @@ describe('file groups', () => {
 
   it('signs and loads nothing behind the "+N" tile of a read-only editor, and every tile once it is editable', async () => {
     signed.mockClear();
-    const props = { id: 'read-only', defaultValue: document, onCommit: () => {}, files: { tenantId, organizationId } };
+    const props = { id: 'read-only', defaultValue: document, onCommit: () => {}, files: { organizationId } };
     const readOnly = await mount(<BlockNote {...props} editable={false} />);
     await vi.waitFor(() => expect(readOnly.container.querySelector('img[src^="https://signed.example.test/"]')).not.toBeNull());
     expect(signed).not.toHaveBeenCalledWith(hiddenImageId);

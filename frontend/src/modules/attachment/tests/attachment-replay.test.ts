@@ -13,7 +13,7 @@ vi.mock('sdk', () => ({
 
 import { updateAttachmentMutationFn } from '~/modules/attachment/query-mutations';
 
-const ctx = { tenantId: 'ten-1', organizationId: 'org-1' };
+const ctx = { organizationId: 'org-1' };
 
 describe('a mutation replayed from the offline queue', () => {
   it('reuses the stx persisted in its variables: same mutationId and HLC timestamps, none made anew (D4)', async () => {

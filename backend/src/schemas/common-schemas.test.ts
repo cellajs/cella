@@ -161,6 +161,11 @@ describe('validSlugSchema', () => {
     expect(validSlugSchema.safeParse(`${'a'.repeat(28)}_`).success).toBe(false);
     expect(performance.now() - started).toBeLessThan(100);
   });
+
+  it('refuses a UUID-shaped slug, which a URL reads as an id', () => {
+    expect(validSlugSchema.safeParse('0190a2b4-7c3d-7e5f-8a9b-0c1d2e3f4a5b').success).toBe(false);
+    expect(validSlugSchema.safeParse('0190A2B4-7C3D-7E5F-8A9B-0C1D2E3F4A5B').success).toBe(false);
+  });
 });
 
 describe('validUrlSchema', () => {

@@ -13,7 +13,6 @@ import { applyUnseenDelta } from '~/modules/seen/unseen-delta';
 import { type LocalUserStore, localUserPersist } from '~/query/idb-kv-storage';
 
 export interface SeenMeta {
-  tenantId: string;
   organizationId: string;
   channelId: string;
   productType: ProductEntityType;
@@ -21,7 +20,6 @@ export interface SeenMeta {
 }
 
 interface SeenBatch {
-  tenantId: string;
   organizationId: string;
   productType: SeenTrackedProductType;
   productIds: Set<string>;
@@ -57,12 +55,12 @@ export const seenStore = createStore<SeenStoreState>()(
       (set, get) => ({
         flushedIds: new Set(),
 
-        markProductSeen: ({ tenantId, organizationId, channelId, productType, productId }) => {
+        markProductSeen: ({ organizationId, channelId, productType, productId }) => {
           if (!isSeenTracked(productType)) return;
           if (get().flushedIds.has(productId) || inFlight.has(productId)) return;
 
           const key = batchKey(organizationId, productType);
-          const batch = pending.get(key) ?? { tenantId, organizationId, productType, productIds: new Set() };
+          const batch = pending.get(key) ?? { organizationId, productType, productIds: new Set() };
           if (batch.productIds.has(productId)) return;
           batch.productIds.add(productId);
           pending.set(key, batch);
@@ -103,10 +101,10 @@ export const seenStore = createStore<SeenStoreState>()(
           // Every request starts in this task: a hidden tab may run no other.
           await Promise.all(
             parts.map(async (part) => {
-              const { tenantId, organizationId, productType } = part;
+              const { organizationId, productType } = part;
               try {
                 const productIds = [...part.productIds];
-                await markSeen({ path: { tenantId, organizationId }, body: { productIds, productType }, keepalive });
+                await markSeen({ path: { organizationId }, body: { productIds, productType }, keepalive });
 
                 const flushedIds = new Set(get().flushedIds);
                 for (const id of productIds) flushedIds.add(id);

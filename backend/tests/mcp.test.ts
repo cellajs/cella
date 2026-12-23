@@ -67,22 +67,22 @@ describe('MCP on the substrate (Phase E)', async () => {
   /** An organization, its admin, and `plan`: the channels down to an attachment's home. */
   async function orgWithAdmin() {
     const org = await createTestOrganization();
-    const user = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const user = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const plan = await seedAttachmentHome(org, user.id);
     return { org, user, plan, headers: { ...defaultHeaders, Cookie: user.sessionCookie } };
   }
 
   /** Inserts an attachment row: a machine uploads no files, and the rows its tools touch come from users. */
-  async function insertAttachment(ctx: { org: { tenantId: string }; plan: TestEntityHierarchyPlan }, name: string, createdBy: string) {
+  async function insertAttachment(ctx: { plan: TestEntityHierarchyPlan }, name: string, createdBy: string) {
     const id = generateId();
-    await insertAttachmentIn(ctx.plan, { id, name, tenantId: ctx.org.tenantId, createdBy });
+    await insertAttachmentIn(ctx.plan, { id, name, createdBy });
     return id;
   }
 
   async function serviceToken(scope: string) {
     const ctx = await orgWithAdmin();
     const client = await serviceAccountWithKey(ctx.org, ctx.user.sessionCookie);
-    const resource = resourceUri({ type: 'mcp', tenantId: ctx.org.tenantId, organizationId: ctx.org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: ctx.org.id });
     const { status, body } = await clientCredentialsToken(as.issuer, client, { scope, resource });
     expect(status).toBe(200);
     return { ...ctx, accountId: client.clientId, jwt: String(body.access_token), resource };
@@ -93,7 +93,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     await registerApp({ id: clientId, name: 'Portfolio', redirectUris: [redirectUri] });
     await installApp(owner.org, owner.user.sessionCookie, clientId);
 
-    const resource = resourceUri({ type: 'mcp', tenantId: owner.org.tenantId, organizationId: owner.org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: owner.org.id });
     const result = await authorizationCodeToken(as.issuer, {
       clientId: clientId,
       redirectUri: redirectUri,
@@ -105,10 +105,10 @@ describe('MCP on the substrate (Phase E)', async () => {
     return { ...owner, jwt: String(result.body.access_token), consent: result.consent, resource };
   }
 
-  async function rpc(ctx: { org: { tenantId: string; id: string }; jwt?: string }, method: string, params?: unknown) {
+  async function rpc(ctx: { org: { id: string }; jwt?: string }, method: string, params?: unknown) {
     const id = ++rpcId;
     const { response, data, error } = await call(receiveMcpMessage, {
-      path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+      path: { organizationId: ctx.org.id },
       body: { jsonrpc: '2.0', id, method, params },
       headers: ctx.jwt ? bearerHeaders(ctx.jwt) : { 'Content-Type': 'application/json' },
     });
@@ -122,11 +122,11 @@ describe('MCP on the substrate (Phase E)', async () => {
   it('publishes protected resource metadata and must name only read scopes in it and in the challenge, so a client starts minimal', async () => {
     const { org } = await orgWithAdmin();
     const metadata = await call(getMcpProtectedResourceMetadata, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       headers: defaultHeaders,
     });
     expect(metadata.response.status).toBe(200);
-    const resource = resourceUri({ type: 'mcp', tenantId: org.tenantId, organizationId: org.id });
+    const resource = resourceUri({ type: 'mcp', organizationId: org.id });
     expect(metadata.data).toMatchObject({
       resource,
       resource_name: expect.any(String),
@@ -168,7 +168,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const ctx = await serviceToken('attachment:read');
     const write = { name: 'updateAttachment', arguments: { attachmentId: '00000000-0000-4000-8000-000000000000', ops: { name: 'x' } } };
     const { response, data } = await call(receiveMcpMessage, {
-      path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+      path: { organizationId: ctx.org.id },
       body: [
         { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'listAttachments', arguments: {} } },
         { jsonrpc: '2.0', id: 2, method: 'tools/call', params: write },
@@ -193,7 +193,7 @@ describe('MCP on the substrate (Phase E)', async () => {
     const ctx = await serviceToken('attachment:read');
     const send = (headers: Record<string, string>) =>
       call(receiveMcpMessage, {
-        path: { tenantId: ctx.org.tenantId, organizationId: ctx.org.id },
+        path: { organizationId: ctx.org.id },
         body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
         headers: { ...bearerHeaders(ctx.jwt), ...headers },
       });

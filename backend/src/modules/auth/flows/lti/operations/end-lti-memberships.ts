@@ -39,7 +39,7 @@ const organizationRoles: readonly string[] = hierarchy.getRoles('organization');
  */
 const endPersonLtiMemberships = async (ctx: DbContext, { connection, context, organization }: ListedContext, person: Person, before: string) => {
   if (!(await holdConnection(ctx, { id: connection.id }))) return 'connection_gone';
-  await lockIdentityKey(ctx, { kind: 'lti', tenantId: connection.tenantId, provider: connection.issuer, subject: person.subject });
+  await lockIdentityKey(ctx, { kind: 'lti', organizationId: connection.organizationId, provider: connection.issuer, subject: person.subject });
   const ending = await releaseLtiContextMemberships(ctx, { contextId: context.id, userId: person.userId, before });
 
   const below = ending.filter(({ channelType }) => channelType !== 'organization').map(({ id }) => ({ id }));

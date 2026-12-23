@@ -40,7 +40,7 @@ export const userGuard = xMiddleware(
     description: 'Only a signed-in session works here, no API key or access token. The request acts as that user.',
   },
   async (ctx, next) => {
-    const { session, user, hasSystemRole, bindingsVersion, connectionTenantId } = await resolveSession(ctx).catch((err: unknown) => {
+    const { session, user, hasSystemRole, bindingsVersion, connectionOrganizationId } = await resolveSession(ctx).catch((err: unknown) => {
       // Clear rejected session cookies; keep embedded browser keys (shared across frames).
       if (!asksForEmbeddedSession(ctx) && err instanceof AppError && err.status === 401) deleteAuthCookie(ctx, 'session');
       throw err;
@@ -66,7 +66,7 @@ export const userGuard = xMiddleware(
       authMethod: session.authMethod,
       connectionId: session.connectionId,
     };
-    await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authMethod: session.authMethod, connectionTenantId }));
+    await setAdmittedUserActor(ctx, actor, sessionMemberships(held, { authMethod: session.authMethod, connectionOrganizationId }));
 
     if (ctx.req.method === 'GET') updateLastSeenAt(user.id);
 

@@ -18,10 +18,10 @@ import {
   csvQuerySchema,
   maxLength,
   orderByQuerySchema,
+  organizationParamSchema,
   productEntityTypeSchema,
   productListQuerySchema,
   stxBaseSchema,
-  tenantOrgParamSchema,
   validIdSchema,
   validUuidSchema,
 } from '#/schemas';
@@ -164,7 +164,7 @@ export const attachmentBatchResponseSchema = batchResponseSchema(attachmentSchem
 const attachmentSortKeys = attachmentSelectSchema.keyof().extract(['name', 'createdAt', 'contentType']);
 
 /** The path of one attachment in its organization. */
-export const attachmentParamSchema = tenantOrgParamSchema.extend({ attachmentId: validIdSchema.describe('Attachment ID.') });
+export const attachmentParamSchema = organizationParamSchema.extend({ attachmentId: validIdSchema.describe('Attachment ID.') });
 
 export const attachmentListQuerySchema = productListQuerySchema({
   orderBy: orderByQuerySchema(attachmentSortKeys.options, 'createdAt desc'),

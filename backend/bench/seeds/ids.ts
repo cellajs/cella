@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, e171e0c8)
 
 import { createHash } from 'node:crypto';
-import { benchTenantId, benchUuidPrefix } from '#/utils/bench-identity';
+import { benchUuidPrefix } from '#/utils/bench-identity';
 
 /** The fourth UUID group per id name, kept to refuse two names that hash alike. */
 const idGroups = new Map<string, string>();
@@ -31,7 +31,7 @@ export const totalUsers = 1200;
 export const totalAttachments = 500;
 
 export const benchOrgId = benchUuid('organization', 0);
-export const benchOrgPath = `/tenants/${benchTenantId}/organizations/${benchOrgId}`;
+export const benchOrgPath = `/organizations/${benchOrgId}`;
 
 export const userId = (i: number) => benchUuid('user', i);
 export const userEmail = (i: number) => `xbench-user-${String(i).padStart(4, '0')}@xbench.local`;

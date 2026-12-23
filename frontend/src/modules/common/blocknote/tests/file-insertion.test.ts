@@ -118,7 +118,7 @@ describe('insertFiles', () => {
     let rowsExist = () => {};
     const persist = vi.fn(() => new Promise<void>((resolve) => (rowsExist = resolve)));
 
-    const inserted = insertFiles(editor, files, { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment', persist } });
+    const inserted = insertFiles(editor, files, { organizationId, upload: { mediaMode: 'private-attachment', persist } });
 
     // Each file is in the document right away, by name.
     expect(mediaProps(editor).map(({ name }) => name)).toEqual(['notes.txt', 'data.bin']);
@@ -137,7 +137,7 @@ describe('insertFiles', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const persist = vi.fn();
 
-    await insertFiles(editor, files, { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment', persist } });
+    await insertFiles(editor, files, { organizationId, upload: { mediaMode: 'private-attachment', persist } });
 
     expect(mediaProps(editor)).toEqual([]);
     expect(persist).not.toHaveBeenCalled();

@@ -202,15 +202,15 @@ describe('account-security routes need a step-up', async () => {
 
   it('must not hand out a role that administers via a stolen session, neither by an invite nor by raising a member', async () => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.tenantId, org.id, 'stolen-admin', adminRole);
-    const member = await createOrgUser(call, org.tenantId, org.id, 'accomplice', memberRole);
+    const admin = await createOrgUser(org.id, 'stolen-admin', adminRole);
+    const member = await createOrgUser(org.id, 'accomplice', memberRole);
     const session = await insertSession(admin);
     const membershipId = (await orgMembershipOf(member.id, org.id)).id;
 
     const invite = (role: OrganizationRole) => inviteToOrganization(org, [`thief-${role}@security-test.com`], role, session.cookie);
     const raise = () =>
       call(updateMembership, {
-        path: { tenantId: org.tenantId, organizationId: org.id, membershipId },
+        path: { organizationId: org.id, membershipId },
         body: { role: adminRole },
         headers: session.headers,
       });
@@ -259,8 +259,8 @@ describe('account-security routes need a step-up', async () => {
   /** An organization whose admin has no second factor. */
   const keyMinting = async (label: string) => {
     const org = await createTestOrganization();
-    const admin = await createOrgUser(call, org.tenantId, org.id, label, adminRole);
-    const path = { tenantId: org.tenantId, organizationId: org.id };
+    const admin = await createOrgUser(org.id, label, adminRole);
+    const path = { organizationId: org.id };
     return {
       admin,
       path,
@@ -272,8 +272,8 @@ describe('account-security routes need a step-up', async () => {
         }),
       createKey: (session: TestSession, id: string) =>
         call(createApiKey, { path: { ...path, serviceAccountId: id }, body: { name: 'second', scopes: 'all' }, headers: session.headers }),
-      accounts: () => db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.tenantId, org.tenantId)),
-      keys: () => db.select().from(apiKeysTable).where(eq(apiKeysTable.tenantId, org.tenantId)),
+      accounts: () => db.select().from(serviceAccountsTable).where(eq(serviceAccountsTable.organizationId, org.id)),
+      keys: () => db.select().from(apiKeysTable).where(eq(apiKeysTable.organizationId, org.id)),
     };
   };
 

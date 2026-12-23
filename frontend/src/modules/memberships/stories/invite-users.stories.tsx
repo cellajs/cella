@@ -19,7 +19,6 @@ const channel = {
   id: 'org-1',
   name: 'Organization',
   slug: 'organization',
-  tenantId: 'tenant-1',
   entityType: 'organization',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: null,
@@ -210,7 +209,7 @@ export const ShouldSendMembershipInvite: Story = {
     await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
     await expect(requests).toEqual([
       {
-        path: expect.stringMatching(/\/tenants\/tenant-1\/organizations\/org-1\/members:invite$/),
+        path: expect.stringMatching(/\/organizations\/org-1\/members:invite$/),
         search: '?channelId=org-1&channelType=organization',
         body: { emails: ['a@x.com', 'b@x.com'], role: leastRole },
       },
@@ -263,7 +262,7 @@ export const ShouldSendBulkInvite: Story = {
       });
       await expect(requests).toEqual([
         expect.objectContaining({
-          path: expect.stringMatching(/\/tenants\/tenant-1\/organizations\/org-1\/members:invite$/),
+          path: expect.stringMatching(/\/organizations\/org-1\/members:invite$/),
           body: { emails: ['a@x.com', 'b@x.com'], role: leastRole },
         }),
       ]);

@@ -13,6 +13,7 @@ import { Route as AppRouteRouteImport } from './_app/route'
 import { Route as PublicRouteRouteImport } from './_public/route'
 import { Route as EmbedRouteRouteImport } from './embed/route'
 import { Route as AppIndexRouteImport } from './_app/index'
+import { Route as AppAtChar123organizationSlugChar125RouteRouteImport } from './_app/@{$organizationSlug}/route'
 import { Route as AppAccountRouteImport } from './_app/account'
 import { Route as AppHomeRouteImport } from './_app/home'
 import { Route as AppNRouteImport } from './_app/n'
@@ -24,8 +25,11 @@ import { Route as PublicAuthRouteRouteImport } from './_public/auth/route'
 import { Route as PublicDocsRouteRouteImport } from './_public/docs/route'
 import { Route as PublicErrorRouteImport } from './_public/error'
 import { Route as PublicThumbnailRouteImport } from './_public/thumbnail'
+import { Route as EmbedAtChar123organizationSlugChar125RouteRouteImport } from './embed/@{$organizationSlug}/route'
 import { Route as EmbedNRouteImport } from './embed/n'
-import { Route as AppTenantIdOrganizationSlugRouteRouteImport } from './_app/$tenantId.$organizationSlug/route'
+import { Route as ShareEntityTypeRouteImport } from './share.$entityType'
+import { Route as AppAtChar123organizationSlugChar125IndexRouteImport } from './_app/@{$organizationSlug}/index'
+import { Route as AppAtChar123organizationSlugChar125OrganizationRouteRouteImport } from './_app/@{$organizationSlug}/organization/route'
 import { Route as AppLinkCodeRouteImport } from './_app/link.$code'
 import { Route as AppSystemToolRouteImport } from './_app/system/$tool'
 import { Route as AppSystemSubmissionsRouteImport } from './_app/system/submissions'
@@ -49,19 +53,15 @@ import { Route as PublicDocsPagesRouteImport } from './_public/docs/pages'
 import { Route as PublicDocsSchemasRouteImport } from './_public/docs/schemas'
 import { Route as PublicLegalIndexRouteImport } from './_public/legal.index'
 import { Route as PublicLegalSubjectRouteImport } from './_public/legal.$subject'
-import { Route as EmbedTenantIdOrganizationSlugRouteRouteImport } from './embed/$tenantId.$organizationSlug/route'
-import { Route as ShareTenantIdEntityTypeRouteImport } from './share.$tenantId.$entityType'
-import { Route as AppTenantIdOrganizationSlugIndexRouteImport } from './_app/$tenantId.$organizationSlug/index'
-import { Route as AppTenantIdOrganizationSlugOrganizationRouteRouteImport } from './_app/$tenantId.$organizationSlug/organization/route'
+import { Route as EmbedAtChar123organizationSlugChar125OrganizationRouteImport } from './embed/@{$organizationSlug}/organization'
+import { Route as AppAtChar123organizationSlugChar125OrganizationToolRouteImport } from './_app/@{$organizationSlug}/organization/$tool'
+import { Route as AppAtChar123organizationSlugChar125OrganizationAttachmentsRouteImport } from './_app/@{$organizationSlug}/organization/attachments'
+import { Route as AppAtChar123organizationSlugChar125OrganizationMembersRouteImport } from './_app/@{$organizationSlug}/organization/members'
+import { Route as AppAtChar123organizationSlugChar125OrganizationSettingsRouteImport } from './_app/@{$organizationSlug}/organization/settings'
 import { Route as PublicAuthConfirmLinkKindRouteImport } from './_public/auth/confirm-link.$kind'
 import { Route as PublicAuthSsoConnectionIdRouteImport } from './_public/auth/sso.$connectionId'
 import { Route as PublicDocsOperationsTableRouteImport } from './_public/docs/operations_.table'
 import { Route as PublicDocsPageSplatRouteImport } from './_public/docs/page.$'
-import { Route as EmbedTenantIdOrganizationSlugOrganizationRouteImport } from './embed/$tenantId.$organizationSlug/organization'
-import { Route as AppTenantIdOrganizationSlugOrganizationToolRouteImport } from './_app/$tenantId.$organizationSlug/organization/$tool'
-import { Route as AppTenantIdOrganizationSlugOrganizationAttachmentsRouteImport } from './_app/$tenantId.$organizationSlug/organization/attachments'
-import { Route as AppTenantIdOrganizationSlugOrganizationMembersRouteImport } from './_app/$tenantId.$organizationSlug/organization/members'
-import { Route as AppTenantIdOrganizationSlugOrganizationSettingsRouteImport } from './_app/$tenantId.$organizationSlug/organization/settings'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -81,6 +81,12 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppAtChar123organizationSlugChar125RouteRoute =
+  AppAtChar123organizationSlugChar125RouteRouteImport.update({
+    id: '/@{$organizationSlug}',
+    path: '/@{$organizationSlug}',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -135,16 +141,33 @@ const PublicThumbnailRoute = PublicThumbnailRouteImport.update({
   path: '/thumbnail',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const EmbedAtChar123organizationSlugChar125RouteRoute =
+  EmbedAtChar123organizationSlugChar125RouteRouteImport.update({
+    id: '/@{$organizationSlug}',
+    path: '/@{$organizationSlug}',
+    getParentRoute: () => EmbedRouteRoute,
+  } as any)
 const EmbedNRoute = EmbedNRouteImport.update({
   id: '/n',
   path: '/n',
   getParentRoute: () => EmbedRouteRoute,
 } as any)
-const AppTenantIdOrganizationSlugRouteRoute =
-  AppTenantIdOrganizationSlugRouteRouteImport.update({
-    id: '/$tenantId/$organizationSlug',
-    path: '/$tenantId/$organizationSlug',
-    getParentRoute: () => AppRouteRoute,
+const ShareEntityTypeRoute = ShareEntityTypeRouteImport.update({
+  id: '/share/$entityType',
+  path: '/share/$entityType',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAtChar123organizationSlugChar125IndexRoute =
+  AppAtChar123organizationSlugChar125IndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppAtChar123organizationSlugChar125RouteRoute,
+  } as any)
+const AppAtChar123organizationSlugChar125OrganizationRouteRoute =
+  AppAtChar123organizationSlugChar125OrganizationRouteRouteImport.update({
+    id: '/organization',
+    path: '/organization',
+    getParentRoute: () => AppAtChar123organizationSlugChar125RouteRoute,
   } as any)
 const AppLinkCodeRoute = AppLinkCodeRouteImport.update({
   id: '/link/$code',
@@ -262,28 +285,39 @@ const PublicLegalSubjectRoute = PublicLegalSubjectRouteImport.update({
   path: '/legal/$subject',
   getParentRoute: () => PublicRouteRoute,
 } as any)
-const EmbedTenantIdOrganizationSlugRouteRoute =
-  EmbedTenantIdOrganizationSlugRouteRouteImport.update({
-    id: '/$tenantId/$organizationSlug',
-    path: '/$tenantId/$organizationSlug',
-    getParentRoute: () => EmbedRouteRoute,
-  } as any)
-const ShareTenantIdEntityTypeRoute = ShareTenantIdEntityTypeRouteImport.update({
-  id: '/share/$tenantId/$entityType',
-  path: '/share/$tenantId/$entityType',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppTenantIdOrganizationSlugIndexRoute =
-  AppTenantIdOrganizationSlugIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AppTenantIdOrganizationSlugRouteRoute,
-  } as any)
-const AppTenantIdOrganizationSlugOrganizationRouteRoute =
-  AppTenantIdOrganizationSlugOrganizationRouteRouteImport.update({
+const EmbedAtChar123organizationSlugChar125OrganizationRoute =
+  EmbedAtChar123organizationSlugChar125OrganizationRouteImport.update({
     id: '/organization',
     path: '/organization',
-    getParentRoute: () => AppTenantIdOrganizationSlugRouteRoute,
+    getParentRoute: () => EmbedAtChar123organizationSlugChar125RouteRoute,
+  } as any)
+const AppAtChar123organizationSlugChar125OrganizationToolRoute =
+  AppAtChar123organizationSlugChar125OrganizationToolRouteImport.update({
+    id: '/$tool',
+    path: '/$tool',
+    getParentRoute: () =>
+      AppAtChar123organizationSlugChar125OrganizationRouteRoute,
+  } as any)
+const AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute =
+  AppAtChar123organizationSlugChar125OrganizationAttachmentsRouteImport.update({
+    id: '/attachments',
+    path: '/attachments',
+    getParentRoute: () =>
+      AppAtChar123organizationSlugChar125OrganizationRouteRoute,
+  } as any)
+const AppAtChar123organizationSlugChar125OrganizationMembersRoute =
+  AppAtChar123organizationSlugChar125OrganizationMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () =>
+      AppAtChar123organizationSlugChar125OrganizationRouteRoute,
+  } as any)
+const AppAtChar123organizationSlugChar125OrganizationSettingsRoute =
+  AppAtChar123organizationSlugChar125OrganizationSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () =>
+      AppAtChar123organizationSlugChar125OrganizationRouteRoute,
   } as any)
 const PublicAuthConfirmLinkKindRoute =
   PublicAuthConfirmLinkKindRouteImport.update({
@@ -308,43 +342,15 @@ const PublicDocsPageSplatRoute = PublicDocsPageSplatRouteImport.update({
   path: '/page/$',
   getParentRoute: () => PublicDocsRouteRoute,
 } as any)
-const EmbedTenantIdOrganizationSlugOrganizationRoute =
-  EmbedTenantIdOrganizationSlugOrganizationRouteImport.update({
-    id: '/organization',
-    path: '/organization',
-    getParentRoute: () => EmbedTenantIdOrganizationSlugRouteRoute,
-  } as any)
-const AppTenantIdOrganizationSlugOrganizationToolRoute =
-  AppTenantIdOrganizationSlugOrganizationToolRouteImport.update({
-    id: '/$tool',
-    path: '/$tool',
-    getParentRoute: () => AppTenantIdOrganizationSlugOrganizationRouteRoute,
-  } as any)
-const AppTenantIdOrganizationSlugOrganizationAttachmentsRoute =
-  AppTenantIdOrganizationSlugOrganizationAttachmentsRouteImport.update({
-    id: '/attachments',
-    path: '/attachments',
-    getParentRoute: () => AppTenantIdOrganizationSlugOrganizationRouteRoute,
-  } as any)
-const AppTenantIdOrganizationSlugOrganizationMembersRoute =
-  AppTenantIdOrganizationSlugOrganizationMembersRouteImport.update({
-    id: '/members',
-    path: '/members',
-    getParentRoute: () => AppTenantIdOrganizationSlugOrganizationRouteRoute,
-  } as any)
-const AppTenantIdOrganizationSlugOrganizationSettingsRoute =
-  AppTenantIdOrganizationSlugOrganizationSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AppTenantIdOrganizationSlugOrganizationRouteRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/embed': typeof EmbedRouteRouteWithChildren
+  '/@{$organizationSlug}': typeof AppAtChar123organizationSlugChar125RouteRouteWithChildren
   '/system': typeof AppSystemRouteRouteWithChildren
   '/auth': typeof PublicAuthRouteRouteWithChildren
   '/docs': typeof PublicDocsRouteRouteWithChildren
+  '/embed/@{$organizationSlug}': typeof EmbedAtChar123organizationSlugChar125RouteRouteWithChildren
   '/account': typeof AppAccountRoute
   '/home': typeof AppHomeRoute
   '/n': typeof AppNRoute
@@ -353,8 +359,8 @@ export interface FileRoutesByFullPath {
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
-  '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
-  '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/share/$entityType': typeof ShareEntityTypeRoute
+  '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
@@ -376,26 +382,25 @@ export interface FileRoutesByFullPath {
   '/docs/pages': typeof PublicDocsPagesRoute
   '/docs/schemas': typeof PublicDocsSchemasRoute
   '/legal/$subject': typeof PublicLegalSubjectRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
+  '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
+  '/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs/': typeof PublicDocsIndexRoute
   '/legal/': typeof PublicLegalIndexRoute
-  '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
+  '/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
+  '/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
+  '/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/docs/operations/table': typeof PublicDocsOperationsTableRoute
   '/docs/page/$': typeof PublicDocsPageSplatRoute
-  '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
-  '/$tenantId/$organizationSlug/': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
-  '/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
-  '/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
-  '/$tenantId/$organizationSlug/organization/settings': typeof AppTenantIdOrganizationSlugOrganizationSettingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/embed': typeof EmbedRouteRouteWithChildren
   '/system': typeof AppSystemRouteRouteWithChildren
   '/auth': typeof PublicAuthRouteRouteWithChildren
+  '/embed/@{$organizationSlug}': typeof EmbedAtChar123organizationSlugChar125RouteRouteWithChildren
   '/account': typeof AppAccountRoute
   '/home': typeof AppHomeRoute
   '/n': typeof AppNRoute
@@ -404,7 +409,8 @@ export interface FileRoutesByTo {
   '/error': typeof PublicErrorRoute
   '/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
-  '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/share/$entityType': typeof ShareEntityTypeRoute
+  '/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/link/$code': typeof AppLinkCodeRoute
   '/system/$tool': typeof AppSystemToolRoute
   '/system/submissions': typeof AppSystemSubmissionsRoute
@@ -426,29 +432,29 @@ export interface FileRoutesByTo {
   '/docs/pages': typeof PublicDocsPagesRoute
   '/docs/schemas': typeof PublicDocsSchemasRoute
   '/legal/$subject': typeof PublicLegalSubjectRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
+  '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
+  '/@{$organizationSlug}': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/docs': typeof PublicDocsIndexRoute
   '/legal': typeof PublicLegalIndexRoute
-  '/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
+  '/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
+  '/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
+  '/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
   '/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/docs/operations/table': typeof PublicDocsOperationsTableRoute
   '/docs/page/$': typeof PublicDocsPageSplatRoute
-  '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
-  '/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
-  '/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
-  '/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
-  '/$tenantId/$organizationSlug/organization/settings': typeof AppTenantIdOrganizationSlugOrganizationSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
   '/_public': typeof PublicRouteRouteWithChildren
   '/embed': typeof EmbedRouteRouteWithChildren
+  '/_app/@{$organizationSlug}': typeof AppAtChar123organizationSlugChar125RouteRouteWithChildren
   '/_app/system': typeof AppSystemRouteRouteWithChildren
   '/_public/auth': typeof PublicAuthRouteRouteWithChildren
   '/_public/docs': typeof PublicDocsRouteRouteWithChildren
+  '/embed/@{$organizationSlug}': typeof EmbedAtChar123organizationSlugChar125RouteRouteWithChildren
   '/_app/account': typeof AppAccountRoute
   '/_app/home': typeof AppHomeRoute
   '/_app/n': typeof AppNRoute
@@ -458,9 +464,9 @@ export interface FileRoutesById {
   '/_public/error': typeof PublicErrorRoute
   '/_public/thumbnail': typeof PublicThumbnailRoute
   '/embed/n': typeof EmbedNRoute
+  '/share/$entityType': typeof ShareEntityTypeRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/$tenantId/$organizationSlug': typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
-  '/embed/$tenantId/$organizationSlug': typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
+  '/_app/@{$organizationSlug}/organization': typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
   '/_app/link/$code': typeof AppLinkCodeRoute
   '/_app/system/$tool': typeof AppSystemToolRoute
   '/_app/system/submissions': typeof AppSystemSubmissionsRoute
@@ -482,29 +488,29 @@ export interface FileRoutesById {
   '/_public/docs/pages': typeof PublicDocsPagesRoute
   '/_public/docs/schemas': typeof PublicDocsSchemasRoute
   '/_public/legal/$subject': typeof PublicLegalSubjectRoute
-  '/share/$tenantId/$entityType': typeof ShareTenantIdEntityTypeRoute
+  '/embed/@{$organizationSlug}/organization': typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
+  '/_app/@{$organizationSlug}/': typeof AppAtChar123organizationSlugChar125IndexRoute
   '/_public/docs/': typeof PublicDocsIndexRoute
   '/_public/legal/': typeof PublicLegalIndexRoute
-  '/_app/$tenantId/$organizationSlug/organization': typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
+  '/_app/@{$organizationSlug}/organization/$tool': typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  '/_app/@{$organizationSlug}/organization/attachments': typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
+  '/_app/@{$organizationSlug}/organization/members': typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
+  '/_app/@{$organizationSlug}/organization/settings': typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
   '/_public/auth/confirm-link/$kind': typeof PublicAuthConfirmLinkKindRoute
   '/_public/auth/sso/$connectionId': typeof PublicAuthSsoConnectionIdRoute
   '/_public/docs/operations_/table': typeof PublicDocsOperationsTableRoute
   '/_public/docs/page/$': typeof PublicDocsPageSplatRoute
-  '/embed/$tenantId/$organizationSlug/organization': typeof EmbedTenantIdOrganizationSlugOrganizationRoute
-  '/_app/$tenantId/$organizationSlug/': typeof AppTenantIdOrganizationSlugIndexRoute
-  '/_app/$tenantId/$organizationSlug/organization/$tool': typeof AppTenantIdOrganizationSlugOrganizationToolRoute
-  '/_app/$tenantId/$organizationSlug/organization/attachments': typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
-  '/_app/$tenantId/$organizationSlug/organization/members': typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
-  '/_app/$tenantId/$organizationSlug/organization/settings': typeof AppTenantIdOrganizationSlugOrganizationSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/embed'
+    | '/@{$organizationSlug}'
     | '/system'
     | '/auth'
     | '/docs'
+    | '/embed/@{$organizationSlug}'
     | '/account'
     | '/home'
     | '/n'
@@ -513,8 +519,8 @@ export interface FileRouteTypes {
     | '/error'
     | '/thumbnail'
     | '/embed/n'
-    | '/$tenantId/$organizationSlug'
-    | '/embed/$tenantId/$organizationSlug'
+    | '/share/$entityType'
+    | '/@{$organizationSlug}/organization'
     | '/link/$code'
     | '/system/$tool'
     | '/system/submissions'
@@ -536,26 +542,25 @@ export interface FileRouteTypes {
     | '/docs/pages'
     | '/docs/schemas'
     | '/legal/$subject'
-    | '/share/$tenantId/$entityType'
+    | '/embed/@{$organizationSlug}/organization'
+    | '/@{$organizationSlug}/'
     | '/docs/'
     | '/legal/'
-    | '/$tenantId/$organizationSlug/organization'
+    | '/@{$organizationSlug}/organization/$tool'
+    | '/@{$organizationSlug}/organization/attachments'
+    | '/@{$organizationSlug}/organization/members'
+    | '/@{$organizationSlug}/organization/settings'
     | '/auth/confirm-link/$kind'
     | '/auth/sso/$connectionId'
     | '/docs/operations/table'
     | '/docs/page/$'
-    | '/embed/$tenantId/$organizationSlug/organization'
-    | '/$tenantId/$organizationSlug/'
-    | '/$tenantId/$organizationSlug/organization/$tool'
-    | '/$tenantId/$organizationSlug/organization/attachments'
-    | '/$tenantId/$organizationSlug/organization/members'
-    | '/$tenantId/$organizationSlug/organization/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/embed'
     | '/system'
     | '/auth'
+    | '/embed/@{$organizationSlug}'
     | '/account'
     | '/home'
     | '/n'
@@ -564,7 +569,8 @@ export interface FileRouteTypes {
     | '/error'
     | '/thumbnail'
     | '/embed/n'
-    | '/embed/$tenantId/$organizationSlug'
+    | '/share/$entityType'
+    | '/@{$organizationSlug}/organization'
     | '/link/$code'
     | '/system/$tool'
     | '/system/submissions'
@@ -586,28 +592,28 @@ export interface FileRouteTypes {
     | '/docs/pages'
     | '/docs/schemas'
     | '/legal/$subject'
-    | '/share/$tenantId/$entityType'
+    | '/embed/@{$organizationSlug}/organization'
+    | '/@{$organizationSlug}'
     | '/docs'
     | '/legal'
-    | '/$tenantId/$organizationSlug/organization'
+    | '/@{$organizationSlug}/organization/$tool'
+    | '/@{$organizationSlug}/organization/attachments'
+    | '/@{$organizationSlug}/organization/members'
+    | '/@{$organizationSlug}/organization/settings'
     | '/auth/confirm-link/$kind'
     | '/auth/sso/$connectionId'
     | '/docs/operations/table'
     | '/docs/page/$'
-    | '/embed/$tenantId/$organizationSlug/organization'
-    | '/$tenantId/$organizationSlug'
-    | '/$tenantId/$organizationSlug/organization/$tool'
-    | '/$tenantId/$organizationSlug/organization/attachments'
-    | '/$tenantId/$organizationSlug/organization/members'
-    | '/$tenantId/$organizationSlug/organization/settings'
   id:
     | '__root__'
     | '/_app'
     | '/_public'
     | '/embed'
+    | '/_app/@{$organizationSlug}'
     | '/_app/system'
     | '/_public/auth'
     | '/_public/docs'
+    | '/embed/@{$organizationSlug}'
     | '/_app/account'
     | '/_app/home'
     | '/_app/n'
@@ -617,9 +623,9 @@ export interface FileRouteTypes {
     | '/_public/error'
     | '/_public/thumbnail'
     | '/embed/n'
+    | '/share/$entityType'
     | '/_app/'
-    | '/_app/$tenantId/$organizationSlug'
-    | '/embed/$tenantId/$organizationSlug'
+    | '/_app/@{$organizationSlug}/organization'
     | '/_app/link/$code'
     | '/_app/system/$tool'
     | '/_app/system/submissions'
@@ -641,27 +647,25 @@ export interface FileRouteTypes {
     | '/_public/docs/pages'
     | '/_public/docs/schemas'
     | '/_public/legal/$subject'
-    | '/share/$tenantId/$entityType'
+    | '/embed/@{$organizationSlug}/organization'
+    | '/_app/@{$organizationSlug}/'
     | '/_public/docs/'
     | '/_public/legal/'
-    | '/_app/$tenantId/$organizationSlug/organization'
+    | '/_app/@{$organizationSlug}/organization/$tool'
+    | '/_app/@{$organizationSlug}/organization/attachments'
+    | '/_app/@{$organizationSlug}/organization/members'
+    | '/_app/@{$organizationSlug}/organization/settings'
     | '/_public/auth/confirm-link/$kind'
     | '/_public/auth/sso/$connectionId'
     | '/_public/docs/operations_/table'
     | '/_public/docs/page/$'
-    | '/embed/$tenantId/$organizationSlug/organization'
-    | '/_app/$tenantId/$organizationSlug/'
-    | '/_app/$tenantId/$organizationSlug/organization/$tool'
-    | '/_app/$tenantId/$organizationSlug/organization/attachments'
-    | '/_app/$tenantId/$organizationSlug/organization/members'
-    | '/_app/$tenantId/$organizationSlug/organization/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   PublicRouteRoute: typeof PublicRouteRouteWithChildren
   EmbedRouteRoute: typeof EmbedRouteRouteWithChildren
-  ShareTenantIdEntityTypeRoute: typeof ShareTenantIdEntityTypeRoute
+  ShareEntityTypeRoute: typeof ShareEntityTypeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -692,6 +696,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/@{$organizationSlug}': {
+      id: '/_app/@{$organizationSlug}'
+      path: '/@{$organizationSlug}'
+      fullPath: '/@{$organizationSlug}'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125RouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/account': {
@@ -771,6 +782,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicThumbnailRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/embed/@{$organizationSlug}': {
+      id: '/embed/@{$organizationSlug}'
+      path: '/@{$organizationSlug}'
+      fullPath: '/embed/@{$organizationSlug}'
+      preLoaderRoute: typeof EmbedAtChar123organizationSlugChar125RouteRouteImport
+      parentRoute: typeof EmbedRouteRoute
+    }
     '/embed/n': {
       id: '/embed/n'
       path: '/n'
@@ -778,12 +796,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedNRouteImport
       parentRoute: typeof EmbedRouteRoute
     }
-    '/_app/$tenantId/$organizationSlug': {
-      id: '/_app/$tenantId/$organizationSlug'
-      path: '/$tenantId/$organizationSlug'
-      fullPath: '/$tenantId/$organizationSlug'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugRouteRouteImport
-      parentRoute: typeof AppRouteRoute
+    '/share/$entityType': {
+      id: '/share/$entityType'
+      path: '/share/$entityType'
+      fullPath: '/share/$entityType'
+      preLoaderRoute: typeof ShareEntityTypeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/@{$organizationSlug}/': {
+      id: '/_app/@{$organizationSlug}/'
+      path: '/'
+      fullPath: '/@{$organizationSlug}/'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125IndexRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125RouteRoute
+    }
+    '/_app/@{$organizationSlug}/organization': {
+      id: '/_app/@{$organizationSlug}/organization'
+      path: '/organization'
+      fullPath: '/@{$organizationSlug}/organization'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125RouteRoute
     }
     '/_app/link/$code': {
       id: '/_app/link/$code'
@@ -946,33 +978,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicLegalSubjectRouteImport
       parentRoute: typeof PublicRouteRoute
     }
-    '/embed/$tenantId/$organizationSlug': {
-      id: '/embed/$tenantId/$organizationSlug'
-      path: '/$tenantId/$organizationSlug'
-      fullPath: '/embed/$tenantId/$organizationSlug'
-      preLoaderRoute: typeof EmbedTenantIdOrganizationSlugRouteRouteImport
-      parentRoute: typeof EmbedRouteRoute
-    }
-    '/share/$tenantId/$entityType': {
-      id: '/share/$tenantId/$entityType'
-      path: '/share/$tenantId/$entityType'
-      fullPath: '/share/$tenantId/$entityType'
-      preLoaderRoute: typeof ShareTenantIdEntityTypeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/$tenantId/$organizationSlug/': {
-      id: '/_app/$tenantId/$organizationSlug/'
-      path: '/'
-      fullPath: '/$tenantId/$organizationSlug/'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugIndexRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugRouteRoute
-    }
-    '/_app/$tenantId/$organizationSlug/organization': {
-      id: '/_app/$tenantId/$organizationSlug/organization'
+    '/embed/@{$organizationSlug}/organization': {
+      id: '/embed/@{$organizationSlug}/organization'
       path: '/organization'
-      fullPath: '/$tenantId/$organizationSlug/organization'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugRouteRoute
+      fullPath: '/embed/@{$organizationSlug}/organization'
+      preLoaderRoute: typeof EmbedAtChar123organizationSlugChar125OrganizationRouteImport
+      parentRoute: typeof EmbedAtChar123organizationSlugChar125RouteRoute
+    }
+    '/_app/@{$organizationSlug}/organization/$tool': {
+      id: '/_app/@{$organizationSlug}/organization/$tool'
+      path: '/$tool'
+      fullPath: '/@{$organizationSlug}/organization/$tool'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationToolRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRoute
+    }
+    '/_app/@{$organizationSlug}/organization/attachments': {
+      id: '/_app/@{$organizationSlug}/organization/attachments'
+      path: '/attachments'
+      fullPath: '/@{$organizationSlug}/organization/attachments'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRoute
+    }
+    '/_app/@{$organizationSlug}/organization/members': {
+      id: '/_app/@{$organizationSlug}/organization/members'
+      path: '/members'
+      fullPath: '/@{$organizationSlug}/organization/members'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationMembersRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRoute
+    }
+    '/_app/@{$organizationSlug}/organization/settings': {
+      id: '/_app/@{$organizationSlug}/organization/settings'
+      path: '/settings'
+      fullPath: '/@{$organizationSlug}/organization/settings'
+      preLoaderRoute: typeof AppAtChar123organizationSlugChar125OrganizationSettingsRouteImport
+      parentRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRoute
     }
     '/_public/auth/confirm-link/$kind': {
       id: '/_public/auth/confirm-link/$kind'
@@ -1002,43 +1041,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicDocsPageSplatRouteImport
       parentRoute: typeof PublicDocsRouteRoute
     }
-    '/embed/$tenantId/$organizationSlug/organization': {
-      id: '/embed/$tenantId/$organizationSlug/organization'
-      path: '/organization'
-      fullPath: '/embed/$tenantId/$organizationSlug/organization'
-      preLoaderRoute: typeof EmbedTenantIdOrganizationSlugOrganizationRouteImport
-      parentRoute: typeof EmbedTenantIdOrganizationSlugRouteRoute
-    }
-    '/_app/$tenantId/$organizationSlug/organization/$tool': {
-      id: '/_app/$tenantId/$organizationSlug/organization/$tool'
-      path: '/$tool'
-      fullPath: '/$tenantId/$organizationSlug/organization/$tool'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationToolRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRoute
-    }
-    '/_app/$tenantId/$organizationSlug/organization/attachments': {
-      id: '/_app/$tenantId/$organizationSlug/organization/attachments'
-      path: '/attachments'
-      fullPath: '/$tenantId/$organizationSlug/organization/attachments'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRoute
-    }
-    '/_app/$tenantId/$organizationSlug/organization/members': {
-      id: '/_app/$tenantId/$organizationSlug/organization/members'
-      path: '/members'
-      fullPath: '/$tenantId/$organizationSlug/organization/members'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationMembersRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRoute
-    }
-    '/_app/$tenantId/$organizationSlug/organization/settings': {
-      id: '/_app/$tenantId/$organizationSlug/organization/settings'
-      path: '/settings'
-      fullPath: '/$tenantId/$organizationSlug/organization/settings'
-      preLoaderRoute: typeof AppTenantIdOrganizationSlugOrganizationSettingsRouteImport
-      parentRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRoute
-    }
   }
 }
+
+interface AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren {
+  AppAtChar123organizationSlugChar125OrganizationToolRoute: typeof AppAtChar123organizationSlugChar125OrganizationToolRoute
+  AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute: typeof AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute
+  AppAtChar123organizationSlugChar125OrganizationMembersRoute: typeof AppAtChar123organizationSlugChar125OrganizationMembersRoute
+  AppAtChar123organizationSlugChar125OrganizationSettingsRoute: typeof AppAtChar123organizationSlugChar125OrganizationSettingsRoute
+}
+
+const AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren: AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren =
+  {
+    AppAtChar123organizationSlugChar125OrganizationToolRoute:
+      AppAtChar123organizationSlugChar125OrganizationToolRoute,
+    AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute:
+      AppAtChar123organizationSlugChar125OrganizationAttachmentsRoute,
+    AppAtChar123organizationSlugChar125OrganizationMembersRoute:
+      AppAtChar123organizationSlugChar125OrganizationMembersRoute,
+    AppAtChar123organizationSlugChar125OrganizationSettingsRoute:
+      AppAtChar123organizationSlugChar125OrganizationSettingsRoute,
+  }
+
+const AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren =
+  AppAtChar123organizationSlugChar125OrganizationRouteRoute._addFileChildren(
+    AppAtChar123organizationSlugChar125OrganizationRouteRouteChildren,
+  )
+
+interface AppAtChar123organizationSlugChar125RouteRouteChildren {
+  AppAtChar123organizationSlugChar125OrganizationRouteRoute: typeof AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren
+  AppAtChar123organizationSlugChar125IndexRoute: typeof AppAtChar123organizationSlugChar125IndexRoute
+}
+
+const AppAtChar123organizationSlugChar125RouteRouteChildren: AppAtChar123organizationSlugChar125RouteRouteChildren =
+  {
+    AppAtChar123organizationSlugChar125OrganizationRouteRoute:
+      AppAtChar123organizationSlugChar125OrganizationRouteRouteWithChildren,
+    AppAtChar123organizationSlugChar125IndexRoute:
+      AppAtChar123organizationSlugChar125IndexRoute,
+  }
+
+const AppAtChar123organizationSlugChar125RouteRouteWithChildren =
+  AppAtChar123organizationSlugChar125RouteRoute._addFileChildren(
+    AppAtChar123organizationSlugChar125RouteRouteChildren,
+  )
 
 interface AppSystemRouteRouteChildren {
   AppSystemToolRoute: typeof AppSystemToolRoute
@@ -1058,68 +1104,26 @@ const AppSystemRouteRouteWithChildren = AppSystemRouteRoute._addFileChildren(
   AppSystemRouteRouteChildren,
 )
 
-interface AppTenantIdOrganizationSlugOrganizationRouteRouteChildren {
-  AppTenantIdOrganizationSlugOrganizationToolRoute: typeof AppTenantIdOrganizationSlugOrganizationToolRoute
-  AppTenantIdOrganizationSlugOrganizationAttachmentsRoute: typeof AppTenantIdOrganizationSlugOrganizationAttachmentsRoute
-  AppTenantIdOrganizationSlugOrganizationMembersRoute: typeof AppTenantIdOrganizationSlugOrganizationMembersRoute
-  AppTenantIdOrganizationSlugOrganizationSettingsRoute: typeof AppTenantIdOrganizationSlugOrganizationSettingsRoute
-}
-
-const AppTenantIdOrganizationSlugOrganizationRouteRouteChildren: AppTenantIdOrganizationSlugOrganizationRouteRouteChildren =
-  {
-    AppTenantIdOrganizationSlugOrganizationToolRoute:
-      AppTenantIdOrganizationSlugOrganizationToolRoute,
-    AppTenantIdOrganizationSlugOrganizationAttachmentsRoute:
-      AppTenantIdOrganizationSlugOrganizationAttachmentsRoute,
-    AppTenantIdOrganizationSlugOrganizationMembersRoute:
-      AppTenantIdOrganizationSlugOrganizationMembersRoute,
-    AppTenantIdOrganizationSlugOrganizationSettingsRoute:
-      AppTenantIdOrganizationSlugOrganizationSettingsRoute,
-  }
-
-const AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren =
-  AppTenantIdOrganizationSlugOrganizationRouteRoute._addFileChildren(
-    AppTenantIdOrganizationSlugOrganizationRouteRouteChildren,
-  )
-
-interface AppTenantIdOrganizationSlugRouteRouteChildren {
-  AppTenantIdOrganizationSlugOrganizationRouteRoute: typeof AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren
-  AppTenantIdOrganizationSlugIndexRoute: typeof AppTenantIdOrganizationSlugIndexRoute
-}
-
-const AppTenantIdOrganizationSlugRouteRouteChildren: AppTenantIdOrganizationSlugRouteRouteChildren =
-  {
-    AppTenantIdOrganizationSlugOrganizationRouteRoute:
-      AppTenantIdOrganizationSlugOrganizationRouteRouteWithChildren,
-    AppTenantIdOrganizationSlugIndexRoute:
-      AppTenantIdOrganizationSlugIndexRoute,
-  }
-
-const AppTenantIdOrganizationSlugRouteRouteWithChildren =
-  AppTenantIdOrganizationSlugRouteRoute._addFileChildren(
-    AppTenantIdOrganizationSlugRouteRouteChildren,
-  )
-
 interface AppRouteRouteChildren {
+  AppAtChar123organizationSlugChar125RouteRoute: typeof AppAtChar123organizationSlugChar125RouteRouteWithChildren
   AppSystemRouteRoute: typeof AppSystemRouteRouteWithChildren
   AppAccountRoute: typeof AppAccountRoute
   AppHomeRoute: typeof AppHomeRoute
   AppNRoute: typeof AppNRoute
   AppOrganizationsRoute: typeof AppOrganizationsRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppTenantIdOrganizationSlugRouteRoute: typeof AppTenantIdOrganizationSlugRouteRouteWithChildren
   AppLinkCodeRoute: typeof AppLinkCodeRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppAtChar123organizationSlugChar125RouteRoute:
+    AppAtChar123organizationSlugChar125RouteRouteWithChildren,
   AppSystemRouteRoute: AppSystemRouteRouteWithChildren,
   AppAccountRoute: AppAccountRoute,
   AppHomeRoute: AppHomeRoute,
   AppNRoute: AppNRoute,
   AppOrganizationsRoute: AppOrganizationsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppTenantIdOrganizationSlugRouteRoute:
-    AppTenantIdOrganizationSlugRouteRouteWithChildren,
   AppLinkCodeRoute: AppLinkCodeRoute,
 }
 
@@ -1223,30 +1227,30 @@ const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(
   PublicRouteRouteChildren,
 )
 
-interface EmbedTenantIdOrganizationSlugRouteRouteChildren {
-  EmbedTenantIdOrganizationSlugOrganizationRoute: typeof EmbedTenantIdOrganizationSlugOrganizationRoute
+interface EmbedAtChar123organizationSlugChar125RouteRouteChildren {
+  EmbedAtChar123organizationSlugChar125OrganizationRoute: typeof EmbedAtChar123organizationSlugChar125OrganizationRoute
 }
 
-const EmbedTenantIdOrganizationSlugRouteRouteChildren: EmbedTenantIdOrganizationSlugRouteRouteChildren =
+const EmbedAtChar123organizationSlugChar125RouteRouteChildren: EmbedAtChar123organizationSlugChar125RouteRouteChildren =
   {
-    EmbedTenantIdOrganizationSlugOrganizationRoute:
-      EmbedTenantIdOrganizationSlugOrganizationRoute,
+    EmbedAtChar123organizationSlugChar125OrganizationRoute:
+      EmbedAtChar123organizationSlugChar125OrganizationRoute,
   }
 
-const EmbedTenantIdOrganizationSlugRouteRouteWithChildren =
-  EmbedTenantIdOrganizationSlugRouteRoute._addFileChildren(
-    EmbedTenantIdOrganizationSlugRouteRouteChildren,
+const EmbedAtChar123organizationSlugChar125RouteRouteWithChildren =
+  EmbedAtChar123organizationSlugChar125RouteRoute._addFileChildren(
+    EmbedAtChar123organizationSlugChar125RouteRouteChildren,
   )
 
 interface EmbedRouteRouteChildren {
+  EmbedAtChar123organizationSlugChar125RouteRoute: typeof EmbedAtChar123organizationSlugChar125RouteRouteWithChildren
   EmbedNRoute: typeof EmbedNRoute
-  EmbedTenantIdOrganizationSlugRouteRoute: typeof EmbedTenantIdOrganizationSlugRouteRouteWithChildren
 }
 
 const EmbedRouteRouteChildren: EmbedRouteRouteChildren = {
+  EmbedAtChar123organizationSlugChar125RouteRoute:
+    EmbedAtChar123organizationSlugChar125RouteRouteWithChildren,
   EmbedNRoute: EmbedNRoute,
-  EmbedTenantIdOrganizationSlugRouteRoute:
-    EmbedTenantIdOrganizationSlugRouteRouteWithChildren,
 }
 
 const EmbedRouteRouteWithChildren = EmbedRouteRoute._addFileChildren(
@@ -1257,7 +1261,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   PublicRouteRoute: PublicRouteRouteWithChildren,
   EmbedRouteRoute: EmbedRouteRouteWithChildren,
-  ShareTenantIdEntityTypeRoute: ShareTenantIdEntityTypeRoute,
+  ShareEntityTypeRoute: ShareEntityTypeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -25,7 +25,7 @@ function seedNotificationDate(subjectAt: string): string {
  */
 export function mockSeedNotification(
   productType: ProductEntityType,
-  subject: NotificationSubjectRow & { tenantId: string; createdAt: string },
+  subject: NotificationSubjectRow & { createdAt: string },
   kind: NotificationKind,
   userId: string,
   actorId: string | null,

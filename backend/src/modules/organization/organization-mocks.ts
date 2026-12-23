@@ -8,7 +8,6 @@ import {
   mockChannelColumns,
   mockListPage,
   mockPastIsoDate,
-  mockTenantId,
   mockUniqueEnforcer,
   mockUuid,
   withFakerSeed,
@@ -19,8 +18,8 @@ import { mockActorRefs } from '#/schemas/entity-base-mocks';
 
 const organizationName = mockUniqueEnforcer();
 
-const generateOrganizationBase = (id: string, tenantId: string, name: string, createdAt: string) => {
-  const base = mockChannelColumns('organization', { id, tenantId, name, createdAt });
+const generateOrganizationBase = (id: string, name: string, createdAt: string) => {
+  const base = mockChannelColumns('organization', { id, name, createdAt });
   const { slug } = base;
 
   return {
@@ -49,16 +48,13 @@ export const mockOrganization = ({
   name?: string;
   createdAt?: string;
 } = {}): InsertOrganizationModel =>
-  generateOrganizationBase(id, mockTenantId(), name ?? organizationName.enforce(() => faker.company.name()), createdAt ?? mockPastIsoDate());
+  generateOrganizationBase(id, name ?? organizationName.enforce(() => faker.company.name()), createdAt ?? mockPastIsoDate());
 
 /** The base mock with its API-only fields: writer references and `included`. */
 export const mockOrganizationResponse = (key = 'organization:default') =>
   withFakerSeed(key, () => {
     const createdAt = mockPastIsoDate();
-    const organizationId = mockUuid();
-    const tenantId = mockTenantId();
-
-    const base = generateOrganizationBase(organizationId, tenantId, faker.company.name(), createdAt);
+    const base = generateOrganizationBase(mockUuid(), faker.company.name(), createdAt);
 
     return {
       ...base,

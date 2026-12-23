@@ -33,14 +33,19 @@ describe('tenant responses with stored restrictions that lack a field', async ()
     const admin = await createSystemAdminUser(`tenants-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
     const { quotas, rateLimits } = defaultRestrictions();
-    const [tenant] = await db.insert(tenantsTable).values({ restrictions: { quotas, rateLimits } }).returning();
-    return { tenant, headers };
+    const organization = await createTestOrganization();
+    const [tenant] = await db
+      .update(tenantsTable)
+      .set({ restrictions: { quotas, rateLimits } })
+      .where(eq(tenantsTable.id, organization.id))
+      .returning();
+    return { tenant, slug: organization.slug, headers };
   };
 
   it('lists a tenant with the default for a missing restriction', async () => {
-    const { tenant, headers } = await staleTenant();
+    const { tenant, slug, headers } = await staleTenant();
 
-    const listed = await call(listTenants, { query: { q: tenant.id }, headers });
+    const listed = await call(listTenants, { query: { q: slug }, headers });
 
     // The SDK validates the response like the frontend: a missing field fails the whole list.
     expect(listed.error).toBeUndefined();
@@ -77,8 +82,8 @@ describe('tenant responses with the organization the tenant holds', async () => 
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
 
-    const updated = await call(updateTenant, { path: { tenantId: organization.tenantId }, body: { status: 'active' }, headers });
-    const listed = await call(listTenants, { query: { q: organization.tenantId }, headers });
+    const updated = await call(updateTenant, { path: { tenantId: organization.id }, body: { status: 'active' }, headers });
+    const listed = await call(listTenants, { query: { q: organization.slug }, headers });
 
     const expected = {
       id: organization.id,
@@ -104,8 +109,8 @@ describe('restrictions of a new tenant', async () => {
       const admin = await createSystemAdminUser(`new-tenant-${nanoid(8)}@test.com`);
       const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
 
-      const [{ tenantId }] = dataOf(await call(batchCreateOrganizations, { body: newOrganization(), headers })).results;
-      const [{ restrictions }] = dataOf(await call(listTenants, { query: { q: tenantId }, headers })).results;
+      const [{ slug }] = dataOf(await call(batchCreateOrganizations, { body: newOrganization(), headers })).results;
+      const [{ restrictions }] = dataOf(await call(listTenants, { query: { q: slug }, headers })).results;
       expect(restrictions.allowUnregisteredClients).toBe(allowUnregisteredClients);
       expect(restrictions.quotas.serviceAccount).toBe(7);
     },
@@ -114,12 +119,12 @@ describe('restrictions of a new tenant', async () => {
   it('must not freeze the config into a tenant through an update of one restriction', async () => {
     const admin = await createSystemAdminUser(`tenants-${nanoid(8)}@test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
-    const { tenantId } = await createTestOrganization();
+    const { id, slug } = await createTestOrganization();
 
-    const updated = await call(updateTenant, { path: { tenantId }, body: { restrictions: { quotas: { apiKey: 9 } } }, headers });
+    const updated = await call(updateTenant, { path: { tenantId: id }, body: { restrictions: { quotas: { apiKey: 9 } } }, headers });
 
     expect(updated.error).toBeUndefined();
-    const [stored] = await db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, tenantId));
+    const [stored] = await db.select({ restrictions: tenantsTable.restrictions }).from(tenantsTable).where(eq(tenantsTable.id, id));
     expect(stored.restrictions).toEqual({ quotas: { apiKey: 9 } });
 
     const { quotas, allowUnregisteredClients } = appConfig.defaultRestrictions;
@@ -129,7 +134,7 @@ describe('restrictions of a new tenant', async () => {
         quotas: { ...quotas, serviceAccount: 7 },
       }),
     );
-    const listed = await call(listTenants, { query: { q: tenantId }, headers });
+    const listed = await call(listTenants, { query: { q: slug }, headers });
 
     const [{ restrictions }] = dataOf(listed).results;
     expect(restrictions.quotas).toMatchObject({ apiKey: 9, serviceAccount: 7 });
@@ -162,7 +167,7 @@ describe('deleted-tenant sweep', () => {
   const deletedDaysAgo = async (days: number, status: 'deleted' | 'active' = 'deleted') => {
     const organization = await createTestOrganization();
     const statusChangedAt = new Date(Date.now() - days * 86_400_000).toISOString();
-    await db.update(tenantsTable).set({ status, statusChangedAt }).where(eq(tenantsTable.id, organization.tenantId));
+    await db.update(tenantsTable).set({ status, statusChangedAt }).where(eq(tenantsTable.id, organization.id));
     return organization;
   };
   const tenantExists = async (id: string) => (await db.select().from(tenantsTable).where(eq(tenantsTable.id, id))).length === 1;
@@ -176,24 +181,24 @@ describe('deleted-tenant sweep', () => {
 
     await removeDueTenants();
 
-    expect(await tenantExists(expired.tenantId)).toBe(false);
+    expect(await tenantExists(expired.id)).toBe(false);
     expect(await db.select().from(organizationsTable).where(eq(organizationsTable.id, expired.id))).toHaveLength(0);
     expect(await db.select().from(deletedStorageTable).where(eq(deletedStorageTable.entityId, expired.id))).toHaveLength(1);
-    expect(await tenantExists(recent.tenantId)).toBe(true);
-    expect(await tenantExists(active.tenantId)).toBe(true);
-    const emailed = vi.mocked(mailer.sendEmails).mock.calls.map(([, statics]) => (statics as { tenantId: string }).tenantId);
-    expect(emailed).toEqual([expired.tenantId]);
+    expect(await tenantExists(recent.id)).toBe(true);
+    expect(await tenantExists(active.id)).toBe(true);
+    const emailed = vi.mocked(mailer.sendEmails).mock.calls.map(([, statics]) => (statics as { organizationId: string }).organizationId);
+    expect(emailed).toEqual([expired.id]);
   });
 
   it('keeps a tenant restored after the sweep listed it', async () => {
     const period = appConfig.retention.deletedDays;
-    const tenantIds = [(await deletedDaysAgo(period + 1)).tenantId, (await deletedDaysAgo(period + 1)).tenantId];
+    const ids = [(await deletedDaysAgo(period + 1)).id, (await deletedDaysAgo(period + 1)).id];
     let restored = '';
     // A system admin restores the other tenant during the first removal's email, before the sweep reaches it.
     vi.mocked(mailer.sendEmails)
       .mockClear()
       .mockImplementationOnce(async (_template, statics) => {
-        restored = tenantIds.find((id) => id !== (statics as { tenantId: string }).tenantId) ?? '';
+        restored = ids.find((id) => id !== (statics as { organizationId: string }).organizationId) ?? '';
         await db.update(tenantsTable).set({ status: 'active' }).where(eq(tenantsTable.id, restored));
       });
 

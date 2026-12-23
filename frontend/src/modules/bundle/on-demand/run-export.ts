@@ -92,7 +92,7 @@ async function startVolume(
   volume: BundleVolume,
   signal: AbortSignal,
 ): Promise<StartBundleVolumeResponse> {
-  const { tenantId, organizationId } = definition.scope;
+  const { organizationId } = definition.scope;
   const body = {
     volume: number,
     files: volume.fileEntries.map(({ attachmentId, path }) => ({ attachmentId, path })),
@@ -101,7 +101,7 @@ async function startVolume(
   };
   for (let attempt = 0; ; attempt++) {
     try {
-      return await startBundleVolumeOf({ tenantId, organizationId, bundleId }, body, signal);
+      return await startBundleVolumeOf({ organizationId, bundleId }, body, signal);
     } catch (error) {
       if (signal.aborted || !isStartRetryable(error) || attempt >= startRetryDelaysMs.length) throw error;
       await pause(startRetryDelaysMs[attempt], signal);
@@ -117,8 +117,8 @@ async function handOver(
   signal: AbortSignal,
   onProgress: (progress: ExportProgress) => void,
 ): Promise<ExportOutcome> {
-  const { tenantId, organizationId, entityType, id } = definition.scope;
-  const context = { tenantId, organizationId };
+  const { organizationId, entityType, id } = definition.scope;
+  const context = { organizationId };
   const bundleId = generateId();
   const body = {
     id: bundleId,

@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from './fixtures';
-import { createTestUser, insertOrgMembership } from './helpers';
-import { clearSecurityTestData, createSecondOrg, createTestTenant, type TestTenant } from './security/helpers';
+import { createTestOrganization, createTestUser, insertOrgMembership } from './helpers';
+import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
@@ -29,12 +29,12 @@ describe('Organization member previews (include=members)', async () => {
     return { status: result.response.status, items: result.data?.results ?? [], total: result.data?.totalSize ?? 0 };
   };
 
-  const insertMembership = async (userId: string, orgId: string, role: EntityRole, createdAt: string, tenantId: string = tenant.tenantId) => {
-    await insertOrgMembership(userId, { id: orgId, tenantId }, { role, displayOrder: 1, createdAt });
+  const insertMembership = async (userId: string, orgId: string, role: EntityRole, createdAt: string) => {
+    await insertOrgMembership(userId, { id: orgId }, { role, displayOrder: 1, createdAt });
   };
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'org-member-previews');
+    tenant = await createTestTenant('org-member-previews');
 
     // Pin the caller's membership createdAt so preview ordering is deterministic
     await db
@@ -52,9 +52,9 @@ describe('Organization member previews (include=members)', async () => {
     await insertMembership(member.id, tenant.organization.id, memberRole, daysAgo(2));
 
     // A second org, in its own tenant, has only the caller as admin; the global list spans tenants.
-    const secondOrg = await createSecondOrg();
+    const secondOrg = await createTestOrganization();
     secondOrgId = secondOrg.id;
-    await insertMembership(tenant.user.id, secondOrg.id, adminRole, daysAgo(9), secondOrg.tenantId);
+    await insertMembership(tenant.user.id, secondOrg.id, adminRole, daysAgo(9));
   });
 
   afterAll(async () => {

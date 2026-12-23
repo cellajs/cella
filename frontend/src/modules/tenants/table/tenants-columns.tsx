@@ -3,11 +3,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { ArrowUpRightIcon, CopyIcon, UserRoundPlusIcon } from 'lucide-react';
+import { ArrowUpRightIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
-import { CopyRef } from '~/modules/common/copy-ref/copy-ref';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
@@ -101,17 +100,6 @@ export const useColumns = () => {
       ),
     },
     {
-      key: 'id',
-      name: t('c:id'),
-      minBreakpoint: 'md',
-      width: 96,
-      renderCell: ({ row, tabIndex }) => (
-        <CopyRef label={row.id} hint={t('c:copy')} icon={CopyIcon} copy={() => row.id} tabIndex={tabIndex}>
-          <HighlightText text={row.id} />
-        </CopyRef>
-      ),
-    },
-    {
       // One action per row: join an organization or open one you are in; on mobile only its icon shows.
       key: 'access',
       name: t('c:access'),
@@ -128,7 +116,7 @@ export const useColumns = () => {
               variant="outline"
               size="xs"
               tabIndex={tabIndex}
-              render={<Link to="/$tenantId/$organizationSlug/organization" params={{ tenantId: row.id, organizationSlug: org.slug }} />}
+              render={<Link to="/@{$organizationSlug}/organization" params={{ organizationSlug: org.slug }} />}
             >
               <ArrowUpRightIcon className="size-4" />
               <span className="max-sm:sr-only">{t('c:open')}</span>

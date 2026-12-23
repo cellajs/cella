@@ -20,7 +20,7 @@ interface Row {
 }
 const cachedRows = new Map<string, Row>();
 const fetchedRows = new Map<string, Row>();
-const fetchAttachment = vi.fn(async (_tenantId: string, _organizationId: string, id: string) => fetchedRows.get(id) ?? null);
+const fetchAttachment = vi.fn(async (_organizationId: string, id: string) => fetchedRows.get(id) ?? null);
 vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: (id: string) => cachedRows.get(id), fetchAttachment }));
 let signedIn = true;
 vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => ({ user: signedIn ? { id: 'user-1' } : null }) } }));
@@ -30,7 +30,7 @@ const { getPendingUpload } = await import('~/modules/attachment/helpers/pending-
 
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const otherOrganizationId = '0199a1b2-c3d4-7e5f-8a6b-000000000000';
-const ctx = { tenantId: 'tenant-1', organizationId };
+const ctx = { organizationId };
 const cdn = appConfig.s3.publicCDNUrl;
 const ownKey = `${organizationId}/user-1/photo.webp`;
 
@@ -62,7 +62,7 @@ describe('resolveBlockNoteFileRef', () => {
   });
 
   it('must not trust a key when the document names no organization', async () => {
-    expect(await resolveBlockNoteFileRef(ownKey, { tenantId: 'tenant-1' })).toBe('');
+    expect(await resolveBlockNoteFileRef(ownKey, {})).toBe('');
   });
 
   it('resolves an own-organization key through the CDN and an attachment id by presign (positive control)', async () => {

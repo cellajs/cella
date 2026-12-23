@@ -8,6 +8,7 @@ import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { organizationMemberContext } from '#/modules/organization/operations/member-context';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusal } from '#/modules/tenants/tenant-serving';
 import { findUserModelsByIds } from '#/modules/user/user-queries';
@@ -27,7 +28,7 @@ interface MaterializeDescriptionResult {
 
 /**
  * Materializes the relay's description via the entity's update operation, crediting the newest permitted editor (even in archived channels).
- * @throws AppError 410 if deleted in the tenant (relay deletes document rows); 403 for wrong org, inactive tenant, or no permitted editor.
+ * @throws AppError 410 if deleted in the organization (relay deletes document rows); 403 for an inactive tenant or no permitted editor.
  * @throws AppError 409 if the log contains an outside write missing from `outsideWriteIds`; 400 `nested_too_deep` past the depth bound.
  */
 export async function materializeDescriptionOp(input: YjsMaterializeBody): Promise<MaterializeDescriptionResult> {
@@ -36,13 +37,10 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
   if (!materializer) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: `No Yjs materializer registered for ${entityType}` } });
 
   const gone = () => new AppError(410, 'not_found', 'warn', { entityType, meta: { reason: 'The entity is gone' } });
-  const row = await tenantReadById(input.tenantId, (tx) =>
-    resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId, tenantId: input.tenantId }),
+  const row = await tenantReadById(input.organizationId, (tx) =>
+    resolveEntity({ var: { db: tx } }, { entityType, identifier: input.entityId, organizationId: input.organizationId }),
   );
-  if (!row || row.tenantId !== input.tenantId) throw gone();
-  if (row.organizationId !== input.organizationId) {
-    throw new AppError(403, 'forbidden', 'warn', { entityType, meta: { reason: 'Organization does not match the entity' } });
-  }
+  if (!row || row.organizationId !== input.organizationId) throw gone();
   // Typed apart: the relay retries any other 400. Checked before the walk below, which recurses once per level.
   if (nestsTooDeep(input.description)) throw new AppError(400, 'nested_too_deep', 'warn', { entityType });
 
@@ -51,8 +49,8 @@ export async function materializeDescriptionOp(input: YjsMaterializeBody): Promi
 
   const [users, tenant, organization] = await Promise.all([
     findUserModelsByIds(dbCtx, { ids: input.editors }),
-    loadTenant(row.tenantId),
-    resolveEntity(dbCtx, { entityType: 'organization', identifier: row.organizationId, tenantId: row.tenantId }),
+    loadTenant(row.organizationId),
+    findOrganizationById(dbCtx, { id: row.organizationId }),
   ]);
   // The entity row's foreign keys reference both: a miss means the tenant was removed after the row was read.
   if (!tenant || !organization) throw gone();

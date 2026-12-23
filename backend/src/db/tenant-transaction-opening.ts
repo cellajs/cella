@@ -2,7 +2,7 @@
 
 import { escapeLiteral } from 'pg';
 import { provenancePrefix } from 'shared/sync/replication';
-import { tenantIdPattern } from 'shared/utils/nanoid';
+import { isUuid } from 'shared/utils/entity-id';
 
 // No `#/env` import and no pool: the Yjs relay opens its transactions on its own pool with this text.
 
@@ -12,14 +12,13 @@ export const writeProvenanceEmit = (provenance: string): string =>
 
 /**
  * Opening text of every tenant transaction, the API's and the Yjs relay's: a new `app.*` policy variable is set here.
- * @throws A tenant id outside `tenantIdPattern`, before a connection is taken.
+ * @throws An organization id that is not a UUID, before a connection is taken: the policy casts the setting to uuid.
  */
-export function tenantTransactionOpening(tenantId: string, readOnly: boolean, provenance?: string | null): string {
-  // `test` reads a missing id as the text 'undefined', which the pattern matches.
-  if (typeof tenantId !== 'string' || !tenantIdPattern.test(tenantId)) throw new Error('Tenant transaction refused: an id outside the id alphabet');
+export function tenantTransactionOpening(organizationId: string, readOnly: boolean, provenance?: string | null): string {
+  if (!isUuid(organizationId)) throw new Error('Tenant transaction refused: an organization id that is not a UUID');
   return (
     `BEGIN${readOnly ? ' READ ONLY' : ''}; ` +
-    `SELECT set_config('app.tenant_id', ${escapeLiteral(tenantId)}, true)` +
+    `SELECT set_config('app.organization_id', ${escapeLiteral(organizationId)}, true)` +
     (provenance ? `, ${writeProvenanceEmit(provenance)}` : '')
   );
 }

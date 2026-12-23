@@ -2,7 +2,7 @@
 
 import { faker } from '@faker-js/faker';
 import { appConfig, type ChannelEntityType, type ChannelIdColumns, type EntityRole, hierarchy } from 'shared';
-import { mockListPage, mockPastIsoDate, mockTenantId, mockUuid, withFakerSeed } from '#/mocks';
+import { mockListPage, mockPastIsoDate, mockUuid, withFakerSeed } from '#/mocks';
 import type { InvitationModel } from '#/modules/memberships/invitations-db';
 import type { InsertMembershipModel, MembershipModel } from '#/modules/memberships/memberships-db';
 import { mockActorRef, mockUserBase } from '#/schemas/entity-base-mocks';
@@ -21,7 +21,6 @@ export const getMembershipOrderOffset = (channelId: string): number => {
 
 interface ChannelRef extends Partial<ChannelIdColumns> {
   id: string;
-  tenantId: string;
 }
 type ChannelIdOverrides = Partial<ChannelIdColumns>;
 
@@ -48,7 +47,6 @@ interface MockMembershipBaseOptions {
   channelId?: string;
   channelIds?: ChannelIdOverrides;
   userId?: string;
-  tenantId?: string;
   role?: EntityRole;
 }
 
@@ -60,7 +58,6 @@ const generateMembershipBase = (options: MockMembershipBaseOptions = {}): Member
   const channelId = options.channelId ?? mockUuid();
   return {
     id: mockUuid(),
-    tenantId: options.tenantId ?? mockTenantId(),
     channelType,
     channelId,
     userId: options.userId ?? mockUuid(),
@@ -82,7 +79,6 @@ export const mockChannelMembership = (
   ({
     id: mockUuid(),
     userId: user.id,
-    tenantId: channel.tenantId,
     channelType,
     channelId: channel.id,
     ...membershipChannelIdColumns(channelType, channel.id, (columnKey) => channel[columnKey] ?? null, overrideIds),
@@ -96,16 +92,16 @@ export const mockChannelMembership = (
 export const mockMembershipBase = (key = 'membership-base:default', options: MockMembershipBaseOptions = {}): MembershipRowBase =>
   withFakerSeed(key, () => generateMembershipBase(options));
 
-/** The membership a channel's response mock includes: its type, tenant and ancestor ids are the mocked row's own. */
+/** The membership a channel's response mock includes: its type and ancestor ids are the mocked row's own. */
 export const mockMembershipOf = (key: string, channel: ChannelRef & { entityType: ChannelEntityType }): MembershipRowBase => {
-  const { entityType: channelType, id: channelId, tenantId } = channel;
+  const { entityType: channelType, id: channelId } = channel;
   const channelIds: ChannelIdOverrides = {};
   for (const ancestor of hierarchy.getOrderedAncestors(channelType)) {
     const columnKey = appConfig.entityIdColumnKeys[ancestor];
     const ancestorId = channel[columnKey];
     if (ancestorId) channelIds[columnKey] = ancestorId;
   }
-  return mockMembershipBase(key, { channelType, channelId, tenantId, channelIds });
+  return mockMembershipBase(key, { channelType, channelId, channelIds });
 };
 
 const mockMembership = (key = 'membership:default', options: MockMembershipBaseOptions = {}): MembershipModel =>
@@ -143,7 +139,6 @@ const mockInvitation = (key = 'invitation:default', options: MockMembershipBaseO
       updatedAt: null,
       updatedBy: null,
       ...membershipChannelIdColumns(base.channelType, base.channelId, () => mockUuid(), options.channelIds),
-      tenantId: base.tenantId,
     } as InvitationModel;
   });
 

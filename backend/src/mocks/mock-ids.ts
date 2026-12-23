@@ -41,6 +41,3 @@ export const mockUuid = () => {
   const prefix = uuidPrefixes[currentMockContext];
   return `${prefix}${faker.string.uuid().slice(prefix.length)}`;
 };
-
-/** 6 lowercase alphanumeric characters. */
-export const mockTenantId = () => mockNanoid(6);

@@ -10,6 +10,6 @@ defineBackendModule({
   description: 'Endpoints for tracking entity view counts and marking entities as seen by the current user.',
   routes: [
     { path: '/me', app: unseenHandlers },
-    { path: '/tenants/:tenantId/organizations/:organizationId', app: seenHandlers },
+    { path: '/organizations/:organizationId', app: seenHandlers },
   ],
 });

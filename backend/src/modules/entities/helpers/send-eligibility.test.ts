@@ -52,7 +52,6 @@ const attachmentEvent = (organizationId: string, rows: Record<string, unknown>[]
     entityType: 'attachment',
     resourceType: null,
     tableName: 'attachments',
-    tenantId: 'tenant-1',
     organizationId,
     ...nullAncestorScopes,
     rowData: null,

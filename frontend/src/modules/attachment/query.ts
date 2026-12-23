@@ -69,8 +69,8 @@ import { createStxForCreate } from '~/query/writes/stx';
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
 
 const keys = createProductKeys<AttachmentFilters>('attachment');
-registerEntityQueryKeys(keys, ({ organizationId, tenantId, channelId, query }) =>
-  listAttachments({ path: { tenantId, organizationId }, query: { ...query, channelId } }),
+registerEntityQueryKeys(keys, ({ organizationId, channelId, query }) =>
+  listAttachments({ path: { organizationId }, query: { ...query, channelId } }),
 );
 export const attachmentQueryKeys = keys;
 
@@ -80,7 +80,6 @@ const handleError = createEntityError('attachment');
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
 interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds' | 'shared'> {
-  tenantId: string;
   organizationId: string;
   limit?: number;
   /** None lists every kind. */
@@ -91,7 +90,6 @@ interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds' | 'share
 
 export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   const {
-    tenantId,
     organizationId,
     q = attachmentsSearchDefaults.q,
     orderBy = attachmentsSearchDefaults.orderBy,
@@ -104,7 +102,7 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
   const filters = { q, orderBy, kinds: kinds.join(',') || undefined, shared: shared ? ('true' as const) : undefined };
 
   const paging = tokenPaging(limit, (page, signal) =>
-    listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
+    listAttachments({ path: { organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),
   );
   return syncedListOptions(
     infiniteQueryOptions({
@@ -122,19 +120,18 @@ const orgListSpansHomes = hierarchy.possibleHomeChannels('attachment').some((typ
 const canonicalListKey = (organizationId: string) =>
   orgListSpansHomes ? keys.list.filtered(organizationId, { channelId: organizationId }) : keys.list.home(organizationId);
 
-export const attachmentsCanonicalOptions = ({ organizationId, tenantId }: { organizationId: string; tenantId: string }) =>
+export const attachmentsCanonicalOptions = ({ organizationId }: QueryOrgContext) =>
   syncedListOptions(
     queryOptions({
       queryKey: canonicalListKey(organizationId),
-      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { tenantId, organizationId }, query: page }).then(existingRows)),
+      queryFn: async () => fetchAllPages((page) => listAttachments({ path: { organizationId }, query: page }).then(existingRows)),
     }),
-    { organizationId, tenantId },
   );
 
-export const attachmentQueryOptions = (tenantId: string, organizationId: string, id: string) =>
+export const attachmentQueryOptions = (organizationId: string, id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    queryFn: ({ signal }) => getAttachment({ path: { tenantId, organizationId, attachmentId: id }, signal }),
+    queryFn: ({ signal }) => getAttachment({ path: { organizationId, attachmentId: id }, signal }),
     ...primedDetail<Attachment>('attachment', id),
     staleTime: syncStaleTime,
   });
@@ -189,10 +186,10 @@ export const waveformQueryOptions = (attachmentId: string, signedUrl?: string) =
   });
 
 /** Reads the cache first; null when the attachment is gone or denied. */
-export const fetchAttachment = (tenantId: string, organizationId: string, id: string) =>
+export const fetchAttachment = (organizationId: string, id: string) =>
   queryClient
     .query({
-      ...attachmentQueryOptions(tenantId, organizationId, id),
+      ...attachmentQueryOptions(organizationId, id),
       staleTime: 'static',
       meta: { suppressGlobalErrorToast: ({ status }) => status === 403 || status === 404 },
     })
@@ -201,11 +198,11 @@ export const fetchAttachment = (tenantId: string, organizationId: string, id: st
       throw error;
     });
 
-export const useGroupAttachments = (tenantId: string | undefined, organizationId: string | undefined, groupId: string | undefined) => {
-  const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '', tenantId: tenantId ?? '' });
+export const useGroupAttachments = (organizationId: string | undefined, groupId: string | undefined) => {
+  const canonical = attachmentsCanonicalOptions({ organizationId: organizationId ?? '' });
   const { data } = useQuery({
     ...canonical,
-    queryFn: tenantId && organizationId && groupId ? canonical.queryFn : skipToken,
+    queryFn: organizationId && groupId ? canonical.queryFn : skipToken,
     select: ({ results }) => {
       if (!groupId) return null;
       const filtered = results.filter((item) => item.groupId === groupId);
@@ -225,8 +222,8 @@ export const attachmentCreateOptions: UseMutationOptions<CreateData, ApiError, C
   scope: syncWriteScope,
   mutationFn: createAttachmentsMutationFn,
   meta: { suppressGlobalErrorToast: true },
-  onMutate: ({ tenantId, organizationId, data }) => {
-    const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, tenantId, organizationId }));
+  onMutate: ({ organizationId, data }) => {
+    const optimisticAttachments = data.map((attachment) => createOptimisticRow(zAttachment, { ...attachment, organizationId }));
     writeRows(optimisticAttachments, canonicalListKey(organizationId));
     return { optimisticAttachments };
   },
@@ -261,17 +258,17 @@ export const resolveLinkCardOptions = mutationOptions<ResolveLinkCardResponse, A
   meta: { suppressGlobalErrorToast: true },
 });
 
-export const useAttachmentCreateMutation = (tenantId: string, organizationId: string) => {
+export const useAttachmentCreateMutation = (organizationId: string) => {
   const mutation = useMutation(attachmentCreateOptions);
 
-  const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ tenantId, organizationId, data, stx: createStxForCreate() });
+  const toVariables = (data: CreateAttachmentInput): CreateAttachmentVars => ({ organizationId, data, stx: createStxForCreate() });
   return withVariablesFrom(mutation, toVariables);
 };
 
-export const useAttachmentUpdateMutation = (tenantId: string, organizationId: string) => {
+export const useAttachmentUpdateMutation = (organizationId: string) => {
   const mutation = useMutation(attachmentUpdateOptions);
 
-  return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ tenantId, organizationId }, id, ops));
+  return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ organizationId }, id, ops));
 };
 
 /** The answer's link is the caller's to keep. */
@@ -289,10 +286,10 @@ export const useAttachmentUnshareMutation = () =>
     onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
-export const useSharedAttachment = ({ tenantId, linkCode }: VisitorViewProps) =>
+export const useSharedAttachment = ({ linkCode }: VisitorViewProps) =>
   useQuery({
     ...useVisitorQueryOptions('attachment'),
-    queryFn: ({ signal }) => openAttachmentShare({ path: { tenantId }, body: { linkCode }, signal }),
+    queryFn: ({ signal }) => openAttachmentShare({ body: { linkCode }, signal }),
     staleTime: Number.POSITIVE_INFINITY,
   });
 
@@ -301,7 +298,7 @@ const shareResignMs = 10 * 60 * 1000;
 
 /** Signs attachments of a shared row of any type: the share's own file, or the files that are part of it. */
 export const useSharedAttachmentUrls = (
-  { tenantId, entityType, linkCode }: VisitorViewProps,
+  { entityType, linkCode }: VisitorViewProps,
   attachmentId: string,
   variants: OpenAttachmentShareResponse['variants'],
 ) =>
@@ -309,7 +306,6 @@ export const useSharedAttachmentUrls = (
     ...useVisitorQueryOptions('attachment-urls'),
     queryFn: ({ signal }) =>
       presignAttachmentShareUrls({
-        path: { tenantId },
         body: { linkCode, entityType, items: variants.map((variant) => ({ attachmentId, variant })) },
         signal,
       }),
@@ -326,9 +322,9 @@ export const prepareAttachmentDelete = (context: QueryOrgContext, attachments: A
   return variables;
 };
 
-export const useAttachmentDeleteMutation = (tenantId: string, organizationId: string) => {
+export const useAttachmentDeleteMutation = (organizationId: string) => {
   const mutation = useMutation(attachmentDeleteOptions);
-  return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete({ tenantId, organizationId }, attachments));
+  return withVariablesFrom(mutation, (attachments: Attachment[]) => prepareAttachmentDelete({ organizationId }, attachments));
 };
 
 // Set when the module loads, before the cache restore hydrates a queued mutation.

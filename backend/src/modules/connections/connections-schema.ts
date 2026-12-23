@@ -7,7 +7,7 @@ import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';
 import { connectionKinds, connectionStatuses, connectionsTable } from '#/modules/connections/connections-db';
 import { mockConnectionResponse } from '#/modules/connections/connections-mocks';
-import { tenantOnlyParamSchema, tenantOrgParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
+import { organizationParamSchema, tenantParamSchema, validDomainSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { auditShape } from '#/schemas/entity-base';
 
 const idpEntityIdSchema = z.string().min(1).max(maxLength.field);
@@ -62,10 +62,10 @@ export const connectionSchema = z
   });
 
 /** The path of one connection of a tenant. */
-export const connectionParamSchema = tenantOnlyParamSchema.extend({ connectionId: validIdSchema });
+export const connectionParamSchema = tenantParamSchema.extend({ connectionId: validIdSchema });
 
-/** The path of one connection of an organization's tenant. */
-export const organizationConnectionParamSchema = tenantOrgParamSchema.extend({ connectionId: validIdSchema });
+/** The path of one connection of an organization. */
+export const organizationConnectionParamSchema = organizationParamSchema.extend({ connectionId: validIdSchema });
 
 export const ltiRegistrationLinkSchema = z.object({
   url: z.string().describe('Registration URL to paste into the LTI platform Dynamic Registration flow.'),

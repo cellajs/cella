@@ -8,8 +8,8 @@ import { ambientRequest } from '#/utils/logger';
 const monitor = logs.getLogger('named-events');
 
 /**
- * Sends a monitor a named event (`namedEventRecord`) with the ids of the ambient request: its tenant and the tenant's
- * kind, its organization, its user and its own id. A job's event holds none.
+ * Sends a monitor a named event (`namedEventRecord`) with the ids of the ambient request: its organization and the
+ * tenant's kind, its user and its own id. A job's event holds none.
  */
 export const sendNamedEvent = (type: string, split: NamedEvent['split']): void => {
   const request = ambientRequest()?.var;
@@ -18,7 +18,6 @@ export const sendNamedEvent = (type: string, split: NamedEvent['split']): void =
       type,
       split,
       ids: {
-        tenantId: request?.tenant?.id ?? null,
         tenantKind: request?.tenant?.kind ?? null,
         organizationId: request?.organizationId ?? null,
         userId: request?.user?.id ?? null,

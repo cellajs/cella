@@ -7,6 +7,7 @@ import { channelTables } from '#/db/channel-tables.app';
 import { channelTypesBelowOrganization } from '#/db/retention-batches';
 import { writeTransaction } from '#/db/write-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
+import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import type { CapturedModel } from '#/tables';
 import { getIsoDate } from '#/utils/iso-date';
@@ -30,7 +31,7 @@ export async function removeExpiredChannels(ctx: DbContext): Promise<void> {
         const activeTenant = db
           .select({ id: tenantsTable.id })
           .from(tenantsTable)
-          .where(and(eq(tenantsTable.id, table.tenantId), eq(tenantsTable.status, 'active')));
+          .where(and(eq(tenantsTable.id, organizationColumnOf(channelType)), eq(tenantsTable.status, 'active')));
         const expired = and(eq(table.archived, true), lt(table.expiresAt, getIsoDate()), exists(activeTenant));
         const due = db.select({ id: table.id }).from(table).where(expired).limit(batchSize);
         // Checked on the row too: an unarchive that commits while the delete waits for the row keeps the channel.

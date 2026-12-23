@@ -17,7 +17,7 @@ import { membershipActorVars } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
-type LaunchedLink = Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId' | 'channelType' | 'channelId' | 'audience'>;
+type LaunchedLink = Pick<LtiResourceLinkModel, 'organizationId' | 'channelType' | 'channelId' | 'audience'>;
 
 /**
  * Checks who may launch a link by the person's own memberships, since the ID token carries the person's own access.
@@ -26,13 +26,12 @@ type LaunchedLink = Pick<LtiResourceLinkModel, 'tenantId' | 'organizationId' | '
  *   tab's audience.
  */
 export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
-  const tenant = await loadTenant(link.tenantId);
+  const tenant = await loadTenant(link.organizationId);
   if (!tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const { memberships } = await readMemberships(personId);
   const launcherCtx = {
     var: {
       db: baseDb,
-      tenantId: link.tenantId,
       organizationId: link.organizationId,
       ...membershipActorVars(personId, memberships),
     },
@@ -49,7 +48,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
  * @throws AppError 403 or 409 with the refusal type when the tab does not open (`requireLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string) {
-  const { tenantId, organizationId } = ctx.var;
+  const { organizationId } = ctx.var;
   const target = await findLtiLaunchTarget(ctx, { resourceLinkId: id, organizationId });
   if (!target) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const link = target.resourceLink;
@@ -58,7 +57,7 @@ export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string
 
   const { rawToken, expiresAt } = await issueHandoffToken(ctx, {
     kind: 'lti-launch',
-    tenantId,
+    organizationId,
     createdBy: ctx.var.user.id,
     sessionId: ctx.var.session.id,
     ltiResourceLinkId: link.id,
@@ -66,7 +65,7 @@ export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string
   const url = new URL(loginInitiationUrl);
   url.searchParams.set('token', rawToken);
 
-  log.info('LTI launch started', { resourceLinkId: link.id, installationId: link.installationId, tenantId });
+  log.info('LTI launch started', { resourceLinkId: link.id, installationId: link.installationId, organizationId });
   return { url: url.href, expiresAt };
 }
 
@@ -84,7 +83,7 @@ export async function initiateLtiLoginOp(rawToken: string) {
   const target = record.ltiResourceLinkId
     ? await findLtiLaunchTarget({ var: { db: baseDb } }, { resourceLinkId: record.ltiResourceLinkId })
     : undefined;
-  if (!target || target.resourceLink.tenantId !== record.tenantId)
+  if (!target || target.resourceLink.organizationId !== record.organizationId)
     throw new AppError(401, 'lti-launch_not_found', 'warn', { meta: { tokenId: record.id } });
 
   const { client } = target;

@@ -2,11 +2,8 @@
 
 import { z } from 'zod';
 
-/** The audience a token from this server carries: an organization's MCP server or a tenant's REST API. */
-const resourceRefSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('mcp'), tenantId: z.string(), organizationId: z.string() }),
-  z.object({ type: z.literal('api'), tenantId: z.string() }),
-]);
+/** The audience a token from this server carries: an organization's MCP server or REST API. */
+const resourceRefSchema = z.object({ type: z.enum(['api', 'mcp']), organizationId: z.string() });
 
 export type ResourceRef = z.infer<typeof resourceRefSchema>;
 

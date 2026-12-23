@@ -24,7 +24,7 @@ import {
   updatedMembershipSchema,
 } from '#/modules/memberships/memberships-schema';
 import { memberSchema } from '#/modules/user/user-schema';
-import { batchResponseSchema, channelRefSchema, idsBodySchema, listPageSchema, tenantOrgParamSchema } from '#/schemas';
+import { batchResponseSchema, channelRefSchema, idsBodySchema, listPageSchema, organizationParamSchema } from '#/schemas';
 
 export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
   inviteMembers: xRoute({
@@ -35,7 +35,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     summary: 'Invite members',
     description:
       'Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.',
-    request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(membershipCreateBodySchema) },
+    request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(membershipCreateBodySchema) },
     responses: { 200: json('Invitation outcomes per email', membershipInviteResponseSchema, mockMembershipInviteResponse()), ...errors(409) },
   }),
   checkMemberInvite: xRoute({
@@ -46,7 +46,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     summary: 'Check emails before inviting',
     description:
       'Previews the invite outcome for each email using members and channel invitations visible to the caller, without making changes or sending emails. Requires update permission on the channel.',
-    request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(membershipCheckBodySchema) },
+    request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(membershipCheckBodySchema) },
     responses: {
       200: json(
         'Invite outcomes\n\nOne outcome per email, based on members and invitations visible to the caller.',
@@ -63,7 +63,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     summary: 'Remove members',
     description:
       'Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.',
-    request: { params: tenantOrgParamSchema, query: channelRefSchema, body: jsonBody(idsBodySchema()) },
+    request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
   }),
   updateMembership: xRoute({
@@ -84,7 +84,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     summary: 'Get list of members',
     description:
       "Lists members of a channel entity with their membership data for callers permitted to view the channel's users. Pass `?include=counts` for per-member counts and `?include=mfa` for `mfaRequired` (returned only to organization admins).",
-    request: { params: tenantOrgParamSchema, query: memberListQuerySchema },
+    request: { params: organizationParamSchema, query: memberListQuerySchema },
     responses: { 200: json('Members', listPageSchema(memberSchema), mockMembersPageResponse()) },
   }),
   listInvitations: xRoute({
@@ -94,7 +94,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     summary: 'Get list of invitations',
     description:
       'Lists draft and pending invitations for a channel entity (including archived channels). Requires channel update permission and permission to read its users. Each row includes the target email, role, and inviter identically regardless of whether an account exists for that email.',
-    request: { params: tenantOrgParamSchema, query: invitationListQuerySchema },
+    request: { params: organizationParamSchema, query: invitationListQuerySchema },
     responses: { 200: json('Invitations', listPageSchema(invitationSchema), mockChannelInvitationsPageResponse()) },
   }),
   resendInvitation: xRoute({

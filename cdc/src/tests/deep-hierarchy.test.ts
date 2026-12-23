@@ -240,7 +240,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
 
   it("moves `channel.updated` on an organization's own row at its update, and counts nothing at its create, update or delete", () => {
     const organization = tableMetaOf('entity', 'organization');
-    const row = { id: 'o1', tenantId: 't1', publishedAt: '2026-01-01T00:00:00.000Z', deletedAt: null };
+    const row = { id: 'o1', publishedAt: '2026-01-01T00:00:00.000Z', deletedAt: null };
     const change = (action: CdcActivity['action']) =>
       getCountDeltas(organization, createActivity(organization, row, action, null, h), row, action === 'update' ? row : null, h);
 

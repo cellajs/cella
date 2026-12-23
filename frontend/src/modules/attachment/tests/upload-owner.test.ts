@@ -67,10 +67,9 @@ vi.mock('sdk', async () => {
 });
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), info: vi.fn() }, toastOffline: vi.fn() }));
 vi.mock('~/modules/user/user-store', () => ({ userStore: { getState: () => ({ user: { id: 'user-1' } }) } }));
-vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => ({ tenantId: 'tenant-1' }) }));
+vi.mock('~/modules/attachment/query', () => ({ findAttachmentInCache: () => undefined }));
 vi.mock('~/query/lists/write-rows', () => ({ writeRows: vi.fn() }));
 vi.mock('~/query/query-client', () => ({ queryClient: {} }));
-vi.mock('~/query/lists/org-tenant-ids', () => ({ getTenantIdForOrg: () => 'tenant-1' }));
 vi.mock('~/lib/monitoring', () => ({ captureHandledError: vi.fn() }));
 
 import { appConfig } from 'shared';

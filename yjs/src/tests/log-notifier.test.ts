@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LogNotice, yjsLogNoticeMaxIds } from '#/modules/yjs/helpers/yjs-log';
-import { deferred, mockDocRef } from './helpers';
+import { deferred, mockDocKey } from './helpers';
 
 // The default notifier sends through the pool: none of these tests reaches it.
 vi.mock('../data/db', () => ({ db: {} }));
@@ -10,9 +10,9 @@ vi.mock('../data/db', () => ({ db: {} }));
 const { createLogNotifier } = await import('../data/log-notifier');
 const { log } = await import('../lib/pino');
 
-const one = mockDocRef({ entityId: 'doc-1' });
-const two = mockDocRef({ entityId: 'doc-2' });
-const keyOf = ({ tenantId, entityType, entityId }: typeof one) => ({ tenantId, entityType, entityId });
+const one = mockDocKey({ entityId: 'doc-1' });
+const two = mockDocKey({ entityId: 'doc-2' });
+const keyOf = ({ organizationId, entityType, entityId }: typeof one) => ({ organizationId, entityType, entityId });
 
 beforeEach(() => {
   vi.useFakeTimers();

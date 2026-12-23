@@ -39,7 +39,6 @@ const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
     entityType: 'attachment',
     resourceType: null,
     organizationId: org,
-    tenantId: 'tenant-1',
     rowData: null,
     rows,
     trace: null,

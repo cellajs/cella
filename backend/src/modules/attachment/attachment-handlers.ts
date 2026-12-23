@@ -2,7 +2,6 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { visitorTenantRead } from '#/db/tenant-transaction';
 import { attachmentRoutes, attachmentShareRoutes } from '#/modules/attachment/attachment-routes';
 import { createAttachmentsOp } from '#/modules/attachment/operations/create-attachments';
 import { deleteAttachmentsOp } from '#/modules/attachment/operations/delete-attachments';
@@ -12,6 +11,7 @@ import { getPresignedUrlsOp, presignSharedFilesOp } from '#/modules/attachment/o
 import { linkAttachmentKeysOp } from '#/modules/attachment/operations/link-attachment-keys';
 import { replaceAttachmentFileOp } from '#/modules/attachment/operations/replace-attachment-file';
 import { batchUpdateAttachmentsOp, updateAttachmentOp } from '#/modules/attachment/operations/update-attachment';
+import { visitorShareRead } from '#/modules/entities/operations/read-shared-product';
 import { mountedVisitorViews, presentLinkCode, shareNotFound } from '#/modules/entities/visitor-view';
 import { readListPage } from '#/utils/list-page';
 
@@ -59,7 +59,9 @@ shareApp.openapi(attachmentShareRoutes.presignAttachmentShareUrls, async (ctx) =
   const access = presentLinkCode(ctx, linkCode);
   // A type whose module mounts no visitor view opens nothing, as on the short link's page.
   if (!mountedVisitorViews.has(entityType)) return shareNotFound(ctx);
-  const signed = await visitorTenantRead(ctx.req.valid('param').tenantId, (readCtx) => presignSharedFilesOp(readCtx, entityType, access, { items }));
+  const signed = await visitorShareRead(ctx, { code: linkCode, entityType }, (readCtx) =>
+    presignSharedFilesOp(readCtx, entityType, access, { items }),
+  );
   return signed ? ctx.json(signed, 200) : shareNotFound(ctx);
 });
 

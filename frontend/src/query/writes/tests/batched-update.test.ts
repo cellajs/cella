@@ -18,7 +18,6 @@ interface Row {
 }
 
 const update = (id: string, name: string): UpdateVariables<Ops> => ({
-  tenantId: 'ten-1',
   organizationId: 'org-1',
   id,
   ops: { name },
@@ -83,7 +82,6 @@ type FoldRow = { id: string } & Record<string, unknown>;
 
 /** An update made at `millis`: its HLC timestamps decide each field on the server. */
 const editAt = (id: string, ops: FoldOps, millis: number): UpdateVariables<FoldOps> => ({
-  tenantId: 'ten-1',
   organizationId: 'org-1',
   id,
   ops,

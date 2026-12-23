@@ -56,7 +56,7 @@ export const createLtiAccount = async (ctx: DbContext, { connection, person, sig
     values: {
       userId: user.id,
       kind: 'lti',
-      tenantId: connection.tenantId,
+      organizationId: connection.organizationId,
       provider: connection.issuer,
       subject: sub,
       email: ltiKeptEmail(person),

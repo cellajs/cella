@@ -19,7 +19,6 @@ export const countTakenSeats = async (ctx: DbContext, { organizationId, exceptEm
 };
 
 interface HasFreeSeatsOpts extends CountTakenSeatsOpts {
-  tenantId: string;
   /** The tenant's member limit (`restrictions.quotas.user`). */
   quota: RestrictionCap;
   /** The seats the caller takes. */
@@ -27,8 +26,8 @@ interface HasFreeSeatsOpts extends CountTakenSeatsOpts {
 }
 
 /** Whether `seats` seats are free; locks the member limit until the transaction ends: one writer gets the last seat. */
-export const hasFreeSeats = async (txCtx: DbContext, { tenantId, quota, seats = 1, ...taken }: HasFreeSeatsOpts) => {
+export const hasFreeSeats = async (txCtx: DbContext, { quota, seats = 1, ...taken }: HasFreeSeatsOpts) => {
   if (quota === 'unlimited' || seats === 0) return true;
-  await lockTenantQuota(txCtx, { tenantId, key: 'user' });
+  await lockTenantQuota(txCtx, { organizationId: taken.organizationId, key: 'user' });
   return (await countTakenSeats(txCtx, taken)) + seats <= quota;
 };

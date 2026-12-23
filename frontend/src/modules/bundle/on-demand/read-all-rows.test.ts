@@ -50,7 +50,7 @@ registerEntityQueryKeys(createEntityKeys('attachment'), async ({ query: { afterS
   return { results, totalSize: results.length };
 });
 
-const scope = { tenantId: 't', organizationId: 'o' };
+const scope = { organizationId: 'o' };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
 const liveIds = () => ids(server.rows.filter((row) => row.deletedAt === null));
 

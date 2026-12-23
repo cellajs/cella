@@ -37,7 +37,7 @@
           },
           "orgGuard": {
             "name": "Organization",
-            "description": "Requires membership in this organization or in a channel inside it."
+            "description": "Loads this organization."
           },
           "publicGuard": {
             "name": "Public",
@@ -65,7 +65,7 @@
           },
           "tenantGuard": {
             "name": "Tenant",
-            "description": "Requires membership in this tenant."
+            "description": "Requires membership in this organization or in a channel inside it."
           },
           "tokenGuard": {
             "name": "Access token",
@@ -246,6 +246,15 @@
               "mode": "limit",
               "points": 1000,
               "duration": 300
+            }
+          },
+          "organizationSlugCheckLimiter": {
+            "name": "Organization slug checks",
+            "description": "Organization slug checks, creates and renames for each user or service account, whatever the response.",
+            "policy": {
+              "mode": "limit",
+              "points": 200,
+              "duration": 3600
             }
           },
           "passkeyChallengeLimiter": {
@@ -485,13 +494,13 @@
     },
     {
       "name": "short-links",
-      "description": "Short-link endpoints (`/{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/{code}/a7` are human-readable only and ignored during resolution.",
+      "description": "Short-link endpoints (`/+{code}`) that resolve compact codes to product entities. Signed-in clients query `/{code}:locate` to find the entity, while shared entities render link previews and open a public visitor view; optional path labels such as `/+{code}/a7` are human-readable only and ignored during resolution.",
       "x-parent": "cella",
       "x-kind": "module"
     },
     {
       "name": "lti-platform",
-      "description": "LTI 1.3 platform endpoints for registering, approving, and launching external LTI tools within an organization. Organization admins manage tenant-scoped installations (including allowed user claims and token scopes) and bind them to channels as resource-link tabs that launch signed ID tokens in an iframe. Approved tools can also read channel rosters via Names and Role Provisioning Services (NRPS) 2.0.",
+      "description": "LTI 1.3 platform endpoints for registering, approving, and launching external LTI tools within an organization. Organization admins manage the organization's installations (including allowed user claims and token scopes) and bind them to channels as resource-link tabs that launch signed ID tokens in an iframe. Approved tools can also read channel rosters via Names and Role Provisioning Services (NRPS) 2.0.",
       "x-parent": "cella",
       "x-kind": "module"
     },
@@ -1737,10 +1746,6 @@
             "type": "string",
             "enum": ["attachment"]
           },
-          "tenantId": {
-            "type": "string",
-            "maxLength": 24
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -1912,7 +1917,6 @@
         "required": [
           "id",
           "entityType",
-          "tenantId",
           "name",
           "createdAt",
           "createdBy",
@@ -1946,12 +1950,11 @@
           "createdAt": "2024-05-01T22:40:37.374Z",
           "id": "bad021eb-efc6-48ff-835e-959b96d6abdd",
           "entityType": "attachment",
-          "tenantId": "t58r8f",
           "name": "ick_thoroughly_coincide.text",
           "updatedAt": "2024-05-01T22:40:37.374Z",
           "stx": {
-            "mutationId": "d81d96a7-bdc8-427d-b21b-a6fd6449bad7",
-            "sourceId": "036cee36-25c5-42eb-81ab-e93904602179",
+            "mutationId": "c23c36d8-1d96-4a7b-9dc8-27d21ba6fd64",
+            "sourceId": "9bad7e03-6cee-4362-95c5-2eb1abe93904",
             "fieldTimestamps": {}
           },
           "description": null,
@@ -1971,18 +1974,18 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "seq": 447,
-          "linkCode": "0pq6i415c5jhbl",
+          "seq": 229,
+          "linkCode": "60i92w0pq6i415",
           "publishedAt": "2024-05-01T22:40:37.374Z",
           "publicBucket": false,
           "bucketName": "attachments",
           "groupId": null,
           "filename": "ick_thoroughly_coincide.text",
-          "contentType": "application/xhtml+xml",
+          "contentType": "application/x-7z-compressed",
           "convertedContentType": null,
-          "size": 5113354,
+          "size": 1453663,
           "keys": {
-            "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text"
+            "original": "uploads/jhblgimw4vp8xlg4xl34pfj4/ick_thoroughly_coincide.text"
           },
           "linkCard": null,
           "fileReplacedAt": null,
@@ -2139,9 +2142,6 @@
           "updatedAt": {
             "type": ["string", "null"]
           },
-          "tenantId": {
-            "type": "string"
-          },
           "entityType": {
             "type": "string",
             "enum": ["organization"]
@@ -2164,13 +2164,12 @@
             "description": "Timestamp when an archived channel below the organization and its contents are scheduled for deletion, or `null` while active. Unarchiving before this time cancels deletion."
           }
         },
-        "required": ["id", "name", "createdAt", "updatedAt", "tenantId", "entityType", "slug", "thumbnailUrl", "bannerUrl", "archived", "expiresAt"],
+        "required": ["id", "name", "createdAt", "updatedAt", "entityType", "slug", "thumbnailUrl", "bannerUrl", "archived", "expiresAt"],
         "description": "Common fields shared by all channel entities (such as organizations), which own memberships and roles. Used when a response references a channel without its full details, such as on an invitation.",
         "example": {
           "id": "288d15c3-2a96-4d92-903e-dcbb54ecd23d",
           "createdAt": "2024-11-30T08:11:29.841Z",
           "updatedAt": "2024-12-25T20:49:14.328Z",
-          "tenantId": "fux7yivt59ywq1bpokswyyxl",
           "name": "Hamill - Price",
           "entityType": "organization",
           "slug": "hamill---price",
@@ -2638,10 +2637,6 @@
             "type": "string",
             "enum": ["bundle"]
           },
-          "tenantId": {
-            "type": "string",
-            "maxLength": 24
-          },
           "name": {
             "type": "string",
             "maxLength": 255
@@ -2798,7 +2793,6 @@
         "required": [
           "id",
           "entityType",
-          "tenantId",
           "name",
           "createdAt",
           "createdBy",
@@ -2826,12 +2820,11 @@
           "createdAt": "2024-03-14T17:27:20.475Z",
           "id": "00b65275-3a8e-4e7b-bd6e-3c642a83da58",
           "entityType": "bundle",
-          "tenantId": "h6bndh",
           "name": "Hammes Inc export",
           "updatedAt": "2024-03-14T17:27:20.475Z",
           "stx": {
-            "mutationId": "d5e01af3-9ddb-42d0-894c-e0e482d4202e",
-            "sourceId": "334e903c-68c0-4dcb-b883-95498835718e",
+            "mutationId": "725a57d5-e01a-4f39-bddb-2d094ce0e482",
+            "sourceId": "4202e133-4e90-43c6-88c0-dcb883954988",
             "fieldTimestamps": {}
           },
           "description": null,
@@ -2851,33 +2844,33 @@
           },
           "deletedAt": null,
           "deletedBy": null,
-          "seq": 206,
-          "linkCode": "1azcvwvglwaqmu",
-          "organizationId": "69cced86-f702-4528-a52b-b05120c69fb1",
+          "seq": 257,
+          "linkCode": "8r8dqe4azcvwvg",
+          "organizationId": "9e4b9d69-cced-486f-b702-52852bb05120",
           "status": "ready",
           "channel": {
             "entityType": "organization",
-            "id": "69cced86-f702-4528-a52b-b05120c69fb1",
-            "name": "Konopelski - Emmerich"
+            "id": "9e4b9d69-cced-486f-b702-52852bb05120",
+            "name": "Mueller, Graham and Konopelski"
           },
           "volumes": [
             {
               "status": "stored",
-              "fileCount": 28,
-              "textCount": 10,
+              "fileCount": 16,
+              "textCount": 20,
               "filesMissing": 0,
-              "bytes": 33841306,
+              "bytes": 28523631,
               "failure": null,
               "startedAt": "2024-03-14T17:27:20.475Z"
             }
           ],
           "bucketName": "cella-shared-private",
           "keys": {
-            "1": "69cced86-f702-4528-a52b-b05120c69fb1/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
+            "1": "9e4b9d69-cced-486f-b702-52852bb05120/7155aa98-4a97-4ca4-a648-87955c5841c7/bundles/00b65275-3a8e-4e7b-bd6e-3c642a83da58/volume-1.zip"
           },
-          "fileCount": 28,
+          "fileCount": 16,
           "filesMissing": 0,
-          "totalBytes": 33841306,
+          "totalBytes": 28523631,
           "expiresAt": "2024-03-21T17:29:20.475Z"
         },
         "x-tags": ["data", "bundles", "cella"]
@@ -2895,9 +2888,6 @@
             "enum": ["attachment", "bundle"]
           },
           "organizationId": {
-            "type": "string"
-          },
-          "tenantId": {
             "type": "string"
           },
           "channelId": {
@@ -3003,24 +2993,23 @@
             "description": "Embedded-product propagation hint for cross-product cache invalidation."
           }
         },
-        "required": ["action", "productType", "organizationId", "tenantId", "channelId", "path", "rows", "overflow", "jitterWindow", "propagation"],
+        "required": ["action", "productType", "organizationId", "channelId", "path", "rows", "overflow", "jitterWindow", "propagation"],
         "description": "Live `change` event delivered on `/me/stream` listing changed product rows with their sequence values and write metadata, without row payloads. Clients fetch the updated rows through the regular API.",
         "example": {
           "action": "update",
           "productType": "attachment",
           "organizationId": "d00f807b-dcd4-4167-ba73-ee3fdf380db7",
-          "tenantId": "4f7xc7b8a3yicq1i1j3ysv6s",
           "channelId": "1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "path": "d00f807b-dcd4-4167-ba73-ee3fdf380db7/1d010285-4b76-4313-9edf-b8e38e2cac8f",
           "rows": [
             {
-              "subjectId": "8e83df1d-7465-47fa-97bc-05db4b58cd1e",
-              "seq": 454,
+              "subjectId": "173e5353-41f8-45b0-8808-1fcd2c8e83df",
+              "seq": 430,
               "stx": {
                 "mutationId": "aeeb762f-2105-4211-842f-250beb5701cf",
                 "sourceId": "2244cc73-64fe-4d50-97ee-f520aebf873e"
               },
-              "actorId": "45b973a2-ab9d-436b-949d-ea2d340ca184"
+              "actorId": "74657fa7-bc05-4db4-ab58-cd1e4e45b973"
             }
           ],
           "overflow": null,
@@ -3238,7 +3227,7 @@
           "createdBy",
           "updatedBy"
         ],
-        "description": "Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.",
+        "description": "Organization-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.",
         "example": {
           "id": "9b9d0dbd-b448-4c18-9d94-f8a4860f7b4b",
           "clientId": "cee45ffc-5154-4244-971c-f20f8bf45639",
@@ -3411,7 +3400,7 @@
         "required": ["resource", "resource_name", "authorization_servers", "scopes_supported", "bearer_methods_supported", "resource_documentation"],
         "description": "OAuth protected resource metadata (RFC 9728) for this API or an MCP endpoint, listing token-issuing authorization servers and supported scopes. Discovered via the `WWW-Authenticate` header on 401 responses.",
         "example": {
-          "resource": "http://localhost:3000/api/tenants/m5jfjs",
+          "resource": "http://localhost:3000/api/organizations/92868c93-cfdc-4479-b279-d8f0b363ac1c",
           "resource_name": "Cella DEVELOPMENT API",
           "authorization_servers": ["http://localhost:3000/oauth"],
           "scopes_supported": ["organization:read", "organization:write", "attachment:read", "attachment:write", "bundle:read", "bundle:write"],
@@ -3547,10 +3536,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "tenantId": {
-            "type": "string",
-            "maxLength": 24
-          },
           "channelType": {
             "type": "string",
             "enum": ["organization"]
@@ -3583,17 +3568,16 @@
             "format": "uuid"
           }
         },
-        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "hidden", "muted", "displayOrder", "organizationId"],
+        "required": ["id", "channelType", "channelId", "userId", "role", "hidden", "muted", "displayOrder", "organizationId"],
         "description": "User channel membership without audit fields, containing the granted role and personal UI settings (`hidden`, `muted`, `displayOrder`). Returned for the signed-in user and as `included.membership` on channels.",
         "example": {
           "id": "ee163b99-3dce-4900-a23a-1256a303215e",
-          "tenantId": "7om1aq",
           "channelType": "organization",
           "channelId": "da336271-583f-4567-913c-f17c567ab81d",
-          "userId": "154db176-be65-484a-bb34-246b1f99f492",
+          "userId": "3aa04b15-4db1-476b-ae65-84ab34246b1f",
           "organizationId": "da336271-583f-4567-913c-f17c567ab81d",
-          "role": "admin",
-          "displayOrder": 38,
+          "role": "member",
+          "displayOrder": 100,
           "muted": false,
           "hidden": false
         },
@@ -3639,10 +3623,6 @@
           "id": {
             "type": "string",
             "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "maxLength": 24
           },
           "channelType": {
             "type": "string",
@@ -3702,34 +3682,21 @@
             "maximum": 140737488355327
           }
         },
-        "required": [
-          "id",
-          "tenantId",
-          "channelType",
-          "channelId",
-          "userId",
-          "role",
-          "organizationId",
-          "createdAt",
-          "createdBy",
-          "updatedAt",
-          "updatedBy"
-        ],
+        "required": ["id", "channelType", "channelId", "userId", "role", "organizationId", "createdAt", "createdBy", "updatedAt", "updatedBy"],
         "description": "User channel membership with audit fields, role, and `channelType`/`channelId` target. Personal UI settings (`hidden`, `muted`, `displayOrder`) are included only on the caller row.",
         "example": {
           "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
-          "tenantId": "k4z795",
           "channelType": "organization",
           "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-          "userId": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+          "userId": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
           "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-          "role": "member",
-          "displayOrder": 93,
+          "role": "admin",
+          "displayOrder": 71,
           "muted": false,
           "hidden": false,
           "createdAt": "2024-10-28T10:38:59.996Z",
           "createdBy": {
-            "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+            "id": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
             "kind": "user",
             "name": "Marquis Hudson",
             "slug": "marquis.hudson73",
@@ -3834,10 +3801,6 @@
           "entityType": {
             "type": "string",
             "enum": ["organization"]
-          },
-          "tenantId": {
-            "type": "string",
-            "maxLength": 24
           },
           "name": {
             "type": "string",
@@ -4088,7 +4051,6 @@
         "required": [
           "id",
           "entityType",
-          "tenantId",
           "name",
           "createdAt",
           "createdBy",
@@ -4121,10 +4083,9 @@
           "createdAt": "2024-12-25T15:04:42.969Z",
           "id": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
           "entityType": "organization",
-          "tenantId": "d1lgzb",
-          "name": "Spencer, Pouros and Bergnaum",
+          "name": "Kohler and Sons",
           "updatedAt": "2024-12-25T15:04:42.969Z",
-          "slug": "spencer-pouros-and-bergnaum",
+          "slug": "kohler-and-sons",
           "thumbnailUrl": null,
           "bannerUrl": null,
           "createdBy": null,
@@ -4134,22 +4095,21 @@
           "expiresAt": null,
           "toolsConfig": {},
           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-          "shortName": "Spencer,",
-          "regionCode": "TD",
-          "timeZone": "Europe/Vaduz",
+          "shortName": "Kohler",
+          "regionCode": "GI",
+          "timeZone": "Pacific/Easter",
           "defaultLanguageCode": "en",
           "languageCodes": ["en"],
-          "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-          "color": "#cda6af",
-          "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
-          "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-          "chatSupport": true,
+          "notificationEmail": "notifications@kohler-and-sons.example",
+          "color": "#3ecfdf",
+          "websiteUrl": "https://kohler-and-sons.example",
+          "welcomeText": "Welcome to Kohler and Sons!",
+          "chatSupport": false,
           "organizationFlags": {},
           "setupConfig": {},
           "included": {
             "membership": {
               "id": "944446b5-40a7-4cf9-8c88-be1e3ce27710",
-              "tenantId": "d1lgzb",
               "channelType": "organization",
               "channelId": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
               "userId": "2effb0cf-d2bd-45e6-abcd-21de08509c32",
@@ -4196,9 +4156,9 @@
             "type": "string",
             "format": "uuid"
           },
-          "tenantId": {
+          "organizationId": {
             "type": "string",
-            "maxLength": 24
+            "format": "uuid"
           },
           "name": {
             "type": "string",
@@ -4277,7 +4237,7 @@
         },
         "required": [
           "id",
-          "tenantId",
+          "organizationId",
           "name",
           "status",
           "bindings",
@@ -4290,11 +4250,11 @@
           "role",
           "lastSeenAt"
         ],
-        "description": "Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.",
+        "description": "Non-human actor scoped to a single organization that authenticates via API keys and holds channel role bindings. Managed by organization admins.",
         "example": {
           "id": "764ce6e7-55fc-4f5d-b661-0c777df71d45",
-          "tenantId": "yug3pr",
-          "name": "system bot",
+          "organizationId": "fd71bce9-363c-451c-8e97-aee4dbeebe84",
+          "name": "sensor bot",
           "status": "active",
           "bindings": [
             {
@@ -4332,9 +4292,9 @@
             "type": "string",
             "format": "uuid"
           },
-          "tenantId": {
+          "organizationId": {
             "type": "string",
-            "maxLength": 24
+            "format": "uuid"
           },
           "name": {
             "type": "string",
@@ -4375,19 +4335,19 @@
             "type": "string"
           }
         },
-        "required": ["id", "actorId", "tenantId", "name", "prefix", "last4", "scopes", "expiresAt", "revokedAt", "createdBy", "createdAt"],
+        "required": ["id", "actorId", "organizationId", "name", "prefix", "last4", "scopes", "expiresAt", "revokedAt", "createdBy", "createdAt"],
         "description": "Secret authentication key for a service account, sent via `Authorization: Bearer` or `x-api-key`. Only the prefix and last four characters are returned after creation; keys can expire or be revoked.",
         "example": {
           "id": "f3c10bf5-c7cd-4d71-886d-aaaf26240582",
           "actorId": "e76689f8-afe7-4c1a-aad6-09f237f1bb30",
-          "tenantId": "maq9vh",
-          "name": "reboot key",
+          "organizationId": "a4b4d7de-522e-429f-bf39-52f799b7ea34",
+          "name": "connect key",
           "prefix": "cella-development_sk_test_Ab3d",
           "last4": "2345",
           "scopes": ["attachment:read"],
           "expiresAt": null,
           "revokedAt": null,
-          "createdAt": "2024-11-20T15:58:25.416Z",
+          "createdAt": "2024-10-18T21:56:00.792Z",
           "createdBy": {
             "id": "f51db79f-5767-434a-9a5a-1f68f22c07d3",
             "kind": "user",
@@ -4440,7 +4400,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "maxLength": 24
+            "format": "uuid"
           },
           "kind": {
             "type": "string",
@@ -4659,7 +4619,7 @@
         ],
         "description": "Top-level isolation and billing boundary in a 1:1 relationship with a single organization. System admins list and update tenants; signed-in users can create their own.",
         "example": {
-          "id": "ddoplg",
+          "id": "56ab97e6-acf3-4d1c-b396-7839e8b32add",
           "kind": "live",
           "status": "active",
           "statusChangedAt": "2024-08-10T00:42:04.704Z",
@@ -4691,7 +4651,7 @@
           "createdAt": "2024-08-10T00:42:04.704Z",
           "updatedAt": "2024-09-06T23:31:09.985Z",
           "organization": {
-            "id": "8fd0d469-5149-4631-a354-f8adf6f9f379",
+            "id": "56ab97e6-acf3-4d1c-b396-7839e8b32add",
             "name": "Lubowitz, Waters and Haley",
             "slug": "lubowitz-waters-and-haley",
             "thumbnailUrl": null,
@@ -4707,9 +4667,9 @@
             "type": "string",
             "format": "uuid"
           },
-          "tenantId": {
+          "organizationId": {
             "type": "string",
-            "maxLength": 24
+            "format": "uuid"
           },
           "kind": {
             "type": "string",
@@ -4832,7 +4792,7 @@
         },
         "required": [
           "id",
-          "tenantId",
+          "organizationId",
           "kind",
           "federation",
           "issuer",
@@ -4850,7 +4810,7 @@
         "description": "Trust relationship between a tenant and an external identity provider: an SSO federation institution (`sso`) or a registered LTI platform (`lti`). System admins manage SSO connections per tenant (`pending` until activated at the federation); organization admins register LTI connections.",
         "example": {
           "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-          "tenantId": "gc9llm",
+          "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
           "kind": "sso",
           "federation": "surfconext",
           "issuer": null,
@@ -4879,7 +4839,7 @@
     "parameters": {}
   },
   "paths": {
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments": {
+    "/organizations/{organizationId}/attachments": {
       "get": {
         "security": [
           {
@@ -4906,16 +4866,6 @@
         "x-cache": ["rangeResponseCache"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -5059,12 +5009,11 @@
                       "createdAt": "2024-06-13T07:35:15.527Z",
                       "id": "1b17b41e-e456-4f6f-829b-747a897a617f",
                       "entityType": "attachment",
-                      "tenantId": "a9lhe0",
                       "name": "finally_wherever_nasalise.php",
                       "updatedAt": "2024-06-13T07:35:15.527Z",
                       "stx": {
-                        "mutationId": "5cc9f521-e3f1-400f-96db-238d10af2a4b",
-                        "sourceId": "00b63f20-bc29-45d2-9996-6a04b550926e",
+                        "mutationId": "4497605c-c9f5-421e-a3f1-00f6db238d10",
+                        "sourceId": "f2a4b700-b63f-420b-9c29-5d29966a04b5",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5084,18 +5033,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 108,
-                      "linkCode": "7dsllfn51vpq8c",
+                      "seq": 218,
+                      "linkCode": "9cwzg7pdsllfn5",
                       "publishedAt": "2024-06-13T07:35:15.527Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "finally_wherever_nasalise.php",
-                      "contentType": "font/woff",
+                      "contentType": "application/json",
                       "convertedContentType": null,
-                      "size": 4318737,
+                      "size": 8882668,
                       "keys": {
-                        "original": "uploads/sar9hbjwtoksrox8rpubibp4/finally_wherever_nasalise.php"
+                        "original": "uploads/pq8cnfsar9hbjwtoksrox8rp/finally_wherever_nasalise.php"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5109,12 +5058,11 @@
                       "createdAt": "2024-03-16T09:09:58.231Z",
                       "id": "c2ac3827-d82b-4e19-b35e-9d906125ba7c",
                       "entityType": "attachment",
-                      "tenantId": "auxcwu",
                       "name": "buzzing_brr_hm.rmi",
                       "updatedAt": "2024-03-16T09:09:58.231Z",
                       "stx": {
-                        "mutationId": "e8ccfef4-53bf-4074-bc2e-f77d580cc1ed",
-                        "sourceId": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a",
+                        "mutationId": "4de5ede8-ccfe-4f45-83bf-074c2ef77d58",
+                        "sourceId": "cc1edd90-17e5-4b49-afb1-c3cc0f3df844",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5134,18 +5082,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 306,
-                      "linkCode": "54rvg8ngqzxmk3",
+                      "seq": 258,
+                      "linkCode": "6rhsjli4rvg8ng",
                       "publishedAt": "2024-03-16T09:09:58.231Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "buzzing_brr_hm.rmi",
-                      "contentType": "application/vnd.amazon.ebook",
+                      "contentType": "image/png",
                       "convertedContentType": null,
-                      "size": 4112774,
+                      "size": 9775118,
                       "keys": {
-                        "original": "uploads/e92ta8rpig1rxpmc6pv1fvu0/buzzing_brr_hm.rmi"
+                        "original": "uploads/xmk35ee92ta8rpig1rxpmc6p/buzzing_brr_hm.rmi"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5240,7 +5188,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls": {
+    "/organizations/{organizationId}/attachments:presign-urls": {
       "post": {
         "security": [
           {
@@ -5263,16 +5211,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "presignedUrlLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -5334,12 +5272,12 @@
                     {
                       "attachmentId": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml?X-Amz-Signature=…"
                     },
                     {
                       "attachmentId": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "variant": "thumbnail",
-                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4?X-Amz-Signature=…"
+                      "url": "https://attachments.s3.nl-ams.scw.cloud/uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4?X-Amz-Signature=…"
                     }
                   ],
                   "refusedIds": []
@@ -5414,7 +5352,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}": {
+    "/organizations/{organizationId}/attachments/{attachmentId}": {
       "get": {
         "security": [
           {
@@ -5449,16 +5387,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -5564,16 +5492,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -5694,7 +5612,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create": {
+    "/organizations/{organizationId}/attachments:batch-create": {
       "post": {
         "security": [
           {
@@ -5720,16 +5638,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -5746,10 +5654,10 @@
                   "id": "bad021eb-efc6-48ff-835e-959b96d6abdd",
                   "name": "ick_thoroughly_coincide.text",
                   "filename": "ick_thoroughly_coincide.text",
-                  "contentType": "application/xhtml+xml",
-                  "size": 5113354,
+                  "contentType": "application/x-7z-compressed",
+                  "size": 1453663,
                   "keys": {
-                    "original": "uploads/mw4vp8xlg4xl34pfj472lk4k/ick_thoroughly_coincide.text"
+                    "original": "uploads/jhblgimw4vp8xlg4xl34pfj4/ick_thoroughly_coincide.text"
                   },
                   "stx": {
                     "mutationId": "40639480-2005-4112-8487-03deda0af54e",
@@ -5856,12 +5764,11 @@
                       "createdAt": "2024-09-10T16:55:24.272Z",
                       "id": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "entityType": "attachment",
-                      "tenantId": "93qcb6",
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "b4862bef-a0a6-4172-9297-810621a44be4",
-                        "sourceId": "424ddc25-f82c-4138-aca8-87751adbdbf0",
+                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
+                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5881,18 +5788,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 482,
-                      "linkCode": "2wdl2xm36um7v2",
+                      "seq": 497,
+                      "linkCode": "0iqmny8wdl2xm3",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "font/ttf",
+                      "contentType": "application/vnd.mozilla.xul+xml",
                       "convertedContentType": null,
-                      "size": 236763,
+                      "size": 8381043,
                       "keys": {
-                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
+                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5906,12 +5813,11 @@
                       "createdAt": "2024-04-01T00:36:54.729Z",
                       "id": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "entityType": "attachment",
-                      "tenantId": "03ldr2",
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "74227841-ffc3-4e08-8db5-4efdd45f10b0",
-                        "sourceId": "ab3092c5-fd1f-4b31-9ba5-2c2db09b47a2",
+                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
+                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -5931,18 +5837,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 39,
-                      "linkCode": "7h3rrfeu660ozr",
+                      "seq": 326,
+                      "linkCode": "19ym92qh3rrfeu",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/gzip",
+                      "contentType": "application/vnd.ms-excel",
                       "convertedContentType": null,
-                      "size": 9652932,
+                      "size": 1906574,
                       "keys": {
-                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
+                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -5997,12 +5903,11 @@
                       "createdAt": "2024-09-10T16:55:24.272Z",
                       "id": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "entityType": "attachment",
-                      "tenantId": "93qcb6",
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "b4862bef-a0a6-4172-9297-810621a44be4",
-                        "sourceId": "424ddc25-f82c-4138-aca8-87751adbdbf0",
+                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
+                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6022,18 +5927,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 482,
-                      "linkCode": "2wdl2xm36um7v2",
+                      "seq": 497,
+                      "linkCode": "0iqmny8wdl2xm3",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "font/ttf",
+                      "contentType": "application/vnd.mozilla.xul+xml",
                       "convertedContentType": null,
-                      "size": 236763,
+                      "size": 8381043,
                       "keys": {
-                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
+                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6047,12 +5952,11 @@
                       "createdAt": "2024-04-01T00:36:54.729Z",
                       "id": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "entityType": "attachment",
-                      "tenantId": "03ldr2",
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "74227841-ffc3-4e08-8db5-4efdd45f10b0",
-                        "sourceId": "ab3092c5-fd1f-4b31-9ba5-2c2db09b47a2",
+                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
+                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6072,18 +5976,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 39,
-                      "linkCode": "7h3rrfeu660ozr",
+                      "seq": 326,
+                      "linkCode": "19ym92qh3rrfeu",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/gzip",
+                      "contentType": "application/vnd.ms-excel",
                       "convertedContentType": null,
-                      "size": 9652932,
+                      "size": 1906574,
                       "keys": {
-                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
+                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6152,7 +6056,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update": {
+    "/organizations/{organizationId}/attachments:batch-update": {
       "post": {
         "security": [
           {
@@ -6178,16 +6082,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -6262,12 +6156,11 @@
                       "createdAt": "2024-09-10T16:55:24.272Z",
                       "id": "4380b296-f3c4-4dff-b2fe-77a8fb8a8a44",
                       "entityType": "attachment",
-                      "tenantId": "93qcb6",
                       "name": "inasmuch.xhtml",
                       "updatedAt": "2024-09-10T16:55:24.272Z",
                       "stx": {
-                        "mutationId": "b4862bef-a0a6-4172-9297-810621a44be4",
-                        "sourceId": "424ddc25-f82c-4138-aca8-87751adbdbf0",
+                        "mutationId": "41b543b4-862b-4efa-a0a6-172297810621",
+                        "sourceId": "44be4442-4ddc-425f-b82c-138ca887751a",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6287,18 +6180,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 482,
-                      "linkCode": "2wdl2xm36um7v2",
+                      "seq": 497,
+                      "linkCode": "0iqmny8wdl2xm3",
                       "publishedAt": "2024-09-10T16:55:24.272Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "inasmuch.xhtml",
-                      "contentType": "font/ttf",
+                      "contentType": "application/vnd.mozilla.xul+xml",
                       "convertedContentType": null,
-                      "size": 236763,
+                      "size": 8381043,
                       "keys": {
-                        "original": "uploads/dmwpblyotm2bb6438g9cersd/inasmuch.xhtml"
+                        "original": "uploads/m7v2n0dmwpblyotm2bb6438g/inasmuch.xhtml"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6312,12 +6205,11 @@
                       "createdAt": "2024-04-01T00:36:54.729Z",
                       "id": "e5ea44c3-c32a-4472-930f-592f25efbf32",
                       "entityType": "attachment",
-                      "tenantId": "03ldr2",
                       "name": "victoriously.mp4",
                       "updatedAt": "2024-04-01T00:36:54.729Z",
                       "stx": {
-                        "mutationId": "74227841-ffc3-4e08-8db5-4efdd45f10b0",
-                        "sourceId": "ab3092c5-fd1f-4b31-9ba5-2c2db09b47a2",
+                        "mutationId": "0196c174-2278-441f-9fc3-e08db54efdd4",
+                        "sourceId": "f10b01ab-3092-4c5f-ad1f-b31ba52c2db0",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -6337,18 +6229,18 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 39,
-                      "linkCode": "7h3rrfeu660ozr",
+                      "seq": 326,
+                      "linkCode": "19ym92qh3rrfeu",
                       "publishedAt": "2024-04-01T00:36:54.729Z",
                       "publicBucket": false,
                       "bucketName": "attachments",
                       "groupId": null,
                       "filename": "victoriously.mp4",
-                      "contentType": "application/gzip",
+                      "contentType": "application/vnd.ms-excel",
                       "convertedContentType": null,
-                      "size": 9652932,
+                      "size": 1906574,
                       "keys": {
-                        "original": "uploads/jbednvd5gs836nelud6hh0ie/victoriously.mp4"
+                        "original": "uploads/0ozr0yjbednvd5gs836nelud/victoriously.mp4"
                       },
                       "linkCard": null,
                       "fileReplacedAt": null,
@@ -6417,7 +6309,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys": {
+    "/organizations/{organizationId}/attachments/{attachmentId}:link-keys": {
       "post": {
         "security": [
           {
@@ -6443,16 +6335,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -6571,7 +6453,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file": {
+    "/organizations/{organizationId}/attachments/{attachmentId}:replace-file": {
       "post": {
         "security": [
           {
@@ -6597,16 +6479,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -6644,8 +6516,8 @@
                 },
                 "replacesKey": "uploads/bad021eb-efc6-48ff-835e-959b96d6abdd/ick_thoroughly_coincide.text",
                 "filename": "ick_thoroughly_coincide.text",
-                "contentType": "application/xhtml+xml",
-                "size": 5113354,
+                "contentType": "application/x-7z-compressed",
+                "size": 1453663,
                 "convertedContentType": null
               },
               "schema": {
@@ -6746,7 +6618,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete": {
+    "/organizations/{organizationId}/attachments:batch-delete": {
       "post": {
         "security": [
           {
@@ -6772,16 +6644,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -6898,7 +6760,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share": {
+    "/organizations/{organizationId}/attachments/{attachmentId}:share": {
       "post": {
         "security": [
           {
@@ -6924,16 +6786,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -7048,7 +6900,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare": {
+    "/organizations/{organizationId}/attachments/{attachmentId}:unshare": {
       "post": {
         "security": [
           {
@@ -7074,16 +6926,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -7175,29 +7017,18 @@
         }
       }
     },
-    "/share/tenants/{tenantId}/attachments:open-share": {
+    "/share/attachments:open-share": {
       "post": {
         "security": [],
         "operationId": "openAttachmentShare",
         "tags": ["attachments", "cella", "product"],
         "summary": "Open shared attachment",
-        "description": "Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.",
+        "description": "Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["sharedReadLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7293,29 +7124,18 @@
         }
       }
     },
-    "/share/tenants/{tenantId}/attachments:presign-share-urls": {
+    "/share/attachments:presign-share-urls": {
       "post": {
         "security": [],
         "operationId": "presignAttachmentShareUrls",
         "tags": ["attachments", "cella", "product"],
         "summary": "Get presigned URLs for a share",
-        "description": "Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled. A mismatched entity type returns the same 404.",
+        "description": "Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.",
         "x-enabled-by": {
           "product": "attachment"
         },
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["sharedReadLimiter", "presignedUrlLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 50
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7763,9 +7583,6 @@
                           "type": "string",
                           "enum": ["organization"]
                         },
-                        "tenantId": {
-                          "type": "string"
-                        },
                         "organizationId": {
                           "type": "string"
                         },
@@ -7783,7 +7600,7 @@
                           "enum": ["admin", "member"]
                         }
                       },
-                      "required": ["channelType", "tenantId", "organizationId", "channelId", "channelName", "role"]
+                      "required": ["channelType", "organizationId", "channelId", "channelName", "role"]
                     }
                   },
                   "required": ["email"]
@@ -9396,7 +9213,7 @@
                       "required": ["name"]
                     },
                     "organization": {
-                      "type": ["object", "null"],
+                      "type": "object",
                       "properties": {
                         "id": {
                           "type": "string"
@@ -10635,7 +10452,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-contexts": {
+    "/organizations/{organizationId}/lti-contexts": {
       "get": {
         "security": [
           {
@@ -10652,16 +10469,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -10758,7 +10565,6 @@
                         "id": "50454ce7-2467-4668-8512-20bf097b562b",
                         "createdAt": "2024-09-21T21:55:19.374Z",
                         "updatedAt": "2024-12-02T11:07:10.947Z",
-                        "tenantId": "e4w3w9hfoz3c7zunolkyu5e3",
                         "name": "Hartmann, Raynor and Nader",
                         "entityType": "organization",
                         "slug": "hartmann-raynor-and-nader",
@@ -10894,7 +10700,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles": {
+    "/organizations/{organizationId}/bundles": {
       "get": {
         "security": [
           {
@@ -10917,16 +10723,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -11027,12 +10823,11 @@
                       "createdAt": "2024-01-05T11:18:13.816Z",
                       "id": "43315ebe-d4a4-4eac-ab4a-6c0fe212f507",
                       "entityType": "bundle",
-                      "tenantId": "eyvjbb",
                       "name": "Predovic, Bahringer and Morar export",
                       "updatedAt": "2024-01-05T11:18:13.816Z",
                       "stx": {
-                        "mutationId": "92b8e671-b17b-441e-ae45-6f6f29b747a8",
-                        "sourceId": "7a617f14-4976-405c-ac9f-521e3f100f6d",
+                        "mutationId": "6fe85592-b8e6-471b-a17b-41ee456f6f29",
+                        "sourceId": "747a897a-617f-4144-8976-05cc9f521e3f",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -11052,45 +10847,44 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 425,
-                      "linkCode": "11mz5oaqf10oe7",
-                      "organizationId": "f20bc295-d299-466a-a04b-550926e5ef73",
+                      "seq": 193,
+                      "linkCode": "8q57iu31mz5oaq",
+                      "organizationId": "700b63f2-0bc2-495d-b299-66a04b550926",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "f20bc295-d299-466a-a04b-550926e5ef73",
-                        "name": "Olson Group"
+                        "id": "700b63f2-0bc2-495d-b299-66a04b550926",
+                        "name": "Ratke, Mohr and Olson"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 16,
-                          "textCount": 2,
+                          "fileCount": 15,
+                          "textCount": 4,
                           "filesMissing": 0,
-                          "bytes": 40220723,
+                          "bytes": 45091452,
                           "failure": null,
                           "startedAt": "2024-01-05T11:18:13.816Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "f20bc295-d299-466a-a04b-550926e5ef73/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
+                        "1": "700b63f2-0bc2-495d-b299-66a04b550926/ce85dbd9-1cd8-47f5-84ea-01d336a3f30f/bundles/43315ebe-d4a4-4eac-ab4a-6c0fe212f507/volume-1.zip"
                       },
-                      "fileCount": 16,
+                      "fileCount": 15,
                       "filesMissing": 0,
-                      "totalBytes": 40220723,
+                      "totalBytes": 45091452,
                       "expiresAt": "2024-01-12T11:20:13.816Z"
                     },
                     {
                       "createdAt": "2024-04-21T04:46:46.267Z",
                       "id": "757fd00c-c2dc-465b-a1a0-1eb422db6339",
                       "entityType": "bundle",
-                      "tenantId": "i37syi",
                       "name": "Crooks, Kuphal and Roob-Blick export",
                       "updatedAt": "2024-04-21T04:46:46.267Z",
                       "stx": {
-                        "mutationId": "4d7523c2-ac38-427d-882b-e1935e9d9061",
-                        "sourceId": "5ba7cf4d-e5ed-4e8c-bcfe-f453bf074c2e",
+                        "mutationId": "813cf84d-7523-4c2a-ac38-27d82be1935e",
+                        "sourceId": "d906125b-a7cf-44de-85ed-e8ccfef453bf",
                         "fieldTimestamps": {}
                       },
                       "description": null,
@@ -11110,33 +10904,33 @@
                       },
                       "deletedAt": null,
                       "deletedBy": null,
-                      "seq": 179,
-                      "linkCode": "50rs3xtuk03gxc",
-                      "organizationId": "b49fb1c3-cc0f-43df-8844-9a148ac7c898",
+                      "seq": 88,
+                      "linkCode": "8zhgvcj0rs3xtu",
+                      "organizationId": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a",
                       "status": "ready",
                       "channel": {
                         "entityType": "organization",
-                        "id": "b49fb1c3-cc0f-43df-8844-9a148ac7c898",
-                        "name": "Koss LLC"
+                        "id": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a",
+                        "name": "Buckridge and Sons"
                       },
                       "volumes": [
                         {
                           "status": "stored",
-                          "fileCount": 31,
-                          "textCount": 20,
+                          "fileCount": 20,
+                          "textCount": 18,
                           "filesMissing": 0,
-                          "bytes": 43231989,
+                          "bytes": 39231741,
                           "failure": null,
                           "startedAt": "2024-04-21T04:46:46.267Z"
                         }
                       ],
                       "bucketName": "cella-shared-private",
                       "keys": {
-                        "1": "b49fb1c3-cc0f-43df-8844-9a148ac7c898/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
+                        "1": "9017e5b4-9fb1-4c3c-bc0f-3df8449a148a/5065e635-4659-4485-b9fc-3d4ffcd93da6/bundles/757fd00c-c2dc-465b-a1a0-1eb422db6339/volume-1.zip"
                       },
-                      "fileCount": 31,
+                      "fileCount": 20,
                       "filesMissing": 0,
-                      "totalBytes": 43231989,
+                      "totalBytes": 39231741,
                       "expiresAt": "2024-04-28T04:48:46.267Z"
                     }
                   ],
@@ -11244,16 +11038,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -11270,11 +11054,11 @@
                 "name": "Hammes Inc export",
                 "channel": {
                   "entityType": "organization",
-                  "id": "69cced86-f702-4528-a52b-b05120c69fb1"
+                  "id": "9e4b9d69-cced-486f-b702-52852bb05120"
                 },
                 "volumeCount": 1,
-                "fileCount": 28,
-                "totalBytes": 33841306,
+                "fileCount": 16,
+                "totalBytes": 28523631,
                 "stx": {
                   "mutationId": "cdfd0c86-974c-4214-b2a1-b7b12e341cbc",
                   "sourceId": "5e2a4ed6-dd01-404e-8d2d-d5ab43717f74",
@@ -11380,7 +11164,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}": {
+    "/organizations/{organizationId}/bundles/{bundleId}": {
       "get": {
         "security": [
           {
@@ -11415,16 +11199,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -11501,7 +11275,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume": {
+    "/organizations/{organizationId}/bundles/{bundleId}:start-volume": {
       "post": {
         "security": [
           {
@@ -11527,16 +11301,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -11681,7 +11445,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh": {
+    "/organizations/{organizationId}/bundles/{bundleId}:refresh": {
       "post": {
         "security": [
           {
@@ -11707,16 +11471,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -11774,7 +11528,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download": {
+    "/organizations/{organizationId}/bundles/{bundleId}:download": {
       "post": {
         "security": [
           {
@@ -11800,16 +11554,6 @@
               "type": "string",
               "maxLength": 255
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
           },
           {
             "schema": {
@@ -11904,7 +11648,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles:notify": {
+    "/organizations/{organizationId}/bundles:notify": {
       "post": {
         "security": [],
         "operationId": "notifyBundle",
@@ -11917,16 +11661,6 @@
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["bundleNotifyLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -12011,7 +11745,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete": {
+    "/organizations/{organizationId}/bundles:batch-delete": {
       "post": {
         "security": [
           {
@@ -12034,16 +11768,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -12160,7 +11884,7 @@
         }
       }
     },
-    "/tenants/{tenantId}:check-slug": {
+    "/organizations/{organizationId}/channels:check-slug": {
       "post": {
         "security": [
           {
@@ -12170,18 +11894,17 @@
         "operationId": "checkSlug",
         "tags": ["entities", "cella"],
         "summary": "Check slug",
-        "description": "Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.",
+        "description": "Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.",
         "x-guard": ["userGuard", "tenantGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "maxLength": 50
             },
             "required": true,
-            "name": "tenantId",
+            "name": "organizationId",
             "in": "path"
           }
         ],
@@ -12200,7 +11923,7 @@
                   },
                   "entityType": {
                     "type": "string",
-                    "enum": ["organization"]
+                    "enum": []
                   }
                 },
                 "required": ["slug", "entityType"]
@@ -12246,7 +11969,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/channels:archive": {
+    "/organizations/{organizationId}/channels:archive": {
       "post": {
         "security": [
           {
@@ -12266,16 +11989,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -12371,7 +12084,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive": {
+    "/organizations/{organizationId}/channels:unarchive": {
       "post": {
         "security": [
           {
@@ -12391,16 +12104,6 @@
         "x-guard": ["actorGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -12722,7 +12425,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve": {
+    "/organizations/{organizationId}/link-cards:resolve": {
       "post": {
         "security": [
           {
@@ -12739,16 +12442,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter", "linkCardsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -12850,7 +12543,7 @@
         "operationId": "locateLink",
         "tags": ["short-links", "cella"],
         "summary": "Locate link",
-        "description": "Returns the tenant, organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.",
+        "description": "Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -12874,10 +12567,6 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "tenantId": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
                     "organizationId": {
                       "type": "string",
                       "maxLength": 50
@@ -12906,7 +12595,7 @@
                       "description": "ID of the record whose page displays the subject (the subject itself)"
                     }
                   },
-                  "required": ["tenantId", "organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
+                  "required": ["organizationId", "channelType", "channelId", "productType", "subjectId", "threadId"]
                 }
               }
             }
@@ -12932,15 +12621,15 @@
         "operationId": "openShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open short link",
-        "description": "Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
+        "description": "Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 14,
-              "pattern": "^[0-9][a-z0-9]*$"
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -12966,15 +12655,15 @@
         "operationId": "openLabeledShortLink",
         "tags": ["short-links", "cella"],
         "summary": "Open labeled short link",
-        "description": "Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
+        "description": "Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.",
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
           {
             "schema": {
               "type": "string",
-              "maxLength": 14,
-              "pattern": "^[0-9][a-z0-9]*$"
+              "maxLength": 15,
+              "pattern": "^\\+[0-9][a-zA-Z0-9]*$"
             },
             "required": true,
             "name": "code",
@@ -13004,7 +12693,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration": {
+    "/organizations/{organizationId}/lti-installations:start-registration": {
       "post": {
         "security": [
           {
@@ -13014,23 +12703,13 @@
         "operationId": "startLtiToolRegistration",
         "tags": ["lti-platform", "cella"],
         "summary": "Start LTI tool registration",
-        "description": "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.",
+        "description": "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization and remains pending until approved by an organization admin. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -13109,7 +12788,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations": {
+    "/organizations/{organizationId}/lti-installations": {
       "get": {
         "security": [
           {
@@ -13119,23 +12798,13 @@
         "operationId": "listLtiInstallations",
         "tags": ["lti-platform", "cella"],
         "summary": "Get LTI installations",
-        "description": "Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
+        "description": "Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -13287,7 +12956,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs": {
+    "/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs": {
       "get": {
         "security": [
           {
@@ -13304,16 +12973,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -13510,7 +13169,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve": {
+    "/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve": {
       "post": {
         "security": [
           {
@@ -13527,16 +13186,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -13625,7 +13274,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}": {
+    "/organizations/{organizationId}/lti-installations/{ltiInstallationId}": {
       "patch": {
         "security": [
           {
@@ -13642,16 +13291,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -13816,16 +13455,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -13864,7 +13493,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-tabs": {
+    "/organizations/{organizationId}/lti-tabs": {
       "get": {
         "security": [
           {
@@ -13881,16 +13510,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14102,7 +13721,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links": {
+    "/organizations/{organizationId}/lti-resource-links": {
       "get": {
         "security": [
           {
@@ -14119,16 +13738,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14294,23 +13903,13 @@
         "operationId": "createLtiResourceLink",
         "tags": ["lti-platform", "cella"],
         "summary": "Create LTI resource link",
-        "description": "Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.",
+        "description": "Places an approved LTI installation of the organization into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.",
         "x-enabled-by": {
           "feature": "ltiPlatform"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14339,7 +13938,7 @@
                   "installationId": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Approved LTI installation ID in the tenant."
+                    "description": "Approved LTI installation ID in the organization."
                   },
                   "audience": {
                     "type": "string",
@@ -14390,7 +13989,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}": {
+    "/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}": {
       "patch": {
         "security": [
           {
@@ -14407,16 +14006,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14529,16 +14118,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -14577,7 +14156,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch": {
+    "/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch": {
       "post": {
         "security": [
           {
@@ -14594,16 +14173,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14670,7 +14239,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}": {
+    "/organizations/{organizationId}/lti-members/{channelType}/{channelId}": {
       "get": {
         "security": [
           {
@@ -14687,16 +14256,6 @@
         "x-guard": ["ltiToolGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["machineBurstLimiter", "readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14783,7 +14342,7 @@
             "content": {
               "application/vnd.ims.lti-nrps.v2.membershipcontainer+json": {
                 "example": {
-                  "id": "https://app.example.com/api/tenants/example-tenant/organizations/0c9c2670-2013-4b4d-8d08-d27c0c253e8f/lti-members/organization/0c9c2670-2013-4b4d-8d08-d27c0c253e8f?limit=1",
+                  "id": "https://app.example.com/api/organizations/0c9c2670-2013-4b4d-8d08-d27c0c253e8f/lti-members/organization/0c9c2670-2013-4b4d-8d08-d27c0c253e8f?limit=1",
                   "context": {
                     "id": "0c9c2670-2013-4b4d-8d08-d27c0c253e8f",
                     "label": "biology-101",
@@ -14934,7 +14493,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource": {
+    "/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource": {
       "get": {
         "security": [],
         "operationId": "getMcpProtectedResourceMetadata",
@@ -14947,16 +14506,6 @@
         "x-guard": ["publicGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -14973,7 +14522,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "resource": "http://localhost:3000/mcp/tenants/5pooo8/organizations/8c598ff2-1070-4bfe-af42-de4764db5aba/mcp",
+                  "resource": "http://localhost:3000/mcp/organizations/2baaa38c-598f-4f21-b070-bfef42de4764/mcp",
                   "resource_name": "Cella DEVELOPMENT MCP",
                   "authorization_servers": ["http://localhost:3000/oauth"],
                   "scopes_supported": ["organization:read", "attachment:read", "bundle:read"],
@@ -14998,7 +14547,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/mcp": {
+    "/organizations/{organizationId}/mcp": {
       "post": {
         "security": [
           {
@@ -15033,16 +14582,6 @@
         "x-guard": ["tokenGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["mcpRequestLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -15092,7 +14631,7 @@
             "$ref": "#/components/responses/UnauthorizedError"
           },
           "403": {
-            "description": "Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.",
+            "description": "Forbidden\n\nReturns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible organization or a disallowed browser origin.",
             "headers": {
               "WWW-Authenticate": {
                 "schema": {
@@ -15449,7 +14988,6 @@
                         "id": "21706e63-57b3-4215-a579-fd75f58d0366",
                         "createdAt": "2024-03-24T21:00:55.860Z",
                         "updatedAt": "2024-09-10T09:05:20.741Z",
-                        "tenantId": "kbjmurn9341gpf179lp8d6lk",
                         "name": "MacGyver LLC",
                         "entityType": "organization",
                         "slug": "macgyver-llc",
@@ -15462,16 +15000,16 @@
                         "id": "6486636d-7fef-47ab-adbc-02c9c4860869",
                         "channelType": "organization",
                         "channelId": "8acc4a8f-671c-4c8b-8b18-c7768bbb6ed9",
-                        "email": "steve.damore@hotmail.com",
-                        "userId": "259e4e50-feb7-41f7-a0a7-c5ab2ae5e225",
-                        "role": "member",
+                        "email": "matilde81@gmail.com",
+                        "userId": "bec9e225-9e4e-450f-beb7-1f70a7c5ab2a",
+                        "role": "admin",
                         "status": "pending",
                         "statusChangedAt": "2024-12-28T23:38:29.815Z",
                         "declinedAt": null,
                         "emailedAt": "2024-12-28T23:38:29.815Z",
                         "createdAt": "2024-12-28T23:38:29.815Z",
                         "createdBy": {
-                          "id": "a2b7f811-e985-4793-81c9-a4e4da1ba9e1",
+                          "id": "7323e9a2-b7f8-411e-8985-7931c9a4e4da",
                           "kind": "user",
                           "name": "Jovani Barton",
                           "slug": "jovani.barton",
@@ -15479,8 +15017,7 @@
                         },
                         "updatedAt": null,
                         "updatedBy": null,
-                        "organizationId": "8acc4a8f-671c-4c8b-8b18-c7768bbb6ed9",
-                        "tenantId": "pwrlx5"
+                        "organizationId": "8acc4a8f-671c-4c8b-8b18-c7768bbb6ed9"
                       },
                       "organizationName": null
                     },
@@ -15489,7 +15026,6 @@
                         "id": "e53bddbf-0ba1-476f-81f8-ab33a63f6993",
                         "createdAt": "2024-05-24T14:59:18.336Z",
                         "updatedAt": "2024-06-11T06:23:04.786Z",
-                        "tenantId": "i9qj90kx71lz51b5gpm0z1yc",
                         "name": "Kutch - Bernier",
                         "entityType": "organization",
                         "slug": "kutch---bernier",
@@ -15502,8 +15038,8 @@
                         "id": "8a1f442e-acd5-477f-aa60-76f6b47c6293",
                         "channelType": "organization",
                         "channelId": "2be879bc-08fe-478b-abb7-562757f48003",
-                        "email": "kian.reichel-grimes@yahoo.com",
-                        "userId": "6d82da47-d875-4349-afb1-7180eb5d32e8",
+                        "email": "maurice_pfeffer@gmail.com",
+                        "userId": "555cbf6d-82da-447d-9875-349fb17180eb",
                         "role": "member",
                         "status": "pending",
                         "statusChangedAt": "2024-11-12T07:37:16.970Z",
@@ -15511,7 +15047,7 @@
                         "emailedAt": "2024-11-12T07:37:16.970Z",
                         "createdAt": "2024-11-12T07:37:16.970Z",
                         "createdBy": {
-                          "id": "ea83c39c-9b30-4346-97b5-282392a9850e",
+                          "id": "0fb4456e-a83c-439c-89b3-03467b528239",
                           "kind": "user",
                           "name": "Tamia Will",
                           "slug": "tamia.will",
@@ -15519,8 +15055,7 @@
                         },
                         "updatedAt": null,
                         "updatedBy": null,
-                        "organizationId": "2be879bc-08fe-478b-abb7-562757f48003",
-                        "tenantId": "bdctpz"
+                        "organizationId": "2be879bc-08fe-478b-abb7-562757f48003"
                       },
                       "organizationName": null
                     }
@@ -15563,10 +15098,6 @@
                               "id": {
                                 "type": "string",
                                 "format": "uuid"
-                              },
-                              "tenantId": {
-                                "type": "string",
-                                "maxLength": 24
                               },
                               "channelType": {
                                 "type": "string",
@@ -15612,7 +15143,6 @@
                               "updatedAt",
                               "updatedBy",
                               "id",
-                              "tenantId",
                               "channelType",
                               "channelId",
                               "email",
@@ -15629,16 +15159,16 @@
                               "id": "55d945f3-2b21-42cb-a04a-95dce26fdfea",
                               "channelType": "organization",
                               "channelId": "8048c698-a568-41aa-92fe-c6c1f7c814ae",
-                              "email": "johnpaul_adams54@gmail.com",
-                              "userId": "da7ffb66-dc3c-4556-bf53-d27dfde32952",
-                              "role": "member",
+                              "email": "theresia54@hotmail.com",
+                              "userId": "55c217da-7ffb-466d-bc3c-556f53d27dfd",
+                              "role": "admin",
                               "status": "pending",
                               "statusChangedAt": "2024-02-25T07:27:39.959Z",
                               "declinedAt": null,
                               "emailedAt": "2024-02-25T07:27:39.959Z",
                               "createdAt": "2024-02-25T07:27:39.959Z",
                               "createdBy": {
-                                "id": "286daa14-6e23-4676-90b4-1371509433c5",
+                                "id": "20b84286-daa1-446e-9236-760b41371509",
                                 "kind": "user",
                                 "name": "Lottie Mertz",
                                 "slug": "lottie.mertz18",
@@ -15646,8 +15176,7 @@
                               },
                               "updatedAt": null,
                               "updatedBy": null,
-                              "organizationId": "8048c698-a568-41aa-92fe-c6c1f7c814ae",
-                              "tenantId": "ccs64g"
+                              "organizationId": "8048c698-a568-41aa-92fe-c6c1f7c814ae"
                             }
                           },
                           "organizationName": {
@@ -16091,7 +15620,7 @@
                       "clientId": "https://vscode.dev/oauth/client-metadata.json",
                       "clientName": "Visual Studio Code",
                       "scopes": ["attachment:read"],
-                      "resources": ["http://localhost:3000/mcp/tenants/tenant01/organizations/org01/mcp"],
+                      "resources": ["http://localhost:3000/mcp/organizations/org01/mcp"],
                       "createdAt": "2026-09-22T10:00:00.000Z",
                       "expiresAt": "2026-10-22T10:00:00.000Z"
                     }
@@ -16141,7 +15670,7 @@
                           "clientId": "https://vscode.dev/oauth/client-metadata.json",
                           "clientName": "Visual Studio Code",
                           "scopes": ["attachment:read"],
-                          "resources": ["http://localhost:3000/mcp/tenants/tenant01/organizations/org01/mcp"],
+                          "resources": ["http://localhost:3000/mcp/organizations/org01/mcp"],
                           "createdAt": "2026-09-22T10:00:00.000Z",
                           "expiresAt": "2026-10-22T10:00:00.000Z"
                         }
@@ -16225,13 +15754,13 @@
         }
       }
     },
-    "/tenants/{tenantId}/.well-known/oauth-protected-resource": {
+    "/organizations/{organizationId}/.well-known/oauth-protected-resource": {
       "get": {
         "security": [],
         "operationId": "getApiProtectedResourceMetadata",
         "tags": ["oauth-server", "cella"],
         "summary": "Protected resource metadata (API)",
-        "description": "Returns RFC 9728 metadata for this tenant as an API resource, including its resource identifier, authorization server, and supported scopes.",
+        "description": "Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.",
         "x-enabled-by": {
           "service": "oauth"
         },
@@ -16241,11 +15770,10 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "maxLength": 50
             },
             "required": true,
-            "name": "tenantId",
+            "name": "organizationId",
             "in": "path"
           }
         ],
@@ -16272,7 +15800,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/members:invite": {
+    "/organizations/{organizationId}/members:invite": {
       "post": {
         "security": [
           {
@@ -16286,16 +15814,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -16390,10 +15908,6 @@
                             "type": "string",
                             "format": "uuid"
                           },
-                          "tenantId": {
-                            "type": "string",
-                            "maxLength": 24
-                          },
                           "channelType": {
                             "type": "string",
                             "enum": ["organization"]
@@ -16426,7 +15940,7 @@
                             "maximum": 140737488355327
                           }
                         },
-                        "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                        "required": ["id", "channelType", "channelId", "userId", "role", "organizationId"]
                       }
                     },
                     "outcomes": {
@@ -16480,7 +15994,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/members:check-invite": {
+    "/organizations/{organizationId}/members:check-invite": {
       "post": {
         "security": [
           {
@@ -16494,16 +16008,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -16618,7 +16122,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete": {
+    "/organizations/{organizationId}/members:batch-delete": {
       "post": {
         "security": [
           {
@@ -16632,16 +16136,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -16756,7 +16250,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}": {
+    "/organizations/{organizationId}/memberships/{membershipId}": {
       "patch": {
         "security": [
           {
@@ -16770,16 +16264,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -16855,18 +16339,17 @@
               "application/json": {
                 "example": {
                   "id": "14e27393-e22a-45d1-8c22-3250dc6fc109",
-                  "tenantId": "k4z795",
                   "channelType": "organization",
                   "channelId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-                  "userId": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+                  "userId": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
                   "organizationId": "e73242d3-88f3-450e-838c-c98f7f3d9215",
-                  "role": "member",
-                  "displayOrder": 93,
+                  "role": "admin",
+                  "displayOrder": 71,
                   "muted": false,
                   "hidden": false,
                   "createdAt": "2024-10-28T10:38:59.996Z",
                   "createdBy": {
-                    "id": "dd6e6795-6b1c-4f91-9b3c-e934d7a0b534",
+                    "id": "92f342dd-6e67-4956-ab1c-f91b3ce934d7",
                     "kind": "user",
                     "name": "Marquis Hudson",
                     "slug": "marquis.hudson73",
@@ -16908,7 +16391,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/members": {
+    "/organizations/{organizationId}/members": {
       "get": {
         "security": [
           {
@@ -16922,16 +16405,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -17092,13 +16565,12 @@
                       "lastSeenAt": "2024-10-09T09:41:44.154Z",
                       "membership": {
                         "id": "d33f6120-b967-4064-bbb8-8b24b6b50c11",
-                        "tenantId": "dbp099",
                         "channelType": "organization",
                         "channelId": "1008ac1a-ccec-476f-9baf-e65971876f04",
                         "userId": "407ebc2f-af54-4c33-9226-e98e2f9d8ade",
                         "organizationId": "1008ac1a-ccec-476f-9baf-e65971876f04",
                         "role": "admin",
-                        "displayOrder": 10,
+                        "displayOrder": 32,
                         "muted": false,
                         "hidden": false
                       }
@@ -17117,13 +16589,12 @@
                       "lastSeenAt": "2024-11-05T16:38:04.981Z",
                       "membership": {
                         "id": "9e822f98-ecac-4acf-ab1f-e617c6f9a972",
-                        "tenantId": "6xgvt4",
                         "channelType": "organization",
                         "channelId": "0d125585-f24e-4042-ac17-1e8cdf2243e8",
                         "userId": "74fc53a0-c64d-41a0-9d98-53aeb360296b",
                         "organizationId": "0d125585-f24e-4042-ac17-1e8cdf2243e8",
                         "role": "admin",
-                        "displayOrder": 6,
+                        "displayOrder": 94,
                         "muted": false,
                         "hidden": false
                       }
@@ -17153,10 +16624,6 @@
                                   "id": {
                                     "type": "string",
                                     "format": "uuid"
-                                  },
-                                  "tenantId": {
-                                    "type": "string",
-                                    "maxLength": 24
                                   },
                                   "channelType": {
                                     "type": "string",
@@ -17190,7 +16657,7 @@
                                     "maximum": 140737488355327
                                   }
                                 },
-                                "required": ["id", "tenantId", "channelType", "channelId", "userId", "role", "organizationId"]
+                                "required": ["id", "channelType", "channelId", "userId", "role", "organizationId"]
                               },
                               "counts": {
                                 "type": "object",
@@ -17281,7 +16748,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/invitations": {
+    "/organizations/{organizationId}/invitations": {
       "get": {
         "security": [
           {
@@ -17295,16 +16762,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -17389,14 +16846,14 @@
                   "results": [
                     {
                       "id": "36a3f30f-2043-4315-8ebe-d4a4eacb4a6c",
-                      "email": "doug_larkin@hotmail.com",
+                      "email": "jalyn_moore49@hotmail.com",
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-11-21T01:19:53.533Z",
                       "emailedAt": "2024-11-21T01:19:53.533Z",
                       "linkExpiresAt": "2024-11-21T01:19:53.533Z",
                       "createdBy": {
-                        "id": "617f1449-7605-4cc9-8f52-1e3f100f6db2",
+                        "id": "7a897a61-7f14-4497-8605-cc9f521e3f10",
                         "kind": "user",
                         "name": "Agustin Kirlin",
                         "slug": "agustin_kirlin",
@@ -17405,14 +16862,14 @@
                     },
                     {
                       "id": "ffcd93da-6f47-457f-bd00-cc2dc65b1a01",
-                      "email": "santos.jacobi12@gmail.com",
+                      "email": "brennon61@gmail.com",
                       "role": "member",
                       "status": "pending",
                       "createdAt": "2024-10-29T04:35:17.725Z",
                       "emailedAt": "2024-10-29T04:35:17.725Z",
                       "linkExpiresAt": "2024-10-29T04:35:17.725Z",
                       "createdBy": {
-                        "id": "ba7cf4de-5ede-48cc-9fef-453bf074c2ef",
+                        "id": "906125ba-7cf4-4de5-9ede-8ccfef453bf0",
                         "kind": "user",
                         "name": "Nya Nikolaus",
                         "slug": "nya_nikolaus",
@@ -17501,7 +16958,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend": {
+    "/organizations/{organizationId}/invitations/{invitationId}:resend": {
       "post": {
         "security": [
           {
@@ -17515,16 +16972,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["spamLimiter", "pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -17566,7 +17013,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}": {
+    "/organizations/{organizationId}/invitations/{invitationId}": {
       "delete": {
         "security": [
           {
@@ -17580,16 +17027,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -17825,10 +17262,6 @@
                             "type": "string",
                             "format": "uuid"
                           },
-                          "tenantId": {
-                            "type": "string",
-                            "maxLength": 24
-                          },
                           "readAt": {
                             "type": ["string", "null"]
                           },
@@ -17924,7 +17357,6 @@
                           "channelId",
                           "channelType",
                           "organizationId",
-                          "tenantId",
                           "readAt",
                           "actor",
                           "channel",
@@ -18350,7 +17782,7 @@
         }
       }
     },
-    "/tenants/-/organizations:batch-create": {
+    "/organizations:batch-create": {
       "post": {
         "security": [
           {
@@ -18362,7 +17794,7 @@
         "summary": "Create organization",
         "description": "Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.",
         "x-guard": ["userGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
+        "x-rate-limiter": ["pointsLimiter", "organizationSlugCheckLimiter"],
         "requestBody": {
           "required": true,
           "content": {
@@ -18413,10 +17845,9 @@
                       "createdAt": "2024-04-18T21:12:59.543Z",
                       "id": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
                       "entityType": "organization",
-                      "tenantId": "fyc7n2",
-                      "name": "Conroy, Kerluke and Rowe",
+                      "name": "Emmerich LLC",
                       "updatedAt": "2024-04-18T21:12:59.543Z",
-                      "slug": "conroy-kerluke-and-rowe",
+                      "slug": "emmerich-llc",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -18426,22 +17857,21 @@
                       "expiresAt": null,
                       "toolsConfig": {},
                       "path": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
-                      "shortName": "Conroy,",
-                      "regionCode": "SJ",
-                      "timeZone": "Asia/Kuala_Lumpur",
+                      "shortName": "Emmerich",
+                      "regionCode": "AZ",
+                      "timeZone": "Europe/Kyiv",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
-                      "notificationEmail": "notifications@conroy-kerluke-and-rowe.example",
-                      "color": "#dbcbc1",
-                      "websiteUrl": "https://conroy-kerluke-and-rowe.example",
-                      "welcomeText": "Welcome to Conroy, Kerluke and Rowe!",
+                      "notificationEmail": "notifications@emmerich-llc.example",
+                      "color": "#ce39f9",
+                      "websiteUrl": "https://emmerich-llc.example",
+                      "welcomeText": "Welcome to Emmerich LLC!",
                       "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
                         "membership": {
                           "id": "1f366272-953c-486d-81dc-ee61f43478a1",
-                          "tenantId": "fyc7n2",
                           "channelType": "organization",
                           "channelId": "9f9d2b57-55b6-48dd-9e9b-c4a075e7b480",
                           "userId": "d1a35ab5-c28e-46f5-852e-2e440d66f5ab",
@@ -18593,10 +18023,9 @@
                           "createdAt": "2024-12-25T15:04:42.969Z",
                           "id": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                           "entityType": "organization",
-                          "tenantId": "d1lgzb",
-                          "name": "Spencer, Pouros and Bergnaum",
+                          "name": "Kohler and Sons",
                           "updatedAt": "2024-12-25T15:04:42.969Z",
-                          "slug": "spencer-pouros-and-bergnaum",
+                          "slug": "kohler-and-sons",
                           "thumbnailUrl": null,
                           "bannerUrl": null,
                           "createdBy": null,
@@ -18606,22 +18035,21 @@
                           "expiresAt": null,
                           "toolsConfig": {},
                           "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                          "shortName": "Spencer,",
-                          "regionCode": "TD",
-                          "timeZone": "Europe/Vaduz",
+                          "shortName": "Kohler",
+                          "regionCode": "GI",
+                          "timeZone": "Pacific/Easter",
                           "defaultLanguageCode": "en",
                           "languageCodes": ["en"],
-                          "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                          "color": "#cda6af",
-                          "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
-                          "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                          "chatSupport": true,
+                          "notificationEmail": "notifications@kohler-and-sons.example",
+                          "color": "#3ecfdf",
+                          "websiteUrl": "https://kohler-and-sons.example",
+                          "welcomeText": "Welcome to Kohler and Sons!",
+                          "chatSupport": false,
                           "organizationFlags": {},
                           "setupConfig": {},
                           "included": {
                             "membership": {
                               "id": "944446b5-40a7-4cf9-8c88-be1e3ce27710",
-                              "tenantId": "d1lgzb",
                               "channelType": "organization",
                               "channelId": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                               "userId": "2effb0cf-d2bd-45e6-abcd-21de08509c32",
@@ -18694,6 +18122,9 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLargeError"
           },
@@ -18706,7 +18137,77 @@
         }
       }
     },
-    "/tenants/-/organizations": {
+    "/organizations:check-slug": {
+      "post": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "checkOrganizationSlug",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Check organization slug",
+        "description": "Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.",
+        "x-guard": ["userGuard"],
+        "x-rate-limiter": ["organizationSlugCheckLimiter"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slug": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 255,
+                    "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$"
+                  }
+                },
+                "required": ["slug"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Slug availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["available"]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLargeError"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaTypeError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
+      }
+    },
+    "/organizations": {
       "get": {
         "security": [
           {
@@ -18716,7 +18217,7 @@
         "operationId": "listOrganizations",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get list of organizations",
-        "description": "Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.",
+        "description": "Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.",
         "x-anonymous": true,
         "x-guard": ["userGuard"],
         "x-rate-limiter": ["readLimiter"],
@@ -18839,6 +18340,19 @@
             "description": "Comma-separated list of values.",
             "name": "include",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 255,
+              "pattern": "^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$",
+              "description": "Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing."
+            },
+            "required": false,
+            "description": "Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.",
+            "name": "slug",
+            "in": "query"
           }
         ],
         "responses": {
@@ -18852,10 +18366,9 @@
                       "createdAt": "2024-11-21T01:19:53.533Z",
                       "id": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
                       "entityType": "organization",
-                      "tenantId": "6eo7z7",
-                      "name": "Anderson - Ferry",
+                      "name": "Ebert - Bashirian",
                       "updatedAt": "2024-11-21T01:19:53.533Z",
-                      "slug": "anderson-ferry",
+                      "slug": "ebert-bashirian",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -18865,22 +18378,21 @@
                       "expiresAt": null,
                       "toolsConfig": {},
                       "path": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
-                      "shortName": "Anderson",
-                      "regionCode": "BA",
-                      "timeZone": "America/Moncton",
+                      "shortName": "Ebert",
+                      "regionCode": "VE",
+                      "timeZone": "America/Blanc-Sablon",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
-                      "notificationEmail": "notifications@anderson-ferry.example",
-                      "color": "#dfeb6e",
-                      "websiteUrl": "https://anderson-ferry.example",
-                      "welcomeText": "Welcome to Anderson - Ferry!",
-                      "chatSupport": true,
+                      "notificationEmail": "notifications@ebert-bashirian.example",
+                      "color": "#065517",
+                      "websiteUrl": "https://ebert-bashirian.example",
+                      "welcomeText": "Welcome to Ebert - Bashirian!",
+                      "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
                         "membership": {
                           "id": "1008ac1a-ccec-476f-9baf-e65971876f04",
-                          "tenantId": "6eo7z7",
                           "channelType": "organization",
                           "channelId": "bbb36038-9ce8-45db-8d91-cd87f54ea01d",
                           "userId": "d33f6120-b967-4064-bbb8-8b24b6b50c11",
@@ -18922,10 +18434,9 @@
                       "createdAt": "2024-10-29T04:35:17.725Z",
                       "id": "772a771f-c150-465e-9635-46594859fc3d",
                       "entityType": "organization",
-                      "tenantId": "yzrul7",
-                      "name": "Wiegand, Harber and Stark-Abshire",
+                      "name": "Spencer, Stracke and Wiegand",
                       "updatedAt": "2024-10-29T04:35:17.725Z",
-                      "slug": "wiegand-harber-and-stark-abshire",
+                      "slug": "spencer-stracke-and-wiegand",
                       "thumbnailUrl": null,
                       "bannerUrl": null,
                       "createdBy": null,
@@ -18935,22 +18446,21 @@
                       "expiresAt": null,
                       "toolsConfig": {},
                       "path": "772a771f-c150-465e-9635-46594859fc3d",
-                      "shortName": "Wiegand,",
-                      "regionCode": "AS",
-                      "timeZone": "Europe/Gibraltar",
+                      "shortName": "Spencer,",
+                      "regionCode": "GA",
+                      "timeZone": "Antarctica/Vostok",
                       "defaultLanguageCode": "en",
                       "languageCodes": ["en"],
-                      "notificationEmail": "notifications@wiegand-harber-and-stark-abshire.example",
-                      "color": "#a3cb87",
-                      "websiteUrl": "https://wiegand-harber-and-stark-abshire.example",
-                      "welcomeText": "Welcome to Wiegand, Harber and Stark-Abshire!",
+                      "notificationEmail": "notifications@spencer-stracke-and-wiegand.example",
+                      "color": "#7afc00",
+                      "websiteUrl": "https://spencer-stracke-and-wiegand.example",
+                      "welcomeText": "Welcome to Spencer, Stracke and Wiegand!",
                       "chatSupport": false,
                       "organizationFlags": {},
                       "setupConfig": {},
                       "included": {
                         "membership": {
                           "id": "0d125585-f24e-4042-ac17-1e8cdf2243e8",
-                          "tenantId": "yzrul7",
                           "channelType": "organization",
                           "channelId": "772a771f-c150-465e-9635-46594859fc3d",
                           "userId": "9e822f98-ecac-4acf-ab1f-e617c6f9a972",
@@ -19035,7 +18545,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}": {
+    "/organizations/{organizationId}": {
       "get": {
         "security": [
           {
@@ -19051,7 +18561,7 @@
         "operationId": "getOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Get organization",
-        "description": "Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.",
+        "description": "Retrieves an organization by ID. Scoped API keys and access tokens do not receive `counts`.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -19074,38 +18584,11 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 255
+              "maxLength": 50
             },
             "required": true,
             "name": "organizationId",
             "in": "path"
-          },
-          {
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": ["true", "false"]
-                },
-                {
-                  "type": "boolean"
-                }
-              ],
-              "default": "false"
-            },
-            "required": false,
-            "name": "slug",
-            "in": "query"
           },
           {
             "schema": {
@@ -19186,7 +18669,7 @@
         "operationId": "updateOrganization",
         "tags": ["organizations", "cella", "channel"],
         "summary": "Update organization",
-        "description": "Updates an organization within a tenant.",
+        "description": "Updates an organization.",
         "parameters": [
           {
             "name": "If-Match",
@@ -19200,16 +18683,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -19218,14 +18691,14 @@
           }
         ],
         "x-guard": ["actorGuard", "tenantGuard"],
-        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter"],
+        "x-rate-limiter": ["machineBurstLimiter", "pointsLimiter", "organizationSlugCheckLimiter"],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "example": {
-                "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "Europe/Vaduz"
+                "name": "Kohler and Sons Group",
+                "timeZone": "Pacific/Easter"
               },
               "schema": {
                 "type": "object",
@@ -19374,8 +18847,8 @@
             },
             "application/merge-patch+json": {
               "example": {
-                "name": "Spencer, Pouros and Bergnaum Group",
-                "timeZone": "Europe/Vaduz"
+                "name": "Kohler and Sons Group",
+                "timeZone": "Pacific/Easter"
               },
               "schema": {
                 "type": "object",
@@ -19555,6 +19028,9 @@
           "404": {
             "$ref": "#/components/responses/NotFoundError"
           },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
           },
@@ -19568,9 +19044,65 @@
             "$ref": "#/components/responses/TooManyRequestsError"
           }
         }
+      },
+      "delete": {
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "operationId": "deleteOrganization",
+        "tags": ["organizations", "cella", "channel"],
+        "summary": "Delete organization",
+        "description": "Deletes an organization by marking its tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "required": true,
+            "name": "organizationId",
+            "in": "path"
+          }
+        ],
+        "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
+        "x-rate-limiter": ["pointsLimiter"],
+        "responses": {
+          "204": {
+            "description": "Organization deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailedError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequestsError"
+          }
+        }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}:publish": {
+    "/organizations/{organizationId}:publish": {
       "post": {
         "security": [
           {
@@ -19594,16 +19126,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
               "maxLength": 50
             },
             "required": true,
@@ -19623,10 +19145,9 @@
                     "createdAt": "2024-12-25T15:04:42.969Z",
                     "id": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                     "entityType": "organization",
-                    "tenantId": "d1lgzb",
-                    "name": "Spencer, Pouros and Bergnaum",
+                    "name": "Kohler and Sons",
                     "updatedAt": "2024-12-25T15:04:42.969Z",
-                    "slug": "spencer-pouros-and-bergnaum",
+                    "slug": "kohler-and-sons",
                     "thumbnailUrl": null,
                     "bannerUrl": null,
                     "createdBy": null,
@@ -19636,22 +19157,21 @@
                     "expiresAt": null,
                     "toolsConfig": {},
                     "path": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
-                    "shortName": "Spencer,",
-                    "regionCode": "TD",
-                    "timeZone": "Europe/Vaduz",
+                    "shortName": "Kohler",
+                    "regionCode": "GI",
+                    "timeZone": "Pacific/Easter",
                     "defaultLanguageCode": "en",
                     "languageCodes": ["en"],
-                    "notificationEmail": "notifications@spencer-pouros-and-bergnaum.example",
-                    "color": "#cda6af",
-                    "websiteUrl": "https://spencer-pouros-and-bergnaum.example",
-                    "welcomeText": "Welcome to Spencer, Pouros and Bergnaum!",
-                    "chatSupport": true,
+                    "notificationEmail": "notifications@kohler-and-sons.example",
+                    "color": "#3ecfdf",
+                    "websiteUrl": "https://kohler-and-sons.example",
+                    "welcomeText": "Welcome to Kohler and Sons!",
+                    "chatSupport": false,
                     "organizationFlags": {},
                     "setupConfig": {},
                     "included": {
                       "membership": {
                         "id": "944446b5-40a7-4cf9-8c88-be1e3ce27710",
-                        "tenantId": "d1lgzb",
                         "channelType": "organization",
                         "channelId": "7aa47ec1-149b-44dc-b1fd-c23099d93e7d",
                         "userId": "2effb0cf-d2bd-45e6-abcd-21de08509c32",
@@ -19722,111 +19242,6 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailedError"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequestsError"
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/organizations:batch-delete": {
-      "post": {
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "operationId": "batchDeleteOrganizations",
-        "tags": ["organizations", "cella", "channel"],
-        "summary": "Delete organizations",
-        "description": "Deletes organizations by ID within a tenant by marking the tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.",
-        "x-guard": ["userGuard", "tenantGuard"],
-        "x-rate-limiter": ["pointsLimiter"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 50
-                    },
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "description": "One to 50 entity IDs."
-                  }
-                },
-                "required": ["ids"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {},
-                      "maxItems": 0
-                    },
-                    "refusedIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "description": "IDs rejected by the batch operation."
-                    },
-                    "refusalReasons": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "description": "Map of rejection reason codes to rejected IDs."
-                    }
-                  },
-                  "required": ["results", "refusedIds"]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequestError"
-          },
-          "401": {
-            "$ref": "#/components/responses/UnauthorizedError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ForbiddenError"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLargeError"
-          },
-          "415": {
-            "$ref": "#/components/responses/UnsupportedMediaTypeError"
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequestsError"
@@ -20021,7 +19436,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}:mark-seen": {
+    "/organizations/{organizationId}:mark-seen": {
       "post": {
         "security": [
           {
@@ -20035,16 +19450,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20126,7 +19531,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/service-accounts": {
+    "/organizations/{organizationId}/service-accounts": {
       "post": {
         "security": [
           {
@@ -20140,16 +19545,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20232,8 +19627,8 @@
                 "example": {
                   "serviceAccount": {
                     "id": "764ce6e7-55fc-4f5d-b661-0c777df71d45",
-                    "tenantId": "yug3pr",
-                    "name": "system bot",
+                    "organizationId": "fd71bce9-363c-451c-8e97-aee4dbeebe84",
+                    "name": "sensor bot",
                     "status": "active",
                     "bindings": [
                       {
@@ -20261,14 +19656,14 @@
                   "apiKey": {
                     "id": "d4710b9b-020b-4142-9ab9-1d886a432815",
                     "actorId": "6b40b65d-1ea1-4132-892e-876f9e4e268a",
-                    "tenantId": "kr2nrm",
-                    "name": "connect key",
+                    "organizationId": "9c1ac94b-9151-4091-a2c7-db2f091683ec",
+                    "name": "compress key",
                     "prefix": "cella-development_sk_test_Ab3d",
                     "last4": "2345",
                     "scopes": ["attachment:read"],
                     "expiresAt": null,
                     "revokedAt": null,
-                    "createdAt": "2024-09-23T23:15:48.299Z",
+                    "createdAt": "2024-04-18T02:03:33.774Z",
                     "createdBy": {
                       "id": "316b4c70-d649-481d-b03f-61d16dcebe99",
                       "kind": "user",
@@ -20305,14 +19700,14 @@
                       "example": {
                         "id": "d4710b9b-020b-4142-9ab9-1d886a432815",
                         "actorId": "6b40b65d-1ea1-4132-892e-876f9e4e268a",
-                        "tenantId": "kr2nrm",
-                        "name": "connect key",
+                        "organizationId": "9c1ac94b-9151-4091-a2c7-db2f091683ec",
+                        "name": "compress key",
                         "prefix": "cella-development_sk_test_Ab3d",
                         "last4": "2345",
                         "scopes": ["attachment:read"],
                         "expiresAt": null,
                         "revokedAt": null,
-                        "createdAt": "2024-09-23T23:15:48.299Z",
+                        "createdAt": "2024-04-18T02:03:33.774Z",
                         "createdBy": {
                           "id": "316b4c70-d649-481d-b03f-61d16dcebe99",
                           "kind": "user",
@@ -20366,16 +19761,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20440,8 +19825,8 @@
                   "results": [
                     {
                       "id": "36a3f30f-2043-4315-8ebe-d4a4eacb4a6c",
-                      "tenantId": "yx645y",
-                      "name": "circuit bot",
+                      "organizationId": "fe212f50-796f-4e85-b592-b8e671b17b41",
+                      "name": "system bot",
                       "status": "active",
                       "bindings": [
                         {
@@ -20468,8 +19853,8 @@
                     },
                     {
                       "id": "ffcd93da-6f47-457f-bd00-cc2dc65b1a01",
-                      "tenantId": "pa56tp",
-                      "name": "feed bot",
+                      "organizationId": "b422db63-39b8-413c-9f84-d7523c2ac382",
+                      "name": "protocol bot",
                       "status": "active",
                       "bindings": [
                         {
@@ -20544,7 +19929,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}": {
+    "/organizations/{organizationId}/service-accounts/{serviceAccountId}": {
       "patch": {
         "security": [
           {
@@ -20558,16 +19943,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20664,7 +20039,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys": {
+    "/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys": {
       "get": {
         "security": [
           {
@@ -20678,16 +20053,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20751,14 +20116,14 @@
                     {
                       "id": "f3c10bf5-c7cd-4d71-886d-aaaf26240582",
                       "actorId": "e76689f8-afe7-4c1a-aad6-09f237f1bb30",
-                      "tenantId": "maq9vh",
-                      "name": "reboot key",
+                      "organizationId": "a4b4d7de-522e-429f-bf39-52f799b7ea34",
+                      "name": "connect key",
                       "prefix": "cella-development_sk_test_Ab3d",
                       "last4": "2345",
                       "scopes": ["attachment:read"],
                       "expiresAt": null,
                       "revokedAt": null,
-                      "createdAt": "2024-11-20T15:58:25.416Z",
+                      "createdAt": "2024-10-18T21:56:00.792Z",
                       "createdBy": {
                         "id": "f51db79f-5767-434a-9a5a-1f68f22c07d3",
                         "kind": "user",
@@ -20829,16 +20194,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -20940,14 +20295,14 @@
                 "example": {
                   "id": "d4710b9b-020b-4142-9ab9-1d886a432815",
                   "actorId": "6b40b65d-1ea1-4132-892e-876f9e4e268a",
-                  "tenantId": "kr2nrm",
-                  "name": "connect key",
+                  "organizationId": "9c1ac94b-9151-4091-a2c7-db2f091683ec",
+                  "name": "compress key",
                   "prefix": "cella-development_sk_test_Ab3d",
                   "last4": "2345",
                   "scopes": ["attachment:read"],
                   "expiresAt": null,
                   "revokedAt": null,
-                  "createdAt": "2024-09-23T23:15:48.299Z",
+                  "createdAt": "2024-04-18T02:03:33.774Z",
                   "createdBy": {
                     "id": "316b4c70-d649-481d-b03f-61d16dcebe99",
                     "kind": "user",
@@ -20977,14 +20332,14 @@
                   "example": {
                     "id": "d4710b9b-020b-4142-9ab9-1d886a432815",
                     "actorId": "6b40b65d-1ea1-4132-892e-876f9e4e268a",
-                    "tenantId": "kr2nrm",
-                    "name": "connect key",
+                    "organizationId": "9c1ac94b-9151-4091-a2c7-db2f091683ec",
+                    "name": "compress key",
                     "prefix": "cella-development_sk_test_Ab3d",
                     "last4": "2345",
                     "scopes": ["attachment:read"],
                     "expiresAt": null,
                     "revokedAt": null,
-                    "createdAt": "2024-09-23T23:15:48.299Z",
+                    "createdAt": "2024-04-18T02:03:33.774Z",
                     "createdBy": {
                       "id": "316b4c70-d649-481d-b03f-61d16dcebe99",
                       "kind": "user",
@@ -21026,7 +20381,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke": {
+    "/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke": {
       "post": {
         "security": [
           {
@@ -21040,16 +20395,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -22131,7 +21476,7 @@
                 "example": {
                   "results": [
                     {
-                      "id": "jbtqtl",
+                      "id": "85dbd91c-d87f-454e-9a01-d336a3f30f20",
                       "kind": "live",
                       "status": "active",
                       "statusChangedAt": "2024-10-17T20:38:21.060Z",
@@ -22163,7 +21508,7 @@
                       "createdAt": "2024-10-17T20:38:21.060Z",
                       "updatedAt": "2024-12-22T17:47:41.093Z",
                       "organization": {
-                        "id": "0cf4ea76-c7bc-4a42-b458-905cb92a293c",
+                        "id": "85dbd91c-d87f-454e-9a01-d336a3f30f20",
                         "name": "Predovic, Bahringer and Morar",
                         "slug": "predovic-bahringer-and-morar",
                         "thumbnailUrl": null,
@@ -22171,7 +21516,7 @@
                       }
                     },
                     {
-                      "id": "dbwf7b",
+                      "id": "65e63546-5948-459f-9c3d-4ffcd93da6f4",
                       "kind": "live",
                       "status": "active",
                       "statusChangedAt": "2024-04-30T09:09:16.797Z",
@@ -22203,7 +21548,7 @@
                       "createdAt": "2024-04-30T09:09:16.797Z",
                       "updatedAt": "2024-05-14T23:22:54.193Z",
                       "organization": {
-                        "id": "86639605-25a5-4582-add2-776db10db417",
+                        "id": "65e63546-5948-459f-9c3d-4ffcd93da6f4",
                         "name": "Crooks, Kuphal and Roob-Blick",
                         "slug": "crooks-kuphal-and-roob-blick",
                         "thumbnailUrl": null,
@@ -22274,8 +21619,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22676,7 +22020,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "id": "3yu7ph",
+                  "id": "1fd3b773-66b8-4ded-85be-6fdcdf2850ae",
                   "kind": "live",
                   "status": "active",
                   "statusChangedAt": "2024-12-04T09:29:12.309Z",
@@ -22708,7 +22052,7 @@
                   "createdAt": "2024-12-04T09:29:12.309Z",
                   "updatedAt": "2024-12-18T15:41:18.821Z",
                   "organization": {
-                    "id": "9fdbec58-a1cf-4af1-90b8-9514f014e85e",
+                    "id": "1fd3b773-66b8-4ded-85be-6fdcdf2850ae",
                     "name": "Donnelly - Wisozk",
                     "slug": "donnelly---wisozk",
                     "thumbnailUrl": null,
@@ -22726,7 +22070,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "id": "3yu7ph",
+                  "id": "1fd3b773-66b8-4ded-85be-6fdcdf2850ae",
                   "kind": "live",
                   "status": "active",
                   "statusChangedAt": "2024-12-04T09:29:12.309Z",
@@ -22758,7 +22102,7 @@
                   "createdAt": "2024-12-04T09:29:12.309Z",
                   "updatedAt": "2024-12-18T15:41:18.821Z",
                   "organization": {
-                    "id": "9fdbec58-a1cf-4af1-90b8-9514f014e85e",
+                    "id": "1fd3b773-66b8-4ded-85be-6fdcdf2850ae",
                     "name": "Donnelly - Wisozk",
                     "slug": "donnelly---wisozk",
                     "thumbnailUrl": null,
@@ -22806,8 +22150,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -22857,7 +22200,7 @@
                   "results": [
                     {
                       "id": "920c1ebd-e058-4d64-bb56-872875fd1102",
-                      "tenantId": "gc9llm",
+                      "organizationId": "7549993a-1733-4e5d-ab1b-f23822aff574",
                       "kind": "sso",
                       "federation": "surfconext",
                       "issuer": null,
@@ -22948,8 +22291,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -23071,8 +22413,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -23241,8 +22582,7 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
+              "format": "uuid"
             },
             "required": true,
             "name": "tenantId",
@@ -23280,7 +22620,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/connections": {
+    "/organizations/{organizationId}/connections": {
       "get": {
         "security": [
           {
@@ -23297,16 +22637,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["readLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -23360,7 +22690,7 @@
                   "results": [
                     {
                       "id": "593cd5f4-195e-4a51-8837-aff168d8d5bb",
-                      "tenantId": "dt5qq0",
+                      "organizationId": "6c2bb030-72ee-4202-ae22-8eb469816435",
                       "kind": "lti",
                       "federation": null,
                       "issuer": "https://lms.example.com",
@@ -23438,7 +22768,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link": {
+    "/organizations/{organizationId}/connections:create-lti-registration-link": {
       "post": {
         "security": [
           {
@@ -23455,16 +22785,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard", "stepUpFactorGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -23519,7 +22839,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}": {
+    "/organizations/{organizationId}/connections/{connectionId}": {
       "delete": {
         "security": [
           {
@@ -23536,16 +22856,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -23849,7 +23159,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/yjs/token": {
+    "/organizations/{organizationId}/yjs/token": {
       "get": {
         "security": [
           {
@@ -23859,23 +23169,13 @@
         "operationId": "getYjsToken",
         "tags": ["yjs", "cella"],
         "summary": "Get Yjs token",
-        "description": "Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity, tenant, and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.",
+        "description": "Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.",
         "x-enabled-by": {
           "service": "yjs"
         },
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["yjsTokenLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -23939,7 +23239,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/yjs/pull": {
+    "/organizations/{organizationId}/yjs/pull": {
       "post": {
         "security": [
           {
@@ -23956,16 +23256,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["yjsHttpLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",
@@ -24056,7 +23346,7 @@
         }
       }
     },
-    "/tenants/{tenantId}/organizations/{organizationId}/yjs/push": {
+    "/organizations/{organizationId}/yjs/push": {
       "post": {
         "security": [
           {
@@ -24073,16 +23363,6 @@
         "x-guard": ["userGuard", "tenantGuard", "orgGuard"],
         "x-rate-limiter": ["yjsHttpLimiter"],
         "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 24,
-              "pattern": "^[a-z0-9-]+$"
-            },
-            "required": true,
-            "name": "tenantId",
-            "in": "path"
-          },
           {
             "schema": {
               "type": "string",

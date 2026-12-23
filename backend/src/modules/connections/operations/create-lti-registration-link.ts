@@ -8,16 +8,16 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
 
 /**
- * Creates a one-use LTI registration link for the organization's tenant, answered once and stored only as a hash.
+ * Creates a one-use LTI registration link for the organization, answered once and stored only as a hash.
  * @throws AppError 403 `lti_connection_limit` while the tenant holds its quota of LTI connections.
  */
 export async function createLtiRegistrationLinkOp(ctx: UserContext & OrgContext) {
-  const { tenantId, organizationId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getValidChannel(ctx, organizationId, 'organization', 'update');
   await requireLtiConnectionQuota(ctx, ctx.var.tenant);
 
-  const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-registration', tenantId, createdBy: ctx.var.user.id });
+  const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-registration', organizationId, createdBy: ctx.var.user.id });
 
-  log.info('LTI registration link created', { tenantId, organizationId });
+  log.info('LTI registration link created', { organizationId });
   return { url: `${appConfig.apiAuthUrl}/lti/register?link=${rawToken}`, expiresAt };
 }

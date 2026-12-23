@@ -29,7 +29,7 @@ export const keepOrganizationAdminSQL = (): { adminRole: string; sql: string } =
   END IF;
   -- The organization is gone with its memberships, or deleted on its way out: there is nothing left to manage.
   IF NOT EXISTS (
-    SELECT 1 FROM public.organizations o JOIN public.tenants t ON t.id = o.tenant_id
+    SELECT 1 FROM public.organizations o JOIN public.tenants t ON t.id = o.id
     WHERE o.id = OLD.channel_id AND t.status <> 'deleted'
   ) THEN
     RETURN NULL;

@@ -17,9 +17,9 @@ defineBackendModule({
     supports collaborative descriptions with mention notifications.`,
   product: { entityType: 'attachment', yjsMaterializer: updateAttachmentOp, notifications: {} },
   routes: [
-    { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: attachmentHandlers },
-    { path: '/tenants/:tenantId/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentSchema, attachmentTags) },
-    { path: '/share/tenants/:tenantId/attachments', app: visitorHandlers('attachment', attachmentVisitorView, attachmentTags) },
-    { path: '/share/tenants/:tenantId/attachments', app: attachmentShareHandlers },
+    { path: '/organizations/:organizationId/attachments', app: attachmentHandlers },
+    { path: '/organizations/:organizationId/attachments', app: shareHandlers('attachment', attachmentSchema, attachmentTags) },
+    { path: '/share/attachments', app: visitorHandlers('attachment', attachmentVisitorView, attachmentTags) },
+    { path: '/share/attachments', app: attachmentShareHandlers },
   ],
 });

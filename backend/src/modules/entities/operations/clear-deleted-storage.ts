@@ -43,8 +43,8 @@ function storedObjectsOf({ entityType, entityId, organizationId, storage }: Dele
   return objects;
 }
 
-// Retires Yjs documents and deletes unreferenced files for a tenant's queue rows (user rows have null `tenantId`).
-async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[]): Promise<void> {
+// Retires Yjs documents and deletes unreferenced files for an organization's queue rows (user rows have null `organizationId`).
+async function clearOrganization(organizationId: string | null, rows: DeletedStorageModel[]): Promise<void> {
   const objects = rows.flatMap(storedObjectsOf);
   let released = objects;
   const documents = new Map<ProductEntityType, string[]>();
@@ -53,16 +53,12 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
       documents.set(row.entityType, [...(documents.get(row.entityType) ?? []), row.entityId]);
   }
 
-  if (tenantId && (objects.length > 0 || documents.size > 0)) {
-    released = await tenantWriteById(tenantId, async (db) => {
+  if (organizationId && (objects.length > 0 || documents.size > 0)) {
+    released = await tenantWriteById(organizationId, async (db) => {
       for (const [entityType, entityIds] of documents) await retireYjsDocuments({ var: { db } }, { entityType, entityIds });
-      const named = await findNamedFileKeys({ var: { db } }, { tenantId, keys: objects.map(({ key }) => key) });
-      // Check image references per organization; prefixes are org-scoped.
-      for (const [organizationId, held] of Map.groupBy(rows, (row) => row.organizationId)) {
-        if (!organizationId) continue;
-        const keys = held.flatMap(storedObjectsOf).map(({ key }) => key);
-        for (const key of await findNamedImageKeys({ var: { db } }, { keys, holder: { organizationId } })) named.add(key);
-      }
+      const keys = objects.map(({ key }) => key);
+      const named = await findNamedFileKeys({ var: { db } }, { organizationId, keys });
+      for (const key of await findNamedImageKeys({ var: { db } }, { keys, holder: { organizationId } })) named.add(key);
       return objects.filter(({ key }) => !named.has(key));
     });
   }
@@ -84,12 +80,12 @@ async function clearTenant(tenantId: string | null, rows: DeletedStorageModel[])
 /**
  * Processes the `deleted_storage` queue to retire Yjs documents and delete unreferenced S3 objects.
  * @returns Number of queue rows cleared.
- * @throws Error after the last batch if any tenant failed.
+ * @throws Error after the last batch if any organization failed.
  */
 export async function clearDeletedStorage(): Promise<number> {
   const deadline = Date.now() + runBudgetMs;
   let cleared = 0;
-  // Advance cursor past failed tenant rows so they remain queued for the next run.
+  // Advance cursor past failed organization rows so they remain queued for the next run.
   let afterId = 0;
   const failed = new Set<string | null>();
 
@@ -103,21 +99,21 @@ export async function clearDeletedStorage(): Promise<number> {
     if (rows.length === 0) break;
     afterId = rows[rows.length - 1].id;
 
-    for (const [tenantId, tenantRows] of Map.groupBy(rows, (row) => row.tenantId)) {
+    for (const [organizationId, organizationRows] of Map.groupBy(rows, (row) => row.organizationId)) {
       try {
-        await clearTenant(tenantId, tenantRows);
-        const ids = tenantRows.map(({ id }) => id);
+        await clearOrganization(organizationId, organizationRows);
+        const ids = organizationRows.map(({ id }) => id);
         await baseDb.delete(deletedStorageTable).where(inArray(deletedStorageTable.id, ids));
-        cleared += tenantRows.length;
+        cleared += organizationRows.length;
       } catch (error) {
-        failed.add(tenantId);
-        log.error('Clearing deleted storage failed for a tenant', { tenantId, error });
+        failed.add(organizationId);
+        log.error('Clearing deleted storage failed for an organization', { organizationId, error });
       }
     }
     if (rows.length < batchSize) break;
   }
 
   if (cleared > 0) log.info('Deleted storage cleared', { rows: cleared });
-  if (failed.size > 0) throw new Error(`Clearing deleted storage failed for ${failed.size} tenant(s)`);
+  if (failed.size > 0) throw new Error(`Clearing deleted storage failed for ${failed.size} organization(s)`);
   return cleared;
 }

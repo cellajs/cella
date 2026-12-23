@@ -36,7 +36,7 @@ const standInGuard = xMiddleware(
     if (!roles[userId]) return ctx.json({ rejected: userId }, 403);
     // Partial actor fixture: stand-in guard only populates fields read by rangeResponseCache.
     ctx.set('actor', { kind: 'user', id: userId, bindings: bindingsOf(userId), scopes: null } as never);
-    ctx.set('tenantId', 'tenant-1');
+    ctx.set('organizationId', 'org-1');
     // Partial organization fixture: only id is read by rangeResponseCache.
     ctx.set('organization', { id: 'org-1' } as never);
     return next();
@@ -50,7 +50,7 @@ const app = new OpenAPIHono<Env>().openapi(
   createXRoute({
     operationId: 'listRows',
     method: 'get',
-    path: '/{tenantId}/{organizationId}/rows',
+    path: '/organizations/{organizationId}/rows',
     xCache: [rangeResponseCache('attachment')],
     xGuard: [standInGuard],
     tags: ['things'],
@@ -64,7 +64,7 @@ const app = new OpenAPIHono<Env>().openapi(
   },
 );
 
-const range = '/tenant-1/org-1/rows?afterSeq=6&untilSeq=7';
+const range = '/organizations/org-1/rows?afterSeq=6&untilSeq=7';
 const get = (userId: string, url = range) => app.request(url, { headers: { 'x-test-user': userId } });
 
 describe('rangeResponseCache', () => {
@@ -107,10 +107,10 @@ describe('rangeResponseCache', () => {
 
   it('caches only exact range URLs and skips non-range list requests', async () => {
     await get('admin1');
-    await get('admin1', '/tenant-1/org-1/rows');
+    await get('admin1', '/organizations/org-1/rows');
 
-    const otherRange = await get('admin2', '/tenant-1/org-1/rows?afterSeq=0&untilSeq=7');
-    const list = await get('admin2', '/tenant-1/org-1/rows');
+    const otherRange = await get('admin2', '/organizations/org-1/rows?afterSeq=0&untilSeq=7');
+    const list = await get('admin2', '/organizations/org-1/rows');
 
     expect(await otherRange.json()).toEqual({ servedFor: 'admin2' });
     expect(await list.json()).toEqual({ servedFor: 'admin2' });

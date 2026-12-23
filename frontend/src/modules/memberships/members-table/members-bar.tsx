@@ -78,8 +78,8 @@ export function MembersTableBar({
   };
 
   const fetchExport = (page: PageRequest) => {
-    const { id: channelId, entityType: channelType, tenantId } = channel;
-    return fetchMembersForExport({ q, orderBy, role, channelId, channelType, tenantId, organizationId }, page);
+    const { id: channelId, entityType: channelType } = channel;
+    return fetchMembersForExport({ q, orderBy, role, channelId, channelType, organizationId }, page);
   };
 
   return (

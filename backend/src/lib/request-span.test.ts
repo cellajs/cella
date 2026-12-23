@@ -10,7 +10,8 @@ describe('requestSpanAttributes', () => {
   it('records the request, the tenant, the organization, the user with their role, the proof, the browser and the days before', () => {
     const attributes = requestSpanAttributes({
       requestId,
-      tenant: { id: 'tenant-1', kind: 'live' },
+      organizationId: 'org-1',
+      tenant: { kind: 'live' },
       organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam', membership: { role: 'member' } },
       user: { id: 'user-1' },
       proof: { type: 'session' },
@@ -19,9 +20,8 @@ describe('requestSpanAttributes', () => {
     });
     expect(attributes).toEqual({
       'request.id': requestId,
-      'tenant.id': 'tenant-1',
-      'tenant.kind': 'live',
       'organization.id': 'org-1',
+      'tenant.kind': 'live',
       'organization.name': 'Org',
       'organization.timezone': 'Europe/Amsterdam',
       'user.id': 'user-1',
@@ -49,6 +49,7 @@ describe('requestSpanAttributes', () => {
   ])('names %s', (_name, before, named) => {
     const attributes = requestSpanAttributes({
       requestId,
+      organizationId: 'org-1',
       organization: { id: 'org-1', name: 'Org', timeZone: null, membership: null },
       user: { id: 'user-1' },
       proof: { type: 'access_token' },
@@ -85,6 +86,7 @@ describe('requestSpanAttributes', () => {
     expect(
       requestSpanAttributes({
         requestId,
+        organizationId: 'org-1',
         organization: { id: 'org-1', name: 'Org', timeZone: null, membership: { role: 'admin' } },
         user: { id: 'user-1' },
         systemAdmin: true,
@@ -103,7 +105,12 @@ describe('requestSpanAttributes', () => {
 
   it('marks a read the browser made on its own', () => {
     expect(
-      requestSpanAttributes({ requestId, organization: { id: 'org-1', name: 'Org', timeZone: null, membership: null }, background: true }),
+      requestSpanAttributes({
+        requestId,
+        organizationId: 'org-1',
+        organization: { id: 'org-1', name: 'Org', timeZone: null, membership: null },
+        background: true,
+      }),
     ).toEqual({
       'request.id': requestId,
       'organization.id': 'org-1',

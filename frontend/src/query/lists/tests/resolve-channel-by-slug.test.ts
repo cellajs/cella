@@ -3,7 +3,7 @@
 import '~/query/tests/query-client-env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@tanstack/react-router', () => ({ redirect: (to: unknown) => ({ redirect: to }) }));
+vi.mock('@tanstack/react-router', () => ({ redirect: (to: unknown) => ({ redirect: to }), notFound: () => ({ notFound: true }) }));
 
 const { queryClient } = await import('~/query/query-client');
 const { resolveChannelBySlug } = await import('~/query/lists/resolve-channel-by-slug');
@@ -27,7 +27,6 @@ const resolveOnEnter = (
   resolveChannelBySlug({
     params: { organizationSlug: 'acme' },
     slugParam: 'organizationSlug',
-    tenantId: 'ten-1',
     findInCache,
     detailQueryOptions: (id) => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
     fetchBySlug: fetchDetail,
@@ -75,7 +74,6 @@ describe('resolveChannelBySlug', () => {
     const resolving = resolveChannelBySlug({
       params: { organizationSlug: id },
       slugParam: 'organizationSlug',
-      tenantId: 'ten-1',
       findInCache: () => undefined,
       detailQueryOptions: () => ({ queryKey: detailKey(id), queryFn: fetchDetail }),
       fetchBySlug,

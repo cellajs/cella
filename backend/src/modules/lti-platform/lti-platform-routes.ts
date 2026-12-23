@@ -32,7 +32,7 @@ import {
   updateLtiInstallationBodySchema,
   updateLtiResourceLinkBodySchema,
 } from '#/modules/lti-platform/lti-platform-schema';
-import { listPageSchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, organizationParamSchema } from '#/schemas';
 
 /** An organization's LTI tools, for a user who may update the organization; each write but a delete asks a recent step-up. */
 export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
@@ -44,8 +44,8 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Start LTI tool registration',
     description:
-      "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(startLtiToolRegistrationBodySchema) },
+      "Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization and remains pending until approved by an organization admin. Requires permission to update the organization.",
+    request: { params: organizationParamSchema, body: jsonBody(startLtiToolRegistrationBodySchema) },
     responses: {
       200: json('Registration URL', ltiToolRegistrationStartSchema, {
         url: 'https://peer-review.example.com/lti/register?openid_configuration=https%3A%2F%2Fapp.example.com%2Foauth%2Flti%2Fopenid-configuration&registration_token=example-registration-token',
@@ -60,8 +60,8 @@ export const ltiPlatformRoutes = createXRoutes(['lti-platform', 'cella'], {
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get LTI installations',
     description:
-      "Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.",
-    request: { params: tenantOrgParamSchema, query: listLtiInstallationsQuerySchema },
+      'Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.',
+    request: { params: organizationParamSchema, query: listLtiInstallationsQuerySchema },
     responses: {
       200: json('LTI installations', listPageSchema(ltiInstallationSchema), { results: [mockLtiInstallationResponse()], totalSize: 1 }),
     },
@@ -151,7 +151,7 @@ export const ltiTabRoutes = createXRoutes(['lti-platform', 'cella'], {
     summary: 'Get LTI tabs',
     description:
       'Lists LTI tools available or placed as tabs in a channel, including disabled or disallowed tools that already have a tab there, member-read access, any placement or launch restriction, and the resource link state. Returns no results for non-organization channel types that are not LTI contexts. Requires permission to update the channel (rejected for archived channels).',
-    request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
+    request: { params: organizationParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI tabs', listPageSchema(ltiTabSchema), {
         results: [
@@ -183,7 +183,7 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     summary: 'Get LTI resource links',
     description:
       "Lists enabled LTI tool tabs in a channel that the caller can open, ordered by default until overridden by the channel's tab order. Member-audience tabs open for channel members and editor-audience tabs open for users with channel update permission; disabled tabs appear in the channel's LTI tabs list. Requires permission to read the channel.",
-    request: { params: tenantOrgParamSchema, query: listLtiChannelTabsQuerySchema },
+    request: { params: organizationParamSchema, query: listLtiChannelTabsQuerySchema },
     responses: {
       200: json('LTI resource links', listPageSchema(ltiResourceLinkSchema), { results: [mockLtiResourceLinkResponse()], totalSize: 1 }),
     },
@@ -196,8 +196,8 @@ export const ltiResourceLinkRoutes = createXRoutes(['lti-platform', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Create LTI resource link',
     description:
-      "Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(createLtiResourceLinkBodySchema) },
+      'Places an approved LTI installation of the organization into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.',
+    request: { params: organizationParamSchema, body: jsonBody(createLtiResourceLinkBodySchema) },
     responses: { 201: json('LTI resource link', ltiResourceLinkSchema), ...errors(409) },
   }),
   updateLtiResourceLink: xRoute({

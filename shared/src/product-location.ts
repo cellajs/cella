@@ -5,7 +5,6 @@ import type { ChannelEntityType, ProductEntityType } from '../types.ts';
 
 /** Where a product row sits: what the app needs to open the row's page. */
 export interface ProductRowLocation {
-  tenantId: string;
   organizationId: string;
   /** The row's home channel: its deepest ancestor that is set. */
   channelType: ChannelEntityType;
@@ -22,12 +21,11 @@ export interface ProductRowLocation {
  */
 export const productLocationOf = (
   productType: ProductEntityType,
-  row: Record<string, unknown> & { id: string; tenantId: string; organizationId: string },
+  row: Record<string, unknown> & { id: string; organizationId: string },
 ): ProductRowLocation => {
   const [home] = hierarchy.resolveNonNullAncestors(productType, row);
   if (!home) throw new Error(`productLocationOf: ${productType} row carries no ancestor id`);
   return {
-    tenantId: row.tenantId,
     organizationId: row.organizationId,
     channelType: home.type,
     channelId: home.id,

@@ -108,11 +108,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
 }
 
 /** A product update's variables, timestamped as the edit is made: each scalar field takes an HLC timestamp, a set delta none. */
-export function productUpdateVariables<TOps extends object>(
-  { tenantId, organizationId }: QueryOrgContext,
-  id: string,
-  ops: TOps,
-): UpdateVariables<TOps> {
+export function productUpdateVariables<TOps extends object>({ organizationId }: QueryOrgContext, id: string, ops: TOps): UpdateVariables<TOps> {
   const scalarKeys = Object.entries(ops).flatMap(([key, value]) => (isArrayDelta(value) ? [] : [key]));
-  return { tenantId, organizationId, id, ops, stx: createStxForUpdate(scalarKeys) };
+  return { organizationId, id, ops, stx: createStxForUpdate(scalarKeys) };
 }

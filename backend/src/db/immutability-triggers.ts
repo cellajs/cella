@@ -6,14 +6,14 @@ import { functionSql, literal, triggerSql } from '#/db/sql-objects';
 import { holdsReplaceableFiles, replaceStampColumn, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
 
-const baseEntityColumns = ['id', 'tenant_id', 'entity_type', 'created_at'] as const;
+const baseEntityColumns = ['id', 'entity_type', 'created_at'] as const;
 const membershipChannelIdColumns = appConfig.channelEntityTypes.map((type) => toColumnName(appConfig.entityIdColumnKeys[type]));
 
 /** `organization_id` and the link code never change either; the ancestor ids below the organization change when a row moves. */
 const productImmutableColumns = [...baseEntityColumns, 'organization_id', 'link_code'] as const;
 
-/** No `user_id`: the account that claims an invitation sets it. */
-const invitationImmutableColumns = ['tenant_id', 'channel_id', 'channel_type', ...membershipChannelIdColumns] as const;
+/** No `user_id`: the account that claims an invitation sets it. `organization_id` is one of the channel id columns. */
+const invitationImmutableColumns = ['channel_id', 'channel_type', ...membershipChannelIdColumns] as const;
 
 /** Columns no update of a membership may change. */
 export const membershipImmutableColumns = [...invitationImmutableColumns, 'user_id'] as const;
@@ -114,7 +114,7 @@ const productFileRules: ColumnRules = { ...productRules, fixed: [...productImmut
 /** Replaceable file tables allow removing a stored key only when advancing `replaceStampColumn`. */
 const replaceableFileRules: ColumnRules = { ...productFileRules, onlyLater: [replaceStampColumn], replaceStamp: replaceStampColumn };
 
-/** A row of any other table with `tenant_id` stays in its tenant. */
+/** A row of any other table with `organization_id` stays in its tenant. */
 const tenantRowFunction = 'tenant_row_immutable_keys';
 
 /** Rules that several tables share, by function name. */
@@ -126,7 +126,7 @@ const sharedRules: Record<string, ColumnRules> = {
   membership_immutable_keys: { fixed: membershipImmutableColumns },
   // The address is who may claim the role.
   invitation_immutable_keys: { fixed: [...invitationImmutableColumns, 'email'] },
-  [tenantRowFunction]: { fixed: ['tenant_id'] },
+  [tenantRowFunction]: { fixed: ['organization_id'] },
 };
 
 /** A channel's ancestor ids never change: the rows of its subtree carry them. */
@@ -159,25 +159,25 @@ const columnRulesByTable: Record<string, ColumnRules> = {
   },
   // A redeem moves `expires_at` to the end of its single-use window, which may lie later.
   tokens: {
-    fixed: ['kind', 'email', 'tenant_id', 'secret_hash', 'invitation_id', 'session_id'],
+    fixed: ['kind', 'email', 'organization_id', 'secret_hash', 'invitation_id', 'session_id'],
     writeOnce: ['user_id', 'redeemed_at'],
   },
-  identities: { fixed: ['user_id', 'kind', 'provider', 'subject', 'tenant_id'] },
+  identities: { fixed: ['user_id', 'kind', 'provider', 'subject', 'organization_id'] },
   emails: { fixed: ['user_id', 'email'] },
   passkeys: { fixed: ['user_id', 'credential_id', 'public_key'] },
   totps: { fixed: ['user_id', 'secret'] },
-  api_keys: { fixed: ['actor_id', 'tenant_id', 'hash', 'scopes'], writeOnce: ['revoked_at'], onlyEarlier: ['expires_at'] },
-  service_accounts: { fixed: ['tenant_id'] },
+  api_keys: { fixed: ['actor_id', 'organization_id', 'hash', 'scopes'], writeOnce: ['revoked_at'], onlyEarlier: ['expires_at'] },
+  service_accounts: { fixed: ['organization_id'] },
   // A registration gives an LTI connection its client id, once.
-  connections: { fixed: ['tenant_id', 'kind', 'federation', 'issuer'], writeOnce: ['client_id'] },
+  connections: { fixed: ['organization_id', 'kind', 'federation', 'issuer'], writeOnce: ['client_id'] },
   // A context's launches and member lists admit people to the channel it became.
   lti_contexts: { fixed: [...invitationImmutableColumns, 'issuer', 'context_id'] },
   lti_context_memberships: { fixed: ['context_id', 'membership_id'] },
   lti_installations: { fixed: ['service_account_id'], writeOnce: ['approved_at'] },
   lti_resource_links: { fixed: ['id', ...invitationImmutableColumns, 'installation_id'] },
   // A notification stays in its recipient's inbox, about its subject.
-  notifications: { fixed: ['tenant_id', 'organization_id', 'user_id', 'subject_id'] },
-  oauth_clients: { fixed: ['tenant_id'] },
+  notifications: { fixed: ['organization_id', 'user_id', 'subject_id'] },
+  oauth_clients: { fixed: ['organization_id'] },
   signing_keys: { fixed: ['alg', 'private_jwk'] },
 };
 
@@ -209,7 +209,7 @@ export const adminOnlyWriteTables = ['system_roles', 'activities', 'sync_state',
 
 /**
  * The guard functions and their triggers.
- * @param tenantTables Every table with a `tenant_id` column: one without a guard above gets `tenant_id` fixed.
+ * @param tenantTables Every table with an `organization_id` column: one without a guard above gets `organization_id` fixed.
  * @returns The SQL, and the tables that got only the tenant guard.
  */
 export function immutabilitySql(tenantTables: readonly string[]): { sql: string; tenantOnlyTables: string[] } {

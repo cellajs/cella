@@ -136,10 +136,10 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
   );
 }
 
-/** The LTI tools installed in the organization's tenant, a list of the Integrations card. */
+/** The LTI tools installed in the organization, a list of the Integrations card. */
 export function LtiToolsList({ organization }: { organization: EnrichedOrganization }) {
   const { t } = useTranslation();
-  const context = { tenantId: organization.tenantId, organizationId: organization.id };
+  const context = { organizationId: organization.id };
   const installations = useSuspenseQuery(ltiInstallationsQueryOptions(context)).data.results;
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const [openTile, setOpenTile] = useState<string[]>([]);

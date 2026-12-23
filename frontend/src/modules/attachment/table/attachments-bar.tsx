@@ -31,13 +31,8 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
   const can = useCan();
 
   const organizationId = channelOrganizationId(channel);
-  const kindFilter = useAttachmentKindFilter({
-    tenantId: channel.tenantId,
-    organizationId,
-    value: searchVars.kinds,
-    onChange: (kinds) => setSearch({ kinds }),
-  });
-  const { data: sharedCount } = useQuery({ ...attachmentsCanonicalOptions({ tenantId: channel.tenantId, organizationId }), select: countOpenShares });
+  const kindFilter = useAttachmentKindFilter({ organizationId, value: searchVars.kinds, onChange: (kinds) => setSearch({ kinds }) });
+  const { data: sharedCount } = useQuery({ ...attachmentsCanonicalOptions({ organizationId }), select: countOpenShares });
   const shareFilter = useShareFilter({ count: sharedCount, value: searchVars.shared, onChange: (shared) => setSearch({ shared }) });
 
   const deleteButtonRef = useRef<HTMLButtonElement>(null);

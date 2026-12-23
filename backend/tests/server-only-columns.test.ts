@@ -14,7 +14,6 @@ import { overrideConfig, transloaditTestKeys } from './fixtures';
 import { keysNamed, maintenanceDb, rawJsonRequest } from './helpers';
 import { attachmentBody, seedEntityHierarchy } from './hierarchy-helpers';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -37,7 +36,6 @@ interface Case {
 
 /** Schemas omit `serverOnlyColumns`, but no answer is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
@@ -65,7 +63,7 @@ describe('Server-only columns in responses', async () => {
   const seeded = new Map<ProductEntityType, { plan: TestEntityHierarchyPlan; liveId: string; deletedId: string }>();
   const created = { attachmentId: generateId(), bundleId: generateId() };
 
-  const organizationPath = () => `/tenants/${tenant.tenantId}/organizations/${tenant.organization.id}`;
+  const organizationPath = () => `/organizations/${tenant.organization.id}`;
   const send = (path: string, init?: { method: string; body?: unknown }) => rawJsonRequest(path, tenant.sessionCookie, init);
   const seededRows = (entityType: ProductEntityType) => {
     const rows = seeded.get(entityType);
@@ -75,7 +73,7 @@ describe('Server-only columns in responses', async () => {
 
   beforeAll(async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
-    tenant = await createTestTenant(call, 'server-only-columns');
+    tenant = await createTestTenant('server-only-columns');
 
     // An existing row and a tombstone per product; `seq` stands in for the CDC stamp.
     for (const { entityType } of productLists) {
@@ -83,7 +81,6 @@ describe('Server-only columns in responses', async () => {
         buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
       );
       await seedEntityHierarchy(maintenanceDb, plan, {
-        tenantId: tenant.tenantId,
         createdBy: tenant.user.id,
         slugPrefix: `server-only-${entityType}`,
       });
@@ -96,7 +93,6 @@ describe('Server-only columns in responses', async () => {
           entityType,
           {
             id,
-            tenantId: tenant.tenantId,
             ...plan.channelIdColumns,
             createdBy: tenant.user.id,
             updatedBy: null,
@@ -120,7 +116,7 @@ describe('Server-only columns in responses', async () => {
   });
 
   const reads: Case[] = productLists.flatMap(({ entityType, path, hasDetail }) => {
-    const listPath = () => path.replace('{tenantId}', tenant.tenantId).replace('{organizationId}', tenant.organization.id);
+    const listPath = () => path.replace('{organizationId}', tenant.organization.id);
     return [
       { route: `GET ${entityType} list`, send: () => send(listPath()), status: 200, shows: () => [seededRows(entityType).liveId] },
       {

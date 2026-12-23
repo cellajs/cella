@@ -19,7 +19,6 @@ import { findAttachmentInCache } from '~/modules/attachment/query';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
 import { uploadResultsOf } from '~/modules/common/uploader/types';
-import { getTenantIdForOrg } from '~/query/lists/org-tenant-ids';
 import { writeRows } from '~/query/lists/write-rows';
 import { getLocalUserDb } from '~/query/local-user-db';
 
@@ -182,11 +181,10 @@ class AttachmentUploadService {
 
   /** Sync carries the attachment row with the linked keys to every cache. */
   private async linkBlobKeys(blob: AttachmentBlob): Promise<void> {
-    const tenantId = findAttachmentInCache(blob.attachmentId)?.tenantId ?? getTenantIdForOrg(blob.organizationId);
     const original = blob.cloudKeys?.original;
-    if (!blob.cloudKeys || !original || !tenantId) return;
+    if (!blob.cloudKeys || !original) return;
 
-    const path = { tenantId, organizationId: blob.organizationId, attachmentId: blob.attachmentId };
+    const path = { organizationId: blob.organizationId, attachmentId: blob.attachmentId };
     const keys = { ...blob.cloudKeys, original };
     const convertedContentType = blob.cloudConvertedContentType ?? null;
     const { replacesKey, contentType, size } = blob;
@@ -229,10 +227,8 @@ class AttachmentUploadService {
     await attachmentStorage.dropReplacement(blob.attachmentId);
     toaster.error(i18n.t(changedSince ? 'c:file_replaced_elsewhere.text' : 'c:file_not_replaced.text'));
 
-    const tenantId = findAttachmentInCache(blob.attachmentId)?.tenantId ?? getTenantIdForOrg(blob.organizationId);
-    if (!tenantId) return;
     // The cached row names the file that waited on this device; a row that is gone leaves through sync.
-    const path = { tenantId, organizationId: blob.organizationId, attachmentId: blob.attachmentId };
+    const path = { organizationId: blob.organizationId, attachmentId: blob.attachmentId };
     await getAttachment({ path }).then(
       (attachment) => writeRows([attachment]),
       () => {},

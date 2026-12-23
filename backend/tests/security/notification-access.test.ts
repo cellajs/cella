@@ -50,7 +50,6 @@ describe('Notification access', async () => {
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
-        tenantId: tenant.tenantId,
         activityId: `act:${generateId()}`,
       })
       .returning();
@@ -63,7 +62,6 @@ describe('Notification access', async () => {
       type: 'attachment.created',
       action: 'create',
       entityType: 'attachment',
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
       rows: [{ activityId: `act:${generateId()}`, actorId: tenant.user.id, changedFields: null, stx: null, rowData: { id: subjectId } }],
     }) as unknown as ProductActivityEvent;
@@ -92,14 +90,14 @@ describe('Notification access', async () => {
   };
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'notification-access');
-    leaver = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'notification-leaver', memberRole);
-    stayer = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'notification-stayer', memberRole);
+    tenant = await createTestTenant('notification-access');
+    leaver = await createOrgUser(tenant.organization.id, 'notification-leaver', memberRole);
+    stayer = await createOrgUser(tenant.organization.id, 'notification-stayer', memberRole);
 
-    const home = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
-    for (const user of [leaver, stayer]) await joinAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, home, user.id);
+    const home = await seedAttachmentHome(tenant.organization, tenant.user.id);
+    for (const user of [leaver, stayer]) await joinAttachmentHome(tenant.organization, home, user.id);
     const { response } = await call(batchCreateAttachments, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+      path: { organizationId: tenant.organization.id },
       body: Object.values(attachmentIds).map((id) => attachmentBody(id, home)),
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -190,8 +188,8 @@ describe('Notification access', async () => {
   it("must not list, count or email a suspended tenant's notifications", async () => {
     expect((await inbox(stayer)).unreadCount).toBe(2);
     const setStatus = async (status: 'active' | 'suspended') => {
-      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenant.tenantId));
-      invalidateCache.tenant(tenant.tenantId);
+      await db.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, tenant.organization.id));
+      invalidateCache.tenant(tenant.organization.id);
     };
     await setStatus('suspended');
     onTestFinished(() => setStatus('active'));

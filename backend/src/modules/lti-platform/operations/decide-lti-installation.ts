@@ -10,7 +10,7 @@ import { requestedFields } from '#/modules/lti-platform/helpers/platform-offer';
 import type { LtiReleasableField } from '#/modules/lti-platform/lti-installations-db';
 import {
   approveLtiInstallation,
-  deleteTenantLtiRegistration,
+  deleteOrganizationLtiRegistration,
   type LtiInstallationRecord,
   lockLtiInstallation,
   updateLtiInstallation,
@@ -24,8 +24,8 @@ import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 import { log } from '#/utils/logger';
 
 /** Locks a pending LTI installation; throws 404 if missing or 409 if already decided. */
-const lockPendingInstallation = async (txCtx: DbContext, { id, tenantId }: { id: string; tenantId: string }) => {
-  const found = await lockLtiInstallation(txCtx, { id, tenantId });
+const lockPendingInstallation = async (txCtx: DbContext, { id, organizationId }: { id: string; organizationId: string }) => {
+  const found = await lockLtiInstallation(txCtx, { id, organizationId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   if (found.account.status !== 'pending') throw new AppError(409, 'lti_installation_not_pending', 'warn', { meta: { installationId: id } });
   return found;
@@ -49,22 +49,22 @@ const requireFieldsRequested = ({ client }: Pick<LtiInstallationRecord, 'client'
  * @throws AppError 403 (quota exceeded), 404 (not found), or 409 (not pending).
  */
 export async function approveLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
-  const { tenantId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
   const approved = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const found = await lockPendingInstallation(txCtx, { id, tenantId });
-    // Locked before the count: approvals of two installations in one tenant count one after the other.
-    await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
-    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
+    const found = await lockPendingInstallation(txCtx, { id, organizationId });
+    // Locked before the count: approvals of two installations in one organization count one after the other.
+    await lockTenantQuota(txCtx, { organizationId, key: 'serviceAccount' });
+    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { organizationId }));
 
-    const { stamps, decision } = await approveLtiInstallation(txCtx, { id, tenantId, by: ctx.var.actor.id });
+    const { stamps, decision } = await approveLtiInstallation(txCtx, { id, organizationId, by: ctx.var.actor.id });
     return { ...found, account: { ...found.account, status: 'active' as const, ...stamps }, installation: { ...found.installation, ...decision } };
   });
   invalidateCache.serviceAccount(approved.account);
 
-  log.info('LTI installation approved', { installationId: id, tenantId });
+  log.info('LTI installation approved', { installationId: id, organizationId });
   return withActorRef(ctx, toLtiInstallation(approved));
 }
 
@@ -79,12 +79,12 @@ const changedValues = <T>(next: T[] | undefined, stored: T[]) => {
  * @throws AppError 400 (unrequested field/scope), 404 (not found), or 409 (`lti_installation_not_approved`).
  */
 export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id: string, changes: UpdateLtiInstallationInput) {
-  const { tenantId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
   const updated = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const found = await lockLtiInstallation(txCtx, { id, tenantId });
+    const found = await lockLtiInstallation(txCtx, { id, organizationId });
     if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
     if (found.account.status === 'pending') throw new AppError(409, 'lti_installation_not_approved', 'warn', { meta: { installationId: id } });
     if (changes.releasedFields) requireFieldsRequested(found, changes.releasedFields);
@@ -100,26 +100,26 @@ export async function updateLtiInstallationOp(ctx: UserContext & OrgContext, id:
   });
 
   const { releasedFields, grantedScopes, channelTypes } = updated.installation;
-  log.info('LTI installation updated', { installationId: id, tenantId, releasedFields, grantedScopes, channelTypes });
+  log.info('LTI installation updated', { installationId: id, organizationId, releasedFields, grantedScopes, channelTypes });
   return withActorRef(ctx, toLtiInstallation(updated));
 }
 
 /**
  * Deletes an LTI installation in any state (including rejecting pending ones) along with its service account and tabs.
- * @throws AppError 404 when the installation does not exist in the tenant.
+ * @throws AppError 404 when the installation does not exist in the organization.
  */
 export async function deleteLtiInstallationOp(ctx: UserContext & OrgContext, id: string) {
-  const { tenantId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getManagedServiceAccount(ctx, id);
 
   const deleted = await ctx.var.db.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
-    const found = await lockLtiInstallation(txCtx, { id, tenantId });
+    const found = await lockLtiInstallation(txCtx, { id, organizationId });
     if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
-    await deleteTenantLtiRegistration(txCtx, { id: found.client.id, tenantId });
+    await deleteOrganizationLtiRegistration(txCtx, { id: found.client.id, organizationId });
     return found;
   });
   invalidateCache.serviceAccount(deleted.account);
 
-  log.info('LTI installation deleted', { installationId: id, tenantId, clientId: deleted.client.id, status: deleted.account.status });
+  log.info('LTI installation deleted', { installationId: id, organizationId, clientId: deleted.client.id, status: deleted.account.status });
 }

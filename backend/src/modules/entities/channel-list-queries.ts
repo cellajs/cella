@@ -1,10 +1,11 @@
 // review:unreviewed
 
 import { and, count, eq, exists, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
-import { type ChannelEntityType, type EntityRole, entityIdColumnName } from 'shared';
+import type { ChannelEntityType, EntityRole } from 'shared';
 import type { UserContext } from '#/core/context';
 import { channelTables } from '#/db/channel-tables.app';
 import { exactTotal } from '#/db/utils/list-total';
+import { organizationColumnOf } from '#/modules/entities/entities-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { undeletedTenantWhere } from '#/modules/memberships/memberships-queries';
 import { readableChannelsWhere } from '#/permissions/readable-rows';
@@ -62,8 +63,7 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
   const { db, user } = ctx.var;
   const { q, organizationId, includeArchived, narrowedBy = [] } = filters;
   const table = channelTables[channelType]();
-  // Organizations match on `id`; child channels match on their organization id column.
-  const organizationColumn = channelType === 'organization' ? sql`${table.id}` : sql`${table}.${sql.identifier(entityIdColumnName('organization'))}`;
+  const organizationColumn = organizationColumnOf(channelType);
 
   const membershipOf = (userId: string) =>
     and(eq(membershipsTable.channelType, channelType), eq(membershipsTable.channelId, table.id), eq(membershipsTable.userId, userId));
@@ -84,7 +84,7 @@ export const channelListQuery = (ctx: UserContext, channelType: ChannelEntityTyp
 
   const where = and(
     readableChannelsWhere(ctx, table),
-    undeletedTenantWhere(table.tenantId),
+    undeletedTenantWhere(organizationColumn),
     searchFilter([table.name], q),
     includeArchived ? undefined : eq(table.archived, false),
     organizationId ? eq(organizationColumn, organizationId) : undefined,

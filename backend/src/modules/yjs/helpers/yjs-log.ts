@@ -44,7 +44,7 @@ export type LogNotice = YjsDocKey & ({ logIds: number[] } | { retired: true });
 
 /** Encodes a notice with short keys to stay far below the 8,000-byte `pg_notify` payload limit. */
 export function encodeLogNotice(notice: LogNotice): string {
-  const key = { t: notice.tenantId, e: notice.entityType, i: notice.entityId };
+  const key = { o: notice.organizationId, e: notice.entityType, i: notice.entityId };
   if ('retired' in notice) return JSON.stringify({ ...key, retired: true });
   return JSON.stringify({ ...key, ids: notice.logIds });
 }
@@ -61,9 +61,9 @@ export function decodeLogNotice(payload: string): LogNotice | null {
     return null;
   }
   if (!isRecord(parsed)) return null;
-  const { t, e, i, ids, retired } = parsed;
-  if (!isKey(t) || !isKey(e) || !isProduct(e) || !isKey(i)) return null;
-  const key = { tenantId: t, entityType: e, entityId: i };
+  const { o, e, i, ids, retired } = parsed;
+  if (!isKey(o) || !isKey(e) || !isProduct(e) || !isKey(i)) return null;
+  const key = { organizationId: o, entityType: e, entityId: i };
   if (retired === true) return { ...key, retired: true };
   return Array.isArray(ids) && ids.length > 0 && ids.every(isLogId) ? { ...key, logIds: ids } : null;
 }

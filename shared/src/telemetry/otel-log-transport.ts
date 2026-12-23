@@ -49,7 +49,6 @@ export function exceptionAttributes(line: Record<string, unknown>): Attributes {
  * `sessionId` is omitted because `session.id` identifies the browser page load on spans.
  */
 const exportedIdNames: Record<string, string | null> = {
-  tenantId: 'tenant.id',
   tenantKind: 'tenant.kind',
   organizationId: 'organization.id',
   userId: 'user.id',

@@ -20,7 +20,7 @@ const thingRoutes = createXRoutes(['things'], {
     xMcpTool: { entity: 'attachment' },
     summary: 'List things',
     request: {
-      params: z.object({ tenantId: z.string(), organizationId: z.string(), id: z.string() }),
+      params: z.object({ organizationId: z.string(), id: z.string() }),
       query: z.object({ q: z.string().optional(), limit: z.string().regex(/^\d+$/).transform(Number).optional() }),
     },
     responses: { 200: json('Things', z.any()) },
@@ -31,7 +31,7 @@ const thingRoutes = createXRoutes(['things'], {
     xGuard: [publicGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Create things',
-    request: { params: z.object({ tenantId: z.string(), organizationId: z.string() }), body: jsonBody(z.array(itemSchema)) },
+    request: { params: z.object({ organizationId: z.string() }), body: jsonBody(z.array(itemSchema)) },
     responses: { 201: json('Created', z.any()) },
   }),
   refuseThing: xRoute({
@@ -40,7 +40,7 @@ const thingRoutes = createXRoutes(['things'], {
     xGuard: [publicGuard],
     xMcpTool: { entity: 'attachment' },
     summary: 'Refuse thing',
-    request: { params: z.object({ tenantId: z.string(), organizationId: z.string(), id: z.string() }) },
+    request: { params: z.object({ organizationId: z.string(), id: z.string() }) },
     responses: { 200: json('Deleted', z.any()), ...errors(404) },
   }),
 });
@@ -57,13 +57,13 @@ things.openapi(thingRoutes.refuseThing, (ctx) => {
 });
 
 const app = createBaseApp();
-app.route('/:tenantId/:organizationId/things', things);
+app.route('/:organizationId/things', things);
 const tools = buildMcpTools(app);
 
 /** The MCP request a tool call runs inside: its organization, its client address, no bindings. */
 const ctx = {
-  var: { tenantId: 'tenant-1', organizationId: 'org-1' },
-  req: { url: 'http://localhost/tenant-1/org-1/mcp', header: (name: string) => (name === 'x-forwarded-for' ? '203.0.113.7' : undefined) },
+  var: { organizationId: 'org-1' },
+  req: { url: 'http://localhost/organizations/org-1/mcp', header: (name: string) => (name === 'x-forwarded-for' ? '203.0.113.7' : undefined) },
   env: undefined,
 } as unknown as RequestContext & OrgContext;
 
@@ -83,7 +83,7 @@ describe('buildMcpTools', () => {
     const outcome = await list.call(ctx, { id: 'a/b', q: 'hi', limit: '5' });
     expect(outcome).toEqual({
       ok: true,
-      output: { params: { tenantId: 'tenant-1', organizationId: 'org-1', id: 'a/b' }, query: { q: 'hi', limit: 5 }, ip: '203.0.113.7' },
+      output: { params: { organizationId: 'org-1', id: 'a/b' }, query: { q: 'hi', limit: 5 }, ip: '203.0.113.7' },
     });
     // A refused argument answers with the route's own validation, which names it.
     expect(await list.call(ctx, { id: 'thing-1', limit: 'five' })).toMatchObject({ ok: false, detail: expect.stringMatching(/^limit: /) });
@@ -121,8 +121,8 @@ describe('buildMcpTools', () => {
 
   it('refuses two routes with the same operation', () => {
     const twice = createBaseApp();
-    twice.route('/:tenantId/:organizationId/a', things);
-    twice.route('/:tenantId/:organizationId/b', things);
+    twice.route('/:organizationId/a', things);
+    twice.route('/:organizationId/b', things);
     expect(() => buildMcpTools(twice)).toThrow(/registered twice/);
   });
 
@@ -136,7 +136,7 @@ describe('buildMcpTools', () => {
         summary: 'Search things',
         description: 'OpenAPI route description.',
         request: {
-          params: z.object({ tenantId: z.string(), organizationId: z.string() }),
+          params: z.object({ organizationId: z.string() }),
           query: z
             .object({
               orderBy: z.enum(['name asc', 'name desc']).openapi({ description: 'Sort order.', example: 'name asc' }),
@@ -156,7 +156,7 @@ describe('buildMcpTools', () => {
         summary: 'Add thing',
         description: 'Adds one thing.',
         request: {
-          params: z.object({ tenantId: z.string(), organizationId: z.string() }),
+          params: z.object({ organizationId: z.string() }),
           body: jsonBody(z.object({ name: z.string().describe('Thing name.') })),
         },
         responses: { 201: json('Added', z.object({ id: z.string() })) },
@@ -167,7 +167,7 @@ describe('buildMcpTools', () => {
     rich.openapi(richRoutes.searchThings, (c) => c.json({ items: [], nextPageToken: null }, 200));
     rich.openapi(richRoutes.addThing, (c) => c.json({ id: '1' }, 201));
     const richApp = createBaseApp();
-    richApp.route('/:tenantId/:organizationId/things', rich);
+    richApp.route('/:organizationId/things', rich);
     const richTools = buildMcpTools(richApp);
 
     const search = richTools.find((t) => t.name === 'searchThings');

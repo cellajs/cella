@@ -23,11 +23,8 @@ const insufficientScope = ({ id, scope }: InsufficientScopeError) =>
   }) satisfies JsonRpcResponse;
 
 /** Scope step-up challenge (RFC 6750 3.1) listing missing scopes for client re-authorization. */
-const scopeChallenge = ({ tenantId, organizationId }: { tenantId: string; organizationId: string }, scopes: string[]) =>
-  bearerChallenge(
-    { type: 'mcp', tenantId: tenantId.toLowerCase(), organizationId },
-    { error: 'insufficient_scope', scope: [...new Set(scopes)].join(' ') },
-  );
+const scopeChallenge = (organizationId: string, scopes: string[]) =>
+  bearerChallenge({ type: 'mcp', organizationId }, { error: 'insufficient_scope', scope: [...new Set(scopes)].join(' ') });
 
 const appOrigin = new URL(appConfig.frontendUrl).origin;
 
@@ -44,8 +41,8 @@ const requireAllowedTransport = (ctx: RequestContext) => {
 };
 
 app.openapi(mcpRoutes.getMcpProtectedResourceMetadata, async (ctx) => {
-  const { tenantId, organizationId } = ctx.req.valid('param');
-  return ctx.json(protectedResourceMetadata({ type: 'mcp', tenantId: tenantId.toLowerCase(), organizationId }), 200);
+  const { organizationId } = ctx.req.valid('param');
+  return ctx.json(protectedResourceMetadata({ type: 'mcp', organizationId: organizationId.toLowerCase() }), 200);
 });
 
 // The endpoint opens no stream (GET) and holds no session to end (DELETE).
@@ -71,7 +68,7 @@ app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
       });
       if (response) responses.push(response);
     }
-    if (missingScopes.length) ctx.header('WWW-Authenticate', scopeChallenge(ctx.req.valid('param'), missingScopes));
+    if (missingScopes.length) ctx.header('WWW-Authenticate', scopeChallenge(ctx.var.organizationId, missingScopes));
     return responses.length ? ctx.json(responses, 200) : ctx.body(null, 202);
   }
 
@@ -80,7 +77,7 @@ app.openapi(mcpRoutes.receiveMcpMessage, async (ctx) => {
     return response ? ctx.json(response, 200) : ctx.body(null, 202);
   } catch (error) {
     if (!(error instanceof InsufficientScopeError)) throw error;
-    ctx.header('WWW-Authenticate', scopeChallenge(ctx.req.valid('param'), [error.scope]));
+    ctx.header('WWW-Authenticate', scopeChallenge(ctx.var.organizationId, [error.scope]));
     return ctx.json(insufficientScope(error), 403);
   }
 });

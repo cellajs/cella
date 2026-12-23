@@ -146,7 +146,6 @@ describe('what the leader tells the other tabs', () => {
       action: 'update',
       productType: 'attachment',
       organizationId: 'org-1',
-      tenantId: 'tenant-1',
       channelId: null,
       path: 'org-1',
       rows: [],

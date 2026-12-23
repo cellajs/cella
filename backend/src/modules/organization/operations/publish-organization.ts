@@ -28,7 +28,7 @@ export async function publishOrganizationOp(
   });
 
   if (published) {
-    invalidateCache.org(organization.tenantId, organization.id);
+    invalidateCache.org(organization.id);
     log.info('Organization published', { organizationId: organization.id });
   }
 

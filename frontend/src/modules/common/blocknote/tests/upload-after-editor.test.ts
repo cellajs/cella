@@ -67,7 +67,7 @@ interface AnyBlock {
 const organizationId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const persist = vi.fn(async (_rows: Attachment[]) => {});
 const openEntity = vi.fn();
-const media = { organizationId, tenantId: 'tenant-1', upload: { mediaMode: 'private-attachment' as const, persist, openEntity } };
+const media = { organizationId, upload: { mediaMode: 'private-attachment' as const, persist, openEntity } };
 const label = '“Login fails on Safari”';
 
 let rowCounter = 0;
@@ -227,9 +227,7 @@ describe('an upload whose editor closed before it ended', () => {
     await settle();
 
     expect(references(me.editor.document as AnyBlock[])).toEqual([['kept.png', rows[0].id]]);
-    expect(discardAttachments.mock.calls).toEqual([
-      [[expect.objectContaining({ id: rows[1].id })], expect.objectContaining({ tenantId: 'tenant-1', organizationId })],
-    ]);
+    expect(discardAttachments.mock.calls).toEqual([[[expect.objectContaining({ id: rows[1].id })], expect.objectContaining({ organizationId })]]);
     expect(toastError).not.toHaveBeenCalled();
   });
 

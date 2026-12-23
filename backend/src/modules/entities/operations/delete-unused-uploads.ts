@@ -35,11 +35,11 @@ type UnusedUploadsInput = z.infer<typeof uploadsSchema>;
 const withoutLeadingSlash = (key: string) => key.replace(/^\/+/, '');
 
 // Returns keys unreferenced by any file row (including tombstones) or any user/channel image column.
-async function unnamedKeys(keys: string[], tenantId: string | null): Promise<string[]> {
+async function unnamedKeys(keys: string[], organizationId: string | null): Promise<string[]> {
   // Match both slash variants because stored keys may retain a leading slash dropped in DB rows.
   const spellings = keys.map(withoutLeadingSlash).flatMap((key) => [key, `/${key}`]);
-  const files = tenantId
-    ? await tenantReadById(tenantId, (db) => findNamedFileKeys({ var: { db } }, { tenantId, keys: spellings, includeTombstones: true }))
+  const files = organizationId
+    ? await tenantReadById(organizationId, (db) => findNamedFileKeys({ var: { db } }, { organizationId, keys: spellings, includeTombstones: true }))
     : new Set<string>();
   const named = new Set([...files].map(withoutLeadingSlash));
   const unnamed = keys.filter((key) => !named.has(withoutLeadingSlash(key)));
@@ -53,7 +53,7 @@ async function unnamedKeys(keys: string[], tenantId: string | null): Promise<str
  */
 export async function deleteUnusedUploads({ bucketName, sub, organizationId, since }: UnusedUploadsInput): Promise<number> {
   const organization = organizationId
-    ? (await baseDb.select({ tenantId: organizationsTable.tenantId }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))).at(0)
+    ? (await baseDb.select({ id: organizationsTable.id }).from(organizationsTable).where(eq(organizationsTable.id, organizationId))).at(0)
     : undefined;
   // Skip if organization was already deleted (its prefix was cleared on deletion).
   if (organizationId && !organization) return 0;
@@ -64,7 +64,7 @@ export async function deleteUnusedUploads({ bucketName, sub, organizationId, sin
   for (const prefix of [`${sub}/`, `/${sub}/`]) {
     for await (const objects of listStoredPrefix(bucketName, prefix)) {
       const keys = objects.flatMap(({ key, storedAt }) => (storedAt >= from && storedAt < until ? [key] : []));
-      const unnamed = await unnamedKeys(keys, organization?.tenantId ?? null);
+      const unnamed = await unnamedKeys(keys, organization?.id ?? null);
       await deleteStoredObjects(bucketName, unnamed);
       deleted += unnamed.length;
     }

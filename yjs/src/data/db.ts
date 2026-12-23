@@ -23,11 +23,11 @@ export const db = createPgConnection(env.DATABASE_YJS_URL, {
 
 /**
  * Runs `fn` inside a tenant-scoped RLS transaction using the tenant's pool share.
- * @throws If `tenantId` contains invalid characters or `TenantConnectionsBusyError` on pool wait timeout.
+ * @throws If `organizationId` is not a UUID or `TenantConnectionsBusyError` on pool wait timeout.
  */
-export async function withRlsTx<T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const opening = tenantTransactionOpening(tenantId, false);
-  return withTenantConnection(db, tenantId, () => transactionOpenedWith(db, opening, fn));
+export async function withRlsTx<T>(organizationId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const opening = tenantTransactionOpening(organizationId, false);
+  return withTenantConnection(db, organizationId, () => transactionOpenedWith(db, opening, fn));
 }
 
 /** `application_name` reported in `pg_stat_activity` for this process's LISTEN connection. */

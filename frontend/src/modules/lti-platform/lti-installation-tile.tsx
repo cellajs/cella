@@ -389,7 +389,7 @@ export function LtiInstallationTile({ installation, organization }: { installati
   const deleteRef = useRef<HTMLButtonElement>(null);
   const { mutate: reject } = useDeleteLtiInstallationMutation();
   const { mutate: setStatus, isPending: settingStatus } = useSetLtiInstallationStatusMutation();
-  const context = { tenantId: organization.tenantId, organizationId: organization.id };
+  const context = { organizationId: organization.id };
   const isPending = installation.status === 'pending';
   const pages = ltiToolPages(t, installation);
 

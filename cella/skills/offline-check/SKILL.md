@@ -18,12 +18,12 @@ Each check runs in two conditions where it matters:
 Start a testbed (its frontend is built from the working tree), then from the repo root:
 
 ```
-pnpm testbed -- env ORG_PATH=<tenantId>/<orgSlug> [PAGES=<path>,...] [ONLY=reload,detect,cold,nouser,auth,description] \
+pnpm testbed -- env ORG_PATH=@<orgSlug> [PAGES=<path>,...] [ONLY=reload,detect,cold,nouser,auth,description] \
   [ROW=<attachment name>] [EMAIL=<email>] OUT_DIR=<scratch> node cella/skills/offline-check/offline-driver.mjs
 ```
 
 - `ORG_PATH`: an organization the user administers that holds attachments. On the seeded testbed:
-  `SELECT o.tenant_id, o.slug FROM organizations o JOIN memberships m ON m.organization_id = o.id AND m.role = 'admin' JOIN users u ON u.id = m.user_id AND u.email = 'agent-test@cellajs.com' JOIN attachments a ON a.organization_id = o.id GROUP BY 1, 2 LIMIT 3;`
+  `SELECT o.slug FROM organizations o JOIN memberships m ON m.organization_id = o.id AND m.role = 'admin' JOIN users u ON u.id = m.user_id AND u.email = 'agent-test@cellajs.com' JOIN attachments a ON a.organization_id = o.id GROUP BY 1 LIMIT 3;`
 - `PAGES`: the pages a reload checks, `/home`, `/account` and the organization's attachments by default. An app appends its own main pages (a board, a list): the reload check covers them, and the cold and nouser checks reopen the last one. That page renders from what the device holds: `/account` waits for its security data, which a cold boot never holds.
 - The run takes about three minutes, prints PASS or FAIL per assert, writes `offline-evidence.json` and `shots/`, and exits 1 when an assert failed. A frontend change needs the testbed restarted (`pnpm testbed stop`, then `pnpm testbed`), which rebuilds it.
 

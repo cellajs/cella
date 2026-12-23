@@ -41,9 +41,6 @@ import type {
   BatchDeleteMembersData,
   BatchDeleteMembersErrors,
   BatchDeleteMembersResponses,
-  BatchDeleteOrganizationsData,
-  BatchDeleteOrganizationsErrors,
-  BatchDeleteOrganizationsResponses,
   BatchDeleteSubmissionsData,
   BatchDeleteSubmissionsErrors,
   BatchDeleteSubmissionsResponses,
@@ -62,6 +59,9 @@ import type {
   CheckMemberInviteData,
   CheckMemberInviteErrors,
   CheckMemberInviteResponses,
+  CheckOrganizationSlugData,
+  CheckOrganizationSlugErrors,
+  CheckOrganizationSlugResponses,
   CheckSlugData,
   CheckSlugErrors,
   CheckSlugResponses,
@@ -127,6 +127,9 @@ import type {
   DeleteMeData,
   DeleteMeErrors,
   DeleteMeResponses,
+  DeleteOrganizationData,
+  DeleteOrganizationErrors,
+  DeleteOrganizationResponses,
   DeletePasskeyData,
   DeletePasskeyErrors,
   DeletePasskeyResponses,
@@ -503,13 +506,13 @@ import {
   zBatchDeleteAttachmentsResponse,
   zBatchDeleteBundlesResponse,
   zBatchDeleteMembersResponse,
-  zBatchDeleteOrganizationsResponse,
   zBatchDeleteSubmissionsResponse,
   zBatchDeleteUsersResponse,
   zBatchUpdateAttachmentsResponse,
   zCatchUpMyStreamResponse,
   zCheckEmailResponse,
   zCheckMemberInviteResponse,
+  zCheckOrganizationSlugResponse,
   zCheckSlugResponse,
   zConfirmInvitationAddressResponse,
   zCreateApiKeyResponse,
@@ -530,6 +533,7 @@ import {
   zDeleteLtiInstallationResponse,
   zDeleteLtiResourceLinkResponse,
   zDeleteMeResponse,
+  zDeleteOrganizationResponse,
   zDeletePasskeyResponse,
   zDeleteTotpResponse,
   zDownloadBundleResponse,
@@ -663,10 +667,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  *
  * Lists attachments in the organization with optional search, filters, sorting, and pagination. Returns items and nextPageToken for pagination.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
+ * **GET /organizations/{organizationId}/attachments** ·· [listAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/organizations/{organizationId}/attachments) ·· _attachments · cella · product_
  *
  * @param {listAttachmentsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -686,7 +689,7 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListAttachmentsResponses, ListAttachmentsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments',
+    url: '/organizations/{organizationId}/attachments',
     ...options,
   });
 
@@ -695,10 +698,9 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
  *
  * Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls** ·· [presignAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments:presign-urls** ·· [presignAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
  *
  * @param {presignAttachmentUrlsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {object[]} options.body.items - `object[]`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
@@ -709,7 +711,7 @@ export const presignAttachmentUrls = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<PresignAttachmentUrlsResponses, PresignAttachmentUrlsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zPresignAttachmentUrlsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls',
+    url: '/organizations/{organizationId}/attachments:presign-urls',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -722,10 +724,9 @@ export const presignAttachmentUrls = <ThrowOnError extends boolean = true>(
  *
  * Returns one attachment by ID, including its metadata and plain-text description.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [getAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
+ * **GET /organizations/{organizationId}/attachments/{attachmentId}** ·· [getAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/GET/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
  * @param {getAttachmentData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
@@ -736,7 +737,7 @@ export const getAttachment = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<GetAttachmentResponses, GetAttachmentErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetAttachmentResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}',
     ...options,
   });
 
@@ -745,10 +746,9 @@ export const getAttachment = <ThrowOnError extends boolean = true>(
  *
  * Updates one attachment by ID (name or description). Use batchUpdateAttachments to rename multiple attachments in one transaction.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}** ·· [updateAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/PATCH/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
+ * **PATCH /organizations/{organizationId}/attachments/{attachmentId}** ·· [updateAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/PATCH/organizations/{organizationId}/attachments/{attachmentId}) ·· _attachments · cella · product_
  *
  * @param {updateAttachmentData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object} options.body.ops - `object`
@@ -761,7 +761,7 @@ export const updateAttachment = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateAttachmentResponses, UpdateAttachmentErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateAttachmentResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -774,10 +774,9 @@ export const updateAttachment = <ThrowOnError extends boolean = true>(
  *
  * Registers one or more attachments after client-side upload with metadata such as name, content type, size, and storage keys. Each storage key must be under the caller's upload prefix and reference an existing stored object; the size is read from storage.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create** ·· [batchCreateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments:batch-create** ·· [batchCreateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-create) ·· _attachments · cella · product_
  *
  * @param {batchCreateAttachmentsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 201, 400, 401, 403, 404, 413, 415, 429
  */
@@ -787,7 +786,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchCreateAttachmentsResponses, BatchCreateAttachmentsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchCreateAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create',
+    url: '/organizations/{organizationId}/attachments:batch-create',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -800,10 +799,9 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
  *
  * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
  * @param {batchUpdateAttachmentsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
  */
@@ -813,7 +811,7 @@ export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchUpdateAttachmentsResponses, BatchUpdateAttachmentsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchUpdateAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update',
+    url: '/organizations/{organizationId}/attachments:batch-update',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -826,10 +824,9 @@ export const batchUpdateAttachments = <ThrowOnError extends boolean = true>(
  *
  * Attaches storage keys for a file uploaded after the attachment was created (for offline uploads). Only the original uploader can link keys under their upload prefix while the attachment has no stored file; repeating the same keys returns the attachment unchanged.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys** ·· [linkAttachmentKeys](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments/{attachmentId}:link-keys** ·· [linkAttachmentKeys](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments/{attachmentId}:link-keys) ·· _attachments · cella · product_
  *
  * @param {linkAttachmentKeysData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object} options.body.keys - `object`
@@ -842,7 +839,7 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<LinkAttachmentKeysResponses, LinkAttachmentKeysErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zLinkAttachmentKeysResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}:link-keys',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -855,10 +852,9 @@ export const linkAttachmentKeys = <ThrowOnError extends boolean = true>(
  *
  * Replaces an attachment's stored file with a new file uploaded under the caller's upload prefix (requires update permission). Keeps the attachment ID, name, description, and link, updates keys, size, content type, and replacement metadata, and deletes the previous file. Rejects link attachments, unstored or public-bucket files, and stale replacements where the file changed since read; repeating the same keys returns the attachment unchanged.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file** ·· [replaceAttachmentFile](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments/{attachmentId}:replace-file** ·· [replaceAttachmentFile](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments/{attachmentId}:replace-file) ·· _attachments · cella · product_
  *
  * @param {replaceAttachmentFileData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object} options.body.keys - `object`
@@ -875,7 +871,7 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ReplaceAttachmentFileResponses, ReplaceAttachmentFileErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zReplaceAttachmentFileResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}:replace-file',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -888,10 +884,9 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
  *
  * Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
  *
  * @param {batchDeleteAttachmentsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string[]} options.body.ids - `string[]`
  * @param {object=} options.body.stx - `object` (optional)
@@ -903,7 +898,7 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchDeleteAttachmentsResponses, BatchDeleteAttachmentsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchDeleteAttachmentsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete',
+    url: '/organizations/{organizationId}/attachments:batch-delete',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -916,10 +911,9 @@ export const batchDeleteAttachments = <ThrowOnError extends boolean = true>(
  *
  * Creates or updates a public share link for this attachment and returns the link with the updated attachment. Requires update permission in a tenant with public sharing enabled. Calling again returns the existing link and updates its expiration when specified; the link stays active until unshared, expired, or deleted.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments/{attachmentId}:share** ·· [shareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments/{attachmentId}:share) ·· _attachments · cella · product_
  *
  * @param {shareAttachmentData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {string | null=} options.body.shareEndsAt - `string | null` (optional)
@@ -932,7 +926,7 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ShareAttachmentResponses, ShareAttachmentErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zShareAttachmentResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}:share',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -945,10 +939,9 @@ export const shareAttachment = <ThrowOnError extends boolean = true>(
  *
  * Revokes the public share link for this attachment and returns the updated attachment. Requires update permission, also in an archived channel; succeeds idempotently if already unshared.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
+ * **POST /organizations/{organizationId}/attachments/{attachmentId}:unshare** ·· [unshareAttachment](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments/{attachmentId}:unshare) ·· _attachments · cella · product_
  *
  * @param {unshareAttachmentData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.attachmentId - `string`
  * @param {object=} options.body.stx - `object` (optional)
@@ -960,7 +953,7 @@ export const unshareAttachment = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<UnshareAttachmentResponses, UnshareAttachmentErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUnshareAttachmentResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare',
+    url: '/organizations/{organizationId}/attachments/{attachmentId}:unshare',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -971,12 +964,11 @@ export const unshareAttachment = <ThrowOnError extends boolean = true>(
 /**
  * Open shared attachment
  *
- * Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled.
+ * Returns the visitor view of the shared attachment matching the link code, exposing only the item's ID and its attachment IDs. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled.
  *
- * **POST /share/tenants/{tenantId}/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:open-share) ·· _attachments · cella · product_
+ * **POST /share/attachments:open-share** ·· [openAttachmentShare](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/attachments:open-share) ·· _attachments · cella · product_
  *
  * @param {openAttachmentShareData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.body.linkCode - `string`
  * @returns Possible status codes: 200, 400, 404, 413, 415, 429
  */
@@ -986,7 +978,7 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<OpenAttachmentShareResponses, OpenAttachmentShareErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zOpenAttachmentShareResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/share/tenants/{tenantId}/attachments:open-share',
+    url: '/share/attachments:open-share',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -997,12 +989,11 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs for a share
  *
- * Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a different tenant or a tenant with visitor access disabled. A mismatched entity type returns the same 404.
+ * Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.
  *
- * **POST /share/tenants/{tenantId}/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/tenants/{tenantId}/attachments:presign-share-urls) ·· _attachments · cella · product_
+ * **POST /share/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
  * @param {presignAttachmentShareUrlsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.body.linkCode - `string`
  * @param {enum} options.body.entityType - `enum`
  * @param {object[]} options.body.items - `object[]`
@@ -1014,7 +1005,7 @@ export const presignAttachmentShareUrls = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<PresignAttachmentShareUrlsResponses, PresignAttachmentShareUrlsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zPresignAttachmentShareUrlsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/share/tenants/{tenantId}/attachments:presign-share-urls',
+    url: '/share/attachments:presign-share-urls',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2069,10 +2060,9 @@ export const sendStepUpCode = <ThrowOnError extends boolean = true>(
  *
  * Lists LTI contexts for the organization's tenant (or a specific `connectionId` or `channelId`) that map to channels readable by the caller, including the status of each context's last member import. Requires permission to update the organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
+ * **GET /organizations/{organizationId}/lti-contexts** ·· [listLtiContexts](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/lti-contexts) ·· _connections · cella_
  *
  * @param {listLtiContextsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -2088,7 +2078,7 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiContextsResponses, ListLtiContextsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiContextsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-contexts',
+    url: '/organizations/{organizationId}/lti-contexts',
     ...options,
   });
 
@@ -2097,10 +2087,9 @@ export const listLtiContexts = <ThrowOnError extends boolean = true>(
  *
  * Returns a paginated list of the caller's private bundles in the organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [listBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
+ * **GET /organizations/{organizationId}/bundles** ·· [listBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
  * @param {listBundlesData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -2117,7 +2106,7 @@ export const listBundles = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListBundlesResponses, ListBundlesErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListBundlesResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles',
+    url: '/organizations/{organizationId}/bundles',
     ...options,
   });
 
@@ -2126,10 +2115,9 @@ export const listBundles = <ThrowOnError extends boolean = true>(
  *
  * Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles** ·· [createBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles) ·· _bundles · cella · product_
  *
  * @param {createBundleData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.id - `string`
  * @param {string} options.body.name - `string`
@@ -2146,7 +2134,7 @@ export const createBundle = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateBundleResponses, CreateBundleErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateBundleResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles',
+    url: '/organizations/{organizationId}/bundles',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2159,10 +2147,9 @@ export const createBundle = <ThrowOnError extends boolean = true>(
  *
  * Returns one of the caller's bundles by ID.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}** ·· [getBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}) ·· _bundles · cella · product_
+ * **GET /organizations/{organizationId}/bundles/{bundleId}** ·· [getBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/GET/organizations/{organizationId}/bundles/{bundleId}) ·· _bundles · cella · product_
  *
  * @param {getBundleData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.bundleId - `string`
  * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
@@ -2173,7 +2160,7 @@ export const getBundle = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<GetBundleResponses, GetBundleErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetBundleResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}',
+    url: '/organizations/{organizationId}/bundles/{bundleId}',
     ...options,
   });
 
@@ -2182,10 +2169,9 @@ export const getBundle = <ThrowOnError extends boolean = true>(
  *
  * Starts packing a volume within 12 hours of bundle creation, validating file paths and read permissions before instructing the packer to fetch signed URLs and wait for tus uploads to `tusUrl` (each with `path` and `assemblyUrl` metadata). Concurrent start attempts return 409, while retries after upload starts return the same target. Unreadable files reject the entire request without identifying them; readable files that cannot be signed are skipped and counted in `filesMissing`.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume** ·· [startBundleVolume](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles/{bundleId}:start-volume** ·· [startBundleVolume](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles/{bundleId}:start-volume) ·· _bundles · cella · product_
  *
  * @param {startBundleVolumeData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.bundleId - `string`
  * @param {integer} options.body.volume - `integer`
@@ -2200,7 +2186,7 @@ export const startBundleVolume = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<StartBundleVolumeResponses, StartBundleVolumeErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zStartBundleVolumeResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume',
+    url: '/organizations/{organizationId}/bundles/{bundleId}:start-volume',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2213,10 +2199,9 @@ export const startBundleVolume = <ThrowOnError extends boolean = true>(
  *
  * Queries the packer for the status of in-progress volumes and records their outcomes when a callback was missed. Volumes still packing 1 hour after start, and unstarted volumes in a bundle idle for 1 hour, are marked failed.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh** ·· [refreshBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles/{bundleId}:refresh** ·· [refreshBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles/{bundleId}:refresh) ·· _bundles · cella · product_
  *
  * @param {refreshBundleData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.bundleId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 429
@@ -2227,7 +2212,7 @@ export const refreshBundle = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<RefreshBundleResponses, RefreshBundleErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zRefreshBundleResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh',
+    url: '/organizations/{organizationId}/bundles/{bundleId}:refresh',
     ...options,
   });
 
@@ -2236,10 +2221,9 @@ export const refreshBundle = <ThrowOnError extends boolean = true>(
  *
  * Returns a signed download URL for a zip volume of a ready bundle and records a security event.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
  *
  * @param {downloadBundleData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.bundleId - `string`
  * @param {integer} options.body.volume - `integer`
@@ -2251,7 +2235,7 @@ export const downloadBundle = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<DownloadBundleResponses, DownloadBundleErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDownloadBundleResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download',
+    url: '/organizations/{organizationId}/bundles/{bundleId}:download',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2264,10 +2248,9 @@ export const downloadBundle = <ThrowOnError extends boolean = true>(
  *
  * Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles:notify** ·· [notifyBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:notify) ·· _bundles · cella · product_
  *
  * @param {notifyBundleData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.query.bundleId - `string`
  * @param {integer} options.query.volume - `integer`
@@ -2283,7 +2266,7 @@ export const notifyBundle = <ThrowOnError extends boolean = true>(
     ...urlSearchParamsBodySerializer,
     responseValidator: async (data) => await zNotifyBundleResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:notify',
+    url: '/organizations/{organizationId}/bundles:notify',
     ...options,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -2296,10 +2279,9 @@ export const notifyBundle = <ThrowOnError extends boolean = true>(
  *
  * Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
+ * **POST /organizations/{organizationId}/bundles:batch-delete** ·· [batchDeleteBundles](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles:batch-delete) ·· _bundles · cella · product_
  *
  * @param {batchDeleteBundlesData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string[]} options.body.ids - `string[]`
  * @param {object=} options.body.stx - `object` (optional)
@@ -2311,7 +2293,7 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchDeleteBundlesResponses, BatchDeleteBundlesErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchDeleteBundlesResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete',
+    url: '/organizations/{organizationId}/bundles:batch-delete',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2322,12 +2304,12 @@ export const batchDeleteBundles = <ThrowOnError extends boolean = true>(
 /**
  * Check slug
  *
- * Checks whether a slug is available for the specified entity type within the tenant. Channel slugs are unique per tenant and may be reused in other tenants.
+ * Checks whether a slug is available for a channel type below the organization. Such a slug is unique within its organization and may be reused in other organizations. An organization slug has its own check.
  *
- * **POST /tenants/{tenantId}:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}:check-slug) ·· _entities · cella_
+ * **POST /organizations/{organizationId}/channels:check-slug** ·· [checkSlug](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/organizations/{organizationId}/channels:check-slug) ·· _entities · cella_
  *
  * @param {checkSlugData} options
- * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.slug - `string`
  * @param {enum} options.body.entityType - `enum`
  * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
@@ -2338,7 +2320,7 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CheckSlugResponses, CheckSlugErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCheckSlugResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}:check-slug',
+    url: '/organizations/{organizationId}/channels:check-slug',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2351,10 +2333,9 @@ export const checkSlug = <ThrowOnError extends boolean = true>(
  *
  * Archives a channel under an organization, making it and its child channels read-only until unarchived (members can still leave or be removed, and reads/streams continue). Child channels keep their own archived flag unless `includeDescendants` is set. Requires update permission on the channel; organizations are archived at the tenant level instead.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:archive) ·· _entities · cella_
+ * **POST /organizations/{organizationId}/channels:archive** ·· [archiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/organizations/{organizationId}/channels:archive) ·· _entities · cella_
  *
  * @param {archiveChannelData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {enum} options.body.channelType - `enum`
  * @param {string} options.body.channelId - `string`
@@ -2367,7 +2348,7 @@ export const archiveChannel = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ArchiveChannelResponses, ArchiveChannelErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zArchiveChannelResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/channels:archive',
+    url: '/organizations/{organizationId}/channels:archive',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2380,10 +2361,9 @@ export const archiveChannel = <ThrowOnError extends boolean = true>(
  *
  * Reopens an archived channel under an organization. Descendant channels keep their own archived flag unless `includeDescendants` clears it, and any descendant still flagged remains read-only. Requires update permission on the channel.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/channels:unarchive** ·· [unarchiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive) ·· _entities · cella_
+ * **POST /organizations/{organizationId}/channels:unarchive** ·· [unarchiveChannel](https://www.cellajs.com/docs/operations?operationTag=entities#tag/entities/POST/organizations/{organizationId}/channels:unarchive) ·· _entities · cella_
  *
  * @param {unarchiveChannelData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {enum} options.body.channelType - `enum`
  * @param {string} options.body.channelId - `string`
@@ -2396,7 +2376,7 @@ export const unarchiveChannel = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<UnarchiveChannelResponses, UnarchiveChannelErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUnarchiveChannelResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive',
+    url: '/organizations/{organizationId}/channels:unarchive',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2454,10 +2434,9 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
  *
  * Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns its title and a link card: description, kind, the player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. A page that asks for a sign-in gives a `signIn` card with only its URL and site icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
+ * **POST /organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *
  * @param {resolveLinkCardData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.url - `string`
  * @param {boolean=} options.body.refresh - `boolean` (optional)
@@ -2469,7 +2448,7 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ResolveLinkCardResponses, ResolveLinkCardErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zResolveLinkCardResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve',
+    url: '/organizations/{organizationId}/link-cards:resolve',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2480,7 +2459,7 @@ export const resolveLinkCard = <ThrowOnError extends boolean = true>(
 /**
  * Locate link
  *
- * Returns the tenant, organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.
+ * Returns the organization, channel, and entity location for a 14-character short link code. Returns 404 if the code does not exist or the caller lacks read access, even when the record is publicly shared.
  *
  * **GET /links/{code}:locate** ·· [locateLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}:locate) ·· _short-links · cella_
  *
@@ -2501,7 +2480,7 @@ export const locateLink = <ThrowOnError extends boolean = true>(
 /**
  * Open short link
  *
- * Returns the landing page for a 14-character short link code. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
+ * Returns the landing page for a short link `+{code}`, a 14-character link code after a `+`. Shared records return an unfurl page that redirects browsers to the public share view; unshared and unknown codes return identical redirect pages to the authenticated app view. Codes are case-insensitive.
  *
  * **GET /links/{code}** ·· [openShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}) ·· _short-links · cella_
  *
@@ -2521,7 +2500,7 @@ export const openShortLink = <ThrowOnError extends boolean = true>(
 /**
  * Open labeled short link
  *
- * Behaves identically to `/{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
+ * Behaves identically to `/+{code}` regardless of the label value. The label (such as `a7`) is a human-readable hint for the record type and number; it is not used for lookup and mismatched labels are never rejected.
  *
  * **GET /links/{code}/{label}** ·· [openLabeledShortLink](https://www.cellajs.com/docs/operations?operationTag=short-links#tag/short-links/GET/links/{code}/{label}) ·· _short-links · cella_
  *
@@ -2542,12 +2521,11 @@ export const openLabeledShortLink = <ThrowOnError extends boolean = true>(
 /**
  * Start LTI tool registration
  *
- * Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization's tenant and remains pending until approved by an organization admin. Requires permission to update the organization.
+ * Starts LTI Dynamic Registration and returns the tool's registration URL with the platform configuration URL and a single-use registration token appended. The tool registers privately under the organization and remains pending until approved by an organization admin. Requires permission to update the organization.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration** ·· [startLtiToolRegistration](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration) ·· _lti-platform · cella_
+ * **POST /organizations/{organizationId}/lti-installations:start-registration** ·· [startLtiToolRegistration](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/organizations/{organizationId}/lti-installations:start-registration) ·· _lti-platform · cella_
  *
  * @param {startLtiToolRegistrationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.registrationUrl - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 413, 415, 429
@@ -2558,7 +2536,7 @@ export const startLtiToolRegistration = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<StartLtiToolRegistrationResponses, StartLtiToolRegistrationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zStartLtiToolRegistrationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration',
+    url: '/organizations/{organizationId}/lti-installations:start-registration',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2569,12 +2547,11 @@ export const startLtiToolRegistration = <ThrowOnError extends boolean = true>(
 /**
  * Get LTI installations
  *
- * Returns all LTI tools installed in the organization's tenant (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.
+ * Returns all LTI tools installed in the organization (pending, approved, or disabled) along with their registration details. Requires permission to update the organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-installations** ·· [listLtiInstallations](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-installations) ·· _lti-platform · cella_
+ * **GET /organizations/{organizationId}/lti-installations** ·· [listLtiInstallations](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-installations) ·· _lti-platform · cella_
  *
  * @param {listLtiInstallationsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -2588,7 +2565,7 @@ export const listLtiInstallations = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiInstallationsResponses, ListLtiInstallationsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiInstallationsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations',
+    url: '/organizations/{organizationId}/lti-installations',
     ...options,
   });
 
@@ -2597,10 +2574,9 @@ export const listLtiInstallations = <ThrowOnError extends boolean = true>(
  *
  * Lists all enabled and disabled tabs for an LTI installation in the organization, including their channel, any reason a tab cannot open, and whether the caller can delete it. The tool can read members of channels where its tabs are open. Requires permission to update the organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs** ·· [listLtiInstallationTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs) ·· _lti-platform · cella_
+ * **GET /organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs** ·· [listLtiInstallationTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs) ·· _lti-platform · cella_
  *
  * @param {listLtiInstallationTabsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
@@ -2615,7 +2591,7 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiInstallationTabsResponses, ListLtiInstallationTabsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiInstallationTabsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs',
+    url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs',
     ...options,
   });
 
@@ -2624,10 +2600,9 @@ export const listLtiInstallationTabs = <ThrowOnError extends boolean = true>(
  *
  * Approves a pending LTI installation and activates its service account. It starts with no released personal fields, no granted access scopes, and no allowed channel types until updated; disable it later via its service account.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve** ·· [approveLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve) ·· _lti-platform · cella_
+ * **POST /organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve** ·· [approveLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve) ·· _lti-platform · cella_
  *
  * @param {approveLtiInstallationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 429
@@ -2638,7 +2613,7 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ApproveLtiInstallationResponses, ApproveLtiInstallationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zApproveLtiInstallationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve',
+    url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve',
     ...options,
   });
 
@@ -2647,10 +2622,9 @@ export const approveLtiInstallation = <ThrowOnError extends boolean = true>(
  *
  * Permanently deletes a pending, approved, or disabled LTI installation (including rejecting a pending tool), along with its registration, service account, channel tabs, and pending launches. Existing tool tokens are immediately rejected, and re-adding the tool requires a new registration. Requires permission to update the organization.
  *
- * **DELETE /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [deleteLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
+ * **DELETE /organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [deleteLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
  * @param {deleteLtiInstallationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
@@ -2661,7 +2635,7 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
   (options.client ?? client).delete<DeleteLtiInstallationResponses, DeleteLtiInstallationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDeleteLtiInstallationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}',
+    url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}',
     ...options,
   });
 
@@ -2670,10 +2644,9 @@ export const deleteLtiInstallation = <ThrowOnError extends boolean = true>(
  *
  * Updates an approved LTI installation's released personal fields, granted access scopes (from those requested by the tool), or allowed channel types. Removing a field, scope, or channel type takes effect immediately: removed fields stop appearing in launches and member reads, tokens carrying removed scopes are rejected, and tabs in disallowed channel types stop opening and reading members. Requires permission to update the organization.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
+ * **PATCH /organizations/{organizationId}/lti-installations/{ltiInstallationId}** ·· [updateLtiInstallation](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/organizations/{organizationId}/lti-installations/{ltiInstallationId}) ·· _lti-platform · cella_
  *
  * @param {updateLtiInstallationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiInstallationId - `string`
  * @param {enum[]=} options.body.releasedFields - `enum[]` (optional)
@@ -2687,7 +2660,7 @@ export const updateLtiInstallation = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateLtiInstallationResponses, UpdateLtiInstallationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateLtiInstallationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}',
+    url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2700,10 +2673,9 @@ export const updateLtiInstallation = <ThrowOnError extends boolean = true>(
  *
  * Lists LTI tools available or placed as tabs in a channel, including disabled or disallowed tools that already have a tab there, member-read access, any placement or launch restriction, and the resource link state. Returns no results for non-organization channel types that are not LTI contexts. Requires permission to update the channel (rejected for archived channels).
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-tabs** ·· [listLtiTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-tabs) ·· _lti-platform · cella_
+ * **GET /organizations/{organizationId}/lti-tabs** ·· [listLtiTabs](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-tabs) ·· _lti-platform · cella_
  *
  * @param {listLtiTabsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -2719,7 +2691,7 @@ export const listLtiTabs = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiTabsResponses, ListLtiTabsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiTabsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-tabs',
+    url: '/organizations/{organizationId}/lti-tabs',
     ...options,
   });
 
@@ -2728,10 +2700,9 @@ export const listLtiTabs = <ThrowOnError extends boolean = true>(
  *
  * Lists enabled LTI tool tabs in a channel that the caller can open, ordered by default until overridden by the channel's tab order. Member-audience tabs open for channel members and editor-audience tabs open for users with channel update permission; disabled tabs appear in the channel's LTI tabs list. Requires permission to read the channel.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links** ·· [listLtiResourceLinks](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
+ * **GET /organizations/{organizationId}/lti-resource-links** ·· [listLtiResourceLinks](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
  *
  * @param {listLtiResourceLinksData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -2747,19 +2718,18 @@ export const listLtiResourceLinks = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiResourceLinksResponses, ListLtiResourceLinksErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiResourceLinksResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links',
+    url: '/organizations/{organizationId}/lti-resource-links',
     ...options,
   });
 
 /**
  * Create LTI resource link
  *
- * Places an approved LTI installation from the organization's tenant into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.
+ * Places an approved LTI installation of the organization into a channel as a launchable tab. Each channel supports at most one tab per installation, and non-organization channel types without an LTI context are not eligible. Requires permission to update the channel.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links** ·· [createLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
+ * **POST /organizations/{organizationId}/lti-resource-links** ·· [createLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/organizations/{organizationId}/lti-resource-links) ·· _lti-platform · cella_
  *
  * @param {createLtiResourceLinkData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.channelId - `string`
  * @param {enum} options.body.channelType - `enum`
@@ -2773,7 +2743,7 @@ export const createLtiResourceLink = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateLtiResourceLinkResponses, CreateLtiResourceLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateLtiResourceLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links',
+    url: '/organizations/{organizationId}/lti-resource-links',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2786,10 +2756,9 @@ export const createLtiResourceLink = <ThrowOnError extends boolean = true>(
  *
  * Permanently deletes an LTI resource link tab and any pending launches. Data stored by the LTI tool under this resource link ID may be lost; disable the tab instead to preserve it. Requires permission to update the channel.
  *
- * **DELETE /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [deleteLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
+ * **DELETE /organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [deleteLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/DELETE/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
  * @param {deleteLtiResourceLinkData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
@@ -2800,7 +2769,7 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
   (options.client ?? client).delete<DeleteLtiResourceLinkResponses, DeleteLtiResourceLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDeleteLtiResourceLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}',
+    url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}',
     ...options,
   });
 
@@ -2809,10 +2778,9 @@ export const deleteLtiResourceLink = <ThrowOnError extends boolean = true>(
  *
  * Updates a resource link's audience or enabled state while preserving its ID. Requires permission to update the channel; enabling also requires an active LTI installation allowed in the channel's type.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [updateLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
+ * **PATCH /organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}** ·· [updateLtiResourceLink](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/PATCH/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}) ·· _lti-platform · cella_
  *
  * @param {updateLtiResourceLinkData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
  * @param {enum=} options.body.audience - `enum` (optional)
@@ -2825,7 +2793,7 @@ export const updateLtiResourceLink = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateLtiResourceLinkResponses, UpdateLtiResourceLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateLtiResourceLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}',
+    url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -2838,10 +2806,9 @@ export const updateLtiResourceLink = <ThrowOnError extends boolean = true>(
  *
  * Creates a single-use, session-bound launch record for the signed-in user and returns the login initiation URL to load in a frame. The launch endpoint re-verifies channel read access, tab audience, and session binding before issuing the ID token. Returns 404 if the user lacks channel read access or audience eligibility, 409 if the tab is disabled, the tool is inactive, or the channel type is disallowed, and 403 if the channel is archived.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch** ·· [startLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch) ·· _lti-platform · cella_
+ * **POST /organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch** ·· [startLtiLaunch](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/POST/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch) ·· _lti-platform · cella_
  *
  * @param {startLtiLaunchData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.ltiResourceLinkId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 429
@@ -2852,7 +2819,7 @@ export const startLtiLaunch = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<StartLtiLaunchResponses, StartLtiLaunchErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zStartLtiLaunchResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch',
+    url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch',
     ...options,
   });
 
@@ -2861,10 +2828,9 @@ export const startLtiLaunch = <ThrowOnError extends boolean = true>(
  *
  * Returns channel members in LTI Names and Role Provisioning Services 2.0 (NRPS) format for an installed tool's access token, scoped to the installation's least-privileged visibility and ordered by ID. Each entry includes the launch `sub`, LTI roles, and released personal claims; paginate with the `Link` header (`limit` is a hint of at least 25, while `rlid` filtering and differences links are not supported). Returns 403 if the tool has no open tab in that channel or the channel type is unsupported.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}** ·· [listLtiMembers](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}) ·· _lti-platform · cella_
+ * **GET /organizations/{organizationId}/lti-members/{channelType}/{channelId}** ·· [listLtiMembers](https://www.cellajs.com/docs/operations?operationTag=lti-platform#tag/lti-platform/GET/organizations/{organizationId}/lti-members/{channelType}/{channelId}) ·· _lti-platform · cella_
  *
  * @param {listLtiMembersData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.channelId - `string`
  * @param {enum} options.path.channelType - `enum`
@@ -2880,7 +2846,7 @@ export const listLtiMembers = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiMembersResponses, ListLtiMembersErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiMembersResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}',
+    url: '/organizations/{organizationId}/lti-members/{channelType}/{channelId}',
     ...options,
   });
 
@@ -2909,10 +2875,9 @@ export const initiateLtiLaunchLogin = <ThrowOnError extends boolean = true>(
  *
  * Returns RFC 9728 metadata for this organization's MCP endpoint, including its resource identifier, authorization server, and supported scopes.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource** ·· [getMcpProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/GET/tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource) ·· _mcp · cella_
+ * **GET /organizations/{organizationId}/mcp/.well-known/oauth-protected-resource** ·· [getMcpProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/GET/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource) ·· _mcp · cella_
  *
  * @param {getMcpProtectedResourceMetadataData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
@@ -2922,7 +2887,7 @@ export const getMcpProtectedResourceMetadata = <ThrowOnError extends boolean = t
   (options.client ?? client).get<GetMcpProtectedResourceMetadataResponses, GetMcpProtectedResourceMetadataErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetMcpProtectedResourceMetadataResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource',
+    url: '/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource',
     ...options,
   });
 
@@ -2931,10 +2896,9 @@ export const getMcpProtectedResourceMetadata = <ThrowOnError extends boolean = t
  *
  * Handles Model Context Protocol (JSON-RPC 2.0 over Streamable HTTP) requests (`initialize`, `tools/list`, `tools/call`) authenticated with an authorization server access token. Missing tokens return 401 with a `WWW-Authenticate` metadata challenge (adding `invalid_token` for invalid tokens or API keys); out-of-scope calls return 403 with a step-up scope challenge (or per-item `insufficient_scope` errors in a 200 batch response with the challenge). Disallowed browser `Origin` headers return 403, unsupported `MCP-Protocol-Version` headers return 400, and `GET`/`DELETE` return 405 because no streams or sessions are maintained.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/mcp** ·· [receiveMcpMessage](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/tenants/{tenantId}/organizations/{organizationId}/mcp) ·· _mcp · cella_
+ * **POST /organizations/{organizationId}/mcp** ·· [receiveMcpMessage](https://www.cellajs.com/docs/operations?operationTag=mcp#tag/mcp/POST/organizations/{organizationId}/mcp) ·· _mcp · cella_
  *
  * @param {receiveMcpMessageData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 202, 400, 401, 403, 404, 413, 415, 429
  */
@@ -2943,7 +2907,7 @@ export const receiveMcpMessage = <ThrowOnError extends boolean = true>(
 ): RequestResult<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'> =>
   (options.client ?? client).post<ReceiveMcpMessageResponses, ReceiveMcpMessageErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/mcp',
+    url: '/organizations/{organizationId}/mcp',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3208,12 +3172,12 @@ export const deleteAuthorizedApp = <ThrowOnError extends boolean = true>(
 /**
  * Protected resource metadata (API)
  *
- * Returns RFC 9728 metadata for this tenant as an API resource, including its resource identifier, authorization server, and supported scopes.
+ * Returns RFC 9728 metadata for this organization's API resource, including its resource identifier, authorization server, and supported scopes.
  *
- * **GET /tenants/{tenantId}/.well-known/oauth-protected-resource** ·· [getApiProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=oauth-server#tag/oauth-server/GET/tenants/{tenantId}/.well-known/oauth-protected-resource) ·· _oauth-server · cella_
+ * **GET /organizations/{organizationId}/.well-known/oauth-protected-resource** ·· [getApiProtectedResourceMetadata](https://www.cellajs.com/docs/operations?operationTag=oauth-server#tag/oauth-server/GET/organizations/{organizationId}/.well-known/oauth-protected-resource) ·· _oauth-server · cella_
  *
  * @param {getApiProtectedResourceMetadataData} options
- * @param {string} options.path.tenantId - `string`
+ * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 400, 404, 429
  */
 export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = true>(
@@ -3222,7 +3186,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
   (options.client ?? client).get<GetApiProtectedResourceMetadataResponses, GetApiProtectedResourceMetadataErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetApiProtectedResourceMetadataResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/.well-known/oauth-protected-resource',
+    url: '/organizations/{organizationId}/.well-known/oauth-protected-resource',
     ...options,
   });
 
@@ -3231,10 +3195,9 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
  *
  * Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:invite) ·· _memberships · cella_
+ * **POST /organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
  * @param {inviteMembersData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
@@ -3248,7 +3211,7 @@ export const inviteMembers = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<InviteMembersResponses, InviteMembersErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zInviteMembersResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/members:invite',
+    url: '/organizations/{organizationId}/members:invite',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3261,10 +3224,9 @@ export const inviteMembers = <ThrowOnError extends boolean = true>(
  *
  * Previews the invite outcome for each email using members and channel invitations visible to the caller, without making changes or sending emails. Requires update permission on the channel.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/members:check-invite** ·· [checkMemberInvite](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:check-invite) ·· _memberships · cella_
+ * **POST /organizations/{organizationId}/members:check-invite** ·· [checkMemberInvite](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/members:check-invite) ·· _memberships · cella_
  *
  * @param {checkMemberInviteData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
@@ -3277,7 +3239,7 @@ export const checkMemberInvite = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CheckMemberInviteResponses, CheckMemberInviteErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCheckMemberInviteResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/members:check-invite',
+    url: '/organizations/{organizationId}/members:check-invite',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3290,10 +3252,9 @@ export const checkMemberInvite = <ThrowOnError extends boolean = true>(
  *
  * Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/members:batch-delete** ·· [batchDeleteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete) ·· _memberships · cella_
+ * **POST /organizations/{organizationId}/members:batch-delete** ·· [batchDeleteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/members:batch-delete) ·· _memberships · cella_
  *
  * @param {batchDeleteMembersData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.query.channelId - `string`
  * @param {enum} options.query.channelType - `enum`
@@ -3306,7 +3267,7 @@ export const batchDeleteMembers = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchDeleteMembersResponses, BatchDeleteMembersErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchDeleteMembersResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete',
+    url: '/organizations/{organizationId}/members:batch-delete',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3319,10 +3280,9 @@ export const batchDeleteMembers = <ThrowOnError extends boolean = true>(
  *
  * Updates a membership's role or self-only display fields (muted, hidden, display order; at least one field required). Display fields are returned only on the caller's own membership, with default ordering moving hidden rows to the top of hidden and shown rows to the bottom of active. Role changes or editing another member require channel update permission; admin roles require step-up authentication.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}** ·· [updateMembership](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/PATCH/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}) ·· _memberships · cella_
+ * **PATCH /organizations/{organizationId}/memberships/{membershipId}** ·· [updateMembership](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/PATCH/organizations/{organizationId}/memberships/{membershipId}) ·· _memberships · cella_
  *
  * @param {updateMembershipData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.membershipId - `string`
  * @param {enum=} options.body.role - `enum` (optional)
@@ -3337,7 +3297,7 @@ export const updateMembership = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateMembershipResponses, UpdateMembershipErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateMembershipResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}',
+    url: '/organizations/{organizationId}/memberships/{membershipId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3350,10 +3310,9 @@ export const updateMembership = <ThrowOnError extends boolean = true>(
  *
  * Lists members of a channel entity with their membership data for callers permitted to view the channel's users. Pass `?include=counts` for per-member counts and `?include=mfa` for `mfaRequired` (returned only to organization admins).
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/members** ·· [listMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/members) ·· _memberships · cella_
+ * **GET /organizations/{organizationId}/members** ·· [listMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/organizations/{organizationId}/members) ·· _memberships · cella_
  *
  * @param {listMembersData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -3373,7 +3332,7 @@ export const listMembers = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListMembersResponses, ListMembersErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListMembersResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/members',
+    url: '/organizations/{organizationId}/members',
     ...options,
   });
 
@@ -3382,10 +3341,9 @@ export const listMembers = <ThrowOnError extends boolean = true>(
  *
  * Lists draft and pending invitations for a channel entity (including archived channels). Requires channel update permission and permission to read its users. Each row includes the target email, role, and inviter identically regardless of whether an account exists for that email.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/invitations** ·· [listInvitations](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/tenants/{tenantId}/organizations/{organizationId}/invitations) ·· _memberships · cella_
+ * **GET /organizations/{organizationId}/invitations** ·· [listInvitations](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/GET/organizations/{organizationId}/invitations) ·· _memberships · cella_
  *
  * @param {listInvitationsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -3401,7 +3359,7 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListInvitationsResponses, ListInvitationsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListInvitationsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/invitations',
+    url: '/organizations/{organizationId}/invitations',
     ...options,
   });
 
@@ -3410,10 +3368,9 @@ export const listInvitations = <ThrowOnError extends boolean = true>(
  *
  * Resends the email for a pending invitation by ID, issuing a fresh token when applicable (draft invitations wait until the channel is published). Skips sending if the tenant already emailed that address today, returning 204 for any pending invitation and 429 past the tenant's daily limit. Requires channel update permission and permission to assign the invitation's role; invitees with expired tokens should use the public auth resend endpoint.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
+ * **POST /organizations/{organizationId}/invitations/{invitationId}:resend** ·· [resendInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/invitations/{invitationId}:resend) ·· _memberships · cella_
  *
  * @param {resendInvitationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.invitationId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
@@ -3424,7 +3381,7 @@ export const resendInvitation = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<ResendInvitationResponses, ResendInvitationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zResendInvitationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend',
+    url: '/organizations/{organizationId}/invitations/{invitationId}:resend',
     ...options,
   });
 
@@ -3433,10 +3390,9 @@ export const resendInvitation = <ThrowOnError extends boolean = true>(
  *
  * Withdraws a pending invitation by ID and invalidates its links to free the seat. Declined invitations cannot be withdrawn. Requires channel update permission and permission to assign the invitation's role.
  *
- * **DELETE /tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}** ·· [deleteInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/DELETE/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}) ·· _memberships · cella_
+ * **DELETE /organizations/{organizationId}/invitations/{invitationId}** ·· [deleteInvitation](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/DELETE/organizations/{organizationId}/invitations/{invitationId}) ·· _memberships · cella_
  *
  * @param {deleteInvitationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.invitationId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
@@ -3447,7 +3403,7 @@ export const deleteInvitation = <ThrowOnError extends boolean = true>(
   (options.client ?? client).delete<DeleteInvitationResponses, DeleteInvitationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDeleteInvitationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}',
+    url: '/organizations/{organizationId}/invitations/{invitationId}',
     ...options,
   });
 
@@ -3660,10 +3616,10 @@ export const resubscribeNotifications = <ThrowOnError extends boolean = true>(
  *
  * Creates an organization in a new tenant of its own, with the caller as its admin, up to the app's limit of tenants per user. The request body accepts one item; anonymous sessions cannot create organizations.
  *
- * **POST /tenants/-/organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/-/organizations:batch-create) ·· _organizations · cella · channel_
+ * **POST /organizations:batch-create** ·· [batchCreateOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/organizations:batch-create) ·· _organizations · cella · channel_
  *
  * @param {batchCreateOrganizationsData} options
- * @returns Possible status codes: 201, 400, 401, 403, 413, 415, 429
+ * @returns Possible status codes: 201, 400, 401, 403, 409, 413, 415, 429
  */
 export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
   options: Options<BatchCreateOrganizationsData, ThrowOnError>,
@@ -3671,7 +3627,32 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<BatchCreateOrganizationsResponses, BatchCreateOrganizationsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zBatchCreateOrganizationsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/-/organizations:batch-create',
+    url: '/organizations:batch-create',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  });
+
+/**
+ * Check organization slug
+ *
+ * Checks whether a slug is available for a new or renamed organization. Organization slugs are unique across tenants: a slug any organization holds is unavailable.
+ *
+ * **POST /organizations:check-slug** ·· [checkOrganizationSlug](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/organizations:check-slug) ·· _organizations · cella · channel_
+ *
+ * @param {checkOrganizationSlugData} options
+ * @param {string} options.body.slug - `string`
+ * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
+ */
+export const checkOrganizationSlug = <ThrowOnError extends boolean = true>(
+  options: Options<CheckOrganizationSlugData, ThrowOnError>,
+): RequestResult<CheckOrganizationSlugResponses, CheckOrganizationSlugErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).post<CheckOrganizationSlugResponses, CheckOrganizationSlugErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zCheckOrganizationSlugResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations:check-slug',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3682,9 +3663,9 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
 /**
  * Get list of organizations
  *
- * Lists organizations across tenants (use `-` as the tenant ID to query all tenants). When `memberUserId` is provided, returns that user's organizations visible to the caller.
+ * Lists organizations across tenants. When `memberUserId` is provided, returns that user's organizations visible to the caller. `slug` narrows the list to the organization with that exact slug.
  *
- * **GET /tenants/-/organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/-/organizations) ·· _organizations · cella · channel_
+ * **GET /organizations** ·· [listOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/organizations) ·· _organizations · cella · channel_
  *
  * @param {listOrganizationsData} options
  * @param {string=} options.query.pageToken - `string` (optional)
@@ -3696,6 +3677,7 @@ export const batchCreateOrganizations = <ThrowOnError extends boolean = true>(
  * @param {enum=} options.query.role - `enum` (optional)
  * @param {enum | boolean=} options.query.excludeHidden - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
+ * @param {string=} options.query.slug - `string` (optional)
  * @returns Possible status codes: 200, 400, 401, 403, 429
  */
 export const listOrganizations = <ThrowOnError extends boolean = true>(
@@ -3704,21 +3686,40 @@ export const listOrganizations = <ThrowOnError extends boolean = true>(
   (options?.client ?? client).get<ListOrganizationsResponses, ListOrganizationsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListOrganizationsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/-/organizations',
+    url: '/organizations',
+    ...options,
+  });
+
+/**
+ * Delete organization
+ *
+ * Deletes an organization by marking its tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.
+ *
+ * **DELETE /organizations/{organizationId}** ·· [deleteOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/DELETE/organizations/{organizationId}) ·· _organizations · cella · channel_
+ *
+ * @param {deleteOrganizationData} options
+ * @param {string} options.path.organizationId - `string`
+ * @returns Possible status codes: 204, 400, 401, 403, 404, 412, 429
+ */
+export const deleteOrganization = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteOrganizationData, ThrowOnError>,
+): RequestResult<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteOrganizationResponses, DeleteOrganizationErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteOrganizationResponse.parseAsync(data),
+    responseStyle: 'data',
+    url: '/organizations/{organizationId}',
     ...options,
   });
 
 /**
  * Get organization
  *
- * Retrieves an organization within a tenant by ID, or by slug when `?slug=true` is passed. Scoped API keys and access tokens do not receive `counts`.
+ * Retrieves an organization by ID. Scoped API keys and access tokens do not receive `counts`.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
+ * **GET /organizations/{organizationId}** ·· [getOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/GET/organizations/{organizationId}) ·· _organizations · cella · channel_
  *
  * @param {getOrganizationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
- * @param {enum | boolean=} options.query.slug - `enum | boolean` (optional)
  * @param {string=} options.query.include - `string` (optional)
  * @returns Possible status codes: 200, 304, 400, 401, 403, 404, 412, 429
  */
@@ -3728,19 +3729,18 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<GetOrganizationResponses, GetOrganizationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetOrganizationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}',
+    url: '/organizations/{organizationId}',
     ...options,
   });
 
 /**
  * Update organization
  *
- * Updates an organization within a tenant.
+ * Updates an organization.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}** ·· [updateOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/PATCH/tenants/{tenantId}/organizations/{organizationId}) ·· _organizations · cella · channel_
+ * **PATCH /organizations/{organizationId}** ·· [updateOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/PATCH/organizations/{organizationId}) ·· _organizations · cella · channel_
  *
  * @param {updateOrganizationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.body.slug - `string` (optional)
  * @param {string=} options.body.name - `string` (optional)
@@ -3759,7 +3759,7 @@ export const getOrganization = <ThrowOnError extends boolean = true>(
  * @param {object=} options.body.organizationFlags - `object` (optional)
  * @param {object=} options.body.setupConfig - `object` (optional)
  * @param {object=} options.body.toolsConfig - `object` (optional)
- * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 413, 415, 429
+ * @returns Possible status codes: 200, 400, 401, 403, 404, 409, 412, 413, 415, 429
  */
 export const updateOrganization = <ThrowOnError extends boolean = true>(
   options: Options<UpdateOrganizationData, ThrowOnError>,
@@ -3767,7 +3767,7 @@ export const updateOrganization = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateOrganizationResponses, UpdateOrganizationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateOrganizationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}',
+    url: '/organizations/{organizationId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3780,10 +3780,9 @@ export const updateOrganization = <ThrowOnError extends boolean = true>(
  *
  * Publishes a draft organization and sends its draft invitations for all non-prepare roles. Idempotent: calling again on a published organization sends any remaining unsent invitations.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}:publish** ·· [publishOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations/{organizationId}:publish) ·· _organizations · cella · channel_
+ * **POST /organizations/{organizationId}:publish** ·· [publishOrganization](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/organizations/{organizationId}:publish) ·· _organizations · cella · channel_
  *
  * @param {publishOrganizationData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 412, 429
  */
@@ -3793,34 +3792,8 @@ export const publishOrganization = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<PublishOrganizationResponses, PublishOrganizationErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zPublishOrganizationResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}:publish',
+    url: '/organizations/{organizationId}:publish',
     ...options,
-  });
-
-/**
- * Delete organizations
- *
- * Deletes organizations by ID within a tenant by marking the tenant as deleted. Members lose access immediately, and all data is purged after the deleted-tenant retention period unless restored by a system admin.
- *
- * **POST /tenants/{tenantId}/organizations:batch-delete** ·· [batchDeleteOrganizations](https://www.cellajs.com/docs/operations?operationTag=organizations#tag/organizations/POST/tenants/{tenantId}/organizations:batch-delete) ·· _organizations · cella · channel_
- *
- * @param {batchDeleteOrganizationsData} options
- * @param {string} options.path.tenantId - `string`
- * @param {string[]} options.body.ids - `string[]`
- * @returns Possible status codes: 200, 400, 401, 403, 413, 415, 429
- */
-export const batchDeleteOrganizations = <ThrowOnError extends boolean = true>(
-  options: Options<BatchDeleteOrganizationsData, ThrowOnError>,
-): RequestResult<BatchDeleteOrganizationsResponses, BatchDeleteOrganizationsErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).post<BatchDeleteOrganizationsResponses, BatchDeleteOrganizationsErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zBatchDeleteOrganizationsResponse.parseAsync(data),
-    responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations:batch-delete',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
   });
 
 /**
@@ -3914,10 +3887,9 @@ export const getUnseenCounts = <ThrowOnError extends boolean = true>(
  *
  * Records that the current user has viewed one or more product entities, deduplicating existing entries and incrementing view counts for newly seen items.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}:mark-seen** ·· [markSeen](https://www.cellajs.com/docs/operations?operationTag=seen#tag/seen/POST/tenants/{tenantId}/organizations/{organizationId}:mark-seen) ·· _seen · cella_
+ * **POST /organizations/{organizationId}:mark-seen** ·· [markSeen](https://www.cellajs.com/docs/operations?operationTag=seen#tag/seen/POST/organizations/{organizationId}:mark-seen) ·· _seen · cella_
  *
  * @param {markSeenData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string[]} options.body.productIds - `string[]`
  * @param {enum} options.body.productType - `enum`
@@ -3929,7 +3901,7 @@ export const markSeen = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<MarkSeenResponses, MarkSeenErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zMarkSeenResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}:mark-seen',
+    url: '/organizations/{organizationId}:mark-seen',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3942,10 +3914,9 @@ export const markSeen = <ThrowOnError extends boolean = true>(
  *
  * Lists the service accounts of this organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/service-accounts** ·· [listServiceAccounts](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/GET/tenants/{tenantId}/organizations/{organizationId}/service-accounts) ·· _service-accounts · cella_
+ * **GET /organizations/{organizationId}/service-accounts** ·· [listServiceAccounts](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/GET/organizations/{organizationId}/service-accounts) ·· _service-accounts · cella_
  *
  * @param {listServiceAccountsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -3959,7 +3930,7 @@ export const listServiceAccounts = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListServiceAccountsResponses, ListServiceAccountsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListServiceAccountsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts',
+    url: '/organizations/{organizationId}/service-accounts',
     ...options,
   });
 
@@ -3968,10 +3939,9 @@ export const listServiceAccounts = <ThrowOnError extends boolean = true>(
  *
  * Creates a service account bound to this organization with the specified role (capped at the caller's role), optionally issuing its first API key.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts** ·· [createServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts) ·· _service-accounts · cella_
+ * **POST /organizations/{organizationId}/service-accounts** ·· [createServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/organizations/{organizationId}/service-accounts) ·· _service-accounts · cella_
  *
  * @param {createServiceAccountData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.body.name - `string`
  * @param {enum} options.body.role - `enum`
@@ -3984,7 +3954,7 @@ export const createServiceAccount = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateServiceAccountResponses, CreateServiceAccountErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateServiceAccountResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts',
+    url: '/organizations/{organizationId}/service-accounts',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3997,10 +3967,9 @@ export const createServiceAccount = <ThrowOnError extends boolean = true>(
  *
  * Renames, disables, or re-enables a service account. Active accounts are disabled rather than deleted, and a pending LTI tool installation changes status only through approval or rejection.
  *
- * **PATCH /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}** ·· [updateServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/PATCH/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}) ·· _service-accounts · cella_
+ * **PATCH /organizations/{organizationId}/service-accounts/{serviceAccountId}** ·· [updateServiceAccount](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/PATCH/organizations/{organizationId}/service-accounts/{serviceAccountId}) ·· _service-accounts · cella_
  *
  * @param {updateServiceAccountData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.serviceAccountId - `string`
  * @param {string=} options.body.name - `string` (optional)
@@ -4013,7 +3982,7 @@ export const updateServiceAccount = <ThrowOnError extends boolean = true>(
   (options.client ?? client).patch<UpdateServiceAccountResponses, UpdateServiceAccountErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zUpdateServiceAccountResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}',
+    url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -4026,10 +3995,9 @@ export const updateServiceAccount = <ThrowOnError extends boolean = true>(
  *
  * Lists the API keys of a service account. Secrets are never returned.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [listApiKeys](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/GET/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
+ * **GET /organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [listApiKeys](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/GET/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
  *
  * @param {listApiKeysData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.serviceAccountId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
@@ -4043,7 +4011,7 @@ export const listApiKeys = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListApiKeysResponses, ListApiKeysErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListApiKeysResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys',
+    url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys',
     ...options,
   });
 
@@ -4052,10 +4020,9 @@ export const listApiKeys = <ThrowOnError extends boolean = true>(
  *
  * Issues an API key for a service account and returns the plaintext secret once. Passing `rollFrom` keeps the previous key valid during the overlap window; app and LTI tool service accounts authenticate via their registration and cannot issue API keys.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [createApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
+ * **POST /organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys** ·· [createApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys) ·· _service-accounts · cella_
  *
  * @param {createApiKeyData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.serviceAccountId - `string`
  * @returns Possible status codes: 201, 400, 401, 403, 404, 409, 413, 415, 429
@@ -4066,7 +4033,7 @@ export const createApiKey = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateApiKeyResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys',
+    url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -4079,10 +4046,9 @@ export const createApiKey = <ThrowOnError extends boolean = true>(
  *
  * Revokes an API key across all processes within 10 seconds while preserving the record for auditing.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke** ·· [revokeApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke) ·· _service-accounts · cella_
+ * **POST /organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke** ·· [revokeApiKey](https://www.cellajs.com/docs/operations?operationTag=service-accounts#tag/service-accounts/POST/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke) ·· _service-accounts · cella_
  *
  * @param {revokeApiKeyData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.serviceAccountId - `string`
  * @param {string} options.path.apiKeyId - `string`
@@ -4094,7 +4060,7 @@ export const revokeApiKey = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<RevokeApiKeyResponses, RevokeApiKeyErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zRevokeApiKeyResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke',
+    url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke',
     ...options,
   });
 
@@ -4522,10 +4488,9 @@ export const updateConnection = <ThrowOnError extends boolean = true>(
  *
  * Lists LTI platforms registered for the organization's tenant. Requires permission to update the organization.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/tenants/{tenantId}/organizations/{organizationId}/connections) ·· _connections · cella_
+ * **GET /organizations/{organizationId}/connections** ·· [listLtiConnections](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/GET/organizations/{organizationId}/connections) ·· _connections · cella_
  *
  * @param {listLtiConnectionsData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string=} options.query.pageToken - `string` (optional)
  * @param {integer=} options.query.maxPageSize - `integer` (optional)
@@ -4538,7 +4503,7 @@ export const listLtiConnections = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<ListLtiConnectionsResponses, ListLtiConnectionsErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zListLtiConnectionsResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/connections',
+    url: '/organizations/{organizationId}/connections',
     ...options,
   });
 
@@ -4547,10 +4512,9 @@ export const listLtiConnections = <ThrowOnError extends boolean = true>(
  *
  * Creates a single-use Dynamic Registration link for registering an LTI platform connection under the organization's tenant. The raw link is returned once and stored only as a hash; the first party to open it completes registration. Requires permission to update the organization.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
+ * **POST /organizations/{organizationId}/connections:create-lti-registration-link** ·· [createLtiRegistrationLink](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/POST/organizations/{organizationId}/connections:create-lti-registration-link) ·· _connections · cella_
  *
  * @param {createLtiRegistrationLinkData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
@@ -4560,7 +4524,7 @@ export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<CreateLtiRegistrationLinkResponses, CreateLtiRegistrationLinkErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zCreateLtiRegistrationLinkResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link',
+    url: '/organizations/{organizationId}/connections:create-lti-registration-link',
     ...options,
   });
 
@@ -4569,10 +4533,9 @@ export const createLtiRegistrationLink = <ThrowOnError extends boolean = true>(
  *
  * Deletes an LTI connection, blocking future launches from that platform and ending all active sessions started by its launches. Existing user identities and memberships are preserved.
  *
- * **DELETE /tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
+ * **DELETE /organizations/{organizationId}/connections/{connectionId}** ·· [deleteLtiConnection](https://www.cellajs.com/docs/operations?operationTag=connections#tag/connections/DELETE/organizations/{organizationId}/connections/{connectionId}) ·· _connections · cella_
  *
  * @param {deleteLtiConnectionData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {string} options.path.connectionId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 404, 429
@@ -4583,7 +4546,7 @@ export const deleteLtiConnection = <ThrowOnError extends boolean = true>(
   (options.client ?? client).delete<DeleteLtiConnectionResponses, DeleteLtiConnectionErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zDeleteLtiConnectionResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}',
+    url: '/organizations/{organizationId}/connections/{connectionId}',
     ...options,
   });
 
@@ -4618,12 +4581,11 @@ export const listUsers = <ThrowOnError extends boolean = true>(
 /**
  * Get Yjs token
  *
- * Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity, tenant, and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.
+ * Returns an Ed25519-signed token for collaboratively editing a product entity the caller can update, scoped to the entity and organization with a 90-second TTL. The Yjs relay verifies it offline using the public key and closes the socket on expiry unless the client refreshes the token first. Costs no API points.
  *
- * **GET /tenants/{tenantId}/organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/tenants/{tenantId}/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
+ * **GET /organizations/{organizationId}/yjs/token** ·· [getYjsToken](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/GET/organizations/{organizationId}/yjs/token) ·· _yjs · cella_
  *
  * @param {getYjsTokenData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {enum} options.query.entityType - `enum`
  * @param {string} options.query.entityId - `string`
@@ -4635,7 +4597,7 @@ export const getYjsToken = <ThrowOnError extends boolean = true>(
   (options.client ?? client).get<GetYjsTokenResponses, GetYjsTokenErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zGetYjsTokenResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/token',
+    url: '/organizations/{organizationId}/yjs/token',
     ...options,
   });
 
@@ -4644,10 +4606,9 @@ export const getYjsToken = <ThrowOnError extends boolean = true>(
  *
  * Returns the document seed ID, missing Yjs update diff, and server state vector for a product entity when a client cannot reach the Yjs relay (uses POST because state vectors can exceed URL limits). Unopened documents are seeded from the stored description first; an unconvertible description returns 400 `invalid_request` and leaves the document unopened. Requires update permission on the entity and costs no API points.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/yjs/pull** ·· [pullYjsDocument](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/tenants/{tenantId}/organizations/{organizationId}/yjs/pull) ·· _yjs · cella_
+ * **POST /organizations/{organizationId}/yjs/pull** ·· [pullYjsDocument](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/organizations/{organizationId}/yjs/pull) ·· _yjs · cella_
  *
  * @param {pullYjsDocumentData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {enum} options.body.entityType - `enum`
  * @param {string} options.body.entityId - `string`
@@ -4660,7 +4621,7 @@ export const pullYjsDocument = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<PullYjsDocumentResponses, PullYjsDocumentErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zPullYjsDocumentResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/pull',
+    url: '/organizations/{organizationId}/yjs/pull',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -4673,10 +4634,9 @@ export const pullYjsDocument = <ThrowOnError extends boolean = true>(
  *
  * Appends a base64url-encoded Yjs update (max 512 KB) to a product entity's collaborative document for clients that cannot reach the Yjs relay, returning 200 once committed and forwarded to open sessions. A mismatched seed ID returns 409 `document_reseeded` with the current `meta.seedId` (or `null` if unseeded; pull to seed, then retry). Requires update permission on the entity and costs no API points.
  *
- * **POST /tenants/{tenantId}/organizations/{organizationId}/yjs/push** ·· [pushYjsUpdate](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/tenants/{tenantId}/organizations/{organizationId}/yjs/push) ·· _yjs · cella_
+ * **POST /organizations/{organizationId}/yjs/push** ·· [pushYjsUpdate](https://www.cellajs.com/docs/operations?operationTag=yjs#tag/yjs/POST/organizations/{organizationId}/yjs/push) ·· _yjs · cella_
  *
  * @param {pushYjsUpdateData} options
- * @param {string} options.path.tenantId - `string`
  * @param {string} options.path.organizationId - `string`
  * @param {enum} options.body.entityType - `enum`
  * @param {string} options.body.entityId - `string`
@@ -4690,7 +4650,7 @@ export const pushYjsUpdate = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<PushYjsUpdateResponses, PushYjsUpdateErrors, ThrowOnError, 'data'>({
     responseValidator: async (data) => await zPushYjsUpdateResponse.parseAsync(data),
     responseStyle: 'data',
-    url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/push',
+    url: '/organizations/{organizationId}/yjs/push',
     ...options,
     headers: {
       'Content-Type': 'application/json',

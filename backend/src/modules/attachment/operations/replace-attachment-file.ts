@@ -80,7 +80,7 @@ export async function replaceAttachmentFileOp(
     await dispatchMutation(txCtx, 'attachment.updated', { before: [entity], after: [updated] });
 
     const givenUp = Object.values(entity.keys).filter((key) => isSignableKey(key, entity.bucketName, entity.organizationId));
-    const named = await findNamedFileKeys(txCtx, { tenantId: entity.tenantId, keys: givenUp });
+    const named = await findNamedFileKeys(txCtx, { organizationId: entity.organizationId, keys: givenUp });
     return { attachment: updated, written: true, released: givenUp.filter((key) => !named.has(key)) };
   });
 

@@ -4,7 +4,7 @@ import { infiniteQueryOptions, queryOptions, useMutation, useQueryClient } from 
 import {
   type BatchCreateOrganizationsData,
   batchCreateOrganizations,
-  batchDeleteOrganizations,
+  deleteOrganization,
   getOrganization,
   type ListOrganizationsData,
   listOrganizations,
@@ -37,16 +37,16 @@ const keys = createEntityKeys<OrganizationFilters>('organization');
 
 registerEntityQueryKeys(keys);
 
-export const findOrganizationByIdOrSlug = (idOrSlug: string, tenantId: string) =>
-  findInCache<Organization>('organization', (org) => org.id === idOrSlug || (org.slug === idOrSlug && org.tenantId === tenantId));
+export const findOrganizationByIdOrSlug = (idOrSlug: string) =>
+  findInCache<Organization>('organization', (org) => org.id === idOrSlug || org.slug === idOrSlug);
 
-export const readOrganization = ({ id, tenantId }: ChannelReadParams) => getOrganization({ path: { tenantId, organizationId: id } });
+export const readOrganization = ({ id }: ChannelReadParams) => getOrganization({ path: { organizationId: id } });
 
 /** Keyed by id: the route resolves a slug on page load only. */
-export const organizationQueryOptions = (id: string, tenantId: string) =>
+export const organizationQueryOptions = (id: string) =>
   queryOptions({
     queryKey: keys.detail.byId(id),
-    queryFn: async (): Promise<EnrichedOrganization> => getOrganization({ path: { tenantId, organizationId: id }, query: { include: 'counts' } }),
+    queryFn: async (): Promise<EnrichedOrganization> => getOrganization({ path: { organizationId: id }, query: { include: 'counts' } }),
     structuralSharing: preserveIncluded,
     // Every tab mounts a reader of costly counts. The layout revalidates on entry; signals and catchup invalidate.
     refetchOnMount: false,
@@ -104,6 +104,8 @@ export const useOrganizationPublishMutation = () => {
   });
 };
 
-/** Takes organizations of one tenant only. */
-export const deleteOrganizations = (organizations: Organization[]) =>
-  batchDeleteOrganizations({ path: { tenantId: organizations[0].tenantId }, body: { ids: organizations.map(({ id }) => id) } });
+/** One request per organization: a refused delete throws. */
+export const deleteOrganizations = async (organizations: Organization[]) => {
+  await Promise.all(organizations.map(({ id }) => deleteOrganization({ path: { organizationId: id } })));
+  return { refusedIds: [] };
+};

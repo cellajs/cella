@@ -1,7 +1,6 @@
 // review:unreviewed
 
 import { bigint, boolean, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
-import { tenantIdLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { timestampColumns } from '#/db/utils/timestamp-columns';
 
@@ -10,9 +9,7 @@ export const deletedStorageTable = defineTable('deleted_storage', {
   id: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
   entityType: varchar({ length: 50 }).notNull(),
   entityId: uuid().notNull(),
-  /** Null for user rows, which have no tenant. */
-  tenantId: varchar({ length: tenantIdLength }),
-  /** Organization's own id for organization rows; null for users. */
+  /** Organization's own id for organization rows; null for users, which have no tenant. */
   organizationId: uuid(),
   /** Snapshot of the row's storage columns (`storage-columns.ts`). */
   storage: jsonb().$type<Record<string, unknown>>().notNull().default({}),

@@ -123,14 +123,13 @@ describe('trace link on exported logs', () => {
 // A monitor joins a log record to spans, and counts it per tenant kind, by ids under the keys spans use.
 describe('ids on exported logs', () => {
   it.each([
-    ['the tenant', { tenantId: 't1', tenantKind: 'test' }, { 'tenant.id': 't1', 'tenant.kind': 'test' }],
-    ['the organization', { organizationId: 'o1' }, { 'organization.id': 'o1' }],
+    ['the organization and its tenant kind', { organizationId: 'o1', tenantKind: 'test' }, { 'organization.id': 'o1', 'tenant.kind': 'test' }],
     ['the user', { userId: 'u1' }, { 'user.id': 'u1' }],
     ['the request', { requestId: 'r1' }, { 'request.id': 'r1' }],
     ['no sign-in session', { sessionId: 's1' }, {}],
     ['a key outside the table as written', { itemCount: 2, 'activity.subject_id': 'a1' }, { itemCount: 2, 'activity.subject_id': 'a1' }],
     ['a dotted key over its camelCase twin', { 'user.id': 'u2', userId: 'u1' }, { 'user.id': 'u2' }],
-    ['a dotted key over its camelCase twin written first', { tenantId: 't1', 'tenant.id': 't2' }, { 'tenant.id': 't2' }],
+    ['a dotted key over its camelCase twin written first', { organizationId: 'o1', 'organization.id': 'o2' }, { 'organization.id': 'o2' }],
   ])('names %s', (_name, fields, attributes) => {
     const record = toLogRecord({ time: 1, level: 30, msg: 'Done', ...fields }, { messageKey: 'msg', levels: { labels: { 30: 'info' } } });
     expect(record.attributes).toEqual(attributes);

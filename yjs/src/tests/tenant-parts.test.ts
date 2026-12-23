@@ -16,14 +16,14 @@ const { heldBy, releaseSocket, takeSocket } = await import('../collab/tenant-par
 
 const taken: [string, MockWebSocket][] = [];
 afterEach(() => {
-  for (const [tenantId, ws] of taken.splice(0)) releaseSocket(tenantId, ws);
+  for (const [organizationId, ws] of taken.splice(0)) releaseSocket(organizationId, ws);
 });
 
 /** An open socket of the tenant whose peer reads nothing until `drain`. */
-function stalledSocket(tenantId: string): MockWebSocket {
+function stalledSocket(organizationId: string): MockWebSocket {
   const ws = mockWebSocket({ holds: true });
-  takeSocket(tenantId, ws);
-  taken.push([tenantId, ws]);
+  takeSocket(organizationId, ws);
+  taken.push([organizationId, ws]);
   return ws;
 }
 
@@ -31,11 +31,11 @@ const frame = (bytes: number) => new Uint8Array(bytes);
 
 describe('unsent bytes', () => {
   it("must not let one tenant's unsent bytes pass its part: its largest holder is ended, the receiver gets the frame", () => {
-    const stalled = stalledSocket('tenant-a');
-    const reader = stalledSocket('tenant-a');
-    sendFrame('tenant-a', stalled, frame(700));
+    const stalled = stalledSocket('org-a');
+    const reader = stalledSocket('org-a');
+    sendFrame('org-a', stalled, frame(700));
 
-    sendFrame('tenant-a', reader, frame(100));
+    sendFrame('org-a', reader, frame(100));
 
     expect(stalled.terminated).toBe(true);
     expect(reader.terminated).toBe(false);
@@ -43,13 +43,13 @@ describe('unsent bytes', () => {
   });
 
   it("must not let a tenant within its part crowd out another at the relay's whole: the tenant that holds most loses its largest socket", () => {
-    const [a1, a2] = [stalledSocket('tenant-a'), stalledSocket('tenant-a')];
-    const [b1, b2] = [stalledSocket('tenant-b'), stalledSocket('tenant-b')];
-    sendFrame('tenant-a', a1, frame(300));
-    sendFrame('tenant-a', a2, frame(300));
-    sendFrame('tenant-b', b1, frame(350));
+    const [a1, a2] = [stalledSocket('org-a'), stalledSocket('org-a')];
+    const [b1, b2] = [stalledSocket('org-b'), stalledSocket('org-b')];
+    sendFrame('org-a', a1, frame(300));
+    sendFrame('org-a', a2, frame(300));
+    sendFrame('org-b', b1, frame(350));
 
-    sendFrame('tenant-b', b2, frame(100));
+    sendFrame('org-b', b2, frame(100));
 
     // tenant-b's socket holds more than any of tenant-a's, and keeps it.
     expect([a1.terminated, a2.terminated, b1.terminated]).toEqual([true, false, false]);
@@ -57,16 +57,16 @@ describe('unsent bytes', () => {
   });
 
   it('must not keep bytes charged once they left or their socket closed, nor give them back twice', () => {
-    const drained = stalledSocket('tenant-a');
-    const closed = stalledSocket('tenant-a');
-    sendFrame('tenant-a', drained, frame(700));
+    const drained = stalledSocket('org-a');
+    const closed = stalledSocket('org-a');
+    sendFrame('org-a', drained, frame(700));
     drained.drain();
-    sendFrame('tenant-a', closed, frame(700));
+    sendFrame('org-a', closed, frame(700));
     // As the socket's close does; ws runs a closed socket's send callbacks after it.
-    releaseSocket('tenant-a', closed);
+    releaseSocket('org-a', closed);
     closed.drain();
 
     expect(drained.terminated).toBe(false);
-    expect(heldBy('tenant-a')).toEqual({ sockets: 1, queuedBytes: 0, unsentBytes: 0 });
+    expect(heldBy('org-a')).toEqual({ sockets: 1, queuedBytes: 0, unsentBytes: 0 });
   });
 });

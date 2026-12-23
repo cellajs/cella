@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import type { YjsDocKey, YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import type { YjsSeed } from 'shared/documents/yjs-seed';
 import { yjsTokenSigningKey } from 'shared/documents/yjs-token';
 import { testYjsTokenKeyMaterial } from 'shared/testing/yjs-token-keys';
@@ -21,7 +21,6 @@ interface TokenOptions {
   userId: string;
   entityType?: string;
   entityId?: string;
-  tenantId?: string;
   organizationId?: string | null;
   exp?: number;
   /** Key material to sign with; defaults to the backend's test key, whose public half the relay holds. */
@@ -42,7 +41,6 @@ export function createSignedToken(opts: string | TokenOptions, exp?: number): st
     userId: o.userId,
     entityType: o.entityType ?? 'attachment',
     entityId: o.entityId ?? 'entity-1',
-    tenantId: o.tenantId ?? 'tenant-1',
     organizationId: o.organizationId ?? 'org-1',
     exp: o.exp ?? Date.now() + 30 * 60 * 1000,
   };
@@ -53,16 +51,16 @@ export function createExpiredToken(userId: string): string {
   return createSignedToken({ userId, exp: Date.now() - 1000 });
 }
 
-/** A document reference with defaults, in the shape a Yjs token's claims hold. */
-export function mockDocRef(overrides?: Partial<YjsDocRef>): YjsDocRef {
-  return { entityType: 'attachment', entityId: 'entity-1', tenantId: 'tenant-1', organizationId: 'org-1', ...overrides };
+/** A document key with defaults, in the shape a Yjs token's claims hold. */
+export function mockDocKey(overrides?: Partial<YjsDocKey>): YjsDocKey {
+  return { entityType: 'attachment', entityId: 'entity-1', organizationId: 'org-1', ...overrides };
 }
 
 /** A socket's context for the document `doc`, as its Yjs token names it. */
-export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocRef } = {}): SocketContext {
+export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocKey } = {}): SocketContext {
   return {
     userId: overrides.userId ?? 'user-1',
-    doc: overrides.doc ?? mockDocRef(),
+    doc: overrides.doc ?? mockDocKey(),
     expiresAt: Date.now() + 30 * 60 * 1000,
     renewedAt: 0,
     awaitingReply: false,
@@ -71,7 +69,7 @@ export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocRef 
 }
 
 /** The fake storage's key for a document. */
-export const storageKey = ({ tenantId, entityType, entityId }: YjsDocKey) => `${tenantId}:${entityType}:${entityId}`;
+export const storageKey = ({ organizationId, entityType, entityId }: YjsDocKey) => `${organizationId}:${entityType}:${entityId}`;
 
 const YMessage = { Sync: 0, Awareness: 1, SeedId: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
 const YSync = { Step1: 0, Step2: 1, Update: 2 } as const;
@@ -228,7 +226,6 @@ export const storageMock = () => ({
   retireDocument: vi.fn().mockResolvedValue(undefined),
   stampDocumentActive: vi.fn().mockResolvedValue({ exists: true, lastLogId: null }),
   findOrphanedLogs: vi.fn().mockResolvedValue([]),
-  findDocumentRef: vi.fn().mockResolvedValue(null),
 });
 
 /** A logged row; `userId` is null for an outside write. */
@@ -275,7 +272,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       await wait('findDocument');
       return read(key(doc));
     }),
-    seedDocument: vi.fn(async (doc: YjsDocRef, toSeed: (description: string | null) => YjsSeed) => {
+    seedDocument: vi.fn(async (doc: YjsDocKey, toSeed: (description: string | null) => YjsSeed) => {
       await wait('seedDocument');
       const k = key(doc);
       if (gone.has(k)) return null;
@@ -288,7 +285,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
     /** A test omits `seedId` to arrange a log; the relay passes one and appends only to that seed id's row. */
     appendUpdate: vi.fn(
       async (
-        doc: YjsDocRef,
+        doc: YjsDocKey,
         userId: string | null,
         payload: Uint8Array,
         seedId?: string,
@@ -346,11 +343,7 @@ export function fakeStorage(delay?: (call: string) => Promise<void> | undefined)
       const log = logs.get(key(doc)) ?? [];
       return { exists: bases.has(key(doc)), lastLogId: bases.has(key(doc)) ? (log.at(-1)?.id ?? null) : null };
     }),
-    findOrphanedLogs: vi.fn(async (): Promise<YjsDocRef[]> => []),
-    findDocumentRef: vi.fn(async ({ entityType, entityId, tenantId }: YjsDocKey) => {
-      await wait('findDocumentRef');
-      return bases.has(key({ entityType, entityId, tenantId })) ? mockDocRef({ entityType, entityId, tenantId }) : null;
-    }),
+    findOrphanedLogs: vi.fn(async (): Promise<YjsDocKey[]> => []),
   };
   return store;
 }

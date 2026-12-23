@@ -123,10 +123,10 @@ describe('Page tokens', async () => {
 
   // A grid and a table of one list share their pages and ask for different fields.
   it('opens with another include', async () => {
-    const first = await read('/tenants/-/organizations', { maxPageSize: '1', include: 'counts,members' });
+    const first = await read('/organizations', { maxPageSize: '1', include: 'counts,members' });
     expect(first.body.nextPageToken).toEqual(expect.any(String));
 
-    const next = await read('/tenants/-/organizations', { pageToken: first.body.nextPageToken ?? '', maxPageSize: '1', include: 'counts' });
+    const next = await read('/organizations', { pageToken: first.body.nextPageToken ?? '', maxPageSize: '1', include: 'counts' });
     expect(next.status).toBe(200);
     expect(next.body.results[0]?.id).not.toBe(first.body.results[0]?.id);
   });

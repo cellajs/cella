@@ -6,7 +6,7 @@ import { membersRouteSearchParamsSchema, membersSearchDefaults } from '~/modules
 import { EmbeddedOrganizationComponent } from '~/modules/organization/route-components/embedded';
 import { pageHead } from '~/utils/app-title';
 
-export const Route = createFileRoute('/embed/$tenantId/$organizationSlug/organization')({
+export const Route = createFileRoute('/embed/@{$organizationSlug}/organization')({
   validateSearch: membersRouteSearchParamsSchema,
   search: { middlewares: [stripSearchParams(membersSearchDefaults)] },
   head: ({ match }) => pageHead(cachedChannelName('organization', match.context.organizationId)),

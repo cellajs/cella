@@ -33,7 +33,6 @@ interface SecurityEventFacts {
   /** The actor when the request proves none yet, e.g. a sign-in's user; defaults to the request's actor, if any. */
   actorId?: string;
   subject?: { entityType: EntityType; id: string } | { resourceType: ResourceType; id: string };
-  tenantId?: string | null;
   organizationId?: string | null;
   /** Only the keys the type's declaration names are kept; an undefined value is left out. */
   details?: Record<string, string | number | boolean | null | undefined>;
@@ -50,7 +49,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
     return;
   }
   try {
-    const { outcome, actorId, subject, tenantId = null, organizationId = null } = facts;
+    const { outcome, actorId, subject, organizationId = null } = facts;
     const details: ActivityDetails = {};
     for (const key of declaration.details ?? []) {
       const value = facts.details?.[key];
@@ -75,7 +74,6 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       entityType: subject && 'entityType' in subject ? subject.entityType : null,
       resourceType: subject && 'resourceType' in subject ? subject.resourceType : null,
       subjectId: subject?.id ?? null,
-      tenantId,
       organizationId,
       details: Object.keys(details).length ? details : null,
     };
@@ -96,7 +94,7 @@ const quietUntilByDenial = new Map<string, number>();
  * The key names no path: ids in a path would give each refusal a key of its own.
  */
 export function recordDenial(ctx: RequestContext, errorType: string): void {
-  const { actor, operationId, tenantId, organizationId } = ctx.var;
+  const { actor, operationId, organizationId } = ctx.var;
   const ip = getIp(ctx);
   const subnet = ip ? toSubnet(ip) : null;
   const key = `${actor?.id ?? (subnet ? hashSubnet(subnet) : '')}:${operationId ?? ''}:${errorType}`;
@@ -111,7 +109,6 @@ export function recordDenial(ctx: RequestContext, errorType: string): void {
   }
   quietUntilByDenial.set(key, now + denialWindowMs);
 
-  // A guard sets the tenant and organization once it lets the request in: its own rejection holds neither.
-  const place = tenantId ? { tenantId, organizationId: organizationId ?? null } : {};
-  void recordSecurityEvent('authz.denied', { outcome: 'denied', ...place, details: { operationId: operationId ?? null, type: errorType } });
+  // A guard sets the organization once it lets the request in: its own rejection holds none.
+  void recordSecurityEvent('authz.denied', { outcome: 'denied', organizationId, details: { operationId: operationId ?? null, type: errorType } });
 }

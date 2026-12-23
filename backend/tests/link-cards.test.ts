@@ -42,12 +42,12 @@ const resolve = async (hostname: string) => [hostname === 'internal.example' ? p
 describe('Link cards', async () => {
   const call = await createAppClient();
   let tenant: TestTenant;
-  let path: { tenantId: string; organizationId: string };
+  let path: { organizationId: string };
   let headers: Record<string, string>;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'link-cards');
-    path = { tenantId: tenant.tenantId, organizationId: tenant.organization.id };
+    tenant = await createTestTenant('link-cards');
+    path = { organizationId: tenant.organization.id };
     headers = { ...defaultHeaders, Cookie: tenant.sessionCookie };
   });
 
@@ -78,7 +78,7 @@ describe('Link cards', async () => {
   });
 
   it('must not let a member of another organization fetch through it', async () => {
-    const other = await createTestTenant(call, 'link-cards-other');
+    const other = await createTestTenant('link-cards-other');
     site['https://example.org/'] = () => html('<title>Example</title>');
 
     const { response } = await call(resolveLinkCard, {
@@ -103,12 +103,12 @@ describe('Link cards', async () => {
   });
 
   it("must not serve one tenant's resolve from another tenant's cache", async () => {
-    const other = await createTestTenant(call, 'link-cards-cache');
+    const other = await createTestTenant('link-cards-cache');
     site['https://example.org/deal-room'] = () => html('<title>Deal room</title>');
     const fetches = () => transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/deal-room').length;
     const resolveAs = (as: TestTenant) =>
       call(resolveLinkCard, {
-        path: { tenantId: as.tenantId, organizationId: as.organization.id },
+        path: { organizationId: as.organization.id },
         body: { url: 'https://example.org/deal-room' },
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
@@ -191,7 +191,7 @@ describe('Link cards', async () => {
     },
   ])('reads $name as the card the rule gives', async ({ name, respond, status, expected }) => {
     // A member of its own: the cases together pass the request limit of one member.
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, `link-cards-${name.replace(/\W+/g, '-')}`);
+    const member = await createOrgUser(tenant.organization.id, `link-cards-${name.replace(/\W+/g, '-')}`);
     site[start] = status ? () => new Response(respond().body, { status }) : respond;
     site['https://accounts.example.net/signin'] = () => html('<title>Sign in</title>');
     site['https://example.org/launcher'] = () => html(`<title>Launcher</title>${described}`);
@@ -207,7 +207,7 @@ describe('Link cards', async () => {
   });
 
   it('responds 429 at the 31st request of a member in a minute', async () => {
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'link-cards-pace');
+    const member = await createOrgUser(tenant.organization.id, 'link-cards-pace');
     const memberHeaders = { ...defaultHeaders, Cookie: member.sessionCookie };
     site['https://example.org/paced'] = () => html('<title>Paced</title>');
     const ask = () => call(resolveLinkCard, { path, body: { url: 'https://example.org/paced' }, headers: memberHeaders });

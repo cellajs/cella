@@ -5,6 +5,7 @@ import type { Attachment } from 'sdk';
 import { attachmentCreateOptions, attachmentDeleteOptions, prepareAttachmentDelete } from '~/modules/attachment/query';
 import type { AttachmentHomeIds } from '~/modules/attachment/types';
 import { queryClient } from '~/query/query-client';
+import type { QueryOrgContext } from '~/query/types';
 import { untilHeldForUpdate } from '~/query/writes/mutation-retry';
 import { createStxForCreate } from '~/query/writes/stx';
 
@@ -12,12 +13,10 @@ import { createStxForCreate } from '~/query/writes/stx';
 export function persistAttachments(
   attachments: Attachment[],
   {
-    tenantId,
     organizationId,
     homeIds,
     draft,
   }: {
-    tenantId: string;
     organizationId: string;
     /** Absent when the organization is home. */
     homeIds?: AttachmentHomeIds;
@@ -28,7 +27,7 @@ export function persistAttachments(
   if (!attachments.length) return Promise.resolve();
   const data = attachments.map((attachment) => ({ ...attachment, ...homeIds, draft }));
   const mutation = queryClient.getMutationCache().build(queryClient, attachmentCreateOptions);
-  const created = mutation.execute({ tenantId, organizationId, data, stx: createStxForCreate() }).then(() => {});
+  const created = mutation.execute({ organizationId, data, stx: createStxForCreate() }).then(() => {});
   // The mutation's onError already reports a failed create.
   created.catch(() => {});
   // Offline, the create stays paused until its replay: the caller waits only until the create is queued.
@@ -38,8 +37,8 @@ export function persistAttachments(
 }
 
 /** Deletes the rows no document took, through the queued delete. */
-export function discardAttachments(attachments: Attachment[], { tenantId, organizationId }: { tenantId: string; organizationId: string }) {
-  const variables = prepareAttachmentDelete({ tenantId, organizationId }, attachments);
+export function discardAttachments(attachments: Attachment[], { organizationId }: QueryOrgContext) {
+  const variables = prepareAttachmentDelete({ organizationId }, attachments);
   if (!variables) return;
   const mutation = queryClient.getMutationCache().build(queryClient, attachmentDeleteOptions);
   mutation.execute(variables).catch(() => {});

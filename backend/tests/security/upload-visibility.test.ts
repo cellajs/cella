@@ -56,7 +56,7 @@ describe('Upload visibility', async () => {
   beforeAll(async () => {
     // Tokens carry signed store params only when Transloadit is configured.
     overrideConfig(env, transloaditTestKeys);
-    tenant = await createTestTenant(call, 'upload-visibility');
+    tenant = await createTestTenant('upload-visibility');
   });
 
   afterAll(async () => {
@@ -64,14 +64,14 @@ describe('Upload visibility', async () => {
   });
 
   it('signs no more files than the tenant has attachments left, and none at its quota, before any file is stored', async () => {
-    const capped = await createTestTenant(call, 'upload-quota');
+    const capped = await createTestTenant('upload-quota');
     const restrictions = defaultRestrictions();
     restrictions.quotas.attachment = 2;
-    await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, capped.tenantId));
-    invalidateCache.tenant(capped.tenantId);
-    const organization = { id: capped.organization.id, tenantId: capped.tenantId };
+    const organization = { id: capped.organization.id };
+    await maintenanceDb.update(tenantsTable).set({ restrictions }).where(eq(tenantsTable.id, organization.id));
+    invalidateCache.tenant(organization.id);
     const plan = await seedAttachmentHome(organization, capped.user.id);
-    const insertOne = () => insertAttachmentIn(plan, { id: generateId(), tenantId: capped.tenantId, createdBy: capped.user.id });
+    const insertOne = () => insertAttachmentIn(plan, { id: generateId(), createdBy: capped.user.id });
     const token = (templateId: string) => requestToken({ templateId, organizationId: organization.id }, capped.sessionCookie);
 
     await insertOne();
@@ -114,7 +114,7 @@ describe('Upload visibility', async () => {
       // Without an organization the files lie under the user's prefix, which no row names and no sweep removes.
       await expectRefusal(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
 
-      const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'upload-visibility-member');
+      const member = await createOrgUser(tenant.organization.id, 'upload-visibility-member');
       const asMember = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, member.sessionCookie);
       await expectRefusal(asMember, 403, 'forbidden');
 

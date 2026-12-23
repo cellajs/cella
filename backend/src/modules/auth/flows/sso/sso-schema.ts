@@ -19,7 +19,7 @@ export const ssoEntrySchema = z
     status: z.enum(connectionStatuses).describe('Connection status; only `active` allows sign-in, while `pending` awaits institution activation.'),
     federation: federationRefSchema,
     institution: z.object({ name: z.string() }),
-    organization: z.object({ id: z.string(), name: z.string(), slug: z.string(), thumbnailUrl: z.string().nullable() }).nullable(),
+    organization: z.object({ id: z.string(), name: z.string(), slug: z.string(), thumbnailUrl: z.string().nullable() }),
   })
   .openapi({
     description:

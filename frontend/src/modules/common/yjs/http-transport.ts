@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import * as Y from 'yjs';
 import { ApiError, isUpdateRequired } from '~/lib/api';
 import { type FinalAnswer, pullYjsDiff, pushYjsDiff } from '~/modules/common/yjs/query';
@@ -27,7 +27,7 @@ const httpRetryMaxMs = 60_000;
 
 /** Connection callbacks and state accessors required by `HttpLink`. */
 export interface HttpLinkPort {
-  docRef: YjsDocRef;
+  docRef: YjsDocKey;
   yDoc: Y.Doc;
   seedId: () => string | null;
   /** Records the initial seed id; returns false on a mismatched reseed. */

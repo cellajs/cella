@@ -33,7 +33,6 @@ export const organizationMemberContext = async (
       user,
       ...membershipActorVars(user.id, bindings),
       db: ctx.var.db,
-      tenantId: tenant.id,
       tenant,
       organizationId: organization.id,
       organization: { ...withOrganizationDefaults(organization), membership },

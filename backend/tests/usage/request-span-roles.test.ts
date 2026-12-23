@@ -7,7 +7,6 @@ import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan } from
 import { createTestOrganization, grantSystemAdmin } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from '../security/helpers';
-import { createAppClient } from '../test-client';
 
 type Caller = 'a member' | 'an admin' | 'a system admin who joined' | 'a system admin without a second factor' | 'an API key';
 
@@ -23,22 +22,21 @@ describe('the role on a request span', async () => {
   const requestIds = new Map<Caller, string | null>();
 
   beforeAll(async () => {
-    const call = await createAppClient();
     const org = await createTestOrganization();
     const read = async (caller: Caller, headers: Record<string, string>) => {
-      const response = await baseApp.request(`/tenants/${org.tenantId}/organizations/${org.id}/attachments`, { headers });
+      const response = await baseApp.request(`/organizations/${org.id}/attachments`, { headers });
       expect(response.status).toBe(200);
       requestIds.set(caller, response.headers.get('X-Request-Id'));
     };
     const asUser = ({ sessionCookie }: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: sessionCookie });
 
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, 'roles-admin', adminRole);
-    const joined = await createFactorOrgUser(call, org.tenantId, org.id, 'roles-joined', adminRole);
-    const withoutFactor = await createOrgUser(call, org.tenantId, org.id, 'roles-no-factor', adminRole);
+    const admin = await createFactorOrgUser(org.id, 'roles-admin', adminRole);
+    const joined = await createFactorOrgUser(org.id, 'roles-joined', adminRole);
+    const withoutFactor = await createOrgUser(org.id, 'roles-no-factor', adminRole);
     await grantSystemAdmin(joined);
     await grantSystemAdmin(withoutFactor);
 
-    await read('a member', asUser(await createOrgUser(call, org.tenantId, org.id, 'roles-member')));
+    await read('a member', asUser(await createOrgUser(org.id, 'roles-member')));
     await read('an admin', asUser(admin));
     await read('a system admin who joined', asUser(joined));
     await read('a system admin without a second factor', asUser(withoutFactor));

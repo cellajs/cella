@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocKey, YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 import type { YjsMaterializeRequest } from '#/modules/yjs/yjs-schema';
@@ -27,7 +27,7 @@ const problemType = (res: Response): Promise<unknown> =>
  * @param editedAt ISO timestamp of the newest user update in the batch.
  */
 export async function postMaterialize(
-  doc: YjsDocRef,
+  doc: YjsDocKey,
   editors: string[],
   description: string,
   outsideWriteIds: number[],
@@ -40,7 +40,6 @@ export async function postMaterialize(
       body: JSON.stringify({
         entityType: doc.entityType,
         entityId: doc.entityId,
-        tenantId: doc.tenantId,
         organizationId: doc.organizationId,
         editors,
         editedAt,

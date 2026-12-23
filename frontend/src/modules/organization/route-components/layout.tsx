@@ -9,7 +9,7 @@ export function OrganizationRouteComponent() {
   const organization = useRouteOrganization();
   return (
     <Suspense fallback={<PageSpinner />}>
-      <OrganizationPage key={organization.id} organizationId={organization.id} tenantId={organization.tenantId} />
+      <OrganizationPage key={organization.id} organizationId={organization.id} />
     </Suspense>
   );
 }

@@ -23,7 +23,6 @@ const maxFlushAttempts = 3;
 const retryBaseMs = 2_000;
 
 interface OwedRange extends LaneRange {
-  tenantId: string | null;
   /** Product paths from merged frames (organization first); fetched live if any path is on screen. */
   paths: Set<string>;
   dueAt: number;
@@ -32,7 +31,7 @@ interface OwedRange extends LaneRange {
   propagations: NonNullable<StreamChange['propagation']>[];
 }
 
-interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'tenantId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
+interface EnqueueInput extends Pick<OwedRange, 'productType' | 'organizationId' | 'afterSeq' | 'untilSeq' | 'hasCreates'> {
   /** Stream frame product path, organization id first. */
   path: string;
   jitterWindow?: number | null;
@@ -67,7 +66,7 @@ function tierOf({ organizationId, paths }: Pick<OwedRange, 'organizationId' | 'p
 
 /** Enqueues an announced seq range for prioritized fetching (live when on screen). */
 export function enqueueRange(input: EnqueueInput): void {
-  const { productType, organizationId, tenantId, path, afterSeq, untilSeq, hasCreates, propagation } = input;
+  const { productType, organizationId, path, afterSeq, untilSeq, hasCreates, propagation } = input;
   if (!hasEntityQueryKeys(productType)) return;
 
   if (untilSeq <= (cursorOf(input) ?? 0)) return;
@@ -77,7 +76,6 @@ export function enqueueRange(input: EnqueueInput): void {
   const dueAt = Date.now() + negotiatedDelay(getSyncTier(organizationId, path), key, input.jitterWindow ?? defaultJitterWindowMs);
   const entry: OwedRange = {
     ...range,
-    tenantId,
     paths: new Set([path]),
     dueAt,
     hasCreates,
@@ -181,7 +179,7 @@ async function flushDue(): Promise<void> {
 }
 
 async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requeued'> {
-  const { productType, organizationId, tenantId, untilSeq, propagations, generation } = pending;
+  const { productType, organizationId, untilSeq, propagations, generation } = pending;
   // Sync counters were reset while queued; `applyRange` would reject the response.
   if (generation !== syncStore.getState().generation) return 'fallback';
 
@@ -196,7 +194,7 @@ async function flushGroup(pending: OwedRange): Promise<'ok' | 'fallback' | 'requ
     return 'ok';
   }
 
-  const answer = await cacheOps.fetchRange(range, tenantId);
+  const answer = await cacheOps.fetchRange(range);
   if (answer.status === 'error' && pending.attempts + 1 < maxFlushAttempts) {
     requeue({ ...range, attempts: pending.attempts + 1 }, retryBaseMs * 2 ** pending.attempts);
     return 'requeued';
@@ -229,8 +227,7 @@ function requeue(entry: OwedRange, delayMs: number): void {
   armTimer();
 }
 
-function mergeRange(into: OwedRange, from: Pick<OwedRange, 'tenantId' | 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'propagations'>): void {
-  into.tenantId ??= from.tenantId;
+function mergeRange(into: OwedRange, from: Pick<OwedRange, 'paths' | 'afterSeq' | 'untilSeq' | 'hasCreates' | 'propagations'>): void {
   for (const path of from.paths) into.paths.add(path);
   into.afterSeq = Math.min(into.afterSeq, from.afterSeq);
   into.untilSeq = Math.max(into.untilSeq, from.untilSeq);

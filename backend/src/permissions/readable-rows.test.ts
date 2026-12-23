@@ -132,7 +132,7 @@ describe.each(sets)('$setKey list ≍ single read', ({ setKey, rules, channelTyp
   });
 });
 
-/** The organizations the list test creates, each in a tenant of its own, in name order. */
+/** The organizations the list test creates, in name order. */
 const organizationKeys = ['live', 'draft', 'archived', 'foreign', 'second'] as const;
 type OrganizationKey = (typeof organizationKeys)[number];
 
@@ -143,8 +143,8 @@ interface ListCase {
   role: string | null;
   /** The scope mask of an API key or access token; unset for a session. */
   scopes?: [];
-  /** Lists inside this organization's tenant, like a route behind `tenantGuard`. */
-  tenantOf?: OrganizationKey;
+  /** Lists inside this organization, like a route behind `tenantGuard`. */
+  inside?: OrganizationKey;
   includeArchived?: boolean;
   /** Narrows the list to these organizations. */
   keep?: OrganizationKey[];
@@ -155,12 +155,12 @@ const accesses = [
   { label: 'non-member', role: null },
   { label: 'key without organization:read', role: appHierarchy.getMostPrivilegedRole('organization'), scopes: [] as [] },
 ];
-const variants: Omit<ListCase, 'label' | 'role'>[] = [{}, { tenantOf: 'live' }, { includeArchived: true }, { keep: ['draft', 'foreign', 'second'] }];
+const variants: Omit<ListCase, 'label' | 'role'>[] = [{}, { inside: 'live' }, { includeArchived: true }, { keep: ['draft', 'foreign', 'second'] }];
 const listCases: ListCase[] = accesses.flatMap((access) =>
   variants.map((variant) => ({ ...access, ...variant, label: `${access.label} ${JSON.stringify(variant)}` })),
 );
 
-// On the organizations table: a list holds the rows a single read admits, after tenant, archive and narrowing filters.
+// On the organizations table: a list holds the rows a single read admits, after organization, archive and narrowing filters.
 describe('organization list ≍ single read', () => {
   const organizations = {} as Record<OrganizationKey, OrganizationModel>;
 
@@ -179,7 +179,7 @@ describe('organization list ≍ single read', () => {
     await clearSecurityTestData();
   });
 
-  /** Whether `getValidChannel` admits the read, in the row's own tenant as `tenantGuard` sets it. */
+  /** Whether `getValidChannel` admits the read, in the row's own organization as `tenantGuard` sets it. */
   const readsAlone = (vars: Parameters<typeof getValidChannel>[0]['var'], id: string) =>
     getValidChannel({ var: vars }, id, 'organization', 'read').then(
       () => true,
@@ -189,10 +189,10 @@ describe('organization list ≍ single read', () => {
       },
     );
 
-  it.each(listCases)('$label', async ({ role, scopes = null, tenantOf, includeArchived = false, keep }) => {
+  it.each(listCases)('$label', async ({ role, scopes = null, inside, includeArchived = false, keep }) => {
     const memberships = role ? memberOf.map((key) => actorMembership('organization', organizations[key].id, role, organizations[key].id)) : [];
     const vars = { db: baseDb, actor: { id: 'actor', bindings: memberships, scopes } };
-    const tenantId = tenantOf && organizations[tenantOf].tenantId;
+    const organizationId = inside && organizations[inside].id;
     const keptIds = keep?.map((key) => organizations[key].id);
 
     const listed = await maintenanceDb
@@ -200,7 +200,7 @@ describe('organization list ≍ single read', () => {
       .from(organizationsTable)
       .where(
         and(
-          readableChannelsWhere({ var: { ...vars, tenantId } }, organizationsTable),
+          readableChannelsWhere({ var: { ...vars, organizationId } }, organizationsTable),
           includeArchived ? undefined : eq(organizationsTable.archived, false),
           keptIds && inArray(organizationsTable.id, keptIds),
         ),
@@ -208,13 +208,13 @@ describe('organization list ≍ single read', () => {
       .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));
 
     const rows = await maintenanceDb
-      .select({ id: organizationsTable.id, tenantId: organizationsTable.tenantId, archived: organizationsTable.archived })
+      .select({ id: organizationsTable.id, archived: organizationsTable.archived })
       .from(organizationsTable)
       .orderBy(asc(organizationsTable.name), asc(organizationsTable.id));
     const read: string[] = [];
     for (const row of rows) {
-      if ((tenantId && row.tenantId !== tenantId) || (row.archived && !includeArchived) || (keptIds && !keptIds.includes(row.id))) continue;
-      if (await readsAlone({ ...vars, tenantId: row.tenantId }, row.id)) read.push(row.id);
+      if ((organizationId && row.id !== organizationId) || (row.archived && !includeArchived) || (keptIds && !keptIds.includes(row.id))) continue;
+      if (await readsAlone({ ...vars, organizationId: row.id }, row.id)) read.push(row.id);
     }
 
     expect(listed.map(({ id }) => id)).toEqual(read);

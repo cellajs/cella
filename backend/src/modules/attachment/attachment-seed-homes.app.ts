@@ -6,7 +6,6 @@ import type { ResolvedHome } from '#/permissions/product-home';
 /** One seed batch: the organization it belongs to and the ancestor columns its rows carry. */
 export interface AttachmentSeedHome {
   organizationId: string;
-  tenantId: string;
   home: ResolvedHome<'attachment'>;
 }
 
@@ -16,5 +15,5 @@ export interface AttachmentSeedHome {
  * list to skip attachment seeding altogether (e.g. when its dev bucket carries no `seed/` objects). Creates and
  * list queries place rows by the hierarchy alone, in `#/permissions/product-home`.
  */
-export const seedAttachmentHomes = async (_db: DB, organizations: { id: string; tenantId: string }[]): Promise<AttachmentSeedHome[]> =>
-  organizations.map((org) => ({ organizationId: org.id, tenantId: org.tenantId, home: {} }));
+export const seedAttachmentHomes = async (_db: DB, organizations: { id: string }[]): Promise<AttachmentSeedHome[]> =>
+  organizations.map((org) => ({ organizationId: org.id, home: {} }));

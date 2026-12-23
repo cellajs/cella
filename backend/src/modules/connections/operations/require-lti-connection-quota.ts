@@ -11,6 +11,6 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
  */
 export async function requireLtiConnectionQuota(ctx: DbContext, tenant: Pick<TenantModel, 'id' | 'restrictions'>): Promise<void> {
   const quota = tenant.restrictions.quotas.ltiConnection;
-  if (quota === 'unlimited' || (await countLtiConnections(ctx, { tenantId: tenant.id })) < quota) return;
+  if (quota === 'unlimited' || (await countLtiConnections(ctx, { organizationId: tenant.id })) < quota) return;
   throw new AppError(403, 'lti_connection_limit', 'info', { meta: { quota } });
 }

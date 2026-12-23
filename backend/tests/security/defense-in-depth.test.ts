@@ -16,8 +16,8 @@ describe('Defense-in-depth data isolation', async () => {
   let tenantB: TestTenant;
 
   beforeAll(async () => {
-    tenantA = await createTestTenant(call, 'depth-a');
-    tenantB = await createTestTenant(call, 'depth-b');
+    tenantA = await createTestTenant('depth-a');
+    tenantB = await createTestTenant('depth-b');
   });
 
   afterAll(async () => {

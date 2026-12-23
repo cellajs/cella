@@ -6,7 +6,7 @@ import { demoLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/lim
 import { requireNoBot } from '#/middlewares/require-no-bot';
 import { mockTenantResponse, mockTenantsPageResponse } from '#/modules/tenants/tenants-mocks';
 import { tenantListQuerySchema, tenantSchema, updateTenantBodySchema } from '#/modules/tenants/tenants-schema';
-import { listPageSchema, tenantOnlyParamSchema } from '#/schemas';
+import { listPageSchema, tenantParamSchema } from '#/schemas';
 
 const tenantRoutes = createXRoutes(['tenants', 'cella'], {
   listTenants: xRoute({
@@ -26,7 +26,7 @@ const tenantRoutes = createXRoutes(['tenants', 'cella'], {
     xRateLimiter: [singlePointsLimiter],
     summary: 'Update tenant',
     description: "Updates a tenant by ID. Requires system admin access; a tenant's kind cannot be changed after creation.",
-    request: { params: tenantOnlyParamSchema, body: jsonBody(updateTenantBodySchema) },
+    request: { params: tenantParamSchema, body: jsonBody(updateTenantBodySchema) },
     responses: { 200: json('Updated tenant', tenantSchema), ...errors(404) },
   }),
 });

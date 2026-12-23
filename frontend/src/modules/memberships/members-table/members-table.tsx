@@ -37,7 +37,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const { mutate: updateMembership } = useMemberUpdateMutation();
 
-  const { id: channelId, entityType: channelType, tenantId } = channel;
+  const { id: channelId, entityType: channelType } = channel;
   const organizationId = channelOrganizationId(channel);
 
   const can = useCan();
@@ -51,7 +51,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns
-  const queryOptions = membersListQueryOptions({ channelId, channelType, tenantId, organizationId, ...search, include: 'counts,mfa' });
+  const queryOptions = membersListQueryOptions({ channelId, channelType, organizationId, ...search, include: 'counts,mfa' });
 
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', role: undefined } });
@@ -60,7 +60,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const onCellEdit = ({ membership }: Member, { columnKey }: CellEdit) => {
     if (columnKey !== 'role') return;
-    updateMembership({ path: { membershipId: membership.id, tenantId, organizationId }, body: { role: membership.role }, channelId, channelType });
+    updateMembership({ path: { membershipId: membership.id, organizationId }, body: { role: membership.role }, channelId, channelType });
   };
 
   return (

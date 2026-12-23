@@ -4,7 +4,7 @@ import i18n from 'i18next';
 import { CopyIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import * as Y from 'yjs';
 import type { TKey } from '~/lib/i18n-locales';
@@ -35,7 +35,7 @@ interface ParkSource {
 /** Encodes the document synchronously before returning so callers can destroy `yDoc` immediately; falls back to memory if parking fails. */
 export function parkEdits(
   source: ParkSource,
-  docRef: YjsDocRef,
+  docRef: YjsDocKey,
   reason: ParkReason,
   { notice = true }: { notice?: boolean } = {},
 ): Promise<ParkedYDocEntry | null> {
@@ -44,11 +44,10 @@ export function parkEdits(
     writer?.drop().catch((error) => console.error('[yjs] Deleting a stored document failed:', error));
     return Promise.resolve(null);
   }
-  const { entityType, entityId, tenantId, organizationId } = docRef;
+  const { entityType, entityId, organizationId } = docRef;
   const entry: ParkedYDocEntry = {
     entityType,
     entityId,
-    tenantId,
     organizationId,
     reason,
     state: Y.encodeStateAsUpdate(yDoc),

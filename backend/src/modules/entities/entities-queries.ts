@@ -5,6 +5,7 @@ import type { AnyPgTable, PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   appConfig,
   type ChannelEntityType,
+  type ChannelTypeBelowOrganization,
   type EntityType,
   entityIdColumnName,
   isProduct,
@@ -104,15 +105,22 @@ export const productListTotal = (
   return { kind: 'counter', getTotal: () => getOrganizationPublishedCount(ctx, { organizationId, entityType }) };
 };
 
+/** The column holding a row's organization id: on `organizations`, the row's own id. */
+export const organizationColumnOf = (entityType: ChannelEntityType | ProductEntityType): PgColumn => {
+  if (entityType === 'organization') return getEntityTable('organization').id;
+  const table: AnyPgTable & { organizationId: PgColumn } = getEntityTable(entityType);
+  return table.organizationId;
+};
+
 /** Counts existing `entityType` rows (including drafts) directly on the table; runs in `tenantRead` for RLS-protected products. */
 export const countTenantEntityRows = async (ctx: ActorContext, { entityType }: { entityType: ChannelEntityType | ProductEntityType }) => {
-  const table: AnyPgTable & { tenantId: PgColumn } = getEntityTable(entityType);
+  const table: AnyPgTable = getEntityTable(entityType);
   const countRows = async (readCtx: DbContext) => {
     const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
     const [row] = await readCtx.var.db
       .select({ total: count() })
       .from(table)
-      .where(and(eq(table.tenantId, ctx.var.tenantId), live));
+      .where(and(eq(organizationColumnOf(entityType), ctx.var.organizationId), live));
     return row.total;
   };
   return isProduct(entityType) ? tenantRead(ctx, countRows) : countRows(ctx);
@@ -127,29 +135,30 @@ export const findSyncGeneration = async (ctx: DbContext): Promise<number> => {
 interface ResolveEntityOpts<T extends ChannelEntityType | ProductEntityType> {
   entityType: T;
   identifier: string;
-  /** Required tenant id for the lookup. */
-  tenantId: string;
+  /** Required organization id for the lookup. */
+  organizationId: string;
   bySlug?: boolean;
   /** Locks the row in the active transaction (`FOR NO KEY UPDATE` for products, `FOR UPDATE` for channels). */
   forUpdate?: boolean;
 }
 
-const lookupWhere = (table: AnyPgTable & { tenantId: PgColumn }, tenantId: string, identity: SQL) => {
-  // Guard against an empty tenant id matching across tenants.
-  if (!tenantId) throw new Error('Entity lookup refused: no tenant');
-  return and(eq(table.tenantId, tenantId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
+const lookupWhere = (entityType: ChannelEntityType | ProductEntityType, organizationId: string, identity: SQL) => {
+  // Guard against an empty organization id matching across organizations.
+  if (!organizationId) throw new Error('Entity lookup refused: no organization');
+  const table: AnyPgTable = getEntityTable(entityType);
+  return and(eq(organizationColumnOf(entityType), organizationId), identity, hasDeletedAt(table) ? isNull(table.deletedAt) : undefined);
 };
 
 /**
- * Fetches a single entity row within `tenantId` (served columns only, no permission check).
- * @returns The row, or undefined if missing, soft-deleted, or in another tenant.
- * @throws Error when `tenantId` is empty.
+ * Fetches a single entity row within `organizationId` (served columns only, no permission check).
+ * @returns The row, or undefined if missing, soft-deleted, or in another organization.
+ * @throws Error when `organizationId` is empty.
  */
 export const resolveEntity = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
-  { entityType, identifier, tenantId, bySlug = false, forUpdate = false }: ResolveEntityOpts<T>,
+  { entityType, identifier, organizationId, bySlug = false, forUpdate = false }: ResolveEntityOpts<T>,
 ): Promise<EntityModel<T> | undefined> => {
-  const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
+  const table: ResolvableTable = getEntityTable(entityType);
 
   if (bySlug && !hasSlug(table)) return undefined;
   const identity = bySlug && hasSlug(table) ? eq(table.slug, identifier) : eq(table.id, identifier);
@@ -158,51 +167,51 @@ export const resolveEntity = async <T extends ChannelEntityType | ProductEntityT
   const query = ctx.var.db
     .select(columns)
     .from(table)
-    .where(lookupWhere(table, tenantId, identity));
+    .where(lookupWhere(entityType, organizationId, identity));
   const [entity] = await executeNamed(forUpdate ? query.for(isProduct(entityType) ? 'no key update' : 'update') : query);
   return entity as EntityModel<T> | undefined;
 };
 
-/** Fetches served columns for matching `ids` within `tenantId`; missing or foreign ids are omitted. */
+/** Fetches served columns for matching `ids` within `organizationId`; missing or foreign ids are omitted. */
 export const resolveEntities = async <T extends ChannelEntityType | ProductEntityType>(
   ctx: DbContext,
   {
     entityType,
     ids,
-    tenantId,
+    organizationId,
     forUpdate = false,
   }: {
     entityType: T;
     ids: string[];
-    tenantId: string;
+    organizationId: string;
     /** Locks rows in id order to prevent deadlocks across concurrent writes. */
     forUpdate?: boolean;
   },
 ): Promise<EntityModel<T>[]> => {
   if (!ids.length) return [];
 
-  const table: ResolvableTable & { tenantId: PgColumn } = getEntityTable(entityType);
+  const table: ResolvableTable = getEntityTable(entityType);
   const columns = servedColumns<PgTable>(table);
   const query = ctx.var.db
     .select(columns)
     .from(table)
-    .where(lookupWhere(table, tenantId, inArray(table.id, ids)));
+    .where(lookupWhere(entityType, organizationId, inArray(table.id, ids)));
   const entities = forUpdate ? await query.orderBy(table.id).for(isProduct(entityType) ? 'no key update' : 'update') : await query;
   return entities as EntityModel<T>[];
 };
 
-/** Scope for slug uniqueness: within a tenant for channels, or global for users. */
-export type SlugLookup = { entityType: ChannelEntityType; tenantId: string } | { entityType: 'user' };
+/** Scope for slug uniqueness: within an organization for channels below it, across tenants for organizations and users. */
+export type SlugLookup = { entityType: ChannelTypeBelowOrganization; organizationId: string } | { entityType: 'organization' | 'user' };
 
 /**
  * Returns true if an existing row in the lookup scope already uses `slug`.
- * @throws Error when `tenantId` is empty.
+ * @throws Error when `organizationId` is empty.
  */
 export const slugTaken = async (ctx: DbContext, { slug, ...lookup }: SlugLookup & { slug: string }) => {
   const table: TableWithIdAndSlug = getEntityTable(lookup.entityType);
   const identity = eq(table.slug, slug);
   const live = hasDeletedAt(table) ? isNull(table.deletedAt) : undefined;
-  const where = 'tenantId' in lookup ? lookupWhere(getEntityTable(lookup.entityType), lookup.tenantId, identity) : and(identity, live);
+  const where = 'organizationId' in lookup ? lookupWhere(lookup.entityType, lookup.organizationId, identity) : and(identity, live);
   const [row] = await ctx.var.db.select({ id: table.id }).from(table).where(where).limit(1);
   return !!row;
 };
@@ -241,19 +250,20 @@ export const findRangeIds = async (ctx: DbContext, { entityType, afterSeq, readW
 };
 
 interface FindNamedFileKeysOpts {
-  tenantId: string;
+  organizationId: string;
   keys: string[];
   /** Counts the keys tombstones name too; existing rows alone otherwise. */
   includeTombstones?: boolean;
 }
 
-/** Returns the subset of `keys` still referenced by file tables in `tenantId`. */
+/** Returns the subset of `keys` still referenced by file tables in `organizationId`. */
 export const findNamedFileKeys = async (
   ctx: DbContext,
-  { tenantId, keys, includeTombstones = false }: FindNamedFileKeysOpts,
+  { organizationId, keys, includeTombstones = false }: FindNamedFileKeysOpts,
 ): Promise<Set<string>> => {
   if (keys.length === 0) return new Set();
-  const namingWhere = includeTombstones ? sql`tenant_id = ${tenantId}` : sql`tenant_id = ${tenantId} AND deleted_at IS NULL`;
+  const inOrganization = sql`${sql.identifier(entityIdColumnName('organization'))} = ${organizationId}`;
+  const namingWhere = includeTombstones ? inOrganization : sql`${inOrganization} AND deleted_at IS NULL`;
   const files = fileTables().map((table) => sql`SELECT keys FROM ${sql.identifier(table)} WHERE ${namingWhere}`);
   const { rows } = await ctx.var.db.execute<{ key: string }>(sql`
     SELECT DISTINCT variant.value AS key

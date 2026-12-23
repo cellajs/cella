@@ -27,7 +27,7 @@ export function createLogNotifier(send: SendNotices, delayMs: number) {
     const notices: LogNotice[] = [];
     for (const { doc, ids } of pending.values()) {
       for (const logIds of chunks(ids, yjsLogNoticeMaxIds)) {
-        notices.push({ tenantId: doc.tenantId, entityType: doc.entityType, entityId: doc.entityId, logIds });
+        notices.push({ organizationId: doc.organizationId, entityType: doc.entityType, entityId: doc.entityId, logIds });
       }
     }
     pending.clear();

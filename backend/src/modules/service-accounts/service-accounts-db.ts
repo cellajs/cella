@@ -3,13 +3,13 @@
 import { index, jsonb, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { maxLength, tenantIdLength } from '#/db/utils/constraints';
+import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ServiceAccountId } from '#/db/utils/ids';
 import { actorsTable } from '#/modules/actors/actors-db';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
+import { organizationsTable } from '#/modules/organization/organization-db';
 import type { RoleBinding } from '#/modules/service-accounts/service-accounts-schema';
-import { tenantsTable } from '#/modules/tenants/tenants-db';
 
 /** `pending`: an installed LTI tool an admin has not approved yet; only its approval or rejection ends that state. */
 export const serviceAccountStatuses = ['pending', 'active', 'disabled'] as const;
@@ -26,9 +26,9 @@ export const serviceAccountsTable = defineTable(
       .$defaultFn(generateId)
       .references(() => actorsTable.id, { onDelete: 'cascade' })
       .$type<ServiceAccountId>(),
-    tenantId: varchar({ length: tenantIdLength })
+    organizationId: uuid()
       .notNull()
-      .references(() => tenantsTable.id, { onDelete: 'cascade' }),
+      .references(() => organizationsTable.id, { onDelete: 'cascade' }),
     name: varchar({ length: maxLength.field }).notNull(),
     status: varchar({ enum: serviceAccountStatuses }).notNull().default('active'),
     bindings: jsonb().$type<RoleBinding[]>().notNull().default([]),
@@ -43,10 +43,10 @@ export const serviceAccountsTable = defineTable(
     ...auditColumns(),
   },
   (table) => [
-    index('service_accounts_tenant_id_idx').on(table.tenantId),
-    // The target of the composite tenant keys that name an account.
-    unique('service_accounts_tenant_id_unique').on(table.tenantId, table.id),
-    uniqueIndex('service_accounts_oauth_client_idx').on(table.tenantId, table.oauthClientId),
+    index('service_accounts_organization_id_idx').on(table.organizationId),
+    // The target of the composite keys that name an account.
+    unique('service_accounts_organization_id_unique').on(table.organizationId, table.id),
+    uniqueIndex('service_accounts_oauth_client_idx').on(table.organizationId, table.oauthClientId),
     uniqueIndex('service_accounts_connection_id_idx').on(table.connectionId),
   ],
 );

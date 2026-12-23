@@ -19,8 +19,7 @@ const listApp = async () => {
   app.onError((error, ctx) => ctx.json({ message: error.message }, 500));
   app.get('/rows/:type', async (ctx) => {
     const filtered = ctx.req.query('filtered');
-    if (filtered && hierarchy.isProduct(filtered))
-      listedProductsWhere({ var: { tenantId: 'tenant-1', organizationId: 'org-1' } }, getEntityTable(filtered));
+    if (filtered && hierarchy.isProduct(filtered)) listedProductsWhere({ var: { organizationId: 'org-1' } }, getEntityTable(filtered));
     const read = async () => ({ items: [{ id: 'row-1', entityType: ctx.req.param('type') }], total: 1 });
     return ctx.json(await readListPage(ctx, { maxPageSize: 10, skip: 0 }, read));
   });

@@ -15,7 +15,7 @@ export function DeleteMemberships({ members, channel, ...props }: DeleteMembersh
   const mutation = useMembershipsDeleteMutation();
 
   const toVariables = (items: Member[]) => ({
-    path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel) },
+    path: { organizationId: channelOrganizationId(channel) },
     body: { ids: items.map(({ id }) => id) },
     query: { channelId: channel.id, channelType: channel.entityType },
     members: items,

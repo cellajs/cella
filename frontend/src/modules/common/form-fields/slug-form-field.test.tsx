@@ -7,8 +7,10 @@ import { createRoot } from 'react-dom/client';
 import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { checkSlug } = vi.hoisted(() => ({ checkSlug: vi.fn(async (_request: { body: { slug: string } }) => ({ available: true })) }));
-vi.mock('sdk', () => ({ checkSlug }));
+const { checkOrganizationSlug } = vi.hoisted(() => ({
+  checkOrganizationSlug: vi.fn(async (_request: { body: { slug: string } }) => ({ available: true })),
+}));
+vi.mock('sdk', () => ({ checkOrganizationSlug }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('~/hooks/use-online-manager', () => ({ useOnlineManager: () => true }));
 
@@ -19,7 +21,7 @@ function SlugForm() {
   const form = useForm({ defaultValues: { slug: '' } });
   return (
     <FormProvider {...form}>
-      <SlugFormField label="Handle" checkIn={{ tenantId: 'ten-1', entityType: 'organization' }} />
+      <SlugFormField label="Handle" checkIn={{ entityType: 'organization' }} />
     </FormProvider>
   );
 }
@@ -39,7 +41,7 @@ describe('SlugFormField', () => {
 
   beforeEach(() => {
     root = createRoot(container);
-    checkSlug.mockReset().mockResolvedValue({ available: true });
+    checkOrganizationSlug.mockReset().mockResolvedValue({ available: true });
   });
   afterEach(() => act(() => root.unmount()));
 
@@ -51,6 +53,6 @@ describe('SlugFormField', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, typingPause)));
 
     expect(input.value).toBe('acme-team');
-    expect(checkSlug.mock.lastCall?.[0].body).toMatchObject({ slug: 'acme-team' });
+    expect(checkOrganizationSlug.mock.lastCall?.[0].body).toMatchObject({ slug: 'acme-team' });
   });
 });

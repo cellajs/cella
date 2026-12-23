@@ -43,16 +43,16 @@ describe('Membership Invitation', async () => {
 
   const createOrgAndAdmin = async () => {
     const organization = await createTestOrganization();
-    const user = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const user = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
 
     const sessionCookie = await createTestSession(user, { steppedUpVia: 'email' });
 
     return { organization, sessionCookie };
   };
 
-  const makeInviteRequest = async (tenantId: string, organizationId: string, inviteData: InviteMembersData['body'], sessionCookie: string | null) =>
+  const makeInviteRequest = async (organizationId: string, inviteData: InviteMembersData['body'], sessionCookie: string | null) =>
     await call(inviteMembers, {
-      path: { tenantId, organizationId },
+      path: { organizationId },
       body: inviteData,
       query: { channelId: organizationId, channelType: 'organization' as const },
       headers: { ...defaultHeaders, Cookie: sessionCookie || '' },
@@ -66,12 +66,7 @@ describe('Membership Invitation', async () => {
   it('should invite new users to organization', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
 
-    const invited = await makeInviteRequest(
-      organization.tenantId,
-      organization.id,
-      { emails: ['user1@example.com', 'user2@example.com'], role: memberRole },
-      sessionCookie,
-    );
+    const invited = await makeInviteRequest(organization.id, { emails: ['user1@example.com', 'user2@example.com'], role: memberRole }, sessionCookie);
 
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite', 'invite']);
@@ -92,12 +87,7 @@ describe('Membership Invitation', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     const existingUser = await createTestUser('existing@example.com');
 
-    const invited = await makeInviteRequest(
-      organization.tenantId,
-      organization.id,
-      { emails: ['existing@example.com'], role: adminRole },
-      sessionCookie,
-    );
+    const invited = await makeInviteRequest(organization.id, { emails: ['existing@example.com'], role: adminRole }, sessionCookie);
 
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite']);
@@ -113,12 +103,7 @@ describe('Membership Invitation', async () => {
     const existingUser = await createTestUser('primary@example.com');
     await addProvenEmail({ var: { db } }, { userId: existingUser.id, email: 'work@example.com', via: 'surfconext' });
 
-    const invited = await makeInviteRequest(
-      organization.tenantId,
-      organization.id,
-      { emails: ['work@example.com'], role: memberRole },
-      sessionCookie,
-    );
+    const invited = await makeInviteRequest(organization.id, { emails: ['work@example.com'], role: memberRole }, sessionCookie);
 
     expect(invited.response.status).toBe(200);
     expect(outcomesOf(invited)).toEqual(['invite']);
@@ -134,7 +119,6 @@ describe('Membership Invitation', async () => {
     const existingUser = await createTestUser('existing@example.com');
 
     const invited = await makeInviteRequest(
-      organization.tenantId,
       organization.id,
       { emails: ['existing@example.com', 'newuser@example.com'], role: memberRole },
       sessionCookie,
@@ -160,10 +144,10 @@ describe('Membership Invitation', async () => {
 
     const inviteData = { emails: ['user@example.com'], role: memberRole };
 
-    const { response: firstRes } = await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
+    const { response: firstRes } = await makeInviteRequest(organization.id, inviteData, sessionCookie);
     expect(firstRes.status).toBe(200);
 
-    const second = await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
+    const second = await makeInviteRequest(organization.id, inviteData, sessionCookie);
     expect(second.response.status).toBe(200);
 
     expect(outcomesOf(second)).toEqual(['resend']);
@@ -174,12 +158,12 @@ describe('Membership Invitation', async () => {
     const inviteData = { emails: ['raced@example.com'], role: memberRole };
     const linksTo = (email: string) => db.select({ id: tokensTable.id }).from(tokensTable).where(eq(tokensTable.email, email));
 
-    await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
+    await makeInviteRequest(organization.id, inviteData, sessionCookie);
     const firstLinks = await linksTo('raced@example.com');
 
     planSees.invitations = false;
     try {
-      await makeInviteRequest(organization.tenantId, organization.id, inviteData, sessionCookie);
+      await makeInviteRequest(organization.id, inviteData, sessionCookie);
     } finally {
       planSees.invitations = true;
     }
@@ -192,7 +176,7 @@ describe('Membership Invitation', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     await insertSubmission({ var: { db } }, { email: 'waiting@example.com', kind: 'waitlist' });
 
-    await makeInviteRequest(organization.tenantId, organization.id, { emails: ['waiting@example.com'], role: memberRole }, sessionCookie);
+    await makeInviteRequest(organization.id, { emails: ['waiting@example.com'], role: memberRole }, sessionCookie);
 
     const [submission] = await db.select().from(submissionsTable).where(eq(submissionsTable.email, 'waiting@example.com'));
     expect(submission.emailedAt).not.toBeNull();
@@ -202,12 +186,7 @@ describe('Membership Invitation', async () => {
     const organization = await createTestOrganization();
     const sysAdmin = await createSystemAdminUser('sysadmin@example.com');
 
-    const answer = await makeInviteRequest(
-      organization.tenantId,
-      organization.id,
-      { emails: [sysAdmin.email], role: memberRole },
-      await createTestSession(sysAdmin),
-    );
+    const answer = await makeInviteRequest(organization.id, { emails: [sysAdmin.email], role: memberRole }, await createTestSession(sysAdmin));
 
     await expectRefusal(answer, 403, 'forbidden');
   });

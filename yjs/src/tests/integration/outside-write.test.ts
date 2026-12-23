@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import * as decoding from 'lib0/decoding';
 import pg from 'pg';
-import { hierarchy, type YjsDocRef } from 'shared';
+import { hierarchy, type YjsDocKey } from 'shared';
 import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { testDatabaseUrl, testYjsDatabaseUrl } from 'shared/testing/test-db';
@@ -62,7 +62,6 @@ const { findDocument } = await import('../../data/storage');
 const { stateToBlocksJson } = await import('#/modules/yjs/helpers/description-update');
 const { retireYjsDocuments } = await import('#/modules/yjs/operations/retire-yjs-documents');
 
-const tenantId = 'yjs-outside-tenant';
 const organizationId = '60000000-0000-4000-a000-000000000001';
 const userId = randomUUID();
 const plan = toStrictHomePlan(buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId, makeChannelId: () => randomUUID() }));
@@ -77,9 +76,9 @@ beforeAll(async () => {
   admin = new pg.Client({ connectionString: testDatabaseUrl });
   await admin.connect();
   await seedUser(admin, userId, 'outside');
-  await seedOrg(admin, tenantId, organizationId, 'yjs-outside');
-  await seedEntityHierarchy(admin, plan, tenantId, userId, 'yjs-outside');
-  await seedMembership(admin, tenantId, organizationId, userId, hierarchy.getMostPrivilegedRole('organization'));
+  await seedOrg(admin, organizationId, 'yjs-outside');
+  await seedEntityHierarchy(admin, plan, userId, 'yjs-outside');
+  await seedMembership(admin, organizationId, userId, hierarchy.getMostPrivilegedRole('organization'));
   startLogListener(onLogNotice, () => {
     listens++;
     catchUpEverySession();
@@ -90,24 +89,24 @@ beforeAll(async () => {
 afterAll(async () => {
   await stopLogListener();
   await relay.close(entityIds.map((entityId) => docOf(entityId)));
-  await cleanupSeed(admin, { tenantIds: [tenantId], userIds: [userId], plans: [plan] });
+  await cleanupSeed(admin, { organizationIds: [organizationId], userIds: [userId], plans: [plan] });
   await admin.end();
 });
 
-const docOf = (entityId: string): YjsDocRef => ({ entityType: 'attachment', entityId, tenantId, organizationId });
+const docOf = (entityId: string): YjsDocKey => ({ entityType: 'attachment', entityId, organizationId });
 
-async function attachment(description: string | null): Promise<YjsDocRef> {
+async function attachment(description: string | null): Promise<YjsDocKey> {
   const entityId = randomUUID();
   entityIds.push(entityId);
-  await seedAttachment(admin, entityId, tenantId, plan, userId);
+  await seedAttachment(admin, entityId, plan, userId);
   await admin.query('UPDATE attachments SET description = $2 WHERE id = $1', [entityId, description]);
   return docOf(entityId);
 }
 
-function openClient(baseUrl: string, doc: YjsDocRef, yDoc = new Y.Doc()) {
-  const token = createSignedToken({ userId, entityType: doc.entityType, entityId: doc.entityId, tenantId, organizationId });
+function openClient(baseUrl: string, doc: YjsDocKey, yDoc = new Y.Doc()) {
+  const token = createSignedToken({ userId, entityType: doc.entityType, entityId: doc.entityId, organizationId });
   const provider = new WebsocketProvider(baseUrl, doc.entityId, yDoc, {
-    params: { token, entityType: doc.entityType, tenantId },
+    params: { token, entityType: doc.entityType },
     WebSocketPolyfill: WsWebSocket as never,
     disableBc: true,
   });
@@ -121,7 +120,7 @@ function openClient(baseUrl: string, doc: YjsDocRef, yDoc = new Y.Doc()) {
   return { yDoc, provider, seedIds, closes, synced };
 }
 
-async function connectClient(baseUrl: string, doc: YjsDocRef) {
+async function connectClient(baseUrl: string, doc: YjsDocKey) {
   const client = openClient(baseUrl, doc);
   await client.synced;
   return client;
@@ -281,7 +280,7 @@ describe('a deleted entity', () => {
     const client = await connectClient(relay.baseUrl, doc);
 
     // The backend's delete: a soft delete and the `.deleted` handler's retirement, which notifies `retired`.
-    await asBackend(tenantId, async (tx) => {
+    await asBackend(organizationId, async (tx) => {
       await tx.execute(sql`UPDATE attachments SET deleted_at = now(), deleted_by = ${userId} WHERE id = ${doc.entityId}`);
       await retireYjsDocuments({ var: { db: tx } }, { entityType: 'attachment', entityIds: [doc.entityId] });
     });

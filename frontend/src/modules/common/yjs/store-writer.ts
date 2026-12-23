@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
 import type * as Y from 'yjs';
 import { warnOnStoragePressure } from '~/modules/common/yjs/storage-warning';
@@ -109,13 +109,13 @@ class StoreWriter implements YDocWriter {
   released = false;
 
   readonly key: YDocKey;
-  private readonly docRef: YjsDocRef;
+  private readonly docRef: YjsDocKey;
   private readonly db: LocalUserDatabase;
   private readonly doc: Y.Doc;
   private readonly seedId: string;
   private readonly options: YDocWriterOptions;
 
-  constructor(docRef: YjsDocRef, db: LocalUserDatabase, doc: Y.Doc, seedId: string, options: YDocWriterOptions) {
+  constructor(docRef: YjsDocKey, db: LocalUserDatabase, doc: Y.Doc, seedId: string, options: YDocWriterOptions) {
     this.docRef = docRef;
     this.db = db;
     this.doc = doc;
@@ -383,10 +383,10 @@ class StoreWriter implements YDocWriter {
 }
 
 /** Starts persisting `doc` under `seedId` in the user's IndexedDB; returns null if no database is open. */
-export function createYDocWriter(docRef: YjsDocRef, doc: Y.Doc, seedId: string, options: YDocWriterOptions = {}): YDocWriter | null {
+export function createYDocWriter(docRef: YjsDocKey, doc: Y.Doc, seedId: string, options: YDocWriterOptions = {}): YDocWriter | null {
   const db = getLocalUserDb();
   if (!db) return null;
   void loadYjs();
-  const { entityType, entityId, tenantId, organizationId } = docRef;
-  return new StoreWriter({ entityType, entityId, tenantId, organizationId }, db, doc, seedId, options);
+  const { entityType, entityId, organizationId } = docRef;
+  return new StoreWriter({ entityType, entityId, organizationId }, db, doc, seedId, options);
 }

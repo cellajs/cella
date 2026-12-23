@@ -54,7 +54,6 @@ export interface ProductModuleConfig {
 
 /** The shared row a visitor's page presents: its link code comes from the page's fragment. */
 export interface VisitorViewProps {
-  tenantId: string;
   entityType: ProductEntityType;
   linkCode: string;
 }

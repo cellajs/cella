@@ -28,7 +28,7 @@ describe('Product shares', async () => {
   const demoRowId = generateId();
 
   const request = (tenant: TestTenant, attachmentId: string, sessionCookie: string) => ({
-    path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id, attachmentId },
+    path: { organizationId: tenant.organization.id, attachmentId },
     body: {},
     headers: { ...defaultHeaders, Cookie: sessionCookie },
   });
@@ -42,19 +42,19 @@ describe('Product shares', async () => {
   };
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'shares-live');
-    const org = { id: live.organization.id, tenantId: live.tenantId };
-    member = await createOrgUser(call, live.tenantId, live.organization.id, 'shares-member', memberRole);
-    uploader = await createOrgUser(call, live.tenantId, live.organization.id, 'shares-uploader', memberRole);
+    live = await createTestTenant('shares-live');
+    const org = live.organization;
+    member = await createOrgUser(live.organization.id, 'shares-member', memberRole);
+    uploader = await createOrgUser(live.organization.id, 'shares-uploader', memberRole);
     const home = await seedAttachmentHome(org, live.user.id);
     await joinAttachmentHome(org, home, member.id);
     await joinAttachmentHome(org, home, uploader.id);
-    await insertAttachmentIn(home, { id: othersRowId, tenantId: live.tenantId, createdBy: uploader.id, publishedAt: getIsoDate() });
+    await insertAttachmentIn(home, { id: othersRowId, createdBy: uploader.id, publishedAt: getIsoDate() });
 
-    demo = await createTestTenant(call, 'shares-demo', 'demo');
-    const demoOrg = { id: demo.organization.id, tenantId: demo.tenantId };
+    demo = await createTestTenant('shares-demo', 'demo');
+    const demoOrg = demo.organization;
     const demoHome = await seedAttachmentHome(demoOrg, demo.user.id);
-    await insertAttachmentIn(demoHome, { id: demoRowId, tenantId: demo.tenantId, createdBy: demo.user.id, publishedAt: getIsoDate() });
+    await insertAttachmentIn(demoHome, { id: demoRowId, createdBy: demo.user.id, publishedAt: getIsoDate() });
   });
 
   afterAll(async () => await clearSecurityTestData());

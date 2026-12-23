@@ -175,7 +175,7 @@ export const validateMountPath = (path: string, routePaths: string[]) => {
   };
   if (firstSegment(path).startsWith(':')) {
     refuse(
-      'it starts with a param, which would answer for the paths of every module mounted after it. Start it with a literal segment, such as /tenants/:tenantId.',
+      'it starts with a param, which would answer for the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
     );
   }
   if (firstSegment(path) === '') {

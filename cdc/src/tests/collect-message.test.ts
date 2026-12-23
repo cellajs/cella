@@ -17,7 +17,6 @@ vi.mock('../pipeline/parse-message', () => ({
       organizationId: 'org-1',
       tableName: 'tasks',
       type: 'task.updated',
-      tenantId: 'tenant-1',
       actorId: 'user-1',
       changedFields: null,
       stx: null,

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { nanoidTenant } from 'shared/utils/nanoid';
+import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPgConnection } from '#/db/create-connection';
 import { publishedRowFilter } from '#/db/utils/publication-filter';
@@ -170,24 +170,24 @@ describe.skipIf(!ready)("CDC's database sessions (integration)", () => {
     });
     // The client emits an error event when Postgres ends this session, which this test expects.
     if ('idleCount' in hanging.$client) hanging.$client.on('connect', (client) => client.on('error', () => {}));
-    const tenantId = nanoidTenant();
-    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${tenantId})`);
+    const id = generateId();
+    await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${id})`);
 
     try {
       // A CDC process cut off in the middle of a flush: the lock is taken, and no statement follows.
       const held = hanging.transaction(async (tx) => {
-        await tx.execute(sql`SELECT 1 FROM tenants WHERE id = ${tenantId} FOR NO KEY UPDATE`);
+        await tx.execute(sql`SELECT 1 FROM tenants WHERE id = ${id} FOR NO KEY UPDATE`);
         await new Promise((resolve) => setTimeout(resolve, 1500));
         await tx.execute(sql`SELECT 1`);
       });
       await expect(held).rejects.toThrow();
 
       // The API's edit of that row goes through: nothing holds it any more.
-      const edit = await cdcDb.execute<never>(sql`UPDATE tenants SET status = 'suspended' WHERE id = ${tenantId}`);
+      const edit = await cdcDb.execute<never>(sql`UPDATE tenants SET status = 'suspended' WHERE id = ${id}`);
       expect(edit.rowCount).toBe(1);
     } finally {
-      await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id = ${tenantId}`);
-      await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${tenantId}`);
+      await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id = ${id}`);
+      await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${id}`);
       await hanging.$client.end().catch(() => {});
     }
   });

@@ -18,7 +18,7 @@ import { log } from '#/utils/logger';
 
 /** Membership columns a caller may set: none that identifies the membership or places it in the hierarchy. */
 type MembershipModuleColumns = Partial<
-  Omit<InsertMembershipModel, 'id' | 'tenantId' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
+  Omit<InsertMembershipModel, 'id' | 'channelType' | 'channelId' | 'userId' | 'role' | EntityIdColumnKey<EntityType>>
 >;
 
 interface MembershipToInsert {
@@ -71,13 +71,12 @@ export const insertMemberships = async (ctx: DbContext, { items }: { items: Memb
     const given = organizationMembershipFor(entity);
     if (!given) return [];
     const { organizationId } = channelIdColumns;
-    return [{ ...baseMembership, ...given, organizationId, tenantId: entity.tenantId, channelType: 'organization' }];
+    return [{ ...baseMembership, ...given, organizationId, channelType: 'organization' }];
   });
 
   const targetRows: InsertMembershipModel[] = prepared.map(({ baseMembership, channelIdColumns, entity, extraFields }) => ({
     ...extraFields,
     ...baseMembership,
-    tenantId: entity.tenantId,
     channelType: entity.entityType,
     channelId: entity.id,
     ...channelIdColumns,

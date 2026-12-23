@@ -6,5 +6,5 @@ import type { BackgroundFillPlace, BackgroundFillQuery } from '~/query/sync/back
 
 /** The product lists the background fill primes per channel type, beside the channel's members. */
 export const backgroundFillQueries = {
-  organization: ({ tenantId, organizationId }) => [attachmentsCanonicalOptions({ tenantId, organizationId })],
+  organization: ({ organizationId }) => [attachmentsCanonicalOptions({ organizationId })],
 } satisfies Record<ChannelEntityType, (place: BackgroundFillPlace) => BackgroundFillQuery[]>;

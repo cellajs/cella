@@ -25,7 +25,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cannot read', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own', delete: 'own' });
   const call = await createAppClient();
-  let organization: { id: string; tenantId: string };
+  let organization: { id: string };
   let plan: TestEntityHierarchyPlan;
   let admin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
@@ -33,7 +33,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
   const insertAttachment = async (createdBy: string, overrides: Record<string, unknown> = {}) => {
     const id = generateId();
     const now = new Date().toISOString();
-    await insertAttachmentIn(plan, { id, tenantId: organization.tenantId, createdBy, createdAt: now, publishedAt: now, ...overrides });
+    await insertAttachmentIn(plan, { id, createdBy, createdAt: now, publishedAt: now, ...overrides });
     return id;
   };
 
@@ -42,7 +42,7 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
     // Only narrows the type: the suite is skipped where attachments are not tracked.
     if (!isSeenTracked(productType)) return 0;
     const marked = await call(markSeen, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       body: { productIds, productType },
       headers: { ...defaultHeaders, Cookie: as.sessionCookie },
     });
@@ -60,13 +60,13 @@ describe.skipIf(!isSeenTracked('attachment'))('markSeen and rows the caller cann
 
   beforeAll(async () => {
     organization = await createTestOrganization();
-    admin = await createOrgUser(call, organization.tenantId, organization.id, 'seen-admin', adminRole);
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'seen-member', memberRole);
+    admin = await createOrgUser(organization.id, 'seen-admin', adminRole);
+    member = await createOrgUser(organization.id, 'seen-member', memberRole);
     plan = await seedAttachmentHome(organization, admin.id);
   });
 
   afterAll(async () => {
-    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.tenantId, organization.tenantId));
+    await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, organization.id));
     await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });

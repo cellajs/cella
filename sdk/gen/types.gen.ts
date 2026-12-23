@@ -136,7 +136,6 @@ export type ServiceUnavailableError = ApiError & {
 export type Attachment = {
   id: string;
   entityType: 'attachment';
-  tenantId: string;
   name: string;
   createdAt: string;
   createdBy: ActorRef | null;
@@ -272,7 +271,6 @@ export type ChannelBase = {
   name: string;
   createdAt: string;
   updatedAt: string | null;
-  tenantId: string;
   entityType: 'organization';
   slug: string;
   thumbnailUrl: string | null;
@@ -405,7 +403,6 @@ export type User = {
 export type Bundle = {
   id: string;
   entityType: 'bundle';
-  tenantId: string;
   name: string;
   createdAt: string;
   createdBy: ActorRef | null;
@@ -474,7 +471,6 @@ export type StreamChange = {
   action: 'create' | 'update' | 'delete' | 'moveOut';
   productType: 'attachment' | 'bundle';
   organizationId: string;
-  tenantId: string;
   /**
    * Deepest ancestor channel entity ID for the changed rows, used to group unseen counts.
    */
@@ -577,7 +573,7 @@ export type StreamError = {
 };
 
 /**
- * Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
+ * Organization-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
  */
 export type LtiInstallation = {
   /**
@@ -740,7 +736,6 @@ export type UploadToken = {
  */
 export type MembershipBase = {
   id: string;
-  tenantId: string;
   channelType: 'organization';
   channelId: string;
   userId: string;
@@ -770,7 +765,6 @@ export type InviteOutcome = {
  */
 export type Membership = {
   id: string;
-  tenantId: string;
   channelType: 'organization';
   channelId: string;
   userId: string;
@@ -821,7 +815,6 @@ export type UserMinimalBase = {
 export type Organization = {
   id: string;
   entityType: 'organization';
-  tenantId: string;
   name: string;
   createdAt: string;
   createdBy: ActorRef | null;
@@ -905,11 +898,11 @@ export type Organization = {
 };
 
 /**
- * Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.
+ * Non-human actor scoped to a single organization that authenticates via API keys and holds channel role bindings. Managed by organization admins.
  */
 export type ServiceAccount = {
   id: string;
-  tenantId: string;
+  organizationId: string;
   name: string;
   status: 'pending' | 'active' | 'disabled';
   bindings: Array<{
@@ -934,7 +927,7 @@ export type ServiceAccount = {
 export type ApiKey = {
   id: string;
   actorId: string;
-  tenantId: string;
+  organizationId: string;
   name: string;
   prefix: string;
   last4: string;
@@ -1021,7 +1014,7 @@ export type Tenant = {
  */
 export type Connection = {
   id: string;
-  tenantId: string;
+  organizationId: string;
   kind: 'sso' | 'lti';
   federation: string | null;
   issuer: string | null;
@@ -1076,7 +1069,6 @@ export type Connection = {
 export type ListAttachmentsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -1130,7 +1122,7 @@ export type ListAttachmentsData = {
      */
     kinds?: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments';
+  url: '/organizations/{organizationId}/attachments';
 };
 
 export type ListAttachmentsErrors = {
@@ -1205,11 +1197,10 @@ export type PresignAttachmentUrlsData = {
     }>;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:presign-urls';
+  url: '/organizations/{organizationId}/attachments:presign-urls';
 };
 
 export type PresignAttachmentUrlsErrors = {
@@ -1283,7 +1274,6 @@ export type GetAttachmentData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     /**
      * Attachment ID.
@@ -1291,7 +1281,7 @@ export type GetAttachmentData = {
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}';
 };
 
 export type GetAttachmentErrors = {
@@ -1356,7 +1346,6 @@ export type UpdateAttachmentData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     /**
      * Attachment ID.
@@ -1364,7 +1353,7 @@ export type UpdateAttachmentData = {
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}';
 };
 
 export type UpdateAttachmentErrors = {
@@ -1446,11 +1435,10 @@ export type BatchCreateAttachmentsData = {
     stx: StxBase;
   }>;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-create';
+  url: '/organizations/{organizationId}/attachments:batch-create';
 };
 
 export type BatchCreateAttachmentsErrors = {
@@ -1546,11 +1534,10 @@ export type BatchUpdateAttachmentsData = {
     stx: StxBase;
   }>;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-update';
+  url: '/organizations/{organizationId}/attachments:batch-update';
 };
 
 export type BatchUpdateAttachmentsErrors = {
@@ -1625,7 +1612,6 @@ export type LinkAttachmentKeysData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     /**
      * Attachment ID.
@@ -1633,7 +1619,7 @@ export type LinkAttachmentKeysData = {
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:link-keys';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}:link-keys';
 };
 
 export type LinkAttachmentKeysErrors = {
@@ -1714,7 +1700,6 @@ export type ReplaceAttachmentFileData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     /**
      * Attachment ID.
@@ -1722,7 +1707,7 @@ export type ReplaceAttachmentFileData = {
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:replace-file';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}:replace-file';
 };
 
 export type ReplaceAttachmentFileErrors = {
@@ -1793,11 +1778,10 @@ export type BatchDeleteAttachmentsData = {
     };
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments:batch-delete';
+  url: '/organizations/{organizationId}/attachments:batch-delete';
 };
 
 export type BatchDeleteAttachmentsErrors = {
@@ -1878,12 +1862,11 @@ export type ShareAttachmentData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:share';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}:share';
 };
 
 export type ShareAttachmentErrors = {
@@ -1958,12 +1941,11 @@ export type UnshareAttachmentData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     attachmentId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/attachments/{attachmentId}:unshare';
+  url: '/organizations/{organizationId}/attachments/{attachmentId}:unshare';
 };
 
 export type UnshareAttachmentErrors = {
@@ -2019,11 +2001,9 @@ export type OpenAttachmentShareData = {
      */
     linkCode: string;
   };
-  path: {
-    tenantId: string;
-  };
+  path?: never;
   query?: never;
-  url: '/share/tenants/{tenantId}/attachments:open-share';
+  url: '/share/attachments:open-share';
 };
 
 export type OpenAttachmentShareErrors = {
@@ -2090,11 +2070,9 @@ export type PresignAttachmentShareUrlsData = {
       variant?: 'original' | 'preview' | 'thumbnail' | 'converted' | 'waveform';
     }>;
   };
-  path: {
-    tenantId: string;
-  };
+  path?: never;
   query?: never;
-  url: '/share/tenants/{tenantId}/attachments:presign-share-urls';
+  url: '/share/attachments:presign-share-urls';
 };
 
 export type PresignAttachmentShareUrlsErrors = {
@@ -2396,7 +2374,6 @@ export type GetRedeemedLinkResponses = {
     inviterName?: string;
     invitation?: {
       channelType: 'organization';
-      tenantId: string;
       organizationId: string;
       channelId: string;
       channelName: string;
@@ -3550,7 +3527,7 @@ export type GetSsoEntryResponses = {
       name: string;
       slug: string;
       thumbnailUrl: string | null;
-    } | null;
+    };
   };
 };
 
@@ -4366,7 +4343,6 @@ export type SendStepUpCodeResponse = SendStepUpCodeResponses[keyof SendStepUpCod
 export type ListLtiContextsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -4395,7 +4371,7 @@ export type ListLtiContextsData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-contexts';
+  url: '/organizations/{organizationId}/lti-contexts';
 };
 
 export type ListLtiContextsErrors = {
@@ -4498,7 +4474,6 @@ export type ListLtiContextsResponse = ListLtiContextsResponses[keyof ListLtiCont
 export type ListBundlesData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -4531,7 +4506,7 @@ export type ListBundlesData = {
      */
     orderBy?: 'name' | 'name asc' | 'name desc' | 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles';
+  url: '/organizations/{organizationId}/bundles';
 };
 
 export type ListBundlesErrors = {
@@ -4608,11 +4583,10 @@ export type CreateBundleData = {
     stx: StxBase;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles';
+  url: '/organizations/{organizationId}/bundles';
 };
 
 export type CreateBundleErrors = {
@@ -4680,12 +4654,11 @@ export type GetBundleData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     bundleId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}';
+  url: '/organizations/{organizationId}/bundles/{bundleId}';
 };
 
 export type GetBundleErrors = {
@@ -4743,12 +4716,11 @@ export type StartBundleVolumeData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     bundleId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:start-volume';
+  url: '/organizations/{organizationId}/bundles/{bundleId}:start-volume';
 };
 
 export type StartBundleVolumeErrors = {
@@ -4820,12 +4792,11 @@ export type RefreshBundleData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     bundleId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:refresh';
+  url: '/organizations/{organizationId}/bundles/{bundleId}:refresh';
 };
 
 export type RefreshBundleErrors = {
@@ -4877,12 +4848,11 @@ export type DownloadBundleData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     bundleId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles/{bundleId}:download';
+  url: '/organizations/{organizationId}/bundles/{bundleId}:download';
 };
 
 export type DownloadBundleErrors = {
@@ -4946,7 +4916,6 @@ export type NotifyBundleData = {
     signature: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
@@ -4954,7 +4923,7 @@ export type NotifyBundleData = {
     volume: number;
     token: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:notify';
+  url: '/organizations/{organizationId}/bundles:notify';
 };
 
 export type NotifyBundleErrors = {
@@ -5013,11 +4982,10 @@ export type BatchDeleteBundlesData = {
     };
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/bundles:batch-delete';
+  url: '/organizations/{organizationId}/bundles:batch-delete';
 };
 
 export type BatchDeleteBundlesErrors = {
@@ -5077,13 +5045,13 @@ export type BatchDeleteBundlesResponse = BatchDeleteBundlesResponses[keyof Batch
 export type CheckSlugData = {
   body: {
     slug: string;
-    entityType: 'organization';
+    entityType: never;
   };
   path: {
-    tenantId: string;
+    organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}:check-slug';
+  url: '/organizations/{organizationId}/channels:check-slug';
 };
 
 export type CheckSlugErrors = {
@@ -5136,11 +5104,10 @@ export type ArchiveChannelData = {
     includeDescendants?: boolean;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/channels:archive';
+  url: '/organizations/{organizationId}/channels:archive';
 };
 
 export type ArchiveChannelErrors = {
@@ -5209,11 +5176,10 @@ export type UnarchiveChannelData = {
     includeDescendants?: boolean;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/channels:unarchive';
+  url: '/organizations/{organizationId}/channels:unarchive';
 };
 
 export type UnarchiveChannelErrors = {
@@ -5428,11 +5394,10 @@ export type ResolveLinkCardData = {
     refresh?: boolean;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve';
+  url: '/organizations/{organizationId}/link-cards:resolve';
 };
 
 export type ResolveLinkCardErrors = {
@@ -5518,7 +5483,6 @@ export type LocateLinkResponses = {
    * Link location
    */
   200: {
-    tenantId: string;
     organizationId: string;
     /**
      * Type of the record's home channel (deepest populated ancestor)
@@ -5606,11 +5570,10 @@ export type StartLtiToolRegistrationData = {
     registrationUrl: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations:start-registration';
+  url: '/organizations/{organizationId}/lti-installations:start-registration';
 };
 
 export type StartLtiToolRegistrationErrors = {
@@ -5667,7 +5630,6 @@ export type StartLtiToolRegistrationResponse = StartLtiToolRegistrationResponses
 export type ListLtiInstallationsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -5688,7 +5650,7 @@ export type ListLtiInstallationsData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations';
+  url: '/organizations/{organizationId}/lti-installations';
 };
 
 export type ListLtiInstallationsErrors = {
@@ -5742,7 +5704,6 @@ export type ListLtiInstallationsResponse = ListLtiInstallationsResponses[keyof L
 export type ListLtiInstallationTabsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     ltiInstallationId: string;
   };
@@ -5764,7 +5725,7 @@ export type ListLtiInstallationTabsData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs';
+  url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}/tabs';
 };
 
 export type ListLtiInstallationTabsErrors = {
@@ -5856,12 +5817,11 @@ export type ListLtiInstallationTabsResponse = ListLtiInstallationTabsResponses[k
 export type ApproveLtiInstallationData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     ltiInstallationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve';
+  url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}:approve';
 };
 
 export type ApproveLtiInstallationErrors = {
@@ -5905,12 +5865,11 @@ export type ApproveLtiInstallationResponse = ApproveLtiInstallationResponses[key
 export type DeleteLtiInstallationData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     ltiInstallationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}';
+  url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}';
 };
 
 export type DeleteLtiInstallationErrors = {
@@ -5965,12 +5924,11 @@ export type UpdateLtiInstallationData = {
     channelTypes?: Array<'organization'>;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     ltiInstallationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-installations/{ltiInstallationId}';
+  url: '/organizations/{organizationId}/lti-installations/{ltiInstallationId}';
 };
 
 export type UpdateLtiInstallationErrors = {
@@ -6022,7 +5980,6 @@ export type UpdateLtiInstallationResponse = UpdateLtiInstallationResponses[keyof
 export type ListLtiTabsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
@@ -6045,7 +6002,7 @@ export type ListLtiTabsData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-tabs';
+  url: '/organizations/{organizationId}/lti-tabs';
 };
 
 export type ListLtiTabsErrors = {
@@ -6146,7 +6103,6 @@ export type ListLtiTabsResponse = ListLtiTabsResponses[keyof ListLtiTabsResponse
 export type ListLtiResourceLinksData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
@@ -6169,7 +6125,7 @@ export type ListLtiResourceLinksData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links';
+  url: '/organizations/{organizationId}/lti-resource-links';
 };
 
 export type ListLtiResourceLinksErrors = {
@@ -6225,7 +6181,7 @@ export type CreateLtiResourceLinkData = {
     channelId: string;
     channelType: 'organization';
     /**
-     * Approved LTI installation ID in the tenant.
+     * Approved LTI installation ID in the organization.
      */
     installationId: string;
     /**
@@ -6234,11 +6190,10 @@ export type CreateLtiResourceLinkData = {
     audience?: 'members' | 'editors';
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links';
+  url: '/organizations/{organizationId}/lti-resource-links';
 };
 
 export type CreateLtiResourceLinkErrors = {
@@ -6290,12 +6245,11 @@ export type CreateLtiResourceLinkResponse = CreateLtiResourceLinkResponses[keyof
 export type DeleteLtiResourceLinkData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     ltiResourceLinkId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}';
+  url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}';
 };
 
 export type DeleteLtiResourceLinkErrors = {
@@ -6344,12 +6298,11 @@ export type UpdateLtiResourceLinkData = {
     enabled?: boolean;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     ltiResourceLinkId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}';
+  url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}';
 };
 
 export type UpdateLtiResourceLinkErrors = {
@@ -6401,12 +6354,11 @@ export type UpdateLtiResourceLinkResponse = UpdateLtiResourceLinkResponses[keyof
 export type StartLtiLaunchData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     ltiResourceLinkId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch';
+  url: '/organizations/{organizationId}/lti-resource-links/{ltiResourceLinkId}:start-launch';
 };
 
 export type StartLtiLaunchErrors = {
@@ -6459,7 +6411,6 @@ export type StartLtiLaunchResponse = StartLtiLaunchResponses[keyof StartLtiLaunc
 export type ListLtiMembersData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     channelId: string;
     channelType: 'organization';
@@ -6482,7 +6433,7 @@ export type ListLtiMembersData = {
      */
     rlid?: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/lti-members/{channelType}/{channelId}';
+  url: '/organizations/{organizationId}/lti-members/{channelType}/{channelId}';
 };
 
 export type ListLtiMembersErrors = {
@@ -6613,11 +6564,10 @@ export type InitiateLtiLaunchLoginResponses = {
 export type GetMcpProtectedResourceMetadataData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource';
+  url: '/organizations/{organizationId}/mcp/.well-known/oauth-protected-resource';
 };
 
 export type GetMcpProtectedResourceMetadataErrors = {
@@ -6649,11 +6599,10 @@ export type GetMcpProtectedResourceMetadataResponse = GetMcpProtectedResourceMet
 export type ReceiveMcpMessageData = {
   body: Array<unknown> | unknown | null;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/mcp';
+  url: '/organizations/{organizationId}/mcp';
 };
 
 export type ReceiveMcpMessageErrors = {
@@ -6668,7 +6617,7 @@ export type ReceiveMcpMessageErrors = {
   /**
    * Forbidden
    *
-   * Returns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible tenant/organization or a disallowed browser origin.
+   * Returns a JSON-RPC `insufficient_scope` error when a call exceeds the token scopes, or a problem response for an inaccessible organization or a disallowed browser origin.
    */
   403: {
     jsonrpc: '2.0';
@@ -6897,7 +6846,6 @@ export type ListMyInvitationsResponses = {
         updatedAt: string | null;
         updatedBy: ActorRef | null;
         id: string;
-        tenantId: string;
         channelType: 'organization';
         channelId: string;
         email: string;
@@ -7301,10 +7249,10 @@ export type DeleteAuthorizedAppResponse = DeleteAuthorizedAppResponses[keyof Del
 export type GetApiProtectedResourceMetadataData = {
   body?: never;
   path: {
-    tenantId: string;
+    organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/.well-known/oauth-protected-resource';
+  url: '/organizations/{organizationId}/.well-known/oauth-protected-resource';
 };
 
 export type GetApiProtectedResourceMetadataErrors = {
@@ -7339,14 +7287,13 @@ export type InviteMembersData = {
     role: 'admin' | 'member';
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
     channelId: string;
     channelType: 'organization';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/members:invite';
+  url: '/organizations/{organizationId}/members:invite';
 };
 
 export type InviteMembersErrors = {
@@ -7393,7 +7340,6 @@ export type InviteMembersResponses = {
   200: {
     results: Array<{
       id: string;
-      tenantId: string;
       channelType: 'organization';
       channelId: string;
       userId: string;
@@ -7416,14 +7362,13 @@ export type CheckMemberInviteData = {
     emails: Array<string>;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
     channelId: string;
     channelType: 'organization';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/members:check-invite';
+  url: '/organizations/{organizationId}/members:check-invite';
 };
 
 export type CheckMemberInviteErrors = {
@@ -7480,14 +7425,13 @@ export type BatchDeleteMembersData = {
     ids: Array<string>;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
     channelId: string;
     channelType: 'organization';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/members:batch-delete';
+  url: '/organizations/{organizationId}/members:batch-delete';
 };
 
 export type BatchDeleteMembersErrors = {
@@ -7556,12 +7500,11 @@ export type UpdateMembershipData = {
     displayOrder?: number;
   };
   path: {
-    tenantId: string;
     organizationId: string;
     membershipId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/memberships/{membershipId}';
+  url: '/organizations/{organizationId}/memberships/{membershipId}';
 };
 
 export type UpdateMembershipErrors = {
@@ -7613,7 +7556,6 @@ export type UpdateMembershipResponse = UpdateMembershipResponses[keyof UpdateMem
 export type ListMembersData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
@@ -7670,7 +7612,7 @@ export type ListMembersData = {
      */
     userIds?: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/members';
+  url: '/organizations/{organizationId}/members';
 };
 
 export type ListMembersErrors = {
@@ -7711,7 +7653,6 @@ export type ListMembersResponses = {
         lastSeenAt: string | null;
         membership: {
           id: string;
-          tenantId: string;
           channelType: 'organization';
           channelId: string;
           userId: string;
@@ -7755,7 +7696,6 @@ export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponse
 export type ListInvitationsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
@@ -7778,7 +7718,7 @@ export type ListInvitationsData = {
      */
     orderBy?: 'createdAt' | 'createdAt asc' | 'createdAt desc';
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/invitations';
+  url: '/organizations/{organizationId}/invitations';
 };
 
 export type ListInvitationsErrors = {
@@ -7841,12 +7781,11 @@ export type ListInvitationsResponse = ListInvitationsResponses[keyof ListInvitat
 export type ResendInvitationData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     invitationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}:resend';
+  url: '/organizations/{organizationId}/invitations/{invitationId}:resend';
 };
 
 export type ResendInvitationErrors = {
@@ -7886,12 +7825,11 @@ export type ResendInvitationResponse = ResendInvitationResponses[keyof ResendInv
 export type DeleteInvitationData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     invitationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/invitations/{invitationId}';
+  url: '/organizations/{organizationId}/invitations/{invitationId}';
 };
 
 export type DeleteInvitationErrors = {
@@ -8052,7 +7990,6 @@ export type ListNotificationsResponses = {
       channelId: string;
       channelType: 'organization';
       organizationId: string;
-      tenantId: string;
       readAt: string | null;
       actor:
         | (UserMinimalBase & {
@@ -8342,7 +8279,7 @@ export type BatchCreateOrganizationsData = {
   ];
   path?: never;
   query?: never;
-  url: '/tenants/-/organizations:batch-create';
+  url: '/organizations:batch-create';
 };
 
 export type BatchCreateOrganizationsErrors = {
@@ -8358,6 +8295,10 @@ export type BatchCreateOrganizationsErrors = {
    * Forbidden
    */
   403: ForbiddenError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
   /**
    * Payload too large
    */
@@ -8431,6 +8372,55 @@ export type BatchCreateOrganizationsResponses = {
 
 export type BatchCreateOrganizationsResponse = BatchCreateOrganizationsResponses[keyof BatchCreateOrganizationsResponses];
 
+export type CheckOrganizationSlugData = {
+  body: {
+    slug: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/organizations:check-slug';
+};
+
+export type CheckOrganizationSlugErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Payload too large
+   */
+  413: PayloadTooLargeError;
+  /**
+   * Unsupported media type
+   */
+  415: UnsupportedMediaTypeError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type CheckOrganizationSlugError = CheckOrganizationSlugErrors[keyof CheckOrganizationSlugErrors];
+
+export type CheckOrganizationSlugResponses = {
+  /**
+   * Slug availability
+   */
+  200: {
+    available: boolean;
+  };
+};
+
+export type CheckOrganizationSlugResponse = CheckOrganizationSlugResponses[keyof CheckOrganizationSlugResponses];
+
 export type ListOrganizationsData = {
   body?: never;
   path?: never;
@@ -8477,8 +8467,12 @@ export type ListOrganizationsData = {
      * Comma-separated list of values.
      */
     include?: string;
+    /**
+     * Exact organization slug. Narrows the readable organizations, so a slug of an organization the caller cannot read lists nothing.
+     */
+    slug?: string;
   };
-  url: '/tenants/-/organizations';
+  url: '/organizations';
 };
 
 export type ListOrganizationsErrors = {
@@ -8525,6 +8519,59 @@ export type ListOrganizationsResponses = {
 
 export type ListOrganizationsResponse = ListOrganizationsResponses[keyof ListOrganizationsResponses];
 
+export type DeleteOrganizationData = {
+  body?: never;
+  headers?: {
+    /**
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     */
+    'If-Match'?: string;
+  };
+  path: {
+    organizationId: string;
+  };
+  query?: never;
+  url: '/organizations/{organizationId}';
+};
+
+export type DeleteOrganizationErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError;
+  /**
+   * Unauthorized
+   */
+  401: UnauthorizedError;
+  /**
+   * Forbidden
+   */
+  403: ForbiddenError;
+  /**
+   * Not found
+   */
+  404: NotFoundError;
+  /**
+   * Precondition failed
+   */
+  412: PreconditionFailedError;
+  /**
+   * Too many requests
+   */
+  429: TooManyRequestsError;
+};
+
+export type DeleteOrganizationError = DeleteOrganizationErrors[keyof DeleteOrganizationErrors];
+
+export type DeleteOrganizationResponses = {
+  /**
+   * Organization deleted
+   */
+  204: void;
+};
+
+export type DeleteOrganizationResponse = DeleteOrganizationResponses[keyof DeleteOrganizationResponses];
+
 export type GetOrganizationData = {
   body?: never;
   headers?: {
@@ -8538,17 +8585,15 @@ export type GetOrganizationData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
-    slug?: 'true' | 'false' | boolean;
     /**
      * Comma-separated list of values.
      */
     include?: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}';
+  url: '/organizations/{organizationId}';
 };
 
 export type GetOrganizationErrors = {
@@ -8647,11 +8692,10 @@ export type UpdateOrganizationData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}';
+  url: '/organizations/{organizationId}';
 };
 
 export type UpdateOrganizationErrors = {
@@ -8671,6 +8715,10 @@ export type UpdateOrganizationErrors = {
    * Not found
    */
   404: NotFoundError;
+  /**
+   * Conflict
+   */
+  409: ConflictError;
   /**
    * Precondition failed
    */
@@ -8709,11 +8757,10 @@ export type PublishOrganizationData = {
     'If-Match'?: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}:publish';
+  url: '/organizations/{organizationId}:publish';
 };
 
 export type PublishOrganizationErrors = {
@@ -8759,70 +8806,6 @@ export type PublishOrganizationResponses = {
 };
 
 export type PublishOrganizationResponse = PublishOrganizationResponses[keyof PublishOrganizationResponses];
-
-export type BatchDeleteOrganizationsData = {
-  body: {
-    /**
-     * One to 50 entity IDs.
-     */
-    ids: Array<string>;
-  };
-  path: {
-    tenantId: string;
-  };
-  query?: never;
-  url: '/tenants/{tenantId}/organizations:batch-delete';
-};
-
-export type BatchDeleteOrganizationsErrors = {
-  /**
-   * Bad request
-   */
-  400: BadRequestError;
-  /**
-   * Unauthorized
-   */
-  401: UnauthorizedError;
-  /**
-   * Forbidden
-   */
-  403: ForbiddenError;
-  /**
-   * Payload too large
-   */
-  413: PayloadTooLargeError;
-  /**
-   * Unsupported media type
-   */
-  415: UnsupportedMediaTypeError;
-  /**
-   * Too many requests
-   */
-  429: TooManyRequestsError;
-};
-
-export type BatchDeleteOrganizationsError = BatchDeleteOrganizationsErrors[keyof BatchDeleteOrganizationsErrors];
-
-export type BatchDeleteOrganizationsResponses = {
-  /**
-   * Success
-   */
-  200: {
-    results: Array<unknown>;
-    /**
-     * IDs rejected by the batch operation.
-     */
-    refusedIds: Array<string>;
-    /**
-     * Map of rejection reason codes to rejected IDs.
-     */
-    refusalReasons?: {
-      [key: string]: Array<string>;
-    };
-  };
-};
-
-export type BatchDeleteOrganizationsResponse = BatchDeleteOrganizationsResponses[keyof BatchDeleteOrganizationsResponses];
 
 export type GetPushVapidData = {
   body?: never;
@@ -8995,11 +8978,10 @@ export type MarkSeenData = {
     productType: 'attachment';
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}:mark-seen';
+  url: '/organizations/{organizationId}:mark-seen';
 };
 
 export type MarkSeenErrors = {
@@ -9052,7 +9034,6 @@ export type MarkSeenResponse = MarkSeenResponses[keyof MarkSeenResponses];
 export type ListServiceAccountsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -9073,7 +9054,7 @@ export type ListServiceAccountsData = {
      */
     q?: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts';
+  url: '/organizations/{organizationId}/service-accounts';
 };
 
 export type ListServiceAccountsErrors = {
@@ -9135,11 +9116,10 @@ export type CreateServiceAccountData = {
     };
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts';
+  url: '/organizations/{organizationId}/service-accounts';
 };
 
 export type CreateServiceAccountErrors = {
@@ -9201,12 +9181,11 @@ export type UpdateServiceAccountData = {
     status?: 'active' | 'disabled';
   };
   path: {
-    tenantId: string;
     organizationId: string;
     serviceAccountId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}';
+  url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}';
 };
 
 export type UpdateServiceAccountErrors = {
@@ -9258,7 +9237,6 @@ export type UpdateServiceAccountResponse = UpdateServiceAccountResponses[keyof U
 export type ListApiKeysData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     serviceAccountId: string;
   };
@@ -9276,7 +9254,7 @@ export type ListApiKeysData = {
      */
     skip?: number;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys';
+  url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys';
 };
 
 export type ListApiKeysErrors = {
@@ -9340,12 +9318,11 @@ export type CreateApiKeyData = {
         expiresAt?: string;
       };
   path: {
-    tenantId: string;
     organizationId: string;
     serviceAccountId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys';
+  url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys';
 };
 
 export type CreateApiKeyErrors = {
@@ -9402,13 +9379,12 @@ export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyRespo
 export type RevokeApiKeyData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     serviceAccountId: string;
     apiKeyId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke';
+  url: '/organizations/{organizationId}/service-accounts/{serviceAccountId}/api-keys/{apiKeyId}:revoke';
 };
 
 export type RevokeApiKeyErrors = {
@@ -10458,7 +10434,6 @@ export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateCon
 export type ListLtiConnectionsData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: {
@@ -10475,7 +10450,7 @@ export type ListLtiConnectionsData = {
      */
     skip?: number;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/connections';
+  url: '/organizations/{organizationId}/connections';
 };
 
 export type ListLtiConnectionsErrors = {
@@ -10529,11 +10504,10 @@ export type ListLtiConnectionsResponse = ListLtiConnectionsResponses[keyof ListL
 export type CreateLtiRegistrationLinkData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/connections:create-lti-registration-link';
+  url: '/organizations/{organizationId}/connections:create-lti-registration-link';
 };
 
 export type CreateLtiRegistrationLinkErrors = {
@@ -10582,12 +10556,11 @@ export type CreateLtiRegistrationLinkResponse = CreateLtiRegistrationLinkRespons
 export type DeleteLtiConnectionData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
     connectionId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/connections/{connectionId}';
+  url: '/organizations/{organizationId}/connections/{connectionId}';
 };
 
 export type DeleteLtiConnectionErrors = {
@@ -10737,14 +10710,13 @@ export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 export type GetYjsTokenData = {
   body?: never;
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query: {
     entityType: 'attachment' | 'bundle';
     entityId: string;
   };
-  url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/token';
+  url: '/organizations/{organizationId}/yjs/token';
 };
 
 export type GetYjsTokenErrors = {
@@ -10793,11 +10765,10 @@ export type PullYjsDocumentData = {
     stateVector: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/pull';
+  url: '/organizations/{organizationId}/yjs/pull';
 };
 
 export type PullYjsDocumentErrors = {
@@ -10869,11 +10840,10 @@ export type PushYjsUpdateData = {
     update: string;
   };
   path: {
-    tenantId: string;
     organizationId: string;
   };
   query?: never;
-  url: '/tenants/{tenantId}/organizations/{organizationId}/yjs/push';
+  url: '/organizations/{organizationId}/yjs/push';
 };
 
 export type PushYjsUpdateErrors = {

@@ -23,7 +23,7 @@ interface ExecutableDb {
 export async function seedEntityHierarchy(
   db: ExecutableDb,
   plan: TestEntityHierarchyPlan,
-  opts: { tenantId: string; createdBy: string; slugPrefix: string },
+  opts: { createdBy: string; slugPrefix: string },
 ): Promise<void> {
   for (const row of plan.seedChannelRows) {
     // Every ancestor id column is NOT NULL on channel tables.
@@ -38,9 +38,9 @@ export async function seedEntityHierarchy(
     // The slug takes the id's random tail: a uuidv7 starts with a timestamp that rows seeded together share.
     await db.execute(sql`
       INSERT INTO ${sql.raw(quoteIdent(row.tableName))}
-        (id, tenant_id, entity_type, name, slug, created_by, ${ancestorNames})
+        (id, entity_type, name, slug, created_by, ${ancestorNames})
       VALUES (
-        ${row.id}, ${opts.tenantId}, ${row.channelType}, ${`${opts.slugPrefix} ${row.channelType}`},
+        ${row.id}, ${row.channelType}, ${`${opts.slugPrefix} ${row.channelType}`},
         ${`${opts.slugPrefix}-${row.channelType}-${row.id.slice(-12)}`}, ${opts.createdBy}, ${ancestorValues}
       )
       ON CONFLICT (id) DO NOTHING
@@ -56,11 +56,11 @@ export async function cleanupEntityHierarchy(db: ExecutableDb, ...plans: TestEnt
 }
 
 /** Seeds the channels down to an attachment's home, its deepest strict ancestor, and returns the plan. */
-export async function seedAttachmentHome(org: { id: string; tenantId: string }, createdBy: string) {
+export async function seedAttachmentHome(org: { id: string }, createdBy: string) {
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType: 'attachment', organizationId: org.id, makeChannelId: () => generateId() }),
   );
-  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { tenantId: org.tenantId, createdBy, slugPrefix: `home-${nanoid(6)}` });
+  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { createdBy, slugPrefix: `home-${nanoid(6)}` });
   return plan;
 }
 
@@ -75,7 +75,7 @@ const joinRole = (plan: TestEntityHierarchyPlan, channelType: ChannelEntityType)
  * `role` picks per channel type, as each type declares its own roles.
  */
 export async function joinAttachmentHome(
-  org: { id: string; tenantId: string },
+  org: { id: string },
   plan: TestEntityHierarchyPlan,
   userId: string,
   role?: (channelType: ChannelEntityType) => string,
@@ -87,7 +87,6 @@ export async function joinAttachmentHome(
       [appConfig.entityIdColumnKeys[row.channelType], row.id],
     ]),
     id: generateId(),
-    tenantId: org.tenantId,
     organizationId: org.id,
     channelType: row.channelType,
     channelId: row.id,
@@ -141,9 +140,6 @@ export const insertAttachmentRow = (row: Record<string, unknown>) =>
 /** Inserts a mocked attachment by `createdBy` in the plan's home: the mock's other writer ids reference no user row. */
 export const insertAttachmentIn = (
   plan: TestEntityHierarchyPlan,
-  { tenantId, createdBy, ...columns }: { id: string; tenantId: string; createdBy: string } & Record<string, unknown>,
+  columns: { id: string; createdBy: string } & Record<string, unknown>,
   key = columns.id,
-) =>
-  insertAttachmentRow(
-    buildInsertableProduct('attachment', { tenantId, ...plan.channelIdColumns, createdBy, updatedBy: null, deletedBy: null, ...columns }, key),
-  );
+) => insertAttachmentRow(buildInsertableProduct('attachment', { ...plan.channelIdColumns, updatedBy: null, deletedBy: null, ...columns }, key));

@@ -30,7 +30,7 @@ import { ReloadPrompt } from '~/modules/shell/reload-prompt';
 import { initTextEditingObserver } from '~/modules/shell/text-editing-observer';
 import { initViewportObserver } from '~/modules/shell/viewport-observer';
 import { initChannelEnrichment } from '~/query/lists/channel-enrichment';
-import { getPageOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getPageOrganizationId } from '~/query/lists/route-organization';
 import { initLocalUserStorage } from '~/query/local-user-storage';
 import { queryClient } from '~/query/query-client';
 import { registersWorker, reloadOntoWaitingWorker } from '~/service-worker/app-update';

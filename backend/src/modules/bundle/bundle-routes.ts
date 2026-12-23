@@ -22,7 +22,7 @@ import {
   bundleStartVolumeBodySchema,
   bundleUploadTargetSchema,
 } from '#/modules/bundle/bundle-schema';
-import { batchResponseSchema, idsWithStxBodySchema, productListResponseSchema, tenantOrgParamSchema } from '#/schemas';
+import { batchResponseSchema, idsWithStxBodySchema, organizationParamSchema, productListResponseSchema } from '#/schemas';
 
 export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
   listBundles: xRoute({
@@ -33,7 +33,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xScope: 'bundle:read',
     summary: 'Get bundles',
     description: "Returns a paginated list of the caller's private bundles in the organization.",
-    request: { params: tenantOrgParamSchema, query: bundleListQuerySchema },
+    request: { params: organizationParamSchema, query: bundleListQuerySchema },
     responses: { 200: json('Bundles', productListResponseSchema('bundle', bundleSchema), mockBundlesPageResponse()) },
   }),
   createBundle: xRoute({
@@ -46,7 +46,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     summary: 'Create bundle',
     description:
       "Creates a bundle of pending volumes scoped to the organization or a readable channel, subject to the tenant quota and the caller's active-bundle limit. Start each volume afterward via `startBundleVolume`; retrying with the same ID returns the existing bundle (200).",
-    request: { params: tenantOrgParamSchema, body: jsonBody(bundleCreateBodyStxSchema, mockCreateBundleBody()) },
+    request: { params: organizationParamSchema, body: jsonBody(bundleCreateBodyStxSchema, mockCreateBundleBody()) },
     responses: {
       200: json('Bundle already exists\n\nA previous request with the same ID already created this bundle; no new row was inserted.', bundleSchema),
       201: json('Bundle created', bundleSchema),
@@ -113,7 +113,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     description:
       "Unauthenticated form webhook called by the packer when a volume's Assembly finishes. Requires a valid packer signature over the `transloadit` field along with the volume's token and Assembly ID; duplicate callbacks are idempotent.",
     request: {
-      params: tenantOrgParamSchema,
+      params: organizationParamSchema,
       query: bundleNotifyQuerySchema,
       body: { content: { 'application/x-www-form-urlencoded': { schema: bundleNotifyFormSchema } }, required: true },
     },
@@ -128,7 +128,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete bundles',
     description: "Deletes the caller's own bundles by ID, immediately removing their zip files and cancelling any volumes still packing.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(idsWithStxBodySchema()) },
+    request: { params: organizationParamSchema, body: jsonBody(idsWithStxBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
 });

@@ -13,7 +13,7 @@ export const organizationMembershipFor = (channel: {
 };
 
 /** The channel a membership is being inserted for. */
-export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown; tenantId: string };
+export type MembershipChannel = EntityModel<ChannelEntityType> & { [key: string]: unknown };
 
 /**
  * The entity's channel id columns for a membership: its own id plus its ancestors', null for an empty ancestor level.

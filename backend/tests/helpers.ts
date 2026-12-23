@@ -207,21 +207,16 @@ export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) 
   return { id, ...authenticator };
 }
 
-export async function createOrganizationAdminUser(
-  email: string,
-  organizationId?: string,
-  role: EntityRole = adminRole,
-  tenantId = 'test01', // Default test tenant
-) {
+export async function createOrganizationAdminUser(email: string, organizationId: string, role: EntityRole = adminRole) {
   const user = await createTestUser(email);
-  await insertOrgMembership(user.id, { id: organizationId || '', tenantId }, { role, displayOrder: 1, createdAt: mockPastIsoDate() });
+  await insertOrgMembership(user.id, { id: organizationId }, { role, displayOrder: 1, createdAt: mockPastIsoDate() });
   return user;
 }
 
 /** Makes `userId` a member of `organization`; `columns` give the role and menu order. */
 export const insertOrgMembership = (
   userId: string,
-  organization: { id: string; tenantId: string },
+  organization: { id: string },
   columns: Pick<InsertMembershipModel, 'displayOrder' | 'role'> & Partial<InsertMembershipModel>,
 ) =>
   db.insert(membershipsTable).values({
@@ -229,24 +224,23 @@ export const insertOrgMembership = (
     userId,
     channelId: organization.id,
     organizationId: organization.id,
-    tenantId: organization.tenantId,
     channelType: 'organization',
     createdBy: userId,
     ...columns,
   });
 
-/** Creates a tenant, then an organization in it; a demo tenant expires a day later. */
+/** Creates a tenant and its organization under one minted id; a demo tenant expires a day later. */
 export async function createTestOrganization(
   overrides?: Partial<ReturnType<typeof mockOrganization>>,
   tenantKind: TenantKind = 'live',
 ): Promise<OrganizationModel> {
+  const id = generateId();
   const expiresAt = tenantKind === 'demo' ? new Date(Date.now() + 86_400_000).toISOString() : null;
-  const [tenant] = await db.insert(tenantsTable).values({ kind: tenantKind, expiresAt }).returning();
+  await db.insert(tenantsTable).values({ id, kind: tenantKind, expiresAt });
 
-  const orgData = mockOrganization();
   const [organization] = await db
     .insert(organizationsTable)
-    .values({ ...orgData, ...overrides, tenantId: tenant.id })
+    .values({ ...mockOrganization(), ...overrides, id })
     .returning();
 
   return organization;

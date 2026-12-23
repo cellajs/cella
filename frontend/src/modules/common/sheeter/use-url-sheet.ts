@@ -26,7 +26,7 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
 
   const value = useUrlSheetValue(searchParamKey);
   const organizationId = useMatch({
-    from: '/_app/$tenantId/$organizationSlug',
+    from: '/_app/@{$organizationSlug}',
     shouldThrow: false,
     select: (match) => match.context.organizationId,
   });

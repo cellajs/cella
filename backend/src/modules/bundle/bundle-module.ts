@@ -6,7 +6,7 @@ import { bundleHandlers } from '#/modules/bundle/bundle-handlers';
 import type { NotificationCandidate, NotificationSubjectRow } from '#/modules/notification/notification-sources';
 
 /** The packer's callback: a form post with no Origin. */
-const notifyPath = /^\/tenants\/[^/]+\/organizations\/[^/]+\/bundles\/~notify$/;
+const notifyPath = /^\/organizations\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/bundles\/~notify$/;
 
 type BundleSubjectRow = NotificationSubjectRow & Pick<BundleModel, 'status'>;
 
@@ -33,6 +33,6 @@ defineBackendModule({
       },
     },
   },
-  routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/bundles', app: bundleHandlers }],
+  routes: [{ path: '/organizations/:organizationId/bundles', app: bundleHandlers }],
   crossSiteRequests: [{ matches: (ctx) => ctx.req.method === 'POST' && notifyPath.test(ctx.req.path) }],
 });

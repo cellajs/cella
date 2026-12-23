@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type DefaultError, onlineManager, type QueryExecuteOptions, type QueryKey } from '@tanstack/react-query';
-import { redirect } from '@tanstack/react-router';
+import { notFound, redirect } from '@tanstack/react-router';
 import i18n from 'i18next';
 import { isUuid } from 'shared/utils/entity-id';
 import { toaster } from '~/modules/common/toaster/toaster';
@@ -9,34 +9,36 @@ import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
 
-interface ResolveChannelBySlugConfig<T extends { id: string; slug: string }, TParams extends Record<string, string>, TQueryKey extends QueryKey> {
+interface ResolvedChannel {
+  id: string;
+  slug: string;
+}
+
+interface ResolveChannelBySlugConfig<T extends ResolvedChannel, TParams extends Record<string, string>, TQueryKey extends QueryKey> {
   params: TParams;
   /** The param that holds the channel's id or slug, rewritten to the slug once the channel resolves. */
   slugParam: keyof TParams;
-  tenantId: string;
-  /** Finds the entity in a list or a detail of the cache. */
-  findInCache: (idOrSlug: string, tenantId: string) => T | undefined;
+  /** Finds the entity by id or lowercase slug in a list or a detail of the cache. */
+  findInCache: (idOrSlug: string) => T | undefined;
   detailQueryOptions: (id: string) => QueryExecuteOptions<T, DefaultError, T, T, TQueryKey>;
   /** Called only when the cache holds no such entity and the param is not an id. */
-  fetchBySlug: () => Promise<T>;
+  fetchBySlug: (slug: string) => Promise<T | undefined>;
   /** The router's: `enter` refetches a stale cached entry in the background, and an entry this call primed refetches on any cause. */
   cause: RouteCause;
 }
 
-/** Rewrites the URL to the resolved channel's slug, and redirects to /home when the param resolves to nothing. */
-export async function resolveChannelBySlug<
-  T extends { id: string; slug: string },
-  TParams extends Record<string, string>,
-  TQueryKey extends QueryKey,
->(config: ResolveChannelBySlugConfig<T, TParams, TQueryKey>): Promise<T> {
-  const { params, slugParam, tenantId, findInCache, detailQueryOptions, fetchBySlug, cause } = config;
+/** Rewrites the URL to the resolved channel's slug. A param that resolves to nothing throws `notFound()` online and redirects to /home offline. */
+export async function resolveChannelBySlug<T extends ResolvedChannel, TParams extends Record<string, string>, TQueryKey extends QueryKey>(
+  config: ResolveChannelBySlugConfig<T, TParams, TQueryKey>,
+): Promise<T> {
+  const { params, slugParam, findInCache, detailQueryOptions, fetchBySlug, cause } = config;
 
-  const idOrSlug = params[slugParam];
+  const idOrSlug = params[slugParam].toLowerCase();
   const isOnline = onlineManager.isOnline();
 
-  const cached = findInCache(idOrSlug, tenantId);
+  const cached = findInCache(idOrSlug);
 
-  let entity: T | undefined;
+  let entity: T | null = null;
 
   if (cached) {
     const options = detailQueryOptions(cached.id);
@@ -57,13 +59,15 @@ export async function resolveChannelBySlug<
     entity = await queryClient.query(detailQueryOptions(idOrSlug));
   } else if (isOnline) {
     // Route through the query cache for error handling without leaving a slug-keyed entry cached.
-    const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn: fetchBySlug, gcTime: 0 });
-    writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
+    const queryFn = async () => (await fetchBySlug(idOrSlug)) ?? null;
+    const fetched = await queryClient.query({ queryKey: ['slug-fetch', crypto.randomUUID()], queryFn, gcTime: 0 });
+    if (fetched) writeKeepingInvalidated<T>(detailQueryOptions(fetched.id).queryKey, () => fetched);
     entity = fetched;
   }
 
-  if (entity == null) {
-    if (!onlineManager.isOnline()) toaster.warning(i18n.t('c:offline_cache_miss.text'));
+  if (!entity) {
+    if (onlineManager.isOnline()) throw notFound();
+    toaster.warning(i18n.t('c:offline_cache_miss.text'));
     throw redirect({ to: '/home', replace: true });
   }
 

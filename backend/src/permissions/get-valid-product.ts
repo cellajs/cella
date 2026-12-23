@@ -1,11 +1,11 @@
 // review:unreviewed
 
 import { checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
-import type { GuardVariables, TenantDbContext, TenantOrgIdsContext } from '#/core/context';
+import type { GuardVariables, TenantDbContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { tenantRead } from '#/db/tenant-transaction';
-import { requestOrganization } from '#/db/utils/request-organization';
+import { requestOrganizationId } from '#/db/utils/request-organization';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';
 import { type ArchiveContext, requireUnarchived } from '#/permissions/archive';
@@ -21,18 +21,18 @@ export interface ValidProductResult<K extends ProductEntityType> {
  * @throws AppError 404 (missing, out-of-organization, or unreadable), 403 `channel_archived`, or 403 `forbidden`.
  */
 export const getValidProduct = async <K extends ProductEntityType>(
-  ctx: TenantDbContext & TenantOrgIdsContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<GuardVariables, 'actor'> },
+  ctx: TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<GuardVariables, 'actor'> },
   id: string,
   entityType: K,
   action: Exclude<EntityActionType, 'create'>,
   { forUpdate = false, ignoreArchive = false }: { forUpdate?: boolean; ignoreArchive?: boolean } = {},
 ): Promise<ValidProductResult<K>> => {
-  const { tenantId, organizationId } = requestOrganization(ctx, entityType);
+  const organizationId = requestOrganizationId(ctx, entityType);
 
   // Row locks require an active write transaction; `tenantRead` would otherwise open a short-lived read transaction.
   if (forUpdate && '$client' in ctx.var.db) throw new Error('getValidProduct: forUpdate needs the transaction of the write it guards');
 
-  const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, tenantId, forUpdate }));
+  const entity = await tenantRead(ctx, (readCtx) => resolveEntity(readCtx, { entityType, identifier: id, organizationId, forUpdate }));
 
   // Return 404 for missing, foreign, and unreadable rows to avoid leaking row existence.
   const notFound = () => new AppError(404, 'not_found', 'warn', { entityType });

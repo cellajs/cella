@@ -120,7 +120,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .values({
         id,
         privateJwk: await mintConnectionKey(id),
-        tenantId: org.tenantId,
+        organizationId: org.id,
         kind: 'lti',
         issuer,
         clientId,
@@ -448,7 +448,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it('reads the embedded session only with its token beside the browser key it recorded, never the normal one for it, and ends it with its connection', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
-    const member = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
 
     const me = (headers: Record<string, string>) => fetchApp('/me', { headers });
@@ -469,7 +469,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
     // A launch's account has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as an organization.
-    const created = await fetchApp('/tenants/-/organizations:batch-create', {
+    const created = await fetchApp('/organizations:batch-create', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
       body: JSON.stringify([{ id: `temp-${nanoid(8)}`, name: 'Embedded', slug: `embedded-${nanoid(8)}` }]),
@@ -478,7 +478,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await created.json()).toMatchObject({ type: 'anonymous_session_restricted' });
 
     const deleted = await call(deleteLtiConnection, {
-      path: { tenantId: connected.org.tenantId, organizationId: connected.org.id, connectionId: connected.connection.id },
+      path: { organizationId: connected.org.id, connectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: member.sessionCookie },
     });
     expect(deleted.response.status).toBe(204);
@@ -495,12 +495,12 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await getMaintenanceDb('test setup').insert(systemRolesTable).values({ userId, role: 'admin' });
 
     const organizationOn = async (headers: Record<string, string>, org: OrganizationModel) =>
-      (await call(getOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, headers })).response.status;
+      (await call(getOrganization, { path: { organizationId: org.id }, headers })).response.status;
     expect(await organizationOn(embeddedHeaders(embedded), connected.org)).toBe(200);
     expect(await organizationOn(embeddedHeaders(embedded), globex)).toBe(403);
     expect(await organizationOn(embeddedHeaders(embedded), initech)).toBe(403);
     const { data } = await call(listMyMemberships, { headers: embeddedHeaders(embedded) });
-    expect(data).toMatchObject({ results: [{ tenantId: connected.org.tenantId }], totalSize: 1 });
+    expect(data).toMatchObject({ results: [{ organizationId: connected.org.id }], totalSize: 1 });
 
     // Positive control: the account's own session reaches the other tenant.
     expect(await organizationOn({ Cookie: await createTestSession({ id: userId }) }, globex)).toBe(200);
@@ -589,9 +589,9 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await redeemHandoff(fetchApp, handoffCodeOf(here), hereKey)).status).toBe(401);
 
     const unredeemed = (await launch(connected, {}, connected.platform, { Cookie: hereKey })).response;
-    const admin = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const deleted = await call(deleteLtiConnection, {
-      path: { tenantId: connected.org.tenantId, organizationId: connected.org.id, connectionId: connected.connection.id },
+      path: { organizationId: connected.org.id, connectionId: connected.connection.id },
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
     });
     expect(deleted.response.status).toBe(204);
@@ -622,17 +622,15 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     const suspended = await connect(await fakePlatform('platform-a'));
     const afterSuspension = await refusesLaunches(suspended);
-    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, suspended.org.tenantId));
-    invalidateCache.tenant(suspended.org.tenantId);
+    await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, suspended.org.id));
+    invalidateCache.tenant(suspended.org.id);
     await afterSuspension();
 
-    const [demoTenant] = await db
-      .insert(tenantsTable)
-      .values({ kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() })
-      .returning();
+    const demoId = generateId();
+    await db.insert(tenantsTable).values({ id: demoId, kind: 'demo', expiresAt: new Date(Date.now() + hour).toISOString() });
     const [demoOrg] = await db
       .insert(organizationsTable)
-      .values({ ...mockOrganization(), tenantId: demoTenant.id })
+      .values({ ...mockOrganization(), id: demoId })
       .returning();
     const afterItsEnd = await refusesLaunches(await connect(await fakePlatform('platform-b'), { org: demoOrg }));
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -694,7 +692,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const sub = `lms-${nanoid(6)}`;
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected, { sub })).response);
-    const member = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     const both = `${embedded.cookie}; ${member.sessionCookie}`;
     const asEmbedded = { [embeddedSessionHeader]: embedded.token };
     const meStatus = async (headers: Record<string, string> = {}) => (await fetchApp('/me', { headers: { Cookie: both, ...headers } })).status;
@@ -786,7 +784,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   async function limitMembers({ org }: Connected, free = 0) {
-    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, org.tenantId));
+    const [tenant] = await db.select().from(tenantsTable).where(eq(tenantsTable.id, org.id));
     const user = (await countTakenSeats({ var: { db } }, { organizationId: org.id })) + free;
     await db
       .update(tenantsTable)
@@ -797,10 +795,10 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // Attack: a person the member limit keeps out of an invitation does not walk in by launching; a member always does.
   it('refuses a launch that needs a seat when the member limit leaves none, and lets a member in', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const member = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
       .insert(identitiesTable)
-      .values({ userId: member.id, kind: 'lti', tenantId: connected.org.tenantId, provider: connected.issuer, subject: 'lms-member', email: null });
+      .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
     await limitMembers(connected);
 
     await expectRefusalPage((await launch(connected)).response, 403, 'lti_member_limit');
@@ -811,10 +809,10 @@ describe('LTI launch at the app as an LTI tool', async () => {
   // Attack: an archive refuses joining a channel, and a launch is no way around it; a member is never locked out.
   it('refuses a launch that would add a person to an archived course, and lets a member in with the role they hold', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
-    const member = await createFactorOrgUser(call, connected.org.tenantId, connected.org.id, `lti-${nanoid(8)}`, adminRole);
+    const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
       .insert(identitiesTable)
-      .values({ userId: member.id, kind: 'lti', tenantId: connected.org.tenantId, provider: connected.issuer, subject: 'lms-member', email: null });
+      .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
     // The template's course is the organization, which only a direct write archives.
     await db.update(organizationsTable).set({ archived: true }).where(eq(organizationsTable.id, connected.org.id));
 
@@ -840,7 +838,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await db.insert(identitiesTable).values({
       userId: seatless.id,
       kind: 'lti',
-      tenantId: connected.org.tenantId,
+      organizationId: connected.org.id,
       provider: connected.issuer,
       subject: 'lms-seatless',
       email: null,
@@ -868,7 +866,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   it('lets in one of an invitation and a launch racing for the last seat', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const { org } = connected;
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, adminRole);
     await limitMembers(connected, 1);
 
     // The quota lock is held until both wait for it: neither counts before the other could.
@@ -881,7 +879,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       holding = resolve;
     });
     const holder = db.transaction(async (tx) => {
-      await lockTenantQuota({ var: { db: tx } }, { tenantId: org.tenantId, key: 'user' });
+      await lockTenantQuota({ var: { db: tx } }, { organizationId: org.id, key: 'user' });
       const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
       holding(rows[0].pid);
       await released;
@@ -893,7 +891,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const pid = await locked;
 
     const invited = call(inviteMembers, {
-      path: { tenantId: org.tenantId, organizationId: org.id },
+      path: { organizationId: org.id },
       query: { channelId: org.id, channelType: 'organization' },
       body: { emails: [`racer-${nanoid(6)}@example.com`], role: memberRole },
       headers: { ...defaultHeaders, Cookie: admin.sessionCookie },
@@ -921,28 +919,28 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     expect((await launch(attacker, { sub: 'lms-person' })).response.status).toBe(303);
     const identities = await db.select().from(identitiesTable).where(eq(identitiesTable.provider, victim.issuer));
-    const byTenant = new Map(identities.map(({ tenantId, userId }) => [tenantId, userId]));
-    expect(byTenant.size).toBe(2);
-    const attackerAccount = byTenant.get(attacker.org.tenantId) ?? '';
-    expect(attackerAccount).not.toBe(byTenant.get(victim.org.tenantId));
+    const byOrganization = new Map(identities.map(({ organizationId, userId }) => [organizationId, userId]));
+    expect(byOrganization.size).toBe(2);
+    const attackerAccount = byOrganization.get(attacker.org.id) ?? '';
+    expect(attackerAccount).not.toBe(byOrganization.get(victim.org.id));
     expect(await orgMembershipOf(attackerAccount, victim.org.id)).toBeUndefined();
   });
 
   it('lets a new registration of the same platform take over a course, its channel and its people', async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);
-    const admin = await createFactorOrgUser(call, first.org.tenantId, first.org.id, `lti-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(first.org.id, `lti-${nanoid(8)}`, adminRole);
     const teacher = { sub: 'lms-teacher', [ltiClaims.roles]: [lisContextRoles.instructor] };
     const membershipsUrl = 'https://platform-a.example.com/api/lti/courses/course-1/names_and_roles';
     await launch(first, { ...teacher, [ltiClaims.namesRoleService]: { context_memberships_url: membershipsUrl, service_versions: ['2.0'] } });
     await launch(first, { sub: 'lms-student' });
-    const courses = () => db.select().from(ltiContextsTable).where(eq(ltiContextsTable.tenantId, first.org.tenantId));
+    const courses = () => db.select().from(ltiContextsTable).where(eq(ltiContextsTable.organizationId, first.org.id));
     const [course] = await courses();
     const accounts = async () =>
-      (await db.select().from(identitiesTable).where(eq(identitiesTable.tenantId, first.org.tenantId))).map(({ userId }) => userId).sort();
+      (await db.select().from(identitiesTable).where(eq(identitiesTable.organizationId, first.org.id))).map(({ userId }) => userId).sort();
     const people = await accounts();
 
-    const path = { tenantId: first.org.tenantId, organizationId: first.org.id, connectionId: first.connection.id };
+    const path = { organizationId: first.org.id, connectionId: first.connection.id };
     const deleted = await call(deleteLtiConnection, { path, headers: { ...defaultHeaders, Cookie: admin.sessionCookie } });
     expect(deleted.response.status).toBe(204);
     expect(await courses()).toEqual([expect.objectContaining({ id: course.id, connectionId: null, membershipsUrl })]);
@@ -968,7 +966,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       service_versions: ['2.0'],
     });
     const teacher = { [ltiClaims.roles]: [lisContextRoles.instructor] };
-    const courses = () => db.select().from(ltiContextsTable).where(eq(ltiContextsTable.tenantId, first.org.tenantId));
+    const courses = () => db.select().from(ltiContextsTable).where(eq(ltiContextsTable.organizationId, first.org.id));
     const send = vi.mocked((await getPgBoss('producer')).send);
 
     await launch(first, { ...teacher, [ltiClaims.namesRoleService]: claim('first') });
@@ -999,7 +997,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     onTestFinished(overrideConfig(appConfig, { ltiAsksEmail: true }));
     const connected = await connect(await fakePlatform('platform-a'));
     const elsewhere = await createTestOrganization();
-    const holder = await createFactorOrgUser(call, elsewhere.tenantId, elsewhere.id, `lti-${nanoid(8)}`, adminRole);
+    const holder = await createFactorOrgUser(elsewhere.id, `lti-${nanoid(8)}`, adminRole);
     const launched = await launch(connected, { email: holder.email });
     expect(launched.response.status).toBe(303);
     const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'));
@@ -1035,7 +1033,6 @@ describe('LTI launch at the app as an LTI tool', async () => {
         const id = generateId();
         const values: Record<string, unknown> = {
           id,
-          tenantId: organization.tenantId,
           entityType: channelType,
           name: context.title ?? context.id,
           slug: `lti-${id.slice(-12)}`,
@@ -1044,7 +1041,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
         };
         // Cast: an app's channel table, whose insert type the template cannot name.
         await memberCtx.var.db.insert(table).values(values as typeof table.$inferInsert);
-        const channel = await resolveEntity(memberCtx, { entityType: channelType, identifier: id, tenantId: organization.tenantId });
+        const channel = await resolveEntity(memberCtx, { entityType: channelType, identifier: id, organizationId: organization.id });
         if (!channel) throw new Error('the created channel is not readable');
         return channel;
       });
@@ -1052,7 +1049,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       const connected = await connect(await fakePlatform('platform-a'));
       expect((await launch(connected, { [ltiClaims.roles]: [lisContextRoles.learner] })).response.status).toBe(303);
 
-      const contexts = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.tenantId, connected.org.tenantId));
+      const contexts = await db.select().from(ltiContextsTable).where(eq(ltiContextsTable.organizationId, connected.org.id));
       expect(contexts.map(({ channelType }) => channelType)).toEqual([channelBelowOrganization]);
       const [{ channelId }] = contexts;
       const channelRoles = await db.select({ role: membershipsTable.role }).from(membershipsTable).where(eq(membershipsTable.channelId, channelId));
@@ -1060,7 +1057,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
       const channel = await resolveEntity(
         { var: { db } },
-        { entityType: channelBelowOrganization, identifier: channelId, tenantId: connected.org.tenantId },
+        { entityType: channelBelowOrganization, identifier: channelId, organizationId: connected.org.id },
       );
       const serviceAccountId = await findConnectionServiceAccountId({ var: { db } }, { connectionId: connected.connection.id });
       expect(serviceAccountId).toBeDefined();
@@ -1106,7 +1103,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
       expect(finished.status).toBe(303);
       expect(finished.headers.get('Location')?.split('#')[0]).toBe(
-        `${appConfig.frontendUrl}/embed/n?${new URLSearchParams({ tenantId: toolSide.org.tenantId, organizationId: toolSide.org.id, channelId: toolSide.org.id, channelType: 'organization' })}`,
+        `${appConfig.frontendUrl}/embed/n?${new URLSearchParams({ organizationId: toolSide.org.id, channelId: toolSide.org.id, channelType: 'organization' })}`,
       );
       for (const attribute of ['Secure', 'HttpOnly', 'SameSite=None', 'Partitioned']) expect(browserKeyCookieOf(finished)?.line).toContain(attribute);
 
@@ -1141,7 +1138,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect(claims).not.toHaveProperty(ltiClaims.namesRoleService);
       expect(claims[ltiClaims.roles]).toEqual([lisInstitutionRoles.administrator]);
       await expectRefusalPage(finished, 403, 'lti_launch_no_context');
-      expect(await db.select().from(identitiesTable).where(eq(identitiesTable.tenantId, toolSide.org.tenantId))).toEqual([]);
+      expect(await db.select().from(identitiesTable).where(eq(identitiesTable.organizationId, toolSide.org.id))).toEqual([]);
     } finally {
       vi.mocked(ltiContextTypes).mockReset();
       await oauth.close();

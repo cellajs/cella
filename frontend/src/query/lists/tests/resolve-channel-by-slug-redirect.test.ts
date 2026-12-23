@@ -12,12 +12,11 @@ function createTestRouter(url: string) {
   const rootRoute = createRootRoute();
   const layoutRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/$organizationSlug',
+    path: '/@{$organizationSlug}',
     beforeLoad: ({ params, cause }) =>
       resolveChannelBySlug({
         params,
         slugParam: 'organizationSlug',
-        tenantId: 'ten-1',
         findInCache: () => organization,
         detailQueryOptions: (id) => ({ queryKey: ['organization', 'detail', id], queryFn: async () => organization }),
         fetchBySlug: async () => organization,
@@ -36,11 +35,11 @@ function createTestRouter(url: string) {
 
 describe('resolveChannelBySlug in a layout', () => {
   it('rewrites the layout param to the slug and keeps the page below it, with its param, search and hash', async () => {
-    const router = createTestRouter('/org-1/project/p-1?open=t1#pt');
+    const router = createTestRouter('/@org-1/project/p-1?open=t1#pt');
     await router.load();
     await vi.waitFor(() => expect(router.state.status).toBe('idle'));
 
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/acme/project/p-1'));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/@acme/project/p-1'));
     expect(router.state.location.search).toEqual({ open: 't1' });
     expect(router.state.location.hash).toBe('pt');
     // Replaced, so back does not return to the id URL.

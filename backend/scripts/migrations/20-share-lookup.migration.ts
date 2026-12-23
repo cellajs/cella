@@ -45,7 +45,7 @@ function run(): SideEffectBlock {
   const linked = appConfig.productEntityTypes;
 
   const migrationSql = `-- Code lookups: find_shared_row(code) and find_linked_row(code), as the owner of the product tables
-${lookupFunctionSql(findSharedRowFunctionName, 'link_code = p_code AND shared', shareable, { tenant_id: 'varchar', entity_type: 'varchar', id: 'uuid' })}
+${lookupFunctionSql(findSharedRowFunctionName, 'link_code = p_code AND shared', shareable, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}
 --> statement-breakpoint
 ${lookupFunctionSql(findLinkedRowFunctionName, 'link_code = p_code', linked, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
 

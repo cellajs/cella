@@ -23,7 +23,7 @@ export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'd
   const { db, user } = ctx.var;
 
   const organization = await findOrganizationById(ctx, { id: organizationId });
-  const tenant = organization && (await loadTenant(organization.tenantId));
+  const tenant = organization && (await loadTenant(organization.id));
   if (!organization || !tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 
   const role = hierarchy.getMostPrivilegedRole('organization');
@@ -39,7 +39,7 @@ export async function joinOrganizationOp(ctx: { var: Pick<UserContext['var'], 'd
         return { ...held, role };
       }
 
-      const seats = { tenantId: tenant.id, organizationId: organization.id, quota: tenant.restrictions.quotas.user };
+      const seats = { organizationId: organization.id, quota: tenant.restrictions.quotas.user };
       if (!(await hasFreeSeats(txCtx, seats))) throw new AppError(403, 'restrict_by_org', 'warn', { entityType: 'organization' });
       const [created] = await insertMemberships(txCtx, { items: [{ userId: user.id, role, entity: organization, createdBy: user.id }] });
       return created;

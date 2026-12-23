@@ -68,17 +68,16 @@ export const rangeResponseCache = (entityType: ProductEntityType) =>
     },
     async (ctx, next) => {
       const query = ctx.req.query();
-      const tenantId = ctx.var.tenantId;
-      const organizationId = ctx.var.organization.id;
+      const { organizationId } = ctx.var;
       if (!query.afterSeq || !query.untilSeq) return next();
       if (!Object.keys(query).every((name) => rangeFetchParams.has(name))) return next();
       const permissionKey = permissionCacheKeyOf(accessFrom(ctx), entityType, organizationId);
       if (permissionKey === null) return next();
 
-      const cacheKey = `${tenantId}|${organizationId}|${entityType}|${permissionKey}|${ctx.req.path}${new URL(ctx.req.url).search}`;
+      const cacheKey = `${organizationId}|${entityType}|${permissionKey}|${ctx.req.path}${new URL(ctx.req.url).search}`;
       for (let waits = 0; ; waits++) {
         const entry = cachedResponses.get(cacheKey);
-        if (entry && entry.writes === tenantWriteCount(tenantId) && entry.servesLeft > 0) {
+        if (entry && entry.writes === tenantWriteCount(organizationId) && entry.servesLeft > 0) {
           entry.servesLeft--;
           return cachedHit(ctx, entry.body);
         }
@@ -89,17 +88,17 @@ export const rangeResponseCache = (entityType: ProductEntityType) =>
         const body = await running.body;
         if (body === undefined) return next();
         // A write committed after the read started may belong to this caller and be missing from that read.
-        if (tenantWriteCount(tenantId) === running.writes) return cachedHit(ctx, body);
+        if (tenantWriteCount(organizationId) === running.writes) return cachedHit(ctx, body);
       }
 
-      const writes = tenantWriteCount(tenantId);
+      const writes = tenantWriteCount(organizationId);
       const read = next().then(
         () => cacheableBody(ctx),
         () => undefined,
       );
       readsInFlight.set(cacheKey, { body: read, writes });
       const body = await read.finally(() => readsInFlight.delete(cacheKey));
-      if (body !== undefined && tenantWriteCount(tenantId) === writes) {
+      if (body !== undefined && tenantWriteCount(organizationId) === writes) {
         cachedResponses.set(cacheKey, { body, writes, servesLeft: maxServesPerEntry });
       }
     },

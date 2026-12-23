@@ -17,7 +17,7 @@ describe('Marking notifications read', async () => {
   let notificationId: string;
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'notification-mark-read');
+    tenant = await createTestTenant('notification-mark-read');
     const subjectId = generateId();
     const [row] = await maintenanceDb
       .insert(notificationsTable)
@@ -31,7 +31,6 @@ describe('Marking notifications read', async () => {
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
-        tenantId: tenant.tenantId,
         activityId: `act:${generateId()}`,
       })
       .returning({ id: notificationsTable.id });

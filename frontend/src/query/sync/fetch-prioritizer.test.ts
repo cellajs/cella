@@ -38,7 +38,7 @@ const { onRowsMissed, onSyncedRows } = await import('~/query/sync/sync-events');
 const background = { min: 2_000, max: 30_000 };
 const onScreen = { min: 0, max: 0 };
 
-const base = { productType: 'attachment' as const, organizationId: 'org-1', tenantId: 'tenant-1', path: 'org-1', hasCreates: false };
+const base = { productType: 'attachment' as const, organizationId: 'org-1', path: 'org-1', hasCreates: false };
 const cursor = () => cursorOf({ organizationId: 'org-1', productType: 'attachment' });
 const listKey = ['attachment', 'list', 'org-1'];
 /** Caches a list fetched just now, which is fresh. */

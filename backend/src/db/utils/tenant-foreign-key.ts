@@ -2,6 +2,9 @@
 
 import { type AnyPgColumn, foreignKey } from 'drizzle-orm/pg-core';
 
-/** A key between two tenant tables carries the tenant: a row never names a row of another tenant, and goes with the row it names. */
-export const tenantForeignKey = (table: { tenantId: AnyPgColumn }, column: AnyPgColumn, target: { tenantId: AnyPgColumn; id: AnyPgColumn }) =>
-  foreignKey({ columns: [table.tenantId, column], foreignColumns: [target.tenantId, target.id] }).onDelete('cascade');
+/** A key between two tables of one tenant carries the organization: a row never names a row of another organization, and goes with the row it names. */
+export const tenantForeignKey = (
+  table: { organizationId: AnyPgColumn },
+  column: AnyPgColumn,
+  target: { organizationId: AnyPgColumn; id: AnyPgColumn },
+) => foreignKey({ columns: [table.organizationId, column], foreignColumns: [target.organizationId, target.id] }).onDelete('cascade');

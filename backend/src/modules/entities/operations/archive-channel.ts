@@ -50,7 +50,7 @@ export async function archiveChannelOp(
   ctx: OrgContext,
   { channelType, channelId, includeDescendants = false, archived }: z.infer<typeof channelArchiveBodySchema> & { archived: boolean },
 ) {
-  const { tenantId, organizationId } = ctx.var;
+  const { organizationId } = ctx.var;
   const access = accessFrom(ctx);
 
   const { channel, changedIds, refusedIds } = await tenantWrite(ctx, async (txCtx) => {
@@ -85,7 +85,7 @@ export async function archiveChannelOp(
   });
 
   // CDC delivers each changed row as the durable `channel.updated` signal.
-  if (changedIds.length) invalidateCache.org(tenantId, organizationId);
+  if (changedIds.length) invalidateCache.org(organizationId);
   log.info(archived ? 'Channel archived' : 'Channel unarchived', { channelType, channelId: channel.id, changedIds, refusedIds });
 
   return { results: [], refusedIds };

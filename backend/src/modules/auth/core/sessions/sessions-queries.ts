@@ -74,7 +74,7 @@ export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSe
       user: userSelect,
       systemRole: systemRolesTable.role,
       bindingsVersion: actorsTable.bindingsVersion,
-      connectionTenantId: connectionsTable.tenantId,
+      connectionOrganizationId: connectionsTable.organizationId,
       connectionStatus: connectionsTable.status,
     })
     .from(sessionsTable)
@@ -93,7 +93,7 @@ export const findSessionStates = async (ctx: DbContext, { ids }: { ids: string[]
   ctx.var.db
     .select({
       ...pick(sessionsTable, ['id', 'userId', 'revokedAt', 'revocationReason', 'expiresAt', 'authMethod', 'connectionId']),
-      connectionTenantId: connectionsTable.tenantId,
+      connectionOrganizationId: connectionsTable.organizationId,
       connectionStatus: connectionsTable.status,
     })
     .from(sessionsTable)

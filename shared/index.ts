@@ -95,7 +95,6 @@ export type {
   UploadTemplateId,
   UserFlags,
   YjsDocKey,
-  YjsDocRef,
 } from './types.ts';
 export { actionToVerb, activityActions, changeEventTypes, isFederationKey, menuSections, severityLevels } from './types.ts';
 

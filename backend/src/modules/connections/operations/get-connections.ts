@@ -10,7 +10,7 @@ import { loadTenant } from '#/modules/tenants/load-tenant';
  * The tenant's connections, their writers resolved to actor refs.
  * @throws AppError 404 `not_found` for a tenant that does not exist.
  */
-export const getConnectionsOp = async (ctx: DbContext, tenantId: string) => {
-  if (!(await loadTenant(tenantId))) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
-  return withActorRefs(ctx, await findConnectionsByTenant(ctx, { tenantId }));
+export const getConnectionsOp = async (ctx: DbContext, organizationId: string) => {
+  if (!(await loadTenant(organizationId))) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'tenant' } });
+  return withActorRefs(ctx, await findConnectionsByTenant(ctx, { organizationId }));
 };

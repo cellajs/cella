@@ -6,7 +6,7 @@ import { OrganizationRouteComponent } from '~/modules/organization/route-compone
 import { organizationTabsBeforeLoad } from '~/modules/organization/route-logic';
 import { pageHead } from '~/utils/app-title';
 
-export const Route = createFileRoute('/_app/$tenantId/$organizationSlug/organization')({
+export const Route = createFileRoute('/_app/@{$organizationSlug}/organization')({
   staticData: { floatingNavButtons: { left: 'menu' }, tabsSlot: 'organization.tabs' },
   // Annotated: an inferred async return would make the route's type depend on the route tree it is part of.
   beforeLoad: ({ context, matches }): Promise<void> => organizationTabsBeforeLoad({ context, matches }),

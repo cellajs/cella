@@ -25,8 +25,8 @@ defineFrontendModule({
         openCreateOrganizationDialog(triggerRef, (organization) =>
           getRouter().navigate({
             // The bare layout route: `guardNavTabs` opens the first tab `appConfig.arrangements` arranges
-            to: '/$tenantId/$organizationSlug/organization',
-            params: { tenantId: organization.tenantId, organizationSlug: organization.slug },
+            to: '/@{$organizationSlug}/organization',
+            params: { organizationSlug: organization.slug },
           }),
         ),
       label: 'c:organization_other',

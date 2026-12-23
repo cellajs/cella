@@ -5,7 +5,7 @@ import type { DbContext } from '#/core/context';
 import { quietTenantsSql } from '#/db/retention-batches';
 import { writeTransaction } from '#/db/write-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { applyTenantStatusChange } from '#/modules/tenants/operations/apply-tenant-status-change';
 import { softDeleteTenant } from '#/modules/tenants/operations/soft-delete-tenant';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
@@ -17,17 +17,17 @@ import { log } from '#/utils/logger';
  */
 export async function deleteQuietTenants(ctx: DbContext): Promise<void> {
   const { rows } = await ctx.var.db.execute<{ id: string }>(sql.raw(quietTenantsSql()));
-  for (const { id: tenantId } of rows) {
+  for (const { id: organizationId } of rows) {
     // The select's own conditions: a tenant suspended or given an end since then keeps what its system admin set.
     const stillQuiet = and(eq(tenantsTable.status, 'active'), isNull(tenantsTable.expiresAt));
     const deleted = await writeTransaction(ctx, async (txCtx) => {
-      const organization = await findOrganizationByTenant(txCtx, { tenantId });
-      if (!(await softDeleteTenant(txCtx, { tenantId, by: null, where: stillQuiet }))) return false;
+      const organization = await findOrganizationById(txCtx, { id: organizationId });
+      if (!(await softDeleteTenant(txCtx, { id: organizationId, by: null, where: stillQuiet }))) return false;
       if (organization) await dispatchMutation(txCtx, 'organization.deleted', { before: [organization] });
       return true;
     });
     if (!deleted) continue;
-    await applyTenantStatusChange(ctx, tenantId);
-    log.info('Quiet tenant deleted', { tenantId });
+    await applyTenantStatusChange(ctx, organizationId);
+    log.info('Quiet tenant deleted', { organizationId });
   }
 }

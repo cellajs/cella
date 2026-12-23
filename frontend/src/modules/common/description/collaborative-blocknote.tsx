@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CloudOffIcon, LoaderCircleIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import type { YjsRefusal } from 'shared/documents/yjs-protocol';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
@@ -28,7 +28,7 @@ type PassthroughProps = Omit<
   'collaboration' | 'defaultValue' | 'onCommit' | 'id' | 'showFillStatus' | 'editable' | 'files'
 >;
 
-interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocRef {
+interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocKey {
   /**
    * Unconditional update permission, which the relay checks again.
    * Without it no token is fetched and no connection opens.
@@ -51,7 +51,7 @@ interface CollaborativeBlockNoteProps extends PassthroughProps, YjsDocRef {
 
 interface CollaborativeHostProps extends PassthroughProps, Pick<CollaborativeBlockNoteProps, 'onCommit' | 'description'> {
   files: DocumentFiles;
-  docRef: YjsDocRef;
+  docRef: YjsDocKey;
   staticView: ReactNode;
   connectionStatus: 'tag' | 'host';
 }
@@ -83,7 +83,6 @@ const connectionTexts: Record<DescriptionConnection, TKey> = {
 export function CollaborativeBlockNote({
   entityType,
   entityId,
-  tenantId,
   organizationId,
   canEdit,
   description,
@@ -93,7 +92,7 @@ export function CollaborativeBlockNote({
   connectionStatus = 'tag',
   ...hostProps
 }: CollaborativeBlockNoteProps) {
-  const files: DocumentFiles = { organizationId, tenantId, documentKey: entityId, ...hostFiles };
+  const files: DocumentFiles = { organizationId, documentKey: entityId, ...hostFiles };
   // An editor here saves every edit: its checkboxes toggle. A caller's own instance comes first and wins.
   const blockNoteProps = { ...hostProps, files, extensions: [...(hostProps.extensions ?? []), togglingChecklist] };
   const { className, dense, upload } = hostProps;
@@ -109,7 +108,7 @@ export function CollaborativeBlockNote({
   const host = isYjsEnabled() ? (
     <CollaborativeHost
       {...blockNoteProps}
-      docRef={{ entityType, entityId, tenantId, organizationId }}
+      docRef={{ entityType, entityId, organizationId }}
       description={description}
       onCommit={onCommit}
       staticView={staticView}

@@ -55,8 +55,8 @@ const requireUploadAllowed = (ctx: UserContext, organizationId?: string) => {
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
   const { maxFilesPerUpload } = appConfig.uploads;
-  const tenantId = ctx.var.memberships.find((membership) => membership.organizationId === organizationId)?.tenantId;
-  const tenant = tenantId ? await loadTenant(tenantId) : undefined;
+  const member = ctx.var.memberships.some((membership) => membership.organizationId === organizationId);
+  const tenant = organizationId && member ? await loadTenant(organizationId) : undefined;
   if (!organizationId || !tenant) return maxFilesPerUpload;
   const quota = tenant.restrictions.quotas.attachment;
   if (quota === 'unlimited') return maxFilesPerUpload;
@@ -67,7 +67,7 @@ const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {
       const [row] = await readCtx.var.db
         .select({ total: count() })
         .from(attachmentsTable)
-        .where(and(eq(attachmentsTable.tenantId, tenant.id), isNull(attachmentsTable.deletedAt)));
+        .where(and(eq(attachmentsTable.organizationId, organizationId), isNull(attachmentsTable.deletedAt)));
       return row.total;
     },
     { organizationId },

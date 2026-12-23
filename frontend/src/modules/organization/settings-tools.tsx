@@ -39,7 +39,7 @@ export function OrganizationTabsCard({ organization }: OrganizationCardProps) {
   return (
     <TabsArrangementCard
       entity={organization}
-      onPersist={(toolsConfig) => mutateAsync({ path: { tenantId: organization.tenantId, organizationId: organization.id }, body: { toolsConfig } })}
+      onPersist={(toolsConfig) => mutateAsync({ path: { organizationId: organization.id }, body: { toolsConfig } })}
     />
   );
 }

@@ -22,6 +22,7 @@ import { type AppServiceConfig, appBackendServicePaths, appConfig, servicePaths 
 import { checkoutRelease } from '../shared/src/service/checkout-release.ts';
 import { shortLinkPath } from '../shared/src/short-link.ts';
 import { frontendDevPort } from '../shared/src/tool-ports.ts';
+import { escapeRegExp } from '../shared/src/utils/escape-regexp.ts';
 import { objectKeys } from '../shared/src/utils/object-keys.ts';
 import { sleep } from '../shared/src/utils/sleep.ts';
 import { codeTheme } from './src/utils/code-theme.ts';
@@ -82,10 +83,13 @@ const metadataProxy = (name: 'oauth-authorization-server' | 'oauth-protected-res
   return { [`${location}${prefix}`]: { target: `http://localhost:${port}`, rewrite: (url: string) => `${url.slice(location.length)}${location}` } };
 };
 
+/** Proxy key for a service path as a whole first segment: `/apiary` stays the app's. Vite reads a `^` key as a regex over path and query. */
+const segmentKey = (path: string) => `^${escapeRegExp(path)}(?:[/?]|$)`;
+
 const appServiceProxies = Object.fromEntries(
   objectKeys(appBackendServicePaths).map((slug) => {
     const { port }: AppServiceConfig = appConfig.services[slug];
-    return [appBackendServicePaths[slug], { target: `http://localhost:${port}` }] as const;
+    return [segmentKey(appBackendServicePaths[slug]), { target: `http://localhost:${port}` }] as const;
   }),
 );
 
@@ -118,7 +122,7 @@ export default defineConfig({
     strictPort: true,
     // Same origin in development: each service serves under its own prefix and needs no path rewrite.
     proxy: {
-      [servicePaths.backend]: {
+      [segmentKey(servicePaths.backend)]: {
         target: `http://localhost:${appConfig.services.backend.port}`,
         // A page open while the API starts or restarts waits for it: a refused request shows the page its down alert.
         bypass: () => waitForPort(appConfig.services.backend.port),
@@ -133,9 +137,9 @@ export default defineConfig({
       },
       // Production's Caddy redirects a short link to the same path under the API's links.
       [shortLinkPath]: { target: `http://localhost:${appConfig.services.backend.port}`, rewrite: (path) => `${servicePaths.backend}/links${path}` },
-      [servicePaths.yjs]: { target: `ws://localhost:${appConfig.services.yjs.port}`, ws: true },
-      [servicePaths.mcp]: { target: `http://localhost:${appConfig.services.mcp.port}` },
-      [servicePaths.oauth]: { target: `http://localhost:${appConfig.services.oauth.port}` },
+      [segmentKey(servicePaths.yjs)]: { target: `ws://localhost:${appConfig.services.yjs.port}`, ws: true },
+      [segmentKey(servicePaths.mcp)]: { target: `http://localhost:${appConfig.services.mcp.port}` },
+      [segmentKey(servicePaths.oauth)]: { target: `http://localhost:${appConfig.services.oauth.port}` },
       ...appServiceProxies,
       ...metadataProxy('oauth-authorization-server', servicePaths.oauth, appConfig.services.oauth.port),
       ...metadataProxy('oauth-protected-resource', servicePaths.backend, appConfig.services.backend.port),

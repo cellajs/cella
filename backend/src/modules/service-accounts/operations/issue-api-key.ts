@@ -11,7 +11,7 @@ import { lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { requireTenantQuota } from '#/modules/tenants/tenant-restrictions';
 
 interface IssueApiKeyOpts {
-  account: Pick<ServiceAccountModel, 'id' | 'tenantId' | 'oauthClientId' | 'connectionId'>;
+  account: Pick<ServiceAccountModel, 'id' | 'organizationId' | 'oauthClientId' | 'connectionId'>;
   key: ApiKeyInput;
 }
 
@@ -24,15 +24,15 @@ interface IssueApiKeyOpts {
 export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiKeyOpts) {
   if (account.oauthClientId || account.connectionId)
     throw new AppError(409, 'installation_takes_no_api_key', 'warn', { meta: { serviceAccountId: account.id } });
-  const { id: actorId, tenantId } = account;
+  const { id: actorId, organizationId } = account;
   // Locked before the count: two creates in one tenant count one after the other.
-  await lockTenantQuota(ctx, { tenantId, key: 'apiKey' });
-  requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { tenantId }));
+  await lockTenantQuota(ctx, { organizationId, key: 'apiKey' });
+  requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { organizationId }));
   const { key: secret, parsed } = mintApiKey();
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,
-      tenantId,
+      organizationId,
       name: key.name,
       scopes: key.scopes === 'all' ? [...accessScopes.offered] : key.scopes,
       expiresAt: key.expiresAt,

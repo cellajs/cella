@@ -43,34 +43,34 @@ const installationJoin = (ctx: DbContext) =>
 /** An installation's service account, LTI side row and registration. */
 export type LtiInstallationRecord = Awaited<ReturnType<typeof installationJoin>>[number];
 
-/** The tenant's LTI installations, by creation in `direction`. */
+/** The organization's LTI installations, by creation in `direction`. */
 export async function findLtiInstallations(
   ctx: DbContext,
-  { tenantId, direction }: { tenantId: string; direction: OrderDirection },
+  { organizationId, direction }: { organizationId: string; direction: OrderDirection },
 ): Promise<LtiInstallationRecord[]> {
   return installationJoin(ctx)
-    .where(and(eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
+    .where(and(eq(serviceAccountsTable.organizationId, organizationId), isNotNull(ltiToolConfig)))
     .orderBy(...creationOrder({ createdAt: ltiInstallationsTable.createdAt, id: ltiInstallationsTable.serviceAccountId }, direction));
 }
 
 /**
- * An LTI registration's installation in the registration's own tenant; undefined for any other client.
- * `service_accounts_oauth_client_idx` holds one installation per client and tenant.
+ * An LTI registration's installation in the registration's own organization; undefined for any other client.
+ * `service_accounts_oauth_client_idx` holds one installation per client and organization.
  */
 export async function findLtiInstallationByClient(ctx: DbContext, { clientId }: { clientId: string }): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx).where(
-    and(eq(oauthClientsTable.id, clientId), eq(serviceAccountsTable.tenantId, oauthClientsTable.tenantId), isNotNull(ltiToolConfig)),
+    and(eq(oauthClientsTable.id, clientId), eq(serviceAccountsTable.organizationId, oauthClientsTable.organizationId), isNotNull(ltiToolConfig)),
   );
   return rows.at(0);
 }
 
-/** One installation of the tenant with its registration; undefined when the tenant has no such installation. */
+/** One installation of the organization with its registration; undefined when the organization has no such installation. */
 export async function findLtiInstallation(
   ctx: DbContext,
-  { id, tenantId }: { id: string; tenantId: string },
+  { id, organizationId }: { id: string; organizationId: string },
 ): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx).where(
-    and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)),
+    and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.organizationId, organizationId), isNotNull(ltiToolConfig)),
   );
   return rows.at(0);
 }
@@ -78,31 +78,31 @@ export async function findLtiInstallation(
 /** Locks the installation's service account row: its approval, update and delete run one after the other. */
 export async function lockLtiInstallation(
   ctx: DbContext,
-  { id, tenantId }: { id: string; tenantId: string },
+  { id, organizationId }: { id: string; organizationId: string },
 ): Promise<LtiInstallationRecord | undefined> {
   const rows = await installationJoin(ctx)
-    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.tenantId, tenantId), isNotNull(ltiToolConfig)))
+    .where(and(eq(serviceAccountsTable.id, id), eq(serviceAccountsTable.organizationId, organizationId), isNotNull(ltiToolConfig)))
     .for('update', { of: serviceAccountsTable });
   return rows.at(0);
 }
 
 interface InsertLtiToolRegistrationOpts {
-  client: typeof oauthClientsTable.$inferInsert & { tenantId: string; ltiToolConfig: LtiToolConfig };
-  organizationId: string;
+  client: typeof oauthClientsTable.$inferInsert & { organizationId: string; ltiToolConfig: LtiToolConfig };
 }
 
 /**
- * Stores an LTI tool's registration, private to its tenant, with its pending installation.
+ * Stores an LTI tool's registration, private to its organization, with its pending installation.
  * @returns The installation's service account.
  */
-export async function insertLtiToolRegistration(ctx: DbContext, { client, organizationId }: InsertLtiToolRegistrationOpts) {
+export async function insertLtiToolRegistration(ctx: DbContext, { client }: InsertLtiToolRegistrationOpts) {
+  const { organizationId } = client;
   return writeTransaction(ctx, async (txCtx) => {
     const tx = txCtx.var.db;
     await tx.insert(oauthClientsTable).values(client);
     const role = hierarchy.getLeastPrivilegedRole('organization');
     const account = await insertServiceAccount(txCtx, {
       values: {
-        tenantId: client.tenantId,
+        organizationId,
         name: client.name,
         status: 'pending',
         bindings: [{ channelType: 'organization', channelId: organizationId, organizationId, role }],
@@ -119,10 +119,10 @@ export async function insertLtiToolRegistration(ctx: DbContext, { client, organi
  * Approves an installation inside the caller's transaction; its grants stay empty until `updateLtiInstallation`.
  * @returns What the two rows were set to.
  */
-export async function approveLtiInstallation(ctx: DbContext, { id, tenantId, by }: { id: string; tenantId: string; by: ActorId }) {
+export async function approveLtiInstallation(ctx: DbContext, { id, organizationId, by }: { id: string; organizationId: string; by: ActorId }) {
   const stamps = updateStamps(by);
   const decision = { approvedAt: stamps.updatedAt, approvedBy: stamps.updatedBy, ...stamps };
-  await updateServiceAccount(ctx, { id, tenantId, values: { status: 'active' }, by, at: stamps.updatedAt });
+  await updateServiceAccount(ctx, { id, organizationId, values: { status: 'active' }, by, at: stamps.updatedAt });
   await ctx.var.db.update(ltiInstallationsTable).set(decision).where(eq(ltiInstallationsTable.serviceAccountId, id));
   return { stamps, decision };
 }
@@ -145,35 +145,30 @@ export async function updateLtiInstallation(
   return values;
 }
 
-/** Deletes a registration private to the tenant. The service account that installs it and its side row cascade. */
-export async function deleteTenantLtiRegistration(ctx: DbContext, { id, tenantId }: { id: string; tenantId: string }) {
+/** Deletes a registration private to the organization. The service account that installs it and its side row cascade. */
+export async function deleteOrganizationLtiRegistration(ctx: DbContext, { id, organizationId }: { id: string; organizationId: string }) {
   await writeTransaction(ctx, (txCtx) =>
-    txCtx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.tenantId, tenantId))),
+    txCtx.var.db.delete(oauthClientsTable).where(and(eq(oauthClientsTable.id, id), eq(oauthClientsTable.organizationId, organizationId))),
   );
 }
 
-type FindLtiResourceLinksOpts = { tenantId: string; direction: OrderDirection } & (
-  | { channelId: string }
-  | { installationId: string; organizationId: string }
-);
+type FindLtiResourceLinksOpts = { organizationId: string; direction: OrderDirection } & ({ channelId: string } | { installationId: string });
 
 /** The resource links in one channel, or those of one installation in an organization, by creation in `direction`. */
-export async function findLtiResourceLinks(ctx: DbContext, { tenantId, direction, ...where }: FindLtiResourceLinksOpts) {
+export async function findLtiResourceLinks(ctx: DbContext, { organizationId, direction, ...where }: FindLtiResourceLinksOpts) {
   const placedBy =
-    'channelId' in where
-      ? eq(ltiResourceLinksTable.channelId, where.channelId)
-      : and(eq(ltiResourceLinksTable.installationId, where.installationId), eq(ltiResourceLinksTable.organizationId, where.organizationId));
+    'channelId' in where ? eq(ltiResourceLinksTable.channelId, where.channelId) : eq(ltiResourceLinksTable.installationId, where.installationId);
   return ctx.var.db
     .select()
     .from(ltiResourceLinksTable)
-    .where(and(eq(ltiResourceLinksTable.tenantId, tenantId), placedBy))
+    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), placedBy))
     .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
 /** A channel's resource links, each with the facts `ltiTabRefusal` reads and its LTI tool's name. */
 export async function findLtiChannelTabs(
   ctx: DbContext,
-  { tenantId, channelId, direction }: { tenantId: string; channelId: string; direction: OrderDirection },
+  { organizationId, channelId, direction }: { organizationId: string; channelId: string; direction: OrderDirection },
 ) {
   return ctx.var.db
     .select({
@@ -186,7 +181,7 @@ export async function findLtiChannelTabs(
     .innerJoin(serviceAccountsTable, eq(serviceAccountsTable.id, ltiResourceLinksTable.installationId))
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, ltiResourceLinksTable.installationId))
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId))
-    .where(and(eq(ltiResourceLinksTable.tenantId, tenantId), eq(ltiResourceLinksTable.channelId, channelId)))
+    .where(and(eq(ltiResourceLinksTable.organizationId, organizationId), eq(ltiResourceLinksTable.channelId, channelId)))
     .orderBy(...creationOrder(ltiResourceLinksTable, direction));
 }
 
@@ -272,7 +267,10 @@ export async function findLtiLaunchTarget(
     .from(ltiResourceLinksTable)
     .innerJoin(
       serviceAccountsTable,
-      and(eq(serviceAccountsTable.id, ltiResourceLinksTable.installationId), eq(serviceAccountsTable.tenantId, ltiResourceLinksTable.tenantId)),
+      and(
+        eq(serviceAccountsTable.id, ltiResourceLinksTable.installationId),
+        eq(serviceAccountsTable.organizationId, ltiResourceLinksTable.organizationId),
+      ),
     )
     .innerJoin(ltiInstallationsTable, eq(ltiInstallationsTable.serviceAccountId, serviceAccountsTable.id))
     .innerJoin(oauthClientsTable, eq(oauthClientsTable.id, serviceAccountsTable.oauthClientId))

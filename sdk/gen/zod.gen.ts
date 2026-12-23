@@ -147,7 +147,6 @@ export const zLinkCard = z.object({
 export const zAttachment = z.object({
   id: z.uuid(),
   entityType: z.enum(['attachment']),
-  tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
@@ -192,7 +191,6 @@ export const zChannelBase = z.object({
   name: z.string(),
   createdAt: z.string(),
   updatedAt: z.string().nullable(),
-  tenantId: z.string(),
   entityType: z.enum(['organization']),
   slug: z.string(),
   thumbnailUrl: z.string().nullable(),
@@ -311,7 +309,6 @@ export const zUser = z.object({
 export const zBundle = z.object({
   id: z.uuid(),
   entityType: z.enum(['bundle']),
-  tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
@@ -356,7 +353,6 @@ export const zStreamChange = z.object({
   action: z.enum(['create', 'update', 'delete', 'moveOut']),
   productType: z.enum(['attachment', 'bundle']),
   organizationId: z.string(),
-  tenantId: z.string(),
   channelId: z.string().nullable(),
   path: z.string(),
   rows: z.array(
@@ -410,7 +406,7 @@ export const zStreamError = z.object({
 });
 
 /**
- * Tenant-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
+ * Organization-private LTI tool installed via Dynamic Registration and backed by a service account. Awaits admin approval, starts with no released fields, scopes, or allowed channel types, and can be enabled or disabled as a service account.
  */
 export const zLtiInstallation = z.object({
   id: z.string(),
@@ -508,7 +504,6 @@ export const zUploadToken = z.object({
  */
 export const zMembershipBase = z.object({
   id: z.uuid(),
-  tenantId: z.string().max(24),
   channelType: z.enum(['organization']),
   channelId: z.uuid(),
   userId: z.uuid(),
@@ -535,7 +530,6 @@ export const zInviteOutcome = z.object({
  */
 export const zMembership = z.object({
   id: z.uuid(),
-  tenantId: z.string().max(24),
   channelType: z.enum(['organization']),
   channelId: z.uuid(),
   userId: z.uuid(),
@@ -583,7 +577,6 @@ export const zUserMinimalBase = z.object({
 export const zOrganization = z.object({
   id: z.uuid(),
   entityType: z.enum(['organization']),
-  tenantId: z.string().max(24),
   name: z.string().max(255),
   createdAt: z.string(),
   createdBy: zActorRef.nullable(),
@@ -663,11 +656,11 @@ export const zOrganization = z.object({
 });
 
 /**
- * Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.
+ * Non-human actor scoped to a single organization that authenticates via API keys and holds channel role bindings. Managed by organization admins.
  */
 export const zServiceAccount = z.object({
   id: z.uuid(),
-  tenantId: z.string().max(24),
+  organizationId: z.uuid(),
   name: z.string().max(255),
   status: z.enum(['pending', 'active', 'disabled']),
   bindings: z.array(
@@ -694,7 +687,7 @@ export const zServiceAccount = z.object({
 export const zApiKey = z.object({
   id: z.uuid(),
   actorId: z.uuid(),
-  tenantId: z.string().max(24),
+  organizationId: z.uuid(),
   name: z.string().max(255),
   prefix: z.string().max(255),
   last4: z.string().max(4),
@@ -723,7 +716,7 @@ export const zSubmission = z.object({
  * Top-level isolation and billing boundary in a 1:1 relationship with a single organization. System admins list and update tenants; signed-in users can create their own.
  */
 export const zTenant = z.object({
-  id: z.string().max(24),
+  id: z.uuid(),
   kind: z.enum(['live', 'test', 'demo']),
   status: z.enum(['active', 'suspended', 'deleted']),
   statusChangedAt: z.string(),
@@ -764,7 +757,7 @@ export const zTenant = z.object({
  */
 export const zConnection = z.object({
   id: z.uuid(),
-  tenantId: z.string().max(24),
+  organizationId: z.uuid(),
   kind: z.enum(['sso', 'lti']),
   federation: z.string().max(255).nullable(),
   issuer: z.string().max(255).nullable(),
@@ -794,10 +787,6 @@ export const zConnection = z.object({
 });
 
 export const zListAttachmentsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -852,10 +841,6 @@ export const zPresignAttachmentUrlsBody = z.object({
 });
 
 export const zPresignAttachmentUrlsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -880,10 +865,6 @@ export const zGetAttachmentHeaders = z.object({
 });
 
 export const zGetAttachmentPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -906,10 +887,6 @@ export const zUpdateAttachmentHeaders = z.object({
 });
 
 export const zUpdateAttachmentPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -945,10 +922,6 @@ export const zBatchCreateAttachmentsBody = z
   .max(50);
 
 export const zBatchCreateAttachmentsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -982,10 +955,6 @@ export const zBatchUpdateAttachmentsBody = z
   .max(50);
 
 export const zBatchUpdateAttachmentsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -1014,10 +983,6 @@ export const zLinkAttachmentKeysHeaders = z.object({
 });
 
 export const zLinkAttachmentKeysPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -1047,10 +1012,6 @@ export const zReplaceAttachmentFileHeaders = z.object({
 });
 
 export const zReplaceAttachmentFilePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -1071,10 +1032,6 @@ export const zBatchDeleteAttachmentsBody = z.object({
 });
 
 export const zBatchDeleteAttachmentsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -1102,10 +1059,6 @@ export const zShareAttachmentHeaders = z.object({
 });
 
 export const zShareAttachmentPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -1132,10 +1085,6 @@ export const zUnshareAttachmentHeaders = z.object({
 });
 
 export const zUnshareAttachmentPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   attachmentId: z.string().max(50),
 });
@@ -1147,10 +1096,6 @@ export const zUnshareAttachmentResponse = zAttachment;
 
 export const zOpenAttachmentShareBody = z.object({
   linkCode: z.string().max(14),
-});
-
-export const zOpenAttachmentSharePath = z.object({
-  tenantId: z.string().max(50),
 });
 
 /**
@@ -1179,10 +1124,6 @@ export const zPresignAttachmentShareUrlsBody = z.object({
     )
     .min(1)
     .max(50),
-});
-
-export const zPresignAttachmentShareUrlsPath = z.object({
-  tenantId: z.string().max(50),
 });
 
 /**
@@ -1271,7 +1212,6 @@ export const zGetRedeemedLinkResponse = z.object({
   invitation: z
     .object({
       channelType: z.enum(['organization']),
-      tenantId: z.string(),
       organizationId: z.string(),
       channelId: z.string(),
       channelName: z.string(),
@@ -1576,14 +1516,12 @@ export const zGetSsoEntryResponse = z.object({
   institution: z.object({
     name: z.string(),
   }),
-  organization: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      slug: z.string(),
-      thumbnailUrl: z.string().nullable(),
-    })
-    .nullable(),
+  organization: z.object({
+    id: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    thumbnailUrl: z.string().nullable(),
+  }),
 });
 
 /**
@@ -1769,10 +1707,6 @@ export const zGenerateStepUpPasskeyChallengeResponse = z.object({
 export const zSendStepUpCodeResponse = z.void();
 
 export const zListLtiContextsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -1825,10 +1759,6 @@ export const zListLtiContextsResponse = z.object({
 });
 
 export const zListBundlesPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -1881,10 +1811,6 @@ export const zCreateBundleBody = z.object({
 });
 
 export const zCreateBundlePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -1901,10 +1827,6 @@ export const zGetBundleHeaders = z.object({
 });
 
 export const zGetBundlePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   bundleId: z.string().max(50),
 });
@@ -1933,10 +1855,6 @@ export const zStartBundleVolumeHeaders = z.object({
 });
 
 export const zStartBundleVolumePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   bundleId: z.string().max(50),
 });
@@ -1955,10 +1873,6 @@ export const zRefreshBundleHeaders = z.object({
 });
 
 export const zRefreshBundlePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   bundleId: z.string().max(50),
 });
@@ -1977,10 +1891,6 @@ export const zDownloadBundleHeaders = z.object({
 });
 
 export const zDownloadBundlePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   bundleId: z.string().max(50),
 });
@@ -1998,10 +1908,6 @@ export const zNotifyBundleBody = z.object({
 });
 
 export const zNotifyBundlePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2027,10 +1933,6 @@ export const zBatchDeleteBundlesBody = z.object({
 });
 
 export const zBatchDeleteBundlesPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2049,14 +1951,11 @@ export const zCheckSlugBody = z.object({
     .min(2)
     .max(255)
     .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
-  entityType: z.enum(['organization']),
+  entityType: z.unknown(),
 });
 
 export const zCheckSlugPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  organizationId: z.string().max(50),
 });
 
 /**
@@ -2073,10 +1972,6 @@ export const zArchiveChannelBody = z.object({
 });
 
 export const zArchiveChannelPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2098,10 +1993,6 @@ export const zUnarchiveChannelBody = z.object({
 });
 
 export const zUnarchiveChannelPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2175,10 +2066,6 @@ export const zResolveLinkCardBody = z.object({
 });
 
 export const zResolveLinkCardPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2201,7 +2088,6 @@ export const zLocateLinkPath = z.object({
  * Link location
  */
 export const zLocateLinkResponse = z.object({
-  tenantId: z.string().max(50),
   organizationId: z.string().max(50),
   channelType: z.enum(['organization']),
   channelId: z.string().max(50),
@@ -2213,15 +2099,15 @@ export const zLocateLinkResponse = z.object({
 export const zOpenShortLinkPath = z.object({
   code: z
     .string()
-    .max(14)
-    .regex(/^[0-9][a-z0-9]*$/),
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
 });
 
 export const zOpenLabeledShortLinkPath = z.object({
   code: z
     .string()
-    .max(14)
-    .regex(/^[0-9][a-z0-9]*$/),
+    .max(15)
+    .regex(/^\+[0-9][a-zA-Z0-9]*$/),
   label: z
     .string()
     .max(11)
@@ -2233,10 +2119,6 @@ export const zStartLtiToolRegistrationBody = z.object({
 });
 
 export const zStartLtiToolRegistrationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2249,10 +2131,6 @@ export const zStartLtiToolRegistrationResponse = z.object({
 });
 
 export const zListLtiInstallationsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2274,10 +2152,6 @@ export const zListLtiInstallationsResponse = z.object({
 });
 
 export const zListLtiInstallationTabsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiInstallationId: z.string().max(50),
 });
@@ -2321,10 +2195,6 @@ export const zListLtiInstallationTabsResponse = z.object({
 });
 
 export const zApproveLtiInstallationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiInstallationId: z.string().max(50),
 });
@@ -2335,10 +2205,6 @@ export const zApproveLtiInstallationPath = z.object({
 export const zApproveLtiInstallationResponse = zLtiInstallation;
 
 export const zDeleteLtiInstallationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiInstallationId: z.string().max(50),
 });
@@ -2364,10 +2230,6 @@ export const zUpdateLtiInstallationBody = z.object({
 });
 
 export const zUpdateLtiInstallationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiInstallationId: z.string().max(50),
 });
@@ -2378,10 +2240,6 @@ export const zUpdateLtiInstallationPath = z.object({
 export const zUpdateLtiInstallationResponse = zLtiInstallation;
 
 export const zListLtiTabsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2431,10 +2289,6 @@ export const zListLtiTabsResponse = z.object({
 });
 
 export const zListLtiResourceLinksPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2465,10 +2319,6 @@ export const zCreateLtiResourceLinkBody = z.object({
 });
 
 export const zCreateLtiResourceLinkPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2478,10 +2328,6 @@ export const zCreateLtiResourceLinkPath = z.object({
 export const zCreateLtiResourceLinkResponse = zLtiResourceLink;
 
 export const zDeleteLtiResourceLinkPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiResourceLinkId: z.string().max(50),
 });
@@ -2497,10 +2343,6 @@ export const zUpdateLtiResourceLinkBody = z.object({
 });
 
 export const zUpdateLtiResourceLinkPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiResourceLinkId: z.string().max(50),
 });
@@ -2511,10 +2353,6 @@ export const zUpdateLtiResourceLinkPath = z.object({
 export const zUpdateLtiResourceLinkResponse = zLtiResourceLink;
 
 export const zStartLtiLaunchPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   ltiResourceLinkId: z.string().max(50),
 });
@@ -2528,10 +2366,6 @@ export const zStartLtiLaunchResponse = z.object({
 });
 
 export const zListLtiMembersPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   channelId: z.string().max(50),
   channelType: z.enum(['organization']),
@@ -2573,10 +2407,6 @@ export const zInitiateLtiLaunchLoginQuery = z.object({
 });
 
 export const zGetMcpProtectedResourceMetadataPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2588,10 +2418,6 @@ export const zGetMcpProtectedResourceMetadataResponse = zProtectedResourceMetada
 export const zReceiveMcpMessageBody = z.union([z.array(z.unknown()).max(20), z.unknown()]).nullable();
 
 export const zReceiveMcpMessagePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2657,7 +2483,6 @@ export const zListMyInvitationsResponse = z.object({
         updatedAt: z.string().nullable(),
         updatedBy: zActorRef.nullable(),
         id: z.uuid(),
-        tenantId: z.string().max(24),
         channelType: z.enum(['organization']),
         channelId: z.uuid(),
         email: z.string().max(255),
@@ -2769,10 +2594,7 @@ export const zDeleteAuthorizedAppPath = z.object({
 export const zDeleteAuthorizedAppResponse = z.void();
 
 export const zGetApiProtectedResourceMetadataPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  organizationId: z.string().max(50),
 });
 
 /**
@@ -2786,10 +2608,6 @@ export const zInviteMembersBody = z.object({
 });
 
 export const zInviteMembersPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2805,7 +2623,6 @@ export const zInviteMembersResponse = z.object({
   results: z.array(
     z.object({
       id: z.uuid(),
-      tenantId: z.string().max(24),
       channelType: z.enum(['organization']),
       channelId: z.uuid(),
       userId: z.uuid(),
@@ -2826,10 +2643,6 @@ export const zCheckMemberInviteBody = z.object({
 });
 
 export const zCheckMemberInvitePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2852,10 +2665,6 @@ export const zBatchDeleteMembersBody = z.object({
 });
 
 export const zBatchDeleteMembersPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2881,10 +2690,6 @@ export const zUpdateMembershipBody = z.object({
 });
 
 export const zUpdateMembershipPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   membershipId: z.string().max(50),
 });
@@ -2895,10 +2700,6 @@ export const zUpdateMembershipPath = z.object({
 export const zUpdateMembershipResponse = zMembership;
 
 export const zListMembersPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -2950,7 +2751,6 @@ export const zListMembersResponse = z.object({
         lastSeenAt: z.string().nullable(),
         membership: z.object({
           id: z.uuid(),
-          tenantId: z.string().max(24),
           channelType: z.enum(['organization']),
           channelId: z.uuid(),
           userId: z.uuid(),
@@ -2981,10 +2781,6 @@ export const zListMembersResponse = z.object({
 });
 
 export const zListInvitationsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3019,10 +2815,6 @@ export const zListInvitationsResponse = z.object({
 });
 
 export const zResendInvitationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   invitationId: z.string().max(50),
 });
@@ -3033,10 +2825,6 @@ export const zResendInvitationPath = z.object({
 export const zResendInvitationResponse = z.void();
 
 export const zDeleteInvitationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   invitationId: z.string().max(50),
 });
@@ -3080,7 +2868,6 @@ export const zListNotificationsResponse = z.object({
       channelId: z.uuid(),
       channelType: z.enum(['organization']),
       organizationId: z.uuid(),
-      tenantId: z.string().max(24),
       readAt: z.string().nullable(),
       actor: zUserMinimalBase
         .and(
@@ -3256,6 +3043,21 @@ export const zBatchCreateOrganizationsResponse = z.object({
   refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
+export const zCheckOrganizationSlugBody = z.object({
+  slug: z
+    .string()
+    .min(2)
+    .max(255)
+    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/),
+});
+
+/**
+ * Slug availability
+ */
+export const zCheckOrganizationSlugResponse = z.object({
+  available: z.boolean(),
+});
+
 export const zListOrganizationsQuery = z.object({
   pageToken: z.string().max(2048).optional(),
   maxPageSize: z.int().gte(0).optional(),
@@ -3285,6 +3087,12 @@ export const zListOrganizationsQuery = z.object({
     .optional()
     .default('false'),
   include: z.string().max(2048).optional(),
+  slug: z
+    .string()
+    .min(2)
+    .max(255)
+    .regex(/^[a-zA-Z0-9]+(-{1,3}[a-zA-Z0-9]+)*$/)
+    .optional(),
 });
 
 /**
@@ -3297,24 +3105,29 @@ export const zListOrganizationsResponse = z.object({
   positionLost: z.literal(true).optional(),
 });
 
+export const zDeleteOrganizationHeaders = z.object({
+  'If-Match': z.string().max(255).optional(),
+});
+
+export const zDeleteOrganizationPath = z.object({
+  organizationId: z.string().max(50),
+});
+
+/**
+ * Organization deleted
+ */
+export const zDeleteOrganizationResponse = z.void();
+
 export const zGetOrganizationHeaders = z.object({
   'If-None-Match': z.string().max(255).optional(),
   'If-Match': z.string().max(255).optional(),
 });
 
 export const zGetOrganizationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
-  organizationId: z.string().max(255),
+  organizationId: z.string().max(50),
 });
 
 export const zGetOrganizationQuery = z.object({
-  slug: z
-    .union([z.enum(['true', 'false']), z.boolean()])
-    .optional()
-    .default('false'),
   include: z.string().max(2048).optional(),
 });
 
@@ -3386,10 +3199,6 @@ export const zUpdateOrganizationHeaders = z.object({
 });
 
 export const zUpdateOrganizationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3403,10 +3212,6 @@ export const zPublishOrganizationHeaders = z.object({
 });
 
 export const zPublishOrganizationPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3416,26 +3221,6 @@ export const zPublishOrganizationPath = z.object({
 export const zPublishOrganizationResponse = z.object({
   organization: zOrganization,
   invitationCount: z.int().gte(0),
-});
-
-export const zBatchDeleteOrganizationsBody = z.object({
-  ids: z.array(z.string().max(50)).min(1).max(50),
-});
-
-export const zBatchDeleteOrganizationsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
-});
-
-/**
- * Success
- */
-export const zBatchDeleteOrganizationsResponse = z.object({
-  results: z.array(z.unknown()).max(0),
-  refusedIds: z.array(z.string()),
-  refusalReasons: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 /**
@@ -3477,10 +3262,6 @@ export const zMarkSeenBody = z.object({
 });
 
 export const zMarkSeenPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3492,10 +3273,6 @@ export const zMarkSeenResponse = z.object({
 });
 
 export const zListServiceAccountsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3543,10 +3320,6 @@ export const zCreateServiceAccountBody = z.object({
 });
 
 export const zCreateServiceAccountPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -3575,10 +3348,6 @@ export const zUpdateServiceAccountBody = z.object({
 });
 
 export const zUpdateServiceAccountPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   serviceAccountId: z.string().max(50),
 });
@@ -3589,10 +3358,6 @@ export const zUpdateServiceAccountPath = z.object({
 export const zUpdateServiceAccountResponse = zServiceAccount;
 
 export const zListApiKeysPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   serviceAccountId: z.string().max(50),
 });
@@ -3641,10 +3406,6 @@ export const zCreateApiKeyBody = z.union([
 ]);
 
 export const zCreateApiKeyPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   serviceAccountId: z.string().max(50),
 });
@@ -3659,10 +3420,6 @@ export const zCreateApiKeyResponse = zApiKey.and(
 );
 
 export const zRevokeApiKeyPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   serviceAccountId: z.string().max(50),
   apiKeyId: z.string().max(50),
@@ -3897,10 +3654,7 @@ export const zUpdateTenantBody = z.object({
 });
 
 export const zUpdateTenantPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  tenantId: z.uuid(),
 });
 
 /**
@@ -3914,10 +3668,7 @@ export const zUpdateTenantResponse = zTenant;
 export const zCreateDemoResponse = zTenant;
 
 export const zListConnectionsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  tenantId: z.uuid(),
 });
 
 export const zListConnectionsQuery = z.object({
@@ -3959,10 +3710,7 @@ export const zCreateConnectionBody = z.object({
 });
 
 export const zCreateConnectionPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  tenantId: z.uuid(),
 });
 
 /**
@@ -3971,10 +3719,7 @@ export const zCreateConnectionPath = z.object({
 export const zCreateConnectionResponse = zConnection;
 
 export const zDeleteConnectionPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  tenantId: z.uuid(),
   connectionId: z.string().max(50),
 });
 
@@ -4007,10 +3752,7 @@ export const zUpdateConnectionBody = z.object({
 });
 
 export const zUpdateConnectionPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
+  tenantId: z.uuid(),
   connectionId: z.string().max(50),
 });
 
@@ -4020,10 +3762,6 @@ export const zUpdateConnectionPath = z.object({
 export const zUpdateConnectionResponse = zConnection;
 
 export const zListLtiConnectionsPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -4044,10 +3782,6 @@ export const zListLtiConnectionsResponse = z.object({
 });
 
 export const zCreateLtiRegistrationLinkPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -4060,10 +3794,6 @@ export const zCreateLtiRegistrationLinkResponse = z.object({
 });
 
 export const zDeleteLtiConnectionPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
   connectionId: z.string().max(50),
 });
@@ -4133,10 +3863,6 @@ export const zListUsersResponse = z.object({
 });
 
 export const zGetYjsTokenPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -4159,10 +3885,6 @@ export const zPullYjsDocumentBody = z.object({
 });
 
 export const zPullYjsDocumentPath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 
@@ -4183,10 +3905,6 @@ export const zPushYjsUpdateBody = z.object({
 });
 
 export const zPushYjsUpdatePath = z.object({
-  tenantId: z
-    .string()
-    .max(24)
-    .regex(/^[a-z0-9-]+$/),
   organizationId: z.string().max(50),
 });
 

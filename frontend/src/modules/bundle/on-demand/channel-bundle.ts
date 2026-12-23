@@ -98,11 +98,11 @@ async function readChannelList(listQuery: ChannelListQuery, organizationId: stri
  * Null without a reader, or when the read is denied or finds the channel gone.
  * @throws any other failure that outlasts the retries: an export never leaves out a channel it could have read.
  */
-async function readChannelRow(entityType: ChannelEntityType, { tenantId, organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
+async function readChannelRow(entityType: ChannelEntityType, { organizationId }: ChannelBundleScope, id: string, signal: AbortSignal) {
   const readOne = getChannelModule(entityType)?.readOne;
   if (!readOne) return null;
   try {
-    return await readRequest(() => readOne({ tenantId, organizationId, id }), signal);
+    return await readRequest(() => readOne({ organizationId, id }), signal);
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
     throw error;
@@ -160,9 +160,9 @@ async function manifestChannels(
 }
 
 /** The existing attachment rows among `ids` that the caller may read, homed anywhere in the organization; one that is not there counts as left out. */
-async function readAttachmentRows({ tenantId, organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
+async function readAttachmentRows({ organizationId }: ChannelBundleScope, ids: string[], signal: AbortSignal): Promise<RowBase[]> {
   const wanted = new Set(ids);
-  const rows = await readAllRows('attachment', { tenantId, organizationId }, { signal }).catch((error) => {
+  const rows = await readAllRows('attachment', { organizationId }, { signal }).catch((error) => {
     if (isForbidden(error)) return [];
     throw error;
   });
@@ -175,7 +175,7 @@ export async function* channelBundleEntries(
   { level, signal, onProgress }: ExportEntriesOptions,
 ): AsyncGenerator<BundleEntry, BundleManifestContent> {
   const createdAt = new Date().toISOString();
-  const { tenantId, organizationId } = scope;
+  const { organizationId } = scope;
   const channelId = scope.entityType === 'organization' ? undefined : scope.id;
 
   // Export archives are their creator's copies of the channel, never part of it
@@ -190,11 +190,7 @@ export async function* channelBundleEntries(
       continue;
     }
     try {
-      const rows = await readAllRows(
-        entityType,
-        { tenantId, organizationId, channelId },
-        { signal, onProgress: (rows) => onProgress({ entityType, rows }) },
-      );
+      const rows = await readAllRows(entityType, { organizationId, channelId }, { signal, onProgress: (rows) => onProgress({ entityType, rows }) });
       rowsByType.set(entityType, rows);
     } catch (error) {
       if (!isForbidden(error)) throw error;

@@ -40,7 +40,7 @@ const { queryClient } = await import('~/query/query-client');
 registerEntityQueryKeys(createEntityKeys('attachment'));
 const db = bindLocalUserDb('user-notices');
 
-const scope = { entityType: 'attachment', entityId: 'att-1', tenantId: 'tenant-1', organizationId: 'org-1' } as const;
+const scope = { entityType: 'attachment', entityId: 'att-1', organizationId: 'org-1' } as const;
 
 function documentWith(text: string) {
   // The shared headless editor is typed against a loose schema, so the block is cast.

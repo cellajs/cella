@@ -2,8 +2,9 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
+import { checkSlugOp } from '#/modules/entities/operations/check-slug';
 import { createOrganizationsOp } from '#/modules/organization/operations/create-organizations';
-import { deleteOrganizationsOp } from '#/modules/organization/operations/delete-organizations';
+import { deleteOrganizationOp } from '#/modules/organization/operations/delete-organization';
 import { getOrganizationOp } from '#/modules/organization/operations/get-organization';
 import { getOrganizationsOp } from '#/modules/organization/operations/get-organizations';
 import { publishOrganizationOp } from '#/modules/organization/operations/publish-organization';
@@ -13,9 +14,21 @@ import { readListPage } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
+// The collection routes go before `/{organizationId}`: a custom method is matched before the id param.
+app.openapi(organizationRoutes.batchCreateOrganizations, async (ctx) => ctx.json(await createOrganizationsOp(ctx, ctx.req.valid('json')), 201));
+
+app.openapi(organizationRoutes.checkOrganizationSlug, async (ctx) =>
+  ctx.json(await checkSlugOp(ctx, ctx.req.valid('json').slug, { entityType: 'organization' }), 200),
+);
+
+app.openapi(organizationRoutes.listOrganizations, async (ctx) => {
+  const query = ctx.req.valid('query');
+  return ctx.json(await readListPage(ctx, query, (page) => getOrganizationsOp(ctx, query, page)), 200);
+});
+
 app.openapi(organizationRoutes.getOrganization, async (ctx) => {
-  const { slug: bySlug, include } = ctx.req.valid('query');
-  return ctx.json(await getOrganizationOp(ctx, ctx.req.valid('param').organizationId, { bySlug, include }), 200);
+  const { include } = ctx.req.valid('query');
+  return ctx.json(await getOrganizationOp(ctx, ctx.req.valid('param').organizationId, include), 200);
 });
 
 app.openapi(organizationRoutes.updateOrganization, async (ctx) => {
@@ -26,23 +39,9 @@ app.openapi(organizationRoutes.publishOrganization, async (ctx) => {
   return ctx.json(await publishOrganizationOp(ctx, ctx.req.valid('param').organizationId), 200);
 });
 
-app.openapi(organizationRoutes.batchDeleteOrganizations, async (ctx) => {
-  const { ids } = ctx.req.valid('json');
-  return ctx.json(await deleteOrganizationsOp(ctx, ids), 200);
+app.openapi(organizationRoutes.deleteOrganization, async (ctx) => {
+  await deleteOrganizationOp(ctx);
+  return ctx.body(null, 204);
 });
 
 export const organizationHandlers = app;
-
-const wildcardApp = new OpenAPIHono<Env>();
-
-wildcardApp.openapi(organizationRoutes.batchCreateOrganizations, async (ctx) =>
-  ctx.json(await createOrganizationsOp(ctx, ctx.req.valid('json')), 201),
-);
-
-wildcardApp.openapi(organizationRoutes.listOrganizations, async (ctx) => {
-  const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => getOrganizationsOp(ctx, query, page)), 200);
-});
-
-/** Mounted at the `-` wildcard tenant: the list across tenants, and the create, which mints its own tenant. */
-export const organizationWildcardHandlers = wildcardApp;

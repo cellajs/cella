@@ -7,7 +7,7 @@ import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountStatuses, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { mockApiKeyResponse, mockCreatedApiKeyResponse, mockServiceAccountResponse } from '#/modules/service-accounts/service-accounts-mocks';
-import { listQuerySchema, tenantOrgParamSchema, validIdSchema, validNameSchema } from '#/schemas';
+import { listQuerySchema, organizationParamSchema, validIdSchema, validNameSchema } from '#/schemas';
 import { nullableActorRefSchema } from '#/schemas/actor-ref';
 import { auditShape } from '#/schemas/entity-base';
 
@@ -26,7 +26,7 @@ const roleBindingSchema = z.object({
 export type RoleBinding = z.infer<typeof roleBindingSchema>;
 
 /** The path of one service account in its organization. */
-export const serviceAccountParamSchema = tenantOrgParamSchema.extend({ serviceAccountId: validIdSchema });
+export const serviceAccountParamSchema = organizationParamSchema.extend({ serviceAccountId: validIdSchema });
 
 /** The path of one API key of one service account. */
 export const apiKeyParamSchema = serviceAccountParamSchema.extend({ apiKeyId: validIdSchema });
@@ -44,7 +44,7 @@ export const serviceAccountSchema = z
   })
   .openapi('ServiceAccount', {
     description:
-      'Non-human actor scoped to a single tenant that authenticates via API keys and holds channel role bindings. Managed by organization admins.',
+      'Non-human actor scoped to a single organization that authenticates via API keys and holds channel role bindings. Managed by organization admins.',
     example: mockServiceAccountResponse(),
     'x-tags': schemaTags('data', 'service-accounts', 'cella'),
   });

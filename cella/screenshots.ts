@@ -88,7 +88,7 @@ export default defineScreenshotsBase({
           .sort((a, b) => a.displayOrder - b.displayOrder)
           .map((membership) => published.find(({ id }) => id === membership.channelId))
           .find(Boolean) ?? published[0];
-      return organization ? `/${organization.tenantId}/${organization.slug}` : null;
+      return organization ? `/@${organization.slug}` : null;
     },
   },
 

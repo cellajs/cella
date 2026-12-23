@@ -46,7 +46,6 @@ export function queuedUpdateOf(variables: unknown): QueuedUpdate | null {
   const stx = isRecord(variables.stx) ? variables.stx : {};
   const fieldTimestamps = stxSchema.safeParse(stx).data?.fieldTimestamps ?? {};
   return {
-    tenantId: stringOrUndefined(variables.tenantId),
     organizationId: stringOrUndefined(variables.organizationId),
     id: variables.id,
     ops: isRecord(variables.ops) ? variables.ops : {},

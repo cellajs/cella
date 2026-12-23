@@ -19,7 +19,7 @@ import { openOrganizationMenu } from '~/modules/navigation/trigger-nav-item';
 import { organizationQueryOptions } from '~/modules/organization/query';
 import { Button } from '~/modules/ui/button';
 
-const lobbyRouteApi = getRouteApi('/_app/$tenantId/$organizationSlug/');
+const lobbyRouteApi = getRouteApi('/_app/@{$organizationSlug}/');
 
 /** The organization's page while nothing of it is open: names the organization the user moved to. */
 export function OrganizationLobby() {
@@ -30,9 +30,8 @@ export function OrganizationLobby() {
   // A menu row closes the menu when its navigation starts: the button stays hidden while the next page loads
   const isNavigating = useRouterState({ select: (state) => state.status === 'pending' });
   const organizationId = lobbyRouteApi.useRouteContext({ select: (context) => context.organizationId });
-  const tenantId = lobbyRouteApi.useRouteContext({ select: (context) => context.tenantId });
 
-  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId, tenantId));
+  const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const membership = findMembership(myMemberships?.results ?? [], organization.id);
   // Organization roles only: an app keeps `you_are_role` keys for those alone

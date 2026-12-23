@@ -9,7 +9,6 @@ import { spendHandoffToken } from '#/modules/auth/core';
 import { ltiClaimsSupported, ltiMessageTypes } from '#/modules/lti-platform/helpers/platform-offer';
 import { insertLtiToolRegistration } from '#/modules/lti-platform/lti-platform-queries';
 import { type LtiToolConfig, type LtiToolRegistrationRequest, ltiToolRegistrationRequestSchema } from '#/modules/lti-platform/lti-platform-schema';
-import { findOrganizationByTenant } from '#/modules/organization/organization-queries';
 import { log } from '#/utils/logger';
 
 const metadataInvalid = (member: string) => new AppError(400, 'lti_tool_metadata_invalid', 'warn', { meta: { member } });
@@ -61,7 +60,7 @@ const registrationResponse = ({ request, recorded, requestedScopes }: RecordedRe
 
 /**
  * Registers an LTI tool via Dynamic Registration in one transaction; rejected payloads roll back and leave the registration token unspent.
- * @throws AppError 400 (`lti_tool_metadata_invalid`) or 401 (missing, expired, or orphaned registration token).
+ * @throws AppError 400 (`lti_tool_metadata_invalid`) or 401 (missing or expired registration token).
  */
 export async function registerLtiToolOp({ registrationToken, body }: { registrationToken: string; body: unknown }) {
   return baseDb.transaction(async (tx) => {
@@ -69,15 +68,12 @@ export async function registerLtiToolOp({ registrationToken, body }: { registrat
     const token = await spendHandoffToken(txCtx, { kind: 'lti-tool-registration', rawToken: registrationToken });
     const registration = parseRegistrationRequest(body);
     const { request, recorded, requestedScopes } = registration;
-    const organization = await findOrganizationByTenant(txCtx, { tenantId: token.tenantId });
-    if (!organization) throw new AppError(401, 'lti-tool-registration_not_found', 'warn', { meta: { tokenId: token.id } });
 
     const clientId = generateId();
     const installation = await insertLtiToolRegistration(txCtx, {
-      organizationId: organization.id,
       client: {
         id: clientId,
-        tenantId: token.tenantId,
+        organizationId: token.organizationId,
         name: request.client_name,
         redirectUris: request.redirect_uris,
         logoUri: request.logo_uri,
@@ -89,7 +85,7 @@ export async function registerLtiToolOp({ registrationToken, body }: { registrat
       },
     });
 
-    log.info('LTI tool registered', { clientId, installationId: installation.id, tenantId: token.tenantId, domain: recorded.domain });
+    log.info('LTI tool registered', { clientId, installationId: installation.id, organizationId: token.organizationId, domain: recorded.domain });
     return registrationResponse(registration, clientId, installation.id);
   });
 }

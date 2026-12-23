@@ -7,7 +7,7 @@ import { requireNoAncestorColumns } from '#/core/openapi-validation';
 import { createBatchUpdateBodySchema, createUpdateSchema } from '#/core/schema-evolution/update-schema';
 import { isArrayDelta } from '#/core/stx/array-delta';
 import { resolveFieldOps, resolveServerFieldOps, type StxRow } from '#/core/stx/resolve-update';
-import { requestOrganization } from '#/db/utils/request-organization';
+import { requestOrganizationId } from '#/db/utils/request-organization';
 import { shareColumns } from '#/db/utils/share-columns';
 import { filterExistingProductIds } from '#/modules/entities/embedding-queries';
 import { type StxBase, stxBaseSchema } from '#/schemas/sync-transaction-schemas';
@@ -105,7 +105,7 @@ export const evolutionContract = {
     /** Resolves the request organization only when block fields exist; other products may be written outside guards. */
     const requireRequestBlockFields = (ctx: ActorContext, inputs: Record<string, unknown>[]): void => {
       if (!blockFields.length) return;
-      const { organizationId } = requestOrganization(ctx, entityType);
+      const organizationId = requestOrganizationId(ctx, entityType);
       for (const input of inputs) requireBlockFields(input, organizationId);
     };
     return {

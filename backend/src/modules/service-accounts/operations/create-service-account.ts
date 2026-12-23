@@ -15,7 +15,7 @@ import { log } from '#/utils/logger';
 
 /** Creates a service account bound in the organization, at a role the creator may assign (`requireRoleAssignment`). */
 export async function createServiceAccountOp(ctx: UserContext & OrgContext, input: z.infer<typeof createServiceAccountBodySchema>) {
-  const { db, tenantId, organizationId } = ctx.var;
+  const { db, organizationId } = ctx.var;
   const creatorId = ctx.var.actor.id;
 
   const { entity } = await getValidChannel(ctx, organizationId, 'organization', 'update');
@@ -25,11 +25,11 @@ export async function createServiceAccountOp(ctx: UserContext & OrgContext, inpu
   const { serviceAccount, apiKey: issued } = await db.transaction(async (tx) => {
     const txCtx = { var: { ...ctx.var, db: tx } };
     // Locked before the count: two creates in one tenant count one after the other.
-    await lockTenantQuota(txCtx, { tenantId, key: 'serviceAccount' });
-    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { tenantId }));
+    await lockTenantQuota(txCtx, { organizationId, key: 'serviceAccount' });
+    requireTenantQuota(ctx, 'serviceAccount', await countActiveServiceAccounts(txCtx, { organizationId }));
     const serviceAccount = await insertServiceAccount(txCtx, {
       values: {
-        tenantId,
+        organizationId,
         name: input.name,
         bindings: [{ channelType: 'organization', channelId: organizationId, organizationId, role: input.role }],
         createdBy: creatorId,

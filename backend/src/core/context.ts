@@ -30,7 +30,7 @@ export interface UserActor {
 interface ServiceActor {
   kind: 'service_account';
   id: ServiceAccountId;
-  tenantId: string;
+  organizationId: string;
   bindings: RoleBinding[];
   scopes: readonly AccessScope[];
 }
@@ -44,25 +44,25 @@ export interface DbContext {
   var: Pick<Env['Variables'], 'db'>;
 }
 
-/** A connection and the tenant whose rows a lookup reads, taken from the guard, a tenant transaction or a row. */
+/** A connection and the organization whose rows a lookup reads, taken from the guard, a tenant transaction or a row. */
 export interface TenantDbContext {
-  var: Pick<Env['Variables'], 'db'> & Pick<GuardVariables, 'tenantId'>;
+  var: Pick<Env['Variables'], 'db'> & Pick<GuardVariables, 'organizationId'>;
 }
 
-/** The ids `tenantGuard` and `orgGuard` set, without an actor; a cross-tenant route sets neither. */
-export interface TenantOrgIdsContext {
-  var: Partial<Pick<GuardVariables, 'tenantId' | 'organizationId'>>;
+/** The organization id `tenantGuard` sets, without an actor; a route across organizations sets none. */
+export interface OrganizationIdContext {
+  var: Partial<Pick<GuardVariables, 'organizationId'>>;
 }
 
 /** Someone acting inside a tenant by any proof, an API key or an access token included, without a user row. */
 export interface ActorContext {
-  var: Pick<GuardVariables, 'actor' | 'tenantId' | 'tenant'> &
-    Pick<Env['Variables'], 'db' | 'preconditions' | 'organization' | 'organizationId' | 'archivedChannelIds'>;
+  var: Pick<GuardVariables, 'actor' | 'organizationId' | 'tenant'> &
+    Pick<Env['Variables'], 'db' | 'preconditions' | 'organization' | 'archivedChannelIds'>;
 }
 
 /** An actor inside a resolved organization: what `orgGuard` guarantees. */
 export interface OrgContext {
-  var: ActorContext['var'] & Pick<GuardVariables, 'organization' | 'organizationId' | 'archivedChannelIds'>;
+  var: ActorContext['var'] & Pick<GuardVariables, 'organization' | 'archivedChannelIds'>;
 }
 
 /** A signed-in user; the tenant and organization fields are set only behind `tenantGuard` and `orgGuard`. */
@@ -81,13 +81,13 @@ export interface GuardVariables {
     setupConfig: OrganizationSetupConfig;
     membership: MembershipBase | null;
   };
+  /** The route's organization, lowercased (`tenantGuard`): also the id of its tenant. */
   organizationId: string;
   /** Archived channel ids in the organization (`orgGuard`), rejected on writes by `requireUnarchived`. */
   archivedChannelIds: ReadonlySet<string>;
   /** The membership rows `actor.bindings` holds, in the tenants serving this request; a service actor has none. */
   memberships: (MembershipBase & { createdAt: string; createdBy: string | null })[];
   session: SessionFacts;
-  tenantId: string;
   tenant: TenantModel;
 }
 
@@ -96,8 +96,8 @@ interface GuardContextVariables {
   actor: 'actor' | 'isSystemAdmin';
   public: never;
   session: 'user' | 'session' | 'memberships';
-  tenant: 'tenantId' | 'tenant';
-  organization: 'organization' | 'organizationId' | 'archivedChannelIds';
+  tenant: 'organizationId' | 'tenant';
+  organization: 'organization' | 'archivedChannelIds';
 }
 
 /** What a guard sets for the guards after it; only `publicGuard` sets `public`, only `userGuard` sets `session`. */

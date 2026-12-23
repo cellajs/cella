@@ -31,10 +31,10 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
   ids: string[],
   { forUpdate = false }: { forUpdate?: boolean } = {},
 ) => {
-  const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, tenantId: ctx.var.tenantId, forUpdate }));
-  // Organization rows lack organizationId, and routes without orgGuard omit it.
   const { organizationId } = ctx.var;
-  const entities = resolved.filter((entity) => !organizationId || !('organizationId' in entity) || entity.organizationId === organizationId);
+  const resolved = await tenantRead(ctx, (readCtx) => resolveEntities(readCtx, { entityType, ids, organizationId, forUpdate }));
+  // Organization rows lack organizationId: the lookup matched them by id.
+  const entities = resolved.filter((entity) => !('organizationId' in entity) || entity.organizationId === organizationId);
 
   const rows = entities.map((entity) => rowToCheck(entityType, entity));
   const access = accessFrom(ctx);

@@ -62,15 +62,15 @@ export async function settleBundleVolume(
   outcome: VolumeOutcome,
   { bucketName, key }: { bucketName: string; key: string | undefined },
 ): Promise<ServedBundle | undefined> {
-  const { tenantId, organizationId, bundleId, volume } = ref;
+  const { organizationId, bundleId, volume } = ref;
   if (outcome.kind === 'running') return undefined;
 
   // The bucket is asked before the transaction: the row's lock is held only for the write.
   const storedBytes = outcome.kind === 'completed' && key ? await storedObjectSize(bucketName, key) : null;
 
-  return tenantWriteById(tenantId, async (tx) => {
+  return tenantWriteById(organizationId, async (tx) => {
     const ctx = { var: { db: tx } };
-    const bundle = await lockBundle(ctx, { id: bundleId, tenantId, organizationId });
+    const bundle = await lockBundle(ctx, { id: bundleId, organizationId });
     if (!bundle) return undefined;
     const current = bundle.volumes[volume - 1];
     if (current?.status !== 'uploading') return servedRow(bundlesTable, bundle);
@@ -94,9 +94,9 @@ export async function settleBundleVolume(
  * @returns The bundle as served; undefined for a bundle that is gone.
  */
 export async function failIdleVolumes(ref: BundleRef, idleMs: number): Promise<ServedBundle | undefined> {
-  return tenantWriteById(ref.tenantId, async (tx) => {
+  return tenantWriteById(ref.organizationId, async (tx) => {
     const ctx = { var: { db: tx } };
-    const bundle = await lockBundle(ctx, { id: ref.bundleId, tenantId: ref.tenantId, organizationId: ref.organizationId });
+    const bundle = await lockBundle(ctx, { id: ref.bundleId, organizationId: ref.organizationId });
     if (!bundle) return undefined;
     if (!hasIdleVolumes(bundle, idleMs)) return servedRow(bundlesTable, bundle);
 

@@ -21,7 +21,7 @@ import {
   serviceAccountSchema,
   updateServiceAccountBodySchema,
 } from '#/modules/service-accounts/service-accounts-schema';
-import { listPageSchema, pageQuerySchema, tenantOrgParamSchema } from '#/schemas';
+import { listPageSchema, organizationParamSchema, pageQuerySchema } from '#/schemas';
 
 /** User-only: managing machine actors is a human act; each operation requires update permission on the organization. */
 export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'], {
@@ -33,7 +33,7 @@ export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'],
     summary: 'Create service account',
     description:
       "Creates a service account bound to this organization with the specified role (capped at the caller's role), optionally issuing its first API key.",
-    request: { params: tenantOrgParamSchema, body: jsonBody(createServiceAccountBodySchema) },
+    request: { params: organizationParamSchema, body: jsonBody(createServiceAccountBodySchema) },
     responses: {
       201: json('Service account created', createServiceAccountResponseSchema, {
         serviceAccount: mockServiceAccountResponse(),
@@ -47,7 +47,7 @@ export const serviceAccountRoutes = createXRoutes(['service-accounts', 'cella'],
     xGuard: [userGuard, tenantGuard, orgGuard],
     summary: 'Get service accounts',
     description: 'Lists the service accounts of this organization.',
-    request: { params: tenantOrgParamSchema, query: serviceAccountListQuerySchema },
+    request: { params: organizationParamSchema, query: serviceAccountListQuerySchema },
     responses: { 200: json('Service accounts', listPageSchema(serviceAccountSchema), mockServiceAccountsPageResponse()) },
   }),
   updateServiceAccount: xRoute({

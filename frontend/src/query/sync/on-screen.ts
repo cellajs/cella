@@ -5,7 +5,7 @@ import { backgroundTierMs, userReadFraction } from 'shared/sync/sync-pace';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { isFilterSegment } from '~/query/lists/create-query-keys';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
-import { getRouteOrganizationId } from '~/query/lists/org-tenant-ids';
+import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 
 // True when filters specify a channel below the organization; otherwise the list spans the org.

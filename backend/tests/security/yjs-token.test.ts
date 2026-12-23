@@ -31,15 +31,15 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
   let membersAttachment: Awaited<ReturnType<typeof seedAttachment>>;
   let otherTenantAttachment: Awaited<ReturnType<typeof seedAttachment>>;
 
-  const tokenFor = (cookie: string, scope: { tenantId: string; organizationId: string }, entityId: string) =>
+  const tokenFor = (cookie: string, scope: { organizationId: string }, entityId: string) =>
     call(getYjsToken, { path: scope, query: { entityType: 'attachment', entityId }, headers: { ...defaultHeaders, Cookie: cookie } });
 
-  const ownScope = () => ({ tenantId: owner.tenantId, organizationId: owner.organization.id });
+  const ownScope = () => ({ organizationId: owner.organization.id });
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'yjs-token-owner');
-    other = await createTestTenant(call, 'yjs-token-other');
-    member = await createOrgUser(call, owner.tenantId, owner.organization.id, 'yjs-token-member');
+    owner = await createTestTenant('yjs-token-owner');
+    other = await createTestTenant('yjs-token-other');
+    member = await createOrgUser(owner.organization.id, 'yjs-token-member');
     const attachmentIn = (tenant: TestTenant, createdBy: string, members?: string[]) =>
       seedAttachment(tenant, { createdBy, description: paragraph('original'), members });
     ownersAttachment = await attachmentIn(owner, owner.user.id, [member.id]);
@@ -65,7 +65,6 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
       userId: owner.user.id,
       entityType: 'attachment',
       entityId: ownersAttachment.id,
-      tenantId: owner.tenantId,
       organizationId: owner.organization.id,
     });
     expect(exp).toBeGreaterThanOrEqual(before + tokenTtlMs);
@@ -82,11 +81,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
   it("must not sign a token for another tenant's entity", async () => {
     // Through the other tenant's path, the tenant guard refuses.
-    const viaTheirPath = await tokenFor(
-      owner.sessionCookie,
-      { tenantId: other.tenantId, organizationId: other.organization.id },
-      otherTenantAttachment.id,
-    );
+    const viaTheirPath = await tokenFor(owner.sessionCookie, { organizationId: other.organization.id }, otherTenantAttachment.id);
     await expectRefusal(viaTheirPath, 403, 'forbidden');
     expect(viaTheirPath.data).toBeUndefined();
 
@@ -104,7 +99,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
     expect(data).toBeUndefined();
 
     // Positive control: a system admin whose membership grants update gets a token the relay would accept.
-    const member = await createOrganizationAdminUser('yjs-token-sysadmin-member@security-test.com', owner.organization.id, adminRole, owner.tenantId);
+    const member = await createOrganizationAdminUser('yjs-token-sysadmin-member@security-test.com', owner.organization.id, adminRole);
     await getMaintenanceDb('yjs token test').insert(systemRolesTable).values({ id: member.id, userId: member.id, role: 'admin' });
     const memberCookie = await createTestSession(member);
     expect((await tokenFor(memberCookie, ownScope(), ownersAttachment.id)).response.status).toBe(200);

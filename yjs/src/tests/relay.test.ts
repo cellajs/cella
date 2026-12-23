@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsCloseCodes } from 'shared/documents/yjs-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,7 @@ import {
   fakeStorage,
   flushMicrotasks,
   mapUpdate,
-  mockDocRef,
+  mockDocKey,
   mockSocketContext,
   mockWebSocket,
   readMap,
@@ -54,8 +54,8 @@ function decodeFrames(sent: Uint8Array[]) {
 
 let counter = 0;
 /** A session for a fresh document so the module-level session map never leaks between tests. */
-function session(overrides: Partial<YjsDocRef> = {}) {
-  const doc = mockDocRef({ entityId: `entity-${++counter}`, ...overrides });
+function session(overrides: Partial<YjsDocKey> = {}) {
+  const doc = mockDocKey({ entityId: `entity-${++counter}`, ...overrides });
   const c = mockSocketContext({ doc });
   const ws = mockWebSocket();
   joinCollab(doc, ws);
@@ -424,7 +424,7 @@ describe('applyFrame: sync update', () => {
     const gate = deferred();
     let slowed = false;
     gates.set('appendUpdate', gate.promise);
-    storage.appendUpdate.mockImplementationOnce(async (_doc: YjsDocRef, userId: string | null, payload: Uint8Array) => {
+    storage.appendUpdate.mockImplementationOnce(async (_doc: YjsDocKey, userId: string | null, payload: Uint8Array) => {
       slowed = true;
       await gate.promise;
       gates.delete('appendUpdate');
@@ -716,7 +716,7 @@ describe('applyFrame: awareness', () => {
 });
 
 /** A socket joined to the session under its own user. */
-function joined(doc: YjsDocRef, userId: string) {
+function joined(doc: YjsDocKey, userId: string) {
   const ws = mockWebSocket();
   joinCollab(doc, ws);
   return { ws, ctx: mockSocketContext({ userId, doc }) };
@@ -1189,7 +1189,7 @@ describe('catch-up: log rows the session has not relayed', () => {
   const relayedTo = (ws: { sent: Uint8Array[] }) =>
     ws.sent.filter((frame) => frame[0] === 0 && frame[1] === 2).map((frame) => readMap(decodeSyncStep2(frame)));
   /** An outside write as the backend logs it: a row with no sender, appended with no relay involved. */
-  async function outsideWrite(doc: YjsDocRef, key: string, value: number) {
+  async function outsideWrite(doc: YjsDocKey, key: string, value: number) {
     const appended = await storage.appendUpdate(doc, null, mapUpdate('outside', value));
     if (appended.status !== 'appended') throw new Error('not appended');
     expect(storage.logs.get(key)?.at(-1)?.userId).toBeNull();
@@ -1247,14 +1247,13 @@ describe('catch-up: log rows the session has not relayed', () => {
   });
 
   it('must not leave a push over HTTP to a document with no session here for the sweep: it is written once its notices settle', async () => {
-    const doc = mockDocRef({ entityId: `entity-${++counter}` });
+    const doc = mockDocKey({ entityId: `entity-${++counter}` });
     const key = storageKey(doc);
     storage.bases.set(key, new Uint8Array());
     const pushed = await storage.appendUpdate(doc, 'user-1', mapUpdate('pushed', 1));
     if (pushed.status !== 'appended') throw new Error('not appended');
 
-    // A notice carries keys only: the session takes the organization from the document row.
-    onLogNotice({ entityType: doc.entityType, entityId: doc.entityId, tenantId: doc.tenantId, logIds: [pushed.id] });
+    onLogNotice({ ...doc, logIds: [pushed.id] });
     await flushMicrotasks();
     expect(getCollab(doc)?.sockets.size).toBe(0);
     expect(postMaterialize).not.toHaveBeenCalled();

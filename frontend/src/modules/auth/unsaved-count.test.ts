@@ -13,7 +13,7 @@ type Blob = Parameters<Db['blobs']['bulkAdd']>[0][number];
 
 afterEach(closeLocalUserDb);
 
-const channel = { tenantId: 'tenant-1', organizationId: 'org-1' };
+const channel = { organizationId: 'org-1' };
 const document = { entityType: 'attachment', ...channel, seedId: 'gen-1', bytes: 0, updateBytes: 0, updatedAt: 0, lastOpenedAt: 0 } as const;
 // The cast leaves out a write's state: the count reads none of it.
 const queue = (key: string, writes: number) => ({ key, timestamp: 0, mutations: Array.from({ length: writes }, () => ({ state: {} }) as never) });

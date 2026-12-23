@@ -16,8 +16,8 @@ const { getRetryAfter } = await import('#/middlewares/rate-limiter/buckets');
 const { clearPointsCache } = await import('#/middlewares/rate-limiter/points-cache');
 
 /** Mimics `pointsLimiter`. */
-function buildApp(key: string, tenantId: string, ceiling: number, budget: () => number | null) {
-  const limiter = rateLimiter('limit', key, ['tenantId'], {
+function buildApp(key: string, organizationId: string, ceiling: number, budget: () => number | null) {
+  const limiter = rateLimiter('limit', key, ['organizationId'], {
     limits: { points: ceiling, duration: 60 * 60 },
     getPointsBudget: budget,
     getConsumePoints: (ctx) => Number(ctx.req.header('x-cost') ?? 1),
@@ -29,7 +29,7 @@ function buildApp(key: string, tenantId: string, ceiling: number, budget: () => 
     return c.json({ error: 'internal' }, 500);
   });
   app.use(async (c, next) => {
-    c.set('tenantId', tenantId);
+    c.set('organizationId', organizationId);
     await next();
   });
   app.post('/t', limiter, (c) => c.json({ ok: true }, 200));
@@ -67,7 +67,7 @@ describe('points budget enforcement (end to end)', () => {
     const app = buildApp('settle', 't1', 5000, () => 100);
     await hammer(app, 90);
 
-    const state = await memoryStores.get('settle_limit')!.get('tenantId:t1');
+    const state = await memoryStores.get('settle_limit')!.get('organizationId:t1');
     // The DB must contain all 90 requests: 79 from the fast path and 11 from the DB path.
     expect(state?.consumedPoints).toBe(90);
   });
@@ -79,21 +79,21 @@ describe('points budget enforcement (end to end)', () => {
     const bulk = await app.request('http://localhost/t', { method: 'POST', headers: { 'x-cost': '25' } });
     expect(bulk.status).toBe(429);
     // The 79 the fast path let through reach the store with the refusal; the refused 25 do not.
-    expect((await memoryStores.get('bulk_limit')!.get('tenantId:t1'))?.consumedPoints).toBe(79);
+    expect((await memoryStores.get('bulk_limit')!.get('organizationId:t1'))?.consumedPoints).toBe(79);
     expect((await hammer(app, 30)).allowed).toBe(21);
   });
 
   describe('a pace counted in process, without a tenant budget', () => {
     /** `readLimiter`'s shape, scaled down. */
     function buildPacedApp(key: string) {
-      const limiter = rateLimiter('limit', key, ['tenantId'], {
+      const limiter = rateLimiter('limit', key, ['organizationId'], {
         limits: { points: 100, duration: 60 * 5 },
         countsInProcess: true,
       });
       const app = new Hono<Env>();
       app.onError((err, c) => (err instanceof AppError ? c.json({ error: err.type }, err.status as 429) : c.json({ error: 'internal' }, 500)));
       app.use(async (c, next) => {
-        c.set('tenantId', 't1');
+        c.set('organizationId', 't1');
         await next();
       });
       app.post('/t', limiter, (c) => c.json({ ok: true }, 200));
@@ -112,7 +112,7 @@ describe('points budget enforcement (end to end)', () => {
       expect(allowed).toBe(100);
       expect(blocked).toBe(30);
       // The first 79 requests never reached the store; the 80th settled them with its own.
-      expect((await memoryStores.get('reads_limit')!.get('tenantId:t1'))?.consumedPoints).toBeGreaterThanOrEqual(100);
+      expect((await memoryStores.get('reads_limit')!.get('organizationId:t1'))?.consumedPoints).toBeGreaterThanOrEqual(100);
     });
 
     it('must not hand out a second budget inside the window', async () => {
@@ -141,7 +141,7 @@ describe('points budget enforcement (end to end)', () => {
 
     it('refuses in-process counting for a window longer than an hour, which the counter would drop an idle limiter key inside', () => {
       const daily = { points: 10, duration: 60 * 60 * 24 };
-      expect(() => rateLimiter('limit', 'daily', ['tenantId'], { limits: daily, countsInProcess: true })).toThrow('at most an hour');
+      expect(() => rateLimiter('limit', 'daily', ['organizationId'], { limits: daily, countsInProcess: true })).toThrow('at most an hour');
     });
   });
 

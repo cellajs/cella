@@ -34,7 +34,6 @@ const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, inde
 const organization: ChannelTileEntity = {
   id: 'org-1',
   entityType: 'organization',
-  tenantId: 'tenant-1',
   slug: 'northwind',
   name: 'Northwind',
   createdAt: '2026-01-10T09:00:00Z',

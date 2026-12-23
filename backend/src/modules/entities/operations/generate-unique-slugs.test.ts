@@ -11,7 +11,7 @@ const { generateUniqueSlugs } = await import('#/modules/entities/operations/gene
 
 // The slug check is mocked: no connection is read.
 const ctx = {} as DbContext;
-const organizationLookup = { entityType: 'organization', tenantId: 'tenant' } as const;
+const organizationLookup = { entityType: 'organization' } as const;
 const validSlug = /^[a-z0-9]+(-{0,3}[a-z0-9]+)*$/;
 
 describe('slugFromName', () => {

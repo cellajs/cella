@@ -19,7 +19,7 @@ type DeleteStx = Pick<StxBase, 'mutationId' | 'sourceId'>;
 
 /** A product table with `auditColumns`, `tombstoneColumns` and `stx`. */
 type TombstoneTable = PgTable &
-  Record<'id' | 'tenantId' | 'organizationId' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy' | 'stx', PgColumn>;
+  Record<'id' | 'organizationId' | 'createdBy' | 'updatedAt' | 'updatedBy' | 'deletedAt' | 'deletedBy' | 'stx', PgColumn>;
 
 interface TombstoneProductsInput<T extends TombstoneTable> {
   entityType: ProductEntityType;

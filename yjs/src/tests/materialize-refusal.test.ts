@@ -10,7 +10,7 @@ import {
   frameTypes,
   type MockWebSocket,
   mapUpdate,
-  mockDocRef,
+  mockDocKey,
   mockSocketContext,
   mockWebSocket,
   readMap,
@@ -30,7 +30,7 @@ const fetchMock = vi.fn();
 
 let counter = 0;
 async function sessionWithEdits() {
-  const ctx = mockDocRef({ entityId: `refusal-${++counter}` });
+  const ctx = mockDocKey({ entityId: `refusal-${++counter}` });
   const key = storageKey(ctx);
   storage.bases.set(key, mapUpdate('seed', true));
   await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
@@ -90,7 +90,7 @@ describe('a refused materialize keeps the edits', () => {
     // The relay crashed before cleanup: only the rows remain.
     if (collab?.finishTimer) clearTimeout(collab.finishTimer);
     storage.findOrphanedLogs.mockResolvedValueOnce([
-      { entityType: ctx.entityType, entityId: `${ctx.entityId}-orphan`, tenantId: ctx.tenantId, organizationId: ctx.organizationId },
+      { entityType: ctx.entityType, entityId: `${ctx.entityId}-orphan`, organizationId: ctx.organizationId },
     ]);
     const orphanKey = `${key}-orphan`;
     storage.bases.set(orphanKey, storage.bases.get(key)!);
@@ -109,7 +109,7 @@ const answer = (status: number, type?: string) => ({ ok: status === 200, status,
 
 const refusalsSent = (ws: MockWebSocket) => ws.sent.map(decodeRefusal).filter((code) => code !== null);
 
-async function joinWithHandshake(ctx: ReturnType<typeof mockDocRef>) {
+async function joinWithHandshake(ctx: ReturnType<typeof mockDocKey>) {
   const ws = mockWebSocket();
   joinCollab(ctx, ws);
   await applyFrame(mockSocketContext({ doc: ctx }), ws, buildSyncStep1(Y.encodeStateVector(new Y.Doc())));
@@ -173,7 +173,7 @@ describe('a document the entity refuses as it stands', () => {
   });
 
   it('must not leave a session that opens on a log not materialized without the refusal: it is posted without an edit, and every socket is told', async () => {
-    const ctx = mockDocRef({ entityId: `refusal-${++counter}` });
+    const ctx = mockDocKey({ entityId: `refusal-${++counter}` });
     storage.bases.set(storageKey(ctx), mapUpdate('seed', true));
     // A session that ended on a refused window left its rows.
     await storage.appendUpdate(ctx, 'user-1', mapUpdate('a', 1));
@@ -251,7 +251,7 @@ describe("a deleted entity's rows go", () => {
   });
 
   it('deletes an orphaned session of an entity that no longer exists in the startup sweep', async () => {
-    const orphan = mockDocRef({ entityId: `gone-${++counter}` });
+    const orphan = mockDocKey({ entityId: `gone-${++counter}` });
     storage.bases.set(storageKey(orphan), mapUpdate('seed', true));
     await storage.appendUpdate(orphan, 'user-1', mapUpdate('a', 1));
     storage.findOrphanedLogs.mockResolvedValueOnce([orphan]);

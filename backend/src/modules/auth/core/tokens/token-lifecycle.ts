@@ -59,7 +59,7 @@ const newHashedCode = () => {
 /** Input for issuing a new addressed token; id, secret hash, and expiry are populated on insert. */
 export interface NewToken
   extends Partial<
-    Omit<InsertTokenModel, 'kind' | 'email' | 'tenantId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
+    Omit<InsertTokenModel, 'kind' | 'email' | 'organizationId' | 'secretHash' | 'singleUseToken' | 'expiresAt' | 'redeemedAt' | 'createdAt'>
   > {
   kind: AddressedTokenKind;
   email: string;
@@ -327,7 +327,7 @@ interface HandoffIssues {
   'lti-tool-registration': { createdBy: string };
 }
 
-type IssueHandoffTokenOpts = { [K in HandoffTokenKind]: { kind: K; tenantId: string } & HandoffIssues[K] }[HandoffTokenKind];
+type IssueHandoffTokenOpts = { [K in HandoffTokenKind]: { kind: K; organizationId: string } & HandoffIssues[K] }[HandoffTokenKind];
 
 /** Issues a handoff token without replacing existing ones, returning `{ id, rawToken, expiresAt }`. */
 export const issueHandoffToken = async (ctx: DbContext, opts: IssueHandoffTokenOpts) => {

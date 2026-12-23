@@ -30,7 +30,6 @@ describe('System newsletter', async () => {
         userId: member.id,
         channelId: organization.id,
         organizationId: organization.id,
-        tenantId: organization.tenantId,
         channelType: 'organization' as const,
         role: adminRole,
         displayOrder: 1,

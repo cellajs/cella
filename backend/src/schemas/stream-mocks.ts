@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { faker } from '@faker-js/faker';
-import { mockNanoid, mockUuid, withFakerSeed } from '#/mocks';
+import { mockUuid, withFakerSeed } from '#/mocks';
 import { mockStxBase } from '#/schemas/sync-transaction-mocks';
 
 /** An edit of one product row: its seq and the stx of the write. */
@@ -14,7 +14,6 @@ export const mockStreamChange = (key = 'stream-change:default') =>
       action: 'update' as const,
       productType: 'attachment' as const,
       organizationId,
-      tenantId: mockNanoid(),
       channelId,
       path: `${organizationId}/${channelId}`,
       rows: [{ subjectId: mockUuid(), seq: faker.number.int({ min: 1, max: 500 }), stx: { mutationId, sourceId }, actorId: mockUuid() }],

@@ -36,7 +36,7 @@ defineBackendModule({
   description: `Endpoints supporting Yjs collaborative editing, including short-lived relay authentication tokens and
     fallback pull/push routes when the relay is unreachable. The materialize route that persists merged documents to
     their entity is exposed on the internal listener only.`,
-  routes: [{ path: '/tenants/:tenantId/organizations/:organizationId/yjs', app: yjsHandlers }],
+  routes: [{ path: '/organizations/:organizationId/yjs', app: yjsHandlers }],
 });
 
 for (const entityType of appConfig.productEntityTypes) {

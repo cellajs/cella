@@ -10,21 +10,21 @@ import { log } from '#/utils/logger';
 
 /**
  * Starts an LTI tool's Dynamic Registration; its one-use token is answered once and stored only as a hash.
- * The registration it admits is private to the tenant and waits for an admin's approval.
+ * The registration it admits is private to the organization and waits for an admin's approval.
  */
 export async function startLtiToolRegistrationOp(
   ctx: UserContext & OrgContext,
   { registrationUrl }: z.infer<typeof startLtiToolRegistrationBodySchema>,
 ) {
-  const { tenantId, organizationId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getValidChannel(ctx, organizationId, 'organization', 'update');
 
-  const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-tool-registration', tenantId, createdBy: ctx.var.user.id });
+  const { rawToken, expiresAt } = await issueHandoffToken(ctx, { kind: 'lti-tool-registration', organizationId, createdBy: ctx.var.user.id });
 
   const url = new URL(registrationUrl);
   url.searchParams.set('openid_configuration', ltiIssuerUrl('configuration'));
   url.searchParams.set('registration_token', rawToken);
 
-  log.info('LTI tool registration started', { tenantId, organizationId });
+  log.info('LTI tool registration started', { organizationId });
   return { url: url.href, expiresAt };
 }

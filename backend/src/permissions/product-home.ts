@@ -20,7 +20,7 @@ import type { OrgContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { accessFrom, withoutScopes } from '#/permissions/access';
 import { requireCanCreate } from '#/permissions/can-create';
-import { resolveChannelInTenant } from '#/permissions/get-valid-channel';
+import { resolveChannelInOrganization } from '#/permissions/get-valid-channel';
 import { validUuidSchema } from '#/schemas';
 import type { EntityModel } from '#/tables';
 
@@ -110,7 +110,7 @@ interface ResolveRowHomeOpts extends HomeHierarchy {
 
 /** Resolves the home channel without access scopes; the subsequent create check enforces scopes on the product. */
 const resolveReadableHome = async (ctx: OrgContext, id: string, type: ChannelEntityType) => {
-  const entity = await resolveChannelInTenant(ctx, id, type);
+  const entity = await resolveChannelInOrganization(ctx, id, type);
   const { allowed } = checkAccess(withoutScopes(accessFrom(ctx)), 'read', rowToCheck(type, entity));
   if (!allowed) throw new AppError(404, 'not_found', 'warn', { entityType: type });
   return entity;

@@ -7,7 +7,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { adminOnlyWriteTables, immutabilitySql } from '#/db/immutability-triggers';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Every table with a `tenant_id` column in the `*-db.ts` files that `drizzle.config.ts` reads. An app table needs no entry. */
+/** Every table with an `organization_id` column in the `*-db.ts` files that `drizzle.config.ts` reads. An app table needs no entry. */
 async function findTenantTables(): Promise<string[]> {
   const srcDir = join(import.meta.dirname, '..', '..', 'src');
   const files = ['modules', 'middlewares'].flatMap((dir) =>
@@ -17,7 +17,7 @@ async function findTenantTables(): Promise<string[]> {
   );
   const modules: Record<string, unknown>[] = await Promise.all(files.map((file) => import(file)));
   const tables = modules.flatMap((mod) => Object.values(mod).filter((value) => is(value, PgTable)));
-  const names = tables.filter((table) => Object.values(getColumns(table)).some(({ name }) => name === 'tenant_id')).map(getTableName);
+  const names = tables.filter((table) => Object.values(getColumns(table)).some(({ name }) => name === 'organization_id')).map(getTableName);
   return [...new Set(names)].sort();
 }
 
@@ -30,7 +30,10 @@ async function run(): Promise<SideEffectBlock> {
     sql: `-- Identity columns stay fixed after a row's insert, and only the owner writes the admin-only tables.
 ${sql}
 `,
-    notes: [`Tenant id fixed, no other rule: ${tenantOnlyTables.join(', ') || 'none'}`, `Admin-only writes: ${adminOnlyWriteTables.join(', ')}`],
+    notes: [
+      `Organization id fixed, no other rule: ${tenantOnlyTables.join(', ') || 'none'}`,
+      `Admin-only writes: ${adminOnlyWriteTables.join(', ')}`,
+    ],
   };
 }
 

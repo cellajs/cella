@@ -20,12 +20,11 @@ vi.mock('shared', async (importOriginal) => ({
 }));
 vi.mock('#/permissions/access', () => ({ accessFrom: vi.fn(() => ({})) }));
 
-const tenant = 'tenant-a';
 const org = 'org-a';
 
 /** The lookup, the engine and the RLS wrapper are mocked: the tests cover the organization check and each refusal. */
 describe('getValidProduct request scope', () => {
-  const ctx = (scope: Partial<{ tenantId: string; organizationId: string }> = { tenantId: tenant, organizationId: org }) =>
+  const ctx = (scope: Partial<{ organizationId: string }> = { organizationId: org }) =>
     ({
       var: {
         db: baseDb,
@@ -37,7 +36,6 @@ describe('getValidProduct request scope', () => {
   const row = (overrides: Record<string, unknown> = {}) => ({
     id: 'att-1',
     entityType: 'attachment' as const,
-    tenantId: tenant,
     organizationId: org,
     ...overrides,
   });
@@ -48,8 +46,8 @@ describe('getValidProduct request scope', () => {
     vi.mocked(checkAccess, { partial: true }).mockReset().mockReturnValue({ allowed: true });
   });
 
-  it('throws 500 before any lookup when the route set no tenant or organization scope', async () => {
-    await expect(getValidProduct(ctx({ tenantId: tenant }), 'att-1', 'attachment', 'read')).rejects.toMatchObject({
+  it('throws 500 before any lookup when the route set no organization scope', async () => {
+    await expect(getValidProduct(ctx({}), 'att-1', 'attachment', 'read')).rejects.toMatchObject({
       status: 500,
       type: 'server_error',
     });

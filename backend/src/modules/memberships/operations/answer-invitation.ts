@@ -18,6 +18,7 @@ import {
 } from '#/modules/memberships/invitations-queries';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
+import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
@@ -58,8 +59,8 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
     const declared: readonly string[] = hierarchy.getRoles(invitation.channelType);
     if (!declared.includes(invitation.role)) throw new AppError(400, 'invalid_role', 'warn', { entityType: invitation.channelType });
 
-    const { channelType, channelId, tenantId } = invitation;
-    const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, tenantId });
+    const { channelType, channelId, organizationId } = invitation;
+    const entity = await resolveEntity(txCtx, { entityType: channelType, identifier: channelId, organizationId });
     if (!entity) throw new AppError(404, 'not_found', 'error', { entityType: channelType });
     // The invitation waits for the unarchive.
     if (await archiveClosesJoin(txCtx, entity)) throw new AppError(403, 'channel_archived', 'warn', { entityType: channelType });
@@ -80,7 +81,7 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
 
 /** The invitee may have declined and is no member: the answer names the organization, never its settings or writers. */
 const answeredOrganization = async (ctx: DbContext, invitation: InvitationModel) => {
-  const organization = await resolveEntity(ctx, { entityType: 'organization', identifier: invitation.organizationId, tenantId: invitation.tenantId });
+  const organization = await findOrganizationById(ctx, { id: invitation.organizationId });
   if (!organization) throw new AppError(404, 'not_found', 'error', { entityType: 'organization' });
   return pick(organization, channelBaseSchema.keyof().options);
 };
@@ -94,7 +95,7 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
 
   const { session } = ctx.var;
   const signIn = session && { id: userId, authMethod: session.authMethod, connectionId: session.connectionId };
-  const refusal = await admissionRefusal(ctx, await loadTenant(invitation.tenantId), signIn);
+  const refusal = await admissionRefusal(ctx, await loadTenant(invitation.organizationId), signIn);
   if (refusal) throw tenantRefusalError(refusal);
 
   await acceptInvitation(ctx, invitation, path);

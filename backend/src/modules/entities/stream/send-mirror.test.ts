@@ -61,7 +61,6 @@ const attachmentEvent = (
     entityType: 'attachment',
     resourceType: null,
     tableName: 'attachments',
-    tenantId: 'tenant-1',
     organizationId,
     ...nullAncestorScopes,
     rowData: null,

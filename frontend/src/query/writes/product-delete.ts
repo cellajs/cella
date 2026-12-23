@@ -102,10 +102,7 @@ export function productDeleteOptions<TVars extends DeleteVariables<ProductRow>>(
 }
 
 /** Builds delete variables after cancelling offline unsent creates locally; returns null if nothing remains to send. */
-export function productDeleteVariables<TRow extends ProductRow>(
-  { tenantId, organizationId }: QueryOrgContext,
-  rows: TRow[],
-): DeleteVariables<TRow> | null {
+export function productDeleteVariables<TRow extends ProductRow>({ organizationId }: QueryOrgContext, rows: TRow[]): DeleteVariables<TRow> | null {
   const [first] = rows;
   if (!first) return null;
 
@@ -125,5 +122,5 @@ export function productDeleteVariables<TRow extends ProductRow>(
   );
 
   const remaining = rows.filter(({ id }) => !cancelled.has(id));
-  return remaining.length === 0 ? null : { tenantId, organizationId, rows: remaining, stx: createStxForDelete() };
+  return remaining.length === 0 ? null : { organizationId, rows: remaining, stx: createStxForDelete() };
 }

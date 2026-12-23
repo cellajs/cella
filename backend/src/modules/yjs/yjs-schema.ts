@@ -42,7 +42,6 @@ export const yjsPushResponseSchema = z.object({
 export const yjsMaterializeBodySchema = z.object({
   entityType: productEntityTypeSchema,
   entityId: validUuidSchema,
-  tenantId: validIdSchema,
   organizationId: validUuidSchema,
   description: z.string().max(maxLength.html),
   /** The log's senders, newest first; the first who may still update the entity is credited with the write. */

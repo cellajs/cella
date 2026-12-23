@@ -5,8 +5,8 @@ import { withActorRefs } from '#/modules/actors/actor-refs';
 import { findConnectionsByTenant } from '#/modules/connections/connections-queries';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 
-/** The LTI connections of the organization's tenant. */
+/** The LTI connections of the organization. */
 export async function getLtiConnectionsOp(ctx: UserContext & OrgContext) {
   await getValidChannel(ctx, ctx.var.organizationId, 'organization', 'update');
-  return withActorRefs(ctx, await findConnectionsByTenant(ctx, { tenantId: ctx.var.tenantId, kind: 'lti' }));
+  return withActorRefs(ctx, await findConnectionsByTenant(ctx, { organizationId: ctx.var.organizationId, kind: 'lti' }));
 }

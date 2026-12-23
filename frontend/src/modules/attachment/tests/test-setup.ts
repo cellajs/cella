@@ -32,7 +32,6 @@ export function makeAttachment(overrides: Partial<Attachment> = {}): Attachment 
     size: 1024,
     keys: { original: 'files/original.png' },
     publicBucket: false,
-    tenantId: 'tenant-1',
     fileReplacedAt: null,
     ...overrides,
   } as Attachment;

@@ -13,7 +13,6 @@ import { defaultHeaders } from './fixtures';
 import { seedEntityHierarchy } from './hierarchy-helpers';
 import { type ProductRangeFetch, readProductRangeFetches } from './product-range-fetches';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './security/helpers';
-import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
@@ -33,7 +32,7 @@ const seedProductHome = async (entityType: ProductEntityType, tenant: TestTenant
   const plan = toStrictHomePlan(
     buildTestEntityHierarchyPlan({ entityType, organizationId: tenant.organization.id, makeChannelId: () => generateId() }),
   );
-  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { tenantId: tenant.tenantId, createdBy: tenant.user.id, slugPrefix: label });
+  await seedEntityHierarchy(getMaintenanceDb('test setup'), plan, { createdBy: tenant.user.id, slugPrefix: label });
   return { entityType, tenant, plan };
 };
 
@@ -44,7 +43,6 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
   const { seq: _mockSeq, ...row } = buildInsertableProduct(
     entityType,
     {
-      tenantId: tenant.tenantId,
       ...plan.channelIdColumns,
       createdBy: tenant.user.id,
       updatedBy: null,
@@ -62,13 +60,12 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
 
 /** The seq-read contract each product list composes itself, held for every range fetch. */
 describe('Product range fetches', async () => {
-  const call = await createAppClient();
   const { baseApp } = await import('#/routes');
   const rangeFetches = await readProductRangeFetches();
 
   // The query goes out unchecked, so an out-of-range one reaches the server's own rules.
   const listRows = async ({ path }: ProductRangeFetch, tenant: TestTenant, query: Record<string, string | number>) => {
-    const url = path.replace('{tenantId}', tenant.tenantId).replace('{organizationId}', tenant.organization.id);
+    const url = path.replace('{organizationId}', tenant.organization.id);
     const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
     const response = await baseApp.request(`${url}?${search}`, { headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
     return { status: response.status, items: response.ok ? pageSchema.parse(await response.json()).results : [] };
@@ -81,7 +78,7 @@ describe('Product range fetches', async () => {
 
     beforeAll(async () => {
       const label = `${read.entityType}-seq-reads`;
-      home = await seedProductHome(read.entityType, await createTestTenant(call, label), label);
+      home = await seedProductHome(read.entityType, await createTestTenant(label), label);
 
       // Insert order is descending seq, so a createdAt sort would not match seq order.
       await insertRow(home, { id: ids.seq50, seq: 50 });
@@ -171,7 +168,7 @@ describe('Product range fetches', async () => {
 
     beforeAll(async () => {
       const label = `${read.entityType}-unsequenced-reads`;
-      tenant = await createTestTenant(call, label);
+      tenant = await createTestTenant(label);
       const home = await seedProductHome(read.entityType, tenant, label);
       for (const id of unsequenced) await insertRow(home, { id });
       await insertRow(home, { id: unsequencedDeleted, deletedAt: daysAgo(1) });

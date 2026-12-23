@@ -95,7 +95,7 @@ let email = 0;
 /** A member and their organization; `stored` seeds both the organization's pair and the user's pair. */
 const seed = async (stored?: ActiveDays, organizationOverrides?: { timeZone: string }) => {
   const organization = await createTestOrganization(organizationOverrides);
-  const user = await createOrganizationAdminUser(`active-days-${email++}@example.com`, organization.id, memberRole, organization.tenantId);
+  const user = await createOrganizationAdminUser(`active-days-${email++}@example.com`, organization.id, memberRole);
   if (stored) {
     await baseDb
       .insert(activeDaysTable)
@@ -287,7 +287,7 @@ describe('a request span', async () => {
   it('stamps a day only where the span records, and records the days before from the next request on', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     await unrecorded(() => call(listAttachments, { path, headers }));
@@ -307,7 +307,7 @@ describe('a request span', async () => {
   it('records no day before for a rejected request and stamps none, and a later request records the day before', async () => {
     const stored = { last: '2020-01-02', previous: '2020-01-01' };
     const { user, organization } = await seed(stored, { timeZone: 'UTC' });
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
 
     expect((await call(getAttachment, { path: { ...path, attachmentId: 'not-an-id' }, headers })).response.status).toBe(400);
@@ -326,9 +326,9 @@ describe('a request span', async () => {
   // A monitor counts a user active through a person's proof alone.
   it('records no day before for a request by an API key, and stamps none', async () => {
     const organization = await createTestOrganization({ timeZone: 'UTC' });
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const key = await unrecorded(async () => {
-      const admin = await createFactorOrgUser(call, organization.tenantId, organization.id, 'key-admin', adminRole);
+      const admin = await createFactorOrgUser(organization.id, 'key-admin', adminRole);
       return serviceAccountWithKey(organization, admin.sessionCookie);
     });
 

@@ -2,32 +2,30 @@
 
 import { accessScopes, appConfig } from 'shared';
 import type { ResourceRef } from 'shared/oauth-consent';
+import { isUuid } from 'shared/utils/entity-id';
 import { escapeRegExp } from 'shared/utils/escape-regexp';
 
 export type { ResourceRef };
 
-/** Builds the tenant-scoped RFC 8707 resource URI for `ref`, percent-encoding path ids. */
+/** Builds the organization's RFC 8707 resource URI for `ref`, percent-encoding the path id. */
 export function resourceUri(ref: ResourceRef): string {
-  const tenantId = encodeURIComponent(ref.tenantId);
-  return ref.type === 'mcp'
-    ? `${appConfig.mcpUrl}/tenants/${tenantId}/organizations/${encodeURIComponent(ref.organizationId)}/mcp`
-    : `${appConfig.apiUrl}/tenants/${tenantId}`;
+  const organizationId = encodeURIComponent(ref.organizationId);
+  return ref.type === 'mcp' ? `${appConfig.mcpUrl}/organizations/${organizationId}/mcp` : `${appConfig.apiUrl}/organizations/${organizationId}`;
 }
 
 /** Lowercases scheme and host, which compare case-insensitively (RFC 3986 §6.2.2.1); the path keeps its case. */
 const withLowercaseOrigin = (uri: string) => uri.replace(/^[^:/?#]+:\/\/[^/?#]*/, (origin) => origin.toLowerCase());
 
-const mcpResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.mcpUrl))}/tenants/([^/]+)/organizations/([^/]+)/mcp$`);
-const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.apiUrl))}/tenants/([^/]+)$`);
+const mcpResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.mcpUrl))}/organizations/([^/]+)/mcp$`);
+const apiResource = new RegExp(`^${escapeRegExp(withLowercaseOrigin(appConfig.apiUrl))}/organizations/([^/]+)$`);
 
-/** Parses an API or MCP resource URI with lowercased `tenantId`, or returns null if unrecognized. */
+/** Parses an API or MCP resource URI with a lowercased UUID `organizationId`, or returns null if unrecognized. */
 export function parseResource(uri: string): ResourceRef | null {
   const canonical = withLowercaseOrigin(uri);
   const mcp = mcpResource.exec(canonical);
-  if (mcp) return { type: 'mcp', tenantId: mcp[1].toLowerCase(), organizationId: mcp[2] };
-  const api = apiResource.exec(canonical);
-  if (api) return { type: 'api', tenantId: api[1].toLowerCase() };
-  return null;
+  const match = mcp ?? apiResource.exec(canonical);
+  if (!match || !isUuid(match[1])) return null;
+  return { type: mcp ? 'mcp' : 'api', organizationId: match[1].toLowerCase() };
 }
 
 /** Read-only scopes offered initially to MCP clients before write step-up. */
@@ -45,7 +43,7 @@ type ChallengeRefusal = { error: 'invalid_token'; description: string } | { erro
 
 /**
  * Builds a `WWW-Authenticate` Bearer challenge header (RFC 6750 §3, RFC 9728 §5.1).
- * @param ref - Target resource, or null outside tenant routes (omits `resource_metadata`).
+ * @param ref - Target resource, or null outside organization routes (omits `resource_metadata`).
  */
 export function bearerChallenge(ref: ResourceRef | null, refusal?: ChallengeRefusal): string {
   const initialScope = ref?.type === 'mcp' ? mcpInitialScope : '';

@@ -24,8 +24,7 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
   // Kept across StrictMode's simulated remount: the remount starts no second launch
   const startedForRef = useRef<string | null>(null);
 
-  const start = () =>
-    mutate({ path: { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), ltiResourceLinkId: resourceLink.id } });
+  const start = () => mutate({ path: { organizationId: channelOrganizationId(channel), ltiResourceLinkId: resourceLink.id } });
 
   // A launch record is spent once: every mount starts its own launch.
   const startOnMount = useEffectEvent(start);

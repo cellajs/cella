@@ -47,7 +47,7 @@ const sdk = vi.hoisted(() => ({
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 
 const code = '7q2xk9m4p8wz3h';
-const pagePath = '/share/tn8k2q/attachment';
+const pagePath = '/share/attachment';
 const pageUrl = `${pagePath}#code=${code}`;
 window.history.replaceState(null, '', pageUrl);
 
@@ -78,7 +78,7 @@ describe('share page', () => {
 
   beforeAll(async () => {
     const rootRoute = createRootRoute();
-    const shareRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share/$tenantId/$entityType', component: SharePage });
+    const shareRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share/$entityType', component: SharePage });
     const router = createRouter({ routeTree: rootRoute.addChildren([shareRoute]), history: createMemoryHistory({ initialEntries: [pageUrl] }) });
     trackPageViews(router);
 
@@ -112,7 +112,7 @@ describe('share page', () => {
 
     const [, event] = sentItems().find(([{ type }]) => type === 'event') ?? [];
     expect(event?.exception?.values[0].stacktrace?.frames[0].filename).toBe(`${window.location.origin}${pagePath}#code=[REDACTED]`);
-    expect(reads.logged).toContainEqual(['page.viewed', expect.objectContaining({ 'url.template': '/share/$tenantId/$entityType' })]);
+    expect(reads.logged).toContainEqual(['page.viewed', expect.objectContaining({ 'url.template': '/share/$entityType' })]);
     expect(JSON.stringify([sentry.sent, reads.logged])).not.toContain(code);
   });
 

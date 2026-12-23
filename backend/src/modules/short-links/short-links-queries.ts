@@ -5,16 +5,16 @@ import { appConfig } from 'shared';
 import type { DbContext } from '#/core/context';
 
 /**
- * The tenant and type of the shared rows that hold a link code: the one read across tenants, through `find_shared_row`.
+ * The organization and type of the shared rows that hold a link code: the one read across tenants, through `find_shared_row`.
  * One as a rule, and more only where two tables drew the same code. It opens nothing: only the read under that tenant decides access.
  */
 export const findSharedRows = async (ctx: DbContext, code: string) => {
-  const { rows } = await ctx.var.db.execute<{ tenant_id: string; entity_type: string }>(
-    sql`SELECT tenant_id, entity_type FROM public.find_shared_row(${code})`,
+  const { rows } = await ctx.var.db.execute<{ organization_id: string; entity_type: string }>(
+    sql`SELECT organization_id, entity_type FROM public.find_shared_row(${code})`,
   );
   return rows.flatMap((row) => {
     const entityType = appConfig.productEntityTypes.find((type) => type === row.entity_type);
-    return entityType ? [{ tenantId: row.tenant_id, entityType }] : [];
+    return entityType ? [{ organizationId: row.organization_id, entityType }] : [];
   });
 };
 

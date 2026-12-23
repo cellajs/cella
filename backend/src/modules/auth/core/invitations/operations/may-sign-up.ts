@@ -24,7 +24,7 @@ interface SignUpOpts extends SignUpEmailOpts {
 
 /** Whether the institution takes new people in: an active connection of a serving tenant with `jitProvisioning`. */
 const provisionsNewPeople = async (ctx: DbContext, connectionId: string) => {
-  const [connection] = await findInstitutionConnections(ctx, { tenantIds: [], connectionIds: [connectionId] });
+  const [connection] = await findInstitutionConnections(ctx, { organizationIds: [], connectionIds: [connectionId] });
   return !!connection?.jitProvisioning;
 };
 

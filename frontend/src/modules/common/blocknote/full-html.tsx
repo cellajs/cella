@@ -210,7 +210,7 @@ const unrendered: RenderState = { key: null, html: '', groups: [], urls: noUrls 
 
 /** The HTML of `stored`: its first pass, then its resolved pass, again when a pending upload's file arrives or a file is replaced. */
 function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderState {
-  const { tenantId, organizationId } = context;
+  const { organizationId } = context;
   const [renderState, setRenderState] = useState<RenderState>(() => {
     const html = firstPassHtmlCache.get(stored.key);
     return html === undefined ? unrendered : { key: stored.key, html, groups: stored.groups, urls: noUrls };
@@ -242,7 +242,7 @@ function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderSta
       });
 
     async function resolveUrls() {
-      const context = { tenantId, organizationId };
+      const context = { organizationId };
 
       // Alongside the files: the tiles shown are known from the first pass
       let previews: ReadonlyMap<string, string> | undefined;
@@ -275,7 +275,7 @@ function useDocumentHtml(stored: StoredDocument, context: RefContext): RenderSta
     return () => {
       cancelled = true;
     };
-  }, [stored, tenantId, organizationId, uploadsArrived, fileVersions]);
+  }, [stored, organizationId, uploadsArrived, fileVersions]);
 
   // An empty document is ready as it renders: it has nothing to wait for.
   return stored.blocks.length ? renderState : { ...unrendered, key: stored.key };
@@ -290,12 +290,12 @@ interface BlockNoteFullHtmlProps extends Pick<EditorProps, 'id' | 'className' | 
 }
 
 export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, inline = false, files, onReady }: BlockNoteFullHtmlProps) {
-  const { organizationId, tenantId, zipName, documentKey, opensPreview } = files ?? {};
+  const { organizationId, zipName, documentKey, opensPreview } = files ?? {};
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Memoized for its identity, which the render effect depends on: parsed once per document
   const stored = useMemo(() => storedDocument(defaultValue, organizationId), [defaultValue, organizationId]);
-  const { key, html, groups, urls } = useDocumentHtml(stored, { tenantId, organizationId });
+  const { key, html, groups, urls } = useDocumentHtml(stored, { organizationId });
   const footers = useElementsByAttribute(containerRef, html, 'data-file-group-footer');
   const textFileBoxes = useElementsByAttribute(containerRef, html, 'data-text-file');
   const playing = usePlayingInPlace(containerRef, html);
@@ -327,12 +327,12 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
   };
 
   const openPreviewAt = (blockId: string) =>
-    void openMediaBlocks(stored.blocks, { tenantId, organizationId }, { blockId, triggerRef: containerRef, shown: urls });
+    void openMediaBlocks(stored.blocks, { organizationId }, { blockId, triggerRef: containerRef, shown: urls });
 
   // A group's files as stored: their names and references, never the URLs a pass resolved them to.
   const downloadGroup = (group: FileGroup, run: Pick<GroupDownloadOptions, 'signal' | 'onProgress'>) => {
     const members = group.blockIds.flatMap((blockId) => stored.blocks.find((block) => block.id === blockId) ?? []);
-    return downloadGroupFiles(members, { tenantId, organizationId }, { zipName, ...run });
+    return downloadGroupFiles(members, { organizationId }, { zipName, ...run });
   };
 
   // Not `.bn-editor`: BlockNote's side-menu plugin scans those nodes and expects editor-only children.
@@ -366,7 +366,7 @@ export function BlockNoteFullHtml({ id, defaultValue, className, dense = false, 
             createPortal(
               <TextFileRow
                 block={block}
-                files={{ tenantId, organizationId }}
+                files={{ organizationId }}
                 documentKey={documentKey}
                 onFullScreen={opensPreview ? () => openPreviewAt(blockId) : undefined}
               />,

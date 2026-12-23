@@ -48,17 +48,17 @@ describe('Short links', async () => {
   const codeOf = async (id: string) => (await storedOf(id)).linkCode;
 
   beforeAll(async () => {
-    live = await createTestTenant(call, 'share-links-live');
-    const home = await seedAttachmentHome({ id: live.organization.id, tenantId: live.tenantId }, live.user.id);
+    live = await createTestTenant('share-links-live');
+    const home = await seedAttachmentHome({ id: live.organization.id }, live.user.id);
     const insert = async (columns: Record<string, unknown>) => {
       const id = generateId();
-      await insertAttachmentIn(home, { id, tenantId: live.tenantId, createdBy: live.user.id, publishedAt: getIsoDate(), ...columns });
+      await insertAttachmentIn(home, { id, createdBy: live.user.id, publishedAt: getIsoDate(), ...columns });
       return id;
     };
 
     sharedId = await insert({ filename: 'plan.pdf', name: 'Plan', contentType: 'application/pdf' });
     const request = (attachmentId: string) => ({
-      path: { tenantId: live.tenantId, organizationId: live.organization.id, attachmentId },
+      path: { organizationId: live.organization.id, attachmentId },
       body: {},
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
@@ -66,7 +66,7 @@ describe('Short links', async () => {
     const stored = await storedOf(sharedId);
     code = stored.linkCode;
     label = `a${stored.number}`;
-    expect(dataOf(shared).link.endsWith(`/${code}/${label}`)).toBe(true);
+    expect(dataOf(shared).link.endsWith(`/+${code}/${label}`)).toBe(true);
     otherLabels = [`a${stored.number + 1}`, `z${stored.number}`];
 
     plainId = await insert({ filename: 'budget.pdf', name: 'Budget', contentType: 'application/pdf' });
@@ -80,10 +80,10 @@ describe('Short links', async () => {
     const deleted = await insertShared({ deletedAt: getIsoDate() });
     const draft = await insertShared({ publishedAt: null });
 
-    demo = await createTestTenant(call, 'share-links-demo', 'demo');
-    const demoHome = await seedAttachmentHome({ id: demo.organization.id, tenantId: demo.tenantId }, demo.user.id);
+    demo = await createTestTenant('share-links-demo', 'demo');
+    const demoHome = await seedAttachmentHome({ id: demo.organization.id }, demo.user.id);
     const demoId = generateId();
-    await insertAttachmentIn(demoHome, { id: demoId, tenantId: demo.tenantId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
+    await insertAttachmentIn(demoHome, { id: demoId, createdBy: demo.user.id, publishedAt: getIsoDate(), shared: true });
 
     Object.assign(refused, {
       'a changed character': `${code.slice(0, -1)}${code.endsWith('0') ? '1' : '0'}`,
@@ -100,8 +100,8 @@ describe('Short links', async () => {
   afterAll(async () => await clearSecurityTestData());
 
   it('opens the shared row, whatever its label says or typed in capitals, on a page that sends no referrer and is not indexed', async () => {
-    const labeled = [label, label.toUpperCase(), ...otherLabels].map((tail) => `/links/${code}/${tail}`);
-    for (const path of [`/links/${code}`, `/links/${code.toUpperCase()}/${label.toUpperCase()}`, ...labeled]) {
+    const labeled = [label, label.toUpperCase(), ...otherLabels].map((tail) => `/links/+${code}/${tail}`);
+    for (const path of [`/links/+${code}`, `/links/+${code.toUpperCase()}/${label.toUpperCase()}`, ...labeled]) {
       const response = await visitor(path);
       expect(response.status, path).toBe(200);
       expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
@@ -109,22 +109,22 @@ describe('Short links', async () => {
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
       const page = await response.text();
       expect(page).toContain('<title>Plan</title>');
-      expect(page).toContain(`/share/${live.tenantId}/attachment#code=${code}`);
+      expect(page).toContain(`/share/attachment#code=${code}`);
       // The unfurl states the link with the row's own label, whatever label the request carried.
-      expect(page).toContain(`<meta property="og:url" content="${new URL(appConfig.frontendUrl).origin}/${code}/${label}" />`);
+      expect(page).toContain(`<meta property="og:url" content="${new URL(appConfig.frontendUrl).origin}/+${code}/${label}" />`);
       expect(page).not.toContain(sharedId);
     }
   });
 
   it("must not tell a code that opens nothing to a visitor from a code no row holds, with or without a row's label", async () => {
     const never = newCode();
-    const response = await visitor(`/links/${never}`);
+    const response = await visitor(`/links/+${never}`);
     expect(response.status).toBe(200);
     const reference = await response.text();
     expect(reference).toContain(`/link/${never}`);
 
     for (const [reason, refusedCode] of Object.entries(refused)) {
-      for (const path of [`/links/${refusedCode}`, `/links/${refusedCode}/${label}`]) {
+      for (const path of [`/links/+${refusedCode}`, `/links/+${refusedCode}/${label}`]) {
         const answer = await visitor(path);
         expect(answer.status, reason).toBe(200);
         expect(answer.headers.get('Referrer-Policy'), reason).toBe('no-referrer');
@@ -140,7 +140,7 @@ describe('Short links', async () => {
     const locate = (cookie: string, path: string) => call(locateLink, { path: { code: path }, headers: { ...headers, Cookie: cookie } });
 
     const member = dataOf(await locate(live.sessionCookie, linkCode));
-    expect(member).toMatchObject({ tenantId: live.tenantId, organizationId: live.organization.id, productType: 'attachment', subjectId: plainId });
+    expect(member).toMatchObject({ organizationId: live.organization.id, productType: 'attachment', subjectId: plainId });
 
     const unknown = await locate(demo.sessionCookie, unknownCode);
     expect(unknown.response.status).toBe(404);

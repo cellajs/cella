@@ -16,6 +16,7 @@ import { TenantConnectionsBusyError } from '#/db/tenant-connections';
 import { env } from '#/env';
 import { recordDenial } from '#/modules/activities/record-security-event';
 import { ltiClientIdIndex } from '#/modules/connections/connections-db';
+import { organizationSlugKey } from '#/modules/organization/organization-db';
 import { problemJsonType } from '#/schemas/error-response-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
@@ -54,6 +55,8 @@ const pgConstraintMap: Record<string, { status: AppErrorStatus; type: ErrorKey; 
   [keepOrganizationAdminConstraint]: { status: 409, type: 'last_admin', message: 'An organization keeps at least one admin' },
   // Another tenant's connection may hold the pair: the rejection omits any connection identifier.
   [ltiClientIdIndex]: { status: 409, type: 'lti_client_id_taken', message: 'The platform gave a client id another connection holds' },
+  // Two creates or renames that both passed the slug check: the second one hits the key.
+  [organizationSlugKey]: { status: 409, type: 'slug_exists', message: 'Another organization holds the slug' },
 };
 
 /** The error type mapped to a database error's named constraint; undefined for any other error. */

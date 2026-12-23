@@ -38,13 +38,13 @@ describe('Weekly digest by default', async () => {
     (await db.select().from(notificationPreferencesTable).where(eq(notificationPreferencesTable.userId, userId)))[0];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'digest-default');
-    member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'digest-default-member', adminRole);
-    idle = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'digest-default-idle', adminRole);
+    tenant = await createTestTenant('digest-default');
+    member = await createOrgUser(tenant.organization.id, 'digest-default-member', adminRole);
+    idle = await createOrgUser(tenant.organization.id, 'digest-default-idle', adminRole);
 
-    const home = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    const home = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     const { response } = await call(batchCreateAttachments, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+      path: { organizationId: tenant.organization.id },
       body: [attachmentBody(attachmentId, home)],
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -62,7 +62,6 @@ describe('Weekly digest by default', async () => {
       channelId: tenant.organization.id,
       channelType: 'organization',
       organizationId: tenant.organization.id,
-      tenantId: tenant.tenantId,
       activityId: `act:${generateId()}`,
     });
   });
@@ -123,12 +122,12 @@ describe('Digest window', async () => {
   const sectionsTo = (email: string) => emailsTo(email).map(({ recipient }) => ('sectionsHtml' in recipient ? String(recipient.sectionsHtml) : ''));
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'digest-window');
-    member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'digest-window-member', adminRole);
+    tenant = await createTestTenant('digest-window');
+    member = await createOrgUser(tenant.organization.id, 'digest-window-member', adminRole);
 
-    const home = await seedAttachmentHome({ id: tenant.organization.id, tenantId: tenant.tenantId }, tenant.user.id);
+    const home = await seedAttachmentHome({ id: tenant.organization.id }, tenant.user.id);
     const { response } = await call(batchCreateAttachments, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+      path: { organizationId: tenant.organization.id },
       body: Object.values(subjectIds).map((id) => attachmentBody(id, home)),
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -148,7 +147,6 @@ describe('Digest window', async () => {
         channelId: tenant.organization.id,
         channelType: 'organization',
         organizationId: tenant.organization.id,
-        tenantId: tenant.tenantId,
         activityId: `act:${generateId()}`,
       });
     }

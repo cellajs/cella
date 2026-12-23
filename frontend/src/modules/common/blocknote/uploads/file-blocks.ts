@@ -16,12 +16,10 @@ import { mediaTypeOf } from '~/modules/common/blocknote/uploads/file-facts';
 
 /** An editor's media in an attachment upload mode: every file it adds becomes a row. */
 export interface AttachmentMedia extends EditorMedia {
-  tenantId: string;
   upload: Extract<MediaUpload, { persist: unknown }>;
 }
 
-export const isAttachmentMedia = (media: EditorMedia | undefined): media is AttachmentMedia =>
-  !!media?.tenantId && !!media.upload && 'persist' in media.upload;
+export const isAttachmentMedia = (media: EditorMedia | undefined): media is AttachmentMedia => !!media?.upload && 'persist' in media.upload;
 
 /** What a media block holds once its file is known. */
 export type FileBlockProps = Pick<MediaBlockProps, 'name' | 'url'> &

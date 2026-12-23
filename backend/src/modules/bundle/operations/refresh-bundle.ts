@@ -26,7 +26,7 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string): Promis
     return { entity, row: await findBundleStorage(readCtx, entity) };
   });
 
-  const ref = { tenantId: entity.tenantId, organizationId: entity.organizationId, bundleId: entity.id };
+  const ref = { organizationId: entity.organizationId, bundleId: entity.id };
   const uploading = entity.volumes.flatMap(({ status, startedAt }, index) => {
     const assembly = row?.assemblies[String(index + 1)];
     return status === 'uploading' && assembly && startedAt ? [{ volume: index + 1, assembly, startedAt }] : [];

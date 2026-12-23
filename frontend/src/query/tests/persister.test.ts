@@ -86,7 +86,7 @@ afterEach(async () => {
 describe('the queries the persister saves', () => {
   it('must not persist the Yjs token, the pending magic link, token data or a TOTP key, while an ordinary query persists', async () => {
     const client = new QueryClient();
-    const yjsToken = yjsTokenQueryOptions({ entityType: 'attachment', entityId: 'attachment-1', tenantId: 'tenant-1', organizationId: 'org-1' });
+    const yjsToken = yjsTokenQueryOptions({ entityType: 'attachment', entityId: 'attachment-1', organizationId: 'org-1' });
     await client.query({ ...yjsToken, queryFn: async () => 'a-bearer-token' });
     await client.query({ ...pendingMagicLinkQueryOptions, queryFn: async () => ({ email: 'other@example.com' }) });
     await client.query({ ...redeemedLinkQueryOptions('invitation', 'token-1'), queryFn: async () => ({ email: 'invited@example.com' }) });
@@ -523,7 +523,7 @@ describe('a queued write across a change of its variables shape', () => {
   it('restores a queued delete stored without a variables version in the shape this release reads', async () => {
     const client = await reload();
     client.setQueryData(['me'], { name: 'user' });
-    queueWrite(client, versionedKey, { tenantId: 't', tasks: [{ id: 'p1' }] });
+    queueWrite(client, versionedKey, { organizationId: 'o', tasks: [{ id: 'p1' }] });
     await save();
     // The store as a release before versions left it: a queue without stamps.
     const db = getLocalUserDb()!;
@@ -537,6 +537,6 @@ describe('a queued write across a change of its variables shape', () => {
         .getMutationCache()
         .getAll()
         .map(({ meta, state }) => ({ meta, state })),
-    ).toMatchObject([{ meta: { variablesVersion: 2 }, state: { variables: { tenantId: 't', rows: [{ id: 'p1' }] } } }]);
+    ).toMatchObject([{ meta: { variablesVersion: 2 }, state: { variables: { organizationId: 'o', rows: [{ id: 'p1' }] } } }]);
   });
 });

@@ -134,7 +134,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
 
 /** Locks the bundle; undefined when the bundle was deleted or its volume left `starting` meanwhile. */
 async function lockHeldClaim(txCtx: DbContext, ctx: OrgContext, { bundle: { id }, volume }: Claim) {
-  const bundle = await lockBundle(txCtx, { id, tenantId: ctx.var.tenantId, organizationId: ctx.var.organization.id });
+  const bundle = await lockBundle(txCtx, { id, organizationId: ctx.var.organizationId });
   const current = bundle?.volumes[volume - 1];
   if (!bundle || current?.status !== 'starting') return undefined;
   return { bundle, current };

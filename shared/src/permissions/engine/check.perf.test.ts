@@ -13,7 +13,6 @@ const memberRole = plainRoles.at(-1) ?? adminRole;
 
 interface TestMembership {
   id: string;
-  tenantId: string;
   channelType: ChannelEntityType;
   channelId: string;
   userId: string;
@@ -43,7 +42,6 @@ const rules: PermissionRules = { ...appRules, policyMatrix };
 const createMemberships = (count: number): TestMembership[] =>
   Array.from({ length: count }, (_, i) => ({
     id: `mem${i}`,
-    tenantId: 'test01',
     channelType: 'organization' as const,
     channelId: `org${i}`,
     userId: `user${i}`,

@@ -3,14 +3,13 @@
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
-import { missingRouteParam } from '#/middlewares/guard/route-target';
 import { isMembershipRow } from '#/modules/memberships/helpers/select';
 import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
 import { loadOrganization } from '#/modules/organization/organization-queries';
 
 /**
- * Resolves the URL's organization for actors bound at or below it.
- * Returns 404 on rejection to avoid confirming whether the organization id exists.
+ * Loads the organization `tenantGuard` admitted the actor to, with its archived channel ids.
+ * Returns 404 for an organization row that is missing while its tenant exists.
  */
 export const orgGuard = xMiddleware(
   {
@@ -20,34 +19,23 @@ export const orgGuard = xMiddleware(
     requires: ['actor', 'tenant'],
     provides: ['organization'],
     name: 'Organization',
-    description: 'Requires membership in this organization or in a channel inside it.',
+    description: 'Loads this organization.',
   },
   async (ctx, next) => {
-    // Lowercased like the stored id: the row is cached under the id `invalidateCache.org` drops.
-    const organizationId = ctx.req.param('organizationId')?.toLowerCase();
-    if (!organizationId) throw missingRouteParam('organizationId');
+    const { organizationId, actor } = ctx.var;
 
-    const { tenantId, actor } = ctx.var;
-    const { bindings } = actor;
-
-    const missing = () => new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
-
-    // Bound to the request's tenant: an organization of another tenant never resolves.
-    const orgRow = await loadOrganization(ctx, { tenantId, organizationId });
-    if (!orgRow) throw missing();
+    const orgRow = await loadOrganization(ctx, { organizationId });
+    if (!orgRow) throw new AppError(404, 'not_found', 'warn', { entityType: 'organization' });
 
     const organization = withOrganizationDefaults(orgRow);
 
-    // A binding below the organization carries `organizationId`; beyond this foothold, the permission engine decides.
-    const orgMembership = bindings.find((binding) => binding.organizationId === organization.id && binding.channelType === 'organization') ?? null;
-    const isInOrganization = bindings.some((binding) => binding.organizationId === organization.id);
-    if (!isInOrganization) throw missing();
+    const orgMembership =
+      actor.bindings.find((binding) => binding.organizationId === organizationId && binding.channelType === 'organization') ?? null;
     // A service account's binding is not a membership row; the organization-level membership is a user's only.
     const orgWithMembership = { ...organization, membership: orgMembership && isMembershipRow(orgMembership) ? orgMembership : null };
 
     ctx.set('organization', orgWithMembership);
-    ctx.set('organizationId', orgWithMembership.id);
-    ctx.set('archivedChannelIds', await loadArchivedChannelIds(ctx, { tenantId, organizationId: orgWithMembership.id }));
+    ctx.set('archivedChannelIds', await loadArchivedChannelIds(ctx, organizationId));
 
     await next();
   },

@@ -24,7 +24,6 @@ Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 export const media = {
   organizationId: '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b',
-  tenantId: 'tenant-1',
   upload: { mediaMode: 'private-attachment' as const, persist: vi.fn() },
 };
 

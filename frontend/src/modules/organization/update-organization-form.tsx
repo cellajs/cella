@@ -69,7 +69,7 @@ export function UpdateOrganizationForm({ organization, onSaved }: UpdateOrganiza
 
   const onSubmit = (changes: Partial<FormValues>) =>
     mutate(
-      { path: { tenantId: organization.tenantId, organizationId: organization.id }, body: changes },
+      { path: { organizationId: organization.id }, body: changes },
       {
         onSuccess: (updatedOrganization) => {
           form.reset(formValuesOf(formSchema, updatedOrganization));
@@ -98,10 +98,10 @@ export function UpdateOrganizationForm({ organization, onSaved }: UpdateOrganiza
           placeholder={t('c:placeholder.type_input', { inputLabel: t('c:short_name') })}
         />
         <SlugFormField
-          checkIn={{ tenantId: organization.tenantId, entityType: 'organization' }}
+          checkIn={{ entityType: 'organization' }}
           label={t('c:resource_handle', { resource: t('c:organization') })}
           description={t('c:resource_handle.text')}
-          prefix={`/${organization.tenantId}/`}
+          prefix="/@"
         />
         <InputFormField
           control={form.control}

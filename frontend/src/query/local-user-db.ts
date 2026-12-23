@@ -2,7 +2,7 @@
 
 import type { DehydratedState } from '@tanstack/react-query';
 import { Dexie, type EntityTable, liveQuery } from 'dexie';
-import type { ProductEntityType, YjsDocKey, YjsDocRef } from 'shared';
+import type { ProductEntityType, YjsDocKey } from 'shared';
 import { sharedNamePrefix } from '~/lib/embedded-context';
 import type { AttachmentBlob, DownloadQueueEntry } from '~/modules/attachment/offline/attachments-db';
 import type { SyncCheckpoint } from '~/query/sync/sync-store';
@@ -39,7 +39,7 @@ export interface PersistedMetaEntry {
 export type YDocKey = Pick<YjsDocKey, 'entityType' | 'entityId'>;
 
 /** Document metadata stored separately from binary state for fast eviction and sign-out scans. */
-export interface YDocEntry extends YjsDocRef {
+export interface YDocEntry extends YjsDocKey {
   /** Seed id announced by the relay; a mismatch indicates a server reseed. */
   seedId: string;
   /** Offline seed base description for rebasing edits after a reseed. */
@@ -69,7 +69,7 @@ export interface YDocUpdateEntry extends YDocKey {
 export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'refused';
 
 /** Parked edits: they can never be saved, and stay until the user copies or discards them. */
-export interface ParkedYDocEntry extends YjsDocRef {
+export interface ParkedYDocEntry extends YjsDocKey {
   id?: number;
   reason: ParkReason;
   state: Uint8Array;

@@ -110,14 +110,13 @@ export interface ExportFacts {
 
 /** The record of a listed event, at its activity's moment and linked to the span it ran in. */
 export function eventRecordOf({ activity, event }: ListedEvent, facts: ExportFacts): LogRecord {
-  const { type, tenantId, organizationId, requestId, traceId, sourceDetails, createdAt } = activity;
+  const { type, organizationId, requestId, traceId, sourceDetails, createdAt } = activity;
   const spanId = sourceDetails?.spanId;
   return namedEventRecord({
     type,
     split: event.split,
     ids: {
-      tenantId,
-      tenantKind: tenantId ? (facts.tenantKinds.get(tenantId) ?? null) : null,
+      tenantKind: organizationId ? (facts.tenantKinds.get(organizationId) ?? null) : null,
       organizationId,
       userId: event.userId && facts.userIds.has(event.userId) ? event.userId : null,
       requestId,

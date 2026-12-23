@@ -397,15 +397,15 @@ interface HandedOverProps {
 }
 
 function ExportHandedOver({ definition, bundleId, gaps }: HandedOverProps) {
-  const { tenantId, organizationId } = definition.scope;
+  const { organizationId } = definition.scope;
   const { data: bundle, isPending } = useQuery({
-    ...bundlesCanonicalOptions({ tenantId, organizationId }),
+    ...bundlesCanonicalOptions({ organizationId }),
     select: ({ results }) => results.find(({ id }) => id === bundleId),
   });
   useRefreshBuilding(bundle ? [bundle] : []);
   // Not in the list, or no list: the export was deleted elsewhere, or the list fetch failed
   const status = bundle?.status ?? (isPending ? undefined : 'unlisted');
-  return <ExportPacked status={status} route={bundlesPageRoute({ tenantId, organizationId })} gaps={gaps} />;
+  return <ExportPacked status={status} route={bundlesPageRoute({ organizationId })} gaps={gaps} />;
 }
 
 interface ExportPackedProps {

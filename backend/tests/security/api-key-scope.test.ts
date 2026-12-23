@@ -36,12 +36,12 @@ describe('API key scopes at the token endpoint', async () => {
   /** An admin service account whose one key carries `scopes` (`'all'`: unscoped). */
   async function adminAccountWithKey(scopes: KeyScopes) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     return { org, client: await serviceAccountWithKey(org, admin.sessionCookie, { scopes }) };
   }
 
   async function tokenFor(account: Awaited<ReturnType<typeof adminAccountWithKey>>, scope: string) {
-    const resource = resourceUri({ type: 'api', tenantId: account.org.tenantId });
+    const resource = resourceUri({ type: 'api', organizationId: account.org.id });
     const { status, body } = await clientCredentialsToken(oauth.issuer, account.client, { scope, resource });
     expect(status).toBe(200);
     return String(body.access_token);
@@ -51,11 +51,11 @@ describe('API key scopes at the token endpoint', async () => {
     const account = await adminAccountWithKey(['attachment:read']);
     const jwt = await tokenFor(account, 'attachment:read attachment:write organization:write');
 
-    const token = await verifyAccessToken(jwt, { tenantId: account.org.tenantId });
+    const token = await verifyAccessToken(jwt, [{ type: 'api', organizationId: account.org.id }]);
     expect(token.scopes).toEqual(['attachment:read']);
 
     const write = await call(updateOrganization, {
-      path: { tenantId: account.org.tenantId, organizationId: account.org.id },
+      path: { organizationId: account.org.id },
       body: { name: 'Taken over' },
       headers: bearerHeaders(jwt),
     });
@@ -67,19 +67,19 @@ describe('API key scopes at the token endpoint', async () => {
 
   it('keeps read under a write scope: a write key may mint a read token', async () => {
     const account = await adminAccountWithKey(['attachment:write']);
-    const token = await verifyAccessToken(await tokenFor(account, 'attachment:read attachment:write organization:read'), {
-      tenantId: account.org.tenantId,
-    });
+    const token = await verifyAccessToken(await tokenFor(account, 'attachment:read attachment:write organization:read'), [
+      { type: 'api', organizationId: account.org.id },
+    ]);
     expect(token.scopes.sort()).toEqual(['attachment:read', 'attachment:write']);
   });
 
   it('lets an unscoped key mint any scope it asks for (positive control)', async () => {
     const account = await adminAccountWithKey('all');
     const jwt = await tokenFor(account, 'organization:write');
-    expect((await verifyAccessToken(jwt, { tenantId: account.org.tenantId })).scopes).toEqual(['organization:write']);
+    expect((await verifyAccessToken(jwt, [{ type: 'api', organizationId: account.org.id }])).scopes).toEqual(['organization:write']);
 
     const write = await call(updateOrganization, {
-      path: { tenantId: account.org.tenantId, organizationId: account.org.id },
+      path: { organizationId: account.org.id },
       body: { name: 'Renamed' },
       headers: bearerHeaders(jwt),
     });

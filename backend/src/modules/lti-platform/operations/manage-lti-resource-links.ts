@@ -62,7 +62,7 @@ export async function getLtiResourceLinksOp(
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'read');
   const opener = { personId: ctx.var.user.id, memberships: ctx.var.memberships };
   const { archivedChannelIds } = ctx.var;
-  const tabs = await findLtiChannelTabs(ctx, { tenantId: ctx.var.tenantId, channelId, direction: orderBy.direction });
+  const tabs = await findLtiChannelTabs(ctx, { organizationId: ctx.var.organizationId, channelId, direction: orderBy.direction });
   const opened = tabs.flatMap(({ resourceLink, account, installation, client }) =>
     !ltiTabRefusal({ link: resourceLink, account, installation, archivedChannelIds }) && opensFor(resourceLink.audience, opener, channelType, entity)
       ? [toLtiResourceLink(resourceLink, client.name)]
@@ -76,13 +76,13 @@ export async function getLtiTabsOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, orderBy }: z.infer<typeof listLtiChannelTabsQuerySchema>,
 ) {
-  const { tenantId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getValidChannel(ctx, channelId, channelType, 'update');
   if (!holdsLtiTabs(channelType)) return [];
   const isContext = !!linkContext({ channelType, channelId });
   const { archivedChannelIds } = ctx.var;
-  const records = await findLtiInstallations(ctx, { tenantId, direction: orderBy.direction });
-  const links = await findLtiResourceLinks(ctx, { tenantId, channelId, direction: 'asc' });
+  const records = await findLtiInstallations(ctx, { organizationId, direction: orderBy.direction });
+  const links = await findLtiResourceLinks(ctx, { organizationId, channelId, direction: 'asc' });
   return records.flatMap(({ account, installation, client }) => {
     const link = links.find(({ installationId }) => installationId === account.id);
     const refusal = ltiTabRefusal({ link: { enabled: true, channelType, channelId }, account, installation, archivedChannelIds });
@@ -110,19 +110,19 @@ export async function getLtiInstallationTabsOp(
   installationId: string,
   { orderBy }: z.infer<typeof listLtiInstallationTabsQuerySchema>,
 ) {
-  const { tenantId, organizationId } = ctx.var;
+  const { organizationId } = ctx.var;
   await getValidChannel(ctx, organizationId, 'organization', 'update');
-  const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
+  const found = await findLtiInstallation(ctx, { id: installationId, organizationId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   const { archivedChannelIds } = ctx.var;
 
-  const links = await findLtiResourceLinks(ctx, { tenantId, installationId, organizationId, direction: orderBy.direction });
+  const links = await findLtiResourceLinks(ctx, { organizationId, installationId, direction: orderBy.direction });
   const names = new Map<string, string>();
   const deletable = new Set<string>();
   for (const channelType of new Set(links.map((link) => link.channelType))) {
     const ids = links.filter((link) => link.channelType === channelType).map((link) => link.channelId);
     // Resolved without channel read checks: organization editors can audit all channels exposing members to an LTI tool.
-    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, tenantId })) names.set(channel.id, channel.name);
+    for (const channel of await resolveEntities(ctx, { entityType: channelType, ids, organizationId })) names.set(channel.id, channel.name);
     for (const id of (await partitionByPermission(ctx, 'update', channelType, ids)).allowedIds) deletable.add(id);
   }
   // Skip links whose channel was deleted between reads.
@@ -145,16 +145,14 @@ export async function createLtiResourceLinkOp(
   ctx: UserContext & OrgContext,
   { channelType, channelId, installationId, audience = 'members' }: z.infer<typeof createLtiResourceLinkBodySchema>,
 ) {
-  const { tenantId } = ctx.var;
   const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  const found = await findLtiInstallation(ctx, { id: installationId, tenantId });
+  const found = await findLtiInstallation(ctx, { id: installationId, organizationId: ctx.var.organizationId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   const { archivedChannelIds } = ctx.var;
   requireLtiTabOpens({ ...found, link: { enabled: true, channelType, channelId }, archivedChannelIds }, { installationId });
 
   const link = await insertLtiResourceLink(ctx, {
     values: {
-      tenantId,
       channelType,
       channelId,
       ...channelIdColumnsOf(entity),
@@ -173,7 +171,7 @@ export async function createLtiResourceLinkOp(
  */
 export async function updateLtiResourceLinkOp(ctx: UserContext & OrgContext, id: string, changes: z.infer<typeof updateLtiResourceLinkBodySchema>) {
   const link = await getUpdatableLtiResourceLink(ctx, id);
-  const found = await findLtiInstallation(ctx, { id: link.installationId, tenantId: ctx.var.tenantId });
+  const found = await findLtiInstallation(ctx, { id: link.installationId, organizationId: ctx.var.organizationId });
   if (!found) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiInstallation' } });
   if (changes.enabled && !link.enabled) {
     const { archivedChannelIds } = ctx.var;

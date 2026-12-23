@@ -125,20 +125,17 @@ interface RangeAnswer {
 const failedRange = (status: Exclude<RangeAnswer['status'], 'ok'>): RangeAnswer => ({ status, rows: [], complete: false });
 
 /** Fetches rows for a single sequence range without writing to the query cache. */
-export async function fetchRange(
-  { organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange,
-  tenantId: string | null,
-): Promise<RangeAnswer> {
+export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RangeAnswer> {
   const label = `${productType} after ${afterSeq} until ${untilSeq}`;
   const rangeFetch = getEntityRangeFetch(productType);
-  if (!tenantId || !rangeFetch) {
-    console.debug(`[CacheOps] No ${tenantId ? 'range fetch' : 'tenantId'} for ${label}, falling back to invalidation`);
+  if (!rangeFetch) {
+    console.debug(`[CacheOps] No range fetch for ${label}, falling back to invalidation`);
     return failedRange('unsupported');
   }
 
   const range = { afterSeq, untilSeq };
   try {
-    const { results: rows } = await rangeFetch({ organizationId, tenantId, query: { ...range, maxPageSize: rangeChunkSize } });
+    const { results: rows } = await rangeFetch({ organizationId, query: { ...range, maxPageSize: rangeChunkSize } });
 
     // Backlogs exceeding one chunk fall back to list invalidation.
     if (rows.length >= rangeChunkSize) {

@@ -15,7 +15,7 @@ const { isSeenLocally, seenStore } = await import('~/modules/seen/seen-store');
 vi.stubGlobal('document', { visibilityState: 'visible' });
 
 const tracked: readonly ProductEntityType[] = appConfig.seenTrackedProductTypes;
-const meta = { tenantId: 'tenant-1', organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
+const meta = { organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
 const answerAll = () => {
   for (const resolve of answers.splice(0)) resolve();
 };

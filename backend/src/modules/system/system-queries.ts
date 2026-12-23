@@ -25,7 +25,7 @@ export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds
         inArray(membershipsTable.role, roles),
         eq(usersTable.newsletter, true),
         hasProvenEmail(usersTable.id),
-        servingTenantWhere(membershipsTable.tenantId),
+        servingTenantWhere(membershipsTable.organizationId),
       ),
     );
 

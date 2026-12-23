@@ -46,10 +46,10 @@ async function settlesWithin(promise: Promise<void>, ms: number): Promise<boolea
 
 /** The kinds of the events' tenants, and which of their ids belong to a user, not a service account. */
 async function readFacts(events: ListedEvent[]): Promise<ExportFacts> {
-  const tenantIds = [...new Set(events.flatMap(({ activity }) => activity.tenantId ?? []))];
+  const organizationIds = [...new Set(events.flatMap(({ activity }) => activity.organizationId ?? []))];
   const namedIds = [...new Set(events.flatMap(({ event }) => event.userId ?? []))];
   const tenantKinds = new Map<string, string>();
-  for (const ids of chunks(tenantIds, readChunkSize)) {
+  for (const ids of chunks(organizationIds, readChunkSize)) {
     const rows = await cdcDb.select({ id: tenantsTable.id, kind: tenantsTable.kind }).from(tenantsTable).where(inArray(tenantsTable.id, ids));
     for (const { id, kind } of rows) tenantKinds.set(id, kind);
   }

@@ -8,8 +8,8 @@ import { connectTimeoutMs, type DB } from '#/db/create-connection';
 
 /** Thrown when a tenant transaction exceeds the connect deadline waiting for its pool share; returns 503 to that tenant only. */
 export class TenantConnectionsBusyError extends Error {
-  constructor(tenantId: string) {
-    super(`Tenant ${tenantId} held its part of the pool's database connections through a waiter's connect deadline`);
+  constructor(organizationId: string) {
+    super(`The tenant of organization ${organizationId} held its part of the pool's database connections through a waiter's connect deadline`);
     this.name = 'TenantConnectionsBusyError';
   }
 }
@@ -20,7 +20,7 @@ interface TenantLine {
   waiting: (() => void)[];
 }
 
-/** Per pool, the line of each tenant with a transaction running or waiting. */
+/** Per pool, the line of each tenant with a transaction running or waiting, by organization id. */
 const linesByPool = new WeakMap<object, Map<string, TenantLine>>();
 
 const waitTracer = trace.getTracer('app-db');
@@ -32,7 +32,7 @@ export function tenantWaitingCount(db: DB): number {
   return waiting;
 }
 
-const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
+const waitInLine = (line: TenantLine, organizationId: string): Promise<void> =>
   new Promise((resolve, reject) => {
     const start = () => {
       clearTimeout(deadline);
@@ -40,7 +40,7 @@ const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
     };
     const deadline = setTimeout(() => {
       line.waiting.splice(line.waiting.indexOf(start), 1);
-      reject(new TenantConnectionsBusyError(tenantId));
+      reject(new TenantConnectionsBusyError(organizationId));
     }, connectTimeoutMs);
     line.waiting.push(start);
   });
@@ -50,7 +50,7 @@ const waitInLine = (line: TenantLine, tenantId: string): Promise<void> =>
  * A `db` without a pool, as the NODB stub, runs `run` at once. Under an active span, a wait is a `db.tenant_wait` span.
  * @throws TenantConnectionsBusyError when none of the tenant's transactions ended within `connectTimeoutMs`.
  */
-export async function withTenantConnection<T>(db: DB, tenantId: string, run: () => Promise<T>): Promise<T> {
+export async function withTenantConnection<T>(db: DB, organizationId: string, run: () => Promise<T>): Promise<T> {
   const pool = db.$client;
   if (!isPool(pool)) return run();
   const { max } = pool.options;
@@ -61,12 +61,12 @@ export async function withTenantConnection<T>(db: DB, tenantId: string, run: () 
     linesByTenant = new Map();
     linesByPool.set(pool, linesByTenant);
   }
-  const line = linesByTenant.get(tenantId) ?? { running: 0, waiting: [] };
-  linesByTenant.set(tenantId, line);
+  const line = linesByTenant.get(organizationId) ?? { running: 0, waiting: [] };
+  linesByTenant.set(organizationId, line);
   if (line.running < tenantPartOf(max)) line.running += 1;
   else {
     const span = trace.getActiveSpan() && waitTracer.startSpan(dbSpanNames.tenantWait);
-    await waitInLine(line, tenantId).finally(() => span?.end());
+    await waitInLine(line, organizationId).finally(() => span?.end());
   }
 
   try {
@@ -77,7 +77,7 @@ export async function withTenantConnection<T>(db: DB, tenantId: string, run: () 
     if (next) next();
     else {
       line.running -= 1;
-      if (line.running === 0) linesByTenant.delete(tenantId);
+      if (line.running === 0) linesByTenant.delete(organizationId);
     }
   }
 }

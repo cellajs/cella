@@ -3,8 +3,7 @@
 import { OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
 import type { Env } from '#/core/context';
-import { visitorTenantRead } from '#/db/tenant-transaction';
-import { readSharedRow } from '#/modules/entities/operations/read-shared-product';
+import { readSharedRow, visitorShareRead } from '#/modules/entities/operations/read-shared-product';
 import { shareProductOp, shareTableOf, unshareProductOp } from '#/modules/entities/operations/share-product';
 import { openShareRoute, shareRoutes } from '#/modules/entities/share-routes';
 import { mountedVisitorViews, presentLinkCode, shareNotFound, type VisitorView } from '#/modules/entities/visitor-view';
@@ -45,8 +44,9 @@ export const visitorHandlers = <S extends z.ZodType>(
   const app = new OpenAPIHono<Env>();
 
   app.openapi(open, async (ctx) => {
-    const access = presentLinkCode(ctx, ctx.req.valid('json').linkCode);
-    const answer = await visitorTenantRead(ctx.req.valid('param').tenantId, async (readCtx) => {
+    const { linkCode } = ctx.req.valid('json');
+    const access = presentLinkCode(ctx, linkCode);
+    const answer = await visitorShareRead(ctx, { code: linkCode, entityType }, async (readCtx) => {
       const row = await readSharedRow(readCtx, entityType, access);
       return row && view.schema.parse(await view.view(readCtx, row));
     });

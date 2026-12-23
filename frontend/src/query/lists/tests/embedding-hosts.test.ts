@@ -146,7 +146,7 @@ describe('the write steps of an embedded product', () => {
     let answer: (value: { refusedIds: string[] }) => void = () => {};
     const send = vi.fn(() => new Promise<{ refusedIds: string[] }>((resolve) => (answer = resolve)));
     const mutation = queryClient.getMutationCache().build(queryClient, productDeleteOptions({ keys: labelKeys, send }));
-    const deleted = mutation.execute({ tenantId: 'tenant-1', organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
+    const deleted = mutation.execute({ organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
 
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     expect(hostCopies()).toEqual([]);

@@ -47,10 +47,10 @@ describe('signing key rotation', async () => {
   /** A well-formed access token for an active API key, signed with `key` as the holder of a leaked key would. */
   async function forgedAccessToken(key: SigningKey) {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `admin-${nanoid(8)}`, adminRole);
+    const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId: accountId, keyId } = await serviceAccountWithKey(org, admin.sessionCookie);
     const jwt = await new SignJWT({
-      tenant_id: org.tenantId,
+      organization_id: org.id,
       client_id: accountId,
       actor_kind: 'service_account',
       key_id: keyId,
@@ -59,11 +59,11 @@ describe('signing key rotation', async () => {
       .setProtectedHeader({ alg: 'RS256', kid: key.kid, typ: 'at+jwt' })
       .setSubject(accountId)
       .setIssuer(appConfig.oauthUrl)
-      .setAudience(resourceUri({ type: 'api', tenantId: org.tenantId }))
+      .setAudience(resourceUri({ type: 'api', organizationId: org.id }))
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(key.privateKey);
-    const read = await call(listAttachments, { path: { tenantId: org.tenantId, organizationId: org.id }, headers: bearerHeaders(jwt) });
+    const read = await call(listAttachments, { path: { organizationId: org.id }, headers: bearerHeaders(jwt) });
     return { status: read.response.status, error: read.error };
   }
 

@@ -64,7 +64,7 @@ function PendingTile({ row, channel, onResent }: PendingTileProps) {
   const { variant, label, detail } = describe();
 
   const resend = async () => {
-    const path = { tenantId: channel.tenantId, organizationId: channelOrganizationId(channel), invitationId: id };
+    const path = { organizationId: channelOrganizationId(channel), invitationId: id };
     await resendInvitation({ path });
     await onResent();
   };
@@ -100,7 +100,6 @@ export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }
   const queryOptions = channelInvitationsQueryOptions({
     channelId: channel.id,
     channelType: channel.entityType,
-    tenantId: channel.tenantId,
     organizationId: channelOrganizationId(channel),
   });
   const { rows, paging } = useInfiniteRows(queryOptions);

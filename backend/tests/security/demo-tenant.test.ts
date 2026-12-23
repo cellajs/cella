@@ -99,19 +99,19 @@ describe('Demo tenants', async () => {
     const totp = await call(createTotp, { body: { code: '000000' }, headers: demo.headers });
     await expectRefusal(totp, 403, 'anonymous_session_restricted');
 
-    const invite = (tenantId: string, organizationId: string) => ({
-      path: { tenantId, organizationId },
+    const invite = (organizationId: string) => ({
+      path: { organizationId },
       query: { channelType: 'organization' as const, channelId: organizationId },
       body: { emails: ['third-party@security-test.com'], role: memberRole },
     });
-    const invited = await call(inviteMembers, { ...invite(demo.tenant.id, demo.tenant.organization.id), headers: demo.headers });
+    const invited = await call(inviteMembers, { ...invite(demo.tenant.organization.id), headers: demo.headers });
     await expectRefusal(invited, 403, 'restrict_by_tenant_kind');
     expect(sentEmails()).toHaveLength(0);
 
     // The rightful user: an admin of a live tenant invites, and the invitation goes out.
-    const live = await createTestTenant(call, 'demo-live');
+    const live = await createTestTenant('demo-live');
     const liveInvite = await call(inviteMembers, {
-      ...invite(live.tenantId, live.organization.id),
+      ...invite(live.organization.id),
       headers: { ...defaultHeaders, Cookie: live.sessionCookie },
     });
     expect(liveInvite.response.status).toBe(200);
@@ -145,9 +145,9 @@ describe('Demo tenants', async () => {
 
   it('must not let a demo account bind or accept an invitation, nor be emailed a step-up code', async () => {
     const demo = await takeDemo();
-    const live = await createTestTenant(call, 'demo-invited');
+    const live = await createTestTenant('demo-invited');
     const { rawToken } = await createInvitation({
-      organization: { id: live.organization.id, tenantId: live.tenantId },
+      organization: { id: live.organization.id },
       email: `invited-${nanoid(6)}@security-test.com`,
       createdBy: live.user.id,
     });
@@ -162,7 +162,7 @@ describe('Demo tenants', async () => {
     const elsewhere = await db
       .select()
       .from(membershipsTable)
-      .where(and(eq(membershipsTable.userId, demo.user.id), eq(membershipsTable.tenantId, live.tenantId)));
+      .where(and(eq(membershipsTable.userId, demo.user.id), eq(membershipsTable.organizationId, live.organization.id)));
     expect(elsewhere).toEqual([]);
   });
 
@@ -188,7 +188,7 @@ describe('Demo tenants', async () => {
     expect(again.response.status).toBe(200);
     expect(dataOf(again).id).toBe(demo.tenant.id);
 
-    const live = await createTestTenant(call, 'demo-signed-in');
+    const live = await createTestTenant('demo-signed-in');
     const signedIn = await call(createDemo, { headers: { ...defaultHeaders, Cookie: live.sessionCookie } });
     await expectRefusal(signedIn, 409, 'demo_signed_in');
 
@@ -203,13 +203,8 @@ describe('Demo tenants', async () => {
 
   it('ends an expired demo at once and removes it with its account and actor, keeping an account with a proven address', async () => {
     const demo = await takeDemo();
-    const proven = await createOrganizationAdminUser(
-      `demo-guest-${nanoid(6)}@security-test.com`,
-      demo.tenant.organization.id,
-      adminRole,
-      demo.tenant.id,
-    );
-    const path = { tenantId: demo.tenant.id, organizationId: demo.tenant.organization.id };
+    const proven = await createOrganizationAdminUser(`demo-guest-${nanoid(6)}@security-test.com`, demo.tenant.organization.id, adminRole);
+    const path = { organizationId: demo.tenant.organization.id };
     expect((await call(getOrganization, { path, headers: demo.headers })).response.status).toBe(200);
 
     await db
@@ -235,8 +230,8 @@ describe('Demo tenants', async () => {
   });
 
   it('keeps test and demo tenants out of the public counts and the admin lists until asked for', async () => {
-    const live = await createTestTenant(call, 'demo-counted');
-    const test = await createTestTenant(call, 'demo-test', 'test');
+    const live = await createTestTenant('demo-counted');
+    const test = await createTestTenant('demo-test', 'test');
     const demo = await takeDemo();
     const admin = await createSystemAdminUser(`demo-sysadmin-${nanoid(6)}@security-test.com`);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin) };
@@ -249,8 +244,8 @@ describe('Demo tenants', async () => {
     expect(counts.organization).toBe(1);
     expect(counts.user).toBe(proven - 1);
 
-    expect(idsOf(await call(listTenants, { headers }))).toEqual([live.tenantId]);
-    expect(idsOf(await call(listTenants, { query: { kind: 'test,demo' }, headers })).sort()).toEqual([test.tenantId, demo.tenant.id].sort());
+    expect(idsOf(await call(listTenants, { headers }))).toEqual([live.organization.id]);
+    expect(idsOf(await call(listTenants, { query: { kind: 'test,demo' }, headers })).sort()).toEqual([test.organization.id, demo.tenant.id].sort());
     // The system role lists no organization the admin is no member of: the tenants list is the system's.
     expect(idsOf(await call(listOrganizations, { headers }))).toEqual([]);
     expect(idsOf(await call(listUsers, { headers }))).not.toContain(demo.user.id);

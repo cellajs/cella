@@ -17,7 +17,7 @@ describe('Route scopes', async () => {
   /** An organization, its admin, and one key per scope list, each on an admin service account of its own. */
   const keysIn = async (...scopeLists: KeyScopes[]) => {
     const organization = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, organization.tenantId, organization.id, `route-scopes-admin-${generateId()}`, adminRole);
+    const admin = await createFactorOrgUser(organization.id, `route-scopes-admin-${generateId()}`, adminRole);
     const keys = await Promise.all(scopeLists.map((scopes) => serviceAccountWithKey(organization, admin.sessionCookie, { scopes })));
     return { organization, admin, headers: keys.map(({ clientSecret }) => bearerHeaders(clientSecret)) };
   };
@@ -25,14 +25,14 @@ describe('Route scopes', async () => {
   // The refusal half is in route-guards.test.ts, for every route a key's scopes leave out.
   it('passes a key whose scope covers the route, which then meets the missing row (positive control)', async () => {
     const { organization, headers } = await keysIn(['attachment:write']);
-    const path = { tenantId: organization.tenantId, organizationId: organization.id, attachmentId: generateId() };
+    const path = { organizationId: organization.id, attachmentId: generateId() };
     const { response } = await call(linkAttachmentKeys, { path, body: { keys: { original: 'x' } }, headers: headers[0] });
     expect(response.status).toBe(404);
   });
 
   it('must not serve a scoped key the counts of members or of types its scopes leave out', async () => {
     const { organization, admin, headers } = await keysIn(['organization:read'], ['organization:read', 'attachment:read']);
-    const path = { tenantId: organization.tenantId, organizationId: organization.id };
+    const path = { organizationId: organization.id };
     const query = { include: 'counts' };
 
     const scoped = await call(getOrganization, { path, query, headers: headers[0] });

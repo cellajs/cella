@@ -74,8 +74,8 @@ describe('Bundles', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
 
-  let organization: { id: string; tenantId: string };
-  let elsewhere: { id: string; tenantId: string };
+  let organization: { id: string };
+  let elsewhere: { id: string };
   let creator: { id: string; sessionCookie: string };
   let otherAdmin: { id: string; sessionCookie: string };
   let member: { id: string; sessionCookie: string };
@@ -87,7 +87,7 @@ describe('Bundles', async () => {
   const seedFileId = generateId();
   let restoreEnv: () => void;
 
-  const path = () => ({ tenantId: organization.tenantId, organizationId: organization.id });
+  const path = () => ({ organizationId: organization.id });
   const as = (user: { sessionCookie: string }) => ({ ...defaultHeaders, Cookie: user.sessionCookie });
   const rowOf = async (id: string) => (await maintenanceDb.select().from(bundlesTable).where(eq(bundlesTable.id, id)))[0];
   const keyOf = (id: string, volume = 1) => `${organization.id}/${creator.id}/bundles/${id}/volume-${volume}.zip`;
@@ -132,7 +132,6 @@ describe('Bundles', async () => {
   /** A stored file's row in the creator's organization. */
   const stored = (id: string, createdBy: string, columns: Record<string, unknown> = {}) => ({
     id,
-    tenantId: organization.tenantId,
     createdBy,
     bucketName: appConfig.s3.privateBucketName,
     publicBucket: false,
@@ -160,7 +159,7 @@ describe('Bundles', async () => {
     const transloadit = JSON.stringify(status);
     const signature = crypto.createHmac('sha1', signWith).update(transloadit).digest('hex');
     const query = new URLSearchParams({ bundleId, volume: String(volume), token });
-    return baseApp.request(`/tenants/${organization.tenantId}/organizations/${organization.id}/bundles:notify?${query}`, {
+    return baseApp.request(`/organizations/${organization.id}/bundles:notify?${query}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ transloadit, signature }).toString(),
@@ -183,9 +182,9 @@ describe('Bundles', async () => {
   beforeAll(async () => {
     restoreEnv = overrideConfig(env, transloaditTestKeys);
     organization = await createTestOrganization();
-    creator = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-creator', adminRole);
-    otherAdmin = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-other-admin', adminRole);
-    member = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-member', memberRole);
+    creator = await createOrgUser(organization.id, 'bundle-creator', adminRole);
+    otherAdmin = await createOrgUser(organization.id, 'bundle-other-admin', adminRole);
+    member = await createOrgUser(organization.id, 'bundle-member', memberRole);
     home = await seedAttachmentHome(organization, creator.id);
     await joinAttachmentHome(organization, home, creator.id);
     await joinAttachmentHome(organization, home, member.id);
@@ -204,7 +203,6 @@ describe('Bundles', async () => {
     const elsewhereHome = await seedAttachmentHome(elsewhere, creator.id);
     await insertAttachmentIn(elsewhereHome, {
       id: foreignId,
-      tenantId: elsewhere.tenantId,
       createdBy: creator.id,
       bucketName: appConfig.s3.privateBucketName,
       keys: { original: `${elsewhere.id}/${creator.id}/${foreignId}.pdf` },
@@ -436,7 +434,6 @@ describe('Bundles', async () => {
       type: 'bundle.updated',
       action: 'update',
       entityType: 'bundle',
-      tenantId: organization.tenantId,
       organizationId: organization.id,
       rowData: null,
       rows: [row],
@@ -562,7 +559,7 @@ describe('Bundles', async () => {
   });
 
   it('must not answer a replayed create with a bundle its creator no longer reads', async () => {
-    const demoted = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-demoted', adminRole);
+    const demoted = await createOrgUser(organization.id, 'bundle-demoted', adminRole);
     const { id, response } = await create(demoted);
     expect(response.status).toBe(201);
     // Positive control: while its creator reads it, a replay of the create returns the bundle.
@@ -582,7 +579,7 @@ describe('Bundles', async () => {
   });
 
   it('must not let one person hold more active bundles than their cap', async () => {
-    const capped = await createOrgUser(call, organization.tenantId, organization.id, 'bundle-capped', adminRole);
+    const capped = await createOrgUser(organization.id, 'bundle-capped', adminRole);
     for (let index = 0; index < activeBundlesPerCreator; index++) expect((await create(capped)).response.status).toBe(201);
     await expectRefusal(await create(capped), 403, 'bundle_limit_reached');
     // Another person of the tenant still creates one.
@@ -598,7 +595,6 @@ describe('Bundles', async () => {
         'bundle',
         {
           id,
-          tenantId: organization.tenantId,
           organizationId: organization.id,
           createdBy: creator.id,
           updatedBy: null,

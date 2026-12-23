@@ -10,7 +10,6 @@ import {
   membershipChannelForeignKeys,
   membershipChannelIdCheck,
 } from '#/db/utils/channel-relation-columns';
-import { tenantIdLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
 import { usersTable } from '#/modules/user/user-db';
@@ -24,12 +23,11 @@ const membershipChannelIndexes = (table: Record<string, PgColumn>) =>
       return index(`memberships_${channel}_user_hidden_idx`).on(table[appConfig.entityIdColumnKeys[channelType]], table.userId, table.hidden);
     });
 
-/** Memberships of users in an organization and its channels; `tenantId` is half of the organization foreign key. */
+/** Memberships of users in an organization and its channels. */
 export const membershipsTable = defineTable(
   'memberships',
   {
     id: uuid().primaryKey().$defaultFn(generateId),
-    tenantId: varchar({ length: tenantIdLength }).notNull(),
     channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     channelId: uuid().notNull(),
     userId: uuid()
@@ -48,12 +46,11 @@ export const membershipsTable = defineTable(
     index('memberships_user_id_idx').on(table.userId),
     index('memberships_created_by_idx').on(table.createdBy),
     index('memberships_updated_by_idx').on(table.updatedBy),
-    index('memberships_tenant_id_idx').on(table.tenantId),
     index('memberships_channel_org_role_idx').on(table.channelType, table.organizationId, table.role),
     ...membershipChannelIndexes(table),
     // For the membership lookups of `orgGuard` and the permission checks.
-    index('memberships_org_user_tenant_idx').on(table.organizationId, table.userId, table.tenantId),
-    unique('memberships_unique_channel').on(table.tenantId, table.userId, table.channelId),
+    index('memberships_org_user_idx').on(table.organizationId, table.userId),
+    unique('memberships_unique_channel').on(table.organizationId, table.userId, table.channelId),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('memberships', table),
     channelRoleCheck('memberships', table),

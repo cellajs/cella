@@ -7,8 +7,16 @@ import { entityTables } from '#/tables';
 import { parseMessage } from '../pipeline/parse-message';
 import { dmlMessage } from './factories';
 
-const apiKey = { id: 'k1', tenant_id: 't1', created_by: 'p-owner', name: 'ci', prefix: 'app_sk_live_ab', last4: '1234', hash: 'sha256-of-the-key' };
-const apiKeyOnTheWire = { id: 'k1', tenantId: 't1', createdBy: 'p-owner', name: 'ci', prefix: 'app_sk_live_ab', last4: '1234' };
+const apiKey = {
+  id: 'k1',
+  organization_id: 'o1',
+  created_by: 'p-owner',
+  name: 'ci',
+  prefix: 'app_sk_live_ab',
+  last4: '1234',
+  hash: 'sha256-of-the-key',
+};
+const apiKeyOnTheWire = { id: 'k1', organizationId: 'o1', createdBy: 'p-owner', name: 'ci', prefix: 'app_sk_live_ab', last4: '1234' };
 
 // A column in `secretColumnsByTable` never reaches the API or CDC's log: the handlers strip every row image they hand on.
 describe('parseMessage strips secret columns from the row images the handlers emit', () => {
@@ -30,12 +38,12 @@ describe('parseMessage strips secret columns from the row images the handlers em
   const shareableTables = appConfig.productEntityTypes.filter((type) => visitorViews[type]).map((type) => getTableName(entityTables[type]));
 
   it.each(shareableTables)('a share of a row of %s carries its mark and end, never its sharer', (table) => {
-    const unshared = { id: 'r1', tenant_id: 't1', name: 'report', shared: false, shared_by: null, share_ends_at: null };
+    const unshared = { id: 'r1', organization_id: 'o1', name: 'report', shared: false, shared_by: null, share_ends_at: null };
     const shared = { ...unshared, shared: true, shared_by: 'p-owner', share_ends_at: '2027-01-01T00:00:00.000Z' };
     const result = parseMessage(dmlMessage('update', table, shared, unshared));
 
-    expect(result?.rowData).toEqual({ id: 'r1', tenantId: 't1', name: 'report', shared: true, shareEndsAt: '2027-01-01T00:00:00.000Z' });
-    expect(result?.oldRowData).toEqual({ id: 'r1', tenantId: 't1', name: 'report', shared: false, shareEndsAt: null });
+    expect(result?.rowData).toEqual({ id: 'r1', organizationId: 'o1', name: 'report', shared: true, shareEndsAt: '2027-01-01T00:00:00.000Z' });
+    expect(result?.oldRowData).toEqual({ id: 'r1', organizationId: 'o1', name: 'report', shared: false, shareEndsAt: null });
   });
 
   it('keeps a column named like a secret on a table that declares none', () => {

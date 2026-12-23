@@ -9,7 +9,7 @@ import { baseDb } from '#/db/db';
 import { admissionRefusal, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
-import { routeTarget } from '#/middlewares/guard/route-target';
+import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/middlewares/guard/token-grant-cache';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
@@ -63,13 +63,22 @@ export const setServiceActor = async (
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
-  const refused = account.bindings.length > 0 && (await admissionRefusal(ctx, await loadTenant(account.tenantId))) !== null;
-  ctx.set('actor', { kind: 'service_account', id: account.id, tenantId: account.tenantId, bindings: refused ? [] : account.bindings, scopes });
+  const refused = account.bindings.length > 0 && (await admissionRefusal(ctx, await loadTenant(account.organizationId))) !== null;
+  ctx.set('actor', {
+    kind: 'service_account',
+    id: account.id,
+    organizationId: account.organizationId,
+    bindings: refused ? [] : account.bindings,
+    scopes,
+  });
 };
 
-/** Sets the token's consenting user or `client_credentials` service account as actor, never as system admin. */
-export const setActorFromToken = async (ctx: Context<Env>, jwt: string, route: { tenantId: string; organizationId?: string }): Promise<void> => {
-  const token = await verifyAccessToken(jwt, route);
+/**
+ * Sets the token's consenting user or `client_credentials` service account as actor, never as system admin.
+ * @param audiences - The resources this route serves: the token's audience must be one of them.
+ */
+export const setActorFromToken = async (ctx: Context<Env>, jwt: string, audiences: ResourceRef[]): Promise<void> => {
+  const token = await verifyAccessToken(jwt, audiences);
   if (token.kind === 'installation') throw unauthorized('lti_installation_token');
 
   if (token.kind === 'user') {
@@ -90,7 +99,7 @@ export const setActorFromToken = async (ctx: Context<Env>, jwt: string, route: {
     await setAdmittedUserActor(
       ctx,
       actor,
-      held.filter(({ tenantId }) => tenantId === token.tenantId),
+      held.filter(({ organizationId }) => organizationId === token.organizationId),
     );
   } else {
     await setServiceActor(ctx, await resolveServiceToken(token), token.scopes, { type: 'access_token', id: token.keyId });
@@ -109,7 +118,10 @@ const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bi
 };
 
 const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
-  const refusal = await usedGrantRefusal({ userId: token.actorId, clientId: token.clientId, tenantId: token.tenantId }, token.connectionId);
+  const refusal = await usedGrantRefusal(
+    { userId: token.actorId, clientId: token.clientId, organizationId: token.organizationId },
+    token.connectionId,
+  );
   const [user] = refusal ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
   return user ? { refusal: null, user } : { refusal: refusal ?? 'unknown_user' };
 };
@@ -140,7 +152,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
   await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
 };
 
-/** Sets the actor from a secret API key or an access token; `tenantGuard` checks the URL's tenant afterwards. */
+/** Sets the actor from a secret API key or an access token; `tenantGuard` checks the URL's organization afterwards. */
 export const machineGuard = xMiddleware(
   {
     functionName: 'machineGuard',
@@ -154,11 +166,12 @@ export const machineGuard = xMiddleware(
       'Works with a secret API key or an access token, no session. The request acts as the service account, or the user who gave consent, within the scopes granted.',
   },
   async (ctx, next) => {
-    const target = routeTarget(ctx);
-    const ref: ResourceRef = { type: 'api', tenantId: target.tenantId };
+    const organizationId = routeOrganizationId(ctx);
+    const ref: ResourceRef = { type: 'api', organizationId };
     const jwt = bearerJwtFrom(ctx);
     if (jwt) {
-      await challengeRefusal(ctx, ref, () => setActorFromToken(ctx, jwt, target));
+      // An MCP tool call runs its REST route with the token the MCP endpoint took.
+      await challengeRefusal(ctx, ref, () => setActorFromToken(ctx, jwt, [ref, { type: 'mcp', organizationId }]));
       return machineBurstLimiter(ctx, next);
     }
 

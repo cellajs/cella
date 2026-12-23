@@ -9,6 +9,7 @@ describe('safeRedirectPath', () => {
       expect(safe('/home')).toBe('/home');
       expect(safe('/home?tab=members#top')).toBe('/home?tab=members#top');
       expect(safe('/acme/organization/members?q=jane&sort=name#row-2')).toBe('/acme/organization/members?q=jane&sort=name#row-2');
+      expect(safe('/@acme/organization/members?q=jane#row-2')).toBe('/@acme/organization/members?q=jane#row-2');
     });
 
     it('keeps an encoded query intact', () => {
@@ -74,6 +75,9 @@ describe('safeRedirectPath', () => {
 
     it('must not carry userinfo', () => {
       expect(safe('/@evil.example')).toBe('/@evil.example');
+      expect(safe('//@evil.example')).toBeUndefined();
+      expect(safe('/\\@evil.example')).toBeUndefined();
+      expect(safe('/..//@evil.example')).toBeUndefined();
     });
 
     it('must not redirect into backend routes', () => {

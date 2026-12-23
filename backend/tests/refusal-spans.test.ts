@@ -17,7 +17,6 @@ import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan } from
 import { authCookie, createTestOrganization, createTestUser, insertTestSession } from './helpers';
 import { bearerHeaders, serviceAccountWithKey } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
-import { createAppClient } from './test-client';
 
 interface Answer {
   status: number;
@@ -138,9 +137,8 @@ describe('rejections on request spans', async () => {
   const probeSpan = (name: string) => exported.find((span) => span.name === name);
 
   beforeAll(async () => {
-    const call = await createAppClient();
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, 'refusal-admin', adminRole);
+    const admin = await createFactorOrgUser(org.id, 'refusal-admin', adminRole);
     const [revoked, expired, live] = [
       await serviceAccountWithKey(org, admin.sessionCookie),
       await serviceAccountWithKey(org, admin.sessionCookie),
@@ -152,16 +150,16 @@ describe('rejections on request spans', async () => {
       .set({ expiresAt: new Date(Date.now() - 60_000).toISOString() })
       .where(eq(apiKeysTable.id, expired.keyId));
 
-    const attachments = (tenantId: string, key: string) =>
-      baseApp.request(`/tenants/${tenantId}/organizations/${org.id}/attachments`, { headers: bearerHeaders(key) });
-    await read('revoked', await attachments(org.tenantId, revoked.clientSecret));
-    await read('expired', await attachments(org.tenantId, expired.clientSecret));
-    await read('unknown', await attachments(org.tenantId, mintApiKey().key));
+    const attachments = (organizationId: string, key: string) =>
+      baseApp.request(`/organizations/${organizationId}/attachments`, { headers: bearerHeaders(key) });
+    await read('revoked', await attachments(org.id, revoked.clientSecret));
+    await read('expired', await attachments(org.id, expired.clientSecret));
+    await read('unknown', await attachments(org.id, mintApiKey().key));
     // A scanner's made-up values: a key whose checksum fails, and a JWT no issuer of this app signed
     const key = mintApiKey().key;
-    await read('made-up key', await attachments(org.tenantId, `${key.slice(0, -1)}${key.endsWith('a') ? 'b' : 'a'}`));
-    await read('made-up token', await attachments(org.tenantId, 'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZSJ9.x'));
-    await read('foreign', await attachments('other01', live.clientSecret));
+    await read('made-up key', await attachments(org.id, `${key.slice(0, -1)}${key.endsWith('a') ? 'b' : 'a'}`));
+    await read('made-up token', await attachments(org.id, 'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZSJ9.x'));
+    await read('foreign', await attachments((await createTestOrganization()).id, live.clientSecret));
 
     cookie = (await insertTestSession(await createTestUser('refusal-spans@security-test.com'))).cookie;
     await read('csrf', await baseApp.request('/auth/sign-out', formPost(cookie, 'https://evil.example')));

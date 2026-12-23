@@ -50,23 +50,25 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     return { status: response.status, body: (await response.json()) as Record<string, unknown> };
   };
 
-  const bodyFor = (
-    scope: { tenantId: string; organizationId: string | null },
-    text: string,
-    editors: string[] = [owner.user.id],
-    entityId = attachment.id,
-  ) => ({ entityType: 'attachment', entityId, ...scope, editors, editedAt: new Date().toISOString(), description: paragraph(text) });
+  const bodyFor = (scope: { organizationId: string | null }, text: string, editors: string[] = [owner.user.id], entityId = attachment.id) => ({
+    entityType: 'attachment',
+    entityId,
+    ...scope,
+    editors,
+    editedAt: new Date().toISOString(),
+    description: paragraph(text),
+  });
 
-  const ownScope = () => ({ tenantId: owner.tenantId, organizationId: owner.organization.id });
+  const ownScope = () => ({ organizationId: owner.organization.id });
 
   const stored = async () => attachment.read();
 
   beforeAll(async () => {
-    owner = await createTestTenant(call, 'materialize-owner');
-    other = await createTestTenant(call, 'materialize-other');
+    owner = await createTestTenant('materialize-owner');
+    other = await createTestTenant('materialize-other');
     // Members update only their own attachments ('own' in the permission config); `attachment` is the owner's.
-    member = await createOrgUser(call, owner.tenantId, owner.organization.id, 'materialize-member');
-    admin = await createOrgUser(call, owner.tenantId, owner.organization.id, 'materialize-admin', adminRole);
+    member = await createOrgUser(owner.organization.id, 'materialize-member');
+    admin = await createOrgUser(owner.organization.id, 'materialize-admin', adminRole);
     attachment = await seedAttachment(owner, { description: original });
   });
 
@@ -96,7 +98,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   /** Writes the description through the REST API, which appends an outside write to the log. */
   const writeOutside = (entityId: string, text: string) =>
     call(updateAttachment, {
-      path: { organizationId: owner.organization.id, tenantId: owner.tenantId, attachmentId: entityId },
+      path: { organizationId: owner.organization.id, attachmentId: entityId },
       body: { ops: { description: paragraph(text) }, stx: mockStxFor('description') },
       headers: { ...defaultHeaders, Cookie: owner.sessionCookie },
     });
@@ -144,18 +146,12 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   });
 
   it("must not write through a body that names another tenant's organization", async () => {
-    const forged = await materialize(bodyFor({ tenantId: owner.tenantId, organizationId: other.organization.id }, 'forged organization'));
-    await expectRefusal(forged, 403, 'forbidden');
+    // The entity is not in the named organization: the route answers 410, the status of a deleted entity.
+    const forged = await materialize(bodyFor({ organizationId: other.organization.id }, 'forged organization'));
+    await expectRefusal(forged, 410, 'not_found');
     // A document always belongs to an organization: a body with a null `organizationId` fails validation.
-    const unscoped = await materialize(bodyFor({ tenantId: owner.tenantId, organizationId: null }, 'no organization'));
+    const unscoped = await materialize(bodyFor({ organizationId: null }, 'no organization'));
     await expectRefusal(unscoped, 400, 'invalid_request');
-    expect((await stored())?.description).toBe(original);
-  });
-
-  it('must not write through a body that names another tenant', async () => {
-    // The entity is not in the named tenant: the route answers 410, the status of a deleted entity.
-    const { status, body } = await materialize(bodyFor({ tenantId: other.tenantId, organizationId: owner.organization.id }, 'forged tenant'));
-    await expectRefusal({ status, body }, 410, 'not_found');
     expect((await stored())?.description).toBe(original);
   });
 
@@ -169,8 +165,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
 
   it('must not write while its tenant is suspended or deleted, as tenantGuard refuses every request there', async () => {
     const setStatus = async (status: 'active' | 'suspended' | 'deleted') => {
-      await maintenanceDb.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, owner.tenantId));
-      invalidateCache.tenant(owner.tenantId);
+      await maintenanceDb.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, owner.organization.id));
+      invalidateCache.tenant(owner.organization.id);
     };
     try {
       for (const status of ['suspended', 'deleted'] as const) {

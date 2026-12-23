@@ -13,8 +13,7 @@ mkdirSync(shotsDir, { recursive: true });
 
 const email = process.env.EMAIL ?? 'agent-test@cellajs.com';
 const orgPath = process.env.ORG_PATH;
-if (!orgPath) throw new Error('ORG_PATH=<tenantId>/<orgSlug>: an organization the user administers, with attachments');
-const [tenantId] = orgPath.split('/');
+if (!orgPath) throw new Error('ORG_PATH=@<orgSlug>: an organization the user administers, with attachments');
 const attachmentsPath = `/${orgPath}/organization/attachments`;
 // The cold and nouser checks reopen the last page: never /account, whose security data a cold boot never holds.
 const pagePaths = (process.env.PAGES ?? `/home,/account,${attachmentsPath}`).split(',');
@@ -280,7 +279,8 @@ await experiment('description', async () => {
   const other = await device({ warm: [attachmentsPath] });
   const ids = { organization: null, entity: null };
   other.page.on('request', (request) => {
-    ids.organization ??= request.url().match(/\/organizations\/([0-9a-f-]{36})\//)?.[1] ?? null;
+    const [, organization] = request.url().match(/\/organizations\/([0-9a-f-]{36})\//) ?? [];
+    ids.organization ??= organization ?? null;
   });
   other.page.on('websocket', (socket) => {
     if (socket.url().includes('/yjs/')) ids.entity = new URL(socket.url()).pathname.split('/').pop();
@@ -294,7 +294,7 @@ await experiment('description', async () => {
   await other.page.waitForTimeout(3000);
   await other.context.close();
   if (!ids.organization || !ids.entity) throw new Error(`no ids read off the page: ${JSON.stringify(ids)}`);
-  const row = `${baseUrl}/api/tenants/${tenantId}/organizations/${ids.organization}/attachments/${ids.entity}`;
+  const row = `${baseUrl}/api/organizations/${ids.organization}/attachments/${ids.entity}`;
 
   const { context, page } = await device({ warm: [attachmentsPath] });
   await cut(context, 'offline');

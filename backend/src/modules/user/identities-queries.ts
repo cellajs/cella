@@ -6,20 +6,20 @@ import { takeAdvisoryLock } from '#/db/utils/advisory-lock';
 import { type IdentityModel, type InsertIdentityModel, identitiesTable } from '#/modules/user/identities-db';
 import { pick } from '#/utils/pick';
 
-type IdentityKey = { provider: string; subject: string } & ({ kind: 'sso'; tenantId?: never } | { kind: 'lti'; tenantId: string });
+type IdentityKey = { provider: string; subject: string } & ({ kind: 'sso'; organizationId?: never } | { kind: 'lti'; organizationId: string });
 
-/** The rows of one identity key; an `lti` key reads its own tenant's rows alone. */
-const identityKeyWhere = ({ provider, subject, kind, tenantId }: IdentityKey) =>
+/** The rows of one identity key; an `lti` key reads its own organization's rows alone. */
+const identityKeyWhere = (key: IdentityKey) =>
   and(
-    eq(identitiesTable.kind, kind),
-    eq(identitiesTable.provider, provider),
-    eq(identitiesTable.subject, subject),
-    kind === 'lti' ? eq(identitiesTable.tenantId, tenantId ?? '') : undefined,
+    eq(identitiesTable.kind, key.kind),
+    eq(identitiesTable.provider, key.provider),
+    eq(identitiesTable.subject, key.subject),
+    key.kind === 'lti' ? eq(identitiesTable.organizationId, key.organizationId) : undefined,
   );
 
 /** Locks an identity key, found or not, until the transaction ends: a second flow finds the identity the first made. */
-export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind, tenantId }: IdentityKey) => {
-  const key = ['identity', kind, ...(tenantId ? [tenantId] : []), provider, subject].join(':');
+export const lockIdentityKey = async (ctx: DbContext, { provider, subject, kind, organizationId }: IdentityKey) => {
+  const key = ['identity', kind, ...(organizationId ? [organizationId] : []), provider, subject].join(':');
   await takeAdvisoryLock(ctx, key);
 };
 
@@ -55,7 +55,7 @@ export const deleteConnectionIdentities = async (ctx: DbContext, { connectionId 
 interface InsertIdentityOpts {
   /** `provenAt` is set when an inbox proof in the same flow stands for the identity, or the federation's assertion is the proof. */
   values: Pick<IdentityModel, 'userId' | 'provider' | 'subject'> &
-    Pick<InsertIdentityModel, 'kind' | 'tenantId' | 'connectionId' | 'data' | 'provenAt' | 'lastSignInAt'> & { email: string | null };
+    Pick<InsertIdentityModel, 'kind' | 'organizationId' | 'connectionId' | 'data' | 'provenAt' | 'lastSignInAt'> & { email: string | null };
 }
 
 /** Links an external account to a user. */

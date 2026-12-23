@@ -10,12 +10,6 @@ import type { ListPage, PagedList, PageParam } from '~/query/types';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { createRowsOf, deletedIdsOf } from '~/query/writes/mutation-variables';
 
-/** Canonical home list context; synced rows splice directly into it and never expire by age. */
-interface ListHome {
-  organizationId: string;
-  tenantId: string;
-}
-
 /** Explicit staleness for non-home lists (`syncStaleTime` or custom ms when rows receive no stream frames). */
 interface ListStaleTime {
   staleTime: number | (() => number);
@@ -120,12 +114,12 @@ function keepPendingRows(client: QueryClient, queryKey: QueryKey, read: List, at
 // Refetches invalidated lists on mount while online; offline shows cached data until reconnect.
 const refetchOnMount = (): boolean => onlineManager.isOnline();
 
-/** A canonical list passes its home and stays fresh with sync; any other list, a paged one included, passes its `staleTime`. */
-export function syncedListOptions<T extends ListOptions<T>>(options: T, freshness: ListHome | ListStaleTime): T;
+/** A canonical (home) list passes no `freshness` and stays fresh with sync; any other list, a paged one included, passes its `staleTime`. */
+export function syncedListOptions<T extends ListOptions<T>>(options: T, freshness?: ListStaleTime): T;
 export function syncedListOptions<T extends PagedListOptions<T>>(options: T, freshness: ListStaleTime): T;
-export function syncedListOptions(options: AnyListOptions, freshness: ListHome | ListStaleTime): AnyListOptions {
+export function syncedListOptions(options: AnyListOptions, { staleTime }: ListStaleTime = { staleTime: syncStaleTime }): AnyListOptions {
   const { queryKey } = options;
-  const synced = { ...options, staleTime: 'staleTime' in freshness ? freshness.staleTime : syncStaleTime };
+  const synced = { ...options, staleTime };
   // Non-product keys have no sync cursor or pending write preservation rules.
   const entityType = productTypeOf(queryKey);
   if (!entityType) return synced;

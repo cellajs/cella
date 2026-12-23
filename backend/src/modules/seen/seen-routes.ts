@@ -4,7 +4,7 @@ import { createXRoutes, json, jsonBody, xRoute } from '#/core/x-routes';
 import { orgGuard, tenantGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import { seenBatchBodySchema, seenBatchResponseSchema, unseenCountsResponseSchema } from '#/modules/seen/seen-schema';
-import { tenantOrgParamSchema } from '#/schemas';
+import { organizationParamSchema } from '#/schemas';
 
 export const seenRoutes = createXRoutes(['seen', 'cella'], {
   markSeen: xRoute({
@@ -15,7 +15,7 @@ export const seenRoutes = createXRoutes(['seen', 'cella'], {
     summary: 'Mark entities as seen',
     description:
       'Records that the current user has viewed one or more product entities, deduplicating existing entries and incrementing view counts for newly seen items.',
-    request: { params: tenantOrgParamSchema, body: jsonBody(seenBatchBodySchema) },
+    request: { params: organizationParamSchema, body: jsonBody(seenBatchBodySchema) },
     responses: { 200: json('Seen records processed', seenBatchResponseSchema) },
   }),
   getUnseenCounts: xRoute({

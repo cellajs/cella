@@ -12,6 +12,6 @@ defineBackendModule({
     domains, while organization admins register LTI connections via one-use links.`,
   routes: [
     { path: '/tenants/:tenantId/connections', app: connectionHandlers },
-    { path: '/tenants/:tenantId/organizations/:organizationId/connections', app: organizationConnectionHandlers },
+    { path: '/organizations/:organizationId/connections', app: organizationConnectionHandlers },
   ],
 });

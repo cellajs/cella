@@ -337,7 +337,7 @@ export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: {
           eq(invitationsTable.channelType, channelType),
           eq(invitationsTable.userId, userId),
           eq(invitationsTable.status, 'pending'),
-          servingTenantWhere(invitationsTable.tenantId),
+          servingTenantWhere(invitationsTable.organizationId),
         ),
       );
       return rows.map((row) => ({ ...row, organizationName: isOrganization ? null : row.organizationName }));

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { batchDeleteAttachments, updateAttachment } from 'sdk';
-import { appConfig, type YjsDocRef } from 'shared';
+import { appConfig, type YjsDocKey } from 'shared';
 import { inlineTextFromBlock, parseBlocks } from 'shared/documents/text-from-block';
 import { yjsFragmentName } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
@@ -63,7 +63,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   const removals: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'yjs-outside-write');
+    tenant = await createTestTenant('yjs-outside-write');
     listener = new pg.Client({ connectionString: testDatabaseUrl });
     await listener.connect();
     listener.on('notification', ({ channel, payload }) => {
@@ -86,10 +86,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
       await maintenanceDb.delete(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, attachment.id));
       await attachment.remove();
     });
-    const doc: YjsDocRef = {
+    const doc: YjsDocKey = {
       entityType: 'attachment',
       entityId: attachment.id,
-      tenantId: tenant.tenantId,
       organizationId: tenant.organization.id,
     };
     if (!seeded) return { attachment, doc, seedId: '', seed: new Uint8Array() };
@@ -119,14 +118,14 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
   const put = (entityId: string, written: string) =>
     call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: entityId },
+      path: { organizationId: tenant.organization.id, attachmentId: entityId },
       body: { ops: { description: written }, stx: mockStxFor('description') },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
 
   const putName = (entityId: string, name: string) =>
     call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: entityId },
+      path: { organizationId: tenant.organization.id, attachmentId: entityId },
       body: { ops: { name }, stx: mockStxFor('name') },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
@@ -144,11 +143,11 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
   };
 
   /** Appends a client's update like the relay's storage does, and holds it uncommitted until released. */
-  const holdAppend = async (doc: YjsDocRef, update: Uint8Array, seedId: string) => {
+  const holdAppend = async (doc: YjsDocKey, update: Uint8Array, seedId: string) => {
     const appended = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     const done = baseDb.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.tenant_id', ${doc.tenantId}, true)`);
+      await tx.execute(sql`SELECT set_config('app.organization_id', ${doc.organizationId}, true)`);
       const result = await appendYjsUpdate({ var: { db: tx } }, { doc, update, userId: tenant.user.id, seedId });
       appended.resolve();
       await released.promise;
@@ -180,7 +179,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
 
     await barrier();
     expect(heardFor(attachment.id)).toEqual([
-      { tenantId: tenant.tenantId, entityType: 'attachment', entityId: attachment.id, logIds: [after.rows[0].id] },
+      { organizationId: tenant.organization.id, entityType: 'attachment', entityId: attachment.id, logIds: [after.rows[0].id] },
     ]);
   });
 
@@ -367,13 +366,18 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs outside writes', 
     expect((await stored(attachment.id)).rows).toHaveLength(1);
 
     const { response } = await call(batchDeleteAttachments, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId },
+      path: { organizationId: tenant.organization.id },
       body: { ids: [attachment.id], stx: { mutationId: generateId(), sourceId: 'yjs-outside-write' } },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });
     expect(response.status).toBe(200);
     expect(await stored(attachment.id)).toEqual({ seedId: null, rows: [], state: null });
     await barrier();
-    expect(heardFor(attachment.id).at(-1)).toEqual({ tenantId: tenant.tenantId, entityType: 'attachment', entityId: attachment.id, retired: true });
+    expect(heardFor(attachment.id).at(-1)).toEqual({
+      organizationId: tenant.organization.id,
+      entityType: 'attachment',
+      entityId: attachment.id,
+      retired: true,
+    });
   });
 });

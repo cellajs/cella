@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { and, count, eq, exists, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
-import type { DbContext, TenantOrgIdsContext } from '#/core/context';
+import type { DbContext, OrganizationIdContext } from '#/core/context';
 import type { ActorId, UserId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { servedColumns } from '#/db/utils/served-columns';
@@ -28,17 +28,17 @@ import { creationOrder } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 
 interface LtiContextKey {
-  tenantId: string;
+  organizationId: string;
   issuer: string;
   contextId: string;
 }
 
-/** A platform's LTI context row in a tenant, of any connection; undefined before a launch mapped the context. */
-export const findLtiContext = async (ctx: DbContext, { tenantId, issuer, contextId }: LtiContextKey) => {
+/** A platform's LTI context row in an organization, of any connection; undefined before a launch mapped the context. */
+export const findLtiContext = async (ctx: DbContext, { organizationId, issuer, contextId }: LtiContextKey) => {
   const rows = await ctx.var.db
     .select()
     .from(ltiContextsTable)
-    .where(and(eq(ltiContextsTable.tenantId, tenantId), eq(ltiContextsTable.issuer, issuer), eq(ltiContextsTable.contextId, contextId)))
+    .where(and(eq(ltiContextsTable.organizationId, organizationId), eq(ltiContextsTable.issuer, issuer), eq(ltiContextsTable.contextId, contextId)))
     .limit(1);
   return rows.at(0);
 };
@@ -62,7 +62,7 @@ export const upsertLtiContext = async (ctx: DbContext, { values, by }: { values:
     .insert(ltiContextsTable)
     .values({ ...values, createdBy: by })
     .onConflictDoUpdate({
-      target: [ltiContextsTable.tenantId, ltiContextsTable.issuer, ltiContextsTable.contextId],
+      target: [ltiContextsTable.organizationId, ltiContextsTable.issuer, ltiContextsTable.contextId],
       set: {
         connectionId,
         membershipsUrl: sql`CASE WHEN ${free} THEN excluded.memberships_url ELSE coalesce(excluded.memberships_url, ${heldAddress}) END`,
@@ -126,7 +126,7 @@ const provisionedAt = sql`coalesce(${ltiContextMembershipsTable.updatedAt}, ${lt
 /** People a member list of the context held, not provisioned again since `before`, with their platform subject. */
 export const findLtiContextPeopleBefore = async (
   ctx: DbContext,
-  { context, before }: { context: Pick<LtiContextModel, 'id' | 'tenantId' | 'issuer'>; before: string },
+  { context, before }: { context: Pick<LtiContextModel, 'id' | 'organizationId' | 'issuer'>; before: string },
 ): Promise<{ userId: UserId; subject: string }[]> =>
   ctx.var.db
     .selectDistinct({ userId: membershipsTable.userId, subject: identitiesTable.subject })
@@ -137,7 +137,7 @@ export const findLtiContextPeopleBefore = async (
       and(
         eq(identitiesTable.userId, membershipsTable.userId),
         eq(identitiesTable.kind, 'lti'),
-        eq(identitiesTable.tenantId, context.tenantId),
+        eq(identitiesTable.organizationId, context.organizationId),
         eq(identitiesTable.provider, context.issuer),
       ),
     )
@@ -200,7 +200,6 @@ export const recordLtiImport = async (ctx: DbContext, { id, foundCount, issue, b
 };
 
 interface FindOrganizationLtiContextsOpts {
-  tenantId: string;
   organizationId: string;
   /** One connection's contexts; every connection's when omitted. */
   connectionId?: string;
@@ -214,11 +213,10 @@ interface FindOrganizationLtiContextsOpts {
 
 /** A page of the organization's LTI contexts and total, without contexts whose channel the caller cannot read. */
 export async function findOrganizationLtiContexts(
-  ctx: DbContext & TenantOrgIdsContext & AccessContext,
-  { tenantId, organizationId, connectionId, channelId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
+  ctx: DbContext & OrganizationIdContext & AccessContext,
+  { organizationId, connectionId, channelId, direction, offset, limit }: FindOrganizationLtiContextsOpts,
 ) {
   const mappedWhere = and(
-    eq(ltiContextsTable.tenantId, tenantId),
     eq(ltiContextsTable.organizationId, organizationId),
     connectionId ? eq(ltiContextsTable.connectionId, connectionId) : undefined,
     channelId ? eq(ltiContextsTable.channelId, channelId) : undefined,

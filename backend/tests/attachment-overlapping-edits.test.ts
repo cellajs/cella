@@ -25,7 +25,7 @@ describe('Overlapping edits of one attachment', async () => {
   const removals: (() => Promise<void>)[] = [];
 
   beforeAll(async () => {
-    tenant = await createTestTenant(call, 'overlapping-edits');
+    tenant = await createTestTenant('overlapping-edits');
   });
 
   afterAll(async () => {
@@ -35,7 +35,7 @@ describe('Overlapping edits of one attachment', async () => {
 
   const edit = (id: string, field: 'name' | 'description', value: string) =>
     call(updateAttachment, {
-      path: { organizationId: tenant.organization.id, tenantId: tenant.tenantId, attachmentId: id },
+      path: { organizationId: tenant.organization.id, attachmentId: id },
       body: { ops: { [field]: value }, stx: mockStxFor(field) },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });

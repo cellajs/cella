@@ -75,8 +75,8 @@ importers:
         specifier: ^2.6.11
         version: 2.6.11
       '@cellajs/cli':
-        specifier: ^0.22.0
-        version: 0.22.0(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.23.2
+        version: 0.23.2(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@vitest/browser-playwright@5.1.2)(@vitest/browser@5.1.2)(@vitest/ui@5.1.2)(vitest@5.1.2)
@@ -425,8 +425,8 @@ importers:
         specifier: ^3.1195.0
         version: 3.1195.0
       '@cellajs/cli':
-        specifier: ^0.22.0
-        version: 0.22.0(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumi/pulumi@3.282.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.23.2
+        version: 0.23.2(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumi/pulumi@3.282.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@pulumi/pulumi':
         specifier: ^3.282.0
         version: 3.282.0(@typescript/typescript6@6.0.2)
@@ -661,8 +661,8 @@ importers:
         version: 5.1.1(@types/react@19.3.4)(immer@11.2.16)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
       '@cellajs/cli':
-        specifier: ^0.22.0
-        version: 0.22.0(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        specifier: ^0.23.2
+        version: 0.23.2(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@mdx-js/mdx':
         specifier: ^3.1.1
         version: 3.1.1
@@ -1289,8 +1289,8 @@ packages:
       react-dom: ^18.0 || ^19.0 || >= 19.0.0-rc
       tailwindcss: ^4.1.12
 
-  '@cellajs/cli@0.22.0':
-    resolution: {integrity: sha512-lsWgAbbKxBmVt8G4B3BM9fl4pcFUa9PT+0GRoUjEcumaDe3qdRY0UT7iZLxdL1fXNtqIR1YjHouIO5SICiaReA==}
+  '@cellajs/cli@0.23.2':
+    resolution: {integrity: sha512-D+bk2FiBeSOQS90m5NDoPIdOdjIHvjIXRo7Ndq7d3FOO+vqHZg4hA/ZC4u+Hn7G/k0DQ1Kwpu3KH28P1EZ9lpQ==}
     engines: {node: '>=26'}
     os: [darwin, linux]
     hasBin: true
@@ -6945,9 +6945,9 @@ snapshots:
       - y-protocols
       - yjs
 
-  '@cellajs/cli@0.22.0(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumi/pulumi@3.282.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@cellajs/cli@0.23.2(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumi/pulumi@3.282.0(@typescript/typescript6@6.0.2))(@pulumiverse/scaleway@1.65.0(@typescript/typescript6@6.0.2))(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
-      '@pierre/diffs': 1.7.3(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@pierre/diffs': 1.7.3(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/mdast': 4.0.4
       '@typescript/typescript6': 6.0.2
       axe-core: 4.14.1
@@ -6965,9 +6965,9 @@ snapshots:
       - react
       - react-dom
 
-  '@cellajs/cli@0.22.0(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@cellajs/cli@0.23.2(@aws-sdk/client-s3@3.1195.0)(@aws-sdk/s3-request-presigner@3.1195.0)(@pulumiverse/scaleway@1.65.0(typescript@7.1.2))(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
-      '@pierre/diffs': 1.7.3(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@pierre/diffs': 1.7.3(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/mdast': 4.0.4
       '@typescript/typescript6': 6.0.2
       axe-core: 4.14.1
@@ -7823,12 +7823,12 @@ snapshots:
       tslib: 2.9.1
       tsyringe: 4.10.0
 
-  '@pierre/diffs@1.7.3(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@pierre/diffs@1.7.3(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@pierre/highlights': 0.7.0
       '@pierre/patches': 0.0.1
       '@pierre/theme': 2.1.0
-      '@pierre/theming': 1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.1)
+      '@pierre/theming': 1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.1)
       diff: 9.0.0
       hast-util-to-html: 9.0.5
       lru_map: 0.4.1
@@ -7845,10 +7845,10 @@ snapshots:
 
   '@pierre/theme@2.1.0': {}
 
-  '@pierre/theming@1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.6.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.1)':
+  '@pierre/theming@1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.1)':
     optionalDependencies:
       '@pierre/theme': 2.1.0
-      '@shikijs/themes': 4.6.1
+      '@shikijs/themes': 4.8.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       shiki: 4.6.1

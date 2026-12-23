@@ -4,7 +4,7 @@ import { faker } from '@faker-js/faker';
 import { type ChannelEntityType, type EntityIdColumns, type EntityType, hierarchy, type ProductEntityType } from 'shared';
 import { linkCodeLength } from 'shared/short-link';
 import type { ToolsConfig } from 'shared/tools-config';
-import { mockTenantId, mockUuid } from '#/mocks/mock-ids';
+import { mockUuid } from '#/mocks/mock-ids';
 import { mockPastIsoDate } from '#/mocks/mock-past-iso-date';
 import { mockStx } from '#/mocks/mock-stx';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
@@ -16,7 +16,6 @@ interface MockTenantEntityColumns<T extends TenantEntityType> {
   createdAt: string;
   id: string;
   entityType: T;
-  tenantId: string;
   name: string;
   updatedAt: string | null;
 }
@@ -33,7 +32,6 @@ const mockTenantEntityColumns = <T extends TenantEntityType>(
     createdAt,
     id: options.id ?? mockUuid(),
     entityType,
-    tenantId: options.tenantId ?? mockTenantId(),
     name: options.name ?? faker.lorem.words(3),
     updatedAt: options.updatedAt === undefined ? createdAt : options.updatedAt,
   };

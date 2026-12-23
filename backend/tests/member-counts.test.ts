@@ -25,20 +25,19 @@ describe('member counts (include=counts)', async () => {
 
   beforeAll(async () => {
     const label = `member-counts-${nanoid(6)}`;
-    tenant = await createTestTenant(call, label);
-    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, `${label}-member`, memberRole);
+    tenant = await createTestTenant(label);
+    const member = await createOrgUser(tenant.organization.id, `${label}-member`, memberRole);
     memberId = member.id;
 
     const maintenanceDb = getMaintenanceDb('test setup');
     const plan = buildTestEntityHierarchyPlan({ entityType: statType, organizationId: tenant.organization.id, makeChannelId: () => generateId() });
-    await seedEntityHierarchy(maintenanceDb, plan, { tenantId: tenant.tenantId, createdBy: memberId, slugPrefix: label });
+    await seedEntityHierarchy(maintenanceDb, plan, { createdBy: memberId, slugPrefix: label });
     const table = getEntityTable(statType);
     const rows = Array.from({ length: authored }, (_, index) =>
       buildInsertableProduct(
         statType,
         {
           id: generateId(),
-          tenantId: tenant.tenantId,
           ...plan.channelIdColumns,
           createdBy: memberId,
           updatedBy: null,
@@ -57,7 +56,7 @@ describe('member counts (include=counts)', async () => {
 
   it('counts the rows a member authored in the channel', async () => {
     const listed = await call(listMembers, {
-      path: { tenantId: tenant.tenantId, organizationId: tenant.organization.id },
+      path: { organizationId: tenant.organization.id },
       query: { channelId: tenant.organization.id, channelType: 'organization', include: 'counts' },
       headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
     });

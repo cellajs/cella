@@ -12,7 +12,7 @@ import { channelRouteConfig, embeddedChannelRouteConfig } from '~/routes-config.
 export interface ChannelRouteEntry {
   /**
    * The tabbed layout route: its `beforeLoad` picks the tab from the channel's stored arrangement.
-   * Its params are `$tenantId`, `$organizationSlug` and, below the organization, the channel's own `$slug`.
+   * Its params are `$organizationSlug` and, below the organization, the channel's own `$slug`.
    */
   path: string;
 }
@@ -39,25 +39,27 @@ export const getChannelRouteParams = (item: EnrichedChannel): Record<string, str
 export const cachedChannelName = (entityType: ChannelEntityType, id: string): string | undefined =>
   findInCache<EnrichedChannel>(entityType, id)?.name;
 
+type ChannelLocation = Pick<ProductLocation, 'organizationId' | 'channelType' | 'channelId'>;
+
 /** A slug param takes a slug, or an id that the route's `beforeLoad` rewrites to the slug. */
-function buildChannelRoute(entityType: ChannelEntityType, tenantId: string, organizationSlug: string, slug: string): ChannelRoute {
+function buildChannelRoute(entityType: ChannelEntityType, organizationSlug: string, slug: string): ChannelRoute {
   return {
     to: channelRouteConfig[entityType].path,
-    params: entityType === 'organization' ? { tenantId, organizationSlug: slug } : { tenantId, organizationSlug, slug },
+    params: entityType === 'organization' ? { organizationSlug: slug } : { organizationSlug, slug },
     search: {},
   };
 }
 
 /** A row the cache has not enriched links by its organization's id; an organization row is its own organization. */
-function resolveChannelRoute({ entityType, tenantId, slug, organizationId, organizationSlug }: EnrichedChannel): ChannelRoute {
-  return buildChannelRoute(entityType, tenantId, organizationSlug ?? organizationId ?? slug, slug);
+function resolveChannelRoute({ entityType, slug, organizationId, organizationSlug }: EnrichedChannel): ChannelRoute {
+  return buildChannelRoute(entityType, organizationSlug ?? organizationId ?? slug, slug);
 }
 
 /** @public */
 export const getNearestAncestorRoute = (channel: EnrichedChannel & { organizationId: string }): EntityRoute => {
-  const { entityType, tenantId, organizationId } = channel;
+  const { entityType, organizationId } = channel;
   const [nearest] = hierarchy.resolveNonNullAncestors(entityType, asRecord(channel));
-  return getChannelPageRoute({ tenantId, organizationId, channelType: nearest.type, channelId: nearest.id });
+  return getChannelPageRoute({ organizationId, channelType: nearest.type, channelId: nearest.id });
 };
 
 /** Sets `param` and `hostParam`: the router strips a search param the target route's `validateSearch` leaves out. */
@@ -79,19 +81,17 @@ export function getProductRoute(location: ProductLocation): EntityRoute & { hash
   return { ...route, search: { ...route.search, ...getSubjectSearch(location) } };
 }
 
-export function getChannelPageRoute({ tenantId, organizationId, channelType, channelId }: ProductLocation): ChannelRoute {
+export function getChannelPageRoute({ organizationId, channelType, channelId }: ChannelLocation): ChannelRoute {
   const channel = findInCache<EnrichedChannel>(channelType, channelId);
   if (channel) return resolveChannelRoute(channel);
-  return buildChannelRoute(channelType, tenantId, organizationId, channelId);
+  return buildChannelRoute(channelType, organizationId, channelId);
 }
 
 /** The params of the channel's own page, filled with ids, on its embedded path. */
-export function getEmbeddedChannelRoute({ tenantId, organizationId, channelType, channelId }: ProductLocation): EntityRoute {
+export function getEmbeddedChannelRoute({ organizationId, channelType, channelId }: ChannelLocation): EntityRoute {
   const entries: Partial<Record<ChannelEntityType, (typeof embeddedChannelRouteConfig)[keyof typeof embeddedChannelRouteConfig]>> =
     embeddedChannelRouteConfig;
   const own = entries[channelType];
-  const page = own
-    ? buildChannelRoute(channelType, tenantId, organizationId, channelId)
-    : buildChannelRoute('organization', tenantId, organizationId, organizationId);
+  const page = own ? buildChannelRoute(channelType, organizationId, channelId) : buildChannelRoute('organization', organizationId, organizationId);
   return { ...page, to: (own ?? embeddedChannelRouteConfig.organization).path };
 }

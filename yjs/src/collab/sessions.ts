@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import * as encoding from 'lib0/encoding';
-import type { YjsDocKey, YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { type YjsRefusal, yjsCloseCodes, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, resourceLimits } from '../constants';
@@ -18,8 +18,8 @@ export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmou
 
 /** In-memory relay state for an active document session. */
 export interface CollabSession {
-  /** From a Yjs token's claims or the document row, both written from the entity row; system operations run under this tenant context. */
-  doc: YjsDocRef;
+  /** From a Yjs token's claims, a log notice or the document row, all written from the entity row; system operations run under its tenant. */
+  doc: YjsDocKey;
   sockets: Set<CollabSocket>;
   /** Sync frames buffered for sockets awaiting their handshake response, flushed immediately after it. */
   handshakes: Map<CollabSocket, Uint8Array[]>;
@@ -102,7 +102,7 @@ function stampActive(collab: CollabSession): void {
 }
 
 /** Opens a session and stamps the document active periodically to prevent orphan sweeps. */
-function openCollab(doc: YjsDocRef, sockets: CollabSocket[]): CollabSession {
+function openCollab(doc: YjsDocKey, sockets: CollabSocket[]): CollabSession {
   const collab: CollabSession = {
     doc,
     sockets: new Set(sockets),
@@ -122,7 +122,7 @@ function openCollab(doc: YjsDocRef, sockets: CollabSocket[]): CollabSession {
 }
 
 /** Adds an authorized socket to the document's session, creating one if needed. */
-export function joinCollab(doc: YjsDocRef, ws: CollabSocket): CollabSession {
+export function joinCollab(doc: YjsDocKey, ws: CollabSocket): CollabSession {
   const collab = collabSessions.get(docKey(doc));
   if (!collab) return openCollab(doc, [ws]);
 
@@ -197,7 +197,7 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
 }
 
 /** Compacts an orphaned document log in a temporary session; a joining socket adopts it. */
-export async function finishOrphan(doc: YjsDocRef): Promise<FinishResult> {
+export async function finishOrphan(doc: YjsDocKey): Promise<FinishResult> {
   if (getCollab(doc)) return 'joined';
   const collab = openCollab(doc, []);
   const outcome = await finishCollab(collab);
@@ -224,7 +224,7 @@ function armFinish(collab: CollabSession, delayMs: number): void {
 }
 
 /** Compacts a document logged to while no socket here loaded it, in a socketless session, on the compaction debounce. */
-export function finishNoticed(doc: YjsDocRef): void {
+export function finishNoticed(doc: YjsDocKey): void {
   const collab = getCollab(doc) ?? openCollab(doc, []);
   if (collab.sockets.size > 0) return;
   const { debounceMs, maxWaitMs } = resourceLimits.compaction;
@@ -306,24 +306,24 @@ export function recordRefusal(collab: CollabSession, result: CompactionResult): 
 }
 
 /** Force-terminates a socket exceeding buffer limits and releases its tenant quota. */
-function endSocket(tenantId: string, ws: CollabSocket, limit: Limit, unsentBytes: number): void {
-  log.warn('Socket ended: unsent frames past a limit', { tenantId, limit, unsentBytes });
+function endSocket(organizationId: string, ws: CollabSocket, limit: Limit, unsentBytes: number): void {
+  log.warn('Socket ended: unsent frames past a limit', { organizationId, limit, unsentBytes });
   ws.terminate();
-  releaseSocket(tenantId, ws);
+  releaseSocket(organizationId, ws);
 }
 
 /** Sends a frame if the socket and relay unsent-byte limits allow, terminating the largest buffered sockets to make room. */
-export function sendFrame(tenantId: string, ws: CollabSocket, frame: Uint8Array): void {
+export function sendFrame(organizationId: string, ws: CollabSocket, frame: Uint8Array): void {
   if (ws.readyState !== ws.OPEN) return;
   if (ws.bufferedAmount > resourceLimits.socket.maxBufferedBytes) {
-    endSocket(tenantId, ws, 'socket', ws.bufferedAmount);
+    endSocket(organizationId, ws, 'socket', ws.bufferedAmount);
     return;
   }
-  for (let holder = unsentHolderToEnd(tenantId, frame.length); holder; holder = unsentHolderToEnd(tenantId, frame.length)) {
-    endSocket(holder.tenantId, holder.socket, holder.limit, holder.unsentBytes);
+  for (let holder = unsentHolderToEnd(organizationId, frame.length); holder; holder = unsentHolderToEnd(organizationId, frame.length)) {
+    endSocket(holder.organizationId, holder.socket, holder.limit, holder.unsentBytes);
   }
   if (ws.readyState !== ws.OPEN) return;
-  ws.send(frame, chargeUnsent(tenantId, ws, frame.length));
+  ws.send(frame, chargeUnsent(organizationId, ws, frame.length));
 }
 
 /** Broadcasts a frame to all open sockets in the session except `exclude`. */
@@ -333,6 +333,6 @@ export function broadcastToCollab(collab: CollabSession, message: Uint8Array, ex
     // Buffer only sync frames during handshake; awareness frames prevent idle timeouts during slow loads.
     const held = message[0] === yjsMessageTypes.Sync ? collab.handshakes.get(socket) : undefined;
     if (held) held.push(message);
-    else sendFrame(collab.doc.tenantId, socket, message);
+    else sendFrame(collab.doc.organizationId, socket, message);
   }
 }

@@ -2,7 +2,7 @@
 
 import type { ProductEntityType } from 'shared';
 import type { ActorContext } from '#/core/context';
-import { requestOrganization } from '#/db/utils/request-organization';
+import { requestOrganizationId } from '#/db/utils/request-organization';
 import { partitionByPermission } from '#/permissions/split-by-permission';
 
 /**
@@ -20,7 +20,7 @@ export const filterExistingProductIds = async (
   const unheld = stored.filter((id) => !kept.has(id));
   if (unheld.length) {
     // Assert org context; hosts may only reference rows in their own organization.
-    requestOrganization(ctx, entityType);
+    requestOrganizationId(ctx, entityType);
     for (const id of (await partitionByPermission(ctx, 'read', entityType, unheld)).allowedIds) kept.add(id);
   }
   return stored.filter((id) => kept.has(id));

@@ -53,7 +53,6 @@ export function buildStreamChange(event: StreamProductEvent, rows: ActivityRow[]
     action: event.action,
     productType: entityType,
     organizationId: event.organizationId,
-    tenantId: event.tenantId,
     channelId,
     path,
     rows: overflowed ? [] : entries,

@@ -24,11 +24,11 @@ export const isLinkAttachment = (attachment: Attachment): attachment is LinkAtta
  */
 export const readLinkAttachment = async (
   url: string,
-  { tenantId, organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
+  { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
 ): Promise<LinkAttachment | null> => {
   if (!onlineManager.isOnline() || !isLinkCardUrl(url) || new URL(url).protocol !== 'https:') return null;
   const resolve = queryClient.getMutationCache().build(queryClient, resolveLinkCardOptions);
-  const response = await resolve.execute({ path: { tenantId, organizationId }, body: { url } }).catch(() => null);
+  const response = await resolve.execute({ path: { organizationId }, body: { url } }).catch(() => null);
   if (!response) return null;
 
   const row = createOptimisticRow(zAttachment, {

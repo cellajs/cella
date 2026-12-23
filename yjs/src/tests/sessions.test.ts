@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resourceLimits } from '../constants';
-import { deferred, mockDocRef, mockWebSocket, storageMock } from './helpers';
+import { deferred, mockDocKey, mockWebSocket, storageMock } from './helpers';
 
 vi.mock('../data/storage', () => storageMock());
 vi.mock('../collab/compaction', () => ({ compactDocument: vi.fn().mockResolvedValue('ok') }));
@@ -26,8 +26,8 @@ afterEach(() => {
 
 // A unique entityId per test keeps the module-level session Map from leaking across tests.
 let testCounter = 0;
-function uniqueCtx(overrides?: Partial<ReturnType<typeof mockDocRef>>) {
-  return mockDocRef({ entityId: `entity-${++testCounter}`, ...overrides });
+function uniqueCtx(overrides?: Partial<ReturnType<typeof mockDocKey>>) {
+  return mockDocKey({ entityId: `entity-${++testCounter}`, ...overrides });
 }
 
 describe('joinCollab / leaveCollab', () => {
@@ -253,9 +253,9 @@ describe('joinCollab / leaveCollab', () => {
     const ours = mockWebSocket();
     const theirs = mockWebSocket();
     const collab = joinCollab(ctx, ours);
-    const other = joinCollab({ ...ctx, tenantId: 'tenant-2', organizationId: 'org-2' }, theirs);
+    const other = joinCollab({ ...ctx, organizationId: 'org-2' }, theirs);
     expect(other).not.toBe(collab);
-    expect(other.doc.tenantId).toBe('tenant-2');
+    expect(other.doc.organizationId).toBe('org-2');
     broadcastToCollab(collab, new Uint8Array([1, 2, 3]));
     expect(theirs.sent).toHaveLength(0);
     // Positive control: the same tenant's document is the same session, and its members receive the broadcast.
@@ -278,7 +278,7 @@ describe('joinCollab / leaveCollab', () => {
   });
 
   it('leave for an unknown session is a no-op', () => {
-    expect(() => leaveCollab(mockDocRef({ entityId: 'nope' }), mockWebSocket())).not.toThrow();
+    expect(() => leaveCollab(mockDocKey({ entityId: 'nope' }), mockWebSocket())).not.toThrow();
   });
 });
 
@@ -445,13 +445,13 @@ describe('sendFrame', () => {
 
   it('must not write to a socket past its own buffer ceiling on a direct send, as a handshake answer makes: it is ended and gets nothing', () => {
     const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
-    sendFrame('tenant-1', silent, frame);
+    sendFrame('org-1', silent, frame);
     expect(silent.terminated).toBe(true);
     expect(silent.sent).toHaveLength(0);
 
     // Positive control: a socket that drains gets the frame.
     const reader = mockWebSocket();
-    sendFrame('tenant-1', reader, frame);
+    sendFrame('org-1', reader, frame);
     expect(reader.sent).toEqual([frame]);
   });
 });

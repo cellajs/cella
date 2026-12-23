@@ -44,7 +44,6 @@ describe('useResolvedAttachments', () => {
       keys: { original: 'files/a.png' },
       publicBucket: true,
       organizationId: 'org',
-      tenantId: 'tenant',
     };
     const firstAfterFetch = renders.length;
     await act(async () => root?.render(<Probe items={[fetched]} />));

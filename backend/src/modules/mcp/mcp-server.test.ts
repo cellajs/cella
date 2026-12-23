@@ -17,8 +17,8 @@ import { defaultHook } from '#/utils/default-hook';
 /** Transport behavior needs no session, only an actor carrying scopes. */
 const contextWith = (scopes: string[] | null) =>
   ({
-    var: { actor: { kind: 'service_account', scopes }, tenantId: 'tenant-1', organizationId: 'org-1' },
-    req: { url: 'http://localhost/tenant-1/org-1/mcp', header: () => undefined },
+    var: { actor: { kind: 'service_account', scopes }, organizationId: 'org-1' },
+    req: { url: 'http://localhost/organizations/org-1/mcp', header: () => undefined },
     env: undefined,
   }) as unknown as RequestContext & OrgContext;
 
@@ -56,7 +56,7 @@ describe('mcp-server', () => {
     // An MCP client sends its token on both, and a DELETE carries no body.
     const headers = { Authorization: 'Bearer header.payload.signature' };
     for (const method of ['GET', 'DELETE']) {
-      const response = await baseApp.request('/tenants/tenant-1/organizations/org-1/mcp', { method, headers });
+      const response = await baseApp.request('/organizations/org-1/mcp', { method, headers });
       expect(response.status, method).toBe(405);
       expect(response.headers.get('allow')).toBe('POST');
     }
@@ -91,7 +91,7 @@ describe('mcp-server', () => {
       expect(call?.error).toMatchObject({ code: -32602, message: 'Unknown tool: listAttachments' });
 
       // Switched on, the same request without a session answers 401: a 404 shows no guard ran.
-      const response = await baseApp.request('/tenants/tenant-1/organizations/org-1/attachments');
+      const response = await baseApp.request('/organizations/org-1/attachments');
       expect(response.status).toBe(404);
     } finally {
       appConfig.switchedOffProductTypes = switchedOff;
@@ -150,7 +150,7 @@ describe('mcp-server', () => {
     });
     failing.openapi(failRoutes.numberedThingTool, (ctx) => ctx.json(ctx.req.valid('query'), 200));
     const app = createBaseApp();
-    app.route('/:tenantId/:organizationId/things', failing);
+    app.route('/:organizationId/things', failing);
     const failingTools = buildMcpTools(app);
 
     const call = (name: string, args = {}) =>

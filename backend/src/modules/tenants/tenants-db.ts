@@ -1,11 +1,9 @@
 // review:unreviewed
 
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, varchar } from 'drizzle-orm/pg-core';
+import { check, index, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
 import { tenantKindValues } from 'shared';
-import { nanoidTenant, tenantIdPattern } from 'shared/utils/nanoid';
 import { auditColumns } from '#/db/utils/audit-columns';
-import { tenantIdLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
 import type { AuthMethod } from '#/modules/auth/core';
@@ -18,7 +16,8 @@ export const tenantStatuses = ['active', 'suspended', 'deleted'] as const;
 export const tenantsTable = defineTable(
   'tenants',
   {
-    id: varchar({ length: tenantIdLength }).primaryKey().$defaultFn(nanoidTenant),
+    /** The id of its one organization, which `createTenant` inserts with it. */
+    id: uuid().primaryKey(),
     /** Kinds in `appConfig.tenantKinds`: a system admin sets `test`, and only `createDemo` sets `demo`. */
     kind: varchar({ enum: tenantKindValues }).notNull().default('live'),
     status: varchar({ enum: tenantStatuses }).notNull().default('active'),
@@ -39,8 +38,6 @@ export const tenantsTable = defineTable(
     index('tenants_created_at_index').on(table.createdAt.desc()),
     index('tenants_created_by_index').on(table.createdBy),
     check('tenants_demo_expires_check', sql`${table.kind} <> 'demo' OR ${table.expiresAt} IS NOT NULL`),
-    // Every other `tenant_id` keys to this one, through its organization: the tenant policy's one comparison rests on it.
-    check('tenants_id_check', sql`${table.id} ~ ${sql.raw(`'${tenantIdPattern.source}'`)}`),
   ],
 );
 

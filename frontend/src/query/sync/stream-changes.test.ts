@@ -47,7 +47,6 @@ const change = (overrides: Partial<StreamChange> = {}): StreamChange => ({
   action: 'update',
   productType: 'attachment',
   organizationId: 'org-1',
-  tenantId: 'tenant-1',
   channelId: null,
   path: 'org-1',
   rows: [row(7)],

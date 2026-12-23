@@ -24,8 +24,8 @@ export const actorGuard = xMiddleware(
     if (hasApiKeyHeader(ctx) || bearerJwtFrom(ctx)) return machineGuard(ctx, next);
     // No proof at all: the challenge tells a machine caller where to get a token (RFC 9728 §5.1).
     if (!asksForEmbeddedSession(ctx) && !getAuthCookie(ctx, 'session')) {
-      const tenantId = ctx.req.param('tenantId')?.toLowerCase();
-      ctx.header('WWW-Authenticate', bearerChallenge(tenantId ? { type: 'api', tenantId } : null));
+      const organizationId = ctx.req.param('organizationId')?.toLowerCase();
+      ctx.header('WWW-Authenticate', bearerChallenge(organizationId ? { type: 'api', organizationId } : null));
     }
     return userGuard(ctx, next);
   },

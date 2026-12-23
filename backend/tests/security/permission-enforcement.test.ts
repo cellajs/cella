@@ -5,7 +5,7 @@ import {
   batchCreateAttachments,
   batchDeleteAttachments,
   batchDeleteMembers,
-  batchDeleteOrganizations,
+  deleteOrganization,
   inviteMembers,
   resendInvitation,
   updateOrganization,
@@ -37,7 +37,7 @@ interface User {
 }
 
 interface Fixture {
-  org: { id: string; tenantId: string; name: string };
+  org: { id: string; name: string };
   admin: User;
   member: User;
   /** The admin's attachment. */
@@ -80,14 +80,14 @@ describe('Member escalation over HTTP', async () => {
   /** An organization with an admin, a member, the admin's attachment and a pending invitation. */
   const fixture = async (label: string): Promise<Fixture> => {
     const org = await createTestOrganization();
-    const admin = await createFactorOrgUser(call, org.tenantId, org.id, `${label}-admin`, adminRole);
-    const member = await createOrgUser(call, org.tenantId, org.id, `${label}-member`, memberRole);
+    const admin = await createFactorOrgUser(org.id, `${label}-admin`, adminRole);
+    const member = await createOrgUser(org.id, `${label}-member`, memberRole);
     const plan = await seedAttachmentHome(org, admin.id);
     await joinAttachmentHome(org, plan, member.id);
     const attachmentOf = async (user: User) => {
       const id = generateId();
       const { response } = await call(batchCreateAttachments, {
-        path: { tenantId: org.tenantId, organizationId: org.id },
+        path: { organizationId: org.id },
         body: [attachmentBody(id, plan)],
         headers: headers(user),
       });
@@ -102,7 +102,7 @@ describe('Member escalation over HTTP', async () => {
     {
       act: 'update the organization',
       attempt: ({ org }, actor) =>
-        call(updateOrganization, { path: { tenantId: org.tenantId, organizationId: org.id }, body: { name: 'Hijacked' }, headers: headers(actor) }),
+        call(updateOrganization, { path: { organizationId: org.id }, body: { name: 'Hijacked' }, headers: headers(actor) }),
       unchanged: async ({ org }) => expect((await organizationRow(org.id)).name).toBe(org.name),
       okStatus: 200,
     },
@@ -110,7 +110,7 @@ describe('Member escalation over HTTP', async () => {
       act: 'invite someone as admin',
       attempt: ({ org }, actor) =>
         call(inviteMembers, {
-          path: { tenantId: org.tenantId, organizationId: org.id },
+          path: { organizationId: org.id },
           query: { channelId: org.id, channelType: 'organization' },
           body: { emails: [`newcomer-${actor.id}@security-test.com`], role: adminRole },
           headers: headers(actor),
@@ -121,7 +121,7 @@ describe('Member escalation over HTTP', async () => {
     {
       act: 're-send a pending invitation',
       attempt: ({ org, invitation }, actor) =>
-        call(resendInvitation, { path: { tenantId: org.tenantId, organizationId: org.id, invitationId: invitation }, headers: headers(actor) }),
+        call(resendInvitation, { path: { organizationId: org.id, invitationId: invitation }, headers: headers(actor) }),
       unchanged: async () => expect(mailer.sendEmails).not.toHaveBeenCalled(),
       okStatus: 204,
     },
@@ -129,7 +129,7 @@ describe('Member escalation over HTTP', async () => {
       act: 'remove another member',
       attempt: (fixture, actor) =>
         call(batchDeleteMembers, {
-          path: { tenantId: fixture.org.tenantId, organizationId: fixture.org.id },
+          path: { organizationId: fixture.org.id },
           query: { channelId: fixture.org.id, channelType: 'organization' },
           body: { ids: [counterpart(fixture, actor).id] },
           headers: headers(actor),
@@ -141,7 +141,7 @@ describe('Member escalation over HTTP', async () => {
       act: "delete the admin's attachment",
       attempt: ({ org, attachment }, actor) =>
         call(batchDeleteAttachments, {
-          path: { tenantId: org.tenantId, organizationId: org.id },
+          path: { organizationId: org.id },
           body: { ids: [attachment], stx: { mutationId: generateId(), sourceId: 'permission-enforcement' } },
           headers: headers(actor),
         }),
@@ -150,11 +150,10 @@ describe('Member escalation over HTTP', async () => {
     },
     {
       act: 'delete the organization',
-      attempt: ({ org }, actor) =>
-        call(batchDeleteOrganizations, { path: { tenantId: org.tenantId }, body: { ids: [org.id] }, headers: headers(actor) }),
+      attempt: ({ org }, actor) => call(deleteOrganization, { path: { organizationId: org.id }, headers: headers(actor) }),
       // A delete keeps the row and marks the tenant deleted: the tenant must still be active.
-      unchanged: async ({ org }) => expect(await tenantStatus(org.tenantId)).toBe('active'),
-      okStatus: 200,
+      unchanged: async ({ org }) => expect(await tenantStatus(org.id)).toBe('active'),
+      okStatus: 204,
     },
   ];
 
@@ -175,7 +174,7 @@ describe('Member escalation over HTTP', async () => {
 
     const mine = await own.attachmentOf(own.member);
     const deleted = await call(batchDeleteAttachments, {
-      path: { tenantId: own.org.tenantId, organizationId: own.org.id },
+      path: { organizationId: own.org.id },
       body: { ids: [mine], stx: { mutationId: generateId(), sourceId: 'permission-enforcement' } },
       headers: headers(own.member),
     });
@@ -187,6 +186,6 @@ describe('Member escalation over HTTP', async () => {
     for (const { act, attempt, okStatus } of rows) {
       expect((await attempt(own, own.admin)).response.status, act).toBe(okStatus);
     }
-    expect(await tenantStatus(own.org.tenantId)).toBe('deleted');
+    expect(await tenantStatus(own.org.id)).toBe('deleted');
   });
 });

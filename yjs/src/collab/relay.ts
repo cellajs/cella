@@ -2,7 +2,7 @@
 
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import type { YjsDocKey, YjsDocRef } from 'shared';
+import type { YjsDocKey } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes, yjsSyncSubtypes } from 'shared/documents/yjs-protocol';
 import { buildYjsSeed } from 'shared/documents/yjs-seed';
 import { parseJson } from 'shared/utils/parse-json';
@@ -12,7 +12,7 @@ import { maxLength } from '#/db/utils/constraints';
 import type { LogNotice, LogRow, YjsDocumentRead } from '#/modules/yjs/helpers/yjs-log';
 import { classifyUpdate, mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { docKey, resourceLimits } from '../constants';
-import { appendUpdate, findDocument, findDocumentRef, findLog, seedDocument } from '../data/storage';
+import { appendUpdate, findDocument, findLog, seedDocument } from '../data/storage';
 import { log } from '../lib/pino';
 import type { SocketContext } from '../server/upgrade';
 import { type CompactionResult, compactDocument } from './compaction';
@@ -79,7 +79,7 @@ function encodeSeedId(seedId: string): Uint8Array {
 }
 
 function sendSaved(collab: CollabSession, ws: CollabSocket): void {
-  sendFrame(collab.doc.tenantId, ws, savedFrame);
+  sendFrame(collab.doc.organizationId, ws, savedFrame);
 }
 
 /** Closes a socket with BadRequest (4400) when a frame is rejected. */
@@ -175,7 +175,7 @@ function holdAwareness(
 /** Sends current session presence to a newly joined socket in one awareness frame. */
 export function sendPresence(collab: CollabSession, ws: CollabSocket): void {
   const entries = [...collab.awarenessHolders].map(([clientId, { clock, state }]) => ({ clientId, clock, state }));
-  if (entries.length > 0) sendFrame(collab.doc.tenantId, ws, encodeAwarenessMessage(entries));
+  if (entries.length > 0) sendFrame(collab.doc.organizationId, ws, encodeAwarenessMessage(entries));
 }
 
 /** Processes one incoming WebSocket frame of a socket in its document's session. */
@@ -248,7 +248,7 @@ export function removeSocket(doc: YjsDocKey, ws: CollabSocket): void {
 }
 
 /** Seeds a document from its entity description; returns `unconvertible` on conversion failure to avoid overwriting with empty state. */
-async function seedFromDescription(doc: YjsDocRef): Promise<YjsDocumentRead | null | 'unconvertible'> {
+async function seedFromDescription(doc: YjsDocKey): Promise<YjsDocumentRead | null | 'unconvertible'> {
   let unconvertible = false;
   try {
     return await seedDocument(doc, (description) => {
@@ -332,7 +332,7 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
     const loaded = await withDocumentLock(collab, () => loadDocumentState(collab, ws));
     if (!loaded || ws.readyState !== ws.OPEN) return;
 
-    const send = (frame: Uint8Array) => sendFrame(collab.doc.tenantId, ws, frame);
+    const send = (frame: Uint8Array) => sendFrame(collab.doc.organizationId, ws, frame);
     send(encodeSeedId(loaded.seedId));
     send(encodeRefusal(collab.refusal));
     ctx.awaitingReply = true;
@@ -407,23 +407,14 @@ function startCatchUp(collab: CollabSession): void {
 
 setCatchUpHandler(startCatchUp);
 
-/** Reads the organization of a document this relay holds no session for, then compacts it; a failed read leaves its log to the sweep. */
-function finishUnheld(key: YjsDocKey): void {
-  findDocumentRef(key).then(
-    (doc) => {
-      if (doc) finishNoticed(doc);
-    },
-    (err) => log.warn(`Reading ${docKey(key)} for its log notice failed: the sweep compacts its log`, { err }),
-  );
-}
-
 /** Handles a log notice; checks all ids because batched commits can arrive out of order. A document no socket here loaded is compacted. */
 export function onLogNotice(notice: LogNotice): void {
   const collab = getCollab(notice);
   if ('retired' in notice) {
     if (collab) endCollab(collab);
   } else if (!collab) {
-    finishUnheld(notice);
+    const { entityType, entityId, organizationId } = notice;
+    finishNoticed({ entityType, entityId, organizationId });
   } else if (collab.seedId === null) {
     finishNoticed(collab.doc);
   } else if (notice.logIds.some((id) => !collab.seen.has(id))) startCatchUp(collab);

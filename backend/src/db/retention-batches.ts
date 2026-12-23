@@ -62,10 +62,10 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
   if (storage.length === 0) return update;
   return `WITH expired AS (
       ${update}
-      RETURNING t.id, t.tenant_id, t.organization_id, ${storage.map((column) => `t.${column}`).join(', ')}
+      RETURNING t.id, t.organization_id, ${storage.map((column) => `t.${column}`).join(', ')}
     )
-    INSERT INTO public.deleted_storage (entity_type, entity_id, tenant_id, organization_id, storage)
-    SELECT '${rule.entityType}', id, tenant_id, organization_id, jsonb_build_object(${storage.map((column) => `'${column}', ${column}`).join(', ')})
+    INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
+    SELECT '${rule.entityType}', id, organization_id, jsonb_build_object(${storage.map((column) => `'${column}', ${column}`).join(', ')})
     FROM expired`;
 };
 
@@ -129,7 +129,7 @@ export const quietChannelBatchSql = (channelType: string, tables = channelTableB
     WHERE NOT t.archived AND t.id IN (
       SELECT c.id FROM ${table} c
       WHERE NOT c.archived
-      AND EXISTS (SELECT 1 FROM tenants x WHERE x.id = c.tenant_id AND x.status = 'active' AND x.status_changed_at < now() - ${quiet})
+      AND EXISTS (SELECT 1 FROM tenants x WHERE x.id = c.organization_id AND x.status = 'active' AND x.status_changed_at < now() - ${quiet})
       AND ${quietChannelSql(channelType, quiet, tables, h)}
       ${insideOpenChannels.join('\n      ')}
       LIMIT ${batchSize}
@@ -147,7 +147,7 @@ const countedTenantKinds = objectEntries(appConfig.tenantKinds)
  */
 export const quietTenantsSql = (tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {
   const after = intervalOf(lifecyclePeriods.quietOrganization.period);
-  return `SELECT t.id FROM tenants t JOIN ${tables.organization} c ON c.tenant_id = t.id
+  return `SELECT t.id FROM tenants t JOIN ${tables.organization} c ON c.id = t.id
     WHERE t.status = 'active' AND t.expires_at IS NULL AND coalesce(t.updated_at, t.created_at) < now() - ${after}
       AND t.kind = ANY (ARRAY[${countedTenantKinds.join(', ')}]::text[])
       AND NOT EXISTS (SELECT 1 FROM active_days d WHERE d.organization_id = c.id AND d.last_day >= (now() - ${after})::date)

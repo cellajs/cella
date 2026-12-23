@@ -40,24 +40,24 @@ afterEach(async () => await clearDatabase());
 describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite deferral', async () => {
   const call = await createAppClient();
 
-  const emailDrafts = async (organization: Parameters<typeof emailDraftInvitations>[1]['organization'] & { id: string; tenantId: string }) => {
-    const tenant = await loadTenant(organization.tenantId);
-    if (!tenant) throw new Error(`no tenant ${organization.tenantId}`);
-    const ctx = { var: { db, tenantId: tenant.id, tenant } };
+  const emailDrafts = async (organization: Parameters<typeof emailDraftInvitations>[1]['organization'] & { id: string }) => {
+    const tenant = await loadTenant(organization.id);
+    if (!tenant) throw new Error(`no tenant ${organization.id}`);
+    const ctx = { var: { db, organizationId: organization.id, tenant } };
     return (await emailDraftInvitations(ctx, { channelIds: [organization.id], organization })).length;
   };
   const otherLanguage = appConfig.languageCodes.find((language) => language !== appConfig.defaultLanguageCode);
 
   const createDraftOrgWorld = async () => {
     const organization = await createTestOrganization({ publishedAt: null });
-    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
     const sessionCookie = await createTestSession(admin, { steppedUpVia: 'email' });
     return { organization, admin, sessionCookie };
   };
 
-  const publish = (organization: { id: string; tenantId: string }, sessionCookie: string) =>
+  const publish = (organization: { id: string }, sessionCookie: string) =>
     call(publishOrganization, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
 
@@ -111,7 +111,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   it('refuses a member who publishes, leaving the draft and its draft invitations as they were', async () => {
     const { organization, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['draft@example.com'], memberRole, sessionCookie);
-    const member = await createOrganizationAdminUser('member@example.com', organization.id, memberRole, organization.tenantId);
+    const member = await createOrganizationAdminUser('member@example.com', organization.id, memberRole);
 
     const { response } = await publish(organization, await createTestSession(member));
     expect(response.status).toBe(403);
@@ -147,7 +147,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const [draftRow] = await getInactiveRows(organization.id);
 
     const { response } = await call(resendInvitation, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: draftRow.id },
+      path: { organizationId: organization.id, invitationId: draftRow.id },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     expect(response.status).toBe(204);
@@ -161,7 +161,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
   it("names the inviter in a draft invitation's email, whoever publishes", async () => {
     const { organization, admin, sessionCookie } = await createDraftOrgWorld();
     await inviteToOrganization(organization, ['draft@example.com'], memberRole, sessionCookie);
-    const publisher = await createOrganizationAdminUser('publisher@example.com', organization.id, adminRole, organization.tenantId);
+    const publisher = await createOrganizationAdminUser('publisher@example.com', organization.id, adminRole);
 
     await publish(organization, await createTestSession(publisher));
 
@@ -171,7 +171,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
   it.skipIf(!otherLanguage)("emails a draft invitation in the organization's language at the publish", async () => {
     const organization = await createTestOrganization({ publishedAt: null, defaultLanguageCode: otherLanguage });
-    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
     const sessionCookie = await createTestSession(admin);
     await inviteToOrganization(organization, ['draft@example.com'], memberRole, sessionCookie);
 
@@ -222,7 +222,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(await emailDrafts(organization)).toBe(0);
     await db.update(organizationsTable).set({ publishedAt: new Date().toISOString() }).where(eq(organizationsTable.id, organization.id));
     await call(resendInvitation, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: failed.id },
+      path: { organizationId: organization.id, invitationId: failed.id },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     const [link, ...more] = await linksOf(failed.id);
@@ -248,7 +248,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
   it('dispatches nothing for a published context whose invitations were emailed when they were made', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
     await inviteToOrganization(organization, ['emailed@example.com'], memberRole, await createTestSession(admin));
     const [emailed] = await getInactiveRows(organization.id);
     const [emailedLink] = await linksOf(emailed.id);
@@ -270,7 +270,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     const [dispatchedLink] = await linksOf(draftRow.id);
 
     await call(resendInvitation, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id, invitationId: draftRow.id },
+      path: { organizationId: organization.id, invitationId: draftRow.id },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
     const links = await linksOf(draftRow.id);
@@ -278,7 +278,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
     expect(links[0].id).not.toBe(dispatchedLink.id);
 
     const answer = await call(listInvitations, {
-      path: { tenantId: organization.tenantId, organizationId: organization.id },
+      path: { organizationId: organization.id },
       query: { channelId: organization.id, channelType: 'organization' },
       headers: { ...defaultHeaders, Cookie: sessionCookie },
     });
@@ -288,7 +288,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
   it('sends a pending invitation again when its address is added again a day later', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
     const sessionCookie = await createTestSession(admin);
     const invitee = await createTestUser('pending@example.com');
 
@@ -308,7 +308,7 @@ describe.skipIf(!hierarchy.canDraft('organization'))('Draft context invite defer
 
   it('reminds a pending invitation to a new address with a fresh link that retires the one emailed before', async () => {
     const organization = await createTestOrganization();
-    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole, organization.tenantId);
+    const admin = await createOrganizationAdminUser('admin@example.com', organization.id, adminRole);
     const sessionCookie = await createTestSession(admin);
     const newcomer = 'newcomer@example.com';
 
