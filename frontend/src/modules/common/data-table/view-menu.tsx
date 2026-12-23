@@ -83,10 +83,9 @@ export function ViewMenu<TRow extends object>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const id = `view-menu-${useId()}`;
 
-  // Columns without a text name (checkbox, ellipsis) and columns the grid hides at this breakpoint have nothing to list
-  const toggleable = (columns ?? []).filter(
-    (column) => typeof column.name === 'string' && column.name && isBreakpointWithin(breakpoint, column.minBreakpoint, column.maxBreakpoint),
-  );
+  // Columns without a text name (checkbox, ellipsis) have nothing to list; one this width hides is listed unchecked
+  const toggleable = (columns ?? []).filter((column) => typeof column.name === 'string' && column.name);
+  const isShown = (column: TableColumn<TRow>) => !column.hidden && isBreakpointWithin(breakpoint, column.minBreakpoint, column.maxBreakpoint);
   const columnsShown = setColumns && toggleable.length > 1;
   const hasHidden = columnsShown && hidesDefaultColumn;
 
@@ -116,8 +115,8 @@ export function ViewMenu<TRow extends object>({
         {toggleable.map((column) => (
           <DropdownToggleItem
             key={column.key}
-            checked={!column.hidden}
-            onCheckedChange={() => setColumns((prev) => prev.map((item) => (item.key === column.key ? { ...item, hidden: !item.hidden } : item)))}
+            checked={isShown(column)}
+            onCheckedChange={() => setColumns((prev) => prev.map((item) => (item.key === column.key ? { ...item, hidden: isShown(item) } : item)))}
           >
             {column.name}
           </DropdownToggleItem>

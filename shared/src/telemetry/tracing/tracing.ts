@@ -20,3 +20,9 @@ export function remoteParentContext(parent: Pick<TraceContext, 'traceId' | 'span
   const { traceId, spanId, traceFlags = TraceFlags.SAMPLED } = parent;
   return trace.setSpanContext(ROOT_CONTEXT, { traceId, spanId, traceFlags, isRemote: true });
 }
+
+/** Whether the active span records and is sampled: an exception it records reaches the sink on it. */
+export const activeSpanIsSampled = (): boolean => {
+  const span = trace.getActiveSpan();
+  return !!span?.isRecording() && (span.spanContext().traceFlags & TraceFlags.SAMPLED) !== 0;
+};

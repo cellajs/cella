@@ -3,6 +3,7 @@
 import { resourceLimits } from '../constants';
 import type { PendingEntry } from '../types';
 import { log } from './pino';
+import { recordedOnSpan } from './tracing';
 
 /**
  * Batches committed source transactions into flushes spaced by `windowMs` or triggered immediately at `batchSize`.
@@ -139,7 +140,12 @@ export class FlushBuffer {
     if (this.closedByFailure) return;
     this.closedByFailure = true;
     this.dropPending();
-    log.error('Flush failed: position not acknowledged, reading again from the last acknowledged one', { err: error, changeCount, position });
+    log.error('Flush failed: position not acknowledged, reading again from the last acknowledged one', {
+      err: error,
+      changeCount,
+      position,
+      ...(recordedOnSpan(error) && { spanHoldsException: true }),
+    });
     this.onFailed?.(error, position);
   }
 

@@ -5,6 +5,7 @@ import type { EntityType, ResourceType } from 'shared';
 import { securityEventPrefix } from 'shared/sync/replication';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
+import { maxLength } from '#/db/utils/constraints';
 import { onBackendModuleRegister } from '#/lib/module';
 import { currentWriteProvenance } from '#/lib/write-provenance';
 import type { ActivityOutcome } from '#/modules/activities/activities-db';
@@ -52,7 +53,8 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
     const details: ActivityDetails = {};
     for (const key of declaration.details ?? []) {
       const value = facts.details?.[key];
-      if (value !== undefined) details[key] = value;
+      // CDC rejects a whole activity with a detail longer than this.
+      if (value !== undefined) details[key] = typeof value === 'string' ? value.slice(0, maxLength.field) : value;
     }
     const provenance = (await currentWriteProvenance(actorId)) ?? {
       source: 'none' as const,
@@ -92,7 +94,7 @@ const quietUntilByDenial = new Map<string, number>();
  * The key names no path: ids in a path would give each refusal a key of its own.
  */
 export function recordDenial(ctx: RequestContext, errorType: string): void {
-  const { actor, operationId } = ctx.var;
+  const { actor, operationId, organizationId } = ctx.var;
   const ip = getIp(ctx);
   const subnet = ip ? toSubnet(ip) : null;
   const key = `${actor?.id ?? (subnet ? hashSubnet(subnet) : '')}:${operationId ?? ''}:${errorType}`;
@@ -107,5 +109,6 @@ export function recordDenial(ctx: RequestContext, errorType: string): void {
   }
   quietUntilByDenial.set(key, now + denialWindowMs);
 
-  void recordSecurityEvent('authz.denied', { outcome: 'denied', details: { operationId: operationId ?? null, type: errorType } });
+  // A guard sets the organization once it lets the request in: its own rejection holds none.
+  void recordSecurityEvent('authz.denied', { outcome: 'denied', organizationId, details: { operationId: operationId ?? null, type: errorType } });
 }

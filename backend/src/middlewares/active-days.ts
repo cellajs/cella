@@ -122,7 +122,7 @@ interface UsageRequest {
   organization: { id: string; timeZone: string | null };
   user?: { id: string };
   proof?: { type: ProofType };
-  /** The HTTP status of the response the client gets. */
+  /** The status a request counts by: the response's, or behind a redirect the rejection's. */
   status: number;
   /** A read the browser made on its own (`isBackgroundRead`). */
   background?: boolean;
@@ -130,7 +130,7 @@ interface UsageRequest {
 
 /**
  * Returns active days for a request at `at`. The first request of a day starts stamping asynchronously and returns only `day`.
- * Requests returning >= 400 and background reads do not stamp.
+ * Requests of a status >= 400 and background reads do not stamp.
  */
 export const usageDays = ({ tenant, organization, user, proof, status, background }: UsageRequest, at: Date): UsageDays => {
   const day = calendarDay(at, organization.timeZone);

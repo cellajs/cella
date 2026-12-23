@@ -261,6 +261,28 @@ jobs:
           count=$(pnpm --silent biome lint --config-path=biome.types.jsonc --only=suspicious/noImportCycles --reporter=github 2>/dev/null | grep -c noImportCycles || true)
           echo "Value import cycles: $count" >> "$GITHUB_STEP_SUMMARY"
 
+  # Apps track `main`: the core suites run on an app-shaped config before a template PR merges.
+  # Skipped in a private repository: an app, whose check has no `config.template.ts` and would bill minutes for nothing.
+  app-shape:
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the workspace
+        uses: ./.github/actions/install-workspace
+        with:
+          env-files: true
+
+      - name: Run the core suites on an app-shaped config
+        run: pnpm shape:check app --maxWorkers=100%
+
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
   docker-images:
     if: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) }}
@@ -340,6 +362,7 @@ jobs:
       - frontend-build
       - build-services
       - test
+      - app-shape
       - docker-images
       - release-applied
     runs-on: ubuntu-latest

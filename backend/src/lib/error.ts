@@ -6,6 +6,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { appConfig, MissingAncestorError, type Severity } from 'shared';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
 import { redactUrl } from 'shared/telemetry/redact-url';
+import { activeSpanIsSampled } from 'shared/telemetry/tracing';
 import type { Env } from '#/core/context';
 import { AppError, type AppErrorStatus, type ErrorKey, errorTitle } from '#/core/error';
 import { checksAuthoringRules, clientPath, undocumentedErrorStatus } from '#/core/openapi-validation';
@@ -116,7 +117,12 @@ type ErrorLogFields = Record<string, string | undefined>;
 interface ToClientErrorOpts {
   /** Keep a 5xx error's own message as its detail; defaults to true in development and test only. */
   exposeServerMessage?: boolean;
+  /** Whether the caller's sampled span records the exception of a crash (`isCrash`); defaults to false. */
+  spanRecordsCrash?: boolean;
 }
+
+/** Whether a response is a crash: 500 or above, and no `AppError` typed it other than `server_error`. */
+const isCrash = (err: unknown, status: number, type: ErrorKey) => status >= 500 && !(err instanceof AppError && type !== 'server_error');
 
 const missingAncestorError = (err: MissingAncestorError) =>
   new AppError(400, 'missing_ancestor', 'error', {
@@ -131,15 +137,17 @@ const missingAncestorError = (err: MissingAncestorError) =>
 export function toClientError(
   thrown: unknown,
   logFields: ErrorLogFields = {},
-  { exposeServerMessage = exposesServerMessages() }: ToClientErrorOpts = {},
+  { exposeServerMessage = exposesServerMessages(), spanRecordsCrash = false }: ToClientErrorOpts = {},
 ): ClientError {
   const err = thrown instanceof MissingAncestorError ? missingAncestorError(thrown) : thrown;
   const fields = Object.fromEntries(Object.entries(logFields).filter(([, value]) => value !== undefined));
   const hideIfServerError = (status: number, message: string) => (status >= 500 && !exposeServerMessage ? 'Internal server error' : message);
+  // A monitor counts a crash from the span that records it and skips a log line with this mark.
+  const onSpan = (status: number, type: ErrorKey) => (spanRecordsCrash && isCrash(err, status, type) ? { spanHoldsException: true as const } : {});
 
   // An `AppError` or an `HTTPException` keeps the status it chose, even when an unavailable database caused it.
   if (!(err instanceof AppError) && !(err instanceof HTTPException) && isDatabaseUnavailable(err)) {
-    log.error('Database unavailable', { err, ...fields });
+    log.error('Database unavailable', { err, ...fields, ...onSpan(503, 'service_unavailable') });
     return {
       ...jsonClientError('service_unavailable', 503, 'Service temporarily unavailable, please retry', 'error'),
       meta: { retryAfter: unavailableRetryAfter },
@@ -186,6 +194,7 @@ export function toClientError(
           // The code and constraint only: a database error's detail quotes the row's values.
           ...(pgError && { pgCode: pgError.code, pgConstraint: pgError.constraint }),
           ...(meta && { meta }),
+          ...onSpan(status, type),
         }
       : undefined,
   );
@@ -198,16 +207,34 @@ export function toClientError(
   };
 }
 
+/**
+ * A reason a request span records: a lower snake case word, which no UUID, address or free text is. A call site never
+ * puts an id in `meta.reason`.
+ */
+const refusalReasonPattern = /^[a-z][a-z0-9_]{0,63}$/;
+
+/**
+ * Why a request was rejected, for its span: the `refusalReason` of the rejecting code's `AppError`, else the error's
+ * `meta.reason`, else for a `forbidden` its subject: `tenant`, `people` for a user, `row` for another entity.
+ * @returns Undefined where no reason is a lower snake case word of at most 64 characters and no subject applies.
+ */
+const refusalReasonOf = (named: string | undefined, { type, entityType, meta }: ClientError): string | undefined => {
+  const reason = [named, meta?.reason].find((value): value is string => typeof value === 'string' && refusalReasonPattern.test(value));
+  if (reason || type !== 'forbidden') return reason;
+  if (meta?.resource === 'tenant') return 'tenant';
+  if (entityType) return entityType === 'user' ? 'people' : 'row';
+  return undefined;
+};
+
 /** Global error handler for Hono API routes. */
 export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
   // Redact secret path segments before logging or responding: Pino key redaction cannot inspect `path`.
   const safePath = redactUrl(clientPath(ctx.req.path));
-  const answered = toClientError(err, {
-    path: safePath,
-    method: ctx.req.method,
-    userId: ctx.get('user')?.id,
-    organizationId: ctx.get('organization')?.id,
-  });
+  const answered = toClientError(
+    err,
+    { path: safePath, method: ctx.req.method, userId: ctx.get('user')?.id, organizationId: ctx.get('organization')?.id },
+    { spanRecordsCrash: activeSpanIsSampled() },
+  );
 
   // Undocumented error statuses fail in tests (500 with fix hint) and warn in development.
   const undocumented = checksAuthoringRules ? undocumentedErrorStatus(ctx.var.operationId, answered.status, answered.type) : undefined;
@@ -218,12 +245,18 @@ export const appErrorHandler: ErrorHandler<Env> = (err, ctx) => {
 
   // Rate limiters read this status because redirects below return 302 for any error.
   ctx.set('errorStatus', clientError.status);
+  // A 4xx or a 5xx the code typed is a rejection, set on the context for the request span to read once the chain returns.
+  const refused = !isCrash(err, clientError.status, clientError.type);
+  if (refused) {
+    const reason = refusalReasonOf(err instanceof AppError ? err.refusalReason : undefined, clientError);
+    ctx.set('refusal', { type: clientError.type, status: clientError.status, ...(reason && { reason }) });
+  }
   // Only a 403 is recorded here: rate limiters record a 401, and a 404 hides whether its subject exists.
   if (clientError.status === 403) recordDenial(ctx, clientError.type);
 
-  // Only a 5xx is recorded on the request span: by the OpenTelemetry convention a 4xx records no exception.
+  // Only a crash is recorded on the request span: by the OpenTelemetry convention a 4xx records no exception, and a typed 5xx crashed nothing.
   const traced = withoutFailedQuery(err);
-  ctx.error = clientError.status >= 500 && traced instanceof Error ? traced : undefined;
+  ctx.error = !refused && traced instanceof Error ? traced : undefined;
 
   // A 429 or 503 that states its wait sends the `Retry-After` its response documents, a redirect included.
   const retryAfter = clientError.status === 429 || clientError.status === 503 ? clientError.meta?.retryAfter : undefined;

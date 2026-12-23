@@ -25,7 +25,7 @@ Every Node service shares one OpenTelemetry setup (`shared/src/telemetry/otel.ts
           └── with DSN: traceparent + session.id on API calls ──▶ backend
 ```
 
-Every signal identifies its origin with `service.name` (`{slug}-<name>`, using `SERVICE` for backend-image processes), release (`RELEASE_SHA` or commit SHA, shared with the browser), environment (mode), and `service.instance.id` (per process on spans and metrics).
+Every signal identifies its origin with `service.name` (`{slug}-<name>`, using `SERVICE` for backend-image processes), release (`RELEASE_SHA` or commit SHA, shared with the browser), environment (mode), and `service.instance.id` (per process on spans, metrics and the records of named events).
 
 ## Destination
 
@@ -50,6 +50,31 @@ The browser uses Sentry's SDK ([monitoring.ts](../../frontend/src/lib/monitoring
 ## App counts
 
 Monitors can trigger an on-demand count export with `POST /public/metrics:send-counts` (empty JSON body, no auth required; returns `202`, `429` during its 10-minute cooldown, or `409 telemetry_export_off`). The API asynchronously exports non-PII totals and per-organization role/entity counts from CDC's channel counters as a single `app.counts` OTLP log record, excluding drafts and demo/test tenants.
+
+## Named events
+
+A named event is an act a monitor counts, such as `membership.created` or `auth.sign_in`. Its type is an object and a verb in the past tense, lowercase with a dot between.
+
+Most named events come from CDC. Once a flush commits, CDC sends one record for each change and each security event on its export list. A change delivered again sends nothing. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
+
+The list counts:
+
+- a sign-up, and a seat in an organization given or ended, by the operation or job that wrote
+- a role moved, by the new role
+- an invitation made or declined, and a tenant's status moved, by the status
+- a sign-in, a sign-out and a step-up, by outcome
+- sessions ended, by reason, and MFA or a factor turned on or off, by factor
+
+A rejected request sends nothing: a monitor counts rejections from request spans. A bundle's security events stay in the app.
+
+The backend sends the few named events no captured table holds, through [send-named-event.ts](../../backend/src/lib/send-named-event.ts): a mail by its template, a cron job's outcome by its name, and a sign-up link mailed to an address without an account.
+
+The record leaves through the OpenTelemetry Logs API to the same destination as the log lines. Its event name and its body are the type. Its attributes are:
+
+- the detail a count splits by, under its own key, and `event.split_by`, which holds its key
+- the place's ids, under the names a log record gives them: `tenant.id`, `tenant.kind`, `organization.id`, `user.id` and `request.id`
+
+A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. A security event's record holds neither its subject nor its other details: its activity keeps them. A record CDC sends carries the moment of its change and links to the span its write ran in.
 
 ## Instrumenting a service
 
@@ -77,6 +102,8 @@ Monitors can trigger an on-demand count export with `POST /public/metrics:send-c
 
 **Logs:** Log records attach their active trace/span IDs, map logged errors to `exception.*`, and keep request log bodies free of raw paths (path/query go into redacted attributes). CamelCase IDs (`tenantId`, `tenantKind`, `organizationId`, `userId`, `requestId`) map automatically to dotted OTel keys (`tenant.id`, `organization.id`, `user.id`, `request.id`), **except `sessionId`**, which is never mapped to `session.id` because `session.id` identifies the browser page load.
 
+A log line whose sampled span records its exception carries `spanHoldsException`, and repeats of it are counted apart from other lines: a monitor counts that exception from the span alone.
+
 ## Redaction
 
 `redactUrl` ([redact-url.ts](../../shared/src/telemetry/redact-url.ts)) strips secrets from URLs (magic links, OAuth callbacks) across spans, logs, and browser reports. [redacting-span-processor.ts](../../shared/src/telemetry/tracing/redacting-span-processor.ts) runs before export and also drops caller IP addresses. When adding a token route or query parameter, register it in `secretPathTemplates` or `sensitiveQueryKeys`.
@@ -88,7 +115,25 @@ An edit produces two traces joined by its activity row:
 - **Request trace:** Started by the API server span (or continued from the browser's `traceparent` when a DSN is configured).
 - **Change trace:** Started by CDC per change and continued via `_trace` in `sync.activitybus.receive`; the activity row records the originating request's trace ID. SSE frames carry no trace context.
 
-Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.id`/`kind`, `organization.id`/`name`/`timezone`, `request.background`, and organization usage days (`usage.day`, `usage.previous_day`, `usage.previous_project_day`; omitted for 4xx+ responses, API keys, background reads, and uncounted tenant kinds). Only 5xx responses record span exceptions.
+Request spans record `session.id` (from incoming `baggage`, which services read without forwarding), `user.id`, `proof.type` (`session`, `api_key`, `access_token`) or `proof.presented` on unauthenticated calls, `tenant.id`/`kind`, `organization.id`/`name`/`timezone`, and `request.background`.
+
+A request span also records three facts about who asked:
+
+- `user.roles`: a list with the user's role in the request's organization. Only a membership of the organization itself adds one. An API key, and a person who belongs to a channel alone, get none
+- `user.system_admin`: `true` on a session's request of a system admin. In an organization they act as its member, and this mark alone tells their request from another member's
+- `request.id`: the id in its response's `X-Request-Id` header and its log lines
+
+When a user acts by a session or an access token, a request in an organization also records the user's active days before it: `usage.previous_day` in the organization and `usage.previous_project_day` in any organization. The attributes are omitted for 4xx+ responses, rejections behind a redirect, API keys, background reads and uncounted tenant kinds.
+
+A request the error handler responds to with an error below 500 is a rejection, and so is one of 500 or above with a type the code chose, such as `service_unavailable`. An error no code typed is a crash: its type is `server_error`. A rejection's span records three attributes:
+
+- `refusal.type`: the error's type, as the client reads it
+- `refusal.status`: the error's own status, also when the response to a rejected navigation is a redirect
+- `refusal.reason`: why, where one type has several causes, as a lower snake case word such as `csrf` or a limiter's key
+
+A monitor counts a rejection by its `refusal.type`, whatever the span's status. A reason can be finer than the response: the span tells a revoked API key from an expired one, and the client reads `invalid_api_key` for both, as for an unknown key.
+
+A request span records an exception only for a crash.
 
 ## Health endpoints
 

@@ -146,6 +146,8 @@ export const appShapeLeaves: readonly TemplateLeaf[] = [
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },
   { path: 'enabledAuthMethods', replace: [", 'sso'", ''] },
+  // Most apps declare no federation
+  { path: 'federations', value: '{} as Record<string, FederationConfig>' },
 ];
 
 /** The one app-shape edit outside the config literal: a stricter member policy. */

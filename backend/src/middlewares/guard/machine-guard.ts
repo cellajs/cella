@@ -17,7 +17,7 @@ import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
 import { findActiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
-import { apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { type ApiKeyRefusal, apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
@@ -26,6 +26,16 @@ import { findUserModelsByIds } from '#/modules/user/user-queries';
 
 /** Returns a 401 rejecting a machine proof with `meta.reason`. */
 export const unauthorized = (reason: string) => new AppError(401, 'unauthorized', 'warn', { meta: { reason } });
+
+/**
+ * The 401 of a key that does not authenticate. The response to a revoked or expired key holds `invalid_api_key`, as for
+ * an unknown key: telling a caller that a key was once valid would disclose it. The request span records the finer reason.
+ */
+const apiKeyRefused = (refusal: ApiKeyRefusal) =>
+  new AppError(401, 'unauthorized', 'warn', {
+    meta: { reason: refusal === 'service_account_disabled' ? refusal : 'invalid_api_key' },
+    refusalReason: refusal,
+  });
 
 /** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
 export const challengeRefusal = async <T>(ctx: RequestContext, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
@@ -121,7 +131,7 @@ const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: '
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
   const refusal = apiKeyRefusal(found);
-  if (refusal) throw unauthorized(refusal);
+  if (refusal) throw apiKeyRefused(refusal);
   updateLastSeenAt(found.account.id);
   return found.account;
 };
@@ -136,7 +146,7 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
   const resolved = await resolveApiKey(parsed.hash);
   if (!resolved) throw unauthorized('invalid_api_key');
   const refusal = apiKeyRefusal(resolved);
-  if (refusal) throw unauthorized(refusal);
+  if (refusal) throw apiKeyRefused(refusal);
   const { apiKey, account } = resolved;
   updateLastSeenAt(account.id);
   await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });

@@ -35,9 +35,9 @@ export interface Reservation {
  * Counts an attempt in every tier before guarded work runs (parallel bursts pass at most `points` attempts).
  * Rejections neither count nor block in any tier; store failures leave the attempt uncounted in that tier.
  * @returns Reservation to settle with `settleTiers` once the outcome is known.
- * @throws AppError 429 `too_many_requests` (or `refusalType`) while a tier is spent.
+ * @throws AppError 429 `too_many_requests` (or `refusalType`) while a tier is spent, with `refusalReason`.
  */
-export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey): Promise<Reservation> => {
+export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: ErrorKey, refusalReason?: string): Promise<Reservation> => {
   const reservation: Reservation = { key, held: [] };
   for (const tier of tiers) {
     let taken: AttemptReservation;
@@ -49,7 +49,7 @@ export const reserveTiers = async (tiers: Tier[], key: string, refusalType?: Err
     }
     if (!taken.allowed) {
       await settleTiers(reservation, 'other');
-      return refuseRateLimited(taken.state, refusalType);
+      return refuseRateLimited(taken.state, refusalType, refusalReason);
     }
     reservation.held.push({ tier, store: taken.store, count: taken.state.consumedPoints });
   }

@@ -3,8 +3,10 @@
 import { SpanStatusCode, trace } from '@opentelemetry/api';
 import type { PgBoss, Queue } from 'pg-boss';
 import { withoutFailedQuery } from 'shared/telemetry/failed-query';
+import { activeSpanIsSampled } from 'shared/telemetry/tracing';
 import { type BackendJob, type BackendQueue, type BackendQueueHandler, getBackendJobs, getBackendQueues } from '#/lib/module';
 import { baseLog } from '#/lib/pino';
+import { sendNamedEvent } from '#/lib/send-named-event';
 import { runAsJob } from '#/lib/write-provenance';
 
 function cronQueueOptions(job: BackendJob): Omit<Queue, 'name'> {
@@ -108,8 +110,14 @@ export async function workDeclared(boss: PgBoss): Promise<void> {
         try {
           await runAsJob(job.name, () => job.run());
           baseLog.info(`jobs: ${job.name} completed`, { ms: Date.now() - startedAt });
+          sendNamedEvent('job.completed', { key: 'job', value: job.name });
         } catch (error) {
-          baseLog.error(`jobs: ${job.name} failed`, { err: error, ms: Date.now() - startedAt });
+          baseLog.error(`jobs: ${job.name} failed`, {
+            err: error,
+            ms: Date.now() - startedAt,
+            ...(activeSpanIsSampled() && { spanHoldsException: true }),
+          });
+          sendNamedEvent('job.failed', { key: 'job', value: job.name });
           throw error;
         }
       }),
@@ -125,7 +133,11 @@ const workHandler =
       try {
         return await runAsJob(name, () => handler(jobs));
       } catch (error) {
-        baseLog.error(`jobs: ${name} handler failed`, { err: error, jobs: jobs.map((job) => job.id) });
+        baseLog.error(`jobs: ${name} handler failed`, {
+          err: error,
+          jobs: jobs.map((job) => job.id),
+          ...(activeSpanIsSampled() && { spanHoldsException: true }),
+        });
         throw error;
       }
     });
