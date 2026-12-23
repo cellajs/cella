@@ -234,7 +234,7 @@ export function SearchOptionsList({
       {(latestRecent || recentlyOpened) && (
         <div className="border-b last:border-b-0">
           {latestRecent && (
-            <ComboboxGroup aria-label={t('c:history')} className="p-1">
+            <ComboboxGroup aria-label={t('c:history')} className={cn('p-1', recentlyOpened && 'border-b border-dashed')}>
               <ComboboxItem
                 value={{ type: 'recent', recent: latestRecent } satisfies SearchSelection}
                 className={cn('group/recent justify-between pr-1', suggestionRowClass)}

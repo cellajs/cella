@@ -274,9 +274,7 @@ export function verifyCallbackSignature(transloadit: string, signature: string):
 
 /** An Assembly's state, in a bundle volume's terms. */
 export type AssemblyOutcome =
-  | { kind: 'running' }
-  | { kind: 'completed'; filesMissing: number }
-  | { kind: 'failed'; failure: 'packing_failed' | 'upload_aborted' | 'canceled' };
+  { kind: 'running' } | { kind: 'completed'; filesMissing: number } | { kind: 'failed'; failure: 'packing_failed' | 'upload_aborted' | 'canceled' };
 
 /** A bundle volume's outcome from an Assembly status; `filesMissing` counts import steps with an ignored error. */
 export function assemblyOutcome(status: AssemblyStatus): AssemblyOutcome {

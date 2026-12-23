@@ -278,8 +278,7 @@ export function AppSearch() {
       recentlyOpened={
         !showsResults &&
         recentlyOpened.length > 0 && (
-          <ComboboxGroup className="p-1">
-            <ComboboxGroupLabel>{t('c:recently_opened')}</ComboboxGroupLabel>
+          <ComboboxGroup aria-label={t('c:recently_opened')} className="p-1">
             {recentlyOpened.map((item) => (
               <ResultRow
                 key={item.id}

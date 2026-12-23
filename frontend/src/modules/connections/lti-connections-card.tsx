@@ -170,7 +170,7 @@ export function LtiConnectionsList({ organization }: { organization: EnrichedOrg
 
   return (
     <div className="flex flex-col gap-3">
-      <TileListHeading title={t('c:lti_connections')} count={connections.length} help={t('c:lti_connections.text')}>
+      <TileListHeading title={t('c:lti_connections')} help={t('c:lti_connections.text')}>
         <Button className="-mr-2" variant="ghost" size="sm" loading={isPending} onClick={onCreateLink}>
           <LinkIcon />
           {t('c:connect')}

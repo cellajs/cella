@@ -122,7 +122,7 @@ export function AccountAuthenticationCard() {
         {isAuthMethodEnabled('passkey') && isAuthMethodEnabled('totp') && (
           <>
             <HelpText content={t('c:mfa.text')} className="mb-3">
-              <h3 className="group-label">{t('c:mfa')}</h3>
+              <h3 className="text-sm font-medium">{t('c:mfa')}</h3>
               {!user.mfaRequired && (
                 <Badge variant="success" soft className="max-sm:hidden">
                   {t('c:recommended')}
@@ -138,7 +138,7 @@ export function AccountAuthenticationCard() {
         {isAuthMethodEnabled('totp') && (
           <>
             <HelpText content={t('c:totp.text')} className="mb-3">
-              <h3 className="group-label">{t('c:totp')}</h3>
+              <h3 className="text-sm font-medium">{t('c:totp')}</h3>
             </HelpText>
             <Totp />
           </>
@@ -147,7 +147,7 @@ export function AccountAuthenticationCard() {
         {isAuthMethodEnabled('sso') && institutions.length > 0 && (
           <>
             <HelpText content={t('c:institution_accounts.text')} className="mb-3">
-              <h3 className="group-label">{t('c:institution_accounts')}</h3>
+              <h3 className="text-sm font-medium">{t('c:institution_accounts')}</h3>
             </HelpText>
             {toAdd && (
               <Alert variant="info" className="mb-3">
@@ -188,7 +188,7 @@ export function AccountAuthenticationCard() {
         {authData.secondaryEmails.length > 0 && (
           <>
             <HelpText content={t('c:secondary_emails.text')} className="mb-3">
-              <h3 className="group-label">{t('c:secondary_emails')}</h3>
+              <h3 className="text-sm font-medium">{t('c:secondary_emails')}</h3>
             </HelpText>
             <div className="mb-8 flex flex-col gap-2">
               {authData.secondaryEmails.map(({ id, email, provenAt }) => (

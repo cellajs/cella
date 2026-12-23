@@ -113,7 +113,7 @@ export function ChannelInvitationsList({ channel }: { channel: EnrichedChannel }
 
   return (
     <Accordion className="flex flex-col gap-2">
-      <TileListHeading title={t('c:pending_waiting')} count={total} />
+      <TileListHeading title={t('c:pending_waiting')} />
       {rows?.map((row) => (
         <PendingTile key={row.id} row={row} channel={channel} onResent={() => queryClient.invalidateQueries({ queryKey: queryOptions.queryKey })} />
       ))}
