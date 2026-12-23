@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, e18285a5)
 
 import process from 'node:process';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 import { printHeader } from './lib.mjs';
 
 // Finds controls a touch user cannot see but can tap: `hover:` never fires on touch, and `opacity-0` blocks no tap.
@@ -36,7 +36,7 @@ function invisibleControls() {
 
 printHeader();
 const { chromium } = await loadPlaywright();
-const session = email ? mintSession(email) : undefined;
+const session = email ? issueSession(email) : undefined;
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });

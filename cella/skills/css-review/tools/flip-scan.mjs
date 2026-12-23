@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 import { classSources, printHeader, repoRoot } from './lib.mjs';
 
 // Flips every class the frontend sets on body or html and reports how many elements each flip restyles.
@@ -42,7 +42,7 @@ async function restyledElements(cdp, page, flip) {
 
 printHeader();
 const { chromium } = await loadPlaywright();
-const session = email ? mintSession(email) : undefined;
+const session = email ? issueSession(email) : undefined;
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

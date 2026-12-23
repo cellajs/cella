@@ -9,7 +9,7 @@ generate: true
 
 # `refuse` is `reject` and `answer` is `response`, in every file, path and locale key
 
-The upgrade applies this alignment's rename table to the app's files and to its last upgrade point before it merges: every form of `refuse` becomes `reject`, and 58 names that held `answer` take new ones, in code, comments, paths and locale keys. Left to the app: one migration, its own lines that hold `answer`, and its own stored or monitored names.
+The upgrade applies this alignment's rename table to the app's files and to its last upgrade point before it merges: every form of `refuse` becomes `reject`, and 58 names that held `answer` take new ones, in code, comments, paths and locale keys; the session script `session:mint` is `session:issue`, a name the CLI calls. Left to the app: one migration, its own lines that hold `answer`, and its own stored or monitored names.
 
 ## What & why
 
@@ -39,7 +39,7 @@ pnpm cella align rename 20261223T1609-reject-and-response --write   # apply to t
 7. Not caught by the compiler: a monitor's readers. A request span carries `rejection.type`, `rejection.status` and `rejection.reason`, and a browser step that got no response reports the handled error `no_response`, not `unanswered`.
 8. Not caught by the compiler: an app's own SQL, runbooks or dashboards that hold `answered_at` or the import values `address_refused`, `token_refused` and `members_refused`.
 9. An app that added a version to the browser database in `local-user-db.ts` moves it past 5: version 5 carries a parked edit's reason over.
-10. The CLI rises to 0.24.0: the pentest adapter's field is `memberRejected`, which the table already wrote in the app's `cella/pentest.ts`.
+10. The CLI rises to 0.24.0: the pentest adapter's field is `memberRejected`, and the drive helper is `issueSession`, which runs the backend script `session:issue` (`backend/scripts/issue-session.ts`). The table already wrote all three in the app's files.
 
 ## Verify
 

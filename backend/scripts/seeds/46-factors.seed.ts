@@ -23,7 +23,7 @@ const db = getSeedDb();
  * admin gets the passkeys and the authenticator app of `DEV_ADMIN_PASSKEYS` and `DEV_ADMIN_TOTP_SECRET`, whose secret
  * replaces one set up by hand, and with both set its MFA is on. A passkey is bound to the host `localhost` and a code
  * depends on its secret alone: the developer's own serve every reseed and every app on this machine. The agent user
- * gets an authenticator app whose secret nobody keeps, and `session:mint` signs it in with that factor.
+ * gets an authenticator app whose secret nobody keeps, and `session:issue` signs it in with that factor.
  * `pnpm seed factors` brings a database seeded before it up to date.
  */
 export const factorsSeed = async () => {

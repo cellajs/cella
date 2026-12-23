@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, editorText, exactText, rowByName } from './driver-lib.mjs';
 
 const outDir = process.env.OUT_DIR ?? process.cwd();
@@ -16,7 +16,7 @@ const email = process.env.EMAIL ?? 'xbench-user-0000@xbench.local';
 const orgPath = process.env.ORG_PATH ?? '@xbench-org';
 
 const { chromium } = await loadPlaywright();
-const session = mintSession(email);
+const session = issueSession(email);
 const { frontendUrl: baseUrl, cookie: sessionCookie } = session;
 const attachmentsUrl = `${baseUrl}/${orgPath}/organization/attachments`;
 

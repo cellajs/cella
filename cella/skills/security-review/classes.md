@@ -474,7 +474,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** a developer laptop, which the infra review rates as the observer and operator keys (F6, F7).
 - **Merges:** the dev server's file access rules, the HMR socket's origin, Storybook code injection from the local network and from a website, `helpers.fake`, drizzle studio, `.env` on disk, seeded accounts, `--network host`, DNS rebinding against localhost.
 - **Advisories:** 149 (vite 118, storybook 21, vitest 8, faker 1, openapi-ts 1).
-- **Search:** start in `frontend/vite.config.ts`, `frontend/.storybook/`, `backend/scripts/drizzle-studio/`, `backend/scripts/seeds/` and `backend/compose.yaml`; grep `allowedHosts`, `viteFinal`, `0.0.0.0`, `mint-session`, `servePublic`, `serveInternal`, `startWsServer`, `startMcpService`, `startCdcService`, `/dev/emails`, `DATABASE_ADMIN_URL`. Drizzle Studio responds to every origin with `DATABASE_ADMIN_URL`: an accepted exposure, kept in `pnpm dev` by the developer's choice.
+- **Search:** start in `frontend/vite.config.ts`, `frontend/.storybook/`, `backend/scripts/drizzle-studio/`, `backend/scripts/seeds/` and `backend/compose.yaml`; grep `allowedHosts`, `viteFinal`, `0.0.0.0`, `issue-session`, `servePublic`, `serveInternal`, `startWsServer`, `startMcpService`, `startCdcService`, `/dev/emails`, `DATABASE_ADMIN_URL`. Drizzle Studio responds to every origin with `DATABASE_ADMIN_URL`: an accepted exposure, kept in `pnpm dev` by the developer's choice.
 - **Holds:**
   - Vite's default `allowedHosts` rejects a non-IP, non-localhost `Host`: DNS rebinding of an attacker hostname to the dev server returns 403.
   - Vite `server.fs.strict: true` and the `.env*`, `*.pem`, `*.key` deny list are the unmodified defaults; `vite.config.ts` does not set `fs`.
@@ -482,7 +482,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - Storybook binds `127.0.0.1` without `--host` and rejects unknown Host headers.
   - Vitest runs in CI and dev without `--ui` or `api`.
   - The internal listener rejects public peers before any route reads its secret.
-  - The mint-session script rejects running outside development and test. The seeded admin has no password.
+  - The issue-session script rejects running outside development and test. The seeded admin has no password.
   - The `factors` seed writes factors only in development and test, and `DEV_ADMIN_PASSKEYS` holds public keys alone. A passkey responds only for the host it was registered on, never a deployed domain.
 - **Asks:** what `pnpm dev`, `pnpm story` and `pnpm studio` bind to (loopback or every interface) and what a malicious page in the developer's browser reaches; one rule; the version minimums. These make up the bulk of live advisories over time; the rule matters more than any single bump.
 - **Not this class:** the supply chain of installing these packages, the lockfile, `minimumReleaseAge` and third-party scripts belong to F1. The `/dev/emails` preview route, request handling on the API listener and internal-route secrets belong to the A and C classes (A6 for the address check, B5 for the relay). Vite and Storybook build output shipped to production belongs to F1 and D1.

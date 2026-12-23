@@ -65,7 +65,10 @@
     "statusAnswer": "statusResponse",
     "token_answer": "token_response",
     "tokenAnswerSchema": "tokenResponseSchema",
-    "writeAnsweredRow": "writeReturnedRow"
+    "writeAnsweredRow": "writeReturnedRow",
+    "mintSession": "issueSession",
+    "session:mint": "session:issue",
+    "mint-session": "issue-session"
   },
   "keep": ["ECONNREFUSED", "connection refused", "faq.answer_"],
   "skip": ["**/node_modules/**", "**/gen/**", "**/*.gen.*", "pnpm-lock.yaml", "**/CHANGELOG.md", "cella/alignments/**", "backend/drizzle/**", "cella/AGENTS.md", "cella/a11y-ledger.json"],

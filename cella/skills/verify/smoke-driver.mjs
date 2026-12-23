@@ -15,8 +15,8 @@ import { parseEnv } from 'node:util';
 const { chromium } = createRequire(join(process.cwd(), 'frontend/package.json'))('playwright');
 
 /** A two-hour session; the mint prints the cookie and a curl line holding this checkout's API URL. */
-function mintSession(email) {
-  const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:mint', email, '2'], { encoding: 'utf8' });
+function issueSession(email) {
+  const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:issue', email, '2'], { encoding: 'utf8' });
   const cookieMatch = /^([\w-]+-session-v\d+)=(\S+)$/m.exec(minted.stdout);
   const apiMatch = /^curl (\S+)\/me /m.exec(minted.stdout);
   if (!cookieMatch || !apiMatch) throw new Error(`Could not mint a session for ${email}:\n${minted.stdout}\n${minted.stderr}`);
@@ -60,7 +60,7 @@ const responds = (url, accept) =>
   );
 
 // The session is a database row: the mint needs no running stack, and its output names the API URL.
-const session = mintSession(email);
+const session = issueSession(email);
 const { base, api } = session;
 log('target', { base, api, email: email, start: startCommand || '(attached)' });
 // Every service is a path under the app origin; a backend on its own port means a config from create-cella < 0.3.8

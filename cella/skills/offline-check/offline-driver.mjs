@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, exactText, rowByName } from '../two-tab-sync-test/driver-lib.mjs';
 
 const outDir = process.env.OUT_DIR ?? process.cwd();
@@ -27,7 +27,7 @@ const noConnection = errors.network_error;
 const parkedNotice = common['unsaveable_replaced.text'].split('{{name}}')[1].trim().slice(0, 30);
 
 const { chromium } = await loadPlaywright();
-const session = mintSession(email, { hours: 2 });
+const session = issueSession(email, { hours: 2 });
 const baseUrl = session.frontendUrl;
 
 const asserts = [];

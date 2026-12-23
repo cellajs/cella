@@ -94,7 +94,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     signing_keys: crud,
     oidc_payloads: crud,
     users: crud,
-    // `session:mint` (backend/scripts/mint-session.ts) deletes its own ended sessions on the runtime pool.
+    // `session:issue` (backend/scripts/issue-session.ts) deletes its own ended sessions on the runtime pool.
     sessions: crud,
     tokens: crud,
     passkeys: crud,

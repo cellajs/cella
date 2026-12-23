@@ -25,7 +25,7 @@ if (appConfig.mode !== 'development' && appConfig.mode !== 'test') {
   process.exit(1);
 }
 if (!email) {
-  console.error('Usage: pnpm --filter backend session:mint <email> [hours]');
+  console.error('Usage: pnpm --filter backend session:issue <email> [hours]');
   process.exit(1);
 }
 
@@ -36,7 +36,7 @@ if (!owner) {
 }
 
 // The user's sessions list shows a minted row; the name tells it apart from their own browsers
-const deviceName = 'session:mint';
+const deviceName = 'session:issue';
 const now = getIsoDate();
 
 // Ended mints of earlier runs would otherwise fill the user's sessions list for the retention period

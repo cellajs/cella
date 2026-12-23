@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 import { caretToEnd, editorText, exactText, rowByName } from './driver-lib.mjs';
 
 const outDir = process.env.OUT_DIR ?? process.cwd();
@@ -27,7 +27,7 @@ const relayUrl = process.env.RELAY;
 const strings = JSON.parse(readFileSync('shared/locales/en/common.json', 'utf8'));
 
 const { chromium } = await loadPlaywright();
-const sessions = { a: mintSession(email), b: mintSession(emailB), viewer: viewerEmail ? mintSession(viewerEmail) : null };
+const sessions = { a: issueSession(email), b: issueSession(emailB), viewer: viewerEmail ? issueSession(viewerEmail) : null };
 const cookies = { a: sessions.a.cookie, b: sessions.b.cookie, viewer: sessions.viewer?.cookie ?? null };
 const baseUrl = sessions.a.frontendUrl;
 const attachmentsUrl = `${baseUrl}/${orgPath}/organization/attachments`;
