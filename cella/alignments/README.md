@@ -88,7 +88,7 @@ Ship the alignment in the same PR as the breaking change:
    to its last upgrade point before it merges, so the rename itself brings no conflict. Make the template's own change
    with `pnpm cella align rename <id> --write`, and settle by hand first every line the table would get wrong.
    A stored name still needs `hints.json` and `data.sql`.
-   [reject-and-response](./20261223T1609-reject-and-response/README.md) ships all three.
+   [reject-and-response](./20261223T1509-reject-and-response/README.md) ships all three.
 10. Each half of a change is its own step with its own expected result: "the schema omits the
    field" and "every response goes through `withActorRefs`" are two steps.
 

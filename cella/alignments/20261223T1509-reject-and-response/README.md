@@ -24,14 +24,14 @@ Every app. API fields (`rejectedIds`, `rejectionReasons`, `rejectedEmails`, an L
 No script: the upgrade applies `renames.json` and commits the result on the upgrade branch with the trailer `Cella-Renames`. To apply the table outside an upgrade:
 
 ```sh
-pnpm cella align rename 20261223T1609-reject-and-response           # report only
-pnpm cella align rename 20261223T1609-reject-and-response --write   # apply to the tracked files
+pnpm cella align rename 20261223T1509-reject-and-response           # report only
+pnpm cella align rename 20261223T1509-reject-and-response --write   # apply to the tracked files
 ```
 
 ## Manual steps
 
 1. Read the rename commit for app lines that now read wrong: `git grep -n -i -E "reject(s|ed|ing)? to [a-z]"` over the app's own files finds "rejects to boot"; write "will not boot" or "does not".
-2. Run `pnpm generate --hints "$(cat cella/alignments/20261223T1609-reject-and-response/hints.json)"`: it renames `sync_state.answered_at` to `responded_at` and changes the check on `lti_contexts.import_issue`. Replace that check statement as `data.sql` says.
+2. Run `pnpm generate --hints "$(cat cella/alignments/20261223T1509-reject-and-response/hints.json)"`: it renames `sync_state.answered_at` to `responded_at` and changes the check on `lti_contexts.import_issue`. Replace that check statement as `data.sql` says.
 3. An app that stores either word (an enum value under a check, a column, an index, a jsonb key) adds its own rename hint and `UPDATE`: the table renames the app's code and never its migrations.
 4. `pnpm cella style` lists each of the app's own lines with `answer`. Pick by meaning: a server sends a `response` or `returns` a status, a function `returns`, a person `decides` on an invitation or `replies` to a message, a promise `resolves`.
 5. Caught by the compiler: an LTI tab's field is `blockReason` (the table made the app's `refusal` into `rejection`), with `ltiTabBlockReason` and `ltiTabBlockReasons`.
