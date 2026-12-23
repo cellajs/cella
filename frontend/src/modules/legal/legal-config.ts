@@ -2,10 +2,16 @@
 
 import { appConfig, hierarchy, isAuthMethodEnabled, nonEmpty } from 'shared';
 import { objectKeys } from 'shared/utils/object-keys';
-import { appDataTypes, appRetentionRows, appSubprocessors } from '~/modules/legal/legal-config.app';
-import type { LegalTexts, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
+import { appDataTypes, appPrivacyText, appRetentionRows, appSubprocessors } from '~/modules/legal/legal-config.app';
+import type { LegalSectionConfig, LegalTexts, RetentionRow, SharedDataType, Subprocessor } from '~/modules/legal/legal-types';
 
 export type LegalPageId = keyof typeof legalConfig;
+
+/** A privacy section followed by the sections `appPrivacyText` adds after it. */
+const withAppSections = (section: LegalSectionConfig): LegalSectionConfig[] => [
+  section,
+  ...appPrivacyText.flatMap((text) => ('after' in text && text.after === section.id ? [{ id: text.id, label: text.label }] : [])),
+];
 
 /** Sections are declared statically so the legal page needs no DOM scanning. */
 export const legalConfig = {
@@ -21,7 +27,7 @@ export const legalConfig = {
       { id: 'security', label: 'Security' },
       { id: 'your-rights', label: 'Your rights' },
       { id: 'changes', label: 'Policy changes' },
-    ],
+    ].flatMap(withAppSections),
   },
   terms: {
     label: 'c:terms_of_use',
