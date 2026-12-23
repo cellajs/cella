@@ -538,6 +538,10 @@
   background-color: rgb(9 9 11 / 0.62);
   color: #fff;
 }
+/* Over a name bar the badge centres on the picture above it: on the smallest tile it then clears the chip on the bar. */
+.bn-file-tile:has(.bn-file-tile-label) .bn-file-tile-play {
+  top: calc(50% - 1.375rem);
+}
 button.bn-file-tile-play {
   cursor: pointer;
 }
