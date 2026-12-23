@@ -92,8 +92,8 @@ export function frontendCsp(config: BuiltConfig, frameAncestors = "'self'"): str
     connectSrc,
     imgSrc,
     `media-src 'self' blob: data: ${cspOrigins.chatSupport} ${cspOrigins.s3Buckets} ${cspOrigins.s3Public} ${cspOrigins.s3Private}`,
-    // With `ltiPlatform` on, the app frames each LTI tool a tenant installs, at any HTTPS origin the tenant registered.
-    `frame-src 'self' ${cspOrigins.chatSupport}${config.has.ltiPlatform ? ' https:' : ''}`,
+    // Any HTTPS origin: the LTI tools a tenant installs, and the video players link cards name on their own sites.
+    `frame-src 'self' ${cspOrigins.chatSupport}${config.has.ltiPlatform || config.has.linkCards ? ' https:' : ''}`,
     `font-src 'self' data:`,
     `frame-ancestors ${frameAncestors}`,
     `object-src 'none'`,

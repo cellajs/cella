@@ -130,6 +130,18 @@ export const zStxBase = z.object({
 });
 
 /**
+ * What a link attachment shows of its page. Images are WebP copies in the public bucket; no field holds a URL the page chose for another site.
+ */
+export const zLinkCard = z.object({
+  url: z.string().max(2048),
+  kind: z.enum(['page', 'video', 'signIn']),
+  description: z.string().max(1000),
+  image: z.string().max(2048).nullable(),
+  icon: z.string().max(2048).nullable(),
+  playerUrl: z.string().max(2048).nullable(),
+});
+
+/**
  * A file or link attachment in an organization that syncs to clients for offline use. Stores metadata and storage keys rather than file bytes; clients fetch private files through presigned URLs.
  */
 export const zAttachment = z.object({
@@ -163,19 +175,7 @@ export const zAttachment = z.object({
     converted: z.string().max(2048).optional(),
     waveform: z.string().max(2048).optional(),
   }),
-  linkCard: z
-    .object({
-      url: z.string().max(2048),
-      description: z.string().max(1000),
-      publisher: z.string().max(200),
-      type: z.enum(['link', 'article', 'video']),
-      image: z.string().max(2048).nullable(),
-      icon: z.string().max(2048).nullable(),
-      width: z.int().gte(0),
-      height: z.int().gte(0),
-      fetchedAt: z.iso.datetime(),
-    })
-    .nullable(),
+  linkCard: zLinkCard.nullable(),
   fileReplacedAt: z.string().nullable(),
   fileReplacedBy: zActorRef.nullable(),
   publishedAt: z.string().nullable(),
@@ -403,16 +403,6 @@ export const zStreamSignal = z.object({
 export const zStreamError = z.object({
   code: z.enum(['unauthorized', 'session_replaced', 'access_changed', 'resync']),
   message: z.string(),
-});
-
-/**
- * External image copied into the public asset bucket (JPEG, PNG, GIF, or WebP up to 2 MB), served immutably under its content hash for use in media blocks.
- */
-export const zImageAsset = z.object({
-  url: z.string(),
-  width: z.int(),
-  height: z.int(),
-  contentType: z.enum(['image/jpeg', 'image/png', 'image/gif', 'image/webp']),
 });
 
 /**
@@ -923,19 +913,7 @@ export const zBatchCreateAttachmentsBody = z
       }),
       groupId: z.uuid().nullish(),
       convertedContentType: z.string().max(255).nullish(),
-      linkCard: z
-        .object({
-          url: z.string().max(2048),
-          description: z.string().max(1000),
-          publisher: z.string().max(200),
-          type: z.enum(['link', 'article', 'video']),
-          image: z.string().max(2048).nullable(),
-          icon: z.string().max(2048).nullable(),
-          width: z.int().gte(0),
-          height: z.int().gte(0),
-          fetchedAt: z.iso.datetime(),
-        })
-        .optional(),
+      linkCard: zLinkCard.and(z.unknown()).optional(),
       draft: z.boolean().optional(),
       stx: zStxBase,
     }),
@@ -1130,19 +1108,7 @@ export const zOpenAttachmentShareResponse = z.object({
   contentType: z.string(),
   convertedContentType: z.string().nullable(),
   size: z.int(),
-  linkCard: z
-    .object({
-      url: z.string().max(2048),
-      description: z.string().max(1000),
-      publisher: z.string().max(200),
-      type: z.enum(['link', 'article', 'video']),
-      image: z.string().max(2048).nullable(),
-      icon: z.string().max(2048).nullable(),
-      width: z.int().gte(0),
-      height: z.int().gte(0),
-      fetchedAt: z.iso.datetime(),
-    })
-    .nullable(),
+  linkCard: zLinkCard.nullable(),
   variants: z.array(z.enum(['original', 'preview', 'thumbnail', 'converted', 'waveform'])),
 });
 
@@ -2104,31 +2070,12 @@ export const zResolveLinkCardPath = z.object({
 });
 
 /**
- * Link card
+ * Page title and link card
  */
 export const zResolveLinkCardResponse = z.object({
-  url: z.string(),
-  type: z.enum(['link', 'article', 'video']),
   title: z.string(),
-  description: z.string(),
-  publisher: z.string(),
-  image: zImageAsset.nullable(),
-  icon: zImageAsset.nullable(),
-  fetchedAt: z.string(),
+  card: zLinkCard,
 });
-
-export const zImportLinkImageBody = z.object({
-  url: z.string().max(2048),
-});
-
-export const zImportLinkImagePath = z.object({
-  organizationId: z.string().max(50),
-});
-
-/**
- * Image asset
- */
-export const zImportLinkImageResponse = zImageAsset;
 
 export const zLocateLinkPath = z.object({
   code: z

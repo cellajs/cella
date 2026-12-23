@@ -59,10 +59,10 @@ export const fileBlock = <TProps extends Partial<FileBlockProps>>(props: TProps,
 };
 
 /** A link attachment's tile, which holds what it shows: a reader without the row sees the same tile. */
-const linkBlock = ({ id, name, linkCard }: LinkAttachment) => {
-  const { image, icon, ...card } = linkCard;
-  return { type: 'linkCard' as const, props: { ...card, attachmentId: id, title: name, image: image ?? '', icon: icon ?? '' } };
-};
+const linkBlock = ({ id, name, linkCard: { url, kind, image, icon, playerUrl } }: LinkAttachment) => ({
+  type: 'linkCard' as const,
+  props: { attachmentId: id, url, title: name, kind, image: image ?? '', icon: icon ?? '', playerUrl: playerUrl ?? '' },
+});
 
 /**
  * Puts `blocks` in the empty paragraph `atBlockId`, or after that block; without it, after the last block.

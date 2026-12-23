@@ -1,8 +1,7 @@
 // review:unreviewed
 
 import { Parser } from 'htmlparser2';
-import { linkCardTextMax } from 'shared/documents/validate-block-media-urls';
-import type { LinkCardType } from '#/modules/link-cards/link-cards-schema';
+import { linkCardTextMax, plainLinkText } from 'shared/documents/validate-block-media-urls';
 
 /** A page's head as a card shows it: plain text within its caps, absolute URLs. */
 export interface PageHead {
@@ -10,9 +9,12 @@ export interface PageHead {
   description: string;
   /** `og:site_name`; empty when the page names none. */
   siteName: string;
-  type: LinkCardType;
+  /** True for an `og:type` of `video` or `video.*`. */
+  video: boolean;
   image: string | null;
   icon: string | null;
+  /** The page of a video player the page declares (`og:video` of type `text/html`, else `twitter:player`). */
+  player: string | null;
 }
 
 /** A page may declare icons of a few hundred pixels; a card shows one far smaller. */
@@ -37,16 +39,9 @@ const iconSize = ({ rel = '', sizes = '' }: Record<string, string>): number | nu
   return declared || (touch ? 180 : 0);
 };
 
-const cardTypeOf = (ogType: string): LinkCardType => {
-  if (ogType === 'article') return 'article';
-  return ogType.startsWith('video') ? 'video' : 'link';
-};
-
-const plainText = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max);
-
 /**
  * Reads a card from a page's head, OpenGraph first, then Twitter Cards; parsing stops at `</head>` or `<body>`.
- * @param pageUrl The URL that answered, which relative URLs resolve against.
+ * @param pageUrl The URL that responded, which relative URLs resolve against.
  */
 export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string): PageHead => {
   const meta = new Map<string, string>();
@@ -76,13 +71,15 @@ export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string)
   const first = (...keys: string[]) => keys.map((key) => meta.get(key)?.trim()).find(Boolean) ?? '';
   const absolute = (href: string) => (href && URL.canParse(href, pageUrl) ? new URL(href, pageUrl).href : null);
   const icon = icons.sort((a, b) => b.size - a.size)[0];
+  const ogPlayer = first('og:video:type') === 'text/html' ? first('og:video:secure_url', 'og:video:url', 'og:video') : '';
 
   return {
-    title: plainText(first('og:title', 'twitter:title') || title, linkCardTextMax.title),
-    description: plainText(first('og:description', 'twitter:description', 'description'), linkCardTextMax.description),
-    siteName: plainText(first('og:site_name'), linkCardTextMax.publisher),
-    type: cardTypeOf(first('og:type')),
+    title: plainLinkText(first('og:title', 'twitter:title') || title, linkCardTextMax.title),
+    description: plainLinkText(first('og:description', 'twitter:description', 'description'), linkCardTextMax.description),
+    siteName: first('og:site_name'),
+    video: first('og:type').startsWith('video'),
     image: absolute(first('og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src')),
     icon: icon ? absolute(icon.href) : null,
+    player: absolute(ogPlayer || first('twitter:player')),
   };
 };

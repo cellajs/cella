@@ -10,6 +10,7 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { useKeptFileCount } from '~/modules/common/uploader/kept-uploads-store';
 import { closeUploader, openUploader } from '~/modules/common/uploader/open-uploader';
 import type { UploadResults } from '~/modules/common/uploader/types';
+import type { LinkSource } from '~/modules/common/uploader/use-uppy-upload';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
 import type { EnrichedChannel } from '~/modules/entities/types';
 
@@ -38,14 +39,10 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
       createAttachments.mutate(attachments);
     };
 
-    // A web page becomes a link row at once, with no upload; the dialog closes when nothing else waits in its queue.
-    const onLink = async (url: string, alone: boolean) => {
-      const attachment = await readLinkAttachment(url, { organizationId, homeIds });
-      if (!attachment) return false;
-      createAttachments.mutate([attachment]);
-      if (alone) closeUploader();
-      else toaster.success(i18n.t('c:link_added'));
-      return true;
+    // A web page becomes a link row with no upload.
+    const link: LinkSource = {
+      read: (url) => readLinkAttachment(url, { organizationId, homeIds }),
+      add: async (attachment) => createAttachments.mutate([attachment]),
     };
 
     const resource = i18n.t('c:attachment_other');
@@ -55,7 +52,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
       restrictions: { maxNumberOfFiles: appConfig.uploads.maxFilesPerUpload, allowedFileTypes: appConfig.uploads.attachmentTypes },
       plugins: ['webcam', 'image-editor', 'screen-capture', 'audio', 'url'],
       onComplete,
-      onLink: appConfig.has.linkCards ? onLink : undefined,
+      link: appConfig.has.linkCards ? link : undefined,
       title: i18n.t('c:upload_resource', { resource }),
       keepId,
     });

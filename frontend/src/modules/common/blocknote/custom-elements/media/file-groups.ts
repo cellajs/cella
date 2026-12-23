@@ -2,7 +2,7 @@
 
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { linkCardBlockType } from 'shared/documents/text-from-block';
-import { isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
+import { isCardPlayer, isLinkCardUrl } from 'shared/documents/validate-block-media-urls';
 import { textFormatOf } from '~/modules/common/blocknote/helpers/text-file';
 
 /** What a file group reads of a top-level block. */
@@ -48,7 +48,8 @@ const pixelProp = (props: GroupedBlock['props'], name: string) => {
 
 // Null for text files (their row shows a preview), audio (plays in place), uploads lost to a reload or undo, and a link card whose `url` is no link.
 const lookOf = ({ type, props, hasChildren, uploading }: GroupedBlock): MediaLook | null => {
-  if (type === linkCardBlockType) return !hasChildren && isLinkCardUrl(props.url) ? 'tile' : null;
+  if (type === linkCardBlockType)
+    return hasChildren || !isLinkCardUrl(props.url) ? null : props.look === 'inline' && isCardPlayer(props) ? 'inline' : 'tile';
   const name = stringProp(props, 'name');
   if (hasChildren || !(stringProp(props, 'url') || (uploading && name))) return null;
   if (type === 'image' || type === 'video') return props.look === 'tile' ? 'tile' : 'inline';
