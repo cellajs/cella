@@ -11,7 +11,8 @@ import { productColumns, productIndexes } from '#/db/utils/product-columns';
 import { publishedColumn } from '#/db/utils/published-column';
 import { shareColumns } from '#/db/utils/share-columns';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
-import type { AttachmentKeys, AttachmentLinkCard } from '#/modules/attachment/attachment-schema';
+import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
+import type { LinkCard } from '#/modules/link-cards/link-cards-schema';
 
 /** Each attachment belongs to exactly one tenant and organization: the RLS isolation boundary. */
 export const attachmentsTable = defineTable(
@@ -32,7 +33,7 @@ export const attachmentsTable = defineTable(
     /** Storage keys per variant; a variant other than `original` appears once the upload pipeline generates it. Empty for a link. */
     keys: jsonb().$type<AttachmentKeys>().notNull(),
     /** The card of the page a link attachment opens, as the API read it when the link was added; null for a file. */
-    linkCard: jsonb().$type<AttachmentLinkCard>(),
+    linkCard: jsonb().$type<LinkCard>(),
     /** When a replace last stored another file under this row; null for the file its upload stored. A copy on a device remembers it. */
     fileReplacedAt: isoTimestamp(),
     fileReplacedBy: writerColumn(),

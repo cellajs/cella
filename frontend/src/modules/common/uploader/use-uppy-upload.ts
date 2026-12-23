@@ -3,6 +3,7 @@
 import { t } from 'i18next';
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { UploadTemplateId } from 'shared';
+import type { LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { createUppy, registerUppyPlugins } from '~/modules/common/uploader/helpers/uppy-helpers';
 import { keptUploadsStore } from '~/modules/common/uploader/kept-uploads-store';
@@ -25,16 +26,21 @@ export interface UppyRequest {
   keepId?: string;
 }
 
+/** Where the Link tab's pages become links: it reads the page first, then adds the link once it has a name. */
+export interface LinkSource {
+  /** Resolves null for an address that is no page, whose file the tab then adds. */
+  read: (url: string) => Promise<LinkAttachment | null>;
+  /** Rejects when no row was created: the tab then keeps the address. */
+  add: (link: LinkAttachment) => Promise<void>;
+}
+
 export interface UppyEvents {
   onFileAdded?: (file: CustomUppyFile) => void;
   onComplete: (results: UploadResults<UploadTemplateId>) => void | Promise<void>;
-  /**
-   * Offered where a web page becomes a link: called with the address the Link source takes, before any file is fetched.
-   * `alone` is true while the queue holds no file. Resolves false for an address that is no page, whose file the source then adds.
-   */
-  onLink?: (url: string, alone: boolean) => Promise<boolean>;
-  /** Called after the toast when Uppy cannot start. */
-  onFailed: () => void;
+  /** Offered where a web page becomes a link. */
+  link?: LinkSource;
+  /** Closes the dialog: after the toast when Uppy cannot start, and once a link is added to an empty queue. */
+  onClose: () => void;
 }
 
 /** An Uppy and the sources its dialog offers. */
@@ -121,7 +127,7 @@ export function useUppyUpload(request: UppyRequest, events: UppyEvents) {
   const failed = useEffectEvent((error: unknown) => {
     console.error('Failed to initialize upload:', error);
     toaster.error(t('c:upload_failed'));
-    events.onFailed();
+    events.onClose();
   });
 
   useEffect(() => {

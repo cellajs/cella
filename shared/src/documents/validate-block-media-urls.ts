@@ -8,8 +8,8 @@ import { linkCardBlockType, mediaBlockTypes } from './text-from-block.ts';
 const isAcceptedMediaUrl = (url: unknown, ctx: MediaRefContext): boolean =>
   url === undefined || url === '' || (typeof url === 'string' && parseMediaRef(url, ctx).kind !== 'invalid');
 
-/** A link card's text caps, in characters: the API cuts what it reads at them, and a stored card holds no more. */
-export const linkCardTextMax = { title: 300, description: 1000, publisher: 200 } as const;
+/** A link card's text caps, in characters: the API cuts what it reads at them, and a stored card holds no more. The title becomes the row's `name`. */
+export const linkCardTextMax = { title: 255, description: 1000 } as const;
 
 /** True for an http or https `url` without sign-in details; a link card renders any other URL as plain text. */
 export const isLinkCardUrl = (url: unknown): url is string => {
@@ -18,8 +18,33 @@ export const isLinkCardUrl = (url: unknown): url is string => {
   return (protocol === 'https:' || protocol === 'http:') && !username && !password;
 };
 
+/** The site a card names: the hostname of `url` without `www.`, never the page's own name for its site, which may claim any site. */
+export const linkHostname = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+
+/**
+ * True for an https player on the default port at the page's host or below it (`player.vimeo.com` for `vimeo.com`).
+ * The frame then shows the site the card names, never one a page points to.
+ */
+export const isPlayerOfPage = (playerUrl: unknown, pageUrl: string): playerUrl is string => {
+  if (typeof playerUrl !== 'string' || !URL.canParse(playerUrl) || !URL.canParse(pageUrl)) return false;
+  const player = new URL(playerUrl);
+  const site = linkHostname(pageUrl);
+  const onSite = player.hostname === site || player.hostname.endsWith(`.${site}`);
+  return player.protocol === 'https:' && !player.username && !player.password && !player.port && onSite;
+};
+
+/** True when a card's `playerUrl` is the player of a video page, on that page's site: the one player a card may load. */
+export const isCardPlayer = (card: { kind?: unknown; url?: unknown; playerUrl?: unknown }): boolean =>
+  card.kind === 'video' && typeof card.url === 'string' && isPlayerOfPage(card.playerUrl, card.url);
+
+/** Control characters and the marks that turn text direction: a title could reverse to read as another site. */
+const hiddenCharacterPattern = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+
+/** A page's text as a card shows it: one line, no control or direction characters, at most `max` characters. */
+export const plainLinkText = (text: string, max: number) => text.replace(/\s+/g, ' ').replace(hiddenCharacterPattern, '').trim().slice(0, max);
+
 /** The props a link card render shows or loads. */
-const linkCardRefKeys = ['url', 'title', 'description', 'publisher', 'image', 'icon'] as const;
+const linkCardRefKeys = ['url', 'title', 'image', 'icon', 'playerUrl'] as const;
 
 const isAssetRef = (ref: unknown): ref is string => typeof ref === 'string' && parseMediaRef(ref, {}).kind === 'asset';
 
@@ -33,30 +58,29 @@ const refusedLinkCardValue = (props: unknown): string | undefined => {
   if (!isBlank(props.url) && !isLinkCardUrl(props.url)) return asReported(props.url);
   const external = [props.image, props.icon].find((ref) => !isBlank(ref) && !isAssetRef(ref));
   if (external !== undefined) return asReported(external);
-  for (const [key, max] of Object.entries(linkCardTextMax)) {
-    const text = props[key];
-    if (!isBlank(text) && (typeof text !== 'string' || text.length > max)) return `[${key} over ${max} characters]`;
-  }
+  if (!isBlank(props.playerUrl) && !isCardPlayer(props)) return asReported(props.playerUrl);
+  const { title } = props;
+  if (!isBlank(title) && (typeof title !== 'string' || title.length > linkCardTextMax.title))
+    return `[title over ${linkCardTextMax.title} characters]`;
   return undefined;
 };
 
-/** A link card's props, safe to store and render: blank unless `url` is a link; `image` and `icon` only as assets. */
+/**
+ * A link card's props, safe to store and render: blank unless `url` is a link; a title, else the site; `image` and `icon`
+ * only as assets; `playerUrl` only for a video card, on the page's site.
+ */
 export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Record<(typeof linkCardRefKeys)[number], string> => {
   const input = isRecord(props) ? props : {};
   const url = typeof input.url === 'string' ? input.url : '';
-  if (!isLinkCardUrl(url)) return { url: '', title: '', description: '', publisher: '', image: '', icon: '' };
-  const text = (key: keyof typeof linkCardTextMax) => {
-    const value = input[key];
-    return typeof value === 'string' ? value.slice(0, linkCardTextMax[key]) : '';
-  };
+  if (!isLinkCardUrl(url)) return { url: '', title: '', image: '', icon: '', playerUrl: '' };
+  const title = typeof input.title === 'string' ? plainLinkText(input.title, linkCardTextMax.title) : '';
   return {
     ...input,
     url,
-    title: text('title'),
-    description: text('description'),
-    publisher: text('publisher'),
+    title: title || linkHostname(url),
     image: isAssetRef(input.image) ? input.image : '',
     icon: isAssetRef(input.icon) ? input.icon : '',
+    playerUrl: isCardPlayer(input) && typeof input.playerUrl === 'string' ? input.playerUrl : '',
   };
 };
 

@@ -47,9 +47,9 @@ Devices cache all variants except `waveform`, plus a local-only `raw` variant ho
 
 ### Link cards
 
-A link attachment has no file (`keys` is empty), stores the page title in `name`, and stores scraped metadata in `linkCard` (site, description, and public-bucket copies of preview image and icon). The Link source in upload dialogs creates a link card from a web page without uploading; non-webpage URLs import as files.
+A link attachment has no file (`keys` is empty), stores the page title in `name`, and stores scraped metadata in `linkCard`: site, description, WebP copies of preview image and icon in the public bucket made by Transloadit, and the video player a page declares on its own site. The Link source in upload dialogs creates a link card from a web page without uploading. A file's URL imports the file; an unreadable page adds nothing.
 
-In documents, link cards render as tiles while typed or pasted URLs stay plain text. Clicking opens the URL in a new browser tab. Link cards are never signed, downloaded, or cached offline.
+In documents, link cards render as tiles while typed or pasted URLs stay plain text; a card with a player may also show in the text. Clicking opens the URL in a new browser tab, and the play button loads the player in a sandboxed frame without autoplay. Link cards are never signed, downloaded, or cached offline.
 
 ### Early ID minting
 

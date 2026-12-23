@@ -9,5 +9,13 @@ export function Uploader({ request, events }: { request: UppyRequest; events: Up
   const ready = useUppyUpload(request, events);
 
   if (!ready) return <PendingUploadPanel plugins={request.plugins} />;
-  return <UploadPanel uppy={ready.uppy} plugins={ready.plugins} cropAspectRatio={imageAspectRatioOf(request.templateId)} onLink={events.onLink} />;
+  return (
+    <UploadPanel
+      uppy={ready.uppy}
+      plugins={ready.plugins}
+      cropAspectRatio={imageAspectRatioOf(request.templateId)}
+      link={events.link}
+      onClose={events.onClose}
+    />
+  );
 }

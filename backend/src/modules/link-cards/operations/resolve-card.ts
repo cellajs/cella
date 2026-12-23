@@ -1,60 +1,49 @@
 // review:unreviewed
 
-import type { z } from '@hono/zod-openapi';
+import { appConfig } from 'shared';
 import { AppError } from '#/core/error';
-import { isObjectStorageConfigured } from '#/lib/object-storage';
+import { guardedFetch } from '#/lib/guarded-fetch';
+import { copyLinkImages, type LinkImageKind, TransloaditError } from '#/lib/transloadit';
 import { TTLCache } from '#/lib/ttl-cache';
-import { extractHead } from '#/modules/link-cards/helpers/extract-head';
-import { fetchLink, linkUnavailable } from '#/modules/link-cards/helpers/fetch-link';
-import type { linkCardSchema } from '#/modules/link-cards/link-cards-schema';
-import { importImage } from '#/modules/link-cards/operations/import-image';
-import { getIsoDate } from '#/utils/iso-date';
-
-type LinkCard = z.infer<typeof linkCardSchema>;
+import { cardFromResponse } from '#/modules/link-cards/helpers/card-from-response';
+import type { LinkCardResponse } from '#/modules/link-cards/link-cards-schema';
+import { log } from '#/utils/logger';
 
 /** Keyed by tenant and URL: no tenant learns a card, or how fast one comes, from another tenant's cache. */
-const cards = new TTLCache<LinkCard>({ maxEntries: 2000, defaultTtlMs: 60 * 60 * 1000 });
+const cards = new TTLCache<LinkCardResponse>({ maxEntries: 2000, defaultTtlMs: 60 * 60 * 1000 });
 const failures = new TTLCache<AppError>({ maxEntries: 2000, defaultTtlMs: 5 * 60 * 1000 });
 
-/** Time for the whole card; an image or icon not copied within it stays null. */
-const cardBudgetMs = 12_000;
+/** Time Transloadit gets to copy the picture and icon; one not copied within it stays null. */
+const imagesBudgetMs = 12_000;
 
-/** A page's head sits in its first kilobytes; a page past this cap is not read at all. */
-const pageMaxBytes = 1024 * 1024;
+/** Reading stops at `</head>` or here: a video site's head can end past 800 KB, behind its inline scripts. */
+const pageMaxBytes = 2 * 1024 * 1024;
 
-const readCard = async (url: string, organizationId: string): Promise<LinkCard> => {
-  const budget = AbortSignal.timeout(cardBudgetMs);
-  const page = await fetchLink(url, { accept: 'text/html,application/xhtml+xml', maxBytes: pageMaxBytes });
-  const contentType = page.headers.get('content-type') ?? '';
-  if (!/html/i.test(contentType)) throw linkUnavailable('not_html', url);
+/** Redirects a link may take: a short link, then the canonical address, then a consent or locale hop. */
+const maxRedirects = 5;
 
-  const head = extractHead(page.body, contentType, page.url);
-  const iconUrl = head.icon ?? new URL('/favicon.ico', page.url).href;
-  const copies = isObjectStorageConfigured()
-    ? await Promise.allSettled([head.image ? importImage(head.image, organizationId, budget) : null, importImage(iconUrl, organizationId, budget)])
-    : [];
-  const [image, icon] = copies.map((copy) => (copy.status === 'fulfilled' ? copy.value : null));
+const copyImages = (urls: Record<LinkImageKind, string | null>, organizationId: string) =>
+  copyLinkImages(urls, organizationId, AbortSignal.timeout(imagesBudgetMs)).catch((err: unknown) => {
+    log.warn('Link card images not copied', { code: err instanceof TransloaditError ? err.code : 'unknown' });
+    return { image: null, icon: null };
+  });
 
-  return {
-    url: page.url,
-    type: head.type,
-    title: head.title,
-    description: head.description,
-    publisher: head.siteName || new URL(page.url).hostname,
-    image: image ?? null,
-    icon: icon ?? null,
-    fetchedAt: getIsoDate(),
-  };
+/** Reads the page with the app's bot `User-Agent` and no cookie or referrer, then has Transloadit copy its images. */
+const readCard = async (url: string, organizationId: string): Promise<LinkCardResponse> => {
+  const headers = { Accept: 'text/html,application/xhtml+xml', 'User-Agent': `${appConfig.slug}-bot/1.0 (+${appConfig.frontendUrl})` };
+  const response = await guardedFetch(url, { headers, maxBytes: pageMaxBytes, maxRedirects, readUntil: '</head>' });
+  const { title, card, images } = cardFromResponse(url, response);
+  return { title, card: { ...card, ...(await copyImages(images, organizationId)) } };
 };
 
 /**
  * A page's card, cached per tenant or read now; reads of one tenant and URL at once share one, except on refresh.
  * @param url A URL the request schema accepted.
  * @param ids The request's tenant, whose cache answers, and organization, whose folder a read copies its images into.
- * @param refresh Reads the page again past a cached card or failure, and caches the new answer.
+ * @param refresh Reads the page again past a cached card or failure, and caches the new response.
  * @throws AppError 400 `link_card_unavailable` or what `guardedFetch` throws, the same for five minutes.
  */
-export const resolveCard = async (url: string, ids: { tenantId: string; organizationId: string }, refresh = false): Promise<LinkCard> => {
+export const resolveCard = async (url: string, ids: { tenantId: string; organizationId: string }, refresh = false): Promise<LinkCardResponse> => {
   const target = new URL(url);
   target.hash = '';
   const href = target.href;

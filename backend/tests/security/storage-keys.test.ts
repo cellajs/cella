@@ -186,22 +186,13 @@ describe('Attachment storage keys', async () => {
   });
 
   // Every reader of a link row loads its card's picture: one from another site would learn who read the row.
-  it("must not store a link that loads another site's picture, opens a script, names storage or passes as a file", async () => {
-    const linkCard = {
-      url: 'https://example.com/post',
-      description: '',
-      publisher: 'example.com',
-      type: 'link',
-      image: null,
-      icon: null,
-      width: 0,
-      height: 0,
-      fetchedAt: new Date().toISOString(),
-    };
+  it("must not store a link that loads another site's picture or player, opens a script, names storage or passes as a file", async () => {
+    const linkCard = { url: 'https://example.com/post', kind: 'page', description: '', image: null, icon: null, playerUrl: null };
     const link = { contentType: linkContentType, size: 0, keys: {}, filename: 'example.com', linkCard };
     const refused = [
       { ...link, linkCard: { ...linkCard, image: 'https://evil.example/pixel.png' } },
       { ...link, linkCard: { ...linkCard, url: 'javascript:alert(1)' } },
+      { ...link, linkCard: { ...linkCard, kind: 'video', playerUrl: 'https://login.evil.example/embed' } },
       { ...link, keys: { original: keyOf(attacker, 'file.pdf') } },
       { ...link, contentType: 'application/pdf' },
       // A file under the link content type would skip the stored-size check.

@@ -63,12 +63,12 @@ export const mediaBlockConfigs = {
 /** Block types the schemas add to or replace in BlockNote's defaults; a schema missing any of them fails to compile. */
 export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
 
-/** From the page's `og:type`, as returned by the API. */
-export const linkCardTypes = ['link', 'article', 'video'] as const;
+/** What a card's page is: a page, a video page (`og:type` video), or a page behind a sign-in, which the card shows as locked. */
+export const linkCardKinds = ['page', 'video', 'signIn'] as const;
 
 /**
  * Link attachment rendered as a tile with metadata fetched by the API.
- * Writes and renders sanitize props via `safeLinkCardProps` (`image`/`icon` as asset URLs, `url` as http/https).
+ * Writes and renders sanitize props via `safeLinkCardProps` (`image`/`icon` as asset URLs, `url` as http/https, `playerUrl` on the page's site).
  */
 export const linkCardConfig = {
   type: 'linkCard' as const,
@@ -77,19 +77,15 @@ export const linkCardConfig = {
     attachmentId: { default: '' },
     url: { default: '' },
     title: { default: '' },
-    description: { default: '' },
-    /** The page's own name for its site, which any page can claim: the card shows the hostname of `url`. */
-    publisher: { default: '' },
-    type: { default: linkCardTypes[0], values: linkCardTypes },
+    kind: { default: linkCardKinds[0], values: linkCardKinds },
     /** Asset URL of the preview image, empty without one. */
     image: { default: '' },
     /** Asset URL of the site's icon, empty without one. */
     icon: { default: '' },
-    /** Pixel size of `image`, 0 when unknown. */
-    width: { default: 0 },
-    height: { default: 0 },
-    /** When the API read the page, an ISO date. */
-    fetchedAt: { default: '' },
+    /** The video player the page declares on its own site (`isPlayerOfPage`), empty without one: a click loads it in a frame. */
+    playerUrl: { default: '' },
+    /** A card with a player may show in the text; any other card is a tile. */
+    look: { default: 'tile', values: mediaLooks },
   },
   content: 'none' as const,
 };

@@ -27,7 +27,7 @@ const documentOf = (...urls: string[]) => JSON.stringify(urls.map(imageBlock));
 const linkCardBlock = (props: Record<string, unknown>) => ({
   id: generateId(),
   type: 'linkCard',
-  props: { url: 'https://example.com/post', title: 'A post', fetchStatus: 'ok', ...props },
+  props: { url: 'https://example.com/post', title: 'A post', ...props },
   children: [],
 });
 
@@ -159,15 +159,20 @@ describe('Block media references', async () => {
       expect(await storedWelcomeText()).toBe(before);
     });
 
-    it('must not load an image from another site, or link to a script, via a link card', async () => {
-      const refused = [{ image: 'https://evil.example/pixel.png' }, { icon: '//evil.example/favicon.png' }, { url: 'javascript:alert(1)' }];
+    it('must not load an image or a player from another site, or link to a script, via a link card', async () => {
+      const refused = [
+        { image: 'https://evil.example/pixel.png' },
+        { icon: '//evil.example/favicon.png' },
+        { url: 'javascript:alert(1)' },
+        { kind: 'video', playerUrl: 'https://login.evil.example/embed' },
+      ];
       for (const props of refused) {
         const { error, response } = await putDescription(JSON.stringify([linkCardBlock(props)]));
         await expectRefusal({ response, error }, 400, 'invalid_request', JSON.stringify(props));
         expect(await storedDescription()).toBe(original);
       }
 
-      const card = JSON.stringify([linkCardBlock({ image: asset, icon: asset })]);
+      const card = JSON.stringify([linkCardBlock({ kind: 'video', image: asset, icon: asset, playerUrl: 'https://player.example.com/video/1' })]);
       expect((await putDescription(card)).response.status).toBe(200);
       await resetDescription();
     });
@@ -207,7 +212,7 @@ describe('Block media references', async () => {
       await resetDescription();
     });
 
-    it('must not persist an image from another site, or a link to a script, via a link card in a collaborative document', async () => {
+    it('must not persist an image or a player from another site, or a link to a script, via a link card in a collaborative document', async () => {
       const result = await materializeDescriptionOp({
         entityType: 'attachment',
         entityId: attachmentId,
@@ -217,15 +222,15 @@ describe('Block media references', async () => {
         editedAt: new Date().toISOString(),
         outsideWriteIds: [],
         description: JSON.stringify([
-          linkCardBlock({ image: 'https://evil.example/pixel.png', icon: asset }),
+          linkCardBlock({ image: 'https://evil.example/pixel.png', icon: asset, playerUrl: 'https://login.evil.example/embed' }),
           linkCardBlock({ url: 'javascript:alert(1)', image: asset }),
         ]),
       });
 
       expect(result).toEqual({ sanitized: true });
       const [external, script] = (JSON.parse((await storedDescription()) ?? '[]') as { props: Record<string, unknown> }[]).map(({ props }) => props);
-      expect(external).toMatchObject({ url: 'https://example.com/post', title: 'A post', image: '', icon: asset });
-      expect(script).toEqual({ url: '', title: '', description: '', publisher: '', image: '', icon: '' });
+      expect(external).toMatchObject({ url: 'https://example.com/post', title: 'A post', image: '', icon: asset, playerUrl: '' });
+      expect(script).toEqual({ url: '', title: '', image: '', icon: '', playerUrl: '' });
       await resetDescription();
     });
   });
