@@ -58,11 +58,11 @@
     "unused": "knip --dependencies --include files,exports,nsExports,types"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@cellajs/cli": "^0.22.0",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
-    "knip": "^6.56.2",
+    "knip": "^6.57.0",
     "lefthook": "^2.3.3",
     "tsx": "^4.23.16",
     "typescript": "7.1.2",

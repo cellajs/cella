@@ -59,10 +59,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
 
 /** Where the popup sits: `dock` at the bottom of `layer` or else the screen, `inline` in `container` with no backdrop. */
 export type DialogPlacement =
-  | { type: 'center' }
-  | { type: 'scroll-outside' }
-  | { type: 'dock'; layer: HTMLElement | null }
-  | { type: 'inline'; container: HTMLElement };
+  { type: 'center' } | { type: 'scroll-outside' } | { type: 'dock'; layer: HTMLElement | null } | { type: 'inline'; container: HTMLElement };
 
 const viewportPlacementClass = {
   center: 'grid place-items-center overflow-hidden',

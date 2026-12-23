@@ -6,10 +6,7 @@ import type { BaseAuthMethods, FeaturesConfig } from './config-builder/types.ts'
 
 /** Config switch specified by a route's `xEnabledBy`; the API rejects the route while the switch is off. */
 export type ConfigSwitch =
-  | { service: keyof typeof appConfig.services }
-  | { feature: keyof FeaturesConfig }
-  | { product: ProductEntityType }
-  | { authMethod: BaseAuthMethods };
+  { service: keyof typeof appConfig.services } | { feature: keyof FeaturesConfig } | { product: ProductEntityType } | { authMethod: BaseAuthMethods };
 
 /** Whether a sign-in method is on; `enabledAuthMethods.includes` fails to typecheck for a method an app omits. */
 export const isAuthMethodEnabled = (method: BaseAuthMethods): boolean => appConfig.enabledAuthMethods.some((enabled) => enabled === method);

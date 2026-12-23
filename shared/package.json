@@ -28,7 +28,7 @@
     "@opentelemetry/sdk-metrics": "^3.2.0",
     "@opentelemetry/sdk-trace": "^3.2.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "hono": "^5.0.3",
+    "hono": "^5.0.5",
     "lib0": "^0.2.121",
     "nanoid": "^6.0.2",
     "picocolors": "^1.1.1",

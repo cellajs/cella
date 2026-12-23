@@ -41,8 +41,7 @@ type SsoConnectionConfig = z.infer<typeof ssoConnectionConfigSchema>;
 
 /** An SSO or an LTI config, each with the other's members typed absent: reading a member needs no narrowing. */
 export type ConnectionConfig =
-  | (SsoConnectionConfig & { [K in keyof LtiConnectionConfig]?: never })
-  | (LtiConnectionConfig & { [K in keyof SsoConnectionConfig]?: never });
+  (SsoConnectionConfig & { [K in keyof LtiConnectionConfig]?: never }) | (LtiConnectionConfig & { [K in keyof SsoConnectionConfig]?: never });
 
 export const connectionSchema = z
   .object({
