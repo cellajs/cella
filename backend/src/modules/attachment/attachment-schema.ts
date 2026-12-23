@@ -1,9 +1,6 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { linkCardTypes } from 'shared/documents/blocknote-schema-configs';
-import { parseMediaRef } from 'shared/documents/media-ref';
-import { isLinkCardUrl, isPlayerOfPage, linkCardTextMax } from 'shared/documents/validate-block-media-urls';
 import { attachmentKinds, linkContentType } from 'shared/file-kind';
 import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
@@ -14,6 +11,7 @@ import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/att
 import { mockAttachmentResponse } from '#/modules/attachment/attachment-mocks';
 import { productViewCountSchema } from '#/modules/entities/entities-schema';
 import { linkCodeBodySchema, sharedQuerySchema } from '#/modules/entities/share-schema';
+import { type LinkCard, linkCardSchema } from '#/modules/link-cards/link-cards-schema';
 import { homeFieldsSchema, refineHomeIds } from '#/permissions/product-home';
 import {
   batchResponseSchema,
@@ -24,7 +22,6 @@ import {
   productListQuerySchema,
   stxBaseSchema,
   tenantOrgParamSchema,
-  translatedError,
   validIdSchema,
   validUuidSchema,
 } from '#/schemas';
@@ -43,34 +40,6 @@ const attachmentKeysSchema = z.object({
 });
 export type AttachmentKeys = z.infer<typeof attachmentKeysSchema>;
 
-/** An image the API copied into the public bucket (`ImageAsset`), by its URL. */
-const assetUrlSchema = z
-  .string()
-  .max(maxLength.url)
-  .refine((ref) => parseMediaRef(ref, {}).kind === 'asset', translatedError('error:invalid_link_url'));
-
-/** What a link attachment keeps of its page, as `resolveLinkCard` answered it; the page's title is the row's `name`. */
-const attachmentLinkCardSchema = z
-  .object({
-    url: z.string().max(maxLength.url).refine(isLinkCardUrl, translatedError('error:invalid_link_url')).describe('Target URL of the link.'),
-    description: z.string().max(linkCardTextMax.description).describe('Plain-text page description; empty when none is provided.'),
-    publisher: z.string().max(linkCardTextMax.publisher).describe('Site name reported by the page, or its hostname.'),
-    type: z.enum(linkCardTypes).describe('Link card type derived from the page `og:type`.'),
-    image: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the preview image, or null.'),
-    icon: z.union([assetUrlSchema, z.null()]).describe('Asset URL for the cached copy of the site icon, or null.'),
-    width: z.number().int().min(0).describe('Width of `image` in pixels, or 0 when unknown.'),
-    height: z.number().int().min(0).describe('Height of `image` in pixels, or 0 when unknown.'),
-    fetchedAt: z.iso.datetime().describe('Timestamp when the API fetched the page metadata.'),
-    playerUrl: z
-      .union([z.string().max(maxLength.url), z.null()])
-      .describe('HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.'),
-  })
-  .refine((card) => card.playerUrl === null || isPlayerOfPage(card.playerUrl, card.url), {
-    ...translatedError('error:invalid_link_url'),
-    path: ['playerUrl'],
-  });
-export type AttachmentLinkCard = z.infer<typeof attachmentLinkCardSchema>;
-
 const attachmentFieldDescriptions = {
   contentType: 'MIME type of the uploaded file (e.g. image/png).',
   convertedContentType: 'MIME type of the server-converted variant, or null if none.',
@@ -85,7 +54,7 @@ const attachmentFieldDescriptions = {
   shareEndsAt: 'Timestamp when the share expires, or null for no expiration.',
 } as const;
 
-const jsonRefinement = { keys: attachmentKeysSchema, linkCard: z.union([attachmentLinkCardSchema, z.null()]) };
+const jsonRefinement = { keys: attachmentKeysSchema, linkCard: z.union([linkCardSchema, z.null()]) };
 const attachmentInsertSchema = describeFields(createInsertSchema(attachmentsTable, jsonRefinement), attachmentFieldDescriptions);
 const attachmentSelectSchema = describeFields(createSelectSchema(attachmentsTable, jsonRefinement), attachmentFieldDescriptions);
 
@@ -123,7 +92,7 @@ const attachmentCreateBodySchema = attachmentInsertSchema
   .extend({
     id: validUuidSchema,
     size: z.number().int().min(0),
-    linkCard: attachmentLinkCardSchema.optional().openapi({
+    linkCard: linkCardSchema.optional().openapi({
       description: 'Creates a link attachment with no `keys` and the link content type.',
     }),
     draft: z.boolean().optional().openapi({
@@ -144,7 +113,7 @@ export const attachmentContract = evolutionContract.product('attachment', {
 });
 
 /** A link item names the link content type and no storage; a file item names its original. */
-const refineLinkItems = (items: { linkCard?: AttachmentLinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) => {
+const refineLinkItems = (items: { linkCard?: LinkCard; contentType: string; keys: AttachmentKeys }[], ctx: z.RefinementCtx) => {
   for (const [index, { linkCard, contentType, keys }] of items.entries()) {
     const linkShaped = contentType === linkContentType && Object.values(keys).every((key) => key === undefined);
     const valid = linkCard ? linkShaped : contentType !== linkContentType && keys.original !== undefined;
@@ -240,7 +209,7 @@ export const attachmentVisitorViewSchema = z.object({
   contentType: z.string(),
   convertedContentType: z.union([z.string(), z.null()]),
   size: z.number().int(),
-  linkCard: z.union([attachmentLinkCardSchema, z.null()]).describe('Link card metadata for a link attachment, or null for a file.'),
+  linkCard: z.union([linkCardSchema, z.null()]).describe('Link card metadata for a link attachment, or null for a file.'),
   variants: z
     .array(attachmentVariantSchema)
     .openapi({ description: 'Stored file variants a visitor can presign, with `original` first; empty for a link.' }),

@@ -3,9 +3,9 @@
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef } from 'react';
 import { mountLinkPlayer } from '~/modules/common/link-player';
 
-const showPlaying = (tile: Element, video: HTMLVideoElement) => {
-  video.dataset.view = tile.getAttribute('data-view') ?? '';
-  tile.querySelector('.bn-file-tile-face')?.after(video);
+const showPlaying = (tile: Element, element: HTMLElement) => {
+  element.dataset.view = tile.getAttribute('data-view') ?? '';
+  tile.querySelector('.bn-file-tile-face')?.after(element);
   tile.setAttribute('data-view', 'playing');
 };
 
@@ -37,12 +37,11 @@ const playInPlace = (button: HTMLElement) => {
 /** Loads a link card's player in place of its picture; a later render shows the picture again. */
 const loadPlayerInPlace = (button: HTMLElement) => {
   const tile = button.closest('.bn-file-tile');
-  const { playPlayer: src, playTitle: title = '' } = button.dataset;
+  const src = button.dataset.playSrc;
   if (!tile || !src) return;
   const container = Object.assign(document.createElement('div'), { className: 'bn-file-tile-image' });
-  mountLinkPlayer(container, src, title);
-  tile.querySelector('.bn-file-tile-face')?.after(container);
-  tile.setAttribute('data-view', 'playing');
+  mountLinkPlayer(container, src, tile.querySelector('.bn-file-tile-name')?.textContent ?? '');
+  showPlaying(tile, container);
 };
 
 interface PlayingVideo {
@@ -52,7 +51,7 @@ interface PlayingVideo {
 }
 
 /**
- * The static render's twin of `LiveTile`'s play state: a click on a `PlayButton` plays its `data-play-src` or loads its `data-play-player` in place.
+ * The static render's twin of `LiveTile`'s play state: a click on a `PlayButton` plays its `data-play-src` in place, a link card's in a frame.
  * After a render, each playing video moves into its new tile before the browser pauses it for leaving the page.
  */
 export function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>, html: string) {
@@ -91,18 +90,12 @@ export function usePlayingInPlace(containerRef: RefObject<HTMLDivElement | null>
 
   /** True when the click was a play or landed on a playing video. */
   const onClick = (event: MouseEvent, target: Element) => {
-    const player = target.closest<HTMLElement>('[data-play-player]');
-    if (player) {
-      event.preventDefault();
-      event.stopPropagation();
-      loadPlayerInPlace(player);
-      return true;
-    }
     const play = target.closest<HTMLElement>('[data-play-src]');
     if (play) {
       event.preventDefault();
       event.stopPropagation();
-      start(play);
+      if (play.closest('[data-type="link"]')) loadPlayerInPlace(play);
+      else start(play);
       return true;
     }
     // A video playing in place takes its own clicks, and a card around the render takes none of them

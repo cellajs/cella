@@ -31,14 +31,15 @@ interface UploadPanelProps {
   plugins: Plugins;
   /** Width over height each added picture is cropped to before it uploads at once, as an avatar or banner is. */
   cropAspectRatio?: number;
-  onLink?: UppyEvents['onLink'];
+  link?: UppyEvents['link'];
+  onClose: UppyEvents['onClose'];
 }
 
 /** The types a canvas reads: an avatar's crop also takes a GIF, which it stops moving. */
 const croppableType = /^image\/(jpe?g|png|bmp|webp|gif)$/;
 
 /** Collects files from the device and the registered sources into one queue, then uploads it. */
-export function UploadPanel({ uppy, plugins, cropAspectRatio, onLink }: UploadPanelProps) {
+export function UploadPanel({ uppy, plugins, cropAspectRatio, link, onClose }: UploadPanelProps) {
   const [view, setView] = useState<SourceView>('files');
   const [cropping, setCropping] = useState<{ fileId: string; picture: Blob } | null>(null);
   const files = Object.values(useUppyState(uppy, (state) => state.files));
@@ -88,7 +89,8 @@ export function UploadPanel({ uppy, plugins, cropAspectRatio, onLink }: UploadPa
         view={view}
         onView={setView}
         onOpen={(file) => openViewer(file.id)}
-        onLink={onLink}
+        link={link}
+        onClose={onClose}
       />
     </UppyContextProvider>
   );
@@ -116,7 +118,8 @@ interface SourcesViewProps {
   view: SourceView;
   onView: (view: SourceView) => void;
   onOpen: (file: CustomUppyFile) => void;
-  onLink: UppyEvents['onLink'];
+  link: UppyEvents['link'];
+  onClose: UppyEvents['onClose'];
 }
 
 interface Drag {
@@ -138,7 +141,7 @@ const carriedFiles = (event: Event) => {
 };
 
 /** The picked source above the queue: a file dropped or pasted anywhere in it joins the queue. */
-function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, onLink }: SourcesViewProps) {
+function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, link, onClose }: SourcesViewProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState(noDrag);
@@ -186,7 +189,7 @@ function SourcesView({ uppy, files, hidden, sources, view, onView, onOpen, onLin
           {view === 'webcam' && <CameraPanel uppy={uppy} hasFiles={hasFiles} />}
           {view === 'screen-capture' && <ScreenPanel uppy={uppy} hasFiles={hasFiles} />}
           {view === 'audio' && <AudioPanel uppy={uppy} hasFiles={hasFiles} />}
-          {view === 'url' && <LinkPanel uppy={uppy} hasFiles={hasFiles} onLink={onLink} />}
+          {view === 'url' && <LinkPanel uppy={uppy} hasFiles={hasFiles} link={link} onClose={onClose} />}
         </div>
         {/* Mounted while empty: the first file opens its row as every later one does */}
         <div className={cn('relative', !hasFiles && 'hidden')}>

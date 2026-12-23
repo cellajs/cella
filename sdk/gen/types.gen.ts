@@ -186,48 +186,7 @@ export type Attachment = {
   /**
    * Link card metadata for a link attachment, or null for a file. Link attachments store no file (`size` is 0 and `contentType` is the link content type).
    */
-  linkCard: {
-    /**
-     * Target URL of the link.
-     */
-    url: string;
-    /**
-     * Plain-text page description; empty when none is provided.
-     */
-    description: string;
-    /**
-     * Site name reported by the page, or its hostname.
-     */
-    publisher: string;
-    /**
-     * Link card type derived from the page `og:type`.
-     */
-    type: 'link' | 'article' | 'video';
-    /**
-     * Asset URL for the cached copy of the preview image, or null.
-     */
-    image: string | null;
-    /**
-     * Asset URL for the cached copy of the site icon, or null.
-     */
-    icon: string | null;
-    /**
-     * Width of `image` in pixels, or 0 when unknown.
-     */
-    width: number;
-    /**
-     * Height of `image` in pixels, or 0 when unknown.
-     */
-    height: number;
-    /**
-     * Timestamp when the API fetched the page metadata.
-     */
-    fetchedAt: string;
-    /**
-     * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
-     */
-    playerUrl: string | null;
-  } | null;
+  linkCard: LinkCard | null;
   /**
    * Timestamp when the file was last replaced, or null for the original upload. Clients caching the file should refetch when this changes.
    */
@@ -273,6 +232,36 @@ export type StxBase = {
   fieldTimestamps: {
     [key: string]: string;
   };
+};
+
+/**
+ * What a link attachment shows of its page. Images are WebP copies in the public bucket; no field holds a URL the page chose for another site.
+ */
+export type LinkCard = {
+  /**
+   * The URL given, or where a redirect to another site ended, as a short link does.
+   */
+  url: string;
+  /**
+   * `video` for a page whose `og:type` is a video, `signIn` for a page that asks for a sign-in (401, 403, or a sign-in on another site).
+   */
+  kind: 'page' | 'video' | 'signIn';
+  /**
+   * Plain-text page description; empty when none is provided.
+   */
+  description: string;
+  /**
+   * Asset URL of the WebP copy of the preview image, or null.
+   */
+  image: string | null;
+  /**
+   * Asset URL of the WebP copy of the site icon, or null.
+   */
+  icon: string | null;
+  /**
+   * HTTPS page of the player a `video` page declares on its own site, or null; a click loads it in a frame.
+   */
+  playerUrl: string | null;
 };
 
 /**
@@ -585,24 +574,6 @@ export type StreamSignal = {
 export type StreamError = {
   code: 'unauthorized' | 'session_replaced' | 'access_changed' | 'resync';
   message: string;
-};
-
-/**
- * External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.
- */
-export type ImageAsset = {
-  /**
-   * Immutable WebP URL on the media asset origin, keyed by the SHA-256 hash of the copy.
-   */
-  url: string;
-  /**
-   * Image width in pixels.
-   */
-  width: number;
-  /**
-   * Image height in pixels.
-   */
-  height: number;
 };
 
 /**
@@ -1467,51 +1438,7 @@ export type BatchCreateAttachmentsData = {
      * MIME type of the server-converted variant, or null if none.
      */
     convertedContentType?: string | null;
-    /**
-     * Creates a link attachment with no `keys` and the link content type.
-     */
-    linkCard?: {
-      /**
-       * Target URL of the link.
-       */
-      url: string;
-      /**
-       * Plain-text page description; empty when none is provided.
-       */
-      description: string;
-      /**
-       * Site name reported by the page, or its hostname.
-       */
-      publisher: string;
-      /**
-       * Link card type derived from the page `og:type`.
-       */
-      type: 'link' | 'article' | 'video';
-      /**
-       * Asset URL for the cached copy of the preview image, or null.
-       */
-      image: string | null;
-      /**
-       * Asset URL for the cached copy of the site icon, or null.
-       */
-      icon: string | null;
-      /**
-       * Width of `image` in pixels, or 0 when unknown.
-       */
-      width: number;
-      /**
-       * Height of `image` in pixels, or 0 when unknown.
-       */
-      height: number;
-      /**
-       * Timestamp when the API fetched the page metadata.
-       */
-      fetchedAt: string;
-      /**
-       * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
-       */
-      playerUrl: string | null;
-    };
+    linkCard?: LinkCard & unknown;
     /**
      * Creates an unpublished attachment for a draft document; it remains private to the uploader until the document is published.
      */
@@ -2138,48 +2065,7 @@ export type OpenAttachmentShareResponses = {
     /**
      * Link card metadata for a link attachment, or null for a file.
      */
-    linkCard: {
-      /**
-       * Target URL of the link.
-       */
-      url: string;
-      /**
-       * Plain-text page description; empty when none is provided.
-       */
-      description: string;
-      /**
-       * Site name reported by the page, or its hostname.
-       */
-      publisher: string;
-      /**
-       * Link card type derived from the page `og:type`.
-       */
-      type: 'link' | 'article' | 'video';
-      /**
-       * Asset URL for the cached copy of the preview image, or null.
-       */
-      image: string | null;
-      /**
-       * Asset URL for the cached copy of the site icon, or null.
-       */
-      icon: string | null;
-      /**
-       * Width of `image` in pixels, or 0 when unknown.
-       */
-      width: number;
-      /**
-       * Height of `image` in pixels, or 0 when unknown.
-       */
-      height: number;
-      /**
-       * Timestamp when the API fetched the page metadata.
-       */
-      fetchedAt: string;
-      /**
-       * HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame.
-       */
-      playerUrl: string | null;
-    } | null;
+    linkCard: LinkCard | null;
     /**
      * Stored file variants a visitor can presign, with `original` first; empty for a link.
      */
@@ -5584,45 +5470,14 @@ export type ResolveLinkCardError = ResolveLinkCardErrors[keyof ResolveLinkCardEr
 
 export type ResolveLinkCardResponses = {
   /**
-   * Link card
+   * Page title and link card
    */
   200: {
     /**
-     * Final URL that responded after following redirects.
-     */
-    url: string;
-    /**
-     * Link card type derived from the page `og:type`.
-     */
-    type: 'link' | 'article' | 'video';
-    /**
-     * Plain-text page title; empty when none is provided.
+     * Plain-text page title; empty when the page asks for a sign-in, shows no picture and no description, or only repeats the site's name.
      */
     title: string;
-    /**
-     * Plain-text page description; empty when none is provided.
-     */
-    description: string;
-    /**
-     * Site name from `og:site_name`, or the page hostname.
-     */
-    publisher: string;
-    /**
-     * Cached copy of the page preview image, or null.
-     */
-    image: ImageAsset | null;
-    /**
-     * Cached copy of the page site icon, or null.
-     */
-    icon: ImageAsset | null;
-    /**
-     * HTTPS page of the video player a `video` page declares on its own site (`og:video` or `twitter:player`), or null.
-     */
-    playerUrl: string | null;
-    /**
-     * Timestamp when the API fetched the page metadata.
-     */
-    fetchedAt: string;
+    card: LinkCard;
   };
 };
 

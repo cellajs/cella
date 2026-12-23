@@ -2,16 +2,19 @@
 breaking: true
 clientCacheBump: true
 caughtBy: compiler
-grep: importLinkImage, importImage, readImageHeader, linkImageBodySchema, ImageAssetContentType, frame-src, playerUrl
+grep: importLinkImage, importImage, readImageHeader, linkImageBodySchema, ImageAsset, LinkImageCopy, AttachmentLinkCard, linkCardTypes, fetchLink, publisher, fetchedAt, frame-src, playerUrl
 generate: true
 ---
 <!-- review:unreviewed -->
 
 # A video link card plays the player its page declares, and Transloadit copies card pictures
 
-The `importLinkImage` route (`/~import-image`), `importImage` and `image-header.ts` are gone, and `ImageAsset` holds no
-`contentType`: `copyLinkImages` in `lib/transloadit.ts` copies a card's picture and icon as WebP. A stored link card and
-the `linkCard` block hold `playerUrl`, the block also `look`, and `frame-src` takes `https:` when `has.linkCards` is on.
+The `importLinkImage` route (`/~import-image`), `importImage`, `image-header.ts` and `ImageAsset` are gone:
+`copyLinkImages` in `lib/transloadit.ts` copies a card's picture and icon as WebP and returns their asset URLs.
+`resolveLinkCard` returns `{ title, card }`, where `card` is the `LinkCard` a link attachment stores (`url`, `kind`,
+`description`, `image`, `icon`, `playerUrl`). `kind` (`page`, `video`, `signIn`) replaces `type`, and `publisher`,
+`fetchedAt`, `width` and `height` are gone. The `linkCard` block holds `kind`, `playerUrl` and `look`, and drops
+`description`, `publisher`, `type`, `width`, `height` and `fetchedAt`. `frame-src` takes `https:` when `has.linkCards` is on.
 
 ## What & why
 
@@ -22,9 +25,10 @@ sandboxed frame without autoplay; `look: 'inline'` shows the card in the text.
 
 ## Blast radius
 
-Apps that call `importLinkImage`, build link cards in their own code, or keep their own copy of `frontendCsp`. Bumps
-`clientCacheVersion`, and a data migration writes `playerUrl: null` into stored link cards. Card pictures now need
-Transloadit keys: S3 keys alone copy none.
+Apps that call `importLinkImage` or `resolveLinkCard`, build link cards in their own code, or keep their own copy of
+`frontendCsp`. Bumps `clientCacheVersion`, and a data migration reshapes stored link cards. A `linkCard` block in a
+document keeps its old props until it is written again; a video card stored before this change shows no play badge. Card
+pictures now need Transloadit keys: S3 keys alone copy none.
 
 ## Run
 
@@ -33,8 +37,8 @@ No script: manual.
 ## Manual steps
 
 1. Run `pnpm generate -- --custom --name link_card_player`, paste this folder's `data.sql` into the new `migration.sql`, then `pnpm migrate`.
-2. Replace calls to `importLinkImage` or `importImage` with `copyLinkImages`, and drop reads of `ImageAsset.contentType`.
-3. Code that builds a link attachment's `linkCard` sets `playerUrl` (null without a player); a `linkCard` block takes `playerUrl` and `look`.
+2. Replace calls to `importLinkImage` or `importImage` with `copyLinkImages`, which returns asset URLs, and replace `ImageAsset` reads with those URLs.
+3. Code that reads `resolveLinkCard` takes the title from `title` and the card from `card`. Code that builds a link attachment's `linkCard` sets `kind` and `playerUrl` (null without a player); a `linkCard` block takes `kind`, `playerUrl` and `look`. Import the card type as `LinkCard` from `link-cards-schema.ts` in place of `AttachmentLinkCard`.
 4. In an app's own copy of `frontendCsp`, add `config.has.linkCards` to the condition that adds `https:` to `frame-src`.
 5. Set `TRANSLOADIT_KEY` and `TRANSLOADIT_SECRET` wherever link cards should show pictures.
 

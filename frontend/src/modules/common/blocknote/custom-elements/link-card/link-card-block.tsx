@@ -1,16 +1,15 @@
 // review:unreviewed
 
 import { createReactBlockSpec, type ReactCustomBlockRenderProps, useExtensionState } from '@blocknote/react';
-import { CopyIcon, EllipsisVerticalIcon, ExternalLinkIcon, LayoutGridIcon, LinkIcon, PlayIcon, TextCursorIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, EllipsisVerticalIcon, ExternalLinkIcon, LayoutGridIcon, LinkIcon, LockIcon, TextCursorIcon, Trash2Icon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { linkCardConfig } from 'shared/documents/blocknote-schema-configs';
-import { isLinkCardUrl, safeLinkCardProps } from 'shared/documents/validate-block-media-urls';
-import { linkHostname } from '~/modules/attachment/helpers/link-attachment';
+import { linkHostname, safeLinkCardProps } from 'shared/documents/validate-block-media-urls';
 import { editorPropsExtension } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
 import { fileGroupExtension, fileGroupStore, type MemberLayout } from '~/modules/common/blocknote/custom-elements/media/file-group-extension';
 import { naturalShapeLimit } from '~/modules/common/blocknote/custom-elements/media/fit-picture';
-import { PlayButton } from '~/modules/common/blocknote/custom-elements/media/media-tile';
+import { PlayBadge, PlayButton } from '~/modules/common/blocknote/custom-elements/media/media-tile';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { DropdownCopyItem } from '~/modules/common/dropdowner/dropdown-copy-item';
 import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
@@ -38,6 +37,7 @@ const naturalShapeStyle = { width: `${naturalShapeLimit.width}px`, aspectRatio: 
  * new browser tab; the play button of a video page loads the player its site declares in place of the picture.
  */
 function LinkTile({ props, layout, hidden = false, playing = false, onPlay, children }: LinkTileProps) {
+  const { t } = useTranslation();
   const { url, title, image, icon, playerUrl } = safeLinkCardProps(props);
   // An open document may hold what a client wrote through Yjs: a url that is no link shows as its text.
   if (!url) return <p>{typeof props.url === 'string' ? props.url : ''}</p>;
@@ -47,48 +47,51 @@ function LinkTile({ props, layout, hidden = false, playing = false, onPlay, chil
   if (!layout) {
     return (
       <p>
-        <a {...link}>{title || url}</a>
+        <a {...link}>{title}</a>
       </p>
     );
   }
 
   const shown = !hidden && image;
-  const player = !hidden && playerUrl ? { url: playerUrl, title: title || hostname } : undefined;
-  const video = props.type === 'video';
+  const plays = !hidden && !!playerUrl;
+  const video = props.kind === 'video';
+  const signIn = props.kind === 'signIn';
+  const Icon = signIn ? LockIcon : LinkIcon;
   const naturalShape = layout === 'naturalShape';
   return (
     <div
       className="bn-file-tile"
       data-type="link"
-      data-view={playing && player ? 'playing' : shown ? 'image' : 'icon'}
+      data-view={playing && plays ? 'playing' : shown ? 'image' : 'icon'}
       data-scrim={(video && shown) || undefined}
       data-natural-shape={naturalShape ? '' : undefined}
       style={naturalShape ? naturalShapeStyle : undefined}
     >
       {/* `data-link-card` keeps the editor's link rules (styles.css) and the file viewer's click off the tile */}
-      <a {...link} data-link-card="" className="bn-file-tile-face" title={title || url} draggable={false}>
+      <a {...link} data-link-card="" className="bn-file-tile-face" title={title} draggable={false}>
         {shown ? (
           <img className="bn-file-tile-image" src={image} alt="" draggable={false} />
         ) : (
           <span className="bn-file-tile-icon">
-            <LinkIcon className="size-8" strokeWidth={1.5} aria-hidden />
+            <Icon className="size-8" strokeWidth={1.5} aria-hidden />
+            {signIn && <span className="bn-file-tile-note">{t('c:sign_in_to_open')}</span>}
           </span>
         )}
-        {video && shown && !player && (
-          <span className="bn-file-tile-play">
-            <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-          </span>
-        )}
+        {video && shown && !plays && <PlayBadge />}
         <span className="bn-file-tile-label">
           <span className="bn-file-tile-extension" data-kind="link">
             {!hidden && icon && <img src={icon} alt="" draggable={false} />}
             {hostname}
           </span>
-          <span className="bn-file-tile-name">{title || hostname}</span>
+          <span className="bn-file-tile-name">{title}</span>
         </span>
       </a>
-      {player && playing && <LinkPlayer src={player.url} title={player.title} className="bn-file-tile-image" />}
-      {player && !playing && <PlayButton onClick={onPlay} player={onPlay ? undefined : player} />}
+      {plays &&
+        (playing ? (
+          <LinkPlayer src={playerUrl} title={title} className="bn-file-tile-image" />
+        ) : (
+          <PlayButton onClick={onPlay} src={onPlay ? undefined : playerUrl} />
+        ))}
       {children}
     </div>
   );
@@ -130,7 +133,7 @@ function LinkActions({ block, editor }: LinkCardRenderProps) {
         triggerRef: { current: trigger },
         align: 'end',
         kind: 'menu',
-        lead: title || linkHostname(url),
+        lead: title,
         popupClassName: 'min-w-44',
       },
     );
@@ -173,6 +176,6 @@ export const linkCardBlock = createReactBlockSpec(linkCardConfig, {
   render: LinkCardBlock,
   toExternalHTML: ({ block }) => {
     const { url, title } = safeLinkCardProps(block.props);
-    return <p>{isLinkCardUrl(url) ? <a href={url}>{title || url}</a> : url}</p>;
+    return <p>{url && <a href={url}>{title}</a>}</p>;
   },
 });

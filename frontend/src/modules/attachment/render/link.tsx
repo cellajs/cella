@@ -1,9 +1,10 @@
 // review:unreviewed
 
-import { ExternalLinkIcon, PlayIcon } from 'lucide-react';
+import { ExternalLinkIcon, LockIcon, PlayIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type LinkAttachment, linkHostname } from '~/modules/attachment/helpers/link-attachment';
+import { linkHostname } from 'shared/documents/validate-block-media-urls';
+import type { LinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { LinkPlayer } from '~/modules/common/link-player';
 import { Button } from '~/modules/ui/button';
 
@@ -20,7 +21,8 @@ interface RenderLinkProps {
 export function RenderLink({ linkCard, title }: RenderLinkProps) {
   const { t } = useTranslation();
   const [playing, setPlaying] = useState(false);
-  const { url, image, icon, description, playerUrl } = linkCard;
+  const { url, kind, image, icon, description, playerUrl } = linkCard;
+  const signIn = kind === 'signIn';
 
   return (
     <div className="bg-card m-auto flex max-h-full w-[95vw] max-w-lg flex-col overflow-hidden rounded-lg border">
@@ -47,9 +49,10 @@ export function RenderLink({ linkCard, title }: RenderLinkProps) {
         <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
           {icon && <img src={icon} alt="" className="size-4 rounded-sm" draggable={false} />}
           <span className="truncate">{linkHostname(url)}</span>
+          {signIn && <LockIcon className="size-3.5 shrink-0" aria-hidden />}
         </p>
         <p className="line-clamp-2 font-medium">{title}</p>
-        {description && <p className="text-muted-foreground line-clamp-4 text-sm">{description}</p>}
+        {(signIn || description) && <p className="text-muted-foreground line-clamp-4 text-sm">{signIn ? t('c:sign_in_to_open') : description}</p>}
         <Button className="mt-2 self-start" render={<a href={url} target="_blank" rel="noopener noreferrer" />}>
           <ExternalLinkIcon />
           {t('c:open_link')}

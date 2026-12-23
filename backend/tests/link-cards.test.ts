@@ -25,7 +25,9 @@ const endless = () => {
   let opened = false;
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
-      controller.enqueue(encoder.encode(opened ? '<!-- padding -->'.repeat(4096) : '<html><head><title>Endless</title>'));
+      controller.enqueue(
+        encoder.encode(opened ? '<!-- padding -->'.repeat(4096) : '<html><head><title>Endless</title><meta name="description" content="Padding">'),
+      );
       opened = true;
     },
   });
@@ -92,15 +94,15 @@ describe('Link cards', async () => {
   it('fetches a page once for ten members asking at the same time', async () => {
     site['https://example.org/shared'] = () => html('<title>Shared</title>');
 
-    const answers = await Promise.all(
+    const responses = await Promise.all(
       Array.from({ length: 10 }, () => call(resolveLinkCard, { path, body: { url: 'https://example.org/shared#part' }, headers })),
     );
 
-    expect(answers.map(({ response }) => response.status)).toEqual(Array(10).fill(200));
+    expect(responses.map(({ response }) => response.status)).toEqual(Array(10).fill(200));
     expect(transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/shared')).toHaveLength(1);
   });
 
-  it("must not answer one tenant's resolve from another tenant's cache", async () => {
+  it("must not serve one tenant's resolve from another tenant's cache", async () => {
     const other = await createTestTenant(call, 'link-cards-cache');
     site['https://example.org/deal-room'] = () => html('<title>Deal room</title>');
     const fetches = () => transport.mock.calls.filter(([request]) => request.url.href === 'https://example.org/deal-room').length;
@@ -123,7 +125,8 @@ describe('Link cards', async () => {
 
   it("reads a page's head that ends past 1 MB", async () => {
     // A video site's tags follow about 800 KB of inline script.
-    site['https://example.org/video'] = () => html(`<script>${'x'.repeat(1024 * 1024)}</script><meta property="og:title" content="Late title">`);
+    site['https://example.org/video'] = () =>
+      html(`<script>${'x'.repeat(1024 * 1024)}</script><meta property="og:title" content="Late title"><meta name="description" content="Late">`);
 
     const { response, data } = await call(resolveLinkCard, { path, body: { url: 'https://example.org/video' }, headers });
 
@@ -155,10 +158,55 @@ describe('Link cards', async () => {
 
     const { data } = await call(resolveLinkCard, { path, body: { url }, headers });
 
-    expect(data).toMatchObject({ type: 'video', playerUrl: kept ? player : null });
+    expect(data).toMatchObject({ card: { kind: 'video', playerUrl: kept ? player : null } });
   });
 
-  it('answers 429 at the 31st request of a member in a minute', async () => {
+  // What a card takes from a response: a sign-in gives a signIn card, a short link gives where it ends, and a title must say more than the site.
+  const described = '<meta name="description" content="A page">';
+  const start = 'https://example.org/start';
+  it.each([
+    { name: 'a 401', respond: () => new Response('', { status: 401 }), expected: { title: '', card: { kind: 'signIn', url: start } } },
+    { name: 'a 403', respond: () => html('<title>Forbidden</title>'), status: 403, expected: { title: '', card: { kind: 'signIn' } } },
+    {
+      name: 'a redirect to a sign-in on another site',
+      respond: () => new Response(null, { status: 302, headers: { Location: 'https://accounts.example.net/signin' } }),
+      expected: { title: '', card: { kind: 'signIn', url: start } },
+    },
+    {
+      name: 'a short link to a page on another site',
+      respond: () => new Response(null, { status: 302, headers: { Location: 'https://www.example.net/watch?v=1' } }),
+      expected: { title: 'A talk', card: { kind: 'video', url: 'https://www.example.net/watch?v=1', playerUrl: 'https://www.example.net/embed/1' } },
+    },
+    {
+      name: 'a redirect within the site',
+      respond: () => new Response(null, { status: 302, headers: { Location: 'https://example.org/launcher' } }),
+      expected: { title: 'Launcher', card: { kind: 'page', url: start } },
+    },
+    { name: 'a title of only the site name', respond: () => html(`<title>- Example</title>${described}`), expected: { title: '' } },
+    { name: 'a title without a picture or description', respond: () => html('<title>Client Challenge</title>'), expected: { title: '' } },
+    {
+      name: 'a described page',
+      respond: () => html(`<title>Lab sheet</title>${described}`),
+      expected: { title: 'Lab sheet', card: { kind: 'page' } },
+    },
+  ])('reads $name as the card the rule gives', async ({ name, respond, status, expected }) => {
+    // A member of its own: the cases together pass the request limit of one member.
+    const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, `link-cards-${name.replace(/\W+/g, '-')}`);
+    site[start] = status ? () => new Response(respond().body, { status }) : respond;
+    site['https://accounts.example.net/signin'] = () => html('<title>Sign in</title>');
+    site['https://example.org/launcher'] = () => html(`<title>Launcher</title>${described}`);
+    site['https://www.example.net/watch?v=1'] = () =>
+      html(
+        `<title>A talk</title>${described}<meta property="og:type" content="video.other"><meta property="og:video:type" content="text/html"><meta property="og:video:url" content="https://www.example.net/embed/1">`,
+      );
+
+    const memberHeaders = { ...defaultHeaders, Cookie: member.sessionCookie };
+    const { data } = await call(resolveLinkCard, { path, body: { url: start, refresh: true }, headers: memberHeaders });
+
+    expect(data).toMatchObject(expected);
+  });
+
+  it('responds 429 at the 31st request of a member in a minute', async () => {
     const member = await createOrgUser(call, tenant.tenantId, tenant.organization.id, 'link-cards-pace');
     const memberHeaders = { ...defaultHeaders, Cookie: member.sessionCookie };
     site['https://example.org/paced'] = () => html('<title>Paced</title>');

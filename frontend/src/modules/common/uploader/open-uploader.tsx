@@ -14,7 +14,7 @@ import type { UppyEvents, UppyRequest } from '~/modules/common/uploader/use-uppy
 
 export interface UploadOptions extends UppyRequest {
   onComplete: UppyEvents['onComplete'];
-  onLink?: UppyEvents['onLink'];
+  link?: UppyEvents['link'];
   /** Without it the dialog is named "Upload" for screen readers only. */
   title?: string;
   /** Adds a link that deletes the image being changed to the description. */
@@ -43,7 +43,7 @@ export const openUploader = async (data: UploadOptions) => {
   const { Uploader } = await import('~/modules/common/uploader/uploader');
   const title = data.title ?? i18n.t('c:upload');
   const note = restrictionNote(i18n.t, request.restrictions);
-  dialoger.getState().create(<Uploader request={request} events={{ onComplete: data.onComplete, onLink: data.onLink, onFailed: closeUploader }} />, {
+  dialoger.getState().create(<Uploader request={request} events={{ onComplete: data.onComplete, link: data.link, onClose: closeUploader }} />, {
     id: uploaderId,
     triggerRef: lastTriggerRef,
     title: data.keepId ? <KeptTitle title={title} keepId={data.keepId} /> : title,

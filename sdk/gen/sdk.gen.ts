@@ -2452,7 +2452,7 @@ export const catchUpMyStream = <ThrowOnError extends boolean = true>(
 /**
  * Resolve link card
  *
- * Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, the video player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
+ * Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns its title and a link card: description, kind, the player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. A page that asks for a sign-in gives a `signIn` card with only its URL and site icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.
  *
  * **POST /tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve** ·· [resolveLinkCard](https://www.cellajs.com/docs/operations?operationTag=link-cards#tag/link-cards/POST/tenants/{tenantId}/organizations/{organizationId}/link-cards:resolve) ·· _link-cards · cella_
  *

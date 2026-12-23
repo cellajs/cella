@@ -169,12 +169,7 @@ const assemblyStatusSchema = z.object({
   ignored_error_count: z.number().optional(),
   ignored_errors: z.array(z.object({ step: z.string().optional() })).optional(),
   /** Each step's files by their metadata only: the files' own links stay out. */
-  results: z
-    .record(
-      z.string(),
-      z.array(z.object({ meta: z.object({ width: z.number().optional(), height: z.number().optional(), hash: z.string().optional() }).optional() })),
-    )
-    .optional(),
+  results: z.record(z.string(), z.array(z.object({ meta: z.object({ hash: z.string().optional() }).optional() }))).optional(),
 });
 
 export type AssemblyStatus = z.infer<typeof assemblyStatusSchema>;
@@ -314,13 +309,6 @@ const linkImageKinds = ['image', 'icon'] as const;
 /** The pictures a link card shows: the page's preview and its site's icon. */
 export type LinkImageKind = (typeof linkImageKinds)[number];
 
-/** An image copied into the public bucket as WebP, named by the SHA-256 of the copy. */
-export interface LinkImageCopy {
-  url: string;
-  width: number;
-  height: number;
-}
-
 interface LinkImageImport {
   kind: LinkImageKind;
   url: string;
@@ -388,16 +376,17 @@ const awaitAssembly = async (statusUrl: string, signal: AbortSignal): Promise<As
  * Copies a page's preview picture and icon into the organization's `link-cards` folder through Transloadit, which
  * downloads and re-encodes them: the API never reads their bytes, and no metadata or other payload survives.
  * @param urls The images to copy; a URL that is no public HTTPS address is dropped before Transloadit sees it.
- * @returns Each kind copied; a kind is missing when its import failed, its file was no image, or `signal` ended the wait.
- * @throws TransloaditError when Transloadit is unconfigured, rejects the Assembly, or does not respond.
+ * @returns The asset URL of each copy, named by its SHA-256; null without Transloadit keys, when an import failed, its file was no image, or `signal` ended the wait.
+ * @throws TransloaditError when Transloadit rejects the Assembly or does not respond.
  */
 export async function copyLinkImages(
   urls: Record<LinkImageKind, string | null>,
   organizationId: string,
   signal: AbortSignal,
-): Promise<Partial<Record<LinkImageKind, LinkImageCopy>>> {
+): Promise<Record<LinkImageKind, string | null>> {
+  const copies: Record<LinkImageKind, string | null> = { image: null, icon: null };
   const keys = transloaditKeys();
-  if (!keys) throw new TransloaditError('not_configured');
+  if (!keys) return copies;
 
   const wanted = linkImageKinds.flatMap((kind) => {
     const url = urls[kind];
@@ -412,7 +401,7 @@ export async function copyLinkImages(
     ),
   );
   const images = vetted.filter((image) => image !== null);
-  if (!images.length) return {};
+  if (!images.length) return copies;
 
   const expires = transloaditExpiry(Date.now() + signedParamsLifetimeMs);
   const paramsText = JSON.stringify(linkImageParams(images, organizationId, { key: keys.key, expires }));
@@ -420,13 +409,11 @@ export async function copyLinkImages(
   if (!statusUrl) throw new TransloaditError('incomplete_status');
 
   const status = await awaitAssembly(statusUrl, signal).catch(() => null);
-  if (status?.ok !== 'ASSEMBLY_COMPLETED') return {};
-  const copies: Partial<Record<LinkImageKind, LinkImageCopy>> = {};
+  if (status?.ok !== 'ASSEMBLY_COMPLETED') return copies;
   for (const { kind } of images) {
     // The hash step reports the copy; a completed Assembly stored it, since the store step ignores no error.
-    const { hash = '', width = 0, height = 0 } = status.results?.[`${kind}_hash`]?.[0]?.meta ?? {};
-    if (!sha256Pattern.test(hash) || width <= 0 || height <= 0) continue;
-    copies[kind] = { url: `${appConfig.mediaAssetOrigin}/${organizationId}/link-cards/${hash}.webp`, width, height };
+    const hash = status.results?.[`${kind}_hash`]?.[0]?.meta?.hash ?? '';
+    if (sha256Pattern.test(hash)) copies[kind] = `${appConfig.mediaAssetOrigin}/${organizationId}/link-cards/${hash}.webp`;
   }
   return copies;
 }

@@ -1873,81 +1873,7 @@
           "linkCard": {
             "anyOf": [
               {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "maxLength": 2048,
-                    "description": "Target URL of the link."
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "description": "Plain-text page description; empty when none is provided."
-                  },
-                  "publisher": {
-                    "type": "string",
-                    "maxLength": 200,
-                    "description": "Site name reported by the page, or its hostname."
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": ["link", "article", "video"],
-                    "description": "Link card type derived from the page `og:type`."
-                  },
-                  "image": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 2048
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Asset URL for the cached copy of the preview image, or null."
-                  },
-                  "icon": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 2048
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Asset URL for the cached copy of the site icon, or null."
-                  },
-                  "width": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Width of `image` in pixels, or 0 when unknown."
-                  },
-                  "height": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Height of `image` in pixels, or 0 when unknown."
-                  },
-                  "fetchedAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "Timestamp when the API fetched the page metadata."
-                  },
-                  "playerUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 2048
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
-                  }
-                },
-                "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"]
+                "$ref": "#/components/schemas/LinkCard"
               },
               {
                 "type": "null"
@@ -2130,6 +2056,73 @@
           "fieldTimestamps": {}
         },
         "x-tags": ["embedded", "cella"]
+      },
+      "LinkCard": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The URL given, or where a redirect to another site ended, as a short link does."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["page", "video", "signIn"],
+            "description": "`video` for a page whose `og:type` is a video, `signIn` for a page that asks for a sign-in (401, 403, or a sign-in on another site)."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Plain-text page description; empty when none is provided."
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Asset URL of the WebP copy of the preview image, or null."
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Asset URL of the WebP copy of the site icon, or null."
+          },
+          "playerUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "HTTPS page of the player a `video` page declares on its own site, or null; a click loads it in a frame."
+          }
+        },
+        "required": ["url", "kind", "description", "image", "icon", "playerUrl"],
+        "description": "What a link attachment shows of its page. Images are WebP copies in the public bucket; no field holds a URL the page chose for another site.",
+        "example": {
+          "url": "https://example.org/post/42",
+          "kind": "page",
+          "description": "Three teams, one board and a weekly review: what changed after a quarter.",
+          "image": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
+          "icon": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.webp",
+          "playerUrl": null
+        },
+        "x-tags": ["embedded", "link-cards", "cella"]
       },
       "ChannelBase": {
         "type": "object",
@@ -3091,31 +3084,6 @@
           "message": "Session replaced"
         },
         "x-tags": ["stream", "entities", "cella"]
-      },
-      "ImageAsset": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "Immutable WebP URL on the media asset origin, keyed by the SHA-256 hash of the copy."
-          },
-          "width": {
-            "type": "integer",
-            "description": "Image width in pixels."
-          },
-          "height": {
-            "type": "integer",
-            "description": "Image height in pixels."
-          }
-        },
-        "required": ["url", "width", "height"],
-        "description": "External image re-encoded as WebP without metadata and stored in the public asset bucket, served immutably under its content hash.",
-        "example": {
-          "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
-          "width": 1200,
-          "height": 630
-        },
-        "x-tags": ["embedded", "link-cards", "cella"]
       },
       "LtiInstallation": {
         "type": "object",
@@ -5852,82 +5820,14 @@
                       "description": "MIME type of the server-converted variant, or null if none."
                     },
                     "linkCard": {
-                      "type": "object",
-                      "properties": {
-                        "url": {
-                          "type": "string",
-                          "maxLength": 2048,
-                          "description": "Target URL of the link."
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/LinkCard"
                         },
-                        "description": {
-                          "type": "string",
-                          "maxLength": 1000,
-                          "description": "Plain-text page description; empty when none is provided."
-                        },
-                        "publisher": {
-                          "type": "string",
-                          "maxLength": 200,
-                          "description": "Site name reported by the page, or its hostname."
-                        },
-                        "type": {
-                          "type": "string",
-                          "enum": ["link", "article", "video"],
-                          "description": "Link card type derived from the page `og:type`."
-                        },
-                        "image": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 2048
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Asset URL for the cached copy of the preview image, or null."
-                        },
-                        "icon": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 2048
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Asset URL for the cached copy of the site icon, or null."
-                        },
-                        "width": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "description": "Width of `image` in pixels, or 0 when unknown."
-                        },
-                        "height": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "description": "Height of `image` in pixels, or 0 when unknown."
-                        },
-                        "fetchedAt": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "Timestamp when the API fetched the page metadata."
-                        },
-                        "playerUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "maxLength": 2048
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
+                        {
+                          "description": "Creates a link attachment with no `keys` and the link content type."
                         }
-                      },
-                      "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"],
-                      "description": "Creates a link attachment with no `keys` and the link content type."
+                      ]
                     },
                     "draft": {
                       "type": "boolean",
@@ -7353,81 +7253,7 @@
                     "linkCard": {
                       "anyOf": [
                         {
-                          "type": "object",
-                          "properties": {
-                            "url": {
-                              "type": "string",
-                              "maxLength": 2048,
-                              "description": "Target URL of the link."
-                            },
-                            "description": {
-                              "type": "string",
-                              "maxLength": 1000,
-                              "description": "Plain-text page description; empty when none is provided."
-                            },
-                            "publisher": {
-                              "type": "string",
-                              "maxLength": 200,
-                              "description": "Site name reported by the page, or its hostname."
-                            },
-                            "type": {
-                              "type": "string",
-                              "enum": ["link", "article", "video"],
-                              "description": "Link card type derived from the page `og:type`."
-                            },
-                            "image": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "maxLength": 2048
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "Asset URL for the cached copy of the preview image, or null."
-                            },
-                            "icon": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "maxLength": 2048
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "Asset URL for the cached copy of the site icon, or null."
-                            },
-                            "width": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "description": "Width of `image` in pixels, or 0 when unknown."
-                            },
-                            "height": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "description": "Height of `image` in pixels, or 0 when unknown."
-                            },
-                            "fetchedAt": {
-                              "type": "string",
-                              "format": "date-time",
-                              "description": "Timestamp when the API fetched the page metadata."
-                            },
-                            "playerUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "maxLength": 2048
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "HTTPS page of the video player the page declares on its own site, or null; a click loads it in a frame."
-                            }
-                          },
-                          "required": ["url", "description", "publisher", "type", "image", "icon", "width", "height", "fetchedAt", "playerUrl"]
+                          "$ref": "#/components/schemas/LinkCard"
                         },
                         {
                           "type": "null"
@@ -12906,7 +12732,7 @@
         "operationId": "resolveLinkCard",
         "tags": ["link-cards", "cella"],
         "summary": "Resolve link card",
-        "description": "Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns a link card with title, description, publisher, type, the video player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.",
+        "description": "Reads the head of the page at a URL (under size, timeout, redirect, and public-network limits) and returns its title and a link card: description, kind, the player a `video` page declares on its own site, and WebP copies of its preview image and icon in the public bucket. A page that asks for a sign-in gives a `signIn` card with only its URL and site icon. Results are cached per tenant for 1 hour and failures for 5 minutes. Returns `link_card_unavailable` with a `reason` when no card can be resolved.",
         "x-enabled-by": {
           "feature": "linkCards"
         },
@@ -12960,91 +12786,32 @@
         },
         "responses": {
           "200": {
-            "description": "Link card",
+            "description": "Page title and link card",
             "content": {
               "application/json": {
                 "example": {
-                  "url": "https://example.org/post/42",
-                  "type": "article",
                   "title": "How we moved our planning into one board",
-                  "description": "Three teams, one board and a weekly review: what changed after a quarter.",
-                  "publisher": "Example",
-                  "image": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
-                    "width": 1200,
-                    "height": 630
-                  },
-                  "icon": {
-                    "url": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.webp",
-                    "width": 64,
-                    "height": 64
-                  },
-                  "playerUrl": null,
-                  "fetchedAt": "2026-10-21T09:03:11.000Z"
+                  "card": {
+                    "url": "https://example.org/post/42",
+                    "kind": "page",
+                    "description": "Three teams, one board and a weekly review: what changed after a quarter.",
+                    "image": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a3f1a.webp",
+                    "icon": "https://cella-shared-public.s3.nl-ams.scw.cloud/b40e40b0-4b78-4e93-b075-c73eca1d1687/link-cards/9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d9c0d.webp",
+                    "playerUrl": null
+                  }
                 },
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "url": {
-                      "type": "string",
-                      "description": "Final URL that responded after following redirects."
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": ["link", "article", "video"],
-                      "description": "Link card type derived from the page `og:type`."
-                    },
                     "title": {
                       "type": "string",
-                      "description": "Plain-text page title; empty when none is provided."
+                      "description": "Plain-text page title; empty when the page asks for a sign-in, shows no picture and no description, or only repeats the site's name."
                     },
-                    "description": {
-                      "type": "string",
-                      "description": "Plain-text page description; empty when none is provided."
-                    },
-                    "publisher": {
-                      "type": "string",
-                      "description": "Site name from `og:site_name`, or the page hostname."
-                    },
-                    "image": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ImageAsset"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Cached copy of the page preview image, or null."
-                    },
-                    "icon": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/ImageAsset"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Cached copy of the page site icon, or null."
-                    },
-                    "playerUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "HTTPS page of the video player a `video` page declares on its own site (`og:video` or `twitter:player`), or null."
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "description": "Timestamp when the API fetched the page metadata."
+                    "card": {
+                      "$ref": "#/components/schemas/LinkCard"
                     }
                   },
-                  "required": ["url", "type", "title", "description", "publisher", "image", "icon", "playerUrl", "fetchedAt"]
+                  "required": ["title", "card"]
                 }
               }
             }

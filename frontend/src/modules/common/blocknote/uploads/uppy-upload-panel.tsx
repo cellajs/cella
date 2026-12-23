@@ -24,10 +24,10 @@ import {
   writeFileBlocks,
 } from '~/modules/common/blocknote/uploads/file-blocks';
 import { readFileFacts } from '~/modules/common/blocknote/uploads/file-facts';
-import { toaster } from '~/modules/common/toaster/toaster';
 import { restrictionNote } from '~/modules/common/uploader/helpers/restriction-note';
 import type { CustomUppyFile, Plugins, UploadResults } from '~/modules/common/uploader/types';
 import { Uploader } from '~/modules/common/uploader/uploader';
+import type { LinkSource } from '~/modules/common/uploader/use-uppy-upload';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 
 interface UploadKind {
@@ -145,22 +145,14 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
 
   // Only a dialog that adds tiles to a document with attachment rows takes a web page as a link.
   const linkMedia = appConfig.has.linkCards && target.adds && target.look === 'tile' && isAttachmentMedia(media) ? media : undefined;
-  // The link becomes a tile at once, with no upload; the dialog closes when nothing else waits in its queue.
-  const onLink =
-    linkMedia &&
-    (async (link: string, alone: boolean) => {
-      const attachment = await readLinkAttachment(link, linkMedia);
-      if (!attachment) return false;
-      const persisted = await Promise.resolve(linkMedia.upload.persist([attachment])).then(
-        () => true,
-        () => false,
-      );
-      if (!persisted) return true;
+  // The link becomes a tile with no upload, once its row exists.
+  const link: LinkSource | undefined = linkMedia && {
+    read: (url) => readLinkAttachment(url, linkMedia),
+    add: async (attachment) => {
+      await linkMedia.upload.persist([attachment]);
       addAtRef.current = addLinkBlock(editor, attachment, addAtRef.current);
-      if (alone) close();
-      else toaster.success(t('c:link_added'));
-      return true;
-    });
+    },
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={(isOpen) => !isOpen && onClose()}>
@@ -173,7 +165,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
           </DialogTitle>
         </DialogHeader>
         <DialogDescription>{restrictionNote(t, request.restrictions)}</DialogDescription>
-        <Uploader request={request} events={{ onFileAdded, onComplete, onLink, onFailed: close }} />
+        <Uploader request={request} events={{ onFileAdded, onComplete, link, onClose: close }} />
       </DialogContent>
     </Dialog>
   );

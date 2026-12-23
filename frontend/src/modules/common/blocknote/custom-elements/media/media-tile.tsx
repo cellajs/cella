@@ -108,11 +108,7 @@ function FileTile({ block, view, naturalShape = false, resizedWidth, onOpen, pla
             {view.note !== undefined && <span className="bn-file-tile-note">{view.note}</span>}
           </span>
         )}
-        {block.type === 'video' && !play && (view.type === 'image' || view.type === 'video') && (
-          <span className="bn-file-tile-play">
-            <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
-          </span>
-        )}
+        {block.type === 'video' && !play && (view.type === 'image' || view.type === 'video') && <PlayBadge />}
         {label && (
           <span className="bn-file-tile-label">
             {extensionLabel && (
@@ -161,26 +157,25 @@ const holdPlayingVideo = (video: HTMLVideoElement | null) => {
   return () => video.removeEventListener('mousedown', keep);
 };
 
-interface PlayButtonProps {
-  onClick?: () => void;
-  /** In the static render, `usePlayingInPlace` plays this video file in place. */
-  src?: string;
-  /** In the static render, `usePlayingInPlace` loads this link card's player in place. */
-  player?: { url: string; title: string };
+/** Marks a video's tile that plays elsewhere, as in the file viewer. */
+export function PlayBadge() {
+  return (
+    <span className="bn-file-tile-play">
+      <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
+    </span>
+  );
 }
 
-export function PlayButton({ onClick, src, player }: PlayButtonProps) {
+interface PlayButtonProps {
+  onClick?: () => void;
+  /** In the static render, `usePlayingInPlace` plays this in place: a video file, or a link card's player. */
+  src?: string;
+}
+
+export function PlayButton({ onClick, src }: PlayButtonProps) {
   const { t } = useTranslation();
   return (
-    <button
-      type="button"
-      className="bn-file-tile-play"
-      aria-label={t('c:play')}
-      data-play-src={src}
-      data-play-player={player?.url}
-      data-play-title={player?.title}
-      onClick={onClick}
-    >
+    <button type="button" className="bn-file-tile-play" aria-label={t('c:play')} data-play-src={src} onClick={onClick}>
       <PlayIcon className="size-4.5" fill="currentColor" aria-hidden />
     </button>
   );

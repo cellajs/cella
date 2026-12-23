@@ -2,7 +2,6 @@
 
 import { Parser } from 'htmlparser2';
 import { linkCardTextMax, plainLinkText } from 'shared/documents/validate-block-media-urls';
-import type { LinkCardType } from '#/modules/link-cards/link-cards-schema';
 
 /** A page's head as a card shows it: plain text within its caps, absolute URLs. */
 export interface PageHead {
@@ -10,7 +9,8 @@ export interface PageHead {
   description: string;
   /** `og:site_name`; empty when the page names none. */
   siteName: string;
-  type: LinkCardType;
+  /** True for an `og:type` of `video` or `video.*`. */
+  video: boolean;
   image: string | null;
   icon: string | null;
   /** The page of a video player the page declares (`og:video` of type `text/html`, else `twitter:player`). */
@@ -39,14 +39,9 @@ const iconSize = ({ rel = '', sizes = '' }: Record<string, string>): number | nu
   return declared || (touch ? 180 : 0);
 };
 
-const cardTypeOf = (ogType: string): LinkCardType => {
-  if (ogType === 'article') return 'article';
-  return ogType.startsWith('video') ? 'video' : 'link';
-};
-
 /**
  * Reads a card from a page's head, OpenGraph first, then Twitter Cards; parsing stops at `</head>` or `<body>`.
- * @param pageUrl The URL that answered, which relative URLs resolve against.
+ * @param pageUrl The URL that responded, which relative URLs resolve against.
  */
 export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string): PageHead => {
   const meta = new Map<string, string>();
@@ -81,8 +76,8 @@ export const extractHead = (bytes: Buffer, contentType: string, pageUrl: string)
   return {
     title: plainLinkText(first('og:title', 'twitter:title') || title, linkCardTextMax.title),
     description: plainLinkText(first('og:description', 'twitter:description', 'description'), linkCardTextMax.description),
-    siteName: plainLinkText(first('og:site_name'), linkCardTextMax.publisher),
-    type: cardTypeOf(first('og:type')),
+    siteName: first('og:site_name'),
+    video: first('og:type').startsWith('video'),
     image: absolute(first('og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src')),
     icon: icon ? absolute(icon.href) : null,
     player: absolute(ogPlayer || first('twitter:player')),
