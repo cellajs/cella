@@ -102,7 +102,7 @@ export const costPerRow = (before: PipelineSnapshot, after: PipelineSnapshot, wr
  * Asks CDC to verify its sync counters against the tables, like `pnpm sync verify` does, and waits for its response.
  * @returns Findings for the run, empty when the sync counters were right; no response is a finding too.
  */
-export async function booksFindings(waitSeconds = 60): Promise<string[]> {
+export async function syncCounterFindings(waitSeconds = 60): Promise<string[]> {
   if (!cdcEnabled) return [];
 
   const db = createPgConnection(dbUrl, { max: 1 });

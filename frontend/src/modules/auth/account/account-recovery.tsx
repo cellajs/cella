@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { isAuthMethodEnabled } from 'shared';
 import {
   type RecoverableFactor,
-  useRemoveUserFactorMutation,
-  useRemoveUserIdentitiesMutation,
+  useDeleteUserFactorMutation,
+  useDeleteUserIdentitiesMutation,
   useRevokeUserSessionsMutation,
 } from '~/modules/auth/account/query';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
@@ -25,7 +25,7 @@ function RevokeSessionsConfirm({ userId }: { userId: string }) {
 
 function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: RecoverableFactor }) {
   const overlay = useOverlayClose();
-  const { mutate, isPending } = useRemoveUserFactorMutation(userId, factor);
+  const { mutate, isPending } = useDeleteUserFactorMutation(userId, factor);
   return (
     <DeleteForm
       label={factor === 'passkey' ? 'c:remove_passkeys' : 'c:remove_totp'}
@@ -37,7 +37,7 @@ function RemoveFactorConfirm({ userId, factor }: { userId: string; factor: Recov
 
 function RemoveIdentitiesConfirm({ userId }: { userId: string }) {
   const overlay = useOverlayClose();
-  const { mutate, isPending } = useRemoveUserIdentitiesMutation(userId);
+  const { mutate, isPending } = useDeleteUserIdentitiesMutation(userId);
   return <DeleteForm label="c:remove_identities" onConfirm={() => mutate(undefined, { onSuccess: () => overlay?.close() })} loading={isPending} />;
 }
 

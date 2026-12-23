@@ -927,7 +927,7 @@ const rlsSuiteReady = await (async () => {
   describe('Tenant removal', () => {
     it('must not let runtime_role remove a tenant or its organization', async () => {
       const statements = [
-        sql`SELECT remove_due_tenant(${organizationAId})`,
+        sql`SELECT delete_due_tenant(${organizationAId})`,
         sql`DELETE FROM organizations WHERE id = ${organizationAId}`,
         sql`DELETE FROM tenants WHERE id = ${organizationAId}`,
       ];

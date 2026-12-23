@@ -26,7 +26,7 @@ import { actorsTable } from '#/modules/actors/actors-db';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { removeDueTenants } from '#/modules/tenants/operations/remove-due-tenants';
+import { deleteDueTenants } from '#/modules/tenants/operations/delete-due-tenants';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
@@ -217,7 +217,7 @@ describe('Demo tenants', async () => {
     const expired = await call(getOrganization, { path, headers: demo.headers });
     expect(expired.response.status).toBe(403);
 
-    expect(await removeDueTenants()).toBe(1);
+    expect(await deleteDueTenants()).toBe(1);
 
     expect(await rows(tenantsTable, demo.tenant.id)).toBe(0);
     expect(await rows(usersTable, demo.user.id)).toBe(0);

@@ -9,7 +9,7 @@ import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import { queryClient } from '~/query/query-client';
 
 // True when filters specify a channel below the organization; otherwise the list spans the org.
-function namesChannel(filters: Record<string, unknown>, organizationId: string): boolean {
+function specifiesChannel(filters: Record<string, unknown>, organizationId: string): boolean {
   const channelKeys = hierarchy.channelTypes.flatMap((type) => (type === 'organization' ? [] : [appConfig.entityIdColumnKeys[type]]));
   return ['channelId', ...channelKeys].some((key) => {
     const value = filters[key];
@@ -30,7 +30,7 @@ function isShownByMountedList(organizationId: string, channelIds: string[]): boo
       return segments.some((segment) => {
         if (segment === home) return true;
         if (!isFilterSegment(segment)) return false;
-        return Object.values(segment).some((value) => pathIds.has(value)) || !namesChannel(segment, organizationId);
+        return Object.values(segment).some((value) => pathIds.has(value)) || !specifiesChannel(segment, organizationId);
       });
     });
 }

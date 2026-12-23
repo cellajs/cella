@@ -254,7 +254,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(rebuilt).toBeGreaterThan(before);
       const incidents = await incidentsSince(since);
       expect(incidents).toHaveLength(1);
-      expect(incidents[0]).toMatchObject({ reason: 'wrong_books', corrections: differences, generation: rebuilt });
+      expect(incidents[0]).toMatchObject({ reason: 'wrong_counters', corrections: differences, generation: rebuilt });
 
       // Positive control: right books again.
       await fencePassed();
@@ -614,7 +614,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
         generation: await generation(),
       });
-      expect(await rebuildsSince(since)).toEqual(['wrong_books']);
+      expect(await rebuildsSince(since)).toEqual(['wrong_counters']);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       expect((await counts())['e:c:attachment']).toBe(existing);
     }, 60_000);
@@ -706,7 +706,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(((await syncState()).respondedAt ?? '') > since).toBe(false);
 
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(Date.now() + resourceLimits.books.verifyRetryMs + 1000);
+      vi.setSystemTime(Date.now() + resourceLimits.syncCounters.verifyRetryMs + 1000);
       try {
         await processSyncCounterRequests();
       } finally {

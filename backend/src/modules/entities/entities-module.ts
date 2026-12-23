@@ -2,7 +2,7 @@
 
 import { defineBackendModule } from '#/lib/module';
 import { entityHandlers } from '#/modules/entities/entities-handlers';
-import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
+import { deleteQueuedStorage } from '#/modules/entities/operations/delete-queued-storage';
 import { unusedUploadsQueue } from '#/modules/entities/operations/delete-unused-uploads';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 
@@ -15,7 +15,7 @@ defineBackendModule({
     updates.`,
   jobs: [
     // Runs hourly at :45 to stay clear of the digest job.
-    { name: 'deleted-storage-cleanup', cron: '45 * * * *', run: () => clearDeletedStorage() },
+    { name: 'deleted-storage-cleanup', cron: '45 * * * *', run: () => deleteQueuedStorage() },
     // Extended expiry for initial retention runs with large backlogs.
     { name: 'retention', cron: '15 3 * * *', run: () => runRetention(), expireInSeconds: 4 * 60 * 60 },
   ],

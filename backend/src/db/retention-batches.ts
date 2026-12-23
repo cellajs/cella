@@ -115,7 +115,7 @@ const quietChannelSql = (channelType: string, after: string, tables = channelTab
 
 /**
  * Archives one batch of a channel type's rows that were quiet for `quietChannelDays`, in a tenant that was active as
- * long; `expires_at` is when `removeExpiredChannels` removes each. A channel inside an archived one stays open: its
+ * long; `expires_at` is when `deleteExpiredChannels` removes each. A channel inside an archived one stays open: its
  * ancestor closes it already.
  */
 export const quietChannelBatchSql = (channelType: string, tables = channelTableByType, h: EntityHierarchy = hierarchy): string => {

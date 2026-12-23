@@ -120,7 +120,7 @@ const toKebabCase = (text: string) => toSnakeCase(text).replaceAll('_', '-');
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** Whether `operationId` leads with the verb's first word and holds its other words after it, in order. */
-const namesVerb = (operationId: string, verb: string) => {
+const holdsVerb = (operationId: string, verb: string) => {
   const [first, ...rest] = verb.split('-');
   let from = first.length;
   return (
@@ -151,7 +151,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
       if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
       if (method !== 'post' && method !== 'get')
         rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
-      if (!namesVerb(operationId, verb)) {
+      if (!holdsVerb(operationId, verb)) {
         rejectRoute(
           `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
         );

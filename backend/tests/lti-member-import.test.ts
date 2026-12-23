@@ -24,7 +24,7 @@ import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, lisSystemRoles, ltiNrps } from '#/lib/lti-vocabulary';
 import { getPgBoss } from '#/lib/pg-boss';
 import { sessionsTable } from '#/modules/auth/core/sessions/sessions-db';
-import { keyOverlap, keyRotationPeriod, mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { generateConnectionKey, keyOverlap, keyRotationPeriod } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { maxMembersPages } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiKeySetUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { ltiContextRole } from '#/modules/auth/flows/lti/lti-context-channel.app';
@@ -38,7 +38,7 @@ import { connectionsTable, isLtiConnection } from '#/modules/connections/connect
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { countTakenSeats } from '#/modules/memberships/operations/organization-seats';
-import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
+import { issueMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
@@ -132,7 +132,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   const { baseApp } = await import('#/routes');
   const send = vi.mocked((await getPgBoss('producer')).send);
 
-  beforeAll(async () => await mintMissingSigningKeys());
+  beforeAll(async () => await issueMissingSigningKeys());
   afterEach(async () => await clearSecurityTestData());
 
   interface FakeConnection {
@@ -148,7 +148,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
       .insert(connectionsTable)
       .values({
         id,
-        privateJwk: await mintConnectionKey(id),
+        privateJwk: await generateConnectionKey(id),
         organizationId: side.org.id,
         kind: 'lti',
         issuer,

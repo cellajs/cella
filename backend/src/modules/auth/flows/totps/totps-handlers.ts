@@ -68,7 +68,7 @@ app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
   const user = ctx.var.user;
 
   // With MFA on, the delete rolls back: the authenticator app stays until MFA is turned off.
-  const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deleteTotp(txCtx, { userId: user.id }));
+  const deleted = await mfaFactorRules.deleteFactor(user.id, (txCtx) => deleteTotp(txCtx, { userId: user.id }));
 
   // Returns 204 even without an authenticator app, but only an actual deletion emails the user.
   if (deleted) {

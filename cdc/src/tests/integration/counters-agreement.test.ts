@@ -120,7 +120,7 @@ const { computeChannelCounters } = await import('#/modules/entities/counters-que
 
 type Tx = Parameters<Parameters<typeof cdcDb.transaction>[0]>[0];
 
-const schema = 'books_agreement';
+const schema = 'counters_agreement';
 const ancestorColumns = 'organization_id uuid NOT NULL, course_id uuid, course_section_id uuid, project_id uuid';
 const productColumns = `id uuid PRIMARY KEY, ${ancestorColumns}, name text, seq bigint NOT NULL DEFAULT 0, deleted_at timestamp, created_at timestamp NOT NULL, updated_at timestamp, stx jsonb`;
 const membershipColumns = `id uuid PRIMARY KEY, ${ancestorColumns}, channel_type text NOT NULL, channel_id uuid NOT NULL, role text NOT NULL`;

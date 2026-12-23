@@ -59,13 +59,13 @@ export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Nu
 export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(['passkey', 'totp']) });
 
 /** Result of an admin removing a user's lost factor. */
-export const factorRemovedSchema = z.object({
+export const factorDeletedSchema = z.object({
   removed: z.number().describe('Number of passkeys removed, or 1 when removing TOTP.'),
   mfaDisabled: z.boolean().describe('Whether MFA was disabled because no required second factor remains.'),
 });
 
 /** Result of an admin removing a user's SSO identities and secondary emails. */
-export const identitiesRemovedSchema = z.object({
+export const identitiesDeletedSchema = z.object({
   identities: z.number().describe('Number of institution identities removed.'),
   emails: z.number().describe('Number of secondary email addresses removed.'),
 });

@@ -51,7 +51,7 @@ export const checksumOf = (body: string): string => toBase62(crc32(body), checks
 const keyPattern = new RegExp(`^${keyStart}(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
 /** Mints `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
-export function mintApiKey(): { key: string; parsed: ParsedApiKey } {
+export function generateApiKey(): { key: string; parsed: ParsedApiKey } {
   const mode: KeyMode = appConfig.mode === 'production' ? 'live' : 'test';
   const body = `${keyStart}${mode}_${randomBase62(secretLength)}`;
   const key = `${body}${checksumOf(body)}`;

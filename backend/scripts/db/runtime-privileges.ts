@@ -74,7 +74,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     ...Object.fromEntries(productTableNames.map((t) => [t, withoutDelete])),
     // A request appends to an update log and retires it; the document row keeps UPDATE for the FOR KEY SHARE an append takes.
     [getTableName(yjsUpdatesTable)]: withoutUpdate,
-    // A tenant and its organization are deleted only by `remove_due_tenant`, which the owner calls.
+    // A tenant and its organization are deleted only by `delete_due_tenant`, which the owner calls.
     [getTableName(entityTables.organization)]: withoutDelete,
     tenants: withoutDelete,
     actors: crud,

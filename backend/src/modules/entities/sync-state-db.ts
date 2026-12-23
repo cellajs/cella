@@ -42,7 +42,7 @@ export const syncIncidentsTable = defineTable('sync_incidents', {
   id: uuid().primaryKey().defaultRandom(),
   createdAt: isoTimestamp().notNull().defaultNow(),
   /** For `bulk_write`, `error` holds the `sync_bulk_writes` label or `oversized:<count>`. */
-  reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_books', 'interrupted', 'bulk_write'] }).notNull(),
+  reason: varchar({ enum: ['requested', 'lost_slot', 'lost_counters', 'wrong_counters', 'interrupted', 'bulk_write'] }).notNull(),
   /** For `lost_slot`: WAL position CDC resumed from, or null when subscription failed. */
   positionFrom: varchar({ length: maxLength.field }),
   error: text(),

@@ -3,7 +3,7 @@
 import { accessScopes } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { countActiveApiKeys, insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -28,7 +28,7 @@ export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiK
   // Locked before the count: two creates in one tenant count one after the other.
   await lockTenantQuota(ctx, { organizationId, key: 'apiKey' });
   requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { organizationId }));
-  const { key: secret, parsed } = mintApiKey();
+  const { key: secret, parsed } = generateApiKey();
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,

@@ -11,7 +11,7 @@ import { expect, vi } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { type GuardedResponse, guardedFetch } from '#/lib/guarded-fetch';
 import { authCookieName } from '#/modules/auth/core';
-import { mintMissingSigningKeys } from '#/modules/oauth-server/keystore';
+import { issueMissingSigningKeys } from '#/modules/oauth-server/keystore';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { createProvider } from '#/modules/oauth-server/provider';
 import { createOauthListener } from '#/modules/oauth-server/server';
@@ -146,7 +146,7 @@ export interface TestOauthServer {
  */
 export async function startTestOauthServer(): Promise<TestOauthServer> {
   vi.unstubAllGlobals();
-  await mintMissingSigningKeys();
+  await issueMissingSigningKeys();
   const provider = await createProvider();
   const server: Server = createServer(createOauthListener(provider)).listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));

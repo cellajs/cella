@@ -12,7 +12,7 @@ import { deleteSecondaryEmails } from '#/modules/user/user-queries';
  * Removes all institution identities and secondary emails for a target user and revokes their sessions.
  * @throws Same errors as `findRecoveryTarget`.
  */
-export async function removeUserIdentitiesOp(ctx: UserContext, userId: string) {
+export async function deleteUserIdentitiesOp(ctx: UserContext, userId: string) {
   const user = await findRecoveryTarget(ctx, userId);
 
   const removed = await ctx.var.db.transaction(async (tx) => {

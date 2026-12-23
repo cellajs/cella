@@ -17,7 +17,7 @@ import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from
 import { getPgBoss } from '#/lib/pg-boss';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { createLtiContextChannel, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
@@ -119,7 +119,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .insert(connectionsTable)
       .values({
         id,
-        privateJwk: await mintConnectionKey(id),
+        privateJwk: await generateConnectionKey(id),
         organizationId: org.id,
         kind: 'lti',
         issuer,

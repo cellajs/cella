@@ -8,7 +8,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects, deleteStoredPrefix } from '#/lib/object-storage';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
-import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
+import { deleteQueuedStorage } from '#/modules/entities/operations/delete-queued-storage';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { yjsDocumentsTable } from '#/modules/yjs/yjs-db';
@@ -76,7 +76,7 @@ describe('Deleted storage', async () => {
 
     await runRetention();
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, dropped));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys()).toEqual(expect.arrayContaining([keyOf('gone.pdf'), keyOf('dropped.pdf')]));
     expect(deletedKeys()).not.toContain(keyOf('shared.pdf'));
@@ -94,7 +94,7 @@ describe('Deleted storage', async () => {
       .update(attachmentsTable)
       .set({ keys: { original: keyOf('cropped.png') }, fileReplacedAt: getIsoDate() })
       .where(eq(attachmentsTable.id, replaced));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys().sort()).toEqual([keyOf('picture-thumbnail.webp'), keyOf('picture.png')]);
     expect(await db.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, replaced))).toHaveLength(1);
@@ -106,7 +106,7 @@ describe('Deleted storage', async () => {
     const attachment = await insert({ original: keyOf('cascaded.pdf') });
 
     await db.delete(organizationsTable).where(eq(organizationsTable.id, tenant.organization.id));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(
       await db
@@ -129,7 +129,7 @@ describe('Deleted storage', async () => {
     const attachment = await insert({ original: banner, thumbnail: keyOf('thumbnail.webp') }, { bucketName: appConfig.s3.publicBucketName });
 
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, attachment));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys()).toContain(keyOf('thumbnail.webp'));
     expect(deletedKeys()).not.toContain(banner);

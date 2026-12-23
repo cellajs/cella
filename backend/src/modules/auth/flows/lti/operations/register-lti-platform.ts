@@ -11,7 +11,7 @@ import { constraintErrorType } from '#/lib/error';
 import { guardedFetch, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
 import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import {
@@ -159,7 +159,7 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     productFamilyCode: platform.product_family_code,
     version: platform.version,
   };
-  const privateJwk = await mintConnectionKey(id);
+  const privateJwk = await generateConnectionKey(id);
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     await lockTenantQuota(txCtx, { organizationId: link.organizationId, key: 'ltiConnection' });

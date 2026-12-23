@@ -445,7 +445,7 @@ class AttachmentStorageService {
 export const attachmentStorage = new AttachmentStorageService();
 
 /** Drops the stored blobs and queued downloads of gone attachments: none is uploaded, linked or downloaded again. */
-export function removeStoredFiles(attachmentIds: string[]): void {
+export function deleteStoredFiles(attachmentIds: string[]): void {
   if (!attachmentIds.length || !getLocalUserDb()) return;
   attachmentStorage.deleteBlobs(attachmentIds).catch((error) => console.error('[AttachmentStorage] Failed to delete local blobs:', error));
   // The queue logs its own failure and never rejects

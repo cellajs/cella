@@ -6,7 +6,7 @@ import { recordSecurityEvent } from '#/modules/activities/record-security-event'
 import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { asksForEmbeddedSession, resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
-import { dropHeldLink, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { deleteHeldLink, spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { linkTokenKinds } from '#/modules/auth/core/tokens/token-policies';
 import { endDemosOf } from '#/modules/tenants/operations/end-demo';
 import { deleteAccounts } from '#/modules/user/operations/delete-accounts';
@@ -37,7 +37,7 @@ export const signOutOp = async (ctx: RequestContext) => {
   const embedded = asksForEmbeddedSession(ctx);
   if (!embedded) {
     // Drop any held magic link; session-scoped add-identity tokens expire with the session.
-    await dropHeldLink(ctx, 'magic');
+    await deleteHeldLink(ctx, 'magic');
 
     if (getAuthCookie(ctx, 'mfa-challenge')) {
       await spendCookieToken(ctx, 'mfa-challenge', { deleteCookie: 'by-caller' });

@@ -211,7 +211,7 @@ export const redeemToken = async (ctx: RequestContext, { kind, rawToken, resolve
 export const spendRedeemedLink = (tokenId: string) => updateTokenSpent(dbCtx, { id: tokenId });
 
 /** Deletes an unredeemed held link token at sign-out; the caller clears the held cookie after sign-out writes succeed. */
-export const dropHeldLink = async (ctx: RequestContext, kind: LinkTokenKind) => {
+export const deleteHeldLink = async (ctx: RequestContext, kind: LinkTokenKind) => {
   const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (rawToken) await deleteUnredeemedLinkToken(dbCtx, { kind, rawToken });
 };

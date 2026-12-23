@@ -10,7 +10,7 @@ import { baseDb as db } from '#/db/db';
 import { mailer } from '#/lib/mailer';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { removeDueTenants } from '#/modules/tenants/operations/remove-due-tenants';
+import { deleteDueTenants } from '#/modules/tenants/operations/delete-due-tenants';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig } from './fixtures';
@@ -179,7 +179,7 @@ describe('deleted-tenant sweep', () => {
     const active = await deletedDaysAgo(period + 1, 'active');
     vi.mocked(mailer.sendEmails).mockClear();
 
-    await removeDueTenants();
+    await deleteDueTenants();
 
     expect(await tenantExists(expired.id)).toBe(false);
     expect(await db.select().from(organizationsTable).where(eq(organizationsTable.id, expired.id))).toHaveLength(0);
@@ -202,7 +202,7 @@ describe('deleted-tenant sweep', () => {
         await db.update(tenantsTable).set({ status: 'active' }).where(eq(tenantsTable.id, restored));
       });
 
-    expect(await removeDueTenants()).toBe(1);
+    expect(await deleteDueTenants()).toBe(1);
     expect(await tenantExists(restored)).toBe(true);
     expect(vi.mocked(mailer.sendEmails)).toHaveBeenCalledTimes(1);
   });

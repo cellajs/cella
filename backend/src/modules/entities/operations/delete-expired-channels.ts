@@ -20,7 +20,7 @@ const batchSize = 10;
  * Removes the archived channels below the organization past their `expiresAt` in an active tenant, a parent before its
  * children, with all they hold, and dispatches `<type>.deleted` in each batch's transaction.
  */
-export async function removeExpiredChannels(ctx: DbContext): Promise<void> {
+export async function deleteExpiredChannels(ctx: DbContext): Promise<void> {
   for (const channelType of channelTypesBelowOrganization) {
     const table = channelTables[channelType]();
     let removed = 0;

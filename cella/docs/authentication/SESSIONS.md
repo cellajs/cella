@@ -83,7 +83,7 @@ Server-only helpers in `backend/src/modules/auth/core/anonymous/anonymous-accoun
 
 `createDemo` provides the reference flow: one transaction creates the anonymous account, `demo` tenant, organization, and membership, then runs `organization.created` handlers. First-time LTI launches also call `insertAnonymousUser` alongside an `lti` identity and receive the same route restrictions on `lti` embedded sessions.
 
-Signing out of an `anonymous` session deletes its account: nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `removeDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
+Signing out of an `anonymous` session deletes its account: nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `deleteDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
 
 Each minting flow enforces its own limits (demos combine `appConfig.demo.perDay`, per-IP limits, and bot protection). Anonymous sessions and accounts without memberships share a 10% cap on total SSE stream capacity.
 

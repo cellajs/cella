@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import { getMyAuth, removeMyEmail, removeMyIdentity, removeUserIdentities } from 'sdk';
+import { deleteMyEmail, deleteMyIdentity, deleteUserIdentities, getMyAuth } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -57,13 +57,13 @@ describe('removing an institution identity and its address', async () => {
     const [address] = auth.secondaryEmails;
     expect(address).toMatchObject({ email: intruderEmail });
 
-    expect((await call(removeMyIdentity, { path: { identityId: planted.id }, headers })).response.status).toBe(204);
+    expect((await call(deleteMyIdentity, { path: { identityId: planted.id }, headers })).response.status).toBe(204);
     expect((await identitiesOf(user.id)).map(({ subject }) => subject)).toEqual(['institution-user-id']);
     // The session the identity gave ends, the holder's own stays.
     expect((await sessionRow(intruderSession.id)).revocationReason).toBe('other_session');
     expect((await sessionRow(own.id)).revokedAt).toBeNull();
 
-    expect((await call(removeMyEmail, { path: { emailId: address.id }, headers })).response.status).toBe(204);
+    expect((await call(deleteMyEmail, { path: { emailId: address.id }, headers })).response.status).toBe(204);
     expect(await addressesOf(user.id)).toEqual([user.email]);
     // A sign-in link already emailed to the address goes with it.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.email, intruderEmail))).toHaveLength(0);
@@ -79,9 +79,9 @@ describe('removing an institution identity and its address', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { steppedUpVia: 'passkey' }) };
 
     for (const emailId of [primary.id, othersAddress.id]) {
-      expect((await call(removeMyEmail, { path: { emailId }, headers })).response.status).toBe(204);
+      expect((await call(deleteMyEmail, { path: { emailId }, headers })).response.status).toBe(204);
     }
-    expect((await call(removeMyIdentity, { path: { identityId: othersIdentity.id }, headers })).response.status).toBe(204);
+    expect((await call(deleteMyIdentity, { path: { identityId: othersIdentity.id }, headers })).response.status).toBe(204);
 
     expect(await addressesOf(user.id)).toEqual(expect.arrayContaining([user.email, intruderEmail]));
     expect(await addressesOf(other.id)).toEqual([other.email]);
@@ -92,7 +92,7 @@ describe('removing an institution identity and its address', async () => {
     // A session copied long after its sign-in removes nothing.
     const [identity] = await identitiesOf(user.id);
     const stale = { ...defaultHeaders, Cookie: await createTestSession(user, { authMethod: 'magic', ageMs: 60 * 60 * 1000 }) };
-    await expectRejection(await call(removeMyIdentity, { path: { identityId: identity.id }, headers: stale }), 403, 'step_up_required');
+    await expectRejection(await call(deleteMyIdentity, { path: { identityId: identity.id }, headers: stale }), 403, 'step_up_required');
     expect(await identitiesOf(user.id)).toHaveLength(2);
   });
 
@@ -102,7 +102,7 @@ describe('removing an institution identity and its address', async () => {
     await insertPasskey(admin);
     const headers = { ...defaultHeaders, Cookie: await createTestSession(admin, { steppedUpVia: 'passkey' }) };
 
-    const { data, response } = await call(removeUserIdentities, { path: { userId: user.id }, headers });
+    const { data, response } = await call(deleteUserIdentities, { path: { userId: user.id }, headers });
 
     expect(response.status).toBe(200);
     expect(data).toEqual({ identities: 2, emails: 1 });

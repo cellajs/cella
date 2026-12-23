@@ -151,7 +151,7 @@ describe('Read sweep of every route that names a row', async () => {
 
   const queryUrlOf = (operation: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) =>
     `${ownUrlOf(operation, caller)}?${new URLSearchParams({ channelType: target.entityType, channelId: id })}`;
-  const namesInQuery =
+  const identifiesInQuery =
     (target: Target) =>
     ({ channelInQuery }: Operation) =>
       channelInQuery && hierarchy.isChannel(target.entityType);
@@ -162,7 +162,7 @@ describe('Read sweep of every route that names a row', async () => {
       .filter(({ pathParameters }) => pathParameters.some(({ name }) => name === idKeys[target.entityType]))
       .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => urlOf(operation, caller, target, id) })),
     ...reachable
-      .filter(namesInQuery(target))
+      .filter(identifiesInQuery(target))
       .map((operation) => ({ operation, urlFor: (caller: Omit<Caller, 'kind'>, id: string) => queryUrlOf(operation, caller, target, id) })),
   ];
 
@@ -287,7 +287,7 @@ describe('Read sweep of every route that names a row', async () => {
         const list = swept.find(({ method, path }) => method === 'get' && path === operation.path.slice(0, -suffix.length));
         if (list) expect(await (await request(ada, 'get', urlOf(list, ada, target, target.id))).text(), list.operationId).toContain(target.id);
       }
-      for (const operation of swept.filter(namesInQuery(target)).filter(({ method }) => method === 'get')) {
+      for (const operation of swept.filter(identifiesInQuery(target)).filter(({ method }) => method === 'get')) {
         expect((await request(ada, 'get', queryUrlOf(operation, ada, target, target.id))).status, operation.operationId).toBe(200);
       }
     }

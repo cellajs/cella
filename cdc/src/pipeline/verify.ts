@@ -20,7 +20,7 @@ import { sendHealthReport } from '../network/health-reporter';
 import type { CounterDeltas } from '../types';
 import { runBetweenFlushes } from './collect-message';
 
-const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.books;
+const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.syncCounters;
 
 type InsertIncidentModel = typeof syncIncidentsTable.$inferInsert;
 
@@ -217,7 +217,7 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
     }
 
     const differences = compareSyncCounters(stored, counted, fence.close());
-    if (differences.length > 0) await rebuildSyncCounters('wrong_books', { corrections: differences });
+    if (differences.length > 0) await rebuildSyncCounters('wrong_counters', { corrections: differences });
     await completeSyncCounterRequest(cdcDb, 'verify');
     log.info('Sync books verified', { channels: counted.size, differences: differences.length });
     return differences;

@@ -35,7 +35,7 @@ export const mfaFactorRules = {
    * Deletes a factor through `remove` in a `locked` transaction; a rejection rolls the delete back.
    * @throws AppError 400 `mfa_factor_in_use` when MFA is on and the user now lacks a passkey or an authenticator app.
    */
-  removeFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {
+  deleteFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {
     return mfaFactorRules.locked(userId, async (txCtx) => {
       const removed = await remove(txCtx);
       const { mfaRequired, passkey, totp } = await findHeldFactors(txCtx, { userId });

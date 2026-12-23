@@ -82,7 +82,7 @@ async function clearOrganization(organizationId: string | null, rows: DeletedSto
  * @returns Number of queue rows cleared.
  * @throws Error after the last batch if any organization failed.
  */
-export async function clearDeletedStorage(): Promise<number> {
+export async function deleteQueuedStorage(): Promise<number> {
   const deadline = Date.now() + runBudgetMs;
   let cleared = 0;
   // Advance cursor past failed organization rows so they remain queued for the next run.

@@ -30,7 +30,7 @@ const words = (text: string) =>
     .filter(Boolean);
 
 /** True for a title of only the site's own words, as "- YouTube" on youtube.com or "Meet" on meet.google.com. */
-const namesOnlySite = (head: PageHead, url: string) => {
+const saysOnlySite = (head: PageHead, url: string) => {
   const site = new Set([...words(new URL(url).hostname), ...words(head.siteName)]);
   return words(head.title).every((word) => site.has(word));
 };
@@ -63,7 +63,7 @@ export const cardFromResponse = (url: string, response: GuardedResponse): Respon
   const playerUrl = head.video && isPlayerOfPage(head.player, cardUrl) ? head.player : null;
 
   return {
-    title: saysLittle(head) || namesOnlySite(head, cardUrl) ? '' : head.title,
+    title: saysLittle(head) || saysOnlySite(head, cardUrl) ? '' : head.title,
     card: { url: cardUrl, kind: head.video ? 'video' : 'page', description: head.description, playerUrl },
     images: { image: head.image, icon: head.icon ?? siteIcon(response.url) },
   };

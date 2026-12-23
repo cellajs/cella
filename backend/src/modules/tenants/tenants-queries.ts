@@ -208,7 +208,7 @@ interface DueTenantsOpts {
   now: string;
 }
 
-/** The sweep's list condition; `remove_due_tenant` checks its own condition again before each delete. */
+/** The sweep's list condition; `delete_due_tenant` checks its own condition again before each delete. */
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
@@ -224,8 +224,8 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
  * Removes a due tenant, its owned records, and queues its stored files after re-checking dueness under row lock.
  * @returns Whether the tenant was still due and removed.
  */
-export const removeDueTenant = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> =>
+export const deleteDueTenant = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
-    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${id}) AS removed`);
+    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.delete_due_tenant(${id}) AS removed`);
     return rows[0].removed;
   });

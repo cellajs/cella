@@ -3,7 +3,7 @@
 import type { EntityHierarchy } from 'shared';
 import { hierarchy } from 'shared';
 import { isMaxMergeKey, signalCounterPrefix } from '#/modules/entities/counter-keys';
-import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { type DurableSignal, durableSignalsOf } from '#/modules/entities/stream/durable-signals';
 import { isTombstone } from '../lib/row-image';
 import type { CdcActivity, ParseMessageResult } from '../pipeline/parse-message';
 import type { CdcRowData, CounterDeltas, PendingChange } from '../types';
@@ -59,14 +59,14 @@ export function organizationOf({ result: { tableMeta, activity, rowData } }: Pic
 }
 
 /** Suppresses row-identifying durable signals for channels deleted in the same flush as an ancestor. */
-function flushSignals(changes: PendingChange[], h: EntityHierarchy = hierarchy): (change: PendingChange) => CountedSignal[] {
+function flushSignals(changes: PendingChange[], h: EntityHierarchy = hierarchy): (change: PendingChange) => DurableSignal[] {
   const isChannelDelete = ({ result: { tableMeta, activity } }: PendingChange) => activity.action === 'delete' && h.isChannel(tableMeta.type);
   const deletedChannelIds = new Set(changes.filter(isChannelDelete).map(({ result }) => result.rowData.id));
   return (change) => {
     const { tableMeta, activity, rowData } = change.result;
-    const signals = countedSignalsOf(tableMeta.type, activity.action, h);
+    const signals = durableSignalsOf(tableMeta.type, activity.action, h);
     const covered = isChannelDelete(change) && h.resolveNonNullAncestors(tableMeta.type, rowData).some(({ id }) => deletedChannelIds.has(id));
-    return covered ? signals.filter(({ namesRow }) => !namesRow) : signals;
+    return covered ? signals.filter(({ identifiesRow }) => !identifiesRow) : signals;
   };
 }
 
@@ -109,7 +109,7 @@ export function signalCountersOf(
     if (!activity.organizationId) continue;
     const signals = signalsOf(change);
     // Empty record instructs the API to omit the live signal for this covered change.
-    if (signals.length < countedSignalsOf(tableMeta.type, activity.action, h).length) countersByChange.set(change, {});
+    if (signals.length < durableSignalsOf(tableMeta.type, activity.action, h).length) countersByChange.set(change, {});
     for (const { type } of signals) {
       const key = `${activity.organizationId}:${type}`;
       const counter = next.get(key) ?? counters.get(activity.organizationId)?.[`${signalCounterPrefix}${type}`];

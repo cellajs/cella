@@ -8,7 +8,7 @@ import { tenantReadById } from '#/db/tenant-transaction';
 import { sendToSystemRoom } from '#/lib/system-room';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { findMemberUserIdsByTenant } from '#/modules/memberships/memberships-queries';
-import { findDueTenants, removeDueTenant } from '#/modules/tenants/tenants-queries';
+import { deleteDueTenant, findDueTenants } from '#/modules/tenants/tenants-queries';
 import { deleteOrphanedAccounts } from '#/modules/user/operations/delete-accounts';
 import { findOrphanedAnonymousUserIds } from '#/modules/user/user-queries';
 import { getIsoDate, isoDateAgo } from '#/utils/iso-date';
@@ -40,7 +40,7 @@ async function countTenantRows(organizationId: string): Promise<string[]> {
  * Hard-deletes tenants past `deletedDays` or `expiresAt`, along with orphaned unproven accounts.
  * @returns Count of removed tenants; throws after all tenants are processed if any failed.
  */
-export async function removeDueTenants(): Promise<number> {
+export async function deleteDueTenants(): Promise<number> {
   const due = { deletedBefore: isoDateAgo(new TimeSpan(appConfig.retention.deletedDays, 'd')), now: getIsoDate() };
   const tenants = await findDueTenants(dbCtx, due);
 
@@ -52,7 +52,7 @@ export async function removeDueTenants(): Promise<number> {
       const counts = operatorEmails ? await countTenantRows(tenant.id) : [];
       const memberIds = await findMemberUserIdsByTenant(dbCtx, { organizationId: tenant.id });
       // A tenant's rows can take longer to delete than the runtime pool lets a statement run.
-      const deleted = await removeDueTenant({ var: { db: getMaintenanceDb('tenant removal') } }, { id: tenant.id });
+      const deleted = await deleteDueTenant({ var: { db: getMaintenanceDb('tenant removal') } }, { id: tenant.id });
       // Restored, deleted again or given more time since the listing: kept, and no email.
       if (!deleted) continue;
       removed += 1;

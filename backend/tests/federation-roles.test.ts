@@ -28,9 +28,9 @@ const withLeastCells = (cells: Cells): PolicyMatrix => ({
 });
 
 // An app may declare its sign-in methods as a tuple that cannot name `lti`.
-const namesFederation = (methods: readonly unknown[]) => methods.includes('lti') || methods.includes('sso');
+const includesFederation = (methods: readonly unknown[]) => methods.includes('lti') || methods.includes('sso');
 const federationInSomeMode = Object.values<DeepPartial<typeof config>>(configModes).some((mode) =>
-  namesFederation(mode.enabledAuthMethods ?? config.enabledAuthMethods),
+  includesFederation(mode.enabledAuthMethods ?? config.enabledAuthMethods),
 );
 
 describe('the least organization role a federation may give', () => {

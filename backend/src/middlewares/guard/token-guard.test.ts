@@ -3,7 +3,7 @@
 import { generateKeyPair, importJWK, SignJWT } from 'jose';
 import { appConfig } from 'shared';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { mintMissingSigningKeys, readSigningJwks } from '#/modules/oauth-server/keystore';
+import { issueMissingSigningKeys, readSigningJwks } from '#/modules/oauth-server/keystore';
 import { mcpInitialScope, resourceMetadataUrl, resourceUri } from '#/modules/oauth-server/resources';
 import { thrownBy } from './tests/thrown-by';
 import { tokenGuard } from './token-guard';
@@ -68,8 +68,8 @@ const publicKeyBytes = async () => {
 };
 
 describe('tokenGuard', () => {
-  // A fresh test database holds no signing key until the authorization server boots or `mintMissingSigningKeys` mints one.
-  beforeAll(() => mintMissingSigningKeys());
+  // A fresh test database holds no signing key until the authorization server boots or `issueMissingSigningKeys` mints one.
+  beforeAll(() => issueMissingSigningKeys());
 
   it('must name only read scopes in the challenge, so a client starts minimal (RFC 9728)', async () => {
     const ctx = mockCtx();

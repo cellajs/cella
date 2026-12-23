@@ -11,7 +11,7 @@ import { deleteSsoIdentities } from '#/modules/user/identities-queries';
 import { deleteSecondaryEmails } from '#/modules/user/user-queries';
 
 /** Removes an institution identity from the current user and revokes other sessions; ignores unknown ids. */
-export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
+export async function deleteMyIdentityOp(ctx: UserContext, identityId: string) {
   const { user } = ctx.var;
 
   const [removed] = await deleteSsoIdentities(ctx, { userId: user.id, id: identityId });
@@ -25,7 +25,7 @@ export async function removeMyIdentityOp(ctx: UserContext, identityId: string) {
 }
 
 /** Removes a secondary email from the current user, deletes its magic-link tokens, and revokes other sessions; ignores primary or unknown ids. */
-export async function removeMyEmailOp(ctx: UserContext, emailId: string) {
+export async function deleteMyEmailOp(ctx: UserContext, emailId: string) {
   const { user } = ctx.var;
 
   // One transaction: no link sent to the removed address outlives it.

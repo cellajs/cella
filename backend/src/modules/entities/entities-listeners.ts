@@ -5,7 +5,7 @@ import { type ActivityEvent, activityBus, getEventRow } from '#/lib/activity-bus
 import { authEvents } from '#/modules/auth/core';
 import { closeStreams } from '#/modules/entities/helpers/session-streams';
 import { type Audience, toReaders, toUser } from '#/modules/entities/stream/audiences';
-import { countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { durableSignalsOf } from '#/modules/entities/stream/durable-signals';
 import { sendOrHoldChange } from '#/modules/entities/stream/held-changes';
 import { sendSignal } from '#/modules/entities/stream/send-signal';
 import { streamSubscriberManager, updateStreamMemberships, userTopic } from '#/modules/entities/stream/subscriber-manager';
@@ -43,7 +43,7 @@ for (const action of ['created', 'updated', 'deleted'] as const) {
 // Registered after membership listeners so subscriber memberships are current before checking access.
 for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
   for (const action of activityActions) {
-    const signals = countedSignalsOf(table, action);
+    const signals = durableSignalsOf(table, action);
     if (signals.length === 0) continue;
     activityBus.on(`${table}.${actionToVerb(action)}`, async (event) => {
       const { organizationId } = event;
@@ -51,10 +51,10 @@ for (const table of [...appConfig.entityTypes, ...appConfig.resourceTypes]) {
       const organization = rowToCheckFrom('organization', {}, { id: organizationId });
       const channel = namedChannel(event, table);
       const counters = event.rows === null ? event.signalCounters : undefined;
-      for (const { type, namesRow } of signals) {
+      for (const { type, identifiesRow } of signals) {
         const counter = counters?.[type];
         if (counters && counter === undefined) continue;
-        if (!namesRow) await sendSignal(type, toReaders(organization), { organizationId, counter });
+        if (!identifiesRow) await sendSignal(type, toReaders(organization), { organizationId, counter });
         else if (channel) await sendSignal(type, channel.readers, { organizationId, subjectId: channel.id, counter });
       }
     });

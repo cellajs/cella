@@ -21,7 +21,7 @@ const rotationPeriod = new TimeSpan(30, 'd');
 
 let verifyCache: { at: number; keySet: ReturnType<typeof createLocalJWKSet> } | null = null;
 
-async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
+async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
   const { privateKey, publicKey } = await generateKeyPair(alg, { extractable: true });
   const publicJwk = { ...(await exportJWK(publicKey)), alg, use: 'sig' };
   const kid = await calculateJwkThumbprint(publicJwk);
@@ -41,11 +41,11 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
 }
 
 /** Mints missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
-export async function mintMissingSigningKeys(): Promise<void> {
+export async function issueMissingSigningKeys(): Promise<void> {
   const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
   const have = new Set(rows.map((row) => row.status));
-  if (!have.has('current')) await mintKey(baseDb, 'current');
-  if (!have.has('next')) await mintKey(baseDb, 'next');
+  if (!have.has('current')) await issueSigningKey(baseDb, 'current');
+  if (!have.has('next')) await issueSigningKey(baseDb, 'next');
 }
 
 async function rotationDue(db: DbOrTx): Promise<boolean> {
@@ -68,7 +68,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
     await tx.delete(signingKeysTable).where(eq(signingKeysTable.status, 'previous'));
     await tx.update(signingKeysTable).set({ status: 'previous' }).where(eq(signingKeysTable.status, 'current'));
     await tx.update(signingKeysTable).set({ status: 'current' }).where(eq(signingKeysTable.status, 'next'));
-    await mintKey(tx, 'next');
+    await issueSigningKey(tx, 'next');
     return true;
   });
   if (rotated) verifyCache = null;

@@ -2760,7 +2760,7 @@ export type RevokeUserSessionsResponses = {
 
 export type RevokeUserSessionsResponse = RevokeUserSessionsResponses[keyof RevokeUserSessionsResponses];
 
-export type RemoveUserFactorData = {
+export type DeleteUserFactorData = {
   body?: never;
   path: {
     userId: string;
@@ -2770,7 +2770,7 @@ export type RemoveUserFactorData = {
   url: '/auth/users/{userId}/factors/{factor}';
 };
 
-export type RemoveUserFactorErrors = {
+export type DeleteUserFactorErrors = {
   /**
    * Bad request
    */
@@ -2793,9 +2793,9 @@ export type RemoveUserFactorErrors = {
   429: TooManyRequestsError;
 };
 
-export type RemoveUserFactorError = RemoveUserFactorErrors[keyof RemoveUserFactorErrors];
+export type DeleteUserFactorError = DeleteUserFactorErrors[keyof DeleteUserFactorErrors];
 
-export type RemoveUserFactorResponses = {
+export type DeleteUserFactorResponses = {
   /**
    * Factor removed
    */
@@ -2811,9 +2811,9 @@ export type RemoveUserFactorResponses = {
   };
 };
 
-export type RemoveUserFactorResponse = RemoveUserFactorResponses[keyof RemoveUserFactorResponses];
+export type DeleteUserFactorResponse = DeleteUserFactorResponses[keyof DeleteUserFactorResponses];
 
-export type RemoveMyIdentityData = {
+export type DeleteMyIdentityData = {
   body?: never;
   path: {
     identityId: string;
@@ -2822,7 +2822,7 @@ export type RemoveMyIdentityData = {
   url: '/auth/identities/{identityId}';
 };
 
-export type RemoveMyIdentityErrors = {
+export type DeleteMyIdentityErrors = {
   /**
    * Bad request
    */
@@ -2841,18 +2841,18 @@ export type RemoveMyIdentityErrors = {
   429: TooManyRequestsError;
 };
 
-export type RemoveMyIdentityError = RemoveMyIdentityErrors[keyof RemoveMyIdentityErrors];
+export type DeleteMyIdentityError = DeleteMyIdentityErrors[keyof DeleteMyIdentityErrors];
 
-export type RemoveMyIdentityResponses = {
+export type DeleteMyIdentityResponses = {
   /**
    * Identity removed
    */
   204: void;
 };
 
-export type RemoveMyIdentityResponse = RemoveMyIdentityResponses[keyof RemoveMyIdentityResponses];
+export type DeleteMyIdentityResponse = DeleteMyIdentityResponses[keyof DeleteMyIdentityResponses];
 
-export type RemoveMyEmailData = {
+export type DeleteMyEmailData = {
   body?: never;
   path: {
     emailId: string;
@@ -2861,7 +2861,7 @@ export type RemoveMyEmailData = {
   url: '/auth/emails/{emailId}';
 };
 
-export type RemoveMyEmailErrors = {
+export type DeleteMyEmailErrors = {
   /**
    * Bad request
    */
@@ -2880,18 +2880,18 @@ export type RemoveMyEmailErrors = {
   429: TooManyRequestsError;
 };
 
-export type RemoveMyEmailError = RemoveMyEmailErrors[keyof RemoveMyEmailErrors];
+export type DeleteMyEmailError = DeleteMyEmailErrors[keyof DeleteMyEmailErrors];
 
-export type RemoveMyEmailResponses = {
+export type DeleteMyEmailResponses = {
   /**
    * Email address removed
    */
   204: void;
 };
 
-export type RemoveMyEmailResponse = RemoveMyEmailResponses[keyof RemoveMyEmailResponses];
+export type DeleteMyEmailResponse = DeleteMyEmailResponses[keyof DeleteMyEmailResponses];
 
-export type RemoveUserIdentitiesData = {
+export type DeleteUserIdentitiesData = {
   body?: never;
   path: {
     userId: string;
@@ -2900,7 +2900,7 @@ export type RemoveUserIdentitiesData = {
   url: '/auth/users/{userId}/identities';
 };
 
-export type RemoveUserIdentitiesErrors = {
+export type DeleteUserIdentitiesErrors = {
   /**
    * Bad request
    */
@@ -2923,9 +2923,9 @@ export type RemoveUserIdentitiesErrors = {
   429: TooManyRequestsError;
 };
 
-export type RemoveUserIdentitiesError = RemoveUserIdentitiesErrors[keyof RemoveUserIdentitiesErrors];
+export type DeleteUserIdentitiesError = DeleteUserIdentitiesErrors[keyof DeleteUserIdentitiesErrors];
 
-export type RemoveUserIdentitiesResponses = {
+export type DeleteUserIdentitiesResponses = {
   /**
    * Identities removed
    */
@@ -2941,7 +2941,7 @@ export type RemoveUserIdentitiesResponses = {
   };
 };
 
-export type RemoveUserIdentitiesResponse = RemoveUserIdentitiesResponses[keyof RemoveUserIdentitiesResponses];
+export type DeleteUserIdentitiesResponse = DeleteUserIdentitiesResponses[keyof DeleteUserIdentitiesResponses];
 
 export type SendMagicLinkData = {
   body: {

@@ -9,7 +9,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-add-identity, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
-- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `newHashedToken`, `mintApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
+- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `newHashedToken`, `generateApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
 - **Holds:**
   - `magic-link`: replay of an opened link through another link's cookie, sign-in from a browser that did not ask, an email scanner using the link up, a planted link while signed in, sign-up for someone else's address.
   - `sign-out-magic-link`: the next user at a shared computer reopening the owner's link. `sign-out-mfa-challenge`: a session kept alive through a challenge at sign-out.
@@ -81,7 +81,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** `jwtVerify` options (algorithms, audience per tenant, issuer, clock tolerance, typ), the JWK set and the `next` -> `current` -> `retired` promotion that nothing runs today, API key hash and prefix, scope masking, `client_credentials`, consent, the token-grant cache after a revocation, the CSRF skip that covers API keys but not bearer tokens (AUTH_SUBSTRATE section 1), a key sent with a browser `Origin`, the tenant-of-key check before any lookup.
 - **Advisories:** 6, plus 2 pattern lessons (jose padding oracle, hono JWT scheme and NumericDate; pattern: hono algorithm confusion x2).
 - **Sheets:** Microservices_Security.
-- **Search:** start in `backend/src/modules/oauth-server/`, `backend/src/modules/service-accounts/` and `backend/src/middlewares/guard/`; grep `jose`, `jwtVerify`, `mintMissingSigningKeys`, `createProvider`, `tokenGuard`, `actorGuard`, `hasApiKeyHeader`, `setActorFromToken`.
+- **Search:** start in `backend/src/modules/oauth-server/`, `backend/src/modules/service-accounts/` and `backend/src/middlewares/guard/`; grep `jose`, `jwtVerify`, `issueMissingSigningKeys`, `createProvider`, `tokenGuard`, `actorGuard`, `hasApiKeyHeader`, `setActorFromToken`.
 - **Holds:**
   - `token-guard.test.ts` (`it.each(forgeries)`): other issuer, expired, another organization's audience each give 401 and set no actor, with a positive control.
   - `api-key-scope`: a read-only API key cannot mint write scopes through `client_credentials`.
@@ -309,7 +309,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Advisories:** none.
 - **Search:** start in `backend/src/modules/attachment/` and `frontend/src/modules/attachment/offline/`; grep `getSignedUrlFromKey`, `signedUploadParams`, `getUploadTokenOp`, `deleteStoredObjects`, `deleteStoredPrefix`, `storedObjectSize`, `deleteReplacedImages`, `deletedStorageTable`, `storageColumns`, `isSignableKey`, `variantKeyOf`, `getPublicFileUrl`, `freshAssemblyOptions`, `transloadit`.
 - **Holds:**
-  - `storage-keys`: planting another tenant's or member's key on an own attachment row, `..` and dot segments, a `blob:` key signed or hidden behind a prefix, a client specifying a bucket or claiming public, a planted key presigned, an upload token into another organization, linking keys by a non-uploader, twice, or to a deleted row. Enforced in `namesUploaderStorage` and `isSignableKey` (`storage-key.ts`) and `isOrganizationKey` (`media-ref.ts`).
+  - `storage-keys`: planting another tenant's or member's key on an own attachment row, `..` and dot segments, a `blob:` key signed or hidden behind a prefix, a client specifying a bucket or claiming public, a planted key presigned, an upload token into another organization, linking keys by a non-uploader, twice, or to a deleted row. Enforced in `liesInUploaderStorage` and `isSignableKey` (`storage-key.ts`) and `isOrganizationKey` (`media-ref.ts`).
   - `signed-url.test.ts` and `operations/get-presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `rejectedIds` response (no existence oracle).
   - `upload-visibility`: public file via the public bucket for an attachment, a non-admin newsletter token; `transloadit.test.ts`: a public template exports only re-encoded images.
   - `attachment-idempotency`: a replay returning another member's rows. `profile-image-urls`: an avatar or banner at a foreign host.

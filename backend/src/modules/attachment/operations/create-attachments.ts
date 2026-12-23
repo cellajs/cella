@@ -12,7 +12,7 @@ import { withActorRefs } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable, type InsertAttachmentModel } from '#/modules/attachment/attachment-db';
 import { insertAttachments } from '#/modules/attachment/attachment-queries';
 import { type AttachmentResponse, attachmentContract, type attachmentCreateManyStxBodySchema } from '#/modules/attachment/attachment-schema';
-import { namesUploaderStorage } from '#/modules/attachment/helpers/storage-key';
+import { liesInUploaderStorage } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { insertWithinTenantQuota } from '#/modules/tenants/quota-lock';
 import { resolveRowHome } from '#/permissions/product-home';
@@ -43,7 +43,7 @@ export async function createAttachmentsOp(
   // The upload template decides the bucket, never the client: a row names only storage its upload used.
   const storage = uploadStorage('attachment');
   // The backend later signs these keys: they must name the caller's uploads, checked before the bucket is asked.
-  if (fresh.some(({ keys }) => !namesUploaderStorage(keys, organization.id, ctx.var.actor.id, { allowLocal: true }))) {
+  if (fresh.some(({ keys }) => !liesInUploaderStorage(keys, organization.id, ctx.var.actor.id, { allowLocal: true }))) {
     throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
   }
   // A link stores no file: its size is 0, whatever the client sent.

@@ -13,7 +13,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { type AttachmentModel, attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import type { AttachmentResponse, attachmentReplaceFileBodySchema } from '#/modules/attachment/attachment-schema';
-import { namesUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
+import { liesInUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { findNamedFileKeys } from '#/modules/entities/entities-queries';
 import { getValidProduct } from '#/permissions/get-valid-product';
@@ -50,7 +50,7 @@ export async function replaceAttachmentFileOp(
     const { entity } = await getValidProduct(txCtx, id, 'attachment', 'update', { forUpdate: true });
 
     // The new file is the caller's upload, whoever uploaded the one it replaces.
-    if (!namesUploaderStorage(keys, entity.organizationId, actorId)) {
+    if (!liesInUploaderStorage(keys, entity.organizationId, actorId)) {
       throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
     }
 

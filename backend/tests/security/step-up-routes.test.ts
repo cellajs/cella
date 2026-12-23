@@ -257,7 +257,7 @@ describe('account-security routes need a step-up', async () => {
   });
 
   /** An organization whose admin has no second factor. */
-  const keyMinting = async (label: string) => {
+  const keyIssuing = async (label: string) => {
     const org = await createTestOrganization();
     const admin = await createOrgUser(org.id, label, adminRole);
     const path = { organizationId: org.id };
@@ -278,7 +278,7 @@ describe('account-security routes need a step-up', async () => {
   };
 
   it('must not mint an API key without a second factor proven on the session', async () => {
-    const minting = await keyMinting('key-minter');
+    const minting = await keyIssuing('key-issuer');
     const session = await insertSession(minting.admin);
 
     // A fresh sign-in and an emailed code prove presence, not a factor: the user is asked to set a factor up.
@@ -309,7 +309,7 @@ describe('account-security routes need a step-up', async () => {
   });
 
   it('must not mint an API key via an SSO sign-in whose institution asserted no MFA', async () => {
-    const minting = await keyMinting('sso-key-minter');
+    const minting = await keyIssuing('sso-key-issuer');
     const signedIn = async (steppedUpVia?: 'sso') => {
       const { id, cookie } = await insertTestSession(minting.admin, { authMethod: 'surfconext', ageMs: 60 * 1000, steppedUpVia });
       return asSession(id, cookie);
@@ -322,7 +322,7 @@ describe('account-security routes need a step-up', async () => {
   });
 
   it('must not re-enable a disabled service account without a second factor proven on the session', async () => {
-    const minting = await keyMinting('re-enabler');
+    const minting = await keyIssuing('re-enabler');
     await insertPasskey(minting.admin);
     const factor = await insertSteppedUpSession(minting.admin, 'passkey');
     const created = await minting.createAccount(factor);

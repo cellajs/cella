@@ -193,7 +193,7 @@ export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId:
 }
 
 interface InsertApiKeyOpts {
-  /** Prefix, last four and hash of a generated key (`mintApiKey`); the plaintext is never stored. */
+  /** Prefix, last four and hash of a generated key (`generateApiKey`); the plaintext is never stored. */
   values: InsertApiKeyModel;
 }
 

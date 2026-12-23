@@ -55,7 +55,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   const { passkeyId } = ctx.req.valid('param');
 
   // The delete rolls back when MFA is on and this was the last passkey: it stays until MFA is turned off.
-  const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
+  const deleted = await mfaFactorRules.deleteFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
 
   // Returns 204 even for a passkey id the user does not hold, without sending an email.
   if (deleted) {
