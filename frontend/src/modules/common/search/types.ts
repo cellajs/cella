@@ -25,6 +25,8 @@ export interface SearchOption {
   count?: number;
   isSelected: boolean;
   labelClassName?: string;
+  /** Classes for the option's chip, merged after its own. */
+  className?: string;
 }
 
 /** One filter of a list. Its values widen each other; different filters and the search words narrow. */

@@ -10,7 +10,7 @@ import Webcam, { type WebcamOptions } from '@uppy/webcam';
 import { t } from 'i18next';
 // biome-ignore lint/style/noRestrictedImports: runtime token fetcher inside Uppy assembly callback; not eligible for a React Query hook.
 import { getUploadToken, type UploadToken } from 'sdk';
-import { appConfig, type UploadTemplateId } from 'shared';
+import { appConfig } from 'shared';
 import { transloaditService } from 'shared/transloadit-config';
 import { uploadStorage } from 'shared/upload-visibility';
 import { generateId } from 'shared/utils/entity-id';
@@ -20,7 +20,6 @@ import { isNetworkError } from '~/lib/api';
 import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
 import { freshAssemblyOptions } from '~/modules/common/uploader/helpers/fresh-assembly-options';
-import { isImageTemplate } from '~/modules/common/uploader/helpers/image-templates';
 import { prepareFilesForOffline, recordUploadsFailed, recordUploadsStored, storeUploadBlobs } from '~/modules/common/uploader/helpers/offline-files';
 import type { CustomUppy, CustomUppyFile, Plugins, UploadRestrictions, UploadTokenQuery } from '~/modules/common/uploader/types';
 import { getLocalUserDb } from '~/query/local-user-db';
@@ -132,10 +131,16 @@ const onBeforeFileAdded = (file: CustomUppyFile) => {
 
 const webmVideo = 'video/webm;codecs=vp9';
 
-export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins, templateId: UploadTemplateId) => {
+/** True when the restrictions let a recorded video in: a capture panel offers recording only then. */
+export const takesVideo = (uppy: CustomUppy) => {
+  const types = uppy.opts.restrictions.allowedFileTypes;
+  return !types || types.some((type) => type === '*/*' || type.startsWith('video/'));
+};
+
+export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins) => {
   if (plugins.includes('webcam')) {
     const webcamOptions: WebcamOptions<Meta, Body> = { videoConstraints: { width: 1280, height: 720 }, preferredVideoMimeType: webmVideo };
-    if (isImageTemplate(templateId)) webcamOptions.modes = ['picture'];
+    if (!takesVideo(uppy)) webcamOptions.modes = ['picture'];
     uppy.use(Webcam, webcamOptions);
   }
   if (plugins.includes('url')) uppy.use(Url, { companionUrl: COMPANION_URL, companionAllowedHosts: COMPANION_ALLOWED_HOSTS });

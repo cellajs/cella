@@ -2,6 +2,7 @@
 
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
 import { Field } from '@base-ui/react/field';
+import { Fragment } from 'react';
 import { FormProvider, type UseFormProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Tenant, UpdateTenantData } from 'sdk';
@@ -16,6 +17,7 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { useTenantUpdateMutation } from '~/modules/tenants/query';
+import { TenantStatus, TenantStatusDot, tenantStatuses } from '~/modules/tenants/tenant-status';
 import { Checkbox } from '~/modules/ui/checkbox';
 import { FieldContent, FieldLabel, FieldLayout, FieldTitle } from '~/modules/ui/field';
 import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
@@ -25,11 +27,26 @@ const formSchema = zUpdateTenantBody.pick({ status: true, authMethods: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
-export const statusOptions = ['active', 'suspended', 'deleted'] as const;
-
 type SignInMethod = NonNullable<NonNullable<UpdateTenantData['body']>['authMethods']>[number];
 
 export const updateTenantFormId = (tenantId: string) => `update-tenant-${tenantId}`;
+
+function StatusHelp() {
+  const { t } = useTranslation();
+
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1">
+      {tenantStatuses.map((status) => (
+        <Fragment key={status}>
+          <dt className="font-medium">
+            <TenantStatus status={status} />
+          </dt>
+          <dd>{t(`c:tenant_status_description.${status}`, { days: appConfig.retention.deletedDays })}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
 
 export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
   const { t } = useTranslation();
@@ -67,7 +84,8 @@ export function UpdateTenantForm({ tenant }: { tenant: Tenant }) {
           control={form.control}
           name="status"
           label={t('c:status')}
-          options={statusOptions.map((status) => ({ value: status, label: t(`c:${status}`) }))}
+          description={<StatusHelp />}
+          options={tenantStatuses.map((status) => ({ value: status, label: t(`c:${status}`), icon: <TenantStatusDot status={status} /> }))}
         />
         <FormField
           control={form.control}

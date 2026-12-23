@@ -6,13 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { CopiedIcon } from '~/modules/common/copied-icon';
-import { FormActions } from '~/modules/common/form-fields/form-actions';
 import { InputTriggerButton } from '~/modules/common/form-fields/input-trigger-button';
 import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { linkCopiedKey, type ShareFields, useShareStatus } from '~/modules/share/share-status';
 import { Button } from '~/modules/ui/button';
 import { Calendar } from '~/modules/ui/calendar';
-import { Input } from '~/modules/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '~/modules/ui/input-group';
 import { Label } from '~/modules/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '~/modules/ui/popover';
 import { SegmentedControl, SegmentedControlItem } from '~/modules/ui/segmented-control';
@@ -28,6 +27,16 @@ interface ShareLinkFormProps {
   /** `~share` with the end of the last day, or null for a share without an end. */
   share: (shareEndsAt: string | null) => Promise<unknown>;
   unshare: () => Promise<unknown>;
+}
+
+/** A choice's name over what it means. */
+function AccessLabel({ name, text }: { name: string; text: string }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+      <span className="max-w-full truncate">{name}</span>
+      <span className="text-muted-foreground text-xs font-normal whitespace-normal">{text}</span>
+    </span>
+  );
 }
 
 /** A share runs through its last day, to its end on this device's clock. */
@@ -83,25 +92,22 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label id={`share-access-${row.id}`}>{t('c:share.who_opens')}</Label>
-        <SegmentedControl
-          aria-labelledby={`share-access-${row.id}`}
-          className="w-full"
-          value={access}
-          disabled={disabled}
-          onValueChange={(value: Access) => void run(value === 'anyone' ? () => share(null) : unshare)}
-        >
-          <SegmentedControlItem value="members" className="flex-auto">
-            <LockIcon className="max-sm:hidden" />
-            <span className="truncate">{t('c:share.who_people')}</span>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="anyone" className="flex-auto">
-            <GlobeIcon className={cn('max-sm:hidden', access === 'anyone' && 'text-success')} />
-            <span className="truncate">{t('c:share.who_anyone')}</span>
-          </SegmentedControlItem>
-        </SegmentedControl>
-      </div>
+      <SegmentedControl
+        aria-label={t('c:share.who_opens')}
+        className="h-auto w-full"
+        value={access}
+        disabled={disabled}
+        onValueChange={(value: Access) => void run(value === 'anyone' ? () => share(null) : unshare)}
+      >
+        <SegmentedControlItem value="members" className="flex-auto justify-start gap-3 px-3 py-1.5">
+          <LockIcon className="size-5 max-sm:hidden" />
+          <AccessLabel name={t('c:share.who_people')} text={t('c:share.who_people.text')} />
+        </SegmentedControlItem>
+        <SegmentedControlItem value="anyone" className="flex-auto justify-start gap-3 px-3 py-1.5">
+          <GlobeIcon className={cn('size-5 max-sm:hidden', access === 'anyone' && 'text-info')} />
+          <AccessLabel name={t('c:share.who_anyone')} text={t('c:share.who_anyone.text')} />
+        </SegmentedControlItem>
+      </SegmentedControl>
 
       {access === 'anyone' && (
         <div className="flex flex-col gap-1.5">
@@ -132,13 +138,18 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
         </p>
       )}
 
-      <Input readOnly value={link} aria-label={t('c:link')} onFocus={({ target }) => target.select()} />
-      <FormActions>
-        <Button onClick={({ currentTarget }) => void copyToClipboard(link, currentTarget, t(linkCopiedKey(row)))}>
-          <CopiedIcon copied={copied} icon={CopyIcon} />
-          {t('c:copy_link')}
-        </Button>
-      </FormActions>
+      <InputGroup>
+        <InputGroupInput readOnly value={link} aria-label={t('c:link')} onFocus={({ target }) => target.select()} />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            size="icon-sm"
+            aria-label={t('c:copy_link')}
+            onClick={({ currentTarget }) => void copyToClipboard(link, currentTarget, t(linkCopiedKey(row)))}
+          >
+            <CopiedIcon copied={copied} icon={CopyIcon} />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
       {!isOnline && <p className="text-muted-foreground text-sm">{t('c:share.offline.text')}</p>}
     </div>
   );

@@ -84,7 +84,13 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
   const shares = sql<boolean>`${(sharing && readableUsersWhere(ctx, sharing.member)) ?? sql`true`}`;
 
   const itemsQuery = db
-    .select({ ...memberSelect, role: systemRolesTable.role, sharesOrganization: shares })
+    .select({
+      ...memberSelect,
+      givenName: usersTable.givenName,
+      familyName: usersTable.familyName,
+      role: systemRolesTable.role,
+      sharesOrganization: shares,
+    })
     .from(usersTable)
     .innerJoin(actorsTable, userActorJoin)
     .leftJoin(systemRolesTable, systemRoleJoin)

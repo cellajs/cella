@@ -11,15 +11,11 @@ export interface Rect extends Point {
   height: number;
 }
 
-/** Drawn into the saved file: fixed values, the same in either theme. */
+/** Drawn into the saved file: fixed values, the same in either theme. In this order the color button steps through them. */
 export const annotationColors = {
-  white: '#ffffff',
-  black: '#17171a',
   red: '#e5484d',
-  yellow: '#ffd60a',
-  green: '#30a46c',
   blue: '#067df7',
-  orange: '#e0570a',
+  green: '#30a46c',
 } as const;
 
 export type AnnotationColor = keyof typeof annotationColors;
@@ -34,11 +30,11 @@ export const annotationLimits = { shapeCount: 100, textLength: 200 } as const;
 interface Placed extends Rect {
   /** The longer side of the picture as it showed when the shape was drawn, in picture pixels: a stroke and a label size from it. */
   unit: number;
+  size: AnnotationSize;
 }
 
 interface Styled extends Placed {
   color: AnnotationColor;
-  size: AnnotationSize;
 }
 
 /**
@@ -46,14 +42,12 @@ interface Styled extends Placed {
  * which makes its width and height negative when it points left or up.
  */
 export type AnnotationShape =
-  | (Placed & { type: 'hide' })
   | (Styled & { type: 'box' })
   | (Styled & { type: 'arrow' })
-  | (Styled & { type: 'text'; text: string })
+  /** White with black words, or `inverted`: black with white words. */
+  | (Placed & { type: 'text'; text: string; inverted: boolean })
   /** `points` count from (x, y), and width and height span them. */
   | (Styled & { type: 'pen'; points: Point[] });
-
-export type StyledShape = Exclude<AnnotationShape, { type: 'hide' }>;
 
 /** Quarter turns clockwise. */
 export type Turns = 0 | 1 | 2 | 3;
@@ -65,8 +59,6 @@ export interface AnnotationLayer {
   /** In the turned picture's pixels. */
   crop?: Rect;
 }
-
-export const isStyled = (shape: AnnotationShape): shape is StyledShape => shape.type !== 'hide';
 
 export const normalize = (rect: Rect): Rect => ({
   x: Math.min(rect.x, rect.x + rect.width),

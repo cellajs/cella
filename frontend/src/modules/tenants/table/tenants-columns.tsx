@@ -3,46 +3,41 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import i18n from 'i18next';
-import { ArrowUpRightIcon, UserRoundPlusIcon } from 'lucide-react';
+import { ArrowUpRightIcon, CopyIcon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Tenant } from 'sdk';
 import { isAuthMethodEnabled } from 'shared';
+import { CopyRef } from '~/modules/common/copy-ref/copy-ref';
 import { enumSelectEditorOptions, RenderEnumSelect } from '~/modules/common/data-grid/cell-renderers/render-enum-select';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { CellLabel, dateColumn } from '~/modules/common/data-table/columns';
 import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
+import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { NamedText } from '~/modules/common/named-text';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
-import { sheeter } from '~/modules/common/sheeter/sheeter-store';
-import { StatusDot, type StatusDotVariant } from '~/modules/common/status-dot';
+import { sheeter, useSheeter } from '~/modules/common/sheeter/sheeter-store';
 import { ToolCard } from '~/modules/common/tool-card';
 import { findMembership } from '~/modules/me/memberships-cache';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { ConnectionsCard } from '~/modules/tenants/connections/connections-card';
 import { CopyChip } from '~/modules/tenants/copy-chip';
 import { useJoinOrganizationMutation } from '~/modules/tenants/query';
-import { statusOptions, UpdateTenantForm, updateTenantFormId } from '~/modules/tenants/update-tenant-form';
-import { Badge } from '~/modules/ui/badge';
+import { TenantKindBadge } from '~/modules/tenants/tenant-kind';
+import { TenantStatus, tenantStatuses } from '~/modules/tenants/tenant-status';
+import { UpdateTenantForm, updateTenantFormId } from '~/modules/tenants/update-tenant-form';
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-const statusDots: Record<Tenant['status'], StatusDotVariant> = { active: 'success', suspended: 'warning', deleted: 'muted' };
+const sheetIdPrefix = 'update-tenant-';
 
-/** A demo shows as a badge; the other kinds as text, a test tenant's faded. */
-const kindTextClasses: Record<Exclude<Tenant['kind'], 'demo'>, string> = { live: 'text-foreground', test: 'text-muted-foreground' };
-
-function TenantStatus({ status, className }: { status: Tenant['status']; className?: string }) {
-  const { t } = useTranslation();
-  return (
-    <span className={cn('flex items-center gap-2', status === 'deleted' && 'text-muted-foreground', className)}>
-      <StatusDot variant={statusDots[status]} pulse={false} />
-      {t(`c:${status}`)}
-    </span>
-  );
-}
+/** The tenant whose edit sheet is open, which its table marks as the current row. */
+export const useEditingTenantId = () =>
+  useSheeter((state) => {
+    const sheet = state.sheets.find(({ id, open }) => open && id.startsWith(sheetIdPrefix));
+    return sheet ? sheet.id.slice(sheetIdPrefix.length) : null;
+  });
 
 export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) => {
   const hasConnections = isAuthMethodEnabled('sso');
@@ -55,7 +50,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
       {hasConnections && <ConnectionsCard tenant={tenant} className="mb-20" />}
     </div>,
     {
-      id: `update-tenant-${tenant.id}`,
+      id: `${sheetIdPrefix}${tenant.id}`,
       triggerRef,
       side: 'right',
       title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
@@ -77,29 +72,43 @@ export const useColumns = () => {
   const columns: TableColumn<Tenant>[] = [
     checkboxColumn(),
     {
-      // A tenant is named by the organization it holds; on mobile its status takes the id's line.
+      // A tenant is named by the organization it holds.
       key: 'organization',
       name: t('c:organization'),
       sortable: true,
       resizable: true,
-      minWidth: 240,
+      minWidth: 200,
       renderCell: ({ row, tabIndex }) => (
-        <Button variant="cell" size="cell" tabIndex={tabIndex} onClick={(event) => openUpdateTenantSheet(row, { current: event.currentTarget })}>
+        <Button
+          variant="cell"
+          size="cell"
+          className="font-medium"
+          tabIndex={tabIndex}
+          onClick={(event) => openUpdateTenantSheet(row, { current: event.currentTarget })}
+        >
           {row.organization ? (
             <EntityAvatar entity={row.organization} className="size-8" />
           ) : (
             <span className="size-8 shrink-0 rounded-md border border-dashed" />
           )}
           <span className="min-w-0 text-start">
-            <CellLabel className={cn('block font-medium', !row.organization && 'text-muted-foreground')}>
+            <CellLabel className={cn('block', !row.organization && 'text-muted-foreground')}>
               {row.organization ? <HighlightText text={row.organization.name} /> : t('c:no_organization_held')}
             </CellLabel>
-            <code className="text-muted-foreground block truncate text-xs max-sm:hidden">
-              <HighlightText text={row.id} />
-            </code>
-            <TenantStatus status={row.status} className="text-muted-foreground text-xs sm:hidden" />
+            <MatchReason text={row.id} shownText={row.organization?.name ?? ''} />
           </span>
         </Button>
+      ),
+    },
+    {
+      key: 'id',
+      name: t('c:id'),
+      minBreakpoint: 'md',
+      width: 96,
+      renderCell: ({ row, tabIndex }) => (
+        <CopyRef label={row.id} hint={t('c:copy')} icon={CopyIcon} copy={() => row.id} tabIndex={tabIndex}>
+          <HighlightText text={row.id} />
+        </CopyRef>
       ),
     },
     {
@@ -152,10 +161,10 @@ export const useColumns = () => {
       renderEditCell: (props) => (
         <RenderEnumSelect
           {...props}
-          options={statusOptions}
+          options={tenantStatuses}
           currentValue={props.row.status}
           setValue={(row, status) => ({ ...row, status })}
-          renderOption={(status) => t(`c:${status}`)}
+          renderOption={(status) => <TenantStatus status={status} />}
         />
       ),
     },
@@ -164,12 +173,7 @@ export const useColumns = () => {
       name: t('c:kind'),
       minBreakpoint: 'md',
       width: 100,
-      renderCell: ({ row }) =>
-        row.kind === 'demo' ? (
-          <Badge variant="outline">{t('c:demo')}</Badge>
-        ) : (
-          <span className={kindTextClasses[row.kind]}>{t(`c:${row.kind}`)}</span>
-        ),
+      renderCell: ({ row }) => <TenantKindBadge kind={row.kind} />,
     },
     dateColumn('createdAt', { name: t('c:created_at') }),
     dateColumn('expiresAt', { name: t('c:expires_at'), sortable: false, hidden: true }),

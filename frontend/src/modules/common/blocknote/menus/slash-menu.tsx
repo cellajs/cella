@@ -3,6 +3,7 @@
 import { type DefaultSuggestionItem, filterSuggestionItems } from '@blocknote/core/extensions';
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import i18n from 'i18next';
+import { PaperclipIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { objectKeys } from 'shared/utils/object-keys';
@@ -63,14 +64,14 @@ const leadKeys: SlashItemKeys[] = ['checklistItem', 'bullet_list', 'numbered_lis
 const mediaKeys: SlashItemKeys[] = ['image', 'video', 'audio', 'file'];
 const trailKeys: SlashItemKeys[] = [...objectKeys(headingKeyLevels), 'paragraph', 'table', 'quote', 'divider'];
 const lookAliases: Record<MediaLook, string[]> = {
-  inline: ['picture', 'photo', 'screenshot', 'video'],
-  tile: ['attachment', 'tile', 'audio'],
+  inline: ['picture', 'photo', 'screenshot'],
+  tile: ['attachment', 'tile', 'audio', 'video', 'link'],
 };
 
-/** Opens the upload dialog at the cursor: the entry decides how a picture or a video among the files shows. */
+/** Opens the upload dialog at the cursor: images only for `inline`, any attachment for `tile`. */
 const addItem = (item: SlashItem, editor: CustomBlockNoteEditor, look: MediaLook): SlashItem => ({
   ...item,
-  title: look === 'inline' ? i18n.t('c:picture_or_video') : i18n.t('c:attachment', { count: 2 }),
+  ...(look === 'inline' ? { title: i18n.t('c:inline_image') } : { title: i18n.t('c:attachment', { count: 2 }), icon: <PaperclipIcon /> }),
   aliases: [...new Set([...(item.aliases ?? []), ...lookAliases[look]])],
   onItemClick: () => setAddAt(editor, { blockId: editor.getTextCursorPosition().block.id, look }),
 });

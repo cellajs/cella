@@ -1,5 +1,6 @@
 // review:unreviewed
 
+import { z } from '@hono/zod-openapi';
 import { eq } from 'drizzle-orm';
 import { batchDeleteMembers, checkMemberInvite, getUser, inviteMembers, listInvitations, listMembers, listUsers, updateMembership } from 'sdk';
 import { appConfig, type ChannelEntityType, type EntityRole, policyMatrix } from 'shared';
@@ -94,6 +95,12 @@ describe('who sees whom', async () => {
   /** A fresh member for a surface that changes or removes a member. */
   const newMember = () => createOrgUser(call, org.tenantId, org.id, `visibility-member-${++created}`, memberRole);
 
+  /** A channel list narrowed to the target's memberships, requested by path since its operation differs per channel type. */
+  const listTargetChannels = (path: string, asker: Session) => {
+    const url = path.replace('{tenantId}', org.tenantId).replace('{organizationId}', org.id);
+    return baseApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(asker) });
+  };
+
   /** Every unseen person, missing or unrelated, gets this one refusal. */
   const refused = async (answer: Parameters<typeof expectRefusal>[0], label: string) => {
     await expectRefusal(answer, 403, 'forbidden', label);
@@ -118,8 +125,7 @@ describe('who sees whom', async () => {
       channelLists.map(({ operationId, path }) => [
         operationId,
         async ({ reader }: Askers) => {
-          const url = path.replace('{tenantId}', org.tenantId).replace('{organizationId}', org.id);
-          const answer = await baseApp.request(`${url}?${new URLSearchParams({ memberUserId: target.id })}`, { headers: headersOf(reader) });
+          const answer = await listTargetChannels(path, reader);
           return answer.status === 200 || refused(answer, operationId);
         },
       ]),
@@ -206,9 +212,18 @@ describe('who sees whom', async () => {
 
     // The users table keeps the system role's reach; inside the organization the admin acts only as a member.
     const systemSurfaces = ['listUsers', 'listUsers search', 'getUser'];
+    const channelListIds = channelLists.map(({ operationId }) => operationId);
+    const otherSurfaces = Object.keys(surfaces).filter((surface) => !channelListIds.includes(surface));
 
-    it.each(Object.keys(surfaces))('%s: finds every member only through the users table', async (surface) => {
+    it.each(otherSurfaces)('%s: finds every member only through the users table', async (surface) => {
       expect(await surfaces[surface]?.(askers)).toBe(systemSurfaces.includes(surface));
+    });
+
+    // The admin sees every account: the list returns 200 where a member without that read gets a 403, and it holds no channel.
+    it.each(channelLists)('$operationId: lists no channel of a member', async ({ path }) => {
+      const answer = await listTargetChannels(path, askers.reader);
+      expect(answer.status).toBe(200);
+      expect(z.object({ results: z.array(z.unknown()) }).parse(await answer.json()).results).toEqual([]);
     });
   });
 });

@@ -31,24 +31,29 @@ import { Uploader } from '~/modules/common/uploader/uploader';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/modules/ui/dialog';
 
 interface UploadKind {
-  /** The noun in the dialog's title, a `common` key. */
-  resource: 'image' | 'video' | 'audio' | 'file' | 'picture_or_video' | 'attachment';
+  /** The dialog's title: "Upload" with a `common` noun, or the slash menu entry's own name. */
+  title: { resource: 'image' | 'video' | 'audio' | 'file' | 'attachment' } | { name: 'c:inline_image' };
   allowedFileTypes: string[];
   plugins: Plugins;
 }
 
 /** What a dialog takes: a block's own kind when it fills that block, or by look what it adds. */
 const uploadKinds: Record<CustomBlockMediaTypes | MediaLook, UploadKind> = {
-  image: { resource: 'image', allowedFileTypes: appConfig.uploads.imageTypes, plugins: ['image-editor', 'screen-capture', 'webcam', 'url'] },
-  video: { resource: 'video', allowedFileTypes: ['video/*'], plugins: ['screen-capture', 'webcam', 'url'] },
-  audio: { resource: 'audio', allowedFileTypes: ['audio/*'], plugins: ['audio', 'screen-capture', 'webcam', 'url'] },
-  file: { resource: 'file', allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
-  inline: {
-    resource: 'picture_or_video',
-    allowedFileTypes: [...appConfig.uploads.imageTypes, 'video/*'],
+  image: {
+    title: { resource: 'image' },
+    allowedFileTypes: appConfig.uploads.imageTypes,
     plugins: ['image-editor', 'screen-capture', 'webcam', 'url'],
   },
-  tile: { resource: 'attachment', allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
+  video: { title: { resource: 'video' }, allowedFileTypes: ['video/*'], plugins: ['screen-capture', 'webcam', 'url'] },
+  audio: { title: { resource: 'audio' }, allowedFileTypes: ['audio/*'], plugins: ['audio', 'screen-capture', 'webcam', 'url'] },
+  file: { title: { resource: 'file' }, allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
+  // No Link source: people paste a video page there, which only the attachment dialog turns into a card.
+  inline: {
+    title: { name: 'c:inline_image' },
+    allowedFileTypes: appConfig.uploads.imageTypes,
+    plugins: ['image-editor', 'screen-capture', 'webcam'],
+  },
+  tile: { title: { resource: 'attachment' }, allowedFileTypes: appConfig.uploads.attachmentTypes, plugins: ['screen-capture', 'webcam', 'url'] },
 };
 
 export interface UploadingMedia extends EditorMedia {
@@ -91,11 +96,11 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
   const [request] = useState(() => {
     const { upload, organizationId } = media;
     const templateId = 'persist' in upload ? 'attachment' : upload.templateId;
-    const { resource, allowedFileTypes, plugins } = uploadKindOf(editor, target);
+    const { title, allowedFileTypes, plugins } = uploadKindOf(editor, target);
     const maxNumberOfFiles = 'persist' in upload ? appConfig.uploads.maxFilesPerUpload : 1;
     // A system upload belongs to no organization, so its token request names none.
     return {
-      resource,
+      title,
       templateId,
       organizationId: isSystemUploadTemplate(templateId) ? undefined : organizationId,
       restrictions: { allowedFileTypes, maxNumberOfFiles },
@@ -162,7 +167,9 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
       <DialogContent className="upload-dialog-height flex flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="title-line">
-            {t('c:upload_resource', { resource: t(`c:${request.resource}`, { count: request.restrictions.maxNumberOfFiles }) })}
+            {'name' in request.title
+              ? t(request.title.name)
+              : t('c:upload_resource', { resource: t(`c:${request.title.resource}`, { count: request.restrictions.maxNumberOfFiles }) })}
           </DialogTitle>
         </DialogHeader>
         <DialogDescription>{restrictionNote(t, request.restrictions)}</DialogDescription>

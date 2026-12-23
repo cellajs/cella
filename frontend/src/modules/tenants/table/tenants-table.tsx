@@ -14,7 +14,7 @@ import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
 import { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
-import { useColumns } from '~/modules/tenants/table/tenants-columns';
+import { useColumns, useEditingTenantId } from '~/modules/tenants/table/tenants-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function TenantsTable() {
@@ -31,6 +31,7 @@ export function TenantsTable() {
   const list = useInfiniteRows(queryOptions);
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', kind: [] } });
   const selection = useRowSelection(list.rows);
+  const editingTenantId = useEditingTenantId();
 
   const onCellEdit = (tenant: Tenant, { columnKey }: CellEdit) => {
     if (columnKey === 'status') updateTenant.mutate({ path: { tenantId: tenant.id }, body: { status: tenant.status } });
@@ -49,6 +50,7 @@ export function TenantsTable() {
             isFiltered: filters.isFiltered,
             onResetFilters: filters.onResetFilters,
             selection,
+            currentRowKey: editingTenantId,
             sortColumns,
             onSortColumnsChange,
             emptyContent: <ContentPlaceholder icon={BuildingIcon} title="c:no_resource_yet" titleOptions={{ resource: t('c:tenant_other') }} />,

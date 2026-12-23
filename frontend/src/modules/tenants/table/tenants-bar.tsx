@@ -11,6 +11,7 @@ import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { UnsavedBadge } from '~/modules/common/unsaved-badge';
 import { CreateNewsletterForm, newsletterFormId } from '~/modules/system/create-newsletter-form';
 import { NewsletterPreview } from '~/modules/system/newsletter-preview';
+import { NewsletterRecipients } from '~/modules/system/newsletter-recipients';
 import { type SheetTab, SheetTabs } from '~/modules/tenants/sheet-tabs';
 import type { TenantsRouteSearchParams } from '~/modules/tenants/types';
 import { useTenantKindFilter } from '~/modules/tenants/use-tenant-kind-filter';
@@ -28,7 +29,8 @@ export function TenantsTableBar({ selection, queryKey, searchVars, filters, setS
     onChange: (kind) => setSearch({ kind }),
   });
 
-  const organizationIds = selection.rows.flatMap(({ organization }) => (organization ? [organization.id] : []));
+  const organizations = selection.rows.flatMap(({ organization }) => (organization ? [organization] : []));
+  const organizationIds = organizations.map(({ id }) => id);
 
   const openNewsletterSheet = () => {
     const newsletterTabs: SheetTab[] = [
@@ -36,7 +38,14 @@ export function TenantsTableBar({ selection, queryKey, searchVars, filters, setS
       { id: 'preview', label: 'c:preview', element: <NewsletterPreview /> },
     ];
 
-    sheeter.getState().create(<SheetTabs tabs={newsletterTabs} />, {
+    const sheet = (
+      <>
+        <NewsletterRecipients organizations={organizations} />
+        <SheetTabs tabs={newsletterTabs} />
+      </>
+    );
+
+    sheeter.getState().create(sheet, {
       id: newsletterFormId,
       side: 'right',
       triggerRef: newsletterButtonRef,

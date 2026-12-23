@@ -79,12 +79,14 @@ const handleError = createEntityError('attachment');
 /** Invalidates the org lists; active ones refetch only when no other attachment mutation is pending. */
 const invalidateOrgLists = (organizationId: string) => invalidateIfLastMutation(keys.all, keys.list.org(organizationId));
 
-interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds'> {
+interface AttachmentsListParams extends Omit<AttachmentFilters, 'kinds' | 'shared'> {
   tenantId: string;
   organizationId: string;
   limit?: number;
   /** None lists every kind. */
   kinds: AttachmentKind[];
+  /** True lists the rows whose link opens to anyone now; the table offers no `false`. */
+  shared: boolean | undefined;
 }
 
 export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
@@ -95,10 +97,11 @@ export const attachmentsListQueryOptions = (params: AttachmentsListParams) => {
     orderBy = attachmentsSearchDefaults.orderBy,
     limit = appConfig.pageSizes.attachments,
     kinds,
+    shared,
   } = params;
 
   // The API reads the kinds comma-separated, and no kinds as an absent param.
-  const filters = { q, orderBy, kinds: kinds.join(',') || undefined };
+  const filters = { q, orderBy, kinds: kinds.join(',') || undefined, shared: shared ? ('true' as const) : undefined };
 
   const paging = tokenPaging(limit, (page, signal) =>
     listAttachments({ path: { tenantId, organizationId }, query: { ...filters, ...page }, signal }).then(existingRows),

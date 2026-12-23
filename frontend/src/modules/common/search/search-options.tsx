@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { CornerDownLeftIcon, HistoryIcon, SearchIcon } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { foldText, matchesTerms } from 'shared/utils/text-match';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
@@ -77,6 +77,7 @@ function SearchOptionRow({ group, isBeside = false }: { group: SearchOptionGroup
               option.isSelected &&
                 'more-contrast:border-foreground bg-foreground/12 active:bg-foreground/18 data-highlighted:bg-foreground/18 border-transparent',
               group.optionClassName,
+              option.className,
             )}
           >
             {option.icon}
@@ -118,8 +119,11 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
   const optionMatches = groups.flatMap((group) =>
     group.options.filter((option) => !option.isSelected && matchesTerms([fold(option.label)], terms)).map((option) => ({ group, option })),
   );
-  const recentMatches = recents.filter((recent) => matchesTerms([fold(recent.text)], terms) && fold(recent.text) !== terms[0]).slice(0, 2);
-  if (hideTextRow && !optionMatches.length && !recentMatches.length) return null;
+  // Live results follow each letter; a recent search above them would take Enter from the first result
+  const recentMatches = hideTextRow
+    ? []
+    : recents.filter((recent) => matchesTerms([fold(recent.text)], terms) && fold(recent.text) !== terms[0]).slice(0, 2);
+  if (hideTextRow && !optionMatches.length) return null;
 
   return (
     <div className="p-1">
@@ -159,7 +163,7 @@ function SearchSuggestions({ word, groups, recents, result, isResultPending, fol
             {option.count !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{option.count}</span>}
           </ComboboxItem>
         ))}
-        {recentMatches.length > 0 && (optionMatches.length > 0 || !hideTextRow) && <ComboboxSeparator />}
+        {recentMatches.length > 0 && <ComboboxSeparator />}
         {recentMatches.map((recent) => (
           <ComboboxItem key={recent.key} value={{ type: 'recent', recent } satisfies SearchSelection} className={suggestionRowClass}>
             <SearchRowIcon>
@@ -188,11 +192,13 @@ interface SearchOptionsListProps {
   isResultPending: boolean;
   fold?: (text: string) => string;
   headingsBeside?: boolean;
-  /** Results follow: typing suggests only filter values and recent searches, and Enter opens the highlighted result. */
+  /** Results follow: typing suggests only filter values, and Enter opens the highlighted result. */
   hideTextRow?: boolean;
+  /** Rows opened lately, shown at rest with the latest recent search above the filters. */
+  recentlyOpened?: ReactNode;
 }
 
-/** A pressed chip's alternatives, a typed word's suggestions, or every filter and the latest recent search. */
+/** A pressed chip's alternatives, a typed word's suggestions, or every filter under the latest recent search and rows opened lately. */
 export function SearchOptionsList({
   pickingChip,
   pickingGroup,
@@ -205,6 +211,7 @@ export function SearchOptionsList({
   fold = foldText,
   headingsBeside,
   hideTextRow,
+  recentlyOpened,
 }: SearchOptionsListProps) {
   const { t } = useTranslation();
 
@@ -220,34 +227,39 @@ export function SearchOptionsList({
     return <SearchSuggestions {...{ groups, recents, result, isResultPending, fold, hideTextRow }} word={typingWord} />;
   }
 
-  const latestRecent = recents.at(0);
+  const latestRecent = !hasChips ? recents.at(0) : undefined;
 
   return (
     <>
-      {latestRecent && !hasChips && (
-        <ComboboxGroup aria-label={t('c:history')} className="border-b p-1 last:border-b-0">
-          <ComboboxItem
-            value={{ type: 'recent', recent: latestRecent } satisfies SearchSelection}
-            className={cn('group/recent justify-between pr-1', suggestionRowClass)}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <SearchRowIcon>
-                <HistoryIcon className="text-muted-foreground" />
-              </SearchRowIcon>
-              {latestRecent.chips.map((chip) => (
-                <Chip key={chip.label} className="shrink-0">
-                  <span className="flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
-                    {chip.icon}
-                    {chip.label}
-                  </span>
-                </Chip>
-              ))}
-              <span className="truncate">{latestRecent.text}</span>
-            </div>
-            {/* The margin puts this X under the field's */}
-            <SearchRecentRemoveButton className="mr-px" onRemove={latestRecent.onRemove} />
-          </ComboboxItem>
-        </ComboboxGroup>
+      {(latestRecent || recentlyOpened) && (
+        <div className="border-b last:border-b-0">
+          {latestRecent && (
+            <ComboboxGroup aria-label={t('c:history')} className="p-1">
+              <ComboboxItem
+                value={{ type: 'recent', recent: latestRecent } satisfies SearchSelection}
+                className={cn('group/recent justify-between pr-1', suggestionRowClass)}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <SearchRowIcon>
+                    <HistoryIcon className="text-muted-foreground" />
+                  </SearchRowIcon>
+                  {latestRecent.chips.map((chip) => (
+                    <Chip key={chip.label} className="shrink-0">
+                      <span className="flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0">
+                        {chip.icon}
+                        {chip.label}
+                      </span>
+                    </Chip>
+                  ))}
+                  <span className="truncate">{latestRecent.text}</span>
+                </div>
+                {/* The margin puts this X under the field's */}
+                <SearchRecentRemoveButton className="mr-px" onRemove={latestRecent.onRemove} />
+              </ComboboxItem>
+            </ComboboxGroup>
+          )}
+          {recentlyOpened}
+        </div>
       )}
       {groups
         .filter((group) => group.options.length > 0)

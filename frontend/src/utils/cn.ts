@@ -9,11 +9,12 @@ export const cn = createCn({
     classGroups: {
       'text-color': ['soft-text'],
       'bg-color': ['soft-bg'],
+      'bg-image': ['bg-hover-layer'],
       'border-color': ['soft-border', 'soft-border-strong'],
       'text-decoration': ['link-inline'],
       'text-decoration-color': ['link-decoration'],
       shadow: ['shadow-floating'],
-      intent: [{ intent: ['primary', 'brand', 'destructive', 'success', 'info', 'warning'] }],
+      intent: [{ intent: ['primary', 'brand', 'destructive', 'success', 'info', 'warning', 'muted-foreground'] }],
       glass: ['glass'],
       'spotlight-lift': ['spotlight-lift'],
       'menu-columns': ['menu-columns'],

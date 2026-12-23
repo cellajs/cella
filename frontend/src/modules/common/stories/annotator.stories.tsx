@@ -6,13 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { expect, fn, waitFor } from 'storybook/test';
 import type { AnnotationLayer } from '~/modules/common/annotator/annotation-layer';
 import type { AnnotatorTool } from '~/modules/common/annotator/annotator';
-import {
-  AnnotatorHistory,
-  AnnotatorOptions,
-  AnnotatorSelectionActions,
-  AnnotatorTools,
-  useAnnotator,
-} from '~/modules/common/annotator/annotator-controls';
+import { AnnotatorSelectionActions, AnnotatorToolbar, AnnotatorUndo, useAnnotator } from '~/modules/common/annotator/annotator-controls';
 import { Button } from '~/modules/ui/button';
 
 const sampleWidth = 640;
@@ -66,12 +60,7 @@ function Editor({ picture, tool, cropAspectRatio, onSave }: EditorProps & { pict
   return (
     <div className="flex h-140 w-200 max-w-full flex-col rounded-md border">
       <div className="flex items-center gap-2 p-3">
-        {annotator && state && (
-          <>
-            {!cropAspectRatio && <AnnotatorTools annotator={annotator} state={state} />}
-            <AnnotatorHistory annotator={annotator} state={state} />
-          </>
-        )}
+        {annotator && state && <AnnotatorUndo annotator={annotator} state={state} />}
         <span className="grow" />
         <Button size="xs" className="px-4" data-testid="annotator-save" disabled={!annotator} onClick={save}>
           {t('c:done')}
@@ -81,7 +70,7 @@ function Editor({ picture, tool, cropAspectRatio, onSave }: EditorProps & { pict
       <div className="flex min-h-14 items-start justify-center px-2 pb-3">
         {annotator && state && (
           <>
-            <AnnotatorOptions annotator={annotator} state={state} lockedCrop={!!cropAspectRatio} />
+            {!cropAspectRatio && <AnnotatorToolbar annotator={annotator} state={state} />}
             <AnnotatorSelectionActions annotator={annotator} state={state} />
           </>
         )}
@@ -103,14 +92,14 @@ function AnnotatorStory(props: EditorProps) {
 const onSave = fn<(saved: Saved) => void>();
 
 /**
- * The picture editor of the attachment viewer and of an avatar's crop: a crop, quarter turns, labels, pen strokes, arrows, boxes
- * and hidden areas over a picture, flattened into a file of the picture's own type on Done.
+ * The picture editor of the attachment viewer and of an avatar's crop: a crop, quarter turns, labels, pen strokes, arrows and boxes
+ * over a picture, flattened into a file of the picture's own type on Done.
  */
 const meta = {
   title: 'common/Annotator',
   component: AnnotatorStory,
   parameters: { layout: 'centered' },
-  args: { tool: 'text', onSave },
+  args: { tool: 'pen', onSave },
 } satisfies Meta<typeof AnnotatorStory>;
 
 export default meta;

@@ -1,14 +1,16 @@
 // review:unreviewed
 
-import { CheckIcon, ChevronUpIcon, CropIcon, DownloadIcon, ExternalLinkIcon, InfoIcon, LinkIcon, PencilIcon, XIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { CheckIcon, ChevronUpIcon, CropIcon, DownloadIcon, EllipsisVerticalIcon, ExternalLinkIcon, InfoIcon, LinkIcon, XIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment } from 'sdk';
 import { appConfig } from 'shared';
 import { attachmentIdOf, textFromDocument } from 'shared/documents/text-from-block';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { hasCloudFile } from 'shared/storage-key';
+import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useLatestCallback, useLatestRef } from '~/hooks/use-latest-ref';
+import type { TKey } from '~/lib/i18n-locales';
 import { AnnotateMode, type OpenedPicture, type PictureEdit } from '~/modules/attachment/annotate-mode';
 import type { PendingUpload } from '~/modules/attachment/helpers/pending-uploads';
 import { type RefContext, resolveOriginalFileUrl } from '~/modules/attachment/helpers/resolve-url';
@@ -17,7 +19,13 @@ import { useCachedAttachment } from '~/modules/attachment/query';
 import { AttachmentRender } from '~/modules/attachment/render/attachment-render';
 import { type AnnotatorTool, lastDrawTool } from '~/modules/common/annotator/annotator';
 import { editablePictureType } from '~/modules/common/annotator/picture-file';
+import { DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
+import { DropdownCopyItem } from '~/modules/common/dropdowner/dropdown-copy-item';
+import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
+import { DropdownerTriggerIcon } from '~/modules/common/dropdowner/trigger-icon';
 import { FilePlaceholder } from '~/modules/common/file-placeholder';
+import { ScribbleIcon } from '~/modules/common/icons/scribble-icon';
+import type { IconComponent } from '~/modules/common/icons/types';
 import { MiddleCut } from '~/modules/common/middle-cut';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { Spinner } from '~/modules/common/spinner';
@@ -77,45 +85,27 @@ function CopyLinkButton({ link }: { link: string }) {
   );
 }
 
-interface EditPictureButtonsProps {
-  edit: PictureEdit;
-  /** The focus starts on Draw, as after an edit that began there. */
-  focused: boolean;
-  onOpen: (opened: OpenedPicture, tool: AnnotatorTool) => void;
+/** An action for the shown item: a header button on a wide screen, a row of the header's menu on a phone. */
+export interface ViewerAction {
+  label: TKey;
+  icon: IconComponent;
+  onSelect: () => void;
 }
 
-/** Draw and Crop for the shown picture: both open the viewer's edit mode, Crop on the crop tool and Draw on the tool last used. */
-function EditPictureButtons({ edit, focused, onOpen }: EditPictureButtonsProps) {
+/** The item's icon and name, the dialog's title: an edit keeps it above the picture. */
+function ViewerTitle({ item }: { item: CarouselItemData }) {
   const { t } = useTranslation();
-  const [opening, setOpening] = useState<'draw' | 'crop' | null>(null);
 
-  const open = (kind: 'draw' | 'crop') => {
-    setOpening(kind);
-    void edit
-      .load()
-      .then((opened) => onOpen(opened, kind === 'crop' ? 'crop' : lastDrawTool()))
-      .catch(() => toaster.error(t('c:file_not_loaded')))
-      .finally(() => setOpening(null));
-  };
-
+  if (!item.name) return <DialogTitle className="sr-only">{item.filename || t('c:attachment')}</DialogTitle>;
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        disabled={!!opening}
-        // An edit ends where it began: on the button that opened it
-        autoFocus={focused}
-        aria-label={t('c:draw')}
-        className="-my-1 shrink-0"
-        onClick={() => open('draw')}
-      >
-        {opening === 'draw' ? <Spinner className="text-foreground-soft size-5" noDelay /> : <PencilIcon className="size-5" />}
-      </Button>
-      <Button variant="ghost" size="icon-xs" disabled={!!opening} aria-label={t('c:crop')} className="-my-1 shrink-0" onClick={() => open('crop')}>
-        {opening === 'crop' ? <Spinner className="text-foreground-soft size-5" noDelay /> : <CropIcon className="size-5" />}
-      </Button>
-    </>
+    <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
+      {item.linkCard ? (
+        <LinkIcon className="size-4 shrink-0" />
+      ) : (
+        item.contentType && <FilePlaceholder contentType={item.contentType} className="size-4 shrink-0" strokeWidth={2} />
+      )}
+      <MiddleCut text={item.name} />
+    </DialogTitle>
   );
 }
 
@@ -130,21 +120,23 @@ interface AttachmentViewerProps {
   itemIndex?: number;
   /** Called with the shown slide's item; with none when the items ran out under it. */
   onSelect?: (item: CarouselItemData | undefined) => void;
-  /** Buttons for the shown item before Download, as an upload's queue offers Remove. */
-  actions?: (item: CarouselItemData) => ReactNode;
+  /** Actions for the shown item before Copy link, as an upload's queue offers Remove. */
+  actions?: (item: CarouselItemData) => ViewerAction[];
   /** How an item's picture is edited where it is no stored file, as in an upload's queue; null for an item that takes no edit. */
   pictureEdit?: (item: CarouselItemData) => PictureEdit | null;
 }
 
 /**
- * The attachment dialog's slides, under a header with the title, the description toggle, Draw and Crop for a picture, the actions,
- * Copy link, Open, Download and close. An edit takes the place of the header and of the slide until it is done.
+ * The attachment dialog's slides, under a header with the title, the description toggle, the actions, Copy link, Open, Download, a
+ * menu and close. The menu offers a picture's Crop & rotate and Annotate; a phone has all but close in it. An edit takes the place of
+ * the header and of the slide until it is done.
  */
 export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pictureEdit }: AttachmentViewerProps) {
   const { t } = useTranslation();
   const can = useCan();
   const overlay = useOverlayClose();
   const { download, isInProgress } = useDownloader();
+  const isMobile = useBreakpointBelow('sm');
 
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
@@ -171,6 +163,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
   const storedEdit = replaceable && attachment && storedItem ? storedPictureEdit(attachment, storedItem) : null;
   const edit = currentItem ? (pictureEdit?.(currentItem) ?? storedEdit) : null;
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [opening, setOpening] = useState(false);
   const [edited, setEdited] = useState(false);
   const editingShown = editing && editing.itemId === currentItem?.id ? editing : null;
   // An edit ends with its slide: an item that left, as a file deleted elsewhere, takes its edit along.
@@ -197,6 +190,80 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
 
   if (!items.length || !currentItem) return null;
 
+  const itemActions = actions?.(currentItem) ?? [];
+  const openUrl = currentItem.linkCard ? currentItem.linkCard.url : isCDNUrl(currentItem.url) ? currentItem.url : null;
+  const openLabel = currentItem.linkCard ? 'c:open_link' : 'c:open';
+  // Download also takes blob URLs; Open does not: browsers differ on top-level blob navigation.
+  const downloadable = isCDNUrl(currentItem.url) || !!currentItem.isLocal || (!!currentItem.original && !!currentItem.url);
+  const menuShown = !!edit || (isMobile && (itemActions.length > 0 || !!currentItem.link || !!openUrl || downloadable));
+
+  const openInTab = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
+  const downloadItem = () => {
+    const { url, original, filename } = currentItem;
+    void download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
+  };
+
+  const openEdit = (source: PictureEdit, tool: AnnotatorTool) => {
+    const itemId = currentItem.id;
+    setOpening(true);
+    void source
+      .load()
+      .then(
+        (opened) => setEditing({ ...opened, itemId, tool, keep: source.keep }),
+        () => toaster.error(t('c:file_not_loaded')),
+      )
+      .finally(() => setOpening(false));
+  };
+
+  const openMenu = (trigger: HTMLButtonElement) => {
+    dropdowner.getState().create(
+      <>
+        {edit && (
+          <>
+            <DropdownActionItem icon={CropIcon} onSelect={() => openEdit(edit, 'crop')}>
+              {t('c:crop_and_rotate')}
+            </DropdownActionItem>
+            {/* Annotate opens on the drawing tool last used */}
+            <DropdownActionItem icon={ScribbleIcon} onSelect={() => openEdit(edit, lastDrawTool())}>
+              {t('c:annotate')}
+            </DropdownActionItem>
+          </>
+        )}
+        {isMobile && (
+          <>
+            {itemActions.map(({ label, icon, onSelect }) => (
+              <DropdownActionItem key={label} icon={icon} onSelect={onSelect}>
+                {t(label)}
+              </DropdownActionItem>
+            ))}
+            {currentItem.link && (
+              <DropdownCopyItem icon={LinkIcon} value={currentItem.link} doneText={t('c:copied')}>
+                {t('c:copy_link')}
+              </DropdownCopyItem>
+            )}
+            {openUrl && (
+              <DropdownActionItem icon={ExternalLinkIcon} onSelect={() => openInTab(openUrl)}>
+                {t(openLabel)}
+              </DropdownActionItem>
+            )}
+            {downloadable && (
+              <DropdownActionItem icon={DownloadIcon} loading={isInProgress} onSelect={downloadItem}>
+                {t('c:download')}
+              </DropdownActionItem>
+            )}
+          </>
+        )}
+      </>,
+      {
+        id: 'attachment-viewer-actions',
+        triggerRef: { current: trigger },
+        align: 'end',
+        kind: 'menu',
+        lead: currentItem.name || currentItem.filename,
+      },
+    );
+  };
+
   return (
     <Carousel
       arrowKeysAlways
@@ -209,18 +276,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
           -my-1 on its buttons keeps the header at the stage's 3rem inset. */}
       <div hidden={!!editingShown} className="bg-background/60 absolute top-0 left-0 z-20 w-full touch-none p-3 backdrop-blur-xs">
         <div className="flex gap-2">
-          {editingShown ? null : currentItem.name ? (
-            <DialogTitle className="ml-1 flex h-6 min-w-0 items-center gap-2 truncate text-base leading-6 tracking-tight max-sm:text-sm">
-              {currentItem.linkCard ? (
-                <LinkIcon className="size-4 shrink-0" />
-              ) : (
-                currentItem.contentType && <FilePlaceholder contentType={currentItem.contentType} className="size-4 shrink-0" strokeWidth={2} />
-              )}
-              <MiddleCut text={currentItem.name} />
-            </DialogTitle>
-          ) : (
-            <DialogTitle className="sr-only">{currentItem.filename || t('c:attachment')}</DialogTitle>
-          )}
+          {!editingShown && <ViewerTitle item={currentItem} />}
           {(descriptionText || replacedNote) && (
             <Button
               variant="ghost"
@@ -238,43 +294,49 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
             </Button>
           )}
           <div className="grow" />
-          {/* Keyed apart from Copy link: two siblings under one key leave a second button behind */}
-          {edit && !editingShown && (
-            <EditPictureButtons
-              key={`edit-${currentItem.id}`}
-              edit={edit}
-              focused={edited}
-              onOpen={(opened, tool) => setEditing({ ...opened, itemId: currentItem.id, tool, keep: edit.keep })}
-            />
+          {!editingShown && !isMobile && (
+            <>
+              {itemActions.map(({ label, icon: Icon, onSelect }) => (
+                <Button key={label} variant="ghost" size="icon-xs" aria-label={t(label)} className="-my-1 shrink-0" onClick={onSelect}>
+                  <Icon className="size-5" />
+                </Button>
+              ))}
+              {currentItem.link && <CopyLinkButton key={currentItem.id} link={currentItem.link} />}
+              {openUrl && (
+                <Button variant="ghost" size="icon-xs" aria-label={t(openLabel)} className="-my-1 shrink-0" onClick={() => openInTab(openUrl)}>
+                  <ExternalLinkIcon className="size-5" />
+                </Button>
+              )}
+              {downloadable && (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={isInProgress}
+                  aria-label={t('c:download')}
+                  className="-my-1 shrink-0"
+                  onClick={downloadItem}
+                >
+                  {isInProgress ? <Spinner className="text-foreground-soft size-5" noDelay /> : <DownloadIcon className="size-5" />}
+                </Button>
+              )}
+            </>
           )}
-          {actions?.(currentItem)}
-          {currentItem.link && <CopyLinkButton key={currentItem.id} link={currentItem.link} />}
-          {(currentItem.linkCard || isCDNUrl(currentItem.url)) && (
+          {/* Keyed per slide: an edit ends where it began, on the menu that opened it */}
+          {!editingShown && menuShown && (
             <Button
+              key={`menu-${currentItem.id}`}
               variant="ghost"
               size="icon-xs"
-              aria-label={t(currentItem.linkCard ? 'c:open_link' : 'c:open')}
+              autoFocus={edited}
+              aria-label={t('c:file_actions')}
               className="-my-1 shrink-0"
-              onClick={() => window.open(currentItem.linkCard?.url ?? currentItem.url, '_blank', 'noopener,noreferrer')}
+              onClick={({ currentTarget }) => openMenu(currentTarget)}
             >
-              <ExternalLinkIcon className="size-5" />
-            </Button>
-          )}
-
-          {/* Download also takes blob URLs; Open does not: browsers differ on top-level blob navigation. */}
-          {(isCDNUrl(currentItem.url) || currentItem.isLocal || (!!currentItem.original && !!currentItem.url)) && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              disabled={isInProgress}
-              aria-label={t('c:download')}
-              className="-my-1 shrink-0"
-              onClick={() => {
-                const { url, original, filename } = currentItem;
-                void download(original ? resolveOriginalFileUrl(original, original.context) : url, filename);
-              }}
-            >
-              {isInProgress ? <Spinner className="text-foreground-soft size-5" noDelay /> : <DownloadIcon className="size-5" />}
+              {opening ? (
+                <Spinner className="text-foreground-soft size-5" noDelay />
+              ) : (
+                <DropdownerTriggerIcon icon={EllipsisVerticalIcon} className="size-5" />
+              )}
             </Button>
           )}
 
@@ -296,7 +358,7 @@ export function AttachmentViewer({ items, itemIndex = 0, onSelect, actions, pict
             {/* A fitted image clears the 3rem header and, from sm up, the zoom controls. */}
             {editingShown?.itemId === item.id ? (
               <AnnotateMode
-                name={item.name || item.filename || t('c:attachment')}
+                title={<ViewerTitle item={item} />}
                 picture={editingShown.picture}
                 layer={editingShown.layer}
                 tool={editingShown.tool}

@@ -7,15 +7,12 @@ import {
   type AnnotationLayer,
   type AnnotationShape,
   type AnnotationSize,
-  annotationColors,
   annotationLimits,
-  isStyled,
   keepInside,
   normalize,
   type Point,
   type Rect,
   rounded,
-  type StyledShape,
   type Turns,
   turnRect,
   turnShape,
@@ -23,39 +20,43 @@ import {
 import {
   decodePicture,
   flattenLayer,
+  labelColorsOf,
   labelMetrics,
   labelSize,
   paintShapes,
   type TurnedPicture,
-  textOn,
   turnPicture,
 } from '~/modules/common/annotator/paint-annotations';
 import { announce, prepareAnnouncement } from '~/modules/common/announce';
 
-export type AnnotatorTool = 'crop' | 'text' | 'pen' | 'arrow' | 'box' | 'hide';
+export type AnnotatorTool = 'crop' | 'text' | 'pen' | 'arrow' | 'box';
 
-type DrawTool = Exclude<AnnotatorTool, 'crop'>;
-type StyledTool = StyledShape['type'];
-type ShapeStyle = Pick<StyledShape, 'color' | 'size'>;
+export type DrawTool = Exclude<AnnotatorTool, 'crop'>;
+type DrawingTool = Exclude<DrawTool, 'text'>;
+type TextShape = Extract<AnnotationShape, { type: 'text' }>;
+type LabelStyle = Pick<TextShape, 'inverted' | 'size'>;
+type DrawingStyle = Pick<Exclude<AnnotationShape, TextShape>, 'color' | 'size'>;
 
 /** What a toolbar shows of an annotator. */
 export interface AnnotatorState {
   tool: AnnotatorTool;
-  /** Of the label being typed, else of the selected shape, else of the next shape the tool draws. */
+  /**
+   * What color, `inverted` and size are of: the label being typed, else the selected shape, else the next shape the tool
+   * draws. A label takes no color, a drawing is never inverted.
+   */
+  styleType: 'label' | 'drawing';
   color: AnnotationColor;
+  inverted: boolean;
   size: AnnotationSize;
-  /** False where colour and size change nothing: on the crop and on a hidden area. */
-  styled: boolean;
   canUndo: boolean;
-  canRedo: boolean;
   selected: boolean;
   typing: boolean;
-  cropped: boolean;
 }
 
 export interface AnnotatorOptions {
   /** The shapes, turns and crop to open with. */
   layer?: AnnotationLayer;
+  /** The crop tool, which the annotator keeps, or the drawing tool it opens on. */
   tool: AnnotatorTool;
   /** Width over height the crop holds, as an avatar's 1: the picture then opens with a crop and takes no turn. */
   cropAspectRatio?: number;
@@ -71,15 +72,16 @@ export interface Annotator {
   destroy: () => void;
   /** True while the layer differs from the one it opened with, a label being typed included. */
   isDirty: () => boolean;
-  setTool: (tool: AnnotatorTool) => void;
+  /** Another drawing tool for an annotator opened on one. */
+  setTool: (tool: DrawTool) => void;
   /** Recolours the label being typed or the selected shape, or else the next shape of the tool. */
   setColor: (color: AnnotationColor) => void;
+  /** Gives the label being typed, the selected label, or else the next label black fill with white words, or the reverse. */
+  setInverted: (inverted: boolean) => void;
   setSize: (size: AnnotationSize) => void;
   /** A quarter turn clockwise, shapes and crop along with the picture. */
   turn: () => void;
-  resetCrop: () => void;
   undo: () => void;
-  redo: () => void;
   removeSelection: () => void;
   /** Follows the selected shape's top right corner: a toolbar renders the shape's Delete into it. */
   selectionSlot: HTMLElement;
@@ -101,7 +103,7 @@ type Handle = SideHandle | 'start' | 'end';
 type Target = number | 'crop';
 
 type Drag =
-  | { type: 'draw'; tool: 'box' | 'arrow' | 'hide' | 'crop'; start: Point; end: Point }
+  | { type: 'draw'; tool: 'box' | 'arrow' | 'crop'; start: Point; end: Point }
   | { type: 'pen'; points: Point[] }
   | { type: 'place'; start: Point }
   | { type: 'move'; target: Target; start: Point; origin: Point; before: Snapshot; moved: boolean; wasSelected: boolean }
@@ -111,7 +113,7 @@ interface Label {
   input: HTMLInputElement;
   /** The middle of the label's left end, in picture pixels. */
   at: Point;
-  style: ShapeStyle & { unit: number };
+  style: LabelStyle & { unit: number };
   /** The shape whose words it edits; null for a new label. */
   index: number | null;
 }
@@ -119,6 +121,10 @@ interface Label {
 const minDragPx = 4;
 const stagePaddingPx = 16;
 const handleRadiusPx = 5;
+/** A crop corner's bracket arm, on screen. */
+const bracketPx = 20;
+/** The editing marks (handles, selection outlines, the crop frame): light over a dark edge, seen on any picture. */
+const marks = { light: '#ffffff', dark: '#17171a', shade: 'rgb(0 0 0 / 0.45)' };
 const minCropPx = 24;
 /** A small picture shows at most this many times its own size. */
 const maxFit = 4;
@@ -148,16 +154,15 @@ const shapeNouns = {
   pen: 'c:annotation_drawing',
   arrow: 'c:annotation_arrow',
   box: 'c:annotation_box',
-  hide: 'c:annotation_hidden_area',
 } satisfies Record<AnnotationShape['type'], TKey>;
 
-const toolKeys: Partial<Record<string, AnnotatorTool>> = { c: 'crop', t: 'text', p: 'pen', a: 'arrow', b: 'box', h: 'hide' };
+const toolKeys: Partial<Record<string, DrawTool>> = { t: 'text', p: 'pen', a: 'arrow', b: 'box' };
 
-/** The tool Draw opens on and the style of each tool's next shape: an editor opens as the last one was left. */
-const remembered: { tool: DrawTool; styles: Record<StyledTool, ShapeStyle> } = {
-  tool: 'text',
-  styles: {
-    text: { color: 'white', size: 'medium' },
+/** The tool Annotate opens on and the style of each tool's next shape: an editor opens as the last one was left. */
+const remembered: { tool: DrawTool; label: LabelStyle; drawings: Record<DrawingTool, DrawingStyle> } = {
+  tool: 'pen',
+  label: { inverted: false, size: 'medium' },
+  drawings: {
     pen: { color: 'red', size: 'medium' },
     arrow: { color: 'red', size: 'medium' },
     box: { color: 'red', size: 'medium' },
@@ -236,7 +241,7 @@ const handlePoint = (rect: Rect, handle: SideHandle): Point => ({
   y: rect.y + (rect.height * (handle.y + 1)) / 2,
 });
 
-/** Where a selected shape is gripped to change its size: a box or a hidden area by its corners, an arrow by its ends. */
+/** Where a selected shape is gripped to change its size: a box by its corners, an arrow by its ends. */
 const shapeHandles = (shape: AnnotationShape): { handle: Handle; at: Point }[] => {
   if (shape.type === 'arrow') {
     return [
@@ -244,7 +249,7 @@ const shapeHandles = (shape: AnnotationShape): { handle: Handle; at: Point }[] =
       { handle: 'end', at: { x: shape.x + shape.width, y: shape.y + shape.height } },
     ];
   }
-  if (shape.type !== 'box' && shape.type !== 'hide') return [];
+  if (shape.type !== 'box') return [];
   const area = normalize(shape);
   return corners.map((handle) => ({ handle, at: handlePoint(area, handle) }));
 };
@@ -255,7 +260,7 @@ const isEditable = (target: EventTarget | null) =>
 
 const shapeName = (shape: AnnotationShape) => i18n.t(shapeNouns[shape.type]);
 
-/** Mounts a canvas that fills `container`, for a crop, turns, labels, pen strokes, arrows, boxes and hidden areas over `image`. */
+/** Mounts a canvas that fills `container`, for a crop, turns, labels, pen strokes, arrows and boxes over `image`. */
 export const createAnnotator = (container: HTMLElement, image: Blob, options: AnnotatorOptions): Annotator => {
   const fontFamily = getComputedStyle(container).fontFamily || 'sans-serif';
   const aspect = options.cropAspectRatio;
@@ -268,7 +273,6 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
   };
   let opened = JSON.stringify(state);
   const undoStack: { state: Snapshot; what: TKey }[] = [];
-  const redoStack: { state: Snapshot; what: TKey }[] = [];
   let tool = options.tool;
   let selected: number | null = null;
   let drag: Drag | null = null;
@@ -298,23 +302,30 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
 
   const stage = document.createElement('div');
   stage.className = 'relative size-full min-h-0 overflow-hidden';
+  // A shadow and a hairline around the shown picture, under the canvas: a white picture keeps its edge on a white dialog
+  const pictureEdge = document.createElement('div');
+  pictureEdge.className = 'ring-foreground/10 pointer-events-none absolute shadow-lg ring-1';
   const canvas = document.createElement('canvas');
   // touch-none: one finger draws and two zoom the picture, never the page. A phone dims the picture while a label is typed
   canvas.className =
-    'absolute inset-0 size-full touch-none transition-opacity duration-150 focus-visible:outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 pointer-coarse:in-data-typing:opacity-45';
+    'peer absolute inset-0 size-full touch-none transition-opacity duration-150 focus-visible:outline-hidden pointer-coarse:in-data-typing:opacity-45';
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
   canvas.setAttribute('aria-label', i18n.t('c:annotation_picture'));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is unavailable');
+  // The canvas's focus ring, drawn around the shown picture: the app's focus ring, which a narrow touch screen leaves out
+  const focusRing = document.createElement('div');
+  focusRing.className =
+    'pointer-events-none absolute hidden rounded-xs ring-2 ring-ring ring-offset-2 ring-offset-background focus-ring:peer-focus-visible:block';
   const selectionSlot = document.createElement('div');
   selectionSlot.className = 'absolute size-0';
   selectionSlot.hidden = true;
-  stage.append(canvas, selectionSlot);
+  stage.append(pictureEdge, canvas, focusRing, selectionSlot);
   container.append(stage);
   prepareAnnouncement(container);
 
-  // Keys work while focus is anywhere in the annotator's dialog, its Done and Cancel included
+  // Keys work while focus is anywhere in the annotator's dialog, its Discard and Save changes included
   const scope = container.closest('[role="dialog"]') ?? container;
   const say = (message: string) => announce(container, message);
 
@@ -328,24 +339,32 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     return Math.max(kept.width, kept.height);
   };
   const selectedShape = () => (selected === null ? undefined : state.shapes.at(selected));
-  const styleFor = (kind: StyledTool) => ({ ...remembered.styles[kind], unit: unit() });
+  const styleFor = (kind: DrawingTool) => ({ ...remembered.drawings[kind], unit: unit() });
+
+  /** What the style buttons change: the label being typed, else the selected shape, else the next shape of the tool. */
+  const styleTarget = (): { type: 'label'; style: LabelStyle } | { type: 'drawing'; style: DrawingStyle } => {
+    if (label) return { type: 'label', style: label.style };
+    const shape = selectedShape();
+    if (shape) return shape.type === 'text' ? { type: 'label', style: shape } : { type: 'drawing', style: shape };
+    const next = tool === 'crop' ? remembered.tool : tool;
+    return next === 'text' ? { type: 'label', style: remembered.label } : { type: 'drawing', style: remembered.drawings[next] };
+  };
 
   let shownState = '';
 
   // Every pointer move refreshes: a toolbar only hears a change
   const syncState = () => {
     const shape = selectedShape();
-    const styled = label ? label.style : shape && isStyled(shape) ? shape : tool !== 'crop' && tool !== 'hide' ? remembered.styles[tool] : null;
+    const target = styleTarget();
     const next: AnnotatorState = {
       tool,
-      color: styled?.color ?? 'white',
-      size: styled?.size ?? 'medium',
-      styled: !!styled,
+      styleType: target.type,
+      color: target.type === 'drawing' ? target.style.color : 'red',
+      inverted: target.type === 'label' && target.style.inverted,
+      size: target.style.size,
       canUndo: undoStack.length > 0,
-      canRedo: redoStack.length > 0,
       selected: !!shape,
       typing: !!label,
-      cropped: !!state.crop,
     };
     const serialized = JSON.stringify(next);
     if (serialized !== shownState) {
@@ -361,10 +380,9 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     return { x: origin.x + (point.x - part.x) * scale, y: origin.y + (point.y - part.y) * scale };
   };
 
-  const shapeBetween = (kind: 'box' | 'arrow' | 'hide', start: Point, end: Point): AnnotationShape => {
+  const shapeBetween = (kind: 'box' | 'arrow', start: Point, end: Point): AnnotationShape => {
     const rect = { x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y };
     if (kind === 'arrow') return { type: 'arrow', ...rounded(rect), ...styleFor('arrow') };
-    if (kind === 'hide') return { type: 'hide', ...rounded(normalize(rect)), unit: unit() };
     return { type: 'box', ...rounded(normalize(rect)), ...styleFor('box') };
   };
 
@@ -401,10 +419,10 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
   const paintHandle = (at: Point) => {
     context.beginPath();
     context.arc(at.x, at.y, handleRadiusPx / scale, 0, Math.PI * 2);
-    context.fillStyle = annotationColors.white;
+    context.fillStyle = marks.light;
     context.fill();
     context.lineWidth = 1.5 / scale;
-    context.strokeStyle = annotationColors.black;
+    context.strokeStyle = marks.dark;
     context.stroke();
   };
 
@@ -416,10 +434,10 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
       context.save();
       context.lineWidth = 1.5 / scale;
       context.setLineDash([4 / scale, 4 / scale]);
-      context.strokeStyle = annotationColors.white;
+      context.strokeStyle = marks.light;
       outline();
       context.lineDashOffset = 4 / scale;
-      context.strokeStyle = annotationColors.black;
+      context.strokeStyle = marks.dark;
       outline();
       context.restore();
     }
@@ -434,11 +452,36 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     context.rect(whole.x, whole.y, whole.width, whole.height);
     context.rect(rect.x, rect.y, rect.width, rect.height);
     context.fill('evenodd');
-    context.lineWidth = 1.5 / scale;
-    context.strokeStyle = annotationColors.white;
+    context.lineWidth = 3 / scale;
+    context.strokeStyle = marks.shade;
     context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+    context.lineWidth = 1.5 / scale;
+    context.strokeStyle = marks.light;
+    context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+    // A bracket on each corner and a bar on each side that drags, just outside the frame: on the dimmed part, never on the crop
+    const arm = Math.min(bracketPx / scale, rect.width / 3, rect.height / 3);
+    const out = 2 / scale;
+    const grips = new Path2D();
+    for (const handle of cropHandles) {
+      const edge = handlePoint(rect, handle);
+      const at = { x: edge.x + handle.x * out, y: edge.y + handle.y * out };
+      if (handle.x && handle.y) {
+        grips.moveTo(at.x, at.y - handle.y * arm);
+        grips.lineTo(at.x, at.y);
+        grips.lineTo(at.x - handle.x * arm, at.y);
+      } else {
+        grips.moveTo(at.x - (handle.y * arm) / 2, at.y - (handle.x * arm) / 2);
+        grips.lineTo(at.x + (handle.y * arm) / 2, at.y + (handle.x * arm) / 2);
+      }
+    }
+    context.lineCap = 'square';
+    context.lineWidth = 7 / scale;
+    context.strokeStyle = marks.shade;
+    context.stroke(grips);
+    context.lineWidth = 4 / scale;
+    context.strokeStyle = marks.light;
+    context.stroke(grips);
     context.restore();
-    for (const handle of cropHandles) paintHandle(handlePoint(rect, handle));
   };
 
   const placeSelectionSlot = () => {
@@ -451,10 +494,28 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     selectionSlot.style.top = `${Math.max(0, Math.min(stage.clientHeight, corner.y))}px`;
   };
 
+  /** Puts the focus ring around the shown picture, 4 px inside the stage, which clips the ring and its offset. */
+  /** The edge on the shown picture, and the focus ring kept inside the stage where the picture is zoomed past it. */
+  const placeFrames = () => {
+    const part = shown();
+    Object.assign(pictureEdge.style, {
+      left: `${origin.x}px`,
+      top: `${origin.y}px`,
+      width: `${part.width * scale}px`,
+      height: `${part.height * scale}px`,
+    });
+    const left = Math.max(4, origin.x);
+    const top = Math.max(4, origin.y);
+    const right = Math.min(stage.clientWidth - 4, origin.x + part.width * scale);
+    const bottom = Math.min(stage.clientHeight - 4, origin.y + part.height * scale);
+    Object.assign(focusRing.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+  };
+
   const placeLabel = () => {
     if (!label) return;
     const { input, at, style } = label;
     const { fontSize, height, padding } = labelMetrics(style, fontFamily);
+    const colors = labelColorsOf(style.inverted);
     // Typed at a size that reads, where the picture shows small: the label takes its own size once kept
     const typedScale = Math.max(scale, minTypedFontPx / fontSize);
     const width = Math.max(labelSize(input.value || ' ', style, fontFamily).width, height * 1.5) * typedScale + 2;
@@ -466,8 +527,8 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
       height: `${height * typedScale}px`,
       padding: `0 ${padding * typedScale}px`,
       font: `600 ${fontSize * typedScale}px ${fontFamily}`,
-      backgroundColor: annotationColors[style.color],
-      color: textOn(style.color),
+      backgroundColor: colors.fill,
+      color: colors.text,
     });
   };
 
@@ -488,7 +549,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
     context.drawImage(picture.image, 0, 0);
-    paintShapes(context, picture, shownShapes(), fontFamily);
+    paintShapes(context, shownShapes(), fontFamily);
     context.restore();
     if (tool === 'crop') {
       if (drag?.type === 'draw') paintCropFrame(cropBetween(drag.start, drag.end));
@@ -499,6 +560,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     }
     if (anchor && !drag) paintHandle(anchor);
     placeSelectionSlot();
+    placeFrames();
   };
 
   /** Sets the picture's place for the zoom and pan, which it first holds inside what the stage can show. */
@@ -532,7 +594,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
   const refresh = () => {
     syncState();
     if (destroyed || !bitmap) return;
-    // Another part of the picture shows after a turn, a crop or a switch to or from the crop tool: it is fitted anew
+    // Another part of the picture shows after a turn: it is fitted anew
     const key = `${state.turns}:${JSON.stringify(shown())}`;
     if (key !== shownKey) {
       shownKey = key;
@@ -547,7 +609,6 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
   const commit = (next: Snapshot, what: TKey, message: string) => {
     if (JSON.stringify(next) === JSON.stringify(state)) return false;
     undoStack.push({ state, what });
-    redoStack.length = 0;
     state = next;
     nudged = null;
     say(message);
@@ -607,7 +668,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
         shown(),
       );
       if (index === null) addShape(shape);
-      else if (edited?.type === 'text' && (edited.text !== text || edited.color !== style.color || edited.size !== style.size)) {
+      else if (edited?.type === 'text' && (edited.text !== text || edited.inverted !== style.inverted || edited.size !== style.size)) {
         changeShape(index, shape);
       }
     } else if (keep && index !== null && edited) {
@@ -632,7 +693,8 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     input.addEventListener('input', placeLabel);
     input.addEventListener('blur', () => closeLabel(true, false));
     stage.append(input);
-    const style = edited?.type === 'text' ? { color: edited.color, size: edited.size, unit: edited.unit } : styleFor('text');
+    const style =
+      edited?.type === 'text' ? { inverted: edited.inverted, size: edited.size, unit: edited.unit } : { ...remembered.label, unit: unit() };
     label = { input, at, style, index };
     placeLabel();
     input.focus({ preventScroll: true });
@@ -863,32 +925,38 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     place();
   };
 
-  const setTool = (next: AnnotatorTool) => {
+  const setTool = (next: DrawTool) => {
     closeLabel(true, false);
     tool = next;
-    if (next !== 'crop') remembered.tool = next;
-    else selected = null;
+    remembered.tool = next;
     anchor = null;
     refresh();
   };
 
-  const restyle = (style: Partial<ShapeStyle>) => {
+  // A label takes `inverted` and size, a drawing color and size: what the other takes passes it by
+  const restyle = ({ color, inverted, size }: Partial<LabelStyle & DrawingStyle>) => {
+    const labelChange: Partial<LabelStyle> = { ...(inverted !== undefined && { inverted }), ...(size && { size }) };
+    const drawingChange: Partial<DrawingStyle> = { ...(color && { color }), ...(size && { size }) };
     if (label) {
-      Object.assign(label.style, style);
-      Object.assign(remembered.styles.text, style);
+      Object.assign(label.style, labelChange);
+      Object.assign(remembered.label, labelChange);
       placeLabel();
       return syncState();
     }
     const shape = selectedShape();
-    if (selected !== null && shape && isStyled(shape)) {
-      Object.assign(remembered.styles[shape.type], style);
-      const next = { ...shape, ...style };
-      if (next.type !== 'text') return changeShape(selected, next);
+    if (selected !== null && shape) {
+      if (shape.type !== 'text') {
+        Object.assign(remembered.drawings[shape.type], drawingChange);
+        return changeShape(selected, { ...shape, ...drawingChange });
+      }
+      Object.assign(remembered.label, labelChange);
+      const next = { ...shape, ...labelChange };
       // A label keeps its left end and its middle line when its size changes
       const size = labelSize(next.text, next, fontFamily);
       return changeShape(selected, keepInside({ ...next, y: Math.round(next.y + (next.height - size.height) / 2), ...size }, shown()));
     }
-    if (tool !== 'crop' && tool !== 'hide') Object.assign(remembered.styles[tool], style);
+    if (tool === 'text') Object.assign(remembered.label, labelChange);
+    else if (tool !== 'crop') Object.assign(remembered.drawings[tool], drawingChange);
     syncState();
   };
 
@@ -909,26 +977,17 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     );
   };
 
-  const resetCrop = () => {
-    if (!picture) return;
-    if (aspect === undefined) return setCrop(undefined);
-    setCrop(fitAspect(full(), aspect));
-  };
-
-  const step = (from: typeof undoStack, to: typeof undoStack, message: 'c:annotation_undone' | 'c:annotation_redone') => {
+  const undo = () => {
     closeLabel(true, false);
-    const entry = from.pop();
+    const entry = undoStack.pop();
     if (!entry) return;
-    to.push({ state, what: entry.what });
     state = entry.state;
     selected = null;
     anchor = null;
     nudged = null;
-    say(i18n.t(message, { shape: i18n.t(entry.what) }));
+    say(i18n.t('c:annotation_undone', { shape: i18n.t(entry.what) }));
     refresh();
   };
-  const undo = () => step(undoStack, redoStack, 'c:annotation_undone');
-  const redo = () => step(redoStack, undoStack, 'c:annotation_redone');
 
   function removeSelection() {
     const shape = selectedShape();
@@ -971,7 +1030,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
   const nudgedShape = (shape: AnnotationShape, dx: number, dy: number, resizes: boolean): AnnotationShape => {
     if (!resizes) return { ...shape, x: shape.x + dx, y: shape.y + dy };
     if (shape.type === 'arrow') return { ...shape, width: shape.width + dx, height: shape.height + dy };
-    if (shape.type !== 'box' && shape.type !== 'hide') return shape;
+    if (shape.type !== 'box') return shape;
     return { ...shape, width: Math.max(1, shape.width + dx), height: Math.max(1, shape.height + dy) };
   };
 
@@ -1007,7 +1066,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     if (tool === 'text') openLabel({ x: middle.x - reach.x, y: middle.y });
     else if (tool === 'arrow')
       addShape(shapeBetween('arrow', { x: middle.x - reach.x, y: middle.y + reach.y }, { x: middle.x + reach.x, y: middle.y - reach.y }));
-    else if (tool === 'box' || tool === 'hide')
+    else if (tool === 'box')
       addShape(shapeBetween(tool, { x: middle.x - reach.x, y: middle.y - reach.y }, { x: middle.x + reach.x, y: middle.y + reach.y }));
   };
 
@@ -1025,8 +1084,9 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
       const distance = (event.shiftKey ? 10 : 1) / scale;
       return nudge(direction[0] * distance, direction[1] * distance, event.altKey);
     }
-    const picked = event.altKey ? undefined : toolKeys[event.key.toLowerCase()];
-    if (picked && (aspect === undefined || picked === 'crop')) setTool(picked);
+    // The crop tool stays for as long as the annotator does
+    const picked = tool === 'crop' || event.altKey ? undefined : toolKeys[event.key.toLowerCase()];
+    if (picked) setTool(picked);
     return !!picked;
   };
 
@@ -1058,9 +1118,9 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     if (drag && event.key !== 'Escape') return;
     const withModifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
-    if (withModifier && (key === 'z' || key === 'y')) {
+    if (withModifier && key === 'z' && !event.shiftKey) {
       used();
-      return key === 'y' || event.shiftKey ? redo() : undo();
+      return undo();
     }
     if (withModifier) return;
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -1151,11 +1211,10 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     isDirty,
     setTool: settled(setTool),
     setColor: settled((color: AnnotationColor) => restyle({ color })),
+    setInverted: settled((inverted: boolean) => restyle({ inverted })),
     setSize: settled((size: AnnotationSize) => restyle({ size })),
     turn: settled(turn),
-    resetCrop: settled(resetCrop),
     undo: settled(undo),
-    redo: settled(redo),
     removeSelection: settled(() => void removeSelection()),
     selectionSlot,
   };

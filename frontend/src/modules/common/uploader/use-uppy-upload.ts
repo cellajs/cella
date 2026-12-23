@@ -83,7 +83,7 @@ const openUppy = async ({ templateId, organizationId, restrictions, plugins }: U
     // The files that failed stay for a retry
     .on('complete', ({ successful = [] }) => uppy.removeFiles(successful.map((file) => file.id)));
 
-  registerUppyPlugins(uppy, plugins, templateId);
+  registerUppyPlugins(uppy, plugins);
   return opened;
 };
 

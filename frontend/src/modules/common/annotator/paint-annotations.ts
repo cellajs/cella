@@ -9,38 +9,38 @@ import {
   clampRect,
   normalize,
   type Point,
-  type Rect,
-  type StyledShape,
   type Turns,
 } from '~/modules/common/annotator/annotation-layer';
 
-/** A decoded picture after its quarter turns, with a small copy the hidden areas read their colour from. */
+/** A decoded picture after its quarter turns. */
 export interface TurnedPicture {
   image: CanvasImageSource;
   width: number;
   height: number;
   turns: Turns;
-  sample: ImageData;
 }
 
 /** A label's font over the longer side of the picture, per size. */
 const fontShares = { small: 0.016, medium: 0.022, large: 0.032 } satisfies Record<AnnotationSize, number>;
-/** A stroke's width over the font of its size: 0.35 % of the longer side at medium. */
-const strokeShare = 0.16;
+/** A stroke's width over the longer side of the picture, per size: 1 to 1.75 to 3, as the size button's line shows. */
+const strokeShares = { small: 0.002, medium: 0.0035, large: 0.006 } satisfies Record<AnnotationSize, number>;
+/** The thinnest stroke of each size, in picture pixels: on a small picture the three sizes still differ. */
+const minStrokes = { small: 1.5, medium: 2.6, large: 4.5 } satisfies Record<AnnotationSize, number>;
 const penShare = 1.5;
 const jpegQuality = 0.92;
-/** The longer side of the copy a hidden area averages. */
-const sampleSidePx = 256;
 
-const ink = { dark: annotationColors.black, light: annotationColors.white };
+const paper = '#ffffff';
+const ink = '#17171a';
 
-/** The text a fill carries, whichever of the two contrasts more: dark on every colour of the palette but black. */
-export const textOn = (color: AnnotationColor) => (color === 'black' ? ink.light : ink.dark);
+/** A label's fill and words: white with black words, or inverted. */
+export const labelColorsOf = (inverted: boolean) => (inverted ? { fill: ink, text: paper } : { fill: paper, text: ink });
+/** A dark halo around each stroke, which keeps it readable on a light picture. */
+const halo = 'rgb(23 23 26 / 0.55)';
 
-const fontSizeOf = ({ unit, size }: Pick<StyledShape, 'unit' | 'size'>) => Math.max(8, Math.round(unit * fontShares[size]));
-const strokeOf = (shape: Pick<StyledShape, 'unit' | 'size'>) => Math.max(2, Math.round(fontSizeOf(shape) * strokeShare));
+type LabelStyle = Pick<AnnotationShape, 'unit' | 'size'>;
 
-type LabelStyle = Pick<StyledShape, 'unit' | 'size'>;
+const fontSizeOf = ({ unit, size }: LabelStyle) => Math.max(8, Math.round(unit * fontShares[size]));
+const strokeOf = ({ unit, size }: LabelStyle) => Math.max(minStrokes[size], unit * strokeShares[size]);
 
 /** A label's font and box: the height is 1.6 times the font, the padding 0.6 times. */
 export const labelMetrics = (style: LabelStyle, fontFamily: string) => {
@@ -102,63 +102,20 @@ export const turnPicture = (bitmap: ImageBitmap, turns: Turns): TurnedPicture =>
   const sideways = turns % 2 === 1;
   const width = sideways ? bitmap.height : bitmap.width;
   const height = sideways ? bitmap.width : bitmap.height;
-  const drawTurned = (context: CanvasRenderingContext2D, scale: number) => {
-    context.save();
-    context.scale(scale, scale);
-    context.translate(width / 2, height / 2);
-    context.rotate((turns * Math.PI) / 2);
-    context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
-    context.restore();
-  };
-
-  let image: CanvasImageSource = bitmap;
-  if (turns) {
-    const turned = createSurface(width, height);
-    drawTurned(turned.context, 1);
-    image = turned.surface;
-  }
-  const scale = Math.min(1, sampleSidePx / Math.max(width, height));
-  const small = createSurface(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
-  small.context.imageSmoothingQuality = 'high';
-  drawTurned(small.context, small.surface.width / width);
-  return { image, width, height, turns, sample: small.context.getImageData(0, 0, small.surface.width, small.surface.height) };
+  if (!turns) return { image: bitmap, width, height, turns };
+  const turned = createSurface(width, height);
+  turned.context.translate(width / 2, height / 2);
+  turned.context.rotate((turns * Math.PI) / 2);
+  turned.context.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+  return { image: turned.surface, width, height, turns };
 };
 
-/** The average colour of an area of the picture, which a hidden area fills with: nothing of what was under it stays. */
-const averageColor = ({ sample, width, height }: TurnedPicture, rect: Rect) => {
-  const area = clampRect(
-    {
-      x: (rect.x * sample.width) / width,
-      y: (rect.y * sample.height) / height,
-      width: (rect.width * sample.width) / width,
-      height: (rect.height * sample.height) / height,
-    },
-    { x: 0, y: 0, width: sample.width - 1, height: sample.height - 1 },
-  );
-  let [red, green, blue, weight] = [0, 0, 0, 0];
-  for (let y = area.y; y <= area.y + area.height; y++) {
-    for (let x = area.x; x <= area.x + area.width; x++) {
-      const at = (y * sample.width + x) * 4;
-      const alpha = sample.data[at + 3];
-      red += sample.data[at] * alpha;
-      green += sample.data[at + 1] * alpha;
-      blue += sample.data[at + 2] * alpha;
-      weight += alpha;
-    }
-  }
-  // A see-through area still gets a fill: the file must not show what a later background brings out
-  if (!weight) return '#808080';
-  return `rgb(${Math.round(red / weight)} ${Math.round(green / weight)} ${Math.round(blue / weight)})`;
-};
-
-/** A dark stroke gets a light halo and a light stroke a dark one, to read on any picture. */
-const haloOf = (color: AnnotationColor) => (textOn(color) === ink.dark ? 'rgb(23 23 26 / 0.55)' : 'rgb(255 255 255 / 0.7)');
-const haloWidth = (stroke: number) => Math.max(2, Math.round(stroke * 0.75));
+const haloWidth = (stroke: number) => Math.max(1.5, stroke * 0.6);
 
 const stroked = (context: CanvasRenderingContext2D, color: AnnotationColor, width: number, path: () => void) => {
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.strokeStyle = haloOf(color);
+  context.strokeStyle = halo;
   context.lineWidth = width + haloWidth(width);
   path();
   context.stroke();
@@ -187,7 +144,7 @@ const paintArrow = (context: CanvasRenderingContext2D, shape: Extract<Annotation
     // The shaft stops inside the head: its round cap never shows past the tip
     context.lineTo(end.x - Math.cos(angle) * head * 0.7, end.y - Math.sin(angle) * head * 0.7);
   });
-  context.strokeStyle = haloOf(shape.color);
+  context.strokeStyle = halo;
   context.lineWidth = haloWidth(stroke);
   tip();
   context.stroke();
@@ -200,7 +157,7 @@ const paintPen = (context: CanvasRenderingContext2D, shape: Extract<AnnotationSh
   const at = ({ x, y }: Point): [number, number] => [shape.x + x, shape.y + y];
   const [first, ...rest] = shape.points;
   if (!first) return;
-  stroked(context, shape.color, Math.round(strokeOf(shape) * penShare), () => {
+  stroked(context, shape.color, strokeOf(shape) * penShare, () => {
     context.beginPath();
     context.moveTo(...at(first));
     // Each point steers a curve to the middle of the next two: a path of straight segments would show its corners
@@ -215,43 +172,25 @@ const paintPen = (context: CanvasRenderingContext2D, shape: Extract<AnnotationSh
 
 const paintLabel = (context: CanvasRenderingContext2D, shape: Extract<AnnotationShape, { type: 'text' }>, fontFamily: string) => {
   const { fontSize, font, padding } = labelMetrics(shape, fontFamily);
-  const text = textOn(shape.color);
-  const pill = (inset: number) => {
-    context.beginPath();
-    context.roundRect(shape.x + inset, shape.y + inset, shape.width - inset * 2, shape.height - inset * 2, shape.height / 2);
-  };
+  const colors = labelColorsOf(shape.inverted);
   context.save();
   context.shadowColor = 'rgb(0 0 0 / 0.35)';
   context.shadowBlur = Math.round(fontSize * 0.4);
   context.shadowOffsetY = Math.round(fontSize * 0.08);
-  context.fillStyle = annotationColors[shape.color];
-  pill(0);
+  context.fillStyle = colors.fill;
+  context.beginPath();
+  context.roundRect(shape.x, shape.y, shape.width, shape.height, shape.height / 2);
   context.fill();
   context.restore();
-  // A hairline in the text's colour keeps a white label apart from a white picture
-  const hairline = Math.max(1, fontSize / 24);
-  context.strokeStyle = text === ink.dark ? 'rgb(23 23 26 / 0.25)' : 'rgb(255 255 255 / 0.35)';
-  context.lineWidth = hairline;
-  pill(hairline / 2);
-  context.stroke();
-  context.fillStyle = text;
+  context.fillStyle = colors.text;
   context.font = font;
   context.textBaseline = 'middle';
   context.fillText(shape.text, shape.x + padding, shape.y + shape.height / 2 + fontSize * 0.04);
 };
 
 /** Paints the shapes over the picture a context already holds. */
-export const paintShapes = (context: CanvasRenderingContext2D, picture: TurnedPicture, shapes: AnnotationShape[], fontFamily: string) => {
+export const paintShapes = (context: CanvasRenderingContext2D, shapes: AnnotationShape[], fontFamily: string) => {
   context.save();
-  // Hidden areas first: a shape drawn over one stays in sight
-  for (const shape of shapes) {
-    if (shape.type !== 'hide') continue;
-    const area = normalize(shape);
-    context.fillStyle = averageColor(picture, area);
-    context.beginPath();
-    context.roundRect(area.x, area.y, area.width, area.height, Math.min(shape.unit * 0.003, area.width / 2, area.height / 2));
-    context.fill();
-  }
   for (const shape of shapes) {
     if (shape.type === 'box') {
       const area = normalize(shape);
@@ -283,7 +222,7 @@ export const flattenLayer = async (bitmap: ImageBitmap, layer: AnnotationLayer, 
   const picture = turnPicture(bitmap, layer.turns);
   const full = createSurface(picture.width, picture.height);
   full.context.drawImage(picture.image, 0, 0);
-  paintShapes(full.context, picture, layer.shapes, fontFamily);
+  paintShapes(full.context, layer.shapes, fontFamily);
   const type = exportTypeOf(sourceType);
   const crop = layer.crop && clampRect(layer.crop, { x: 0, y: 0, width: picture.width, height: picture.height });
   if (!crop || crop.width < 1 || crop.height < 1) return toBlob(full.surface, type);

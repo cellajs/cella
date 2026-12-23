@@ -1,8 +1,8 @@
 // review:unreviewed
 
-import { type ComponentProps, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { type ComponentProps, cloneElement, isValidElement, type ReactElement } from 'react';
 import type { PictureEdit } from '~/modules/attachment/annotate-mode';
-import { AttachmentViewer, type CarouselItemData } from '~/modules/attachment/attachment-viewer';
+import { AttachmentViewer, type CarouselItemData, type ViewerAction } from '~/modules/attachment/attachment-viewer';
 import { attachmentDialogId, attachmentDialogOptions } from '~/modules/attachment/dialog/params';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import type { OverlayOnClose } from '~/modules/common/overlay/store-helpers';
@@ -14,7 +14,7 @@ interface OpenAttachmentDialogOptions {
   attachmentIndex: number;
   attachments: CarouselItemData[];
   triggerRef?: TriggerRef;
-  actions?: (item: CarouselItemData) => ReactNode;
+  actions?: (item: CarouselItemData) => ViewerAction[];
   pictureEdit?: (item: CarouselItemData) => PictureEdit | null;
   onClose?: OverlayOnClose;
 }

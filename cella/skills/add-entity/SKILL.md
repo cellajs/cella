@@ -385,7 +385,7 @@ Rows that already exist need a data migration that gives them the new id column.
   A per-user filter does not: a range fetch with any filter parameter bypasses the cache.
 - **Shares**: `visitorView()` in the policy case, `...shareColumns()` in the table, `...mockShareColumns()` in the insert mock and
   `{ path: <the list's mount path>, app: shareHandlers('<name>', <name>Schema, <name>Tags) }` in the module's routes,
-  which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it.
+  which adds `~share` and `~unshare`. Give the list query `shared: sharedQuerySchema` and filter on it with `sharedQueryWhere`.
   Keep the three share columns out of the create and update bodies: the contract rejects them at boot.
   Write `<name>VisitorView`, a `VisitorView` whose schema holds what a visitor reads and no id but the row's own
   and its files', copied from `attachment-visitor-view.ts`, and mount
@@ -395,8 +395,9 @@ Rows that already exist need a data migration that gives them the new id column.
   lazily as `visitorView`, inside `VisitorRead` (`attachment-visitor-view.tsx`). It signs the row's attachments with
   the attachment module's `useSharedAttachmentUrls`, which sends the share's type to the one
   `presignAttachmentShareUrls` of every type. The type's `~share` and `~unshare` mutations spread
-  `shareMutationOptions`. Offer the share in the row menu with `ShareLinkForm` over them (`share-attachment.tsx`), and
-  show `ShareStatusLabel` in a column.
+  `shareMutationOptions`. Open the share from the row menu with `openShareDialog` over a `ShareLinkForm` bound to them
+  (`share-attachment.tsx`), mark the row with `useSharingRowId`, show `ShareStatusIcon` after the name and offer
+  `useShareFilter` in the list search.
 - **Notifications**: `notifications: {}` in the backend module's `product` (or the readers of
   `ModuleNotifications` in `notification-sources.ts`), and `deepLinkParam` in the frontend
   `product` declaration: the search param that opens one row on the page that lists it.

@@ -12,6 +12,7 @@ import { attachmentKindView } from '~/modules/attachment/helpers/attachment-kind
 import { openShareAttachmentDialog } from '~/modules/attachment/share-attachment';
 import { DescriptionCell, DownloadCell, openDescriptionSheet, ThumbnailCell } from '~/modules/attachment/table/attachment-cells';
 import { DeleteQuestion } from '~/modules/common/confirm/popconfirm';
+import { ProductRef } from '~/modules/common/copy-ref/product-ref';
 import { checkboxColumn } from '~/modules/common/data-grid/checkbox-column';
 import { EditCellInput } from '~/modules/common/data-grid/edit-cell-input';
 import { dateColumn, ellipsisColumn } from '~/modules/common/data-table/columns';
@@ -20,12 +21,11 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { HighlightText, MatchReason } from '~/modules/common/match-highlight/highlight-text';
 import { MiddleCut } from '~/modules/common/middle-cut';
-import { ProductRef } from '~/modules/common/product-ref/product-ref';
 import { productLink } from '~/modules/entities/product-link';
 import { useCan } from '~/modules/entities/use-can';
 import { SeenObserver } from '~/modules/seen/seen-observer';
-import { linkCopiedKey, shareLinksOn } from '~/modules/share/share-status';
-import { ShareStatusIcon } from '~/modules/share/share-status-icon';
+import { linkCopiedKey, shareLinksOn, shareStatus } from '~/modules/share/share-status';
+import { SharedIcon, ShareStatusIcon } from '~/modules/share/share-status-icon';
 import { ActorCell } from '~/modules/user/actor-cell';
 import { cn } from '~/utils/cn';
 
@@ -112,7 +112,9 @@ export const useColumns = () => {
               <span className="truncate font-medium">
                 <HighlightText text={row.name || '-'} />
               </span>
-              {shareLinksOn && <ShareStatusIcon row={row} />}
+              {shareLinksOn && (
+                <ShareStatusIcon row={row} onOpen={canUpdate(row) ? (triggerRef) => openShareAttachmentDialog(row, triggerRef) : undefined} />
+              )}
             </span>
             <MatchReason text={row.filename} shownText={row.name} />
           </span>
@@ -127,9 +129,10 @@ export const useColumns = () => {
         { label: t('c:copy_as_link'), icon: LinkIcon, copy: (row) => productLink('attachment', row), copied: (row) => t(linkCopiedKey(row)) },
       ];
       if (shareLinksOn && canUpdate(row)) {
+        const shared = shareStatus(row) === 'active';
         options.push({
-          label: t('c:share'),
-          icon: ShareIcon,
+          label: t(shared ? 'c:shared' : 'c:share'),
+          icon: shared ? SharedIcon : ShareIcon,
           onSelect: openShareAttachmentDialog,
         });
       }

@@ -11,7 +11,7 @@ import type { PageSlice } from '#/utils/list-page';
 
 /**
  * The caller and the users whose membership rows the caller may read; for a system admin, every proven account, and
- * the anonymous ones too with `includeAnonymous`. Only a system admin gets each user's system `role` and `sharesOrganization`.
+ * the anonymous ones too with `includeAnonymous`. Only a system admin gets each user's system `role`, name parts and `sharesOrganization`.
  * @throws AppError 403 `forbidden` (`meta.reason: 'system_role'`) for anyone else filtering or sorting by role, or
  * asking for anonymous accounts.
  */
@@ -30,5 +30,8 @@ export async function getUsersOp(ctx: UserContext, input: z.infer<typeof userLis
   // A system admin lists every account but reads organizations as a member: the flag marks profiles that list none.
   const sharing = isSystemAdmin ? { member: { access: accessFrom(ctx), userId: ctx.var.user.id }, first: sharedFirst } : undefined;
   const { items, total } = await findUsersPage(ctx, { q, role, reader, sharing, provenOnly, field, direction, limit, offset });
-  return { items: isSystemAdmin ? items : items.map(({ role: _role, sharesOrganization: _shares, ...user }) => user), total };
+  return {
+    items: isSystemAdmin ? items : items.map(({ role: _role, sharesOrganization: _shares, givenName: _given, familyName: _family, ...user }) => user),
+    total,
+  };
 }

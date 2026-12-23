@@ -1148,7 +1148,7 @@ export type ListAttachmentsData = {
      */
     channelId?: string;
     /**
-     * Filter to shared items (`true`) or unshared items (`false`); omit to return both.
+     * Filter to items whose share link opens now (`true`) or items it does not open, unshared or ended (`false`); omit to return both.
      */
     shared?: 'true' | 'false';
     /**
@@ -10900,6 +10900,8 @@ export type ListUsersResponses = {
         lastSeenAt: string | null;
         role?: 'admin' | null;
         sharesOrganization?: boolean;
+        givenName?: string | null;
+        familyName?: string | null;
       }
     >;
     /**

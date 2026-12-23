@@ -4,9 +4,7 @@ import { MinusIcon, PlusIcon, RefreshCwIcon, RotateCwSquareIcon } from 'lucide-r
 import { useTranslation } from 'react-i18next';
 import { useEventListener } from '~/hooks/use-event-listener';
 import { usePanZoom } from '~/modules/attachment/render/use-pan-zoom';
-import type { IconComponent } from '~/modules/common/icons/types';
-import { TooltipButton } from '~/modules/common/tooltip-button';
-import { Button } from '~/modules/ui/button';
+import { PictureControlButton } from '~/modules/common/picture-control-button';
 import { ButtonGroup } from '~/modules/ui/button-group';
 
 interface RenderImageProps {
@@ -28,22 +26,6 @@ const panKeys: Record<string, [number, number]> = {
   ArrowDown: [0, -panStep],
 };
 
-interface ControlButtonProps {
-  tooltipContent: string;
-  onClick: () => void;
-  icon: IconComponent;
-}
-
-function ControlButton({ tooltipContent, onClick, icon: Icon }: ControlButtonProps) {
-  return (
-    <TooltipButton toolTipContent={tooltipContent}>
-      <Button variant="outline" onClick={onClick}>
-        <Icon className="size-3.5" />
-      </Button>
-    </TooltipButton>
-  );
-}
-
 export function RenderImage({ image, alt, active, onBackdropClick }: RenderImageProps) {
   const { t } = useTranslation();
   const { rotation, zoomed, panBy, panProps, layerStyle, zoomIn, zoomOut, rotateRight, reset } = usePanZoom(onBackdropClick);
@@ -64,10 +46,18 @@ export function RenderImage({ image, alt, active, onBackdropClick }: RenderImage
     <>
       {active && (
         <ButtonGroup className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-md shadow-xs max-sm:hidden">
-          <ControlButton tooltipContent={t('c:zoom_in')} onClick={zoomIn} icon={PlusIcon} />
-          <ControlButton tooltipContent={t('c:zoom_out')} onClick={zoomOut} icon={MinusIcon} />
-          <ControlButton tooltipContent={t('c:rotate_right')} onClick={rotateRight} icon={RotateCwSquareIcon} />
-          <ControlButton tooltipContent={t('c:reset')} onClick={reset} icon={RefreshCwIcon} />
+          <PictureControlButton label={t('c:zoom_in')} onClick={zoomIn}>
+            <PlusIcon className="size-5" />
+          </PictureControlButton>
+          <PictureControlButton label={t('c:zoom_out')} onClick={zoomOut}>
+            <MinusIcon className="size-5" />
+          </PictureControlButton>
+          <PictureControlButton label={t('c:rotate_right')} onClick={rotateRight}>
+            <RotateCwSquareIcon className="size-5" />
+          </PictureControlButton>
+          <PictureControlButton label={t('c:reset')} onClick={reset}>
+            <RefreshCwIcon className="size-5" />
+          </PictureControlButton>
         </ButtonGroup>
       )}
 
