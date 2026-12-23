@@ -90,7 +90,7 @@ and the renderers.
   `blockFields` lists the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
+  - **Create** (`batch-create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
     which also rejects a block field with media of another organization.
     `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
     per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
@@ -130,7 +130,7 @@ and the renderers.
     comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which returns the organization's
     counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
     always adds. A list that always filters passes `exactTotal(countQuery)`.
-  - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
+  - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
     calls `splitDeleteByPermission` there, then `tombstoneProducts` with the ids it keeps.
@@ -285,7 +285,7 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the exact total and the sort
   columns, to which the module adds its own; `findChannelListIncluded(ctx, '<name>', rows, include)` gives each
   row's `included`.
-- **Create** (`create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
+- **Create** (`batch-create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
   read the parents in one query with `resolveEntities` and reject one from another organization;
   `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` before any slug is read: a caller who may not
   create learns nothing of the slugs; `keepItemsWithFreeSlug(ctx, '<name>', items)`, which rejects a taken slug as

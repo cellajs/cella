@@ -253,7 +253,7 @@ const isAssemblyUrl = (url: string): boolean => {
 };
 
 /**
- * Reads an Assembly's status from its URL, which needs no key.
+ * Fetches an Assembly's status from its URL, which needs no key.
  * @throws TransloaditError for a URL outside transloadit.com, an oversized response, or invalid status JSON.
  */
 export async function fetchAssemblyStatus(statusUrl: string): Promise<AssemblyStatus> {

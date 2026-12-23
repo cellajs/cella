@@ -24,7 +24,7 @@ export interface ChannelModuleConfig {
   productRoute?: (location: ProductLocation) => ChannelRoute | undefined;
   /** Hides the member-count column in the members table until a user shows it. */
   hideMemberCount?: boolean;
-  /** Reads a channel by id, including a channel no list holds. */
+  /** Fetches a channel by id, including a channel no list holds. */
   fetchOne?: (params: ChannelFetchParams) => Promise<{ id: string; name: string }>;
   /** How an export writes these rows; without one they take `defaultChannelBundleSection`. */
   bundleSection?: BundleSection;

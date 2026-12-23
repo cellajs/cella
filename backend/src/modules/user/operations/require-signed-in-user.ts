@@ -5,7 +5,7 @@ import { AppError } from '#/core/error';
 import { findServedUserById } from '#/modules/user/user-queries';
 
 /**
- * The signed-in user as `User` serves them, read again after the guard.
+ * The signed-in user as `User` serves them, queried again after the guard.
  * @throws AppError 401 `no_session` when the account was deleted while the request ran: its sessions went with it.
  */
 export async function requireSignedInUser(ctx: UserContext) {

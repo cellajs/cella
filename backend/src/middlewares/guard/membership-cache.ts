@@ -33,7 +33,7 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
 };
 
 /**
- * The user's memberships in undeleted tenants with the bindings version they hold at, read in one statement.
+ * The user's memberships in undeleted tenants with the bindings version they hold at, queried in one statement.
  * @returns No `version` when no actor row has the id.
  */
 export async function findMemberships(userId: string): Promise<{ version?: string; memberships: GuardVariables['memberships'] }> {

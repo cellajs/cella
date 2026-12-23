@@ -22,7 +22,7 @@ interface StepUpContext {
 
 /**
  * Whether a session stands stepped up now for `kind`, and what its user can offer when it does not.
- * Read fresh from the database on every call: a stamp set in another process counts at once.
+ * Queried fresh from the database on every call: a stamp set in another process counts at once.
  * For a system-role account an SSO sign-in never counts, and an emailed code never replaces a factor it holds.
  */
 export const findStepUp = async (ctx: StepUpContext, kind: StepUpKind): Promise<StepUpState> => {

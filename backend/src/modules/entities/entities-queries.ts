@@ -42,7 +42,7 @@ export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys
     .where(inArray(channelCountersTable.channelKey, keys));
 
 /**
- * Fetches each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
+ * Finds each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
  * @returns Readable counts keyed by channel id.
  */
 export const findChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {

@@ -260,7 +260,7 @@ const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) =>
 };
 
 /**
- * Reads the active token referenced by this browser's `kind` cookie without consuming it.
+ * Returns the active token referenced by this browser's `kind` cookie without consuming it.
  * @throws AppError 401 `<kind>_not_found` or `<kind>_expired`.
  */
 export const requireCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel> => {
@@ -347,7 +347,7 @@ const activeHandoff = <T extends { id: string; expiresAt: string }>(kind: Handof
 };
 
 /**
- * Reads an active handoff token by raw value without consuming it.
+ * Returns an active handoff token by raw value without consuming it.
  * @throws AppError 401 `<kind>_not_found` or `<kind>_expired`.
  */
 export const requireHandoffToken = async ({ kind, rawToken }: HandoffRef) => activeHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));

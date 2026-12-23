@@ -12386,7 +12386,7 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["ok", "opaque", "forbidden"]
+                            "enum": ["ok", "opaque", "denied"]
                           },
                           "frontier": {
                             "type": "integer",

@@ -192,7 +192,7 @@ export type CatchupOrganization = z.infer<typeof catchupOrganizationSchema>;
 const catchupLaneResponseSchema = z.object({
   organizationId: z.string(),
   productType: z.enum(appConfig.productEntityTypes),
-  status: z.enum(['ok', 'opaque', 'forbidden']),
+  status: z.enum(['ok', 'opaque', 'denied']),
   frontier: z.number().int().optional().openapi({ description: 'Latest sequence value for this product type in the organization.' }),
 });
 

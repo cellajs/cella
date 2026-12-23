@@ -47,8 +47,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     const lane = { organizationId, productType };
     const laneKey = `${organizationId}:${productType}`;
 
-    if (status === 'forbidden') {
-      console.debug(`[Catchup] Lane ${laneKey}: forbidden → dropped`);
+    if (status === 'denied') {
+      console.debug(`[Catchup] Lane ${laneKey}: denied → dropped`);
       continue;
     }
 

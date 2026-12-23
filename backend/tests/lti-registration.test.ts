@@ -281,7 +281,7 @@ describe('LTI registration', async () => {
 
     const platform = fakePlatform();
     await expect(registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, platform.options)).rejects.toMatchObject({
-      type: 'lti_connection_limit',
+      type: 'lti_connection_limit_reached',
     });
     expect(platform.requests).toEqual([]);
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toHaveLength(quota);
@@ -289,7 +289,7 @@ describe('LTI registration', async () => {
     await expectRejection(
       await call(createLtiRegistrationLink, { path, headers: { ...defaultHeaders, Cookie: user.sessionCookie } }),
       403,
-      'lti_connection_limit',
+      'lti_connection_limit_reached',
     );
 
     await db.delete(connectionsTable).where(eq(connectionsTable.issuer, 'https://held-0.example.edu'));
@@ -309,7 +309,7 @@ describe('LTI registration', async () => {
     const platform = fakePlatform(platformConfiguration(), { onConfiguration: takeLastSlot });
 
     await expect(registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, platform.options)).rejects.toMatchObject({
-      type: 'lti_connection_limit_link_used',
+      type: 'lti_connection_limit_reached_link_used',
     });
     expect(platform.registrations).toHaveLength(0);
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toHaveLength(quota);

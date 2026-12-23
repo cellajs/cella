@@ -805,7 +805,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
     await limitMembers(connected);
 
-    await expectRejectionPage((await launch(connected)).response, 403, 'lti_member_limit');
+    await expectRejectionPage((await launch(connected)).response, 403, 'lti_member_limit_reached');
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.provider, connected.issuer))).toHaveLength(1);
     expect((await launch(connected, { sub: 'lms-member' })).response.status).toBe(303);
   });

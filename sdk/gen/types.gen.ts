@@ -5367,7 +5367,7 @@ export type CatchUpMyStreamResponses = {
     lanes: Array<{
       organizationId: string;
       productType: 'attachment' | 'bundle';
-      status: 'ok' | 'opaque' | 'forbidden';
+      status: 'ok' | 'opaque' | 'denied';
       /**
        * Latest sequence value for this product type in the organization.
        */

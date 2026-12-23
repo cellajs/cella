@@ -23,7 +23,7 @@ export const startMfaChallenge = async (ctx: RequestContext, user: UserModel, au
 };
 
 /**
- * Reads this browser's MFA challenge without spending it, with its user and the method its sign-in started with.
+ * Returns this browser's MFA challenge without spending it, with its user and the method its sign-in started with.
  * @throws AppError 401 `mfa-challenge_not_found` or `mfa-challenge_expired` without an active challenge.
  * @throws AppError 400 `invalid_request` for a challenge no sign-in issued.
  * @throws AppError 404 `not_found` when the challenge's user is gone.

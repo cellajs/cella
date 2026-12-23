@@ -7,10 +7,10 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
 
 /**
  * Rejects a new LTI connection in a tenant at its quota; a check before an insert runs under `lockTenantQuota`.
- * @throws AppError 403 `lti_connection_limit` with the cap in `meta.quota`.
+ * @throws AppError 403 `lti_connection_limit_reached` with the cap in `meta.quota`.
  */
 export async function requireLtiConnectionQuota(ctx: DbContext, tenant: Pick<TenantModel, 'id' | 'restrictions'>): Promise<void> {
   const quota = tenant.restrictions.quotas.ltiConnection;
   if (quota === 'unlimited' || (await countLtiConnections(ctx, { organizationId: tenant.id })) < quota) return;
-  throw new AppError(403, 'lti_connection_limit', 'info', { meta: { quota } });
+  throw new AppError(403, 'lti_connection_limit_reached', 'info', { meta: { quota } });
 }

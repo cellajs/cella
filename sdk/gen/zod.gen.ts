@@ -2053,7 +2053,7 @@ export const zCatchUpMyStreamResponse = z.object({
     z.object({
       organizationId: z.string(),
       productType: z.enum(['attachment', 'bundle']),
-      status: z.enum(['ok', 'opaque', 'forbidden']),
+      status: z.enum(['ok', 'opaque', 'denied']),
       frontier: z.int().optional(),
     }),
   ),

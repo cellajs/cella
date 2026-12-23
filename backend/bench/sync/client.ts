@@ -45,7 +45,7 @@ export interface SyncClientOptions {
 
 /** One catchup's result for the client's lane. */
 export interface CatchupResult {
-  status: 'ok' | 'opaque' | 'forbidden' | 'failed';
+  status: 'ok' | 'opaque' | 'denied' | 'failed';
   frontier: number | null;
   ms: number;
 }

@@ -53,7 +53,7 @@ export const meKeys = {
 /** Never persisted: the guards read it as `static`, and a stored entry would pass a session revoked between visits. */
 export const meQueryOptions = () => queryOptions({ queryKey: meKeys.all, queryFn: getAndSetMe, meta: { persist: false } });
 
-/** Reads the cached profile at any age, fetching only when none is cached; a fetch also sets the user store. */
+/** Loads the cached profile at any age, fetching only when none is cached; a fetch also sets the user store. */
 export const loadMe = () => queryClient.query({ ...meQueryOptions(), staleTime: 'static' });
 
 export const meAuthorizedAppsQueryOptions = () =>

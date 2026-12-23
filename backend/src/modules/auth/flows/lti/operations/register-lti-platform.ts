@@ -107,7 +107,7 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 /**
  * Rejects a link whose tenant is deleted or has reached its LTI connection quota.
  * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
- *   `lti_connection_limit`.
+ *   `lti_connection_limit_reached`.
  */
 const requireTenantRoom = async (ctx: DbContext, organizationId: string) => {
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
@@ -132,8 +132,8 @@ const takenClientIdRejection = async (
  * @throws AppError 401 `lti-registration_not_found` or `lti-registration_expired`, 400
  *   `lti_configuration_address_rejected` with the link left; with the link spent 400 `lti_configuration_invalid`,
  *   `lti_platform_address_rejected`, `lti_platform_unreachable`, `lti_platform_unsupported` or
- *   `lti_registration_rejected`; 403 `lti_connection_limit`
- *   before the spend and `lti_connection_limit_link_used` after it; 409 `lti_platform_already_connected` or
+ *   `lti_registration_rejected`; 403 `lti_connection_limit_reached`
+ *   before the spend and `lti_connection_limit_reached_link_used` after it; 409 `lti_platform_already_connected` or
  *   `lti_client_id_taken` (`takenClientIdRejection`).
  */
 export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) => {
@@ -165,8 +165,8 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     await lockTenantQuota(txCtx, { organizationId: link.organizationId, key: 'ltiConnection' });
     // A failure here means another registration took the last slot, and the link is already spent.
     await requireTenantRoom(txCtx, link.organizationId).catch((err) => {
-      if (err instanceof AppError && err.type === 'lti_connection_limit')
-        throw new AppError(403, 'lti_connection_limit_link_used', 'info', { meta: err.meta });
+      if (err instanceof AppError && err.type === 'lti_connection_limit_reached')
+        throw new AppError(403, 'lti_connection_limit_reached_link_used', 'info', { meta: err.meta });
       throw err;
     });
     await insertConnection(txCtx, {
