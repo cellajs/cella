@@ -127,7 +127,12 @@ export function RetentionSummary() {
         <Trans t={t} i18nKey="c:retention.summary_history" values={{ days: activityDays }} components={subject} />
       </li>
       <li>
-        <Trans t={t} i18nKey="c:retention.summary_submissions" count={submissionDays} components={subject} />
+        <Trans
+          t={t}
+          i18nKey={appConfig.has.waitlist ? 'c:retention.summary_submissions_waitlist' : 'c:retention.summary_submissions'}
+          count={submissionDays}
+          components={subject}
+        />
       </li>
       {subprocessors.map(
         ({ slug, name, retention }) =>
