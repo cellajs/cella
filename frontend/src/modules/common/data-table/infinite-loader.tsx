@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useInView } from '~/hooks/use-in-view';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { useFetchMoreOnDemand } from '~/modules/common/data-table/use-fetch-more-on-demand';
+import { OfflineNote } from '~/modules/common/offline-note';
 import type { ListPaging } from '~/query/lists/use-infinite-rows';
 
 interface InfiniteLoaderProps {
@@ -24,7 +25,7 @@ export function InfiniteLoader({ paging, fetchOnView = true }: InfiniteLoaderPro
 
   if (error) return <div className="text-destructive my-8 text-center text-sm">{t('error:load_more_failed')}</div>;
 
-  if (!isOnline && hasNextPage) return <div className="text-muted-foreground mt-4 w-full text-center text-sm italic">{t('c:offline.load_more')}</div>;
+  if (!isOnline && hasNextPage) return <OfflineNote className="mt-4 justify-center">{t('c:offline.load_more')}</OfflineNote>;
 
   return (
     <>

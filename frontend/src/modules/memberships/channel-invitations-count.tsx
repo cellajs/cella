@@ -71,7 +71,7 @@ export function ChannelInvitationsCount({ channel }: { channel: EnrichedChannel 
         variant="link"
         size="auto"
         className="shrink-0"
-        onClick={() => (onlineManager.isOnline() ? openChannelInvitationsSheet(channel, buttonRef) : toastOffline())}
+        onClick={() => (onlineManager.isOnline() ? openChannelInvitationsSheet(channel, buttonRef) : toastOffline('c:offline.open_invitations'))}
       >
         {t('c:resource_count', { count: pending, resource: t('c:pending') })}
       </Button>

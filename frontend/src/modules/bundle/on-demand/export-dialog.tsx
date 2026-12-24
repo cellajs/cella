@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { CircleCheckIcon, DownloadIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
+import { CircleCheckIcon, DownloadIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Bundle } from 'sdk';
@@ -22,7 +22,9 @@ import type { ExportDefinition, ExportGaps, ExportLevel, ExportOutcome, ExportPr
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
+import { OfflineNote } from '~/modules/common/offline-note';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
+import { toastOffline } from '~/modules/common/toaster/toaster';
 import type { EntityRoute } from '~/modules/entities/channel-route';
 import { useCan } from '~/modules/entities/use-can';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
@@ -294,17 +296,12 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
       </div>
 
       <div className="flex flex-col gap-3">
-        {!isOnline && (
-          <p id={offlineId} className="flex items-center gap-2 text-sm">
-            <WifiOffIcon className="size-4 shrink-0" />
-            {t('c:export.offline.text')}
-          </p>
-        )}
+        <OfflineNote id={offlineId}>{t('c:offline.export')}</OfflineNote>
         <div>
           <Button
             className="max-sm:w-full"
-            onClick={() => onExport(zipName)}
-            disabled={!isOnline || !nameValid}
+            onClick={() => (isOnline ? onExport(zipName) : toastOffline('c:offline.export'))}
+            disabled={!nameValid}
             aria-describedby={isOnline ? undefined : offlineId}
           >
             <DownloadIcon />

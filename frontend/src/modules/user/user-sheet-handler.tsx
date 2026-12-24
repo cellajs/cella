@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { useQuery } from '@tanstack/react-query';
-import { FlameKindlingIcon, WifiOffIcon } from 'lucide-react';
+import { CloudOffIcon, FlameKindlingIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
@@ -23,7 +23,7 @@ function UserSheet({ id, organizationId }: { id: string; organizationId: string 
   if (isLoading) return <PageSpinner />;
   if (error) return <ErrorPlaceholder error={error} />;
 
-  return <ContentPlaceholder icon={isOnline ? FlameKindlingIcon : WifiOffIcon} title={isOnline ? 'error:no_user_found' : 'c:offline.text'} />;
+  return <ContentPlaceholder icon={isOnline ? FlameKindlingIcon : CloudOffIcon} title={isOnline ? 'error:no_user_found' : 'c:offline.text'} />;
 }
 
 export function UserSheetHandler() {

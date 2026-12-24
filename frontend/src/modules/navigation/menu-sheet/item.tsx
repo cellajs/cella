@@ -7,7 +7,7 @@ import { useOnlineManager } from '~/hooks/use-online-manager';
 import { getMenuSection } from '~/lib/entity-modules';
 import { CountBadge } from '~/modules/common/count-badge';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { toaster } from '~/modules/common/toaster/toaster';
+import { toastOffline } from '~/modules/common/toaster/toaster';
 import { getChannelRoute, pageTopHashNav } from '~/modules/entities/channel-route';
 import { canMute, isCompactRow, isSubmenuShown, menuGroup } from '~/modules/navigation/menu-sheet/helpers/menu-rows';
 import { useMenuItemUnseenCount } from '~/modules/navigation/menu-sheet/helpers/use-menu-item-unseen-count';
@@ -49,10 +49,7 @@ export function MenuSheetItem({ item, isSubitem, unseenCount: givenCount }: Menu
     <Link
       disabled={!canAccess}
       onClick={() => {
-        if (!canAccess) {
-          toaster.warning(t('c:show_hidden.offline.text'));
-          return;
-        }
+        if (!canAccess) return toastOffline('c:offline.show_hidden');
         // A press on the open page's own row changes no path, which the route listener that closes sheets never sees
         if (!navigationStore.getState().keepNavOpen) closeNavSheet();
       }}

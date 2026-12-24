@@ -1,8 +1,11 @@
 // review:unreviewed
 
+import { CloudOffIcon } from 'lucide-react';
 import { type Key, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ErrorPlaceholder } from '~/modules/common/content-placeholder';
+import { useOnlineManager } from '~/hooks/use-online-manager';
+import { isNetworkError } from '~/lib/api';
+import { ContentPlaceholder, ErrorPlaceholder } from '~/modules/common/content-placeholder';
 import { DataGrid, type DataGridProps } from '~/modules/common/data-grid/data-grid';
 import { defaultRenderRow } from '~/modules/common/data-grid/row';
 import type { CellEdit, ColumnWidths, GridSelection, RenderRowProps } from '~/modules/common/data-grid/types';
@@ -94,6 +97,7 @@ export function DataTable<TData>({
   const isLoading = !!paging?.isLoading;
   const isFetching = !!paging?.isFetching;
   const error = paging?.error;
+  const isOnline = useOnlineManager();
 
   // Only the old and new current row get new props: the other memoized rows skip a render.
   const renderRowWithCurrent = (key: Key, props: RenderRowProps<TData>) =>
@@ -137,7 +141,10 @@ export function DataTable<TData>({
   if (!isPending && !shownRows?.length) {
     return (
       <div className={frameClass}>
-        {error ? (
+        {error && isFiltered && !isOnline && isNetworkError(error) ? (
+          // The search runs again on reconnect: `refetchOnReconnect` refetches a query that holds no rows
+          <ContentPlaceholder icon={CloudOffIcon} title="c:offline.search" description="c:offline.search.text" />
+        ) : error ? (
           <ErrorPlaceholder error={error} />
         ) : (
           <NoRows isFiltered={isFiltered} onResetFilters={onResetFilters} isFetching={isFetching} emptyContent={emptyContent} />

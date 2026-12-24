@@ -24,7 +24,7 @@ export function NavSheetRow(props: NavSheetRowProps) {
       <Link
         disabled={isDisabled}
         onClick={() => {
-          if (isDisabled) return toastOffline();
+          if (isDisabled) return toastOffline('c:offline.open_page');
           if (!navigationStore.getState().keepNavOpen) sheeter.getState().removeAll();
         }}
         to={props.to}

@@ -27,7 +27,7 @@ export function PhoneSearchChips({
   id,
   resultCount,
   isSearching = false,
-  disabled,
+  note,
   wide,
   className,
   groups,
@@ -85,16 +85,7 @@ export function PhoneSearchChips({
     <>
       {!wide && !hasChips ? (
         // A ghost, as a phone's view button is
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={() => open()}
-          className="shrink-0"
-        >
+        <Button ref={triggerRef} variant="ghost" size="icon" aria-label={label} aria-haspopup="dialog" onClick={() => open()} className="shrink-0">
           <SearchIcon />
         </Button>
       ) : (
@@ -109,7 +100,6 @@ export function PhoneSearchChips({
             type="button"
             aria-label={label}
             aria-haspopup="dialog"
-            disabled={disabled}
             onClick={() => open()}
             className="focus-effect absolute inset-0 rounded-md"
           />
@@ -174,7 +164,7 @@ export function PhoneSearchChips({
         >
           <DialogTitle className="sr-only">{dialogLabel}</DialogTitle>
           <SearchChipsDialog
-            {...{ search, groups, chips, recents, syntax, fold, id, name, resultCount, isSearching }}
+            {...{ search, groups, chips, recents, syntax, fold, id, name, resultCount, isSearching, note }}
             open={isOpen}
             onPick={close}
             label={dialogLabel}

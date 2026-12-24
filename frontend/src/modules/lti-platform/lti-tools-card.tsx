@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { onlineManager, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormProvider, useForm, useFormState } from 'react-hook-form';
@@ -16,7 +16,6 @@ import { InputFormField } from '~/modules/common/form-fields/input-form-field';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import type { TriggerRef } from '~/modules/common/overlay/trigger-focus';
-import { toastOffline } from '~/modules/common/toaster/toaster';
 import { LtiInstallationTile } from '~/modules/lti-platform/lti-installation-tile';
 import { ltiInstallationsQueryOptions, useStartLtiToolRegistrationMutation } from '~/modules/lti-platform/query';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -95,7 +94,6 @@ function AddLtiToolForm({ context, triggerRef }: AddLtiToolFormProps) {
   const { isDirty } = useFormState({ control: form.control });
 
   const onSubmit = ({ registrationUrl }: FormValues) => {
-    if (!onlineManager.isOnline()) return toastOffline();
     start(
       { path: context, body: { registrationUrl } },
       {

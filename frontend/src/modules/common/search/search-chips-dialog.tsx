@@ -15,7 +15,10 @@ import { ScrollArea } from '~/modules/ui/scroll-area';
 import { cn } from '~/utils/cn';
 
 interface SearchChipsDialogProps
-  extends Pick<SearchChipsFieldProps, 'groups' | 'chips' | 'recents' | 'syntax' | 'fold' | 'label' | 'id' | 'name' | 'resultCount' | 'isSearching'> {
+  extends Pick<
+    SearchChipsFieldProps,
+    'groups' | 'chips' | 'recents' | 'syntax' | 'fold' | 'label' | 'id' | 'name' | 'resultCount' | 'isSearching' | 'note'
+  > {
   search: SearchChips;
   /** The phone field's dialog state; a dialog that holds only the search leaves it open. */
   open?: boolean;
@@ -50,6 +53,7 @@ export function SearchChipsDialog({
   name,
   resultCount,
   isSearching = false,
+  note,
 }: SearchChipsDialogProps) {
   const { t } = useTranslation();
   const { words, typedText, typingWord, inputRef, pickingKey, setPickingKey, pickingChip, pickingGroup, hasAlternatives, hasChips, hasSearch } =
@@ -129,6 +133,8 @@ export function SearchChipsDialog({
             ))}
           </div>
         )}
+
+        {note && !isPicking && <div className="border-b border-dashed py-2.5 pr-2 pl-(--search-icon-start)">{note}</div>}
 
         <ScrollArea
           className="flex min-h-0 flex-col max-sm:flex-1 sm:h-[45vh]"

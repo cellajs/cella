@@ -73,7 +73,7 @@ export function MembersTableBar({
     });
 
   const openInvite = (triggerRef: TriggerRef) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.invite');
     openInviteDialog({ channel, triggerRef, containerRef: inviteContainerRef });
   };
 

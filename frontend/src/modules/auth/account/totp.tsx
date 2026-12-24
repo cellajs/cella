@@ -49,7 +49,7 @@ export function Totp() {
   };
 
   const handleDeleteTotp = () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.delete_authenticator');
     deleteTotp();
   };
 

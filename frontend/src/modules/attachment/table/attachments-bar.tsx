@@ -60,7 +60,6 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
       resource="c:attachment"
       searchName="attachmentSearch"
       searchFilters={{ groups: [...kindFilter.groups, ...shareFilter.groups], chips: [...kindFilter.chips, ...shareFilter.chips] }}
-      allowOfflineSearch
       action={canUpload ? { icon: UploadIcon, label: t('c:upload'), badge: keptCount, onClick: () => open() } : undefined}
       selection={selection}
       selectionActions={

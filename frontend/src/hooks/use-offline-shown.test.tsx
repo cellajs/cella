@@ -5,7 +5,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useOfflineShown } from '~/modules/navigation/use-offline-shown';
+import { useOfflineShown } from '~/hooks/use-offline-shown';
 
 /** Every value the hook rendered with: a single stale frame shows up. */
 const frames: boolean[] = [];

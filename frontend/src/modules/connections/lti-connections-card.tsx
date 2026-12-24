@@ -164,7 +164,7 @@ export function LtiConnectionsList({ organization }: { organization: EnrichedOrg
   const [openTile, setOpenTile] = useState<string[]>([]);
 
   const onCreateLink = () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.create_link');
     createLink({ path }, { onSuccess: setLink });
   };
 

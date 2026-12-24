@@ -1,6 +1,5 @@
 // review:unreviewed
 
-import { onlineManager } from '@tanstack/react-query';
 import { ArrowRightIcon } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -13,7 +12,7 @@ import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { SuccessCheckmark } from '~/modules/common/success-checkmark';
-import { toaster, toastOffline } from '~/modules/common/toaster/toaster';
+import { toaster } from '~/modules/common/toaster/toaster';
 import { useCreateSubmissionMutation } from '~/modules/submissions/query';
 import type { ButtonProps } from '~/modules/ui/button';
 import { FormControl, FormField, FormItem, FormMessage } from '~/modules/ui/form';
@@ -47,8 +46,6 @@ export function WaitlistForm({ email, inputClassName, buttonContent, buttonSize,
   const prefilled = formSchema.shape.email.safeParse(email).success;
 
   const onSubmit = (body: FormValues) => {
-    if (!onlineManager.isOnline()) return toastOffline();
-
     // Every submission gets the same response; an address with an account gets an email that points to sign-in.
     createSubmission(body, {
       onSuccess: () => {

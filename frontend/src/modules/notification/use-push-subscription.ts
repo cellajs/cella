@@ -55,7 +55,7 @@ export function usePushSubscription() {
   }, []);
 
   const enable = async () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.push');
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
@@ -81,7 +81,7 @@ export function usePushSubscription() {
   };
 
   const disable = async () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.push');
     setBusy(true);
     try {
       await dropPushSubscription();

@@ -57,7 +57,7 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
     const canWaitHere = !isPublic && getLocalUserDb() !== null;
     if (canWaitHere || (hasCloudUpload && onlineManager.isOnline())) return false;
     if (onlineManager.isOnline()) toaster.error(t('c:restrict_image_upload'));
-    else toastOffline();
+    else toastOffline('c:offline.upload');
     return true;
   };
 
