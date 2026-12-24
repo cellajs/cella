@@ -94,7 +94,7 @@ export interface CdcPipelineHarness {
 
 /**
  * Starts CDC's real subscription loop in this process, on a new slot, and waits until the loop reads.
- * Arrange the database and start a downstream WebSocket server first: the loop settles lost cases like in production.
+ * Arrange the database and start a downstream WebSocket server first: the loop runs full resets like in production.
  */
 export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
   const existing = await cdcDb.execute<{ active: boolean }>(sql`SELECT active FROM pg_replication_slots WHERE slot_name = ${env.CDC_SLOT_NAME}`);
@@ -105,7 +105,7 @@ export async function startCdcPipeline(): Promise<CdcPipelineHarness> {
     await cdcDb.execute(sql`SELECT pg_drop_replication_slot(${env.CDC_SLOT_NAME})`);
   }
 
-  // The loop must find the slot: a slot the loop makes on a database with a history is a lost case.
+  // The loop must find the slot: a slot the loop makes on a database with a history starts a full reset.
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
 
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });

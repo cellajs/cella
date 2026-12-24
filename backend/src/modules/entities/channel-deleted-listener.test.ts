@@ -95,7 +95,7 @@ describe("entities listeners: an organization's own row changes", () => {
     for (const action of ['create', 'update', 'delete'] as const) activityBus.emit(organizationEvent(action));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    // `sendSignal` adds the spread window to a frame for every reader of an organization (send-signal.test.ts).
+    // `sendSignal` adds the jitter window to a frame for every reader of an organization (send-signal.test.ts).
     expect(vi.mocked(sendSignal).mock.calls).toEqual([
       [
         'channel.updated',

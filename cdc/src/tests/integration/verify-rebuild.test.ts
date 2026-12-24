@@ -436,7 +436,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     }, 60_000);
   });
 
-  describe('the lost cases, between two subscriptions', () => {
+  describe('full resets, between two subscriptions', () => {
     const rejected = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
 
     /** Runs `fn` while CDC is stuck on one change for longer than health allows. */

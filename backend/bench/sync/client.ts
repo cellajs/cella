@@ -9,7 +9,7 @@ import type { StreamCatchupResponse, StreamChange, StreamSignal } from '#/schema
 import { benchOrgId, benchOrgPath } from '../seeds/ids';
 import type { BenchProduct } from './product';
 
-/** The frontend's fallback spread window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
+/** The frontend's fallback jitter window (`fetch-prioritizer.ts`) and its background ceiling (`on-screen.ts`). */
 const defaultJitterWindowMs = 15_000;
 const spreadCeilingMs = 30_000;
 /** Rows per range fetch: the frontend's `rangeChunkSize`, also the list's page cap. */

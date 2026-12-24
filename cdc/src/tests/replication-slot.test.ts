@@ -31,7 +31,7 @@ vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => t
 
 vi.mock('#/modules/entities/sync-requests', () => ({ requestSyncCounters: vi.fn(), findSyncCounterRequest: vi.fn() }));
 
-// The lost cases have their own tests: here each test passes the loop its own `settle`.
+// Full resets have their own tests: here each test passes the loop its own `settle`.
 vi.mock('../pipeline/verify', () => ({
   findResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildSyncCounters: vi.fn(),
@@ -71,7 +71,7 @@ const slotsMade = () => sent('pg_create_logical_replication_slot');
 const slotsDropped = () => sent('pg_drop_replication_slot');
 
 const plugin = {} as PgoutputPlugin;
-/** The setup check and the lost cases have their own tests: here every statement sent concerns the slot. */
+/** The setup check and full resets have their own tests: here every statement sent concerns the slot. */
 const noOtherSteps = { checkSetup: async () => [], settle: async () => {} };
 
 beforeEach(() => {
@@ -196,7 +196,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
 });
 
 describe('subscribeWithReconnect: between two subscriptions', () => {
-  it('must not settle the lost cases while another CDC process still reads the slot: its flushes go on beside a rebuild', async () => {
+  it('must not run a full reset while another CDC process still reads the slot: its flushes go on beside a rebuild', async () => {
     // A deploy: the outgoing CDC process holds the slot. The subscribe is rejected until it lets go.
     const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
     const client = makeClient(2, held);
@@ -214,7 +214,7 @@ describe('subscribeWithReconnect: between two subscriptions', () => {
     expect(client.subscribe).toHaveBeenCalledTimes(3);
   });
 
-  it('must not settle the lost cases while a flush of the subscription that ended is in flight', async () => {
+  it('must not run a full reset while a flush of the subscription that ended is in flight', async () => {
     // Stands for what holds the buffer: a flush still recording, or a verify taking its snapshot.
     let finish: () => void = () => {};
     void runBetweenFlushes(
@@ -255,7 +255,7 @@ describe('subscribeWithReconnect: past the WAL bound', () => {
   });
 
   // The setup check threw ahead of the slot: a CDC that could never read kept its slot until the WAL filled the disk.
-  it('drops it while the setup does not match, and makes a new one as a lost case once it does', async () => {
+  it('drops it while the setup does not match, and makes a new one with a full reset once it does', async () => {
     let problems = ["publication 'cdc_pub' lacks captured tables: attachments"];
     const settle = vi.fn(async () => {});
 
@@ -281,7 +281,7 @@ describe('subscribeWithReconnect: a slot that predates its publication', () => {
     return client;
   };
 
-  it('keeps the slot and turns unhealthy, identifying the slot; one an operator drops is made anew as a lost case', async () => {
+  it('keeps the slot and turns unhealthy, identifying the slot; one an operator drops is made anew with a full reset', async () => {
     postgres.stale = true;
     vi.mocked(log.error).mockClear();
     const client = staleClient();
