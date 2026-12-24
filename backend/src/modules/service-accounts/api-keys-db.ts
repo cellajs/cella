@@ -1,11 +1,11 @@
 // review:unreviewed
 
 import { index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import type { AccessScope } from 'shared';
+import { type AccessScope, accessScopes } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { writerColumn } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
-import { defineTable } from '#/db/utils/define-table';
+import { defineTable, enumListCheck } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { servedColumns } from '#/db/utils/served-columns';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
@@ -40,6 +40,7 @@ export const apiKeysTable = defineTable(
     createdAt: timestampColumns.createdAt,
   },
   (table) => [
+    enumListCheck('api_keys_scopes_check', table.scopes, accessScopes.all),
     uniqueIndex('api_keys_hash_idx').on(table.hash),
     index('api_keys_actor_id_idx').on(table.actorId),
     index('api_keys_organization_id_idx').on(table.organizationId),

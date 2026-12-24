@@ -741,15 +741,13 @@ export const zTenant = z.object({
   createdBy: zActorRef.nullable(),
   updatedAt: z.string().nullable(),
   updatedBy: zActorRef.nullable(),
-  organization: z
-    .object({
-      id: z.string(),
-      name: z.string(),
-      slug: z.string(),
-      thumbnailUrl: z.string().nullable(),
-      entityType: z.enum(['organization']),
-    })
-    .nullable(),
+  organization: z.object({
+    id: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    thumbnailUrl: z.string().nullable(),
+    entityType: z.enum(['organization']),
+  }),
 });
 
 /**

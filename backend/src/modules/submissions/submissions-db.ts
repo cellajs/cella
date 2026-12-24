@@ -26,8 +26,8 @@ export const submissionsTable = defineTable(
     approvedBy: writerColumn(),
   },
   (table) => [
-    index('submissions_emails').on(table.email.desc()),
-    index('submissions_created_at').on(table.createdAt.desc()),
+    index('submissions_emails').on(table.email),
+    index('submissions_created_at').on(table.createdAt),
     uniqueIndex('submissions_unique_signup_email_kind').on(sql`lower(${table.email})`, table.kind).where(sql`${table.kind} in ('waitlist', 'info')`),
   ],
 );

@@ -32,8 +32,6 @@ export const secretColumnsByTable = {
  * Move a column to `secretColumnsByTable` the moment its reason stops holding.
  */
 export const secretLookingColumnsByTable = {
-  // The channel a counter row counts for.
-  channel_counters: ['channelKey'],
   // One-way ids, shown by the sessions list, that group a user's sessions; `ipRegionCode` is the sign-in country.
   devices: ['deviceIdHash'],
   sessions: ['ipHash', 'ipSubnetHash', 'deviceIdHash', 'ipRegionCode'],

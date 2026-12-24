@@ -27,15 +27,17 @@ export const tenantsTable = defineTable(
     expiresAt: isoTimestamp(),
     /** Merge patch overlaid on `appConfig.defaultRestrictions` at read time; empty default avoids baking config into migrations. */
     restrictions: jsonb().$type<MergePatch<Restrictions>>().notNull().default({}),
-    /** Sign-in methods the tenant's members may use (empty = every enabled method); `tenantGuard` enforces them. */
-    authMethods: jsonb().$type<AuthMethod[]>().notNull().default([]),
+    /**
+     * Sign-in methods the tenant's members may use (empty = every enabled method); `tenantGuard` enforces them.
+     * No CHECK: the list of methods is the auth module's, which a table file outside it cannot import (`auth-boundary.test.ts`).
+     */
+    authMethods: varchar().$type<AuthMethod>().array().notNull().default([]),
     ...auditColumns(),
   },
   (table) => [
-    index('tenants_kind_index').on(table.kind),
-    index('tenants_status_index').on(table.status),
-    index('tenants_expires_at_index').on(table.expiresAt),
-    index('tenants_created_at_index').on(table.createdAt.desc()),
+    // Most tenants have no end.
+    index('tenants_expires_at_index').on(table.expiresAt).where(sql`${table.expiresAt} is not null`),
+    index('tenants_created_at_index').on(table.createdAt),
     index('tenants_created_by_index').on(table.createdBy),
     check('tenants_demo_expires_check', sql`${table.kind} <> 'demo' OR ${table.expiresAt} IS NOT NULL`),
   ],

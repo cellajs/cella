@@ -45,9 +45,9 @@ export const usersTable = defineTable(
     updatedBy: writerColumn(),
   },
   (table) => [
-    index('users_name_index').on(table.name.desc()),
-    index('users_email_index').on(table.email.desc()),
-    index('users_created_at_index').on(table.createdAt.desc()),
+    // Plain, read backward for a descending list: `.desc()` would emit NULLS LAST, which `ORDER BY ... DESC` cannot use.
+    index('users_name_index').on(table.name),
+    index('users_created_at_index').on(table.createdAt),
   ],
 );
 

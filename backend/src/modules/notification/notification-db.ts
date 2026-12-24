@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { sql } from 'drizzle-orm';
 import { boolean, foreignKey, index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
@@ -40,18 +41,20 @@ export const notificationsTable = defineTable(
     threadId: uuid().notNull(),
     /** The subject's home channel (`productLocationOf`), also the key of its seen count: badges and inbox agree. */
     channelId: uuid().notNull(),
-    channelType: varchar({ length: maxLength.field, enum: appConfig.channelEntityTypes }).notNull(),
+    channelType: varchar({ enum: appConfig.channelEntityTypes }).notNull(),
     organizationId: uuid().notNull(),
     /** The CDC activity of the write that told the user. */
-    activityId: varchar({ length: 64 }).notNull(),
+    activityId: varchar({ length: maxLength.id }).notNull(),
     readAt: isoTimestamp(),
     /** Set once the row's instant email went out, and on every seeded row; the digest skips it. */
     emailedAt: isoTimestamp(),
   },
   (table) => [
     index('notifications_created_at_index').on(table.createdAt),
-    index('notifications_user_unread_index').on(table.userId, table.readAt),
-    index('notifications_user_created_index').on(table.userId, table.createdAt.desc()),
+    // Every reader of unread rows asks for a null `read_at`; a read row is no longer in the index.
+    index('notifications_user_unread_index').on(table.userId).where(sql`${table.readAt} is null`),
+    // The inbox's order, read backward.
+    index('notifications_user_created_index').on(table.userId, table.createdAt, table.id),
     uniqueIndex('notifications_user_subject_index').on(table.userId, table.subjectId),
     foreignKey({ columns: [table.userId], foreignColumns: [usersTable.id] }).onDelete('cascade'),
     // The tenant removal takes the rows with their organization.

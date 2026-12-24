@@ -45,11 +45,19 @@ export const storedKeysOf = (col: string) =>
 const guardFunctionSql = (name: string, body: string) =>
   functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'unpinnedInvoker', body });
 
+/** The columns a rule set reads; every rule rejects only an update that moves its column. */
+const ruleColumns = ({ fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [] }: ColumnRules) => [
+  ...fixed,
+  ...onlyCleared,
+  ...writeOnce,
+  ...onlyEarlier,
+  ...onlyLater,
+  ...keepsStoredKeys,
+];
+
 /** Raises unmapped SQLSTATE 23000; a rejected update returns 500 and logs the trigger name. */
-function columnRulesSql(
-  name: string,
-  { fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp }: ColumnRules,
-): string {
+function columnRulesSql(name: string, rules: ColumnRules): string {
+  const { fixed = [], onlyCleared = [], writeOnce = [], onlyEarlier = [], onlyLater = [], keepsStoredKeys = [], replaceStamp } = rules;
   const unlessReplaced = replaceStamp ? ` AND NEW.${replaceStamp} IS NOT DISTINCT FROM OLD.${replaceStamp}` : '';
   const guard = [
     ...fixed.map((col) => `NEW.${col} IS DISTINCT FROM OLD.${col}`),
@@ -59,7 +67,7 @@ function columnRulesSql(
     ...onlyLater.map((col) => `(OLD.${col} IS NOT NULL AND (NEW.${col} IS NULL OR NEW.${col} < OLD.${col}))`),
     ...keepsStoredKeys.map((col) => `(NEW.${col} IS DISTINCT FROM OLD.${col} AND NOT NEW.${col} @> ${storedKeysOf(col)}${unlessReplaced})`),
   ].join('\n       OR ');
-  const columns = [...fixed, ...onlyCleared, ...writeOnce, ...onlyEarlier, ...onlyLater, ...keepsStoredKeys].join(', ');
+  const columns = ruleColumns(rules).join(', ');
 
   return guardFunctionSql(
     name,
@@ -192,6 +200,18 @@ const rulesByFunction: Record<string, ColumnRules> = {
 const channelTableNames = appConfig.channelEntityTypes.map((type) => getTableName(entityTables[type]));
 const productTableNames = appConfig.productEntityTypes.map((type) => getTableName(entityTables[type]));
 
+/**
+ * The trigger's `WHEN` for a column rule function: Postgres calls the function only for an update that moves a column it reads.
+ * @returns undefined for a guard without column rules, which runs on every update.
+ */
+const movesRuleColumn = (fn: string): string | undefined => {
+  const rules = rulesByFunction[fn];
+  if (!rules) return undefined;
+  return ruleColumns(rules)
+    .map((col) => `OLD.${col} IS DISTINCT FROM NEW.${col}`)
+    .join(' OR ');
+};
+
 /** Each table's BEFORE UPDATE guard function. */
 const guardByTable: Record<string, string> = {
   ...Object.fromEntries(
@@ -218,7 +238,7 @@ export function immutabilitySql(tenantTables: readonly string[]): { sql: string;
 
   const functions = [...Object.entries(rulesByFunction).map(([name, rules]) => columnRulesSql(name, rules)), ...otherGuardsSql];
   const updateTriggers = Object.entries(guards).map(([table, fn]) =>
-    triggerSql({ name: `${table}_immutable_keys_trigger`, table, event: 'BEFORE UPDATE', forEach: 'ROW', function: fn }),
+    triggerSql({ name: `${table}_immutable_keys_trigger`, table, event: 'BEFORE UPDATE', forEach: 'ROW', function: fn, when: movesRuleColumn(fn) }),
   );
   // A TRUNCATE fires no row trigger, so a statement trigger runs the same check.
   const writeTriggers = adminOnlyWriteTables.flatMap((table) => [

@@ -82,12 +82,12 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), fullDepthRow, null, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'o1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'p1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 's1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'p1', deltas: { 'e:c:h:item': 1 } },
-        { channelKey: 'p1', deltas: { 'e:li:h:item': expect.any(Number) } },
+        { channelId: 'o1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'p1', deltas: { 'e:c:item': 1 } },
+        { channelId: 's1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'p1', deltas: { 'e:c:h:item': 1 } },
+        { channelId: 'p1', deltas: { 'e:li:h:item': expect.any(Number) } },
       ]),
     );
     expect(deltas).toHaveLength(6);
@@ -97,10 +97,10 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), courseStreamRow, null, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'o1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:c:h:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:li:h:item': expect.any(Number) } },
+        { channelId: 'o1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:c:h:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:li:h:item': expect.any(Number) } },
       ]),
     );
     expect(deltas).toHaveLength(4);
@@ -109,7 +109,7 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
   it('the activity time carries the row createdAt as epoch ms at the home key', () => {
     const createdAt = '2026-07-01T10:00:00.000Z';
     const deltas = getCountDeltas(itemMeta(), itemActivity('create'), { ...fullDepthRow, createdAt }, null, h);
-    expect(deltas).toContainEqual({ channelKey: 'p1', deltas: { 'e:li:h:item': Date.parse(createdAt) } });
+    expect(deltas).toContainEqual({ channelId: 'p1', deltas: { 'e:li:h:item': Date.parse(createdAt) } });
     const activityTimes = deltas.filter((d) => 'e:li:h:item' in d.deltas);
     expect(activityTimes).toHaveLength(1);
   });
@@ -118,10 +118,10 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
     const deltas = getCountDeltas(itemMeta(), itemActivity('delete'), { id: 'i1' }, sectionRow, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'o1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 's1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 's1', deltas: { 'e:c:h:item': -1 } },
+        { channelId: 'o1', deltas: { 'e:c:item': -1 } },
+        { channelId: 's1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': -1 } },
+        { channelId: 's1', deltas: { 'e:c:h:item': -1 } },
       ]),
     );
     expect(deltas).toHaveLength(4);
@@ -129,10 +129,10 @@ describe('counter attribution: org + every non-null ancestor (getCountDeltas)', 
 
   it('flush merge: two rows at different depths accumulate per context', () => {
     const plan = planFlushDeltas([mockChange('create', fullDepthRow), mockChange('create', { ...courseStreamRow, id: 'i2' })], h);
-    expect(plan.countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:item': 2 });
-    expect(plan.countDeltasByChannelKey.get('c1')).toEqual({ 'e:c:item': 2, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
-    expect(plan.countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:item': 1 });
-    expect(plan.countDeltasByChannelKey.get('p1')).toEqual({ 'e:c:item': 1, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
+    expect(plan.countDeltasByChannelId.get('o1')).toEqual({ 'e:c:item': 2 });
+    expect(plan.countDeltasByChannelId.get('c1')).toEqual({ 'e:c:item': 2, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
+    expect(plan.countDeltasByChannelId.get('s1')).toEqual({ 'e:c:item': 1 });
+    expect(plan.countDeltasByChannelId.get('p1')).toEqual({ 'e:c:item': 1, 'e:c:h:item': 1, 'e:li:h:item': expect.any(Number) });
   });
 });
 
@@ -141,11 +141,11 @@ describe('reparent updates re-credit the ancestor diff', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), { ...fullDepthRow, projectId: 'p2' }, fullDepthRow, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'p2', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'p1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'p1', deltas: { 'e:c:h:item': -1 } },
-        { channelKey: 'p2', deltas: { 'e:c:h:item': 1 } },
-        { channelKey: 'p2', deltas: { 'e:lu:h:item': expect.any(Number) } },
+        { channelId: 'p2', deltas: { 'e:c:item': 1 } },
+        { channelId: 'p1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'p1', deltas: { 'e:c:h:item': -1 } },
+        { channelId: 'p2', deltas: { 'e:c:h:item': 1 } },
+        { channelId: 'p2', deltas: { 'e:lu:h:item': expect.any(Number) } },
       ]),
     );
     expect(deltas).toHaveLength(5);
@@ -154,10 +154,10 @@ describe('reparent updates re-credit the ancestor diff', () => {
   it('re-attach deeper (section → project): only the project is credited', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), fullDepthRow, sectionRow, h);
     expect(deltas).toEqual([
-      { channelKey: 'p1', deltas: { 'e:c:item': 1 } },
-      { channelKey: 's1', deltas: { 'e:c:h:item': -1 } },
-      { channelKey: 'p1', deltas: { 'e:c:h:item': 1 } },
-      { channelKey: 'p1', deltas: { 'e:lu:h:item': expect.any(Number) } },
+      { channelId: 'p1', deltas: { 'e:c:item': 1 } },
+      { channelId: 's1', deltas: { 'e:c:h:item': -1 } },
+      { channelId: 'p1', deltas: { 'e:c:h:item': 1 } },
+      { channelId: 'p1', deltas: { 'e:lu:h:item': expect.any(Number) } },
     ]);
   });
 
@@ -166,15 +166,15 @@ describe('reparent updates re-credit the ancestor diff', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), moved, fullDepthRow, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'p2', deltas: { 'e:c:item': 1 } },
-        { channelKey: 's2', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c2', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'p1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 's1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'p1', deltas: { 'e:c:h:item': -1 } },
-        { channelKey: 'p2', deltas: { 'e:c:h:item': 1 } },
-        { channelKey: 'p2', deltas: { 'e:lu:h:item': expect.any(Number) } },
+        { channelId: 'p2', deltas: { 'e:c:item': 1 } },
+        { channelId: 's2', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c2', deltas: { 'e:c:item': 1 } },
+        { channelId: 'p1', deltas: { 'e:c:item': -1 } },
+        { channelId: 's1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'p1', deltas: { 'e:c:h:item': -1 } },
+        { channelId: 'p2', deltas: { 'e:c:h:item': 1 } },
+        { channelId: 'p2', deltas: { 'e:lu:h:item': expect.any(Number) } },
       ]),
     );
     expect(deltas).toHaveLength(9);
@@ -182,7 +182,7 @@ describe('reparent updates re-credit the ancestor diff', () => {
 
   it('no ancestor change → only the lu activity time at the home context', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), fullDepthRow, fullDepthRow, h);
-    expect(deltas).toEqual([{ channelKey: 'p1', deltas: { 'e:lu:h:item': expect.any(Number) } }]);
+    expect(deltas).toEqual([{ channelId: 'p1', deltas: { 'e:lu:h:item': expect.any(Number) } }]);
   });
 
   it('reparent while soft-deleted → no deltas (row is not counted anywhere)', () => {
@@ -197,9 +197,9 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('delete'), { ...courseStreamRow, deletedAt: '2026-07-07T12:00:00Z' }, courseStreamRow, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'o1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': -1 } },
-        { channelKey: 'c1', deltas: { 'e:c:h:item': -1 } },
+        { channelId: 'o1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': -1 } },
+        { channelId: 'c1', deltas: { 'e:c:h:item': -1 } },
       ]),
     );
     expect(deltas).toHaveLength(3);
@@ -209,9 +209,9 @@ describe('soft-delete / restore transitions on variable-depth rows', () => {
     const deltas = getCountDeltas(itemMeta(), itemActivity('update'), courseStreamRow, { ...courseStreamRow, deletedAt: '2026-07-07T12:00:00Z' }, h);
     expect(deltas).toEqual(
       expect.arrayContaining([
-        { channelKey: 'o1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:c:item': 1 } },
-        { channelKey: 'c1', deltas: { 'e:c:h:item': 1 } },
+        { channelId: 'o1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:c:item': 1 } },
+        { channelId: 'c1', deltas: { 'e:c:h:item': 1 } },
       ]),
     );
     expect(deltas).toHaveLength(3);
@@ -232,8 +232,8 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
 
   it("moves on the organization's row at the delete and the update of every channel below it, and at no create", () => {
     for (const type of ['course', 'courseSection', 'project']) {
-      expect(signalBumps(channelChange(type, 'delete'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.deleted': 1 } }]);
-      expect(signalBumps(channelChange(type, 'update'))).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
+      expect(signalBumps(channelChange(type, 'delete'))).toEqual([{ channelId: 'o1', deltas: { 's:channel.deleted': 1 } }]);
+      expect(signalBumps(channelChange(type, 'update'))).toEqual([{ channelId: 'o1', deltas: { 's:channel.updated': 1 } }]);
       expect(signalBumps(channelChange(type, 'create'))).toEqual([]);
     }
   });
@@ -244,7 +244,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     const change = (action: CdcActivity['action']) =>
       getCountDeltas(organization, createActivity(organization, row, action, null, h), row, action === 'update' ? row : null, h);
 
-    expect(change('update')).toEqual([{ channelKey: 'o1', deltas: { 's:channel.updated': 1 } }]);
+    expect(change('update')).toEqual([{ channelId: 'o1', deltas: { 's:channel.updated': 1 } }]);
     expect(change('create')).toEqual([]);
     expect(change('delete')).toEqual([]);
   });
@@ -262,7 +262,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     const project = channelUpdate('project', { id: 'p1', courseId: 'c1', courseSectionId: 's1' });
     const events = [course, section, project];
 
-    expect(planFlushDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.updated']).toBe(3);
+    expect(planFlushDeltas(events, h).countDeltasByChannelId.get('o1')?.['s:channel.updated']).toBe(3);
 
     // Each change carries its own counter, with which the API identifies its row to that row's readers.
     const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
@@ -282,7 +282,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
     const elsewhere = channelDelete('project', { id: 'p9', courseId: 'c2', courseSectionId: null });
     const events = [section, project, course, elsewhere];
 
-    expect(planFlushDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.deleted']).toBe(2);
+    expect(planFlushDeltas(events, h).countDeltasByChannelId.get('o1')?.['s:channel.deleted']).toBe(2);
 
     // A covered delete carries an empty record: the API sends no live signal for it.
     const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.deleted': 9 }]]), h);

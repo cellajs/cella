@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { index, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { defineTable } from '#/db/utils/define-table';
 import type { UserId } from '#/db/utils/ids';
@@ -28,8 +28,5 @@ export const passkeyChallengesTable = defineTable(
     createdAt: timestampColumns.createdAt,
     expiresAt: timestampColumns.expiresAt,
   },
-  (table) => [
-    uniqueIndex('passkey_challenges_challenge_hash_idx').on(table.challengeHash),
-    index('passkey_challenges_expires_at_idx').on(table.expiresAt),
-  ],
+  (table) => [uniqueIndex('passkey_challenges_challenge_hash_idx').on(table.challengeHash)],
 );

@@ -44,12 +44,10 @@ export const membershipsTable = defineTable(
   },
   (table) => [
     index('memberships_user_id_idx').on(table.userId),
-    index('memberships_created_by_idx').on(table.createdBy),
-    index('memberships_updated_by_idx').on(table.updatedBy),
-    index('memberships_channel_org_role_idx').on(table.channelType, table.organizationId, table.role),
+    // A channel's members and its holders of one role, for a query that identifies the channel alone.
+    index('memberships_channel_id_role_idx').on(table.channelId, table.role),
     ...membershipChannelIndexes(table),
-    // For the membership lookups of `orgGuard` and the permission checks.
-    index('memberships_org_user_idx').on(table.organizationId, table.userId),
+    // Its `(organization_id, user_id)` start serves the membership lookups of `orgGuard` and the permission checks.
     unique('memberships_unique_channel').on(table.organizationId, table.userId, table.channelId),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('memberships', table),

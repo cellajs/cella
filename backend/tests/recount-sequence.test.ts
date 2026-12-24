@@ -80,16 +80,16 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
 
   afterAll(async () => {
     await seedDb.execute(sql`DELETE FROM attachments WHERE organization_id = ${tenant.organization.id}`);
-    await seedDb.execute(sql`DELETE FROM channel_counters WHERE channel_key = ${tenant.organization.id}`);
+    await seedDb.execute(sql`DELETE FROM channel_counters WHERE channel_id = ${tenant.organization.id}`);
     const home = homeChannelId();
     if (home !== tenant.organization.id) {
-      await seedDb.execute(sql`DELETE FROM channel_counters WHERE channel_key = ${home}`);
+      await seedDb.execute(sql`DELETE FROM channel_counters WHERE channel_id = ${home}`);
     }
     await clearSecurityTestData();
   });
 
-  const readCounts = async (channelKey: string) => {
-    const [counterRow] = await db.select({ counts: channelCountersTable.counts }).from(channelCountersTable).where(sql`channel_key = ${channelKey}`);
+  const readCounts = async (channelId: string) => {
+    const [counterRow] = await db.select({ counts: channelCountersTable.counts }).from(channelCountersTable).where(sql`channel_id = ${channelId}`);
     return counterRow;
   };
 
@@ -116,7 +116,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
     const [stored] = await db
       .select({ counts: channelCountersTable.counts })
       .from(channelCountersTable)
-      .where(sql`channel_key = ${tenant.organization.id}`);
+      .where(sql`channel_id = ${tenant.organization.id}`);
 
     const counted = (await computeChannelCounters({ var: { db: seedDb } })).get(tenant.organization.id);
 
@@ -130,7 +130,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
     // Values up to 60 were handed out that no table row shows: in flight, or held by rows deleted since.
     await seedDb.execute(sql`
       UPDATE channel_counters SET counts = counts || ${JSON.stringify({ sequence: 60, [`e:f:${PRODUCT}`]: 60, [`e:c:${PRODUCT}`]: 9 })}::jsonb
-      WHERE channel_key = ${tenant.organization.id}
+      WHERE channel_id = ${tenant.organization.id}
     `);
 
     await recountChannelCounters({ var: { db: seedDb } });
@@ -138,7 +138,7 @@ describe('recountChannelCounters (sequence + frontier)', async () => {
     const [row] = await db
       .select({ counts: channelCountersTable.counts })
       .from(channelCountersTable)
-      .where(sql`channel_key = ${tenant.organization.id}`);
+      .where(sql`channel_id = ${tenant.organization.id}`);
     const counts = row.counts as Record<string, number>;
     expect(counts.sequence).toBe(60);
     expect(counts[`e:f:${PRODUCT}`]).toBe(60);

@@ -45,13 +45,9 @@ export const productColumns = <T extends ProductEntityType>(entityType: T) => ({
 });
 
 /** Indexes of every product table; `created_by` pairs with the organization for member counts and the replay check. */
-export const productIndexes = (
-  tableName: string,
-  table: Record<'organizationId' | 'seq' | 'createdBy' | 'updatedBy' | 'deletedAt' | 'linkCode', PgColumn>,
-) => [
+export const productIndexes = (tableName: string, table: Record<'organizationId' | 'seq' | 'createdBy' | 'deletedAt' | 'linkCode', PgColumn>) => [
   index(`${tableName}_organization_id_seq_index`).on(table.organizationId, table.seq),
   index(`${tableName}_created_by_index`).on(table.createdBy, table.organizationId),
-  index(`${tableName}_updated_by_index`).on(table.updatedBy),
   index(`${tableName}_deleted_at_index`).on(table.deletedAt).where(sql`${table.deletedAt} is not null`),
   uniqueIndex(`${tableName}_link_code_unique`).on(table.linkCode),
 ];

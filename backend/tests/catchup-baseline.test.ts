@@ -23,7 +23,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
     otherOrgId = (await createTestOrganization()).id;
     await maintenanceDb
       .insert(channelCountersTable)
-      .values({ channelKey: otherOrgId, counts: { sequence: 9, 'e:f:attachment': 7, 'e:c:attachment': 3 } });
+      .values({ channelId: otherOrgId, counts: { sequence: 9, 'e:f:attachment': 7, 'e:c:attachment': 3 } });
 
     const counts = {
       sequence: 50,
@@ -36,12 +36,12 @@ describe('Catchup (lane-driven, sequence)', async () => {
     };
     await maintenanceDb
       .insert(channelCountersTable)
-      .values({ channelKey: tenant.organization.id, counts })
-      .onConflictDoUpdate({ target: channelCountersTable.channelKey, set: { counts } });
+      .values({ channelId: tenant.organization.id, counts })
+      .onConflictDoUpdate({ target: channelCountersTable.channelId, set: { counts } });
   });
 
   afterAll(async () => {
-    await maintenanceDb.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenant.organization.id, otherOrgId]));
+    await maintenanceDb.delete(channelCountersTable).where(inArray(channelCountersTable.channelId, [tenant.organization.id, otherOrgId]));
     await clearSecurityTestData();
   });
 

@@ -12,8 +12,8 @@ import { getCountDeltas } from './count-deltas';
 /** Sequence groups per organization and merged count deltas for a flush. */
 export interface FlushDeltaPlan {
   organizationSequenceGroups: OrganizationSequenceGroup[];
-  /** Merged count deltas by channel key, excluding sequence and frontier keys. */
-  countDeltasByChannelKey: CounterDeltas;
+  /** Merged count deltas by channel id, excluding sequence and frontier keys. */
+  countDeltasByChannelId: CounterDeltas;
 }
 
 /** Sequenceable changes for one organization in a flush, assigned consecutive `seq` values. */
@@ -23,7 +23,7 @@ interface OrganizationSequenceGroup {
   changes: PendingChange[];
 }
 
-/** Returns a product row's home channel key (deepest populated ancestor or organization); throws if missing. */
+/** Returns a product row's home channel id (deepest populated ancestor or organization); throws if missing. */
 export function resolveChannelKey(entityType: string, rowData: CdcRowData, activity: CdcActivity, h: EntityHierarchy = hierarchy): string {
   const deepest = h.resolveHomeId(entityType, rowData);
   if (deepest) return deepest;
@@ -31,15 +31,15 @@ export function resolveChannelKey(entityType: string, rowData: CdcRowData, activ
   throw new Error(`No channel for ${entityType} row ${rowData.id}: the hierarchy model requires an organization ancestor`);
 }
 
-/** Merges `deltas` into `map` for `channelKey` (sums counts; keeps max for timestamps and frontiers). */
-export function mergeDelta(map: CounterDeltas, channelKey: string, deltas: Record<string, number>): void {
-  const existing = map.get(channelKey);
+/** Merges `deltas` into `map` for `channelId` (sums counts; keeps max for timestamps and frontiers). */
+export function mergeDelta(map: CounterDeltas, channelId: string, deltas: Record<string, number>): void {
+  const existing = map.get(channelId);
   if (existing) {
     for (const [key, value] of Object.entries(deltas)) {
       existing[key] = isMaxMergeKey(key) ? Math.max(existing[key] ?? 0, value) : (existing[key] ?? 0) + value;
     }
   } else {
-    map.set(channelKey, { ...deltas });
+    map.set(channelId, { ...deltas });
   }
 }
 
@@ -76,24 +76,24 @@ export function planFlushDeltas(changes: PendingChange[], h: EntityHierarchy = h
   const organizationSequenceGroups = [...Map.groupBy(sequenceable, organizationOf)].map(([orgKey, group]) => ({ orgKey, changes: group }));
 
   const signalsOf = flushSignals(changes, h);
-  const countDeltasByChannelKey: CounterDeltas = new Map();
+  const countDeltasByChannelId: CounterDeltas = new Map();
   for (const change of changes) {
     const { result, cascadeCounts } = change;
-    for (const { channelKey, deltas } of getCountDeltas(result.tableMeta, result.activity, result.rowData, result.oldRowData, h, signalsOf(change))) {
-      mergeDelta(countDeltasByChannelKey, channelKey, deltas);
+    for (const { channelId, deltas } of getCountDeltas(result.tableMeta, result.activity, result.rowData, result.oldRowData, h, signalsOf(change))) {
+      mergeDelta(countDeltasByChannelId, channelId, deltas);
     }
     // Apply counts from suppressed cascaded deletes attached to the channel delete.
-    for (const [channelKey, deltas] of cascadeCounts ?? []) mergeDelta(countDeltasByChannelKey, channelKey, deltas);
+    for (const [channelId, deltas] of cascadeCounts ?? []) mergeDelta(countDeltasByChannelId, channelId, deltas);
   }
 
-  return { organizationSequenceGroups, countDeltasByChannelKey };
+  return { organizationSequenceGroups, countDeltasByChannelId };
 }
 
 /**
  * Maps each change to its assigned durable signal counters, walking backwards from post-flush totals.
  * Cascade counts without individual changes sit below these values, creating an expected gap.
  * @param changes - Recorded flush changes in commit order.
- * @param counters - Post-flush counter rows by channel key.
+ * @param counters - Post-flush counter rows by channel id.
  * @returns Signal counters per change: empty object when suppressed, omitted when no signal applies.
  */
 export function signalCountersOf(

@@ -27,7 +27,6 @@ import { TenantKindBadge } from '~/modules/tenants/tenant-kind';
 import { TenantStatus, tenantStatuses } from '~/modules/tenants/tenant-status';
 import { UpdateTenantForm, updateTenantFormId } from '~/modules/tenants/update-tenant-form';
 import { Button } from '~/modules/ui/button';
-import { cn } from '~/utils/cn';
 
 const sheetIdPrefix = 'update-tenant-';
 
@@ -54,11 +53,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
       side: 'right',
       title: i18n.t('c:edit_resource', { resource: i18n.t('c:tenant') }),
       titleAside: <CopyChip value={tenant.id} />,
-      description: tenant.organization ? (
-        <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />
-      ) : (
-        <NamedText i18nKey="c:update_tenant_no_organization.text" />
-      ),
+      description: <NamedText i18nKey="c:update_tenant.text" name={tenant.organization.name} />,
     },
   );
 };
@@ -85,16 +80,12 @@ export const useColumns = () => {
           tabIndex={tabIndex}
           onClick={(event) => openUpdateTenantSheet(row, { current: event.currentTarget })}
         >
-          {row.organization ? (
-            <EntityAvatar entity={row.organization} className="size-8" />
-          ) : (
-            <span className="size-8 shrink-0 rounded-md border border-dashed" />
-          )}
+          <EntityAvatar entity={row.organization} className="size-8" />
           <span className="min-w-0 text-start">
-            <CellLabel className={cn('block', !row.organization && 'text-muted-foreground')}>
-              {row.organization ? <HighlightText text={row.organization.name} /> : t('c:no_organization_held')}
+            <CellLabel className="block">
+              <HighlightText text={row.organization.name} />
             </CellLabel>
-            <MatchReason text={row.id} shownText={row.organization?.name ?? ''} />
+            <MatchReason text={row.id} shownText={row.organization.name} />
           </span>
         </Button>
       ),
@@ -109,7 +100,7 @@ export const useColumns = () => {
       renderCell: ({ row, tabIndex }) => {
         const org = row.organization;
         // A tenant that serves no one admits no member and rejects the join.
-        if (!org || row.status !== 'active' || !myMemberships) return null;
+        if (row.status !== 'active' || !myMemberships) return null;
         if (findMembership(myMemberships.results, org.id)) {
           return (
             <Button

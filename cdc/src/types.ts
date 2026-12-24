@@ -25,7 +25,7 @@ export type TableMeta = (
   recordedColumns: readonly string[];
 };
 
-/** Counts per channel key: a flush's deltas or a counter row's totals. */
+/** Counts per channel id: a flush's deltas or a counter row's totals. */
 export type CounterDeltas = Map<string, Record<string, number>>;
 
 /** A change awaiting its flush. */

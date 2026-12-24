@@ -11,35 +11,35 @@ import type { FlushDeltaPlan } from './plan-flush-deltas';
 /** Rows per sequencing statement (two array parameters: ids and seq values). */
 const sequenceChunkSize = 5000;
 
-/** Upserts counter deltas via `apply_flush_deltas` and returns updated counter rows by channel key. */
+/** Upserts counter deltas via `apply_flush_deltas` and returns updated counter rows by channel id. */
 async function applyCounterDeltas(db: Executor, deltasByKey: CounterDeltas): Promise<CounterDeltas> {
   const entries = [...deltasByKey].filter(([, deltas]) => Object.keys(deltas).length > 0);
   if (entries.length === 0) return new Map();
 
   // `jsonb_each` emits keys in deterministic order; EXCLUDED holds deltas merged onto an empty row.
-  const result = await db.execute<{ channel_key: string; counts: Record<string, number> }>(sql`
-    INSERT INTO channel_counters (channel_key, counts)
-    SELECT key, apply_flush_deltas('{}'::jsonb, value) FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
-    ON CONFLICT (channel_key) DO UPDATE SET
+  const result = await db.execute<{ channel_id: string; counts: Record<string, number> }>(sql`
+    INSERT INTO channel_counters (channel_id, counts)
+    SELECT key::uuid, apply_flush_deltas('{}'::jsonb, value) FROM jsonb_each(${JSON.stringify(Object.fromEntries(entries))}::jsonb)
+    ON CONFLICT (channel_id) DO UPDATE SET
       counts = apply_flush_deltas(channel_counters.counts, EXCLUDED.counts)
-    RETURNING channel_key, counts
+    RETURNING channel_id, counts
   `);
-  return new Map(result.rows.map((row) => [row.channel_key, row.counts]));
+  return new Map(result.rows.map((row) => [row.channel_id, row.counts]));
 }
 
 /**
  * Applies a flush delta plan and writes organization `seq` values, locking product rows in id order.
- * @returns Updated counter rows by channel key.
+ * @returns Updated counter rows by channel id.
  */
 export async function applyFlushDeltas(plan: FlushDeltaPlan, db: Executor): Promise<CounterDeltas> {
-  const { organizationSequenceGroups, countDeltasByChannelKey } = plan;
+  const { organizationSequenceGroups, countDeltasByChannelId } = plan;
 
   // Reserve org sequence ranges, advance frontiers, and apply channel count deltas in one UPSERT.
-  const deltas: CounterDeltas = new Map(countDeltasByChannelKey);
+  const deltas: CounterDeltas = new Map(countDeltasByChannelId);
   for (const { orgKey, changes } of organizationSequenceGroups) {
     // Frontier stores each type's offset in the reserved range; SQL adds the range base.
     const frontiers = Object.fromEntries(changes.map(({ result }, i) => [`${frontierPrefix}${result.tableMeta.type}`, i + 1]));
-    deltas.set(orgKey, { ...countDeltasByChannelKey.get(orgKey), ...frontiers, sequence: changes.length });
+    deltas.set(orgKey, { ...countDeltasByChannelId.get(orgKey), ...frontiers, sequence: changes.length });
   }
   const written = await applyCounterDeltas(db, deltas);
 

@@ -36,17 +36,17 @@ export function isVisibleIn(xid: number, snapshot: Snapshot): boolean {
 /** Filters deltas to non-zero plain entity count keys. */
 export function plainCounts(deltas: CounterDeltas): CounterDeltas {
   const counts: CounterDeltas = new Map();
-  for (const [channelKey, values] of deltas) {
+  for (const [channelId, values] of deltas) {
     const plain = Object.fromEntries(Object.entries(values).filter(([key, value]) => isPlainCountKey(key) && value !== 0));
-    if (Object.keys(plain).length) counts.set(channelKey, plain);
+    if (Object.keys(plain).length) counts.set(channelId, plain);
   }
   return counts;
 }
 
 /** Adds `source` deltas into `target` in place, scaled by `sign`. */
 export function addCounts(target: CounterDeltas, source: CounterDeltas, sign: 1 | -1 = 1): void {
-  for (const [channelKey, values] of source) {
-    const into = target.getOrInsertComputed(channelKey, () => ({}));
+  for (const [channelId, values] of source) {
+    const into = target.getOrInsertComputed(channelId, () => ({}));
     for (const [key, value] of Object.entries(values)) into[key] = (into[key] ?? 0) + sign * value;
   }
 }

@@ -21,7 +21,8 @@ export const findNewsletterRecipients = async (ctx: DbContext, { organizationIds
     .where(
       and(
         eq(membershipsTable.channelType, 'organization'),
-        inArray(membershipsTable.organizationId, organizationIds),
+        // An organization membership's channel is its organization: `(channel_id, role)` serves the read.
+        inArray(membershipsTable.channelId, organizationIds),
         inArray(membershipsTable.role, roles),
         eq(usersTable.newsletter, true),
         hasProvenEmail(usersTable.id),

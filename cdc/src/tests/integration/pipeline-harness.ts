@@ -74,7 +74,7 @@ export async function seedAttachmentHome(organizationId: string): Promise<Attach
   const remove = async () => {
     if (plan.seedChannelRows.length === 0) return;
     await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id IN (${channelIds})`);
-    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_key IN (${channelIds})`);
+    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_id IN (${channelIds})`);
     // Children before parents.
     for (const row of [...plan.seedChannelRows].reverse())
       await cdcDb.execute(sql`DELETE FROM ${sql.identifier(row.tableName)} WHERE id = ${row.id}`);

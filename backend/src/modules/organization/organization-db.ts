@@ -2,7 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, jsonb, unique, varchar } from 'drizzle-orm/pg-core';
-import { appConfig, type Language, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
+import { appConfig, type OrganizationFlags, type OrganizationSetupConfig } from 'shared';
 import { channelColumns } from '#/db/utils/channel-columns';
 import { channelConstraints } from '#/db/utils/channel-relation-columns';
 import { maxLength } from '#/db/utils/constraints';
@@ -21,7 +21,7 @@ export const organizationsTable = defineTable(
     regionCode: varchar({ length: maxLength.field }),
     timeZone: varchar({ length: maxLength.field }),
     defaultLanguageCode: varchar({ enum: appConfig.languageCodes }).notNull().default(appConfig.defaultLanguageCode),
-    languageCodes: jsonb().$type<Language[]>().notNull().default([appConfig.defaultLanguageCode]),
+    languageCodes: varchar({ enum: appConfig.languageCodes }).array().notNull().default([appConfig.defaultLanguageCode]),
     notificationEmail: varchar({ length: maxLength.field }),
     color: varchar({ length: maxLength.field }),
     websiteUrl: varchar({ length: maxLength.url }),

@@ -10,7 +10,7 @@ import { tableChange, tableMetaOf } from './factories';
 interface DbOp {
   type: 'upsert' | 'execute';
   sql?: string;
-  /** The deltas an upsert sent, by channel key. */
+  /** The deltas an upsert sent, by channel id. */
   deltas?: Record<string, Record<string, number>>;
 }
 
@@ -28,8 +28,8 @@ const db = {
     }
     const deltas = JSON.parse(chunks.find((c: any) => typeof c === 'string')!) as Record<string, Record<string, number>>;
     dbOps.push({ type: 'upsert', deltas });
-    const channelKeys = Object.keys(deltas);
-    return { rows: channelKeys.map((channel_key) => ({ channel_key, counts: upsertReturnValue })), rowCount: channelKeys.length };
+    const channelIds = Object.keys(deltas);
+    return { rows: channelIds.map((channel_id) => ({ channel_id, counts: upsertReturnValue })), rowCount: channelIds.length };
   }),
 } as unknown as Executor;
 
@@ -52,7 +52,7 @@ describe('applyFlushDeltas', () => {
 
     const plan: FlushDeltaPlan = {
       organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
-      countDeltasByChannelKey: new Map([
+      countDeltasByChannelId: new Map([
         ['org-1', { 'e:c:task': 3 }],
         ['proj-1', { 'e:c:task': 3 }],
       ]),
@@ -72,7 +72,7 @@ describe('applyFlushDeltas', () => {
 
     const plan: FlushDeltaPlan = {
       organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
-      countDeltasByChannelKey: new Map([
+      countDeltasByChannelId: new Map([
         ['org-1', { 'e:c:task': 2 }],
         ['proj-1', { 'e:c:task': 2 }],
       ]),
@@ -103,7 +103,7 @@ describe('applyFlushDeltas', () => {
 
     const plan: FlushDeltaPlan = {
       organizationSequenceGroups: [{ orgKey: 'org-1', changes }],
-      countDeltasByChannelKey: new Map(),
+      countDeltasByChannelId: new Map(),
     };
 
     await applyFlushDeltas(plan, db);
@@ -119,7 +119,7 @@ describe('applyFlushDeltas', () => {
     upsertReturnValue = { sequence: 3 };
     const changes = [mockChange('t1'), mockChange('t2'), mockChange('t1')];
 
-    await applyFlushDeltas({ organizationSequenceGroups: [{ orgKey: 'org-1', changes }], countDeltasByChannelKey: new Map() }, db);
+    await applyFlushDeltas({ organizationSequenceGroups: [{ orgKey: 'org-1', changes }], countDeltasByChannelId: new Map() }, db);
 
     // Each change keeps the position it was given, for its message to the API.
     expect(changes.map((change) => change.seq)).toEqual([1, 2, 3]);
@@ -131,7 +131,7 @@ describe('applyFlushDeltas', () => {
   });
 
   it('handles empty plan', async () => {
-    const plan: FlushDeltaPlan = { organizationSequenceGroups: [], countDeltasByChannelKey: new Map() };
+    const plan: FlushDeltaPlan = { organizationSequenceGroups: [], countDeltasByChannelId: new Map() };
 
     await applyFlushDeltas(plan, db);
     expect(dbOps).toHaveLength(0);

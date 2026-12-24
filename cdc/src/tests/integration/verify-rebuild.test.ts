@@ -79,7 +79,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
   const insertAttachment = async (inOrganization = organizationId): Promise<string> => (await insertAttachments(1, inOrganization))[0];
 
   const counts = async (ofOrganization = organizationId) =>
-    ((await cdcDb.execute<{ counts: Record<string, number> }>(sql`SELECT counts FROM channel_counters WHERE channel_key = ${ofOrganization}`)).rows[0]
+    ((await cdcDb.execute<{ counts: Record<string, number> }>(sql`SELECT counts FROM channel_counters WHERE channel_id = ${ofOrganization}`)).rows[0]
       ?.counts ?? {}) as Record<string, number>;
   const existingAttachments = async (ofOrganization = organizationId) =>
     Number(
@@ -104,7 +104,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     await cdcDb.select().from(syncIncidentsTable).where(sql`${syncIncidentsTable.createdAt} > ${since}`).orderBy(syncIncidentsTable.createdAt);
   const rebuildsSince = async (since: string) => (await incidentsSince(since)).map(({ reason }) => reason);
   const setCounts = (values: Record<string, number>, ofOrganization = organizationId) =>
-    cdcDb.execute(sql`UPDATE channel_counters SET counts = counts || ${JSON.stringify(values)}::jsonb WHERE channel_key = ${ofOrganization}`);
+    cdcDb.execute(sql`UPDATE channel_counters SET counts = counts || ${JSON.stringify(values)}::jsonb WHERE channel_id = ${ofOrganization}`);
 
   /** Runs `fn` while a loop inserts `perInsert` rows at a time, adding their ids to `written`. */
   const whileWriting = async <T>(written: string[], perInsert: number, fn: () => Promise<T>): Promise<T> => {
@@ -204,7 +204,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     }
     for (const home of Object.values(homes)) await home.remove();
     await cdcDb.execute(sql`DELETE FROM activities WHERE subject_id IN (${organizationId}, ${smallOrganizationId})`);
-    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_key IN (${organizationId}, ${smallOrganizationId})`);
+    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_id IN (${organizationId}, ${smallOrganizationId})`);
     await cdcDb.delete(organizationsTable).where(inArray(organizationsTable.id, [organizationId, smallOrganizationId]));
     await cdcDb.execute(sql`DELETE FROM tenants WHERE id IN (${organizationId}, ${smallOrganizationId})`);
     await cdcDb.execute(sql`DELETE FROM sync_incidents WHERE created_at >= ${startedAt}`);
@@ -242,8 +242,8 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       expect(differences).toEqual(
         expect.arrayContaining([
-          { channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing },
-          { channelKey: organizationId, key: 'sequence', stored: 1, counted: highest },
+          { channelId: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing },
+          { channelId: organizationId, key: 'sequence', stored: 1, counted: highest },
         ]),
       );
       const after = await counts();
@@ -278,7 +278,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         await waitFor(async () => (await recordedFor([deleted])) === 2, 5000, 'the delete recorded');
       });
 
-      expect(await verifying).toEqual(expect.arrayContaining([{ channelKey: smallOrganizationId, key: 'e:c:attachment', stored: 0, counted: 2 }]));
+      expect(await verifying).toEqual(expect.arrayContaining([{ channelId: smallOrganizationId, key: 'e:c:attachment', stored: 0, counted: 2 }]));
       expect(await existingAttachments(smallOrganizationId)).toBe(1);
       expect((await counts(smallOrganizationId))['e:c:attachment']).toBe(1);
       await fencePassed();
@@ -611,7 +611,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       const result = await awaitSyncCounterResult(cdcDb, 'verify', since, 5);
       expect(result).toEqual({
         responded: true,
-        differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
+        differences: [{ channelId: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
         generation: await generation(),
       });
       expect(await rebuildsSince(since)).toEqual(['wrong_counters']);

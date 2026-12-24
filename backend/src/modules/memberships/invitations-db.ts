@@ -54,7 +54,9 @@ export const invitationsTable = defineTable(
     index('invitations_user_id_idx').on(table.userId),
     index('invitations_created_by_idx').on(table.createdBy),
     index('invitations_email_idx').on(table.email),
-    index('invitations_org_status_idx').on(table.organizationId, table.status),
+    // A channel's invitations, for a query that identifies the channel alone.
+    index('invitations_channel_id_email_idx').on(table.channelId, table.email),
+    // The organization stays in the unique key: a channel id of another organization never collides. Its start serves the seat count.
     unique('invitations_organization_email_ctx').on(table.organizationId, table.email, table.channelId),
     ...membershipChannelForeignKeys(table),
     membershipChannelIdCheck('invitations', table),

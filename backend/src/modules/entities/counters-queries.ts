@@ -35,12 +35,12 @@ const andPublished = (entityType: EntityType, alias: string) =>
 const epochMs = (timestamp: string) => `FLOOR(EXTRACT(EPOCH FROM ${timestamp}) * 1000)::bigint`;
 
 /**
- * One SELECT of a `(channel_key, counts)` row per existing channel: the seed and CDC both recount through it to agree.
+ * One SELECT of a `(channel_id, counts)` row per existing channel: the seed and CDC both recount through it to agree.
  * Each entity table is read once, grouped by its ancestor ids: every ancestor's count and the home's add up from those groups.
  */
 const channelCountersSql = (): string => {
   const groups: string[] = [];
-  // SELECTs of `(channel_key, key, value)`: a null channel key or value is left out.
+  // SELECTs of `(channel_id, key, value)`: a null channel id or value is left out.
   const entries: string[] = [];
 
   // Every existing channel gets a row through its count of open invitations, zero included.
@@ -93,10 +93,10 @@ const channelCountersSql = (): string => {
 
   // Unsequenced rows carry a negative seq and are clamped to 0.
   return `${groups.length > 0 ? `WITH ${groups.join(',\n')}` : ''}
-    SELECT entry.channel_key::text AS channel_key, jsonb_object_agg(entry.key, GREATEST(entry.value, 0)) AS counts
-    FROM (${entries.join('\n      UNION ALL ')}) AS entry(channel_key, key, value)
-    WHERE entry.channel_key IS NOT NULL AND entry.value IS NOT NULL
-    GROUP BY entry.channel_key`;
+    SELECT entry.channel_id, jsonb_object_agg(entry.key, GREATEST(entry.value, 0)) AS counts
+    FROM (${entries.join('\n      UNION ALL ')}) AS entry(channel_id, key, value)
+    WHERE entry.channel_id IS NOT NULL AND entry.value IS NOT NULL
+    GROUP BY entry.channel_id`;
 };
 
 /**
@@ -104,8 +104,8 @@ const channelCountersSql = (): string => {
  * @returns Counter keys and values keyed by channel ID; zero counts are omitted except open invitations.
  */
 export const computeChannelCounters = async (ctx: DbContext): Promise<Map<string, Record<string, number>>> => {
-  const result = await ctx.var.db.execute<{ channel_key: string; counts: Record<string, number> }>(sql.raw(channelCountersSql()));
-  return new Map(result.rows.map((row) => [row.channel_key, row.counts]));
+  const result = await ctx.var.db.execute<{ channel_id: string; counts: Record<string, number> }>(sql.raw(channelCountersSql()));
+  return new Map(result.rows.map((row) => [row.channel_id, row.counts]));
 };
 
 /**
@@ -126,9 +126,9 @@ export const recountChannelCounters = async (ctx: DbContext) => {
   // A forward-only key keeps the stored value when higher: CDC may have handed out sequence values the count misses.
   await db.execute(
     sql.raw(`
-    INSERT INTO channel_counters (channel_key, counts)
+    INSERT INTO channel_counters (channel_id, counts)
     ${channelCountersSql()}
-    ON CONFLICT (channel_key) DO UPDATE SET
+    ON CONFLICT (channel_id) DO UPDATE SET
       counts = channel_counters.counts || EXCLUDED.counts || (
         SELECT COALESCE(jsonb_object_agg(k, GREATEST((channel_counters.counts->>k)::bigint, (EXCLUDED.counts->>k)::bigint)), '{}'::jsonb)
         FROM jsonb_object_keys(EXCLUDED.counts) k

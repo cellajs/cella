@@ -75,9 +75,7 @@ export const sessionsTable = defineTable(
   },
   (table) => [
     index('sessions_secret_hash_idx').on(table.secretHash),
-    index('sessions_user_id_idx').on(table.userId),
-    index('sessions_user_id_ip_hash_idx').on(table.userId, table.ipHash),
-    index('sessions_ip_subnet_hash_idx').on(table.ipSubnetHash),
+    // Its `user_id` start serves a read of all of a user's sessions.
     index('sessions_user_id_device_id_hash_idx').on(table.userId, table.deviceIdHash),
     check('sessions_revoked_reason_check', sql`(${table.revokedAt} IS NULL) = (${table.revocationReason} IS NULL)`),
   ],

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { count, sql } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import type { ChannelEntityType } from 'shared';
 import type { DbContext } from '#/core/context';
 import { channelCountersTable } from '#/modules/entities/channel-counters-db';
@@ -51,7 +51,7 @@ export const listCountedOrganizations = async (
       counts: sql<Record<string, number>>`COALESCE(${channelCountersTable.counts}, '{}'::jsonb)`,
     })
     .from(organizationsTable)
-    .leftJoin(channelCountersTable, sql`${channelCountersTable.channelKey} = ${organizationsTable.id}::text`)
+    .leftJoin(channelCountersTable, eq(channelCountersTable.channelId, organizationsTable.id))
     .where(tenantKindWhere(organizationsTable.id, countedTenantKinds()))
     .orderBy(sql`COALESCE((${channelCountersTable.counts} ->> ${memberTotalKey})::bigint, 0) DESC`, organizationsTable.id)
     .limit(limit);
@@ -64,7 +64,7 @@ export const sumCountedOrganizationCounters = async (ctx: DbContext, keys: strin
   const { rows } = await ctx.var.db.execute<{ key: string; total: string }>(sql`
     SELECT entry.key, SUM(entry.value::bigint)::text AS total
     FROM ${organizationsTable}
-    JOIN ${channelCountersTable} ON ${channelCountersTable.channelKey} = ${organizationsTable.id}::text
+    JOIN ${channelCountersTable} ON ${channelCountersTable.channelId} = ${organizationsTable.id}
     CROSS JOIN LATERAL jsonb_each_text(${channelCountersTable.counts}) AS entry(key, value)
     WHERE ${tenantKindWhere(organizationsTable.id, countedTenantKinds())} AND entry.key IN ${keys}
     GROUP BY entry.key`);

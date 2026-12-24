@@ -307,10 +307,10 @@ describe('a channel delete that takes rows with it', () => {
   it('reaches the counter deltas of the flush through the channel delete', async () => {
     const kept = await commitChanges([change('project', 'delete', projectRow), change('item', 'delete', itemRow('i1'))]);
 
-    const { countDeltasByChannelKey } = planFlushDeltas(kept);
+    const { countDeltasByChannelId } = planFlushDeltas(kept);
 
     // The project, its item and the signal counter that tells readers the item went; `s1` was the project's home.
-    expect(countDeltasByChannelKey.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });
-    expect(countDeltasByChannelKey.get('s1')).toEqual({ 'e:c:project': -1, 'e:c:h:project': -1, 'e:c:item': -1 });
+    expect(countDeltasByChannelId.get('o1')).toEqual({ 'e:c:project': -1, 'e:c:item': -1, 's:channel.deleted': 1 });
+    expect(countDeltasByChannelId.get('s1')).toEqual({ 'e:c:project': -1, 'e:c:h:project': -1, 'e:c:item': -1 });
   });
 });

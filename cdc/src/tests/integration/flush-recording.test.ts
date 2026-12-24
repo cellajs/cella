@@ -81,7 +81,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       await cdcDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, attachmentIds));
     }
     await home.remove();
-    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_key = ${organizationId}`);
+    await cdcDb.execute(sql`DELETE FROM channel_counters WHERE channel_id = ${organizationId}`);
     await cdcDb.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
     await cdcDb.execute(sql`DELETE FROM tenants WHERE id = ${organizationId}`);
   });
@@ -145,7 +145,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
   };
 
   const counts = async () =>
-    ((await cdcDb.execute<{ counts: Record<string, number> }>(sql`SELECT counts FROM channel_counters WHERE channel_key = ${organizationId}`)).rows[0]
+    ((await cdcDb.execute<{ counts: Record<string, number> }>(sql`SELECT counts FROM channel_counters WHERE channel_id = ${organizationId}`)).rows[0]
       ?.counts ?? {}) as Record<string, number>;
 
   const activityIdsOf = async (ids: string[]) =>

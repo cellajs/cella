@@ -62,9 +62,7 @@ export const useCreateDemoMutation = () =>
   useMutation<Tenant, ApiError>({
     mutationKey: tenantQueryKeys.createDemo,
     mutationFn: () => createDemo(),
-    onSuccess: (tenant) => {
-      if (tenant.organization) window.location.assign(`/@${tenant.organization.slug}/organization`);
-    },
+    onSuccess: (tenant) => window.location.assign(`/@${tenant.organization.slug}/organization`),
   });
 
 export const useTenantUpdateMutation = () => {
