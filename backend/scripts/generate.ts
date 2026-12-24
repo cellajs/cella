@@ -4,9 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pc from 'picocolors';
-import { baselineLine, squashedFolder } from './migrations/baseline';
-import { generateSideEffects } from './migrations/combine-side-effects';
-import type { SideEffectProducer } from './types';
+import { baselineLine, squashedFolder } from './db/baseline';
+import { generateSideEffects } from './side-effects/combine-side-effects';
 
 // pnpm 11 hands the `--` of `pnpm generate -- --hints ...` on to the script, and drizzle-kit rejects it as an option.
 const args = process.argv.slice(2).filter((arg, index) => index > 0 || arg !== '--');
@@ -47,19 +46,8 @@ if (squashed) {
   console.info(`Squashed the history through ${squashed} into ${migrationFolders()[0]}`);
 }
 
-/** Producers run in filename order: the numeric prefix of a `*.migration.ts` file sets its block's place. */
-const migrationFiles = readdirSync(join(import.meta.dirname, 'migrations'))
-  .filter((file) => file.endsWith('.migration.ts'))
-  .sort();
-const producers: SideEffectProducer[] = [];
-for (const file of migrationFiles) {
-  const { sideEffect } = await import(`./migrations/${file.replace('.ts', '')}`);
-  if (!sideEffect) throw new Error(`Missing sideEffect export in migrations/${file}`);
-  producers.push(sideEffect);
-}
-
 // The side effects come second: their producers read the tables the schema diff was made from.
-await generateSideEffects(producers);
+await generateSideEffects();
 
 /** What a statement drops or loosens, by the first pattern it matches; a type change may also widen. */
 const looseningPatterns: [pattern: RegExp, effect: string][] = [

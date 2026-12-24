@@ -45,12 +45,13 @@ BEGIN
   END LOOP;
 END $$;--> statement-breakpoint
 -- (d) An activity of a tenant row, an API key, a service account or an OAuth client names its tenant only: it takes the
--- organization. An activity of a removed tenant keeps no organization. Activities are append-only, so the trigger steps aside
--- for this one statement. A deleted_storage row names its organization wherever it names a tenant: it needs no fill.
-ALTER TABLE "activities" DISABLE TRIGGER "activities_immutable_keys_trigger";--> statement-breakpoint
+-- organization. An activity of a removed tenant keeps no organization. Activities are append-only, so the table's triggers step
+-- aside for this one statement. `USER` identifies none by name: a database built from nothing has no trigger yet when this runs.
+-- A deleted_storage row names its organization wherever it names a tenant: it needs no fill.
+ALTER TABLE "activities" DISABLE TRIGGER USER;--> statement-breakpoint
 UPDATE "activities" a SET "organization_id" = o."id" FROM "organizations" o
 WHERE a."organization_id" IS NULL AND a."tenant_id" = o."tenant_id";--> statement-breakpoint
-ALTER TABLE "activities" ENABLE TRIGGER "activities_immutable_keys_trigger";--> statement-breakpoint
+ALTER TABLE "activities" ENABLE TRIGGER USER;--> statement-breakpoint
 -- (c) The six tables that named only their tenant take its organization's id. Their immutability triggers fix tenant_id,
 -- which the fill leaves alone.
 ALTER TABLE "api_keys" ADD COLUMN "organization_id" uuid;--> statement-breakpoint

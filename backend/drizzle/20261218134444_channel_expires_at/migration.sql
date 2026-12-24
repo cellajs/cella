@@ -1,1 +1,0 @@
-ALTER TABLE "organizations" ADD COLUMN "expires_at" timestamp with time zone;

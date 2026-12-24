@@ -76,7 +76,7 @@ export function getEntityTable<T extends keyof typeof entityTables>(entityType: 
   return entityTables[entityType];
 }
 
-/** A table privilege the privilege map of `runtime_role` (`classifyRlsTables` in the RLS migration) gives. */
+/** A table privilege the privilege map of `runtime_role` (`classifyRlsTables` in `scripts/db/runtime-privileges.ts`) gives. */
 export type RuntimePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** A per-user cap of `appConfig`. */
