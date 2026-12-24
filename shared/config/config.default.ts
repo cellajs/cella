@@ -57,9 +57,9 @@ export const config = {
   >,
 
   /** Per-slot placement order, hidden IDs and tabs that open in a dialog; channel links open the first page tab requiring no grant. */
-  arrangements: { 'organization.tabs': { dialogs: ['settings'] } } satisfies Partial<
-    Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>
-  > as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
+  arrangements: {
+    'organization.tabs': { dialogs: ['settings'] },
+  } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
 
   defaultRestrictions: {
     quotas: {

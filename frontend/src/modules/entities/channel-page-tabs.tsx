@@ -29,7 +29,8 @@ export function ChannelPageTabs<C extends ChannelEntityType>({ header, parentRou
       <FocusViewContainer>
         <Outlet />
       </FocusViewContainer>
-      <TabDialog channel={channel} parentRouteId={parentRouteId} options={tabOptions} />
+      {/* Explicit: inferred from the header's `ChannelBase`, the type would narrow to the template's one channel type */}
+      <TabDialog<C> channel={channel} parentRouteId={parentRouteId} options={tabOptions} />
     </ScrollReset>
   );
 }
