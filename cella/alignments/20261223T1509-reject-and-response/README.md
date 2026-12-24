@@ -30,7 +30,7 @@ pnpm cella align rename 20261223T1509-reject-and-response --write   # apply to t
 
 ## Manual steps
 
-1. Read the rename commit for app lines that now read wrong: `git grep -n -i -E "reject(s|ed|ing)? to [a-z]"` over the app's own files finds "rejects to boot"; write "will not boot" or "does not".
+1. Read the rename commit for app lines that now read wrong: `git grep -n -i -E "reject(s|ed|ing)? to [a-z]"` over the app's own files finds "rejects to boot"; write "will not boot" or "does not". A rename can also join two names in one file: a function `refuse` beside a promise's `reject` parameter, a `refused` list beside a `rejected` count. The compiler and Biome report most of these; read the rename commit's diff of each of the app's own files that held both words before.
 2. Run `pnpm generate --hints "$(cat cella/alignments/20261223T1509-reject-and-response/hints.json)"`: it renames `sync_state.answered_at` to `responded_at` and changes the check on `lti_contexts.import_issue`. Replace that check statement as `data.sql` says.
 3. An app that stores either word (an enum value under a check, a column, an index, a jsonb key) adds its own rename hint and `UPDATE`: the table renames the app's code and never its migrations.
 4. `pnpm cella style` lists each of the app's own lines with `answer`. Pick by meaning: a server sends a `response` or `returns` a status, a function `returns`, a person `decides` on an invitation or `replies` to a message, a promise `resolves`.

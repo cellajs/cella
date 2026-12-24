@@ -33,11 +33,11 @@ advances one stage (steps 6 and 7).
 ## 1. Preflight
 
 1. Clean working tree, fresh branch (the upgrade creates `cella/upgrade/<date>` itself). A run that stops with
-   `upstream needs @cellajs/cli ...` has changed nothing: run the `pnpm add` it prints, commit, rerun.
-   The upgrade bumps the CLI itself; the merge runs on the version installed before it. Compare
-   `pnpm cella --version` with the `@cellajs/cli` range in upstream's root `package.json`
-   (`git fetch cella-upstream && git show cella-upstream/main:package.json | grep @cellajs/cli`) and
-   install the newer one first: a CLI before 0.3 has no such stop and merges with the old rules.
+   `upstream needs @cellajs/cli ...` has changed nothing: run the `pnpm dlx '@cellajs/cli@<range>' upgrade` it
+   prints. That version runs the merge, which brings the bump; rerun through the same command until
+   `pnpm install` has put the new CLI in `node_modules`. A CLI before 0.3 has no such stop and merges with the
+   old rules: compare `pnpm cella --version` with the `@cellajs/cli` range in upstream's root `package.json`
+   (`git fetch cella-upstream && git show cella-upstream/main:package.json | grep @cellajs/cli`) first.
 2. The merge uses `cella/cella.config.ts` as it stands, and that file never merges. Before the first
    run, read `git diff <last upgrade commit>..cella-upstream/main -- cella/cella.config.ts` (the commit is
    `upstream.commit` in `cella/cella.manifest.json`) and copy the `ignored` and `pinned`
