@@ -27,6 +27,7 @@ No script: manual.
 1. Search the app's own code for the `grep` terms and for `'table'`. A walk over `block.children` alone misses cell blocks: read them with `innerBlocks`, and rebuild them with `mappedTableCells` (stored JSON) or `withMappedCells` (editor blocks).
 2. A table the app builds is `{ type: 'blockTable', content: { type: 'blockTableContent', rows: [{ cells: [{ type: 'blockTableCell', content: [{ type: 'paragraph', content: 'text' }] }] }] } }`. BlockNote's `getColspan` and `getRowspan` return 1 for such a cell: read its `props.colspan` and `props.rowspan`.
 3. Recreate by hand any table a description stored before the upgrade: the view leaves it out, and the Yjs relay cannot seed an editor from it.
+4. After `pnpm install`, run `pnpm why prosemirror-model prosemirror-view`. An app's lockfile can keep the older copy of each beside the new one, and the editor tests then fail on two schemas: `pnpm dedupe` leaves one.
 
 ## Verify
 

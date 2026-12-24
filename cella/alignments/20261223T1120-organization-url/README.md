@@ -41,7 +41,7 @@ No script: manual.
 5. Caught by the compiler. `resolveChannelBySlug` takes `findInCache(idOrSlug)`, `detailQueryOptions(id)` and `fetchBySlug(slug)`, which returns the channel or undefined. It lowercases the param and throws `notFound()` on a miss while online.
 6. Caught by the compiler. A `SlugFormField` passes `checkIn={{ entityType: 'organization' }}`, or `{ entityType, organizationId }` for a channel below the organization. The backend's `slugIsFree`, `checkSlugOp` and `generateUniqueSlugs` take a `SlugLookup` (`{ entityType, organizationId }` below the organization). `checkSlug` (`POST /organizations/{organizationId}/channels/~check-slug`) takes channel types below the organization only.
 7. Not caught by the compiler. `getOrganization` reads by id alone: a caller of `?slug=true` calls `listOrganizations({ query: { slug } })`. `checkOrganizationSlug` tells a signed-in user whether a slug is free in any tenant; the check, a create and a rename share `organizationSlugCheckLimiter`, 200 an hour for each actor.
-8. Not caught by the compiler. Run `pnpm generate` (once, with the hints of the other schema alignments of the upgrade) and put `data.sql` at the top of the generated migration.
+8. Not caught by the compiler. Run `pnpm generate` (once, with `hints.json` and the hints of the other schema alignments of the upgrade) and put `data.sql` at the top of the generated migration.
 9. Optional. Under the Vite dev server the slugs `fs`, `id`, `vite` and `react-refresh` do not open, since Vite serves `/@fs/`, `/@id/`, `/@vite/` and `/@react-refresh` itself. A build is not affected.
 
 ## Verify
@@ -51,7 +51,7 @@ No script: manual.
 ! git grep -nE "to=\"/\\\$tenantId|/\\\$tenantId/\\\$organizationSlug" -- frontend/src
 pnpm check
 pnpm --filter frontend exec vitest run src/routes
-pnpm --filter cella exec vitest run tests/proxy-contract.test.ts
+pnpm --filter ./cella exec vitest run tests/proxy-contract.test.ts
 ```
 
 On each deployed database, before the release, list the organizations the migration renames:

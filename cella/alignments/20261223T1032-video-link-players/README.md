@@ -36,7 +36,7 @@ No script: manual.
 
 ## Manual steps
 
-1. Run `pnpm generate -- --custom --name link_card_player`, paste this folder's `data.sql` into the new `migration.sql`, then `pnpm migrate`.
+1. Run `pnpm generate -- --custom --name link_card_player`, paste this folder's `data.sql` into the new `migration.sql`, then `pnpm migrate`. An upgrade that also brings `20261223T1121-one-id` pastes it at the top of that upgrade's generated migration and adds no folder: a folder that runs after the `tenant_id` drops fails on a database with rows, where the old triggers read `tenant_id` until the side effects run.
 2. Replace calls to `importLinkImage` or `importImage` with `copyLinkImages`, which returns asset URLs, and replace `ImageAsset` reads with those URLs.
 3. Code that reads `resolveLinkCard` takes the title from `title` and the card from `card`. Code that builds a link attachment's `linkCard` sets `kind` and `playerUrl` (null without a player); a `linkCard` block takes `kind`, `playerUrl` and `look`. Import the card type as `LinkCard` from `link-cards-schema.ts` in place of `AttachmentLinkCard`.
 4. In an app's own copy of `frontendCsp`, add `config.has.linkCards` to the condition that adds `https:` to `frame-src`.
