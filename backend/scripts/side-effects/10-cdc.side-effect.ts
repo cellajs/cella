@@ -6,7 +6,7 @@ import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 interface TableSpec {
   tableName: string;
@@ -28,7 +28,7 @@ function buildTableSpecs(): TableSpec[] {
 }
 
 /** CDC creates its replication slot at startup: a logical slot cannot be created in a transaction that has written. */
-async function run(): Promise<SideEffectBlock> {
+export function sideEffect(): SideEffectBlock {
   const tableSpecs = buildTableSpecs();
   const capturedTableNames = tableSpecs.map((s) => s.tableName);
   const filteredTables = tableSpecs.filter((s) => s.rowFilter);
@@ -64,7 +64,6 @@ END $$;
 `;
 
   return {
-    tag: 'cdc_setup',
     title: 'CDC publication',
     sql: migrationSql,
     notes: [
@@ -73,8 +72,3 @@ END $$;
     ],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'CDC',
-  produce: run,
-};

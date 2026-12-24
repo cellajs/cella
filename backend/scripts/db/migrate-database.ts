@@ -7,8 +7,8 @@ import { type DbOrTx, getMaintenanceDb, migrateConfig } from '#/db/db';
 import { migrateTransactionMs } from '#/db/migrate-timeouts';
 import { serverVersionRejection } from '#/db/server-version';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
-import { squashedFolder } from '../migrations/baseline';
-import { readSideEffects, sideEffectsNamePrefix } from '../migrations/side-effects-file';
+import { readSideEffects, sideEffectsNamePrefix } from '../side-effects/side-effects-file';
+import { squashedFolder } from './baseline';
 import { createDbRoles } from './create-db-roles';
 
 type Migration = ReturnType<typeof readMigrationFiles>[number];

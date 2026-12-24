@@ -5,7 +5,7 @@ import { appConfig, entityIdColumnName, hierarchy, toColumnName, visitorViews } 
 import type { DbOrTx } from '#/db/db';
 import { appTablesWithoutOrganizationKey, appUnloggedTables } from '#/db/product-tables.app';
 import { tenantPolicyName } from '#/db/rls-helpers';
-import { createdObjects } from '#/db/sql-objects';
+import { createdObjects, inPublic } from '#/db/sql-objects';
 import { publicationRowFilter } from '#/db/utils/publication-filter';
 import { shareColumns } from '#/db/utils/share-columns';
 import { jobsSchema } from '#/lib/pg-boss';
@@ -13,8 +13,8 @@ import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { entityTables, type RuntimePrivilege, resourceTables } from '#/tables';
 import { cdcPublicationName } from '../../../cdc/src/constants';
-import { readSideEffects } from '../migrations/side-effects-file';
-import { classifyRlsTables, quotedTable, runtimeFunctions } from './runtime-privileges';
+import { readSideEffects } from '../side-effects/side-effects-file';
+import { classifyRlsTables, runtimeFunctions } from './runtime-privileges';
 
 type TableClasses = Awaited<ReturnType<typeof classifyRlsTables>>;
 type SideEffectObjects = ReturnType<typeof createdObjects>;
@@ -49,9 +49,9 @@ const unloggedTables = ['rate_limits', ...appUnloggedTables];
 /** The statement that sets a table right, per kind of finding that has one: `fixableFindings` runs it on the tables that differ. */
 const relationFixes: Record<string, (table: string) => string> = {
   // As the owner, admin_role passes the policies of a table whose RLS is enabled, not forced, and the admin-only write guard.
-  owner: (table) => `ALTER TABLE public.${quotedTable(table)} OWNER TO admin_role`,
-  unlogged: (table) => `ALTER TABLE public.${quotedTable(table)} SET UNLOGGED`,
-  'replica-identity': (table) => `ALTER TABLE public.${quotedTable(table)} REPLICA IDENTITY FULL`,
+  owner: (table) => `ALTER TABLE ${inPublic(table)} OWNER TO admin_role`,
+  unlogged: (table) => `ALTER TABLE ${inPublic(table)} SET UNLOGGED`,
+  'replica-identity': (table) => `ALTER TABLE ${inPublic(table)} REPLICA IDENTITY FULL`,
 };
 
 /** The statements that set right the findings a release repairs itself: owner, persistence and replica identity of a relation. */

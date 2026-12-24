@@ -2,10 +2,10 @@
 
 import { functionSql } from '#/db/sql-objects';
 import { activityAtKeySql, frontierKeySql } from '#/modules/entities/counter-keys';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 /** Increments have no floor: a count below zero is a counting bug that CDC's counter verify finds. */
-async function run(): Promise<SideEffectBlock> {
+export function sideEffect(): SideEffectBlock {
   const body = `DECLARE
   result jsonb := existing;
   -- The sequence the deltas reserve their range from
@@ -46,7 +46,6 @@ END;`;
   });
 
   return {
-    tag: 'counter_functions',
     title: 'Counter functions, apply_flush_deltas',
     sql: `-- JSONB counter delta merging, for CDC's prepared-statement-compatible counter upserts.
 ${applyFlushDeltas}
@@ -54,8 +53,3 @@ ${applyFlushDeltas}
     notes: ['Function: apply_flush_deltas(existing jsonb, deltas jsonb) → jsonb'],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Counters',
-  produce: run,
-};

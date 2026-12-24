@@ -2,14 +2,14 @@
 
 import { intervalOf } from '#/db/retention-rules';
 import { functionSql } from '#/db/sql-objects';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 /**
  * `delete_due_tenant` is the only delete of a tenant and its organization: the hourly job calls it as the owner, and
  * `runtime_role` holds neither EXECUTE on it nor DELETE on either table.
  * Dueness is read under the row lock: a lost WHERE in the sweep removes no tenant that is not due.
  */
-async function run(): Promise<SideEffectBlock> {
+export function sideEffect(): SideEffectBlock {
   const body = `BEGIN
   PERFORM 1 FROM public.tenants
   WHERE id = p_tenant_id
@@ -24,15 +24,9 @@ async function run(): Promise<SideEffectBlock> {
 END;`;
 
   return {
-    tag: 'tenant_removal',
     title: 'Tenant removal, delete_due_tenant',
     sql: `-- Tenant removal: delete_due_tenant(id), called by the owner of tenants and organizations
 ${functionSql({ name: 'delete_due_tenant', params: 'p_tenant_id uuid', returns: 'boolean', language: 'plpgsql', body })}`,
     notes: [`Function: delete_due_tenant(uuid) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Tenant removal',
-  produce: run,
-};

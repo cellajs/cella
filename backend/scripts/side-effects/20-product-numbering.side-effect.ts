@@ -6,7 +6,7 @@ import { numberedProductTypes } from 'shared/numbered-products';
 import { functionSql, inPublic, literal, triggerSql } from '#/db/sql-objects';
 import { hasPublishedAt } from '#/db/utils/draft-rows';
 import { getEntityTable } from '#/tables';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 const assignNumber = 'assign_product_number';
 
@@ -14,7 +14,7 @@ const assignNumber = 'assign_product_number';
  * A number is the highest in the row's home channel plus one, read behind a lock per home: no two writes read the same highest.
  * The highest row's move or purge frees its number for the next row there, and a tombstone holds its number until its purge.
  */
-function run(): SideEffectBlock {
+export function sideEffect(): SideEffectBlock {
   const tables = numberedProductTypes.map((type) => {
     const table = getEntityTable(type);
     if (!('number' in table)) throw new Error(`Numbered product type ${type} has no number column: add numberColumn to its table`);
@@ -153,14 +153,8 @@ END;`,
   });
 
   return {
-    tag: 'product_numbering',
     title: 'Product numbering, assign_product_number trigger per numbered table',
     sql: [dropStaleTriggers, assignNumberFunction, ...triggers].join('\n--> statement-breakpoint\n'),
     notes: [`Numbered tables (${tables.length}): ${tables.map(({ name, drafts }) => (drafts ? `${name} (drafts)` : name)).join(', ')}`],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Product numbering',
-  produce: run,
-};

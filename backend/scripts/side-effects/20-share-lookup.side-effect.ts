@@ -4,7 +4,7 @@ import { getTableName } from 'drizzle-orm';
 import { appConfig, type ProductEntityType, visitorViews } from 'shared';
 import { functionSql, inPublic, literal } from '#/db/sql-objects';
 import { entityTables } from '#/tables';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 const findSharedRowFunctionName = 'find_shared_row';
 const findLinkedRowFunctionName = 'find_linked_row';
@@ -40,7 +40,7 @@ const lookupFunctionSql = (name: string, where: string, types: readonly ProductE
  * `find_linked_row(code)` finds the row a link code identifies, `find_shared_row(code)` only where that row is shared.
  * Neither opens a row: the read under the tenant it returns decides.
  */
-function run(): SideEffectBlock {
+export function sideEffect(): SideEffectBlock {
   const shareable = appConfig.productEntityTypes.filter((type) => visitorViews[type]);
   const linked = appConfig.productEntityTypes;
 
@@ -50,7 +50,6 @@ ${lookupFunctionSql(findSharedRowFunctionName, 'link_code = p_code AND shared', 
 ${lookupFunctionSql(findLinkedRowFunctionName, 'link_code = p_code', linked, { organization_id: 'uuid', entity_type: 'varchar', id: 'uuid' })}`;
 
   return {
-    tag: 'share_lookup',
     title: 'Code lookups, find_shared_row and find_linked_row',
     sql: migrationSql,
     notes: [
@@ -59,8 +58,3 @@ ${lookupFunctionSql(findLinkedRowFunctionName, 'link_code = p_code', linked, { o
     ],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Share lookup',
-  produce: run,
-};

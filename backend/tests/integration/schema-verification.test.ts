@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { getMaintenanceDb, baseDb as maintenanceDb, migrateConfig } from '#/db/db';
 import { entityTables } from '#/tables';
 import { verifyDatabase } from '../../scripts/db/verify-database';
-import { readSideEffects } from '../../scripts/migrations/side-effects-file';
+import { readSideEffects } from '../../scripts/side-effects/side-effects-file';
 
 const migrationsFolder = join(import.meta.dirname, '../..', migrateConfig.migrationsFolder);
 

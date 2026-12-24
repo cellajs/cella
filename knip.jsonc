@@ -23,8 +23,8 @@
       "drizzle": false,
       "entry": [
         "drizzle.config.ts",
-        // Loaded by readdir in scripts/generate.ts and scripts/seeds.ts.
-        "scripts/migrations/*.migration.ts",
+        // Loaded by readdir in scripts/side-effects/combine-side-effects.ts and scripts/seeds.ts.
+        "scripts/side-effects/*.side-effect.ts",
         "scripts/seeds/*.seed.ts",
         "emails/index.ts",
         "emails/preview-route.ts",

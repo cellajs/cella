@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { functionSql } from '#/db/sql-objects';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 /** The database side of `foldText` (shared/utils/text-match): both must fold alike for a term to match a column. */
-async function run(): Promise<SideEffectBlock> {
+export function sideEffect(): SideEffectBlock {
   const foldSearch = functionSql({
     name: 'fold_search',
     params: 'text',
@@ -15,7 +15,6 @@ async function run(): Promise<SideEffectBlock> {
   });
 
   return {
-    tag: 'search_functions',
     title: 'Search folding, fold_search',
     sql: `-- Search folding
 -- fold_search(text): case- and accent-insensitive comparison for text search filters.
@@ -25,8 +24,3 @@ ${foldSearch}
     notes: ['Function: fold_search(text) → text'],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Search folding',
-  produce: run,
-};

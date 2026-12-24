@@ -4,6 +4,7 @@ import { getTableName, sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import type { DbOrTx } from '#/db/db';
 import { appRuntimePrivileges, appTenantTablesOutsideRls, productTables } from '#/db/product-tables.app';
+import { ident, inPublic } from '#/db/sql-objects';
 import { invitationsTable } from '#/modules/memberships/invitations-db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
@@ -167,13 +168,10 @@ export const runtimeFunctions = [
   { name: 'find_linked_row', definer: true },
 ];
 
-/** A table name as a quoted identifier: the catalog supplies the names of RLS tables. */
-export const quotedTable = (table: string) => `"${table.replaceAll('"', '""')}"`;
-
 const grantStatements = (privilegesByTable: Record<string, RuntimePrivilege[]>, login: string): string =>
   Object.entries(privilegesByTable)
     .filter(([, privileges]) => privileges.length > 0)
-    .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${quotedTable(table)} TO ${login};`)
+    .map(([table, privileges]) => `  GRANT ${privileges.join(', ')} ON ${ident(table)} TO ${login};`)
     .join('\n');
 
 /**
@@ -207,11 +205,11 @@ BEGIN
   REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM runtime_role, yjs_role;
 ${grantStatements(runtimePrivileges, 'runtime_role')}
 ${grantStatements(relayPrivileges, 'yjs_role')}
-${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${table} TO yjs_role;`).join('\n')}
+${relayLockedTables.map((table) => `  GRANT UPDATE (id) ON ${ident(table)} TO yjs_role;`).join('\n')}
 
   REVOKE EXECUTE ON ALL ROUTINES IN SCHEMA public FROM PUBLIC, runtime_role, yjs_role;
   ALTER DEFAULT PRIVILEGES FOR ROLE admin_role REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
-  GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map(({ name }) => `public.${name}`).join(', ')} TO runtime_role;
+  GRANT EXECUTE ON ROUTINE ${runtimeFunctions.map(({ name }) => inPublic(name)).join(', ')} TO runtime_role;
 
   -- admin_role owns every relation in public (the verify's fix step sets it) and with it each identity sequence.
   -- It owns no routine another login or an extension made, which the revoke above closes to PUBLIC: CDC and the jobs call routines.

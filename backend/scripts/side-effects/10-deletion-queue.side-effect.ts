@@ -5,7 +5,7 @@ import { storedKeysOf } from '#/db/immutability-triggers';
 import { functionSql, literal, triggerSql } from '#/db/sql-objects';
 import { holdsReplaceableFiles, storageColumnsOf } from '#/db/storage-columns';
 import { entityTables } from '#/tables';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
 /** The organization id column of a deleted row in the transition table `gone`. */
 const organizationColumn = (entityType: string): string => {
@@ -65,7 +65,8 @@ END;`;
   return [functionSql({ name, returns: 'trigger', language: 'plpgsql', security: 'definer', body }), trigger].join('\n');
 }
 
-async function run(): Promise<SideEffectBlock> {
+/** Every entity table records what a deleted row stored outside it, and a file table what a replace gave up. */
+export function sideEffect(): SideEffectBlock {
   const tables = Object.entries(entityTables).map(([entityType, table]) => ({ entityType, tableName: getTableName(table) }));
   const replaceable = tables.filter(({ tableName }) => holdsReplaceableFiles(tableName));
 
@@ -80,7 +81,6 @@ ${[
 `;
 
   return {
-    tag: 'deletion_queue',
     title: 'Delete and replace triggers feeding deleted_storage',
     sql: migrationSql,
     notes: [
@@ -89,8 +89,3 @@ ${[
     ],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Deletion queue',
-  produce: run,
-};

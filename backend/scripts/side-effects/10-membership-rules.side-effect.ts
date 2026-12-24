@@ -1,9 +1,10 @@
 // review:unreviewed
 
 import { bumpBindingsVersionSQL, bumpBindingsVersionTrigger, keepOrganizationAdminConstraint, keepOrganizationAdminSQL } from '#/db/membership-rules';
-import type { SideEffectBlock, SideEffectProducer } from '../types';
+import type { SideEffectBlock } from './combine-side-effects';
 
-async function run(): Promise<SideEffectBlock> {
+/** An organization keeps an admin, and a membership write moves its user's bindings version. */
+export function sideEffect(): SideEffectBlock {
   const { adminRole, sql } = keepOrganizationAdminSQL();
 
   const migrationSql = `-- Membership rules
@@ -17,14 +18,8 @@ ${sql}
 ${bumpBindingsVersionSQL()}`;
 
   return {
-    tag: 'membership_rules',
     title: 'Membership rules, an organization keeps an admin, bindings versions',
     sql: migrationSql,
     notes: [`Trigger: ${keepOrganizationAdminConstraint} (admin role '${adminRole}')`, `Trigger: ${bumpBindingsVersionTrigger}`],
   };
 }
-
-export const sideEffect: SideEffectProducer = {
-  name: 'Membership rules',
-  produce: run,
-};
