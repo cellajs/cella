@@ -2,7 +2,7 @@
 
 import { type LinkComponentProps, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { RefreshCwIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '~/modules/common/error-notice';
 import { PageSpinner } from '~/modules/common/spinner';
@@ -11,8 +11,15 @@ import { LtiLaunchFrame } from '~/modules/lti-platform/launch-frame';
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
 import { Button } from '~/modules/ui/button';
 
-/** A tab gone or switched off sends the person to the channel's landing tab. */
-export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId: string }) {
+interface LtiTabHostProps {
+  channel: EnrichedChannel;
+  tabId: string;
+  /** Set in a tab dialog, which a gone tab closes and each opening of which launches once. */
+  onGone?: () => void;
+}
+
+/** A tab gone or switched off sends the person to the channel's landing tab, or closes its dialog. */
+export function LtiTabHost({ channel, tabId, onGone }: LtiTabHostProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const router = useRouter();
@@ -22,20 +29,24 @@ export function LtiTabHost({ channel, tabId }: { channel: EnrichedChannel; tabId
   // Judged on a list fetched since mount: a cached list may predate a tab someone just shared a link to
   const gone = query.isFetchedAfterMount && !query.isFetching && !tab;
 
-  useEffect(() => {
+  const leave = useEffectEvent(() => {
+    if (onGone) return onGone();
     // Cast: a match's fullPath is a plain string; link paths are the loose LinkComponentProps
-    if (gone && layoutPath) void navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
-  }, [gone, layoutPath, navigate]);
+    if (layoutPath) void navigate({ to: layoutPath as LinkComponentProps['to'], params: true, replace: true });
+  });
+  useEffect(() => {
+    if (gone) leave();
+  }, [gone]);
 
-  // A click on the open tab launches again: Canvas reloads its page on such a click
+  // On the route, a click on the open tab launches again: Canvas reloads its page on such a click
+  const relaunchesOnClick = !onGone;
   const [visit, setVisit] = useState(0);
-  useEffect(
-    () =>
-      router.subscribe('onBeforeLoad', ({ hrefChanged }) => {
-        if (!hrefChanged) setVisit((count) => count + 1);
-      }),
-    [router],
-  );
+  useEffect(() => {
+    if (!relaunchesOnClick) return;
+    return router.subscribe('onBeforeLoad', ({ hrefChanged }) => {
+      if (!hrefChanged) setVisit((count) => count + 1);
+    });
+  }, [router, relaunchesOnClick]);
 
   // Keyed: each resource link, and each visit of it, starts its own launch
   if (tab) return <LtiLaunchFrame key={`${tab.link.id}-${visit}`} channel={channel} resourceLink={tab.link} />;

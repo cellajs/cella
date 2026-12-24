@@ -60,3 +60,16 @@ Every product row receives an immutable `linkCode` at creation, exposed at `/+{l
 - **Open Graph unfurling:** While shared, `/+{linkCode}` serves Open Graph metadata (title, description, image) from the module's `visitorHandlers` view and redirects browsers to the app's share page with the code in the URL fragment.
 - **Visitor access:** The share page fetches the visitor view using the link code and signs only the row's own files (a row ID without its code opens nothing, and a user session does not widen a visitor view). Unrecognized or unshared codes return a single redirect to the app so signed-in readers can open the row and visitors land on sign-in.
 - **Signed file expiry:** File URLs signed under a share live at most 15 minutes (and never past the share's end date). URLs signed just before `~unshare` or deletion remain valid until they expire.
+
+### Browser URLs
+
+The first character of the first path segment decides what a browser URL opens: `@` an organization, `+` a short link, and a letter or digit an app page or a service path. An organization slug cannot collide with an app page, and an app adds pages without reserving slugs.
+
+| URL | Opens |
+| --- | --- |
+| `/@{organizationSlug}/...` | An organization and everything below it. Organization slugs are unique across tenants |
+| `/+{linkCode}` | A product row's short link |
+| `/share/{entityType}#code={linkCode}` | The share page of a shared row. The link code stays in the URL fragment, which the browser sends to no server |
+| Any other path | An app page (such as `/home`) or a service path (such as `/api`) |
+
+A bare `/acme/...` redirects to `/@acme/...` unless an app page starts with that segment, which keeps hand-written URLs working.

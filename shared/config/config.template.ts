@@ -56,8 +56,10 @@ export const config = {
     (typeof hierarchy.channelTypes)[number]
   >,
 
-  /** Per-slot placement order and hidden IDs; channel links open the first tab requiring no grant. */
-  arrangements: {} as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
+  /** Per-slot placement order, hidden IDs and tabs that open in a dialog; channel links open the first page tab requiring no grant. */
+  arrangements: {
+    'organization.tabs': { dialogs: ['settings'] },
+  } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
 
   defaultRestrictions: {
     quotas: {

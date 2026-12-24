@@ -71,6 +71,8 @@ function locate(lines: string[], path: string, file: string): { start: number; e
     const start = lines.findIndex((line, index) => index > from && index < to && line.startsWith(`${indent}${key}:`));
     if (start < 0) throw new Error(`${file}: no leaf \`${path}\` (at \`${key}\`).`);
     const opensBlock = /[{[]$/.test(lines[start]);
+    // A value wrapped over lines without a block has no end line to find, and an edit would leave its tail behind.
+    if (!opensBlock && !lines[start].endsWith(',')) throw new Error(`${file}: \`${path}\` wraps over lines without opening a block.`);
     // A block ends at the first closing line back on its own indent.
     const end = opensBlock
       ? lines.findIndex((line, index) => index > start && indentOf(line) === indent.length && !isCommentLine(line) && /^\s*[}\]]/.test(line))
@@ -139,10 +141,8 @@ export function applyLeaves(source: string, leaves: readonly TemplateLeaf[], fil
 export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
     path: 'arrangements',
-    replace: [
-      'arrangements: {} as',
-      "arrangements: { 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'] }, 'user.profile': { order: ['organizations'] } } as",
-    ],
+    value:
+      "{ 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'], dialogs: ['settings'] }, 'user.profile': { order: ['organizations'] } } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>",
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },
   { path: 'enabledAuthMethods', replace: [", 'sso'", ''] },

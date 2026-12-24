@@ -52,6 +52,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   interface Match {
     routeId: string;
     fullPath: string;
+    pathname: string;
     params: unknown;
   }
 
@@ -65,7 +66,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
     return undefined;
   }
 
-  const parentMatch: Match = { routeId: '/org', fullPath: '/org', params: {} };
+  const parentMatch: Match = { routeId: '/org', fullPath: '/org', pathname: '/org', params: {} };
 
   it('lands a bare parent navigation on the first resolved tab, preserving location parts', () => {
     const options = runGuard([parentMatch]);
@@ -74,7 +75,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   });
 
   it('forwards off a route tab hidden by stored arrangement, and passes enabled tabs through', () => {
-    const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', params: {} };
+    const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', pathname: '/org/members', params: {} };
     expect(runGuard([parentMatch, membersMatch])).toBeUndefined();
     // With members hidden the landing becomes the registry reports tab, via the $tool host
     const options = runGuard([parentMatch, membersMatch], { slotConfig: { hidden: ['members'] } });
@@ -82,7 +83,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   });
 
   it('sends a tab whose action is not allowed to the layout when no tab is left, and lets the layout through', () => {
-    const settingsMatch: Match = { routeId: '/org/settings', fullPath: '/org/settings', params: {} };
+    const settingsMatch: Match = { routeId: '/org/settings', fullPath: '/org/settings', pathname: '/org/settings', params: {} };
     expect(runGuard([parentMatch, settingsMatch], { allowedActions: [] })?.to).toBe('/org/members');
     const nothingLeft = { slotConfig: { hidden: ['members', 'reports'] }, allowedActions: [] };
     expect(runGuard([parentMatch, settingsMatch], nothingLeft)).toMatchObject({ to: '/org', replace: true });
@@ -90,7 +91,7 @@ describe('guardNavTabs forwards bare-parent and disabled-tab navigations in befo
   });
 
   it('leaves behind the search of a tab it forwards off: its sort and filters mean nothing to the landing tab', () => {
-    const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', params: {} };
+    const membersMatch: Match = { routeId: '/org/members', fullPath: '/org/members', pathname: '/org/members', params: {} };
     const options = runGuard([parentMatch, membersMatch], { slotConfig: { hidden: ['members'] } });
     expect(options?.search).toEqual({});
     expect(options).toMatchObject({ replace: true, hash: true });

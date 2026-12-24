@@ -12,6 +12,8 @@ interface SlotTabHostProps<S extends Slot> {
   slot: S;
   toolId: string;
   context: SlotContexts[S];
+  /** In a tab dialog: an LTI tab that is gone closes it. */
+  onGone?: () => void;
 }
 
 const isChannelContext = (context: unknown): context is EnrichedChannel =>
@@ -22,13 +24,13 @@ const isChannelContext = (context: unknown): context is EnrichedChannel =>
   isChannel(context.entityType);
 
 /** On a channel, a `toolId` that matches no registry tool may name an LTI tool's tab. */
-export function SlotTabHost<S extends Slot>({ slot, toolId, context }: SlotTabHostProps<S>) {
+export function SlotTabHost<S extends Slot>({ slot, toolId, context, onGone }: SlotTabHostProps<S>) {
   const tool = getTools(slot).find((candidate) => candidate.id === toolId);
   if (tool) return <Suspense fallback={null}>{tool.render(context)}</Suspense>;
   if (!appConfig.has.ltiPlatform || !isChannelContext(context)) return null;
   return (
     <Suspense fallback={null}>
-      <LtiTabHost channel={context} tabId={toolId} />
+      <LtiTabHost channel={context} tabId={toolId} onGone={onGone} />
     </Suspense>
   );
 }

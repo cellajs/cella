@@ -593,12 +593,14 @@ export const zOrganization = z.object({
       .object({
         order: z.array(z.string().max(255)).max(100).optional(),
         hidden: z.array(z.string().max(255)).max(100).optional(),
+        dialogs: z.array(z.string().max(255)).max(100).optional(),
       })
       .optional(),
     'organization.tabs': z
       .object({
         order: z.array(z.string().max(255)).max(100).optional(),
         hidden: z.array(z.string().max(255)).max(100).optional(),
+        dialogs: z.array(z.string().max(255)).max(100).optional(),
       })
       .optional(),
   }),
@@ -3180,12 +3182,14 @@ export const zUpdateOrganizationBody = z.object({
         .object({
           order: z.array(z.string().max(255)).max(100).nullish(),
           hidden: z.array(z.string().max(255)).max(100).nullish(),
+          dialogs: z.array(z.string().max(255)).max(100).nullish(),
         })
         .nullish(),
       'organization.tabs': z
         .object({
           order: z.array(z.string().max(255)).max(100).nullish(),
           hidden: z.array(z.string().max(255)).max(100).nullish(),
+          dialogs: z.array(z.string().max(255)).max(100).nullish(),
         })
         .nullish(),
     })

@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { appConfig, type ChannelEntityType } from 'shared';
 import { mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import { useBreakpointBelow } from '~/hooks/use-breakpoints';
-import { type ArrangedChannel, arrangePlacements, dataTabOrder, keepUnshownIds } from '~/lib/placements';
+import { type ArrangedChannel, arrangePlacements, dataTabOrder, dialogTabIds, keepUnshownIds } from '~/lib/placements';
 import { DataTable, rowKeyById } from '~/modules/common/data-table/data-table';
 import { reorderColumn } from '~/modules/common/data-table/reorder-column';
 import { RowDragPreview } from '~/modules/common/data-table/row-drag-preview';
 import type { TableColumn } from '~/modules/common/data-table/types';
-import { getNavTabCandidates, getTabsRouteId, hostsDataTabs } from '~/modules/common/page/tab-routes';
+import { getNavTabCandidates, getTabsRouteId, hostsDataTabs, rendersInDialog } from '~/modules/common/page/tab-routes';
 import { ToolCard } from '~/modules/common/tool-card';
 import { invalidateChannelsInside } from '~/modules/entities/channel-caches';
 import type { EnrichedChannel } from '~/modules/entities/types';
@@ -34,6 +34,10 @@ interface TabRow {
   visible: boolean;
   /** Hidden by a channel above: the switch stays off and disabled, even when the row's own ids show the tab. */
   hiddenAbove?: boolean;
+  /** Opens in a dialog over the tab on screen, by the narrowest layer that stores a list. */
+  inDialog: boolean;
+  /** A route tab that validates, loads or guards nothing of its own, a tool, or an LTI tool's tab. */
+  dialogCapable: boolean;
   /** An LTI tool's tab; the channel's hidden ids never name it. */
   lti?: LtiTabRow;
 }
@@ -109,6 +113,9 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
   const inherited = entity.included?.inheritedToolsConfig?.[slot];
   const hidden = new Set(slotConfig?.hidden ?? []);
   const hiddenAboveIds = new Set(inherited?.hidden ?? []);
+  const dialogIds = dialogTabIds(slot, mergeSlotArrangements(inherited, slotConfig));
+  // Every write replaces the slot's config: the stored dialogs travel along
+  const storedDialogs = slotConfig?.dialogs && { dialogs: slotConfig.dialogs };
 
   // Draft order applies at drop time: the reorder does not wait on the mutation round-trip.
   const persistedOrderKey = (slotConfig?.order ?? []).join();
@@ -123,6 +130,8 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
       description: tab.description ? t(tab.description, { resource }) : undefined,
       visible: !hidden.has(tab.id),
       hiddenAbove: !tab.locked && hiddenAboveIds.has(tab.id),
+      inDialog: dialogIds.includes(tab.id),
+      dialogCapable: rendersInDialog(routeId, tab.id),
     };
   });
   const ltiTabRows: TabRow[] = lti.rows.map((row) => ({
@@ -130,6 +139,8 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
     name: row.name,
     order: dataTabOrder,
     visible: !!row.tab.resourceLink?.enabled,
+    inDialog: dialogIds.includes(row.id),
+    dialogCapable: true,
     lti: row,
   }));
   const arranged = arrangePlacements(
@@ -159,13 +170,18 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
 
   const toggleHidden = (id: string, visible: boolean) => {
     const nextHidden = rows.filter((row) => !row.lti && (row.id === id ? !visible : !row.visible)).map((row) => row.id);
-    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden });
+    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: nextHidden, ...storedDialogs });
+  };
+
+  const toggleDialog = (id: string, inDialog: boolean) => {
+    const dialogs = inDialog ? [...dialogIds, id] : dialogIds.filter((dialogId) => dialogId !== id);
+    void persistSlot({ order: orderOf(rows.map((row) => row.id)), hidden: [...hidden], dialogs });
   };
 
   const reorder = (ids: string[]) => {
     const order = orderOf(ids);
     setDraft({ order, persistedOrderKey });
-    void persistSlot({ order, hidden: [...hidden] });
+    void persistSlot({ order, hidden: [...hidden], ...storedDialogs });
   };
 
   const onRowReorder = (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => {
@@ -248,6 +264,23 @@ function TabsArrangement({ entity, slot, routeId, onPersist, lti, children }: Ta
             checked={row.visible && !row.hiddenAbove}
             disabled={row.hiddenAbove}
             onCheckedChange={(visible) => toggleHidden(row.id, visible)}
+          />
+        ),
+    },
+    {
+      key: 'dialog',
+      name: t('c:dialog'),
+      width: 64,
+      cellClass: firstLineCellClass,
+      headerCellClass: 'justify-center',
+      renderCell: ({ row, tabIndex }) =>
+        row.dialogCapable &&
+        !isUnplaced(row) && (
+          <Switch
+            aria-label={`${row.name}: ${t('c:dialog')}`}
+            tabIndex={tabIndex}
+            checked={row.inDialog}
+            onCheckedChange={(inDialog) => toggleDialog(row.id, inDialog)}
           />
         ),
     },

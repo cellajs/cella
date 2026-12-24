@@ -3,6 +3,7 @@
 import { notFound, type ParsedLocation, redirect } from '@tanstack/react-router';
 import { listOrganizations } from 'sdk';
 import { isLinkCode } from 'shared/short-link';
+import type { TabGuardMatch } from '~/modules/common/page/tab-routes';
 import { guardChannelTabs } from '~/modules/entities/use-channel-tab-options';
 import { findOrganizationByIdOrSlug, organizationQueryOptions } from '~/modules/organization/query';
 import { resolveChannelBySlug } from '~/query/lists/resolve-channel-by-slug';
@@ -38,7 +39,7 @@ export const organizationLayoutBeforeLoad = async ({ params, cause }: Organizati
 
 interface OrganizationTabsBeforeLoadArgs {
   context: OrganizationRouteContext;
-  matches: readonly { routeId: string; fullPath: string; params: unknown }[];
+  matches: readonly TabGuardMatch[];
 }
 
 export const organizationTabsBeforeLoad = async ({ context, matches }: OrganizationTabsBeforeLoadArgs): Promise<void> => {

@@ -56,8 +56,8 @@ Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is r
 
 | Situation | Response | Why |
 | --- | --- | --- |
-| Tenant is missing, inactive, not bound to the actor, or not the API key's tenant | `403` `forbidden`, `resource: 'tenant'` | Tenant IDs are not secret; one uniform response states "not yours" |
-| Unreadable or missing resource inside a tenant (org, channel, product, home channel in list/create, invitation) | `404` `not_found`, `entityType` | Returning 403 would confirm the ID exists (tokens missing a secondary entity scope also get 404, except on create's home channel) |
+| Organization in the URL is missing, not bound to the actor, or not the API key's organization, or its tenant is inactive | `403` `forbidden`, `resource: 'tenant'` | One uniform response states "not yours" and confirms no ID |
+| Unreadable or missing resource inside an organization (channel, product, home channel in list/create, invitation), or the organization itself for a bound actor who cannot read it | `404` `not_found`, `entityType` | Returning 403 would confirm the ID exists (tokens missing a secondary entity scope also get 404, except on create's home channel) |
 | Denied action on a readable row, denied create in a readable home, or bulk call where nothing is allowed | `403` `forbidden`, `entityType` | Caller can already read the target |
 | API key or access token lacks all scopes declared by the route | `403` `forbidden`, `reason: 'insufficient_scope'`, `scope` | Runs before loading any row; confirms no ID |
 | Channel members, invitation list, or invite request without `user` read at that channel | `403` `forbidden`, `entityType: 'user'` | Caller can read the channel; identifies the unreadable entity type |
@@ -65,6 +65,6 @@ Caller-triggered rejections log at `warn` or `info` with no log ID (`error` is r
 | Assigning a higher role, or acting on a higher-ranked member or service account | `403` `forbidden`, `reason: 'role_exceeds_actor'`, `role` | Identifies the disallowed role |
 | Disallowed list option (such as filtering by another user's role) | `403` `forbidden`, `reason` | Rejected rather than silently dropped |
 | Another user the caller cannot see (missing or unseen) | `403` `forbidden`, `entityType: 'user'` | Hides whether the account exists |
-| Slug already used: an organization slug by any organization, a channel slug by the same channel type in the organization | `slug_exists` on create/rename; slug check returns `200 { available }` | An organization slug is unique across tenants: it is the organization's name in the URL. Channel slugs below it are unique per organization only, avoiding cross-tenant disclosure |
+| Slug already used: an organization slug by any organization, a channel slug by the same channel type in the organization | `slug_exists` on create/rename; slug check returns `200 { available }` | An organization slug is unique across tenants: it is the organization's name in the URL. A signed-in user can learn that a slug is held, never by which organization. Channel slugs below it are unique per organization only, avoiding cross-tenant disclosure |
 
 For sign-in, token, quota, and step-up errors, see [Authentication](../AUTHENTICATION.md#error-responses).

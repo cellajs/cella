@@ -172,6 +172,10 @@ export function isPlacementHidden(
   return !item.locked && (options.slotConfig?.hidden ?? []).includes(item.id);
 }
 
+/** The narrowest layer that stores a list decides: the channel's stack, then the app's arrangement. */
+export const dialogTabIds = (slot: Slot, slotConfig?: SlotToolsConfig): readonly string[] =>
+  slotConfig?.dialogs ?? appConfig.arrangements[slot]?.dialogs ?? [];
+
 /** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {
   const { order = [], hidden = [] } = appConfig.arrangements[slot] ?? {};

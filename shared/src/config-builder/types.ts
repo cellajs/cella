@@ -329,6 +329,8 @@ export interface SlotArrangement {
   readonly order?: readonly string[];
   /** Hidden from the slot, including `locked` placements. */
   readonly hidden?: readonly string[];
+  /** In a `<channel>.tabs` slot: tabs that open in a dialog over the tab on screen; a channel's stored list replaces it. */
+  readonly dialogs?: readonly string[];
 }
 
 /** How the app navigates; `C` is its channel types. */

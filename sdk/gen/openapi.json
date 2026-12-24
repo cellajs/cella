@@ -3876,6 +3876,15 @@
                     },
                     "maxItems": 100,
                     "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                  },
+                  "dialogs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 255
+                    },
+                    "maxItems": 100,
+                    "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                   }
                 }
               },
@@ -3899,6 +3908,15 @@
                     },
                     "maxItems": 100,
                     "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                  },
+                  "dialogs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 255
+                    },
+                    "maxItems": 100,
+                    "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                   }
                 }
               }
@@ -18824,6 +18842,15 @@
                             },
                             "maxItems": 100,
                             "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                          },
+                          "dialogs": {
+                            "type": ["array", "null"],
+                            "items": {
+                              "type": "string",
+                              "maxLength": 255
+                            },
+                            "maxItems": 100,
+                            "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                           }
                         }
                       },
@@ -18847,6 +18874,15 @@
                             },
                             "maxItems": 100,
                             "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                          },
+                          "dialogs": {
+                            "type": ["array", "null"],
+                            "items": {
+                              "type": "string",
+                              "maxLength": 255
+                            },
+                            "maxItems": 100,
+                            "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                           }
                         }
                       }
@@ -18974,6 +19010,15 @@
                             },
                             "maxItems": 100,
                             "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                          },
+                          "dialogs": {
+                            "type": ["array", "null"],
+                            "items": {
+                              "type": "string",
+                              "maxLength": 255
+                            },
+                            "maxItems": 100,
+                            "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                           }
                         }
                       },
@@ -18997,6 +19042,15 @@
                             },
                             "maxItems": 100,
                             "description": "Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored."
+                          },
+                          "dialogs": {
+                            "type": ["array", "null"],
+                            "items": {
+                              "type": "string",
+                              "maxLength": 255
+                            },
+                            "maxItems": 100,
+                            "description": "Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default."
                           }
                         }
                       }
