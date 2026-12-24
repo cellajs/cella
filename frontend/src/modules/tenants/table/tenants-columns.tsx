@@ -91,6 +91,16 @@ export const useColumns = () => {
       ),
     },
     {
+      key: 'slug',
+      name: t('c:slug'),
+      minBreakpoint: 'md',
+      resizable: true,
+      minWidth: 120,
+      placeholderValue: '-',
+      renderCell: ({ row }) => row.organization && <HighlightText text={row.organization.slug} />,
+      exportValue: (row) => row.organization?.slug,
+    },
+    {
       // One action per row: join an organization or open one you are in; on mobile only its icon shows.
       key: 'access',
       name: t('c:access'),
