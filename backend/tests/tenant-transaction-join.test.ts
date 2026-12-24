@@ -59,7 +59,7 @@ describe('joining an open tenant transaction', () => {
     });
   });
 
-  it('rejects to open a transaction for an organization id that is not a UUID', async () => {
+  it('must not open a transaction for an organization id that is not a UUID', async () => {
     await expect(tenantReadById('not-a-uuid', async () => {})).rejects.toThrow('not a UUID');
     await expect(tenantWriteById('not-a-uuid', async () => {})).rejects.toThrow('not a UUID');
   });
