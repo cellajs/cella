@@ -46,7 +46,7 @@ export function overrideConfig<T extends object>(target: T, overrides: { [K in k
 export const transloaditTestKeys = { TRANSLOADIT_KEY: 'test-transloadit-key', TRANSLOADIT_SECRET: 'test-transloadit-secret' };
 
 /** Transloadit's response to creating an Assembly that is still uploading. */
-export const assemblyCreatedAnswer = (assemblyId: string) =>
+export const assemblyCreatedResponse = (assemblyId: string) =>
   new Response(
     JSON.stringify({
       ok: 'ASSEMBLY_UPLOADING',

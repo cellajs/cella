@@ -13,10 +13,10 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 export const connectionKinds = ['sso', 'lti'] as const;
 export type ConnectionKind = (typeof connectionKinds)[number];
 
-/** `pending` until the institution activates the service at the federation; `disabled` refuses sign-ins. */
+/** `pending` until the institution activates the service at the federation; `disabled` rejects sign-ins. */
 export const connectionStatuses = ['pending', 'active', 'disabled'] as const;
 
-/** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its refusal. */
+/** The unique pair of an LTI connection's issuer and client id, across tenants; `pgConstraintMap` names its rejection. */
 export const ltiClientIdIndex = 'connections_issuer_client_id_idx';
 
 /** A tenant's trusted identity source, outside RLS because a sign-in reads it before any transaction names a tenant. */
@@ -52,7 +52,7 @@ export const connectionsTable = defineTable(
     uniqueIndex('connections_organization_id_kind_idx').on(table.organizationId, table.kind).where(sql`${table.kind} = 'sso'`),
     // A launch finds its connection by issuer and client id across all tenants.
     uniqueIndex(ltiClientIdIndex).on(table.issuer, table.clientId),
-    // A `pending` LTI connection holds its key but no client id until the platform answers its registration.
+    // A `pending` LTI connection holds its key but no client id until the platform responds to its registration.
     check(
       'connections_kind_check',
       sql`(${table.kind} = 'sso' AND ${table.federation} IS NOT NULL) OR (${table.kind} = 'lti' AND ${table.issuer} IS NOT NULL AND ${table.privateJwk} IS NOT NULL AND (${table.clientId} IS NOT NULL OR ${table.status} = 'pending'))`,

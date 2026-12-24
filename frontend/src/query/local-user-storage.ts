@@ -57,8 +57,8 @@ function bindLocalUser(userId: string): void {
   keepDatabaseOffline();
   resetPersister();
   const rehydrations = localUserStores.map(({ store }) => store().persist.rehydrate());
-  readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((answered) => {
-    if (answered || getLocalUserDb() !== db) return;
+  readyPromise = settleOrReport('local_user_db.bind', longWaitMs, Promise.all([...rehydrations, restoreQueryCache()])).then((succeeded) => {
+    if (succeeded || getLocalUserDb() !== db) return;
     // The browser tab runs without a database until its next load. Closed and reset, a late read fills nothing:
     // it would put stored state over what the page loaded since.
     closeLocalUserDb();

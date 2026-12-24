@@ -13,7 +13,7 @@ const workLimiter = () => rateLimiter('limit', `scope_${nanoid(8)}`, ['ip'], { l
 
 /** Charging inside a request is proven in tests/security/oauth-metadata-fetch-limit.test.ts. */
 describe('chargeLimiter', () => {
-  it('refuses to charge outside a request, so the caller can refuse the work', async () => {
+  it('does not charge outside a request, so the caller can reject the work', async () => {
     expect(await chargeLimiter(workLimiter())).toBe(false);
   });
 });

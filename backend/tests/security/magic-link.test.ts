@@ -25,7 +25,7 @@ import {
   createTestUser,
   emailedLink,
   emailsTo,
-  expectRefusal,
+  expectRejection,
   insertTestSession,
   insertTestToken,
   maintenanceDb,
@@ -76,7 +76,7 @@ describe('magic link replay', async () => {
       path: { kind: 'magic', token: raw },
       headers: { ...defaultHeaders, Cookie: authCookie('magic', nanoid(40)) },
     });
-    await expectRefusal({ response, error }, 401, 'magic_opened');
+    await expectRejection({ response, error }, 401, 'magic_opened');
     expect(cookieChange(response, 'session')).toBeUndefined();
   });
 
@@ -92,11 +92,11 @@ describe('magic link replay', async () => {
     expect(cookieChange(first.response, 'session')).toBe('set');
 
     const second = await click();
-    await expectRefusal(second, 401, 'magic_opened');
+    await expectRejection(second, 401, 'magic_opened');
     expect(second.error).toMatchObject({ severity: 'info' });
     expect(cookieChange(second.response, 'session')).toBeUndefined();
 
-    // Of two clicks at once, exactly one signs in and the other is refused with `magic_opened`.
+    // Of two clicks at once, exactly one signs in and the other is rejected with `magic_opened`.
     const next = await magicLink(user);
     const overlapping = await Promise.all(
       [0, 1].map(() =>
@@ -110,7 +110,7 @@ describe('magic link replay', async () => {
     expect(overlapping.find(({ response }) => response.status === 401)?.error).toMatchObject({ type: 'magic_opened' });
   });
 
-  it('still refuses an opened link past its window as expired', async () => {
+  it('still rejects an opened link past its window as expired', async () => {
     const user = await createTestUser(`window-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await magicLink(user, { singleUse: nanoid(40) });
     await db
@@ -119,7 +119,7 @@ describe('magic link replay', async () => {
       .where(eq(tokensTable.id, row.id));
 
     const { error, response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: defaultHeaders });
-    await expectRefusal({ response, error }, 401, 'magic_expired');
+    await expectRejection({ response, error }, 401, 'magic_expired');
     expect(cookieChange(response, 'session')).toBeUndefined();
     expect(response.headers.get('referrer-policy')).toBe('no-referrer');
   });
@@ -213,7 +213,7 @@ describe('magic link opened in another browser', async () => {
 
   it('must not confirm a link this browser does not hold', async () => {
     const { error, response } = await call(confirmMagicLink, { headers: defaultHeaders });
-    await expectRefusal({ response, error }, 401, 'magic_expired');
+    await expectRejection({ response, error }, 401, 'magic_expired');
     expect(cookieChange(response, 'session')).toBeUndefined();
   });
 
@@ -224,7 +224,7 @@ describe('magic link opened in another browser', async () => {
 
     const cookies = [await createTestSession(victim), authCookie('magic-held', raw)].join('; ');
     const { error, response } = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: cookies } });
-    await expectRefusal({ response, error }, 409, 'user_mismatch');
+    await expectRejection({ response, error }, 409, 'user_mismatch');
     expect(await openedAt(row.id)).toBeNull();
   });
 
@@ -281,11 +281,11 @@ describe('magic link planted in the database', async () => {
       .returning();
 
     const opened = await call(openLinkToken, { path: { kind: 'magic', token: chosen }, headers: defaultHeaders });
-    await expectRefusal(opened, 401, 'magic_not_found');
+    await expectRejection(opened, 401, 'magic_not_found');
     expect(cookieChange(opened.response, 'session')).toBeUndefined();
 
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: authCookie('magic-held', chosen) } });
-    await expectRefusal(confirmed, 401, 'magic_not_found');
+    await expectRejection(confirmed, 401, 'magic_not_found');
     expect(cookieChange(confirmed.response, 'session')).toBeUndefined();
     expect((await tokenRow(row.id))?.redeemedAt).toBeNull();
   });
@@ -311,7 +311,7 @@ describe('magic-link sign-up', async () => {
     const emailed = emailsTo(email).length;
     const { response } = await call(sendMagicLink, { body: { email }, headers: defaultHeaders });
     expect(response.status).toBe(204);
-    // The link goes out after the answer.
+    // The link goes out after the response.
     await vi.waitFor(() => expect(emailsTo(email)).toHaveLength(emailed + 1));
     const { url, token: rawToken } = emailedLink('magicLinkUrl');
     expect(url).toBe(`${appConfig.apiAuthUrl}/invoke-token/magic/${rawToken}`);
@@ -391,7 +391,7 @@ describe('magic-link sign-up', async () => {
     closeRegistration();
 
     const { error, response } = await openLink(rawToken, requestedHere);
-    await expectRefusal({ response, error }, 403, 'sign_up_restricted');
+    await expectRejection({ response, error }, 403, 'sign_up_restricted');
     expect((await rowsFor(email)).users).toHaveLength(0);
   });
 
@@ -415,7 +415,7 @@ describe('magic-link sign-up', async () => {
     closeRegistration();
 
     const { error, response } = await openLink(rawToken, requestedHere);
-    await expectRefusal({ response, error }, 403, 'sign_up_restricted');
+    await expectRejection({ response, error }, 403, 'sign_up_restricted');
     expect(cookieChange(response, 'session')).toBeUndefined();
     expect((await rowsFor(email)).users).toHaveLength(0);
     expect(await tokensFor(email)).toEqual([expect.objectContaining({ redeemedAt: null, userId: null })]);
@@ -428,7 +428,7 @@ describe('magic-link sign-up', async () => {
 
     const cookies = [await createTestSession(victim), authCookie('magic-held', rawToken)].join('; ');
     const { error, response } = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: cookies } });
-    await expectRefusal({ response, error }, 409, 'user_mismatch');
+    await expectRejection({ response, error }, 409, 'user_mismatch');
     expect((await rowsFor(email)).users).toHaveLength(0);
     expect(await tokensFor(email)).toEqual([expect.objectContaining({ redeemedAt: null, userId: null })]);
   });
@@ -460,7 +460,7 @@ describe('magic-link sign-up', async () => {
     expect(tokens[0].secretHash).toBe(hashToken(second.rawToken));
 
     const { error, response } = await openLink(first.rawToken, first.requestedHere);
-    await expectRefusal({ response, error }, 401, 'magic_not_found');
+    await expectRejection({ response, error }, 401, 'magic_not_found');
   });
 });
 
@@ -491,14 +491,14 @@ describe('magic link in a browser with a stale session cookie', async () => {
     }
   });
 
-  it('still refuses a link while an active session of another account is in the browser (positive control)', async () => {
+  it('still rejects a link while an active session of another account is in the browser (positive control)', async () => {
     const owner = await createTestUser(`owner-${nanoid(6)}@security-test.com`.toLowerCase());
     const other = await createTestUser(`other-${nanoid(6)}@security-test.com`.toLowerCase());
     const { raw, row } = await magicLink(owner);
     const cookies = [await createTestSession(other), authCookie('magic-requested', row.id)].join('; ');
 
     const { error, response } = await call(openLinkToken, { path: { kind: 'magic', token: raw }, headers: { ...defaultHeaders, Cookie: cookies } });
-    await expectRefusal({ response, error }, 409, 'user_mismatch');
+    await expectRejection({ response, error }, 409, 'user_mismatch');
     expect(cookieChange(response, 'session')).toBeUndefined();
   });
 

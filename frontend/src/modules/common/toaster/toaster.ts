@@ -67,10 +67,10 @@ export const toastOffline = (): void => {
   toaster.warning(i18n.t('c:action.offline.text'));
 };
 
-export const toastDeleteResult = (resource: TKey, total: number, refused = 0) => {
-  const count = total - refused;
+export const toastDeleteResult = (resource: TKey, total: number, rejected = 0) => {
+  const count = total - rejected;
   if (count === 1) toaster.success(i18n.t('c:success.delete_resource', { resource: i18n.t(resource) }));
   if (count > 1) toaster.success(i18n.t('c:success.delete_resource_counted', { count, resource: i18n.t(resource, { count }) }));
-  if (refused === 1) toaster.warning(i18n.t('error:delete_resource', { resource: i18n.t(resource) }));
-  if (refused > 1) toaster.warning(i18n.t('error:delete_resource_counted', { count: refused, resource: i18n.t(resource, { count: refused }) }));
+  if (rejected === 1) toaster.warning(i18n.t('error:delete_resource', { resource: i18n.t(resource) }));
+  if (rejected > 1) toaster.warning(i18n.t('error:delete_resource_counted', { count: rejected, resource: i18n.t(resource, { count: rejected }) }));
 };

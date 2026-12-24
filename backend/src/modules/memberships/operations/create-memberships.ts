@@ -31,7 +31,7 @@ type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { ou
 
 /**
  * Invites each address as its plan says, for an inviter who may update the channel and read its people.
- * An earlier invitation at a role the inviter may not hand out is left out as refused.
+ * An earlier invitation at a role the inviter may not hand out is left out as rejected.
  * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
  */
 export async function createMembershipsOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
@@ -53,7 +53,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
   const mayResend = ({ invitation }: Planned<'resend'>) =>
     checkRoleAssignment(accessFrom(stored), { channel: row, role: invitation.role, action: 'update' });
   const resends = planned('resend').filter(mayResend);
-  const refusedEmails = planned('resend')
+  const rejectedEmails = planned('resend')
     .filter((item) => !mayResend(item))
     .map(({ email }) => email);
   const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
@@ -102,7 +102,7 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
     return { createdMemberships, inserted };
   });
-  // Refused seats or a failed write send no email: what the take reserved goes back.
+  // Rejected seats or a failed write send no email: what the take reserved goes back.
   const { createdMemberships, inserted } = await writing.catch(async (error: unknown) => {
     await refundInvitationEmails(ctx, taken);
     throw error;
@@ -128,6 +128,6 @@ export async function createMembershipsOp(ctx: UserContext & OrgContext, { email
     channelId,
   });
 
-  const outcomes = plan.filter(({ email }) => !refusedEmails.includes(email)).map(toInviteOutcome);
-  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, refusedEmails, draft };
+  const outcomes = plan.filter(({ email }) => !rejectedEmails.includes(email)).map(toInviteOutcome);
+  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, rejectedEmails, draft };
 }

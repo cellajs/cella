@@ -94,7 +94,7 @@ describe('parseMediaRef', () => {
     expect(kindOf(`/${ownKey}`, { organizationId: '' })).toBe('invalid');
   });
 
-  it('refuses empty and shapeless input', () => {
+  it('rejects empty and shapeless input', () => {
     for (const ref of ['', ' ', 'image.png', 'attachment-key-123', `${organizationId} `, `x${ownKey}`]) {
       expect(kindOf(ref), JSON.stringify(ref)).toBe('invalid');
     }

@@ -4,7 +4,7 @@ import { html } from 'hono/html';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { RequestContext } from '#/core/context';
 import { i18n } from '#/lib/i18n';
-import { anyFrameAncestor, protocolPage, refusalOf } from '#/lib/protocol-page';
+import { anyFrameAncestor, protocolPage, rejectionOf } from '#/lib/protocol-page';
 
 /** Tells the platform the registration ended, framed or in a window it opened (LTI Dynamic Registration 1.0, 3.7). */
 const closeScript =
@@ -23,8 +23,8 @@ const registrationEndPage = (ctx: RequestContext, body: ReturnType<typeof html>,
 export const registeredPage = (ctx: RequestContext) => registrationEndPage(ctx, html`<p>${i18n.t('backend:lti.registered')}</p>`, closeScript, 200);
 
 /** Error page for a rejected registration, showing the reason and a button that sends the close message. */
-export const registrationRefusalPage = (ctx: RequestContext, err: unknown) => {
-  const { title, text, status } = refusalOf(ctx, err);
+export const registrationRejectionPage = (ctx: RequestContext, err: unknown) => {
+  const { title, text, status } = rejectionOf(ctx, err);
   const body = html`<h1>${title}</h1>
     <p>${text}</p>
     <button type="button" id="close">${i18n.t('c:close')}</button>`;

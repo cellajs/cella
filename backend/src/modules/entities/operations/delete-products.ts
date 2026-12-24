@@ -77,8 +77,8 @@ interface DeleteProductsInput<T extends TombstoneTable, R> {
 export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
   ctx: ActorContext,
   { entityType, table, ids, stx = createServerStx(), onDelete }: DeleteProductsInput<T, R>,
-): Promise<{ results: []; refusedIds: string[]; onDeleteResult?: R }> {
-  const { allowedIds, refusedIds, onDeleteResult } = await tenantWrite(ctx, async (txCtx) => {
+): Promise<{ results: []; rejectedIds: string[]; onDeleteResult?: R }> {
+  const { allowedIds, rejectedIds, onDeleteResult } = await tenantWrite(ctx, async (txCtx) => {
     // Locks target rows until the tombstone commits.
     const split = await splitDeleteByPermission(txCtx, table, entityType, ids);
     if (!split.allowedIds.length) return { ...split, onDeleteResult: undefined };
@@ -88,5 +88,5 @@ export async function deleteProductsOp<T extends TombstoneTable, R = undefined>(
 
   if (allowedIds.length) log.info('Products deleted', { entityType, ids: allowedIds });
 
-  return { results: [], refusedIds, onDeleteResult };
+  return { results: [], rejectedIds, onDeleteResult };
 }

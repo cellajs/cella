@@ -3,7 +3,7 @@
 import type { YjsDocKey } from 'shared';
 import * as Y from 'yjs';
 import { ApiError, isUpdateRequired } from '~/lib/api';
-import { type FinalAnswer, pullYjsDiff, pushYjsDiff } from '~/modules/common/yjs/query';
+import { pullYjsDiff, pushYjsDiff, type ServerEndReason } from '~/modules/common/yjs/query';
 import type { StoreProof } from '~/modules/common/yjs/store-writer';
 import type { ParkReason } from '~/query/local-user-db';
 
@@ -46,7 +46,7 @@ export interface HttpLinkPort {
 }
 
 // A 409 `seedId` is the server's current seed id, or null when no document exists yet.
-type Failure = { type: 'end'; reason: FinalAnswer } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
+type Failure = { type: 'end'; reason: ServerEndReason } | { type: 'conflict'; seedId: string | null } | { type: 'retry' };
 
 function classify(error: unknown): Failure {
   if (!(error instanceof ApiError)) return { type: 'retry' };
@@ -54,7 +54,7 @@ function classify(error: unknown): Failure {
   if (error.status === 404) return { type: 'end', reason: 'deleted' };
   // Release mismatch: wait for the page update.
   if (isUpdateRequired(error)) return { type: 'retry' };
-  if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'refused' };
+  if (error.status === 400 || error.status === 413) return { type: 'end', reason: 'rejected' };
   if (error.status === 409) {
     const seedId = error.seedId;
     return { type: 'conflict', seedId: typeof seedId === 'string' ? seedId : null };
@@ -141,7 +141,7 @@ export class HttpLink {
     this.handshake = 'pending';
     this.oversized = false;
     this.entering = (async () => {
-      if (!(await this.pullUntilAnswered(count))) return false;
+      if (!(await this.pullUntilResponded(count))) return false;
       this.entered = true;
       this.pullTimer = setInterval(this.pullForEditor, httpPullMs);
       window.addEventListener('focus', this.handleFocus);
@@ -203,14 +203,14 @@ export class HttpLink {
   private async requestPull(count: number): Promise<boolean> {
     this.lastPullAt = Date.now();
     try {
-      const answer = await pullYjsDiff(this.port.docRef, Y.encodeStateVector(this.doc));
+      const diff = await pullYjsDiff(this.port.docRef, Y.encodeStateVector(this.doc));
       if (!this.isCurrent(count)) return false;
-      if (!this.port.adoptSeedId(answer.seedId)) {
+      if (!this.port.adoptSeedId(diff.seedId)) {
         this.finish('replaced');
         return false;
       }
-      this.port.applyRemote(answer.update);
-      this.serverVector = answer.stateVector;
+      this.port.applyRemote(diff.update);
+      this.serverVector = diff.stateVector;
       return true;
     } catch (error) {
       if (!this.isCurrent(count)) return false;
@@ -232,7 +232,7 @@ export class HttpLink {
   }
 
   // Retries pulls until the API responds or the link disconnects or ends.
-  private async pullUntilAnswered(count: number) {
+  private async pullUntilResponded(count: number) {
     for (let attempt = 0; this.isCurrent(count); attempt++) {
       if (await this.pullOnce(count)) return this.isCurrent(count);
       if (!this.isCurrent(count) || !(await this.wait(retryDelay(attempt), count))) return false;
@@ -266,7 +266,7 @@ export class HttpLink {
           // Missing server document: pull to seed it, then retry immediately.
           if (failure.type === 'conflict' && !pulledForConflict) {
             pulledForConflict = true;
-            if (await this.pullUntilAnswered(count)) continue;
+            if (await this.pullUntilResponded(count)) continue;
             return false;
           }
           if (!(await this.wait(retryDelay(attempt), count))) return false;
@@ -293,7 +293,7 @@ export class HttpLink {
       }
       // Wait for any earlier pull before refreshing the state vector after batching.
       if (this.pulling) await this.pulling.done;
-      if (!(await this.pullUntilAnswered(count))) return false;
+      if (!(await this.pullUntilResponded(count))) return false;
       proof = this.port.handshakeProof();
       update = Y.encodeStateAsUpdate(this.doc, this.serverVector);
       if (update.length > httpChunkBytes) {

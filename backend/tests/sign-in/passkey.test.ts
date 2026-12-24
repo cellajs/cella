@@ -9,7 +9,7 @@ import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { passkeySchema } from '#/modules/auth/flows/passkeys/passkeys-schema';
 import { usersTable } from '#/modules/user/user-db';
 import { defaultHeaders, signUpUser } from '../fixtures';
-import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRefusal, insertPasskey, rawJsonRequest } from '../helpers';
+import { authCookie, createMfaToken, createTestSession, createTestUser, emailsTo, expectRejection, insertPasskey, rawJsonRequest } from '../helpers';
 import { passkeyChallenge, passkeySignIn } from '../security/helpers';
 import { softwarePasskey } from '../software-passkey';
 import { createAppClient } from '../test-client';
@@ -48,12 +48,12 @@ describe('Passkey Authentication', async () => {
       expect(credentialIds).toContain(second.credentialId);
     });
 
-    it('should refuse an MFA challenge without a second-factor challenge in progress', async () => {
+    it('should reject an MFA challenge without a second-factor challenge in progress', async () => {
       const user = await createTestUser(signUpUser.email);
       await db.update(usersTable).set({ mfaRequired: true }).where(eq(usersTable.id, user.id));
 
       const { response: res, error } = await call(generatePasskeyChallenge, { body: { purpose: 'mfa' }, headers: defaultHeaders });
-      await expectRefusal({ response: res, error }, 401, 'mfa-challenge_not_found');
+      await expectRejection({ response: res, error }, 401, 'mfa-challenge_not_found');
     });
   });
 
@@ -61,7 +61,7 @@ describe('Passkey Authentication', async () => {
     it('should reject verification without a challenge', async () => {
       const { passkey } = await userWithPasskey();
 
-      await expectRefusal(await passkeySignIn(passkey.assert(nanoid(43)), ''), 401, 'passkey_verification_failed');
+      await expectRejection(await passkeySignIn(passkey.assert(nanoid(43)), ''), 401, 'passkey_verification_failed');
     });
 
     it.each([
@@ -72,10 +72,10 @@ describe('Passkey Authentication', async () => {
       const { challenge: value, cookie } = await passkeyChallenge('authentication');
 
       const unknown = await passkeySignIn(softwarePasskey({ credentialId }).assert(value), cookie);
-      await expectRefusal(unknown, 404, 'passkey_not_found');
+      await expectRejection(unknown, 404, 'passkey_not_found');
     });
 
-    // Client data past its string cap is refused by the body schema, before verification runs.
+    // Client data past its string cap is rejected by the body schema, before verification runs.
     it.each([
       ['invalid JSON', 'invalid-json', 401, 'passkey_verification_failed'],
       ['very long client data', 'a'.repeat(10000), 400, 'form.too_big'],
@@ -85,13 +85,13 @@ describe('Passkey Authentication', async () => {
       const assertion = passkey.assert(value);
       assertion.response.clientDataJSON = clientDataJSON;
 
-      await expectRefusal(await passkeySignIn(assertion, cookie), status, type);
+      await expectRejection(await passkeySignIn(assertion, cookie), status, type);
     });
   });
 
   describe('Passkey Responses', () => {
     // The schema leaves out the credential id, public key and signature counter; nothing strips a body at runtime.
-    it('should answer a new passkey and the account page with the passkey schema fields only', async () => {
+    it('should return a new passkey and the account page with the passkey schema fields only', async () => {
       const user = await createTestUser(signUpUser.email);
       const sessionCookie = await createTestSession(user);
       const { challenge: value, cookie: challengeCookie } = await passkeyChallenge('registration', sessionCookie);

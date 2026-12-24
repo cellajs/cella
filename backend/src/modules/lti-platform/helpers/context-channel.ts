@@ -28,7 +28,7 @@ interface LtiTabFacts {
 }
 
 /** Error codes explaining why an LTI page tab is blocked from opening or being enabled. */
-export const ltiTabRefusals = [
+export const ltiTabBlockReasons = [
   'lti_tab_switched_off',
   'lti_installation_not_active',
   'lti_tab_type_holds_no_tabs',
@@ -37,7 +37,7 @@ export const ltiTabRefusals = [
 ] as const;
 
 /** Returns the current blocking error code for an LTI page tab, or null when it can open. */
-export const ltiTabRefusal = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabRefusals)[number] | null => {
+export const ltiTabBlockReason = ({ link, account, installation, archivedChannelIds }: LtiTabFacts): (typeof ltiTabBlockReasons)[number] | null => {
   if (!link.enabled) return 'lti_tab_switched_off';
   if (account.status !== 'active') return 'lti_installation_not_active';
   if (!holdsLtiTabs(link.channelType)) return 'lti_tab_type_holds_no_tabs';
@@ -50,6 +50,7 @@ export const ltiTabRefusal = ({ link, account, installation, archivedChannelIds 
  * @throws AppError 403 `lti_tab_channel_archived`, or 409 for any other block reason.
  */
 export const requireLtiTabOpens = (facts: LtiTabFacts, meta: Record<string, string>) => {
-  const refusal = ltiTabRefusal(facts);
-  if (refusal) throw new AppError(refusal === 'lti_tab_channel_archived' ? 403 : 409, refusal, 'warn', { entityType: facts.link.channelType, meta });
+  const blockReason = ltiTabBlockReason(facts);
+  if (blockReason)
+    throw new AppError(blockReason === 'lti_tab_channel_archived' ? 403 : 409, blockReason, 'warn', { entityType: facts.link.channelType, meta });
 };

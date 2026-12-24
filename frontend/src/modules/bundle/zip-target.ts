@@ -22,7 +22,7 @@ type SavePicker = (options: SavePickerOptions) => Promise<FileSystemFileHandle>;
 const hasSavePicker = (target: Window): target is Window & { showSaveFilePicker: SavePicker } => 'showSaveFilePicker' in target;
 
 // A frame of another origin, or a click whose user activation has lapsed, may not show the picker
-const pickerRefusals = new Set(['SecurityError', 'NotAllowedError']);
+const pickerRejections = new Set(['SecurityError', 'NotAllowedError']);
 
 /** Call in a click's own task, which the save picker needs; null when the user closed the picker. */
 export async function openZipTarget(fileName: string): Promise<ZipTarget | null> {
@@ -42,7 +42,7 @@ export async function openZipTarget(fileName: string): Promise<ZipTarget | null>
     } catch (error) {
       if (!(error instanceof DOMException)) throw error;
       if (error.name === 'AbortError') return null;
-      if (!pickerRefusals.has(error.name)) throw error;
+      if (!pickerRejections.has(error.name)) throw error;
     }
   }
 

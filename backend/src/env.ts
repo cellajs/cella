@@ -45,7 +45,7 @@ const publishedSecrets = (): string[] => {
 
 /**
  * The relay's key that matches the signing key, when the relay's differs: a relay started beside the backend reads
- * the same `.env`, and with another key it refuses every editor token.
+ * the same `.env`, and with another key it rejects every editor token.
  * @returns Undefined when the pair matches or either half is absent, as on a deployed API.
  */
 const matchingYjsPublicKey = (privateKey: string | undefined): string | undefined => {
@@ -72,7 +72,7 @@ const envSchema = z
   .object({
     NODB: envFlag('false'),
     DEBUG: envFlag('false'),
-    // A measured development stack, such as a bench's testbed, leaves out the checks of every answer; a test never does.
+    // A measured development stack, such as a bench's testbed, leaves out the checks of every response; a test never does.
     SKIP_AUTHORING_CHECKS: envFlag('false'),
     DATABASE_URL: databaseUrlEnv('runtime_role'),
     // `admin_role`, the maintenance login, which skips RLS as the tables' owner (no BYPASSRLS); only migrate, seed and maintenance need it.
@@ -86,7 +86,7 @@ const envSchema = z
 
     UNSUBSCRIBE_SECRET: secretString('UNSUBSCRIBE_SECRET').optional(),
 
-    // Both keys enable Web Push; unset, VAPID_SUBJECT is the frontend URL, which web-push refuses on http://localhost.
+    // Both keys enable Web Push; unset, VAPID_SUBJECT is the frontend URL, which web-push rejects on http://localhost.
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
@@ -174,7 +174,7 @@ const envSchema = z
     }
     for (const [name, message] of appEnvIssues(values)) ctx.addIssue({ code: 'custom', path: [name], message });
     for (const name of publishedSecrets()) {
-      const message = `${name} equals its public value in .env.example, which tunnel mode refuses: set a fresh value in .env, for example from \`openssl rand -hex 32\``;
+      const message = `${name} equals its public value in .env.example, which tunnel mode rejects: set a fresh value in .env, for example from \`openssl rand -hex 32\``;
       ctx.addIssue({ code: 'custom', path: [name], message });
     }
     const publicKey = matchingYjsPublicKey(values.YJS_TOKEN_PRIVATE_KEY);

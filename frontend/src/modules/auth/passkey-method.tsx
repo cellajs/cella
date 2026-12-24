@@ -26,7 +26,7 @@ export function usePasskeySignIn(purpose: PasskeyVerifyPurpose) {
       if (purpose === 'mfa' && error instanceof ApiError) {
         void navigate({ to: '/error', search: { error: error.type, severity: error.severity } });
       }
-      // A refusal by the server is toasted by the global handler; the browser's own failure (a cancelled prompt) is not
+      // A rejection by the server is toasted by the global handler; the browser's own failure (a cancelled prompt) is not
       if (purpose === 'authentication' && !(error instanceof ApiError)) toaster.error(t('error:passkey_verification_failed'));
     },
   });

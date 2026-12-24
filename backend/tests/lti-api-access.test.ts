@@ -35,7 +35,7 @@ import { resourceUri } from '#/modules/oauth-server/resources';
 import { mockUser } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
 import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { expectRefusal, maintenanceDb } from './helpers';
+import { expectRejection, maintenanceDb } from './helpers';
 import {
   type FakeLtiToolInstall,
   fakeLtiToolRegistration,
@@ -62,10 +62,10 @@ import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal()),
 );
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
 
@@ -186,9 +186,9 @@ describe('LTI installation API access', async () => {
   }
 
   const tokenOf = async (ltiTool: LtiTool, request?: TokenRequest) => {
-    const answer = await requestToken(ltiTool, request);
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    return String(answer.body.access_token);
+    const tokenResponse = await requestToken(ltiTool, request);
+    expect(tokenResponse.status, JSON.stringify(tokenResponse.body)).toBe(200);
+    return String(tokenResponse.body.access_token);
   };
 
   const readMembersAt = async (address: string, accessToken: string) => {
@@ -212,7 +212,7 @@ describe('LTI installation API access', async () => {
     call(listLtiMembers, { path: { ...org.path, channelType: 'organization', channelId }, headers: bearerHeaders(token) });
 
   /**
-   * The fields the issuer posts back for a launch in the browser holding `cookie`: an ID token or a refusal.
+   * The fields the issuer posts back for a launch in the browser holding `cookie`: an ID token or a rejection.
    * `cookie` must be the session that started the launch.
    */
   async function authorizeLaunch(launchToken: string, cookie: string) {
@@ -251,9 +251,9 @@ describe('LTI installation API access', async () => {
     const membershipsUrl = ltiMembershipsUrl(org.path, { channelType: 'organization', channelId: org.org.id });
     expect(claim).toEqual({ context_memberships_url: membershipsUrl, service_versions: ['2.0'] });
 
-    const answer = await requestToken(ltiTool);
-    expect(answer).toMatchObject({ status: 200, body: { token_type: 'Bearer', scope: ltiNrps.scope } });
-    const accessToken = String(answer.body.access_token);
+    const tokenResponse = await requestToken(ltiTool);
+    expect(tokenResponse).toMatchObject({ status: 200, body: { token_type: 'Bearer', scope: ltiNrps.scope } });
+    const accessToken = String(tokenResponse.body.access_token);
     expect(decodeJwt(accessToken)).toMatchObject({
       scope: 'member:read',
       aud: resourceUri({ type: 'api', organizationId: org.org.id }),
@@ -288,9 +288,9 @@ describe('LTI installation API access', async () => {
     });
   });
 
-  // A page reads at most ten batches of people, in id order: a filter on a rare role answers short pages.
+  // A page reads at most ten batches of people, in id order: a filter on a rare role returns short pages.
   // Random ids put the one Instructor on either page: the test reads both.
-  it('answers a page a role filter thins below its limit with a next link, until the course is read', async () => {
+  it('returns a page a role filter thins below its limit with a next link, until the course is read', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
     await addLearners(org, 10 * minLtiMembersPage + 5);
@@ -306,20 +306,20 @@ describe('LTI installation API access', async () => {
     expect(instructors).toEqual([org.admin.id]);
   });
 
-  // NRPS section 3 messages are not built: a read by `rlid` is refused, never answered with the course's members.
-  it("refuses a request for one resource link's members", async () => {
+  // NRPS section 3 messages are not built: a read by `rlid` is rejected and never returns the course's members.
+  it("rejects a request for one resource link's members", async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org);
-    const answer = await call(listLtiMembers, {
+    const result = await call(listLtiMembers, {
       path: { ...org.path, channelType: 'organization', channelId: org.org.id },
       query: { rlid: ltiTool.resourceLinkId },
       headers: bearerHeaders(await tokenOf(ltiTool)),
     });
-    await expectRefusal(answer, 400, 'lti_rlid_unsupported');
+    await expectRejection(result, 400, 'lti_rlid_unsupported');
   });
 
   // Contract: ltijs 7 registers asking for the NRPS scope beside scopes the platform does not serve.
-  it('records an NRPS scope asked for at registration as `member:read`, answers it by its NRPS name, and offers it', async () => {
+  it('records an NRPS scope asked for at registration as `member:read`, returns it by its NRPS name, and offers it', async () => {
     const org = await orgWithAdmin();
     const asked = `${ltiNrps.scope} https://purl.imsglobal.org/spec/lti-ags/scope/score`;
     const response = await registerFakeLtiTool(oauth.issuer, org, fakeLtiToolRegistration({ host: ltiToolHost, jwksUri, scope: asked }));
@@ -339,7 +339,7 @@ describe('LTI installation API access', async () => {
   });
 
   // Attack: a granted scope no route reads would turn on with the first route that reads it.
-  it('records only the scopes a route reads, and refuses granting another that a registration holds', async () => {
+  it('records only the scopes a route reads, and rejects granting another that a registration holds', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org, { scope: `${ltiNrps.scope} organization:read`, approval: null, placed: false });
     const [registered] = await db.select().from(oauthClientsTable).where(eq(oauthClientsTable.id, ltiTool.clientId));
@@ -352,13 +352,13 @@ describe('LTI installation API access', async () => {
     const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
     expect((await call(approveLtiInstallation, { path, headers: org.headers })).data).toMatchObject({ grantedScopes: [] });
     const widened = await call(updateLtiInstallation, { path, body: { grantedScopes: ['organization:read'] }, headers: org.headers });
-    await expectRefusal(widened, 400, 'lti_scope_not_grantable');
+    await expectRejection(widened, 400, 'lti_scope_not_grantable');
     const granted = await call(updateLtiInstallation, { path, body: { grantedScopes: ['member:read'] }, headers: org.headers });
     expect(granted.data).toMatchObject({ grantedScopes: ['member:read'] });
   });
 
   // Privacy: a row carries the personal fields the installation releases, and nothing else about the person.
-  it('answers rows without name, email or picture unless released, and only the name when the name is released', async () => {
+  it('returns rows without name, email or picture unless released, and only the name when the name is released', async () => {
     const org = await orgWithAdmin();
     const silent = await installLtiTool(org);
     const named = await installLtiTool(org, { approval: { releasedFields: ['name'], grantedScopes: ['member:read'] } });
@@ -384,13 +384,13 @@ describe('LTI installation API access', async () => {
       expect(claims).not.toHaveProperty(ltiClaims.namesRoleService);
       expect(claims[ltiClaims.roles]).toEqual([lisInstitutionRoles.administrator]);
       expect((await launch(ltiTool, member.sessionCookie))[ltiClaims.roles]).toEqual([]);
-      await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token), 403, 'forbidden');
     } finally {
       vi.mocked(ltiContextTypes).mockReset();
     }
   });
 
-  describe('the token endpoint refuses', () => {
+  describe('the token endpoint rejects', () => {
     // Attack: an installation acts only once approved, and stops when disabled, for tokens minted before too.
     it('a pending or disabled installation, and one that asked for no scope', async () => {
       const org = await orgWithAdmin();
@@ -404,7 +404,7 @@ describe('LTI installation API access', async () => {
       const accountPath = { ...org.path, serviceAccountId: ltiTool.installationId };
       await call(updateServiceAccount, { path: accountPath, body: { status: 'disabled' }, headers: org.headers });
       expect(await requestToken(ltiTool)).toMatchObject({ status: 401, body: { error: 'invalid_client' } });
-      await expectRefusal(await readMembers(org, minted), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, minted), 401, 'unauthorized');
     });
 
     // Attack: a token carries at most the admin's grant; on the wire only LTI service scope names are known.
@@ -426,36 +426,36 @@ describe('LTI installation API access', async () => {
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
       const narrowed = await call(updateLtiInstallation, { path, body: { grantedScopes: [] }, headers: org.headers });
       expect(narrowed.data).toMatchObject({ requestedScopes: ['member:read'], grantedScopes: [] });
-      await expectRefusal(await readMembers(org, minted), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, minted), 401, 'unauthorized');
       expect(await requestToken(ltiTool)).toMatchObject({ status: 400, body: { error: 'invalid_scope' } });
     });
 
-    // Attack: an assertion that expires far ahead is refused: a leaked one cannot wait long for its single use.
+    // Attack: an assertion that expires far ahead is rejected: a leaked one cannot wait long for its single use.
     it('an assertion signed by another key, for another audience, expired, expiring too far ahead or used twice', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const refusedAs = { status: 401, body: { error: 'invalid_client' } };
+      const rejectedAs = { status: 401, body: { error: 'invalid_client' } };
 
-      expect(await requestToken(ltiTool, { key: strangerKey })).toMatchObject(refusedAs);
-      expect(await requestToken(ltiTool, { audience: 'https://stranger.example.com/token' })).toMatchObject(refusedAs);
-      expect(await requestToken(ltiTool, { audience: [appConfig.oauthUrl, 'https://stranger.example.com/token'] })).toMatchObject(refusedAs);
-      expect(await requestToken(ltiTool, { expiresIn: -300 })).toMatchObject(refusedAs);
-      expect(await requestToken(ltiTool, { expiresIn: 600 })).toMatchObject(refusedAs);
+      expect(await requestToken(ltiTool, { key: strangerKey })).toMatchObject(rejectedAs);
+      expect(await requestToken(ltiTool, { audience: 'https://stranger.example.com/token' })).toMatchObject(rejectedAs);
+      expect(await requestToken(ltiTool, { audience: [appConfig.oauthUrl, 'https://stranger.example.com/token'] })).toMatchObject(rejectedAs);
+      expect(await requestToken(ltiTool, { expiresIn: -300 })).toMatchObject(rejectedAs);
+      expect(await requestToken(ltiTool, { expiresIn: 600 })).toMatchObject(rejectedAs);
 
       const first = await requestToken(ltiTool);
       expect(first.status).toBe(200);
-      expect(await requestToken(ltiTool, { assertion: first.assertion })).toMatchObject(refusedAs);
+      expect(await requestToken(ltiTool, { assertion: first.assertion })).toMatchObject(rejectedAs);
     });
 
     // Attack: a client sets the host the provider builds its token endpoint from; only a published audience passes.
     it('an audience at the host a request names, which a forged host header sets, and takes the published addresses', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const refusedAs = { status: 401, body: { error: 'invalid_client' } };
+      const rejectedAs = { status: 401, body: { error: 'invalid_client' } };
 
-      expect(await requestToken(ltiTool, { audience: `${oauth.issuer}/token` })).toMatchObject(refusedAs);
+      expect(await requestToken(ltiTool, { audience: `${oauth.issuer}/token` })).toMatchObject(rejectedAs);
       const forged = { 'X-Forwarded-Host': 'attacker.example.com', 'X-Forwarded-Proto': 'https' };
-      expect(await requestToken(ltiTool, { audience: 'https://attacker.example.com/oauth/token', headers: forged })).toMatchObject(refusedAs);
+      expect(await requestToken(ltiTool, { audience: 'https://attacker.example.com/oauth/token', headers: forged })).toMatchObject(rejectedAs);
       // The provider takes the token endpoint only at the host the request names: the public host a proxy forwards.
       const { host, protocol } = new URL(appConfig.oauthUrl);
       const proxied = { 'X-Forwarded-Host': host, 'X-Forwarded-Proto': protocol.replace(':', '') };
@@ -471,28 +471,28 @@ describe('LTI installation API access', async () => {
       const elsewhere = resourceUri({ type: 'api', organizationId: other.org.id });
       expect(await requestToken(ltiTool, { resource: elsewhere })).toMatchObject({ status: 400, body: { error: 'invalid_target' } });
       expect((await requestToken(ltiTool, { resource: resourceUri({ type: 'api', organizationId: org.org.id }) })).status).toBe(200);
-      await expectRefusal(await readMembers(other, await tokenOf(ltiTool)), 401, 'unauthorized');
+      await expectRejection(await readMembers(other, await tokenOf(ltiTool)), 401, 'unauthorized');
     });
   });
 
-  describe('the members route refuses', () => {
+  describe('the members route rejects', () => {
     // Attack: an installation reads only the channels where it has a tab that opens; elsewhere it holds no binding.
     it('a channel the installation is not placed in, or no longer, and a channel of another organization', async () => {
       const org = await orgWithAdmin();
       const other = await orgWithAdmin();
       const ltiTool = await installLtiTool(org, { placed: false });
       const token = await tokenOf(ltiTool);
-      await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token), 403, 'forbidden');
 
       ltiTool.resourceLinkId = await placeLtiTool(org, ltiTool.installationId);
       expect((await readMembers(org, token)).response.status).toBe(200);
       expect((await readMembers(org, token, org.org.id.toUpperCase())).response.status).toBe(200);
-      await expectRefusal(await readMembers(org, token, other.org.id), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token, other.org.id), 403, 'forbidden');
       const unknownType = `/organizations/${org.org.id}/lti-members/no-such-type/${org.org.id}`;
-      await expectRefusal(await baseApp.request(unknownType, { headers: bearerHeaders(token) }), 403, 'forbidden');
+      await expectRejection(await baseApp.request(unknownType, { headers: bearerHeaders(token) }), 403, 'forbidden');
 
       await call(deleteLtiResourceLink, { path: { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId }, headers: org.headers });
-      await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token), 403, 'forbidden');
     });
 
     // Attack: the route is for an installation's token alone; no other proof reads members through it.
@@ -500,10 +500,10 @@ describe('LTI installation API access', async () => {
       const org = await orgWithAdmin();
       await installLtiTool(org);
       const key = await serviceAccountWithKey(org.org, org.admin.sessionCookie, { role: memberRole });
-      await expectRefusal(await readMembers(org, key.clientSecret), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, key.clientSecret), 401, 'unauthorized');
       const resource = resourceUri({ type: 'api', organizationId: org.org.id });
       const serviceToken = await clientCredentialsToken(oauth.issuer, key, { scope: 'member:read', resource });
-      await expectRefusal(await readMembers(org, String(serviceToken.body.access_token)), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, String(serviceToken.body.access_token)), 401, 'unauthorized');
 
       const appId = `lti-api-${nanoid(6)}`;
       const redirectUri = 'http://localhost:9999/callback';
@@ -517,14 +517,14 @@ describe('LTI installation API access', async () => {
         sessionCookie: org.admin.sessionCookie,
       });
       expect(consented.status).toBe(200);
-      await expectRefusal(await readMembers(org, String(consented.body.access_token)), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, String(consented.body.access_token)), 401, 'unauthorized');
     });
 
     // Attack: the token opens the routes for installed LTI tools alone, though its course is the organization.
     it("the installation's token on any other route", async () => {
       const org = await orgWithAdmin();
       const token = await tokenOf(await installLtiTool(org));
-      await expectRefusal(await call(getOrganization, { path: org.path, headers: bearerHeaders(token) }), 401, 'unauthorized');
+      await expectRejection(await call(getOrganization, { path: org.path, headers: bearerHeaders(token) }), 401, 'unauthorized');
     });
 
     // Attack: the installation sees the people its role reads, like a member (member-visibility.test.ts).
@@ -537,7 +537,7 @@ describe('LTI installation API access', async () => {
         entry.channelType === 'organization' && entry.role === ltiToolRole ? { ...entry, permissions: { ...entry.permissions, read: 0 } } : entry,
       );
       try {
-        await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+        await expectRejection(await readMembers(org, token), 403, 'forbidden');
       } finally {
         policyMatrix.user = configured;
       }
@@ -545,9 +545,9 @@ describe('LTI installation API access', async () => {
   });
 
   describe("a channel's tabs of LTI tools", () => {
-    // Contract: a channel's Tabs card and the LTI tools card show the fields these lists answer.
+    // Contract: a channel's Tabs card and the LTI tools card show the fields these lists return.
     // A channel holds one tab of an LTI tool; a disabled one is placed nowhere and listed only where it has a tab.
-    it('lists the LTI tabs of a channel and those of an LTI tool, and refuses a second tab and a disabled LTI tool', async () => {
+    it('lists the LTI tabs of a channel and those of an LTI tool, and rejects a second tab and a disabled LTI tool', async () => {
       const org = await orgWithAdmin();
       const reader = await installLtiTool(org);
       const silent = await installLtiTool(org, { approval: { releasedFields: [], grantedScopes: [] }, placed: false });
@@ -566,19 +566,19 @@ describe('LTI installation API access', async () => {
       const tab = { name: 'Peer review', description: null, launchOrigins: [`https://${ltiToolHost}`], createdAt: expect.any(String) };
       const placed = (resourceLinkId: string) => ({ id: resourceLinkId, enabled: true, audience: 'members' });
       expect(dataOf(tabs).results).toEqual([
-        { ...tab, id: reader.installationId, status: 'active', readsMembers: true, refusal: null, resourceLink: placed(reader.resourceLinkId) },
-        { ...tab, id: silent.installationId, status: 'active', readsMembers: false, refusal: null, resourceLink: null },
+        { ...tab, id: reader.installationId, status: 'active', readsMembers: true, blockReason: null, resourceLink: placed(reader.resourceLinkId) },
+        { ...tab, id: silent.installationId, status: 'active', readsMembers: false, blockReason: null, resourceLink: null },
         {
           ...tab,
           id: disabled.installationId,
           status: 'disabled',
           readsMembers: false,
-          refusal: 'lti_installation_not_active',
+          blockReason: 'lti_installation_not_active',
           resourceLink: placed(disabled.resourceLinkId),
         },
       ]);
       const body = { ...channel, installationId: unplaced.installationId };
-      await expectRefusal(await call(createLtiResourceLink, { path: org.path, body, headers: org.headers }), 409, 'lti_installation_not_active');
+      await expectRejection(await call(createLtiResourceLink, { path: org.path, body, headers: org.headers }), 409, 'lti_installation_not_active');
 
       const path = { ...org.path, ltiInstallationId: reader.installationId };
       const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
@@ -589,7 +589,7 @@ describe('LTI installation API access', async () => {
           channelName: org.org.name,
           enabled: true,
           audience: 'members',
-          refusal: null,
+          blockReason: null,
           archived: false,
           isLtiContext: true,
           deletable: true,
@@ -597,7 +597,7 @@ describe('LTI installation API access', async () => {
       ]);
 
       const again = { ...channel, installationId: reader.installationId };
-      await expectRefusal(await call(createLtiResourceLink, { path: org.path, body: again, headers: org.headers }), 409, 'resource_already_exists');
+      await expectRejection(await call(createLtiResourceLink, { path: org.path, body: again, headers: org.headers }), 409, 'resource_already_exists');
     });
 
     // Attack: withdrawing a channel type writes nothing to the tabs: each use asks whether a tab opens.
@@ -610,7 +610,7 @@ describe('LTI installation API access', async () => {
       const bar = async () => dataOf(await call(listLtiResourceLinks, { path: org.path, query: channel, headers: org.headers })).results;
       expect(await tabs()).toEqual([]);
       const body = { ...channel, installationId: ltiTool.installationId };
-      await expectRefusal(await call(createLtiResourceLink, { path: org.path, body, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
+      await expectRejection(await call(createLtiResourceLink, { path: org.path, body, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
 
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
       const allow = (channelTypes: 'organization'[]) => call(updateLtiInstallation, { path, body: { channelTypes }, headers: org.headers });
@@ -624,23 +624,23 @@ describe('LTI installation API access', async () => {
       expect((await allow([])).data).toMatchObject({ channelTypes: [] });
       // The end state of a switch-on that read the LTI tool before the withdrawal and wrote after it.
       await db.update(ltiResourceLinksTable).set({ enabled: true }).where(eq(ltiResourceLinksTable.id, ltiTool.resourceLinkId));
-      await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token), 403, 'forbidden');
       expect(await bar()).toEqual([]);
-      await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
+      await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 409, 'lti_tab_type_not_allowed');
       const installationTabs = await call(listLtiInstallationTabs, { path, headers: org.headers });
-      expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ refusal: 'lti_tab_type_not_allowed' })]);
+      expect(dataOf(installationTabs).results).toEqual([expect.objectContaining({ blockReason: 'lti_tab_type_not_allowed' })]);
       const launchToken = new URL(dataOf(started).url).searchParams.get('token') ?? '';
       expect(await authorizeLaunch(launchToken, org.admin.sessionCookie)).toMatchObject({ error: 'access_denied' });
       expect(await tabs()).toEqual([
         expect.objectContaining({
           id: ltiTool.installationId,
-          refusal: 'lti_tab_type_not_allowed',
+          blockReason: 'lti_tab_type_not_allowed',
           resourceLink: expect.objectContaining({ enabled: true }),
         }),
       ]);
       const switchOff = { path: linkPath, body: { enabled: false }, headers: org.headers };
       expect((await call(updateLtiResourceLink, switchOff)).data).toMatchObject({ enabled: false });
-      await expectRefusal(await call(updateLtiResourceLink, { ...switchOff, body: { enabled: true } }), 409, 'lti_tab_type_not_allowed');
+      await expectRejection(await call(updateLtiResourceLink, { ...switchOff, body: { enabled: true } }), 409, 'lti_tab_type_not_allowed');
 
       expect((await allow(['organization'])).data).toMatchObject({ channelTypes: ['organization'] });
       expect((await call(updateLtiResourceLink, { ...switchOff, body: { enabled: true } })).data).toMatchObject({ enabled: true });
@@ -648,7 +648,7 @@ describe('LTI installation API access', async () => {
     });
 
     // Contract: an LTI tool keys what it stores by the resource link id, which switching a tab off and on keeps.
-    it('keeps the resource link of a tab switched off and on, and refuses its launch and its members while it is off', async () => {
+    it('keeps the resource link of a tab switched off and on, and rejects its launch and its members while it is off', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
       const token = await tokenOf(ltiTool);
@@ -656,19 +656,19 @@ describe('LTI installation API access', async () => {
       const switchTab = (enabled: boolean) => call(updateLtiResourceLink, { path: linkPath, body: { enabled }, headers: org.headers });
 
       expect((await switchTab(false)).data).toMatchObject({ id: ltiTool.resourceLinkId, enabled: false });
-      await expectRefusal(await readMembers(org, token), 403, 'forbidden');
+      await expectRejection(await readMembers(org, token), 403, 'forbidden');
       const barQuery = { channelType: 'organization' as const, channelId: org.org.id };
       const bar = await call(listLtiResourceLinks, { path: org.path, query: barQuery, headers: org.headers });
       expect(dataOf(bar).results).toEqual([]);
       const launch = await call(startLtiLaunch, { path: linkPath, headers: org.headers });
-      await expectRefusal(launch, 409, 'lti_tab_switched_off');
+      await expectRejection(launch, 409, 'lti_tab_switched_off');
 
       expect((await switchTab(true)).data).toMatchObject({ id: ltiTool.resourceLinkId, enabled: true });
       expect((await readMembers(org, token)).response.status).toBe(200);
     });
 
-    // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there answer like a missing tab.
-    it('deletes an LTI tool with its tabs, launches and tokens for an admin, and refuses anyone else', async () => {
+    // Attack: a deleted LTI tool keeps nothing: its old tab and a launch started there get the response of a missing tab.
+    it('deletes an LTI tool with its tabs, launches and tokens for an admin, and rejects anyone else', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
       const token = await tokenOf(ltiTool);
@@ -679,18 +679,18 @@ describe('LTI installation API access', async () => {
 
       const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
-      await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember }), 403, 'forbidden');
+      await expectRejection(await call(deleteLtiInstallation, { path, headers: asMember }), 403, 'forbidden');
       const other = await orgWithAdmin();
       const elsewhere = { ...other.path, ltiInstallationId: ltiTool.installationId };
-      await expectRefusal(await call(deleteLtiInstallation, { path: elsewhere, headers: other.headers }), 404, 'not_found');
+      await expectRejection(await call(deleteLtiInstallation, { path: elsewhere, headers: other.headers }), 404, 'not_found');
       expect((await readMembers(org, token)).response.status).toBe(200);
 
       expect((await call(deleteLtiInstallation, { path, headers: org.headers })).response.status).toBe(204);
-      await expectRefusal(await readMembers(org, token), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, token), 401, 'unauthorized');
       const channel = { channelType: 'organization' as const, channelId: org.org.id };
       const bar = await call(listLtiResourceLinks, { path: org.path, query: channel, headers: org.headers });
       expect(dataOf(bar).results).toEqual([]);
-      await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 404, 'not_found');
+      await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 404, 'not_found');
       const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
       expect(page.status).toBe(401);
 
@@ -703,21 +703,21 @@ describe('LTI installation API access', async () => {
     });
 
     // Attack: a tab lets the LTI tool read the course's people: only who may update the channel manages or lists tabs.
-    it('refuses a member who may not update the channel', async () => {
+    it('rejects a member who may not update the channel', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
       const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
       const headers = { ...defaultHeaders, Cookie: member.sessionCookie };
       const channel = { channelType: 'organization' as const, channelId: org.org.id };
 
-      await expectRefusal(await call(listLtiTabs, { path: org.path, query: channel, headers }), 403, 'forbidden');
+      await expectRejection(await call(listLtiTabs, { path: org.path, query: channel, headers }), 403, 'forbidden');
       const body = { ...channel, installationId: ltiTool.installationId };
-      await expectRefusal(await call(createLtiResourceLink, { path: org.path, body, headers }), 403, 'forbidden');
+      await expectRejection(await call(createLtiResourceLink, { path: org.path, body, headers }), 403, 'forbidden');
       const linkPath = { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId };
-      await expectRefusal(await call(updateLtiResourceLink, { path: linkPath, body: { enabled: false }, headers }), 403, 'forbidden');
-      await expectRefusal(await call(deleteLtiResourceLink, { path: linkPath, headers }), 403, 'forbidden');
+      await expectRejection(await call(updateLtiResourceLink, { path: linkPath, body: { enabled: false }, headers }), 403, 'forbidden');
+      await expectRejection(await call(deleteLtiResourceLink, { path: linkPath, headers }), 403, 'forbidden');
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
-      await expectRefusal(await call(listLtiInstallationTabs, { path, headers }), 403, 'forbidden');
+      await expectRejection(await call(listLtiInstallationTabs, { path, headers }), 403, 'forbidden');
     });
   });
 });

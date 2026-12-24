@@ -31,7 +31,7 @@ export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuEx
     if (rows) return download(rows);
     if (isExporting) return;
     setIsExporting(true);
-    // A promise chain: the React Compiler refuses a `try` without `catch`
+    // A promise chain: the React Compiler rejects a `try` without `catch`
     void readWholeList(exportOptions.fetchRows, { list: exportOptions.filename })
       // A short or failed read saves nothing: a CSV that misses rows reads as complete
       .then(download, () => toaster.error(t('c:export.stopped.text')))

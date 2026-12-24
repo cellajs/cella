@@ -5,7 +5,7 @@ import type { ApiKeyModel } from '#/modules/service-accounts/api-keys-db';
 import type { KeyWithCreator } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 
-/** A key and what `apiKeyRefusal` reads with it, cached under the key hash. */
+/** A key and what `apiKeyRejection` reads with it, cached under the key hash. */
 export interface ApiKeyCacheEntry extends KeyWithCreator {
   apiKey: ApiKeyModel;
   account: ServiceAccountModel;

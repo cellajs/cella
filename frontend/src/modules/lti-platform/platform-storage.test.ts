@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { describe, expect, it } from 'vitest';
-import { answerStorageMessage, type PlatformStorage, storageCapacity } from '~/modules/lti-platform/platform-storage';
+import { type PlatformStorage, replyToStorageMessage, storageCapacity } from '~/modules/lti-platform/platform-storage';
 
 // The draft's required behaviours, and attacks from the page another site serves in the frame.
-describe('answerStorageMessage', () => {
+describe('replyToStorageMessage', () => {
   // Sources compare by identity alone: a port stands in for each window.
   const frame = new MessageChannel().port1;
   const otherWindow = new MessageChannel().port1;
@@ -19,11 +19,11 @@ describe('answerStorageMessage', () => {
   });
   const get = (key: string) => ({ subject: 'lti.get_data', message_id: '2', key });
   const send = (storage: PlatformStorage, data: unknown, origin = toolOrigin) =>
-    answerStorageMessage({ data, origin, source: frame }, scope(storage));
+    replyToStorageMessage({ data, origin, source: frame }, scope(storage));
 
   it('ignores a message from any window but the frame, and one from an opaque origin no reply can address', () => {
     const storage: PlatformStorage = new Map();
-    expect(answerStorageMessage({ data: put('state', 'secret'), origin: toolOrigin, source: otherWindow }, scope(storage))).toBeNull();
+    expect(replyToStorageMessage({ data: put('state', 'secret'), origin: toolOrigin, source: otherWindow }, scope(storage))).toBeNull();
     expect(() => send(storage, put('state', 'secret'), 'null')).not.toThrow();
     expect(send(storage, put('state', 'secret'), 'null')).toBeNull();
     expect(storage.size).toBe(0);
@@ -39,7 +39,7 @@ describe('answerStorageMessage', () => {
     expect(send(storage, get('state'), 'https://stranger.example.com')?.message).toMatchObject({ error: { code: 'key_not_found' } });
   });
 
-  it('clears a key on a put with an omitted or empty value, answered without a value', () => {
+  it('clears a key on a put with an omitted or empty value, and responds without a value', () => {
     const storage: PlatformStorage = new Map();
     send(storage, put('a', 'one'));
     send(storage, put('b', 'two'));
@@ -54,9 +54,9 @@ describe('answerStorageMessage', () => {
     expect(send(storage, put('large', 'x'.repeat(4096 - 'large'.length)), 'https://other.example.com')?.message).not.toHaveProperty('error');
   });
 
-  it('answers storage_exhaustion beyond the limits and drops no other key', () => {
+  it('responds with storage_exhaustion beyond the limits and drops no other key', () => {
     const storage: PlatformStorage = new Map();
-    // The draft's minimum is 500 keys: each of them is accepted, and the first key past the capacity is refused.
+    // The draft's minimum is 500 keys: each of them is accepted, and the first key past the capacity is rejected.
     for (let index = 0; index < Math.max(500, storageCapacity.keys); index++) {
       expect(send(storage, put(`k${index}`, 'v'))?.message).not.toHaveProperty('error');
     }

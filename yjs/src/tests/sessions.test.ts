@@ -330,7 +330,7 @@ describe('active stamps', () => {
     }
   });
 
-  it('must not catch up a session that has not loaded its document: its handshake answers with all of it', async () => {
+  it('must not catch up a session that has not loaded its document: its handshake responds with all of it', async () => {
     const caughtUp = vi.fn();
     setCatchUpHandler(caughtUp);
     try {
@@ -443,7 +443,7 @@ describe('broadcastToCollab', () => {
 describe('sendFrame', () => {
   const frame = new Uint8Array([4, 0]);
 
-  it('must not write to a socket past its own buffer ceiling on a direct send, as a handshake answer makes: it is ended and gets nothing', () => {
+  it('must not write to a socket past its own buffer ceiling on a direct send, as a handshake response makes: it is ended and gets nothing', () => {
     const silent = mockWebSocket({ bufferedAmount: resourceLimits.socket.maxBufferedBytes + 1 });
     sendFrame('org-1', silent, frame);
     expect(silent.terminated).toBe(true);

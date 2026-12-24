@@ -126,10 +126,10 @@ const run = async (service: Service, timeoutMs: number) => {
 
 const healthy = async (child: ChildProcess, name: string, port: number, timeoutMs = 60_000) => {
   const deadline = Date.now() + timeoutMs;
-  let last = 'no answer';
+  let last = 'no response';
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null)
-      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) before /health answered on port ${port}`);
+      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) before /health responded on port ${port}`);
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
       if (response.status === 204) {
@@ -140,7 +140,7 @@ const healthy = async (child: ChildProcess, name: string, port: number, timeoutM
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`${name} /health on port ${port} did not answer 204 within ${timeoutMs / 1000} s (${last})`);
+  throw new Error(`${name} /health on port ${port} did not return 204 within ${timeoutMs / 1000} s (${last})`);
 };
 
 const stop = async (child: ChildProcess, name: string) => {
@@ -208,7 +208,7 @@ try {
   await healthy(apiProcess, 'api internal', ports.internal);
   const cdcProcess = start(cdc);
   await healthy(cdcProcess, 'cdc', ports.cdcHealth);
-  // With yjs off in the config, the bundle loads and exits 0 with no /health to answer.
+  // With yjs off in the config, the bundle loads and exits 0 with no /health to serve.
   const yjsProcess = appConfig.services.yjs.enabled === false ? undefined : start(yjs);
   if (yjsProcess) await healthy(yjsProcess, 'yjs', ports.yjs);
   else await run(yjs, 60_000);
@@ -222,11 +222,11 @@ try {
     backendServiceProcesses.push([child, name]);
   }
 
-  // Catches a service that answers /health and then crashes, e.g. on a missing module it loads late.
+  // Catches a service that serves /health and then crashes, e.g. on a missing module it loads late.
   await new Promise((resolve) => setTimeout(resolve, 3000));
   for (const [child, name] of [[apiProcess, 'api'], [cdcProcess, 'cdc'], [yjsProcess, 'yjs'], ...backendServiceProcesses] as const)
     if (child && (child.exitCode !== null || child.signalCode !== null))
-      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) after answering /health`);
+      throw new Error(`${name} exited (${child.exitCode ?? child.signalCode}) after serving /health`);
 
   for (const [child, name] of backendServiceProcesses.reverse()) if (child) await stop(child, name);
   if (yjsProcess) await stop(yjsProcess, 'yjs');
@@ -248,4 +248,4 @@ if (failure) {
   console.error(`\n✗ ${failure instanceof Error ? failure.message : String(failure)}`);
   process.exit(1);
 }
-console.info('\nThe built services boot, answer /health and stop cleanly.');
+console.info('\nThe built services boot, serve /health and stop cleanly.');

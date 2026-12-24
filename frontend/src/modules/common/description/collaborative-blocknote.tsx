@@ -5,7 +5,7 @@ import { CloudOffIcon, LoaderCircleIcon } from 'lucide-react';
 import { type ComponentProps, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { YjsDocKey } from 'shared';
-import type { YjsRefusal } from 'shared/documents/yjs-protocol';
+import type { YjsRejection } from 'shared/documents/yjs-protocol';
 import { useDelayedFlag } from '~/hooks/use-delayed-flag';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { TKey } from '~/lib/i18n-locales';
@@ -18,11 +18,11 @@ import { UploadHostProvider } from '~/modules/common/blocknote/uploads/upload-ho
 import { type DescriptionConnection, setDescriptionConnection } from '~/modules/common/description/description-connection-store';
 import { getRandomColor } from '~/modules/common/description/random-color';
 import { isYjsEnabled } from '~/modules/common/yjs/boot';
-import { usableToken, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
+import { usableToken, yjsTokenQueryOptions, yjsTokenRejection } from '~/modules/common/yjs/query';
 import { useCreatePending, useIsStoredYDoc, useYjsConnection } from '~/modules/common/yjs/use-yjs-connection';
 import { useCurrentUser } from '~/modules/user/user-store';
 
-// The fill status follows the connection's refusal, which shows its own line; the connection decides `editable`.
+// The fill status follows the connection's rejection, which shows its own line; the connection decides `editable`.
 type PassthroughProps = Omit<
   ComponentProps<typeof BlockNote>,
   'collaboration' | 'defaultValue' | 'onCommit' | 'id' | 'showFillStatus' | 'editable' | 'files'
@@ -62,15 +62,15 @@ const connectingNoticeMs = 1_000;
 const togglingChecklist = checklistExtension({ toggles: true });
 
 /**
- * A token unanswered this long opens the editor on the offline seed: the API's own limit for a late response.
+ * A token still pending this long opens the editor on the offline seed: the API's own limit for a late response.
  * A seed built online can carry another seed id than the relay's, which rebuilds the editor once a token lands.
  */
 const tokenLateMs = 3_000;
 
-const refusalTexts: Record<YjsRefusal | 'other', TKey> = {
+const rejectionTexts: Record<YjsRejection | 'other', TKey> = {
   'too-large': 'c:description_too_large.text',
   'too-deep': 'c:description_too_deep.text',
-  other: 'c:description_refused.text',
+  other: 'c:description_rejected.text',
 };
 
 const connectionTexts: Record<DescriptionConnection, TKey> = {
@@ -134,17 +134,17 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
   const isOnline = useOnlineManager();
   const [userColor] = useState(getRandomColor);
 
-  // A token asked for while the entity's create is pending would answer 404, which reads as a deletion.
+  // A token asked for while the entity's create is pending would get a 404, which reads as a deletion.
   const createWaiting = useCreatePending(entityId);
   const tokenQuery = useQuery({ ...yjsTokenQueryOptions(docRef), enabled: isOnline && !createWaiting });
   const token = usableToken(tokenQuery.data, tokenQuery.error);
-  const tokenRefusal = yjsTokenRefusal(tokenQuery.error);
+  const tokenRejection = yjsTokenRejection(tokenQuery.error);
 
   // A stored document opens without a token, offline too: its editor mounts from storage.
   const stored = useIsStoredYDoc(docRef);
-  // Online with an API that never answers, as behind a captive portal, the probe takes seconds more to call it offline.
-  const tokenLate = useDelayedFlag(isOnline && !token && !stored && !createWaiting && !tokenRefusal, tokenLateMs);
-  // Once ready, the connection stays for the mount even after a token refusal: a stopped editor shows what was typed.
+  // Online with an API that never responds, as behind a captive portal, the probe takes seconds more to call it offline.
+  const tokenLate = useDelayedFlag(isOnline && !token && !stored && !createWaiting && !tokenRejection, tokenLateMs);
+  // Once ready, the connection stays for the mount even after a token rejection: a stopped editor shows what was typed.
   const [joinedId, setJoinedId] = useState<string | null>(null);
   // Offline, a document never stored here opens from `description`, the same seed the server uses.
   const connection = useYjsConnection({
@@ -156,7 +156,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
   if (ready && joinedId !== entityId) setJoinedId(entityId);
 
   // A 404 is a deletion and a 403 lost edit rights, from the token route, the HTTP routes or the relay's close.
-  const endReason = tokenRefusal ?? (connection?.phase === 'ended' ? connection.reason : null);
+  const endReason = tokenRejection ?? (connection?.phase === 'ended' ? connection.reason : null);
   const transport = connection?.phase === 'ready' ? connection.transport : 'none';
   // Not ready yet, or ready from storage before either transport synced it.
   const connecting = isOnline && !endReason && transport === 'none';
@@ -187,7 +187,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
   const connectionView = <ConnectionStatus connection={connectionState} placement={connectionStatus} />;
 
   // Not ready means nothing typed yet; with nothing left to edit, unsaved edits are offered as a copy.
-  if (!connection || !ready || endReason === 'deleted' || endReason === 'denied' || endReason === 'refused') {
+  if (!connection || !ready || endReason === 'deleted' || endReason === 'denied' || endReason === 'rejected') {
     return (
       <>
         {status && <EditorStatus text={status} />}
@@ -200,7 +200,7 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
   return (
     <>
       {status && <EditorStatus text={status} />}
-      {connection.refusal && !endReason && <EditorStatus text={t(refusalTexts[connection.refusal])} />}
+      {connection.rejection && !endReason && <EditorStatus text={t(rejectionTexts[connection.rejection])} />}
       {connection.storageFailed && <EditorStatus text={t('c:storage_unavailable.text')} />}
       <BlockNote
         // New per rebuilt document, so the editor binds the new fragment.
@@ -215,8 +215,8 @@ function CollaborativeHost({ docRef, description, onCommit, staticView, connecti
           presenceLive: connection.presenceLive,
         }}
         {...blockNoteProps}
-        // The refusal's line shows alone: it and the fill status both ask to shorten the description
-        showFillStatus={!connection.refusal}
+        // The rejection's line shows alone: it and the fill status both ask to shorten the description
+        showFillStatus={!connection.rejection}
         onFocus={() => {
           connection.setStored();
           blockNoteProps.onFocus?.();

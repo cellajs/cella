@@ -26,14 +26,14 @@ function run(): SideEffectBlock {
     return { name: getTableName(table), drafts: hasPublishedAt(table), home };
   });
 
-  const refusal = "RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;";
-  /** A branch per numbered table and the refusal for any other. With no numbered table the refusal stands alone: an `IF` needs a branch. */
+  const rejection = "RAISE EXCEPTION '% is not a numbered table', TG_TABLE_NAME;";
+  /** A branch per numbered table and the rejection for any other. With no numbered table the rejection stands alone: an `IF` needs a branch. */
   const perTable = (branch: (table: (typeof tables)[number]) => string) =>
     tables.length === 0
-      ? `  ${refusal}`
+      ? `  ${rejection}`
       : [
           ...tables.map((table, i) => `  ${i === 0 ? 'IF' : 'ELSIF'} TG_TABLE_NAME = ${literal(table.name)} THEN\n${branch(table)}`),
-          `  ELSE\n    ${refusal}\n  END IF;`,
+          `  ELSE\n    ${rejection}\n  END IF;`,
         ].join('\n');
 
   // Each table reads its own ancestor columns: a branch is planned only when it runs, so the others never resolve.
@@ -64,7 +64,7 @@ function run(): SideEffectBlock {
     const updateTrigger = `${name}_number_update_trigger`;
     const args = drafts ? ['drafts'] : [];
     return [
-      // A table numbered for the first time numbers its rows at 0 before its update trigger exists, which would refuse that update.
+      // A table numbered for the first time numbers its rows at 0 before its update trigger exists, which would reject that update.
       `DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = ${literal(inPublic(name))}::regclass AND tgname = ${literal(updateTrigger)}) THEN
@@ -95,7 +95,7 @@ END $$;`,
     ];
   });
 
-  // Before the function stops naming its table: a type that left `numberedProducts` would have every write refused.
+  // Before the function stops naming its table: a type that left `numberedProducts` would have every write rejected.
   // Only a table that holds such a trigger is locked.
   const dropStaleTriggers = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 DO $$

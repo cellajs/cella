@@ -124,7 +124,7 @@ describe('catchup processor (lane-driven)', () => {
     vi.clearAllMocks();
   });
 
-  it('fetches the gap of the tab that processes the answer: a follower behind the leader reads from its own cursor', async () => {
+  it('fetches the gap of the tab that processes the response: a follower behind the leader reads from its own cursor', async () => {
     const keys = createEntityKeys<Record<string, never>>('attachment');
     const rangeFetch = vi.fn(async () => ({
       results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'fresh', seq: 6 }],
@@ -132,18 +132,18 @@ describe('catchup processor (lane-driven)', () => {
     }));
     registerEntityQueryKeys(keys, rangeFetch);
     const staleList = { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 };
-    const answer = okLaneResponse(6);
+    const response = okLaneResponse(6);
 
-    // The leader was at 5 when it sent the request this answers.
+    // The leader was at 5 when it sent the request this responds to.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 5);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(5, 6));
 
-    // A follower's store and cache: it missed more than the leader did, and the same answer is all it gets.
+    // A follower's store and cache: it missed more than the leader did, and the same response is all it gets.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 2);
     queryClient.setQueryData(keys.list.org('org-1'), staleList);
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
 
     expect(rangeFetch).toHaveBeenLastCalledWith(rangeRequest(2, 6));
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(6);
@@ -206,7 +206,7 @@ describe('catchup processor (lane-driven)', () => {
 
     expect(rangeFetch).not.toHaveBeenCalled();
     expect(invalidateSpy).toHaveBeenCalledWith(expect.objectContaining({ queryKey: keys.list.org('org-1') }));
-    // Cursor untouched: opaque answers carry no frontier to advance to.
+    // Cursor untouched: opaque responses carry no frontier to advance to.
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
@@ -288,13 +288,13 @@ describe('catchup after the server rebuilt its sync books', () => {
 
   it('refetches once: the next catchup of the same books repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldCounters();
-    const answer = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
+    const response = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
 
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
 
-    await handleStreamCatchup(answer);
+    await handleStreamCatchup(response);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listFetch).toHaveBeenCalledOnce();
     unsubscribe();
@@ -394,7 +394,7 @@ describe('a counted signal heard live', () => {
     vi.clearAllMocks();
   });
 
-  const signalsAnswer = (counter: number): CatchUpMyStreamResponse => ({
+  const signalsResponse = (counter: number): CatchUpMyStreamResponse => ({
     organizations: { 'org-1': { signals: { 'channel.deleted': counter } } },
     lanes: [],
     generation: 1,
@@ -405,7 +405,7 @@ describe('a counted signal heard live', () => {
     setSignalCounter('org-1', 'channel.deleted', 3);
 
     handleStreamSignal(deleted(4));
-    await handleStreamCatchup(signalsAnswer(4));
+    await handleStreamCatchup(signalsResponse(4));
 
     expect(channelDeleted).toHaveBeenCalledExactlyOnceWith(deleted(4), { missed: false });
   });
@@ -415,7 +415,7 @@ describe('a counted signal heard live', () => {
 
     // Counter 4 went out while the stream was down; 5 arrives on the new stream.
     handleStreamSignal(deleted(5));
-    await handleStreamCatchup(signalsAnswer(5));
+    await handleStreamCatchup(signalsResponse(5));
 
     expect(channelDeleted.mock.calls).toEqual([
       [deleted(5), { missed: false }],
@@ -432,7 +432,7 @@ describe('a counted signal heard live', () => {
     });
 
     handleStreamSignal(deleted(4));
-    await handleStreamCatchup(signalsAnswer(4));
+    await handleStreamCatchup(signalsResponse(4));
 
     expect(channelDeleted).toHaveBeenLastCalledWith({ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true });
     vi.mocked(console.error).mockRestore();
@@ -443,7 +443,7 @@ describe('a counted signal heard live', () => {
     syncStore.setState({ generation: 1 });
     setSignalCounter('org-1', 'channel.deleted', 5);
 
-    await handleStreamCatchup({ ...signalsAnswer(5), generation: 2 });
+    await handleStreamCatchup({ ...signalsResponse(5), generation: 2 });
     vi.useRealTimers();
 
     expect(channelDeleted).toHaveBeenCalledExactlyOnceWith({ type: 'channel.deleted', organizationId: 'org-1', subjectId: null }, { missed: true });
@@ -482,7 +482,7 @@ describe('catchup processor: a new generation', () => {
     resetSyncCheckpoint();
   });
 
-  const generationAnswer = (generation: number, jitterWindow: number): CatchUpMyStreamResponse => ({
+  const generationResponse = (generation: number, jitterWindow: number): CatchUpMyStreamResponse => ({
     organizations: { 'org-1': { signals: {}, jitterWindow }, 'org-2': { signals: {}, jitterWindow } },
     lanes: [],
     generation,
@@ -501,7 +501,7 @@ describe('catchup processor: a new generation', () => {
     syncStore.setState({ generation: 1 });
     tab.hide();
 
-    await handleStreamCatchup(generationAnswer(2, 0));
+    await handleStreamCatchup(generationResponse(2, 0));
     await new Promise((resolve) => setTimeout(resolve, 5));
 
     expect(queryClient.getQueryState(keys.list.org('org-1'))?.isInvalidated).toBe(true);
@@ -517,12 +517,12 @@ describe('catchup processor: a new generation', () => {
     other.unsubscribe();
   });
 
-  it('is due within the window the answer carries, never the moment it arrives', async () => {
+  it('is due within the window the response carries, never the moment it arrives', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     syncStore.setState({ generation: 1 });
 
-    await handleStreamCatchup(generationAnswer(2, 20_000));
+    await handleStreamCatchup(generationResponse(2, 20_000));
 
     expect(isRefetchDue()).toBe(true);
     expect(msUntilRefetch()).toBe(10_000);

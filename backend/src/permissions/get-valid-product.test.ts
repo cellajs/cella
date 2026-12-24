@@ -22,7 +22,7 @@ vi.mock('#/permissions/access', () => ({ accessFrom: vi.fn(() => ({})) }));
 
 const org = 'org-a';
 
-/** The lookup, the engine and the RLS wrapper are mocked: the tests cover the organization check and each refusal. */
+/** The lookup, the engine and the RLS wrapper are mocked: the tests cover the organization check and each rejection. */
 describe('getValidProduct request scope', () => {
   const ctx = (scope: Partial<{ organizationId: string }> = { organizationId: org }) =>
     ({

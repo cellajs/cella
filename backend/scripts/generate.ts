@@ -8,7 +8,7 @@ import { baselineLine, squashedFolder } from './migrations/baseline';
 import { generateSideEffects } from './migrations/combine-side-effects';
 import type { SideEffectProducer } from './types';
 
-// pnpm 11 hands the `--` of `pnpm generate -- --hints ...` on to the script, and drizzle-kit refuses it as an option.
+// pnpm 11 hands the `--` of `pnpm generate -- --hints ...` on to the script, and drizzle-kit rejects it as an option.
 const args = process.argv.slice(2).filter((arg, index) => index > 0 || arg !== '--');
 const squash = args.includes('--squash');
 const drizzleKitArgs = squash ? [...args.filter((arg) => arg !== '--squash'), '--name', 'baseline'] : args;

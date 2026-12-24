@@ -32,8 +32,8 @@ const leastRole = hierarchy.getLeastInviteRole('organization');
 const newSummary = (count: number) => i18n.t('c:invite_summary_new_role', { count, role: i18n.t(`c:${leastRole}`, { count }) });
 
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
-// A play that replaces it holds every invite's answer until it resolves
-let inviteAnswered = Promise.resolve();
+// A play that replaces it holds every invite's response until it resolves
+let inviteSettled = Promise.resolve();
 
 /** The invite forms; `parameters.known` maps an address to the mocked check's outcome, `member` or `resend`. */
 const meta = {
@@ -49,7 +49,7 @@ const meta = {
   ),
   beforeEach: ({ parameters }) => {
     requests.length = 0;
-    inviteAnswered = Promise.resolve();
+    inviteSettled = Promise.resolve();
     unsavedStore.getState().reset();
     // Story tests run without the app's translations; these are the texts the plays read.
     i18n.addResourceBundle('en', 'c', {
@@ -76,8 +76,8 @@ const meta = {
       if (url.pathname.endsWith('/members:check-invite')) return json({ outcomes });
 
       requests.push({ path: url.pathname, search: url.search, body });
-      await inviteAnswered;
-      return json({ results: [], outcomes, refusedEmails: [], draft: false });
+      await inviteSettled;
+      return json({ results: [], outcomes, rejectedEmails: [], draft: false });
     });
     const success = spyOn(toaster, 'success');
 
@@ -302,13 +302,13 @@ function ClosableInviteUsers(props: Parameters<typeof InviteUsers>[0]) {
 }
 
 export const ShouldReportAfterClose: Story = {
-  name: 'when the form closes before a send answers, should still toast the result and clear the unsaved values',
+  name: 'when the form closes before a send returns, should still toast the result and clear the unsaved values',
   tags: playTags,
   render: (args) => <ClosableInviteUsers {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const { promise, resolve: answer } = Promise.withResolvers<void>();
-    inviteAnswered = promise;
+    const { promise, resolve: respond } = Promise.withResolvers<void>();
+    inviteSettled = promise;
     await openForm(canvasElement, 'email');
 
     await userEvent.type(canvas.getByRole('textbox'), 'a@x.com{Enter}');
@@ -317,7 +317,7 @@ export const ShouldReportAfterClose: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
     await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toMatchObject({ emails: ['a@x.com'] });
 
-    answer();
+    respond();
     await waitFor(() => expect(toaster.success).toHaveBeenCalledWith(i18n.t('c:invite_result_invited', { count: 1 }), undefined), { timeout: 5000 });
     await expect(unsavedStore.getState().getForm(inviteFormId(channel.id))).toBeUndefined();
   },

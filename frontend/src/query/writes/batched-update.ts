@@ -34,7 +34,7 @@ const sendAlone = new WeakSet<object>();
 export interface UpdateSenders<TOps, TRow> {
   single: (variables: UpdateVariables<TOps>) => Promise<TRow>;
   /** Batch endpoint; when omitted, queued edits per row still fold into one single-row request. */
-  many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; refusedIds: string[] }>;
+  many?: (run: QueryOrgContext & { items: QueuedUpdateItem[] }) => Promise<{ results: TRow[]; rejectedIds: string[] }>;
   /** Predicate deciding whether `ops` can join a batch request (defaults to true). */
   batchable?: (ops: Row) => boolean;
 }
@@ -81,7 +81,7 @@ function collectRun(
   return [...run.values()];
 }
 
-const refusal = () => new ApiError({ status: 403, type: 'forbidden' });
+const rejection = () => new ApiError({ status: 403, type: 'forbidden' });
 
 /** Sends the updates queued behind this update in one request; each settles in its turn through its own callbacks. */
 export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
@@ -89,12 +89,12 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
   context: MutationFunctionContext,
   { single, many, batchable }: UpdateSenders<TOps, TRow>,
 ): Promise<TRow> {
-  const answer = handed.get(variables);
-  if (answer) {
+  const result = handed.get(variables);
+  if (result) {
     handed.delete(variables);
-    if ('error' in answer) throw answer.error;
+    if ('error' in result) throw result.error;
     // Cast: stored by a request sent under this mutation key, which returns `TRow`.
-    return answer.row as TRow;
+    return result.row as TRow;
   }
 
   const sendSingle = async (): Promise<TRow> => {
@@ -117,9 +117,9 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
       const row = await single({ ...variables, ...run[0].item } as UpdateVariables<TOps>);
       rows.set(row.id, row);
     } else {
-      const answered = await many({ organizationId, items: run.map(({ item }) => item) });
-      for (const row of answered.results) rows.set(row.id, row);
-      rejected = new Set(answered.refusedIds);
+      const response = await many({ organizationId, items: run.map(({ item }) => item) });
+      for (const row of response.results) rows.set(row.id, row);
+      rejected = new Set(response.rejectedIds);
     }
   } catch (error) {
     // Retryable failure: rethrow so TanStack Query retries and rebuilds the run.
@@ -140,12 +140,12 @@ export async function sendQueuedUpdates<TOps, TRow extends { id: string }>(
     for (const member of members) {
       if (member === variables) continue;
       if (row) handed.set(member, { row });
-      else if (rejected.has(item.id)) handed.set(member, { error: refusal() });
+      else if (rejected.has(item.id)) handed.set(member, { error: rejection() });
     }
   }
 
   const row = rows.get(variables.id);
   if (row) return row;
-  if (rejected.has(variables.id)) throw refusal();
+  if (rejected.has(variables.id)) throw rejection();
   return sendSingle();
 }

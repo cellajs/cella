@@ -696,7 +696,7 @@ export const listAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs
  *
- * Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `refusedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.
+ * Generates presigned download URLs for up to 50 private attachment files by ID and variant within an organization. Missing or denied IDs are returned uniformly in `rejectedIds` (no 403/404 split), and the request succeeds even if all items are rejected. Public files should use the public CDN URL directly.
  *
  * **POST /organizations/{organizationId}/attachments:presign-urls** ·· [presignAttachmentUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:presign-urls) ·· _attachments · cella · product_
  *
@@ -797,7 +797,7 @@ export const batchCreateAttachments = <ThrowOnError extends boolean = true>(
 /**
  * Batch rename attachments
  *
- * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `refusedIds`. A row whose ops change nothing is returned as stored.
+ * Renames up to 50 attachments in one transaction. Use updateAttachment to replace a description. Rows the caller may not update are listed in `rejectedIds`. A row whose ops change nothing is returned as stored.
  *
  * **POST /organizations/{organizationId}/attachments:batch-update** ·· [batchUpdateAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-update) ·· _attachments · cella · product_
  *
@@ -882,7 +882,7 @@ export const replaceAttachmentFile = <ThrowOnError extends boolean = true>(
 /**
  * Delete attachments
  *
- * Deletes one or more attachments by ID. Missing or denied IDs are returned in refusedIds.
+ * Deletes one or more attachments by ID. Missing or denied IDs are returned in rejectedIds.
  *
  * **POST /organizations/{organizationId}/attachments:batch-delete** ·· [batchDeleteAttachments](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/organizations/{organizationId}/attachments:batch-delete) ·· _attachments · cella · product_
  *
@@ -989,7 +989,7 @@ export const openAttachmentShare = <ThrowOnError extends boolean = true>(
 /**
  * Get presigned URLs for a share
  *
- * Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `refusedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.
+ * Generates presigned download URLs for up to 50 files belonging to the shared item matching the link code (the item itself if it is an attachment, plus its child attachments). Any other ID is returned in `rejectedIds`. Returns an identical 404 when the link code is unknown, unshared, expired, deleted, unpublished, or belongs to a tenant with visitor access disabled. A mismatched entity type returns the same 404.
  *
  * **POST /share/attachments:presign-share-urls** ·· [presignAttachmentShareUrls](https://www.cellajs.com/docs/operations?operationTag=attachments#tag/attachments/POST/share/attachments:presign-share-urls) ·· _attachments · cella · product_
  *
@@ -3193,7 +3193,7 @@ export const getApiProtectedResourceMetadata = <ThrowOnError extends boolean = t
 /**
  * Invite members
  *
- * Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.
+ * Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `rejectedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.
  *
  * **POST /organizations/{organizationId}/members:invite** ·· [inviteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/members:invite) ·· _memberships · cella_
  *
@@ -3250,7 +3250,7 @@ export const checkMemberInvite = <ThrowOnError extends boolean = true>(
 /**
  * Remove members
  *
- * Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.
+ * Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `rejectedIds`.
  *
  * **POST /organizations/{organizationId}/members:batch-delete** ·· [batchDeleteMembers](https://www.cellajs.com/docs/operations?operationTag=memberships#tag/memberships/POST/organizations/{organizationId}/members:batch-delete) ·· _memberships · cella_
  *
@@ -4119,7 +4119,7 @@ export const createSubmission = <ThrowOnError extends boolean = true>(
 /**
  * Approve submissions
  *
- * Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.
+ * Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `rejectedIds`.
  *
  * **POST /submissions:approve** ·· [approveSubmissions](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/POST/submissions:approve) ·· _submissions · cella_
  *
@@ -4144,7 +4144,7 @@ export const approveSubmissions = <ThrowOnError extends boolean = true>(
 /**
  * Delete submissions
  *
- * Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.
+ * Deletes one or more submissions by ID. IDs that match no submission are returned in `rejectedIds`.
  *
  * **POST /submissions:batch-delete** ·· [batchDeleteSubmissions](https://www.cellajs.com/docs/operations?operationTag=submissions#tag/submissions/POST/submissions:batch-delete) ·· _submissions · cella_
  *
@@ -4169,7 +4169,7 @@ export const batchDeleteSubmissions = <ThrowOnError extends boolean = true>(
 /**
  * Delete users
  *
- * Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `refusedIds`.
+ * Deletes one or more users by ID, cascading membership removal and nulling out remaining references. Non-existent IDs, the acting admin, other system admins, and any organization's last admin are left untouched and returned in `rejectedIds`.
  *
  * **POST /users:batch-delete** ·· [batchDeleteUsers](https://www.cellajs.com/docs/operations?operationTag=system#tag/system/POST/users:batch-delete) ·· _system · cella_
  *

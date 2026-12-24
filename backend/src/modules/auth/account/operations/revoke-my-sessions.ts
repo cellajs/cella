@@ -32,7 +32,7 @@ export async function revokeMySessionsOp(ctx: UserContext, ids: string[]) {
   const results = [...others, ...own];
   const revokedIds = results.map((session) => session.id);
 
-  return { results, refusedIds: ids.filter((id) => !revokedIds.includes(id)), signedOut: own.length > 0 };
+  return { results, rejectedIds: ids.filter((id) => !revokedIds.includes(id)), signedOut: own.length > 0 };
 }
 
 /** Revokes all sessions of the current user except the current one; requires a stepped-up session. */

@@ -18,7 +18,7 @@ import { exportLevels, runExport } from '~/modules/bundle/on-demand/run-export';
 import { useRefreshBuilding } from '~/modules/bundle/on-demand/use-refresh-building';
 import { exportDialogId } from '~/modules/bundle/open-export-dialog';
 import { bundlesCanonicalOptions } from '~/modules/bundle/query';
-import type { ExportDefinition, ExportGaps, ExportLevel, ExportOutcome, ExportProgress, ExportRefusal } from '~/modules/bundle/types';
+import type { ExportDefinition, ExportGaps, ExportLevel, ExportOutcome, ExportProgress, ExportRejection } from '~/modules/bundle/types';
 import { ConfirmForm } from '~/modules/common/confirm/confirm-form';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { FormActions } from '~/modules/common/form-fields/form-actions';
@@ -48,49 +48,49 @@ const exportName = (typed: string) =>
 const progressValue = (progress: ExportProgress | null) =>
   progress && (progress.phase === 'zipping' || progress.phase === 'uploading') ? (progress.done / Math.max(progress.total, 1)) * 100 : null;
 
-function refusalText(refusal: ExportRefusal, t: TFunction): string {
-  if (refusal.source === 'server') {
-    switch (refusal.reason) {
+function rejectionText(rejection: ExportRejection, t: TFunction): string {
+  if (rejection.source === 'server') {
+    switch (rejection.reason) {
       case 'bundle_limit_reached':
         return t('error:bundle_limit_reached.text');
       case 'quota':
-        return t('c:export.refused.quota.text');
+        return t('c:export.rejected.quota.text');
       case 'bundle_status':
         return t('error:bundle_status.text');
       case 'bundle_unavailable':
         return t('error:bundle_unavailable.text');
       case 'packer_unavailable':
-        return t('c:export.refused.packer_unavailable.text');
+        return t('c:export.rejected.packer_unavailable.text');
       case 'file_unreadable':
-        return t('c:export.refused.file_unreadable.text');
+        return t('c:export.rejected.file_unreadable.text');
       case 'rate_limited':
-        return t('c:export.refused.rate_limited.text');
+        return t('c:export.rejected.rate_limited.text');
       case 'too_large':
-        return t('c:export.refused.too_large.text');
+        return t('c:export.rejected.too_large.text');
       case 'invalid_request':
-        return t('c:export.refused.invalid.text');
+        return t('c:export.rejected.invalid.text');
       default:
-        return unhandled(refusal);
+        return unhandled(rejection);
     }
   }
-  switch (refusal.reason) {
+  switch (rejection.reason) {
     case 'too_many_volumes':
     case 'text_too_large':
-      return t('c:export.refused.too_large.text');
+      return t('c:export.rejected.too_large.text');
     case 'too_many_text_entries':
     case 'too_many_entries':
-      return t('c:export.refused.too_many_documents.text');
+      return t('c:export.rejected.too_many_documents.text');
     case 'file_too_large':
-      return t('c:export.refused.file_too_large.text', { path: refusal.path });
+      return t('c:export.rejected.file_too_large.text', { path: rejection.path });
     case 'too_large':
-      return t('c:export.refused.browser_memory.text');
+      return t('c:export.rejected.browser_memory.text');
     case 'invalid_size':
     case 'duplicate_path':
     case 'unsafe_path':
     case 'file_entry':
-      return t('c:export.refused.invalid.text');
+      return t('c:export.rejected.invalid.text');
     default:
-      return unhandled(refusal);
+      return unhandled(rejection);
   }
 }
 
@@ -197,7 +197,7 @@ export function ExportDialog({ definition }: { definition: ExportDefinition }) {
         filesOff={filesOff}
         name={name}
         onNameChange={setName}
-        alert={run.kind === 'refused' ? { refusal: run.refusal } : run.kind === 'stopped' ? { stopped: true } : undefined}
+        alert={run.kind === 'rejected' ? { rejection: run.rejection } : run.kind === 'stopped' ? { stopped: true } : undefined}
         onExport={start}
       />
     );
@@ -215,7 +215,7 @@ interface ExportFormProps {
   filesOff: TKey | null;
   name: string;
   onNameChange: (name: string) => void;
-  alert?: { refusal: ExportRefusal } | { stopped: true };
+  alert?: { rejection: ExportRejection } | { stopped: true };
   /** Receives the name without the `.zip` the field shows beside it. */
   onExport: (name: string) => void;
 }
@@ -238,7 +238,7 @@ export function ExportForm({ level, onLevelChange, filesOff, name, onNameChange,
         <Alert variant="destructive">
           <TriangleAlertIcon />
           <AlertDescription data-view-lead tabIndex={-1} className="outline-none">
-            {'refusal' in alert ? refusalText(alert.refusal, t) : t('c:export.stopped.text')}
+            {'rejection' in alert ? rejectionText(alert.rejection, t) : t('c:export.stopped.text')}
           </AlertDescription>
         </Alert>
       )}

@@ -47,7 +47,7 @@ import { identitiesTable } from '#/modules/user/identities-db';
 import { usersTable } from '#/modules/user/user-db';
 import type { TimeSpan } from '#/utils/time-span';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { expectRefusal, maintenanceDb } from './helpers';
+import { expectRejection, maintenanceDb } from './helpers';
 import {
   approveLtiTool,
   fetchApp,
@@ -76,11 +76,11 @@ import { setTestConfig } from './test-utils';
 
 // `ltiContextRole` is a `vi.fn`: whatever role an app maps, the import keeps an absent person below elevated roles.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal());
   return { ...template, ltiContextRole: vi.fn(template.ltiContextRole) };
 });
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLaunchContext(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal()),
 );
 
 // The app is both LTI platform and LTI tool: the round trip imports the people of one tenant into another.
@@ -102,7 +102,7 @@ interface Member {
 /** A fake platform's page of members, or a `Response` it sends as is. */
 type Page = { members: Member[]; next?: string } | Response;
 
-/** A fake platform whose tokens name the assertion's client and whose `page` answers become NRPS containers. */
+/** A fake platform whose tokens identify the assertion's client and whose `page` results become NRPS containers. */
 function fakePlatformApi(page: (url: URL) => Page | Promise<Page>, tokenError?: string) {
   const requests: { url: URL; authorization?: string; accept?: string; params?: URLSearchParams }[] = [];
   let minted = 0;
@@ -118,10 +118,10 @@ function fakePlatformApi(page: (url: URL) => Page | Promise<Page>, tokenError?: 
         expires_in: 3600,
       });
     }
-    const answer = await page(url);
-    if (answer instanceof Response) return answer;
-    const container = { id: url.href, context: { id: 'course-1' }, members: answer.members };
-    return Response.json(container, { headers: { 'Content-Type': ltiNrps.mediaType, ...(answer.next && { Link: `<${answer.next}>; rel="next"` }) } });
+    const result = await page(url);
+    if (result instanceof Response) return result;
+    const container = { id: url.href, context: { id: 'course-1' }, members: result.members };
+    return Response.json(container, { headers: { 'Content-Type': ltiNrps.mediaType, ...(result.next && { Link: `<${result.next}>; rel="next"` }) } });
   };
   const memberReads = () => requests.filter(({ params }) => !params);
   return { options: { transport, resolve: loopback }, requests, memberReads };
@@ -338,7 +338,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Attack: an LTI administrator administers their LMS, not this organization, and is not present to be asked.
-  it('gives a person the platform lists as Administrator no organization role that may update the organization, whatever the mapping answers', async () => {
+  it('gives a person the platform lists as Administrator no organization role that may update the organization, whatever the mapping returns', async () => {
     const top = hierarchy.getMostPrivilegedRole('organization');
     vi.mocked(ltiContextRole).mockImplementation(({ ltiRoles }) => (ltiRoles.includes(lisContextRoles.administrator) ? top : memberRole));
     try {
@@ -420,7 +420,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Attack: an unreadable row would end its person at every import; only a whole, readable, non-empty list ends anyone.
-  it('ends nothing after a read cut short or with an unreadable row, a failed or refused read, part of a list, or an empty list', async () => {
+  it('ends nothing after a read cut short or with an unreadable row, a failed or rejected read, part of a list, or an empty list', async () => {
     const side = await connectToFakePlatform();
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members: [learner('lms-student')] })).options);
 
@@ -434,9 +434,9 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await expect(importLtiMembersOp(side.context.id, failing.options)).rejects.toThrow();
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => ({ members: [] })).options);
     expect(await contextRow(side.context.id)).toMatchObject({ importIssue: null, importFoundCount: 0 });
-    // A refused list clears the stored membership address; the next step stores one again.
+    // A rejected list clears the stored membership address; the next step stores one again.
     await importLtiMembersOp(side.context.id, fakePlatformApi(() => new Response(null, { status: 403 })).options);
-    expect(await contextRow(side.context.id)).toMatchObject({ importIssue: 'members_refused' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importIssue: 'members_rejected' });
     expect(await seated(side, 'lms-student')).toBe(true);
 
     const filtered = `${side.context.membershipsUrl}?role=${encodeURIComponent(lisContextRoles.instructor)}`;
@@ -574,7 +574,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Contract: hosted Canvas, whose bare-host `authorization_server` is the assertion's audience as given.
-  it('reads a course of a hosted Canvas by its own answers: a bare-host audience and its pagination', async () => {
+  it('reads a course of a hosted Canvas by its own responses: a bare-host audience and its pagination', async () => {
     const side = await orgWithAdmin();
     const canvas = canvasPlatform('school.instructure.com', '10000000000001');
     const connection = await registerAt(side, canvas);
@@ -596,7 +596,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Contract: Moodle names no `authorization_server` and lists institution and system roles beside the context role.
-  it('reads a course of a Moodle site by its own answers', async () => {
+  it('reads a course of a Moodle site by its own responses', async () => {
     const side = await orgWithAdmin();
     const moodle = moodlePlatform('moodle.school.edu', 'moodle-client');
     const connection = await registerAt(side, moodle);
@@ -640,12 +640,12 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 2, importIssue: null });
   });
 
-  // Contract: Sakai answers 400 to a token without the roster scope, a refusal that is never retried.
-  // A refused list clears the membership address until a launch names it again; a throttle is retried and keeps it.
+  // Contract: Sakai rejects a token without the roster scope with 400, a rejection that is never retried.
+  // A rejected list clears the membership address until a launch names it again; a throttle is retried and keeps it.
   it.each([
-    { status: 400, issue: 'members_refused', kept: false },
+    { status: 400, issue: 'members_rejected', kept: false },
     { status: 429, issue: 'retrying', kept: true },
-  ])('records a member list answered with $status as $issue', async ({ status, issue, kept }) => {
+  ])('records a member list read rejected with $status as $issue', async ({ status, issue, kept }) => {
     const side = await connectToFakePlatform();
     const api = fakePlatformApi(() => Response.json({ error: 'Scope roster not in access token' }, { status }));
 
@@ -659,13 +659,13 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   it.each([
     { to: 'another origin', next: 'https://elsewhere.example.com/api/lti/courses/course-1/memberships?page=2' },
     { to: 'another path', next: 'https://platform-a.example.com/api/lti/courses/course-2/memberships?page=2' },
-  ])('refuses a next link to $to, and writes no one', async ({ next }) => {
+  ])('rejects a next link to $to, and writes no one', async ({ next }) => {
     const side = await connectToFakePlatform();
     const api = fakePlatformApi(() => ({ members: [{ user_id: 'lms-student', roles: [lisContextRoles.learner] }], next }));
 
     await importLtiMembersOp(side.context.id, api.options);
     expect(api.memberReads()).toHaveLength(1);
-    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 0, importIssue: 'address_refused' });
+    expect(await contextRow(side.context.id)).toMatchObject({ importFoundCount: 0, importIssue: 'address_rejected' });
     expect(await ltiIdentities(side.issuer)).toEqual([]);
   });
 
@@ -732,10 +732,10 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     expect(reads.slice(firstReads).every(({ authorization }) => authorization?.startsWith('Bearer client-second:'))).toBe(true);
   });
 
-  /** Registers the app for the side's tenant at an in-process platform that answers with the `platform` fixture. */
+  /** Registers the app for the side's tenant at an in-process platform that responds with the `platform` fixture. */
   async function registerAt(side: LtiSide, platform: PlatformFixture) {
     const link = await call(createLtiRegistrationLink, { path: side.path, headers: side.headers });
-    const answer: GuardedTransport = async ({ method, url }) => {
+    const transport: GuardedTransport = async ({ method, url }) => {
       if (method === 'GET' && url.href === platform.configurationUrl) return Response.json(platform.configuration);
       if (method === 'POST' && url.href === platform.configuration.registration_endpoint)
         return Response.json(platform.registration, { status: 201 });
@@ -743,7 +743,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     };
     const connection = await registerLtiPlatformOp(
       { link: new URL(dataOf(link).url).searchParams.get('link') ?? '', openid_configuration: platform.configurationUrl },
-      { transport: answer, resolve: loopback },
+      { transport, resolve: loopback },
     );
     if (!isLtiConnection(connection)) throw new Error('the registration stored no LTI connection');
     return connection;
@@ -787,7 +787,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     await expect(jwtVerify(assertion, await importJWK(victimKey, 'RS256'))).rejects.toThrow();
   });
 
-  it('answers no key set for a connection that was deleted, or never existed', async () => {
+  it('returns no key set for a connection that was deleted, or never existed', async () => {
     const side = await orgWithAdmin();
     const connection = await registerAt(side, moodlePlatform('moodle-a.example.com', 'client-a'));
     expect((await keySetOf(connection.id)).status).toBe(200);
@@ -838,7 +838,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // A key copied to another connection's row fails to decrypt: that connection holds no key and asks to register again.
-  it("answers no key set and signs nothing for a connection that holds another connection's key", async () => {
+  it("returns no key set and signs nothing for a connection that holds another connection's key", async () => {
     const side = await connectToFakePlatform();
     const other = await connectToFakePlatform({ issuer: 'https://platform-b.example.com' });
     const [{ privateJwk }] = await db
@@ -869,8 +869,8 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     const listed = await call(listServiceAccounts, { path: side.path, headers: side.headers });
     expect(dataOf(listed).results.map(({ id }) => id)).not.toContain(account.id);
     const path = { ...side.path, serviceAccountId: account.id };
-    await expectRefusal(await call(updateServiceAccount, { path, body: { status: 'active' }, headers: side.headers }), 404, 'not_found');
-    await expectRefusal(await call(createApiKey, { path, body: { name: 'key', scopes: 'all' }, headers: side.headers }), 404, 'not_found');
+    await expectRejection(await call(updateServiceAccount, { path, body: { status: 'active' }, headers: side.headers }), 404, 'not_found');
+    await expectRejection(await call(createApiKey, { path, body: { name: 'key', scopes: 'all' }, headers: side.headers }), 404, 'not_found');
   });
 
   // No one is written after a connection's delete during its import, and the job ends without a retry.
@@ -993,7 +993,7 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
   });
 
   // Attack: a course list reveals trusted platforms and import results; it is for whoever may update the organization.
-  it("lists the courses of the organization's own connections, and refuses a member and another tenant's admin", async () => {
+  it("lists the courses of the organization's own connections, and rejects a member and another tenant's admin", async () => {
     const own = await connectToFakePlatform();
     const other = await connectToFakePlatform({ issuer: 'https://platform-b.example.com' });
     await importLtiMembersOp(
@@ -1007,11 +1007,11 @@ describe('LTI member import by Names and Role Provisioning Services', async () =
     ]);
 
     const member = await createFactorOrgUser(own.org.id, `lti-${nanoid(8)}`, memberRole);
-    await expectRefusal(
+    await expectRejection(
       await call(listLtiContexts, { path: own.path, headers: { ...defaultHeaders, Cookie: member.sessionCookie } }),
       403,
       'forbidden',
     );
-    await expectRefusal(await call(listLtiContexts, { path: own.path, headers: other.headers }), 403, 'forbidden');
+    await expectRejection(await call(listLtiContexts, { path: own.path, headers: other.headers }), 403, 'forbidden');
   });
 });

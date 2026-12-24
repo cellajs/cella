@@ -28,7 +28,7 @@ export interface BenchProduct {
   edit: (index: number, value: string, timestamp: EditTimestamp) => { path: string; json: object; mutationId: string };
 }
 
-/** Whether the answer to an edit stored it: an edit made before the row's last one answers 200 with the stored row and writes nothing. */
+/** Whether the response to an edit stored it: an edit made before the row's last one returns 200 with the stored row and writes nothing. */
 export function editStored(res: HttpResponse, mutationId: string): boolean {
   if (res.status !== 200) return false;
   const row = res.json();

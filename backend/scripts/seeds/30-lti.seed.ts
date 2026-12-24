@@ -27,7 +27,7 @@ import type { SeedScript } from '../types';
 const db = getSeedDb();
 const dbCtx = { var: { db } };
 
-/** The platform's two addresses an LTI tool reads during Dynamic Registration, answered in-process. */
+/** The platform's two addresses an LTI tool reads during Dynamic Registration, served in-process. */
 const inProcessPlatform: GuardedTransport = async ({ url, method, headers, body }) => {
   if (method === 'GET' && url.href === ltiIssuerUrl('configuration')) {
     return Response.json(ltiPlatformConfiguration({ jwksUri: `${appConfig.oauthUrl}/jwks`, tokenEndpoint: `${appConfig.oauthUrl}/token` }));

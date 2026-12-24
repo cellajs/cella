@@ -18,7 +18,7 @@ COPY package.json ./
 RUN npm install -g --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-# pnpm refuses an install that misses a patch file, filtered or not; the glob lets an app without patches build.
+# pnpm rejects an install that misses a patch file, filtered or not; the glob lets an app without patches build.
 COPY patche[s] ./patches/
 COPY backend/package.json ./backend/
 COPY shared/package.json ./shared/

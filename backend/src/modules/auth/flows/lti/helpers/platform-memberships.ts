@@ -80,7 +80,7 @@ const signClientAssertion = ({ clientId, config }: LtiConnection, { kid, key }: 
     .setExpirationTime(`${assertionLifetimeSeconds}s`)
     .sign(key);
 
-const tokenAnswerSchema = z.object({
+const tokenResponseSchema = z.object({
   access_token: z
     .string()
     .min(1)
@@ -90,7 +90,7 @@ const tokenAnswerSchema = z.object({
 
 const oauthErrorSchema = z.object({ error: z.string().max(maxLength.field) });
 
-type TokenOutcome = { accessToken: string } | { refusal: LtiImportIssue };
+type TokenOutcome = { accessToken: string } | { rejection: LtiImportIssue };
 
 /**
  * Requests a `client_credentials` token for the NRPS scope, or returns a rejection when the platform returns an OAuth error.
@@ -109,12 +109,12 @@ const platformToken = async (connection: LtiConnection, signingKey: SigningKey, 
     headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
   });
-  const answer = parseJson(response.text);
+  const responseBody = parseJson(response.text);
 
-  const refusal = response.status >= 400 && response.status < 500 && oauthErrorSchema.safeParse(answer).data;
-  if (refusal) return { refusal: refusal.error === 'invalid_scope' ? 'scope_not_granted' : 'token_refused' };
-  const token = response.status === 200 && tokenAnswerSchema.safeParse(answer).data;
-  if (!token) throw readFailed('token_answer', connection);
+  const rejection = response.status >= 400 && response.status < 500 && oauthErrorSchema.safeParse(responseBody).data;
+  if (rejection) return { rejection: rejection.error === 'invalid_scope' ? 'scope_not_granted' : 'token_rejected' };
+  const token = response.status === 200 && tokenResponseSchema.safeParse(responseBody).data;
+  if (!token) throw readFailed('token_response', connection);
   return { accessToken: token.access_token };
 };
 
@@ -146,7 +146,7 @@ const nextLink = (header: string | null, page: URL) => {
   return undefined;
 };
 
-type MembersOutcome = { people: LtiMember[]; issue: 'too_many_members' | 'unreadable_members' | null } | { refusal: LtiImportIssue };
+type MembersOutcome = { people: LtiMember[]; issue: 'too_many_members' | 'unreadable_members' | null } | { rejection: LtiImportIssue };
 
 /** Whether a membership address asks for part of the list, by role or by resource link (NRPS 2.0, section 2.4.1). */
 export const isFilteredMembershipsUrl = (url: string) => ['role', 'rlid'].some((name) => new URL(url).searchParams.has(name));
@@ -158,7 +158,7 @@ const readMemberPages = async (
   { signal, ...options }: ReadLtiMembersOpts,
 ): Promise<MembersOutcome> => {
   const token = await platformToken(connection, signingKey, options);
-  if ('refusal' in token) return token;
+  if ('rejection' in token) return token;
 
   const people = new Map<string, LtiMember>();
   let unreadable = false;
@@ -173,7 +173,8 @@ const readMemberPages = async (
     });
 
     // A 4xx is a platform rejection (such as Sakai's 400 for a missing scope); timeouts and rate limits are not.
-    if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return { refusal: 'members_refused' };
+    if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429)
+      return { rejection: 'members_rejected' };
     const container = response.status === 200 && membershipContainerSchema.safeParse(parseJson(response.text)).data;
     if (!container) throw readFailed('members_page', connection);
 
@@ -188,7 +189,7 @@ const readMemberPages = async (
     const next = nextLink(response.headers.get('Link'), page);
     if (!next) return { people: [...people.values()], issue: unreadable ? 'unreadable_members' : null };
     const trusted = trustedMembershipsUrl(next, first);
-    if (!trusted) return { refusal: 'address_refused' };
+    if (!trusted) return { rejection: 'address_rejected' };
     page = trusted;
   }
   return { people: [...people.values()], issue: 'too_many_members' };
@@ -206,12 +207,12 @@ export const readLtiMembers = async (
   options: ReadLtiMembersOpts = {},
 ): Promise<MembersOutcome> => {
   const signingKey = await connectionSigningKey(connection);
-  if (!signingKey) return { refusal: 'register_again' };
+  if (!signingKey) return { rejection: 'register_again' };
   const first = trustedMembershipsUrl(membershipsUrl);
-  if (!first) return { refusal: 'address_refused' };
+  if (!first) return { rejection: 'address_rejected' };
   return readMemberPages(connection, signingKey, first, options).catch((error: unknown) => {
     // `guardedFetch` permanently rejects disallowed URLs, unlike a platform that failed to respond.
-    if (error instanceof AppError && error.type === 'outbound_request_refused') return { refusal: 'address_refused' as const };
+    if (error instanceof AppError && error.type === 'outbound_request_rejected') return { rejection: 'address_rejected' as const };
     throw error;
   });
 };

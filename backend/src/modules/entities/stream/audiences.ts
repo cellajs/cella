@@ -6,7 +6,7 @@ import type { StreamSignalType } from 'shared/sync/stream-signal-types';
 /** Who a signal goes to; the server decides, and a client subscribes to no signal. */
 export type Audience = { kind: 'user'; userId: string } | { kind: 'readers'; row: RowToCheck; action: EntityActionType };
 
-/** A signal a module sends on the stream, and the audiences it may go to; `sendSignal` refuses any other. */
+/** A signal a module sends on the stream, and the audiences it may go to; `sendSignal` rejects any other. */
 export interface StreamSignalDeclaration {
   /** `<module>.<past tense>`. */
   type: StreamSignalType;

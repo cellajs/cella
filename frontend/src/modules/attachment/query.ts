@@ -63,7 +63,7 @@ import { registerVariablesVersion } from '~/query/writes/mutation-variables';
 import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { removeCreatedRows, writeCreatedRows } from '~/query/writes/product-create';
 import { productDeleteOptions, productDeleteVariables } from '~/query/writes/product-delete';
-import { productUpdateOptions, productUpdateVariables, writeAnsweredRow } from '~/query/writes/product-update';
+import { productUpdateOptions, productUpdateVariables, writeReturnedRow } from '~/query/writes/product-update';
 import { createStxForCreate } from '~/query/writes/stx';
 
 type AttachmentFilters = ListFilters<NonNullable<ListAttachmentsData['query']>>;
@@ -176,7 +176,7 @@ export const waveformQueryOptions = (attachmentId: string, signedUrl?: string) =
       const url = signedUrl ?? (row?.keys.waveform ? await getCloudUrl(row, 'waveform') : null);
       if (!url) return null;
       const response = await fetch(url, { signal });
-      if (!response.ok) throw new Error(`Waveform of ${attachmentId} answered ${response.status}`);
+      if (!response.ok) throw new Error(`Waveform of ${attachmentId} returned ${response.status}`);
       const parsed = waveformSchema.safeParse(parseJson(await response.text()));
       if (!parsed.success) throw new Error(`Waveform of ${attachmentId} is no list of amplitudes`);
       const amplitudes = parsed.data.length > waveformLevelCount ? poolLevels(parsed.data, waveformLevelCount) : parsed.data;
@@ -271,19 +271,19 @@ export const useAttachmentUpdateMutation = (organizationId: string) => {
   return withVariablesFrom(mutation, ({ id, ops }: UpdateAttachmentVars) => productUpdateVariables({ organizationId }, id, ops));
 };
 
-/** The answer's link is the caller's to keep. */
+/** The link in the response is the caller's to keep. */
 export const useAttachmentShareMutation = () =>
   useMutation<ShareData, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: shareAttachmentMutationFn,
-    onSuccess: ({ attachment }) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
+    onSuccess: ({ attachment }) => writeReturnedRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
 export const useAttachmentUnshareMutation = () =>
   useMutation<Attachment, ApiError, ShareAttachmentVars>({
     ...shareMutationOptions,
     mutationFn: unshareAttachmentMutationFn,
-    onSuccess: (attachment) => writeAnsweredRow(attachment, { mutatedKeys: shareFieldKeys }),
+    onSuccess: (attachment) => writeReturnedRow(attachment, { mutatedKeys: shareFieldKeys }),
   });
 
 export const useSharedAttachment = ({ linkCode }: VisitorViewProps) =>

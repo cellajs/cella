@@ -127,11 +127,11 @@ When a user acts by a session or an access token, a request in an organization a
 
 A request the error handler responds to with an error below 500 is a rejection, and so is one of 500 or above with a type the code chose, such as `service_unavailable`. An error no code typed is a crash: its type is `server_error`. A rejection's span records three attributes:
 
-- `refusal.type`: the error's type, as the client reads it
-- `refusal.status`: the error's own status, also when the response to a rejected navigation is a redirect
-- `refusal.reason`: why, where one type has several causes, as a lower snake case word such as `csrf` or a limiter's key
+- `rejection.type`: the error's type, as the client reads it
+- `rejection.status`: the error's own status, also when the response to a rejected navigation is a redirect
+- `rejection.reason`: why, where one type has several causes, as a lower snake case word such as `csrf` or a limiter's key
 
-A monitor counts a rejection by its `refusal.type`, whatever the span's status. A reason can be finer than the response: the span tells a revoked API key from an expired one, and the client reads `invalid_api_key` for both, as for an unknown key.
+A monitor counts a rejection by its `rejection.type`, whatever the span's status. A reason can be finer than the response: the span tells a revoked API key from an expired one, and the client reads `invalid_api_key` for both, as for an unknown key.
 
 A request span records an exception only for a crash.
 

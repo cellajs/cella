@@ -59,5 +59,5 @@ export async function createOrganizationsOp(ctx: UserContext, [item]: z.infer<ty
 
   const createdCtx = { var: { ...ctx.var, organizationId, tenant } };
   const results = await toCreatedChannelResponses(createdCtx, 'organization', [withOrganizationDefaults(organization)], [membership]);
-  return { results, refusedIds: [], refusalReasons: {} };
+  return { results, rejectedIds: [], rejectionReasons: {} };
 }

@@ -8,7 +8,7 @@ import { registerEntityQueryKeys } from '~/query/lists/entity-query-registry';
 const entityType = 'attachment' as const;
 
 describe('registerEntityQueryKeys key-contract validation', () => {
-  it('refuses at load a key builder the live splice cannot route', () => {
+  it('rejects at load a key builder the live splice cannot route', () => {
     const keys = createEntityKeys(entityType);
     const broken = {
       'a home key without the home-channel id': {

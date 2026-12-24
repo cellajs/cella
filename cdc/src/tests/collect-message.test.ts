@@ -134,7 +134,7 @@ describe('collectMessage: what a flush acknowledges', () => {
 
   it('forgets the failure it was reading again from once a flush is recorded', async () => {
     serviceWith();
-    replicationState.recordFailure('0/10', new Error('refused'));
+    replicationState.recordFailure('0/10', new Error('rejected'));
 
     await begin('0/90');
     await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));

@@ -11,9 +11,9 @@ interface Req {
   body: Record<string, unknown> | Record<string, unknown>[];
 }
 const { batchCreateAttachments, updateAttachment, batchDeleteAttachments, listAttachments } = vi.hoisted(() => ({
-  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; refusedIds: string[] }> => ({ results: [], refusedIds: [] })),
+  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; rejectedIds: string[] }> => ({ results: [], rejectedIds: [] })),
   updateAttachment: vi.fn(async (_req: Req): Promise<unknown> => ({})),
-  batchDeleteAttachments: vi.fn(async (_req: Req): Promise<unknown> => ({ results: [], refusedIds: [] })),
+  batchDeleteAttachments: vi.fn(async (_req: Req): Promise<unknown> => ({ results: [], rejectedIds: [] })),
   listAttachments: vi.fn(async (_req: unknown): Promise<unknown> => ({ results: [], totalSize: 0 })),
 }));
 
@@ -72,11 +72,11 @@ const hooks = () => ({
   remove: callHook(() => useAttachmentDeleteMutation(ctx.organizationId)),
 });
 
-/** The server stores what a create sends and answers an update with the changed row. */
+/** The server stores what a create sends and responds to an update with the changed row. */
 const serverStores = () => {
   batchCreateAttachments.mockImplementation(async ({ body }) => ({
     results: (body as Attachment[]).map((row) => attachment(row.id, row)),
-    refusedIds: [],
+    rejectedIds: [],
   }));
   updateAttachment.mockImplementation(async ({ path, body }) => attachment(String(path.attachmentId), (body as { ops: Partial<Attachment> }).ops));
 };
@@ -104,7 +104,7 @@ describe('an edit of a row whose create is queued offline', () => {
     serverStores();
     batchCreateAttachments.mockImplementation(async ({ body }) => {
       order.push('create');
-      return { results: (body as Attachment[]).map((row) => attachment(row.id, row)), refusedIds: [] };
+      return { results: (body as Attachment[]).map((row) => attachment(row.id, row)), rejectedIds: [] };
     });
     updateAttachment.mockImplementation(async ({ path, body }) => {
       order.push('update');
@@ -141,11 +141,11 @@ describe('a delete of a row whose create is queued offline', () => {
     const order: string[] = [];
     batchCreateAttachments.mockImplementation(async ({ body }) => {
       order.push('create');
-      return { results: (body as Attachment[]).map((row) => attachment(row.id, row)), refusedIds: [] };
+      return { results: (body as Attachment[]).map((row) => attachment(row.id, row)), rejectedIds: [] };
     });
     batchDeleteAttachments.mockImplementation(async () => {
       order.push('delete');
-      return { results: [], refusedIds: [] };
+      return { results: [], rejectedIds: [] };
     });
     await goOnline();
     await settled('delete');
@@ -170,7 +170,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
     expect(homeList().map(({ id }) => id)).toEqual([att2]);
 
-    batchDeleteAttachments.mockImplementation(async () => ({ results: [], refusedIds: [] }));
+    batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [] }));
     await goOnline();
     await settled('delete');
 
@@ -178,11 +178,11 @@ describe('a remote change of a row with a pending mutation', () => {
     expect(homeList().map(({ id }) => id)).toEqual([att2]);
   });
 
-  it('reads the list again after the server refuses a delete: the row put back missed what arrived while it was pending', async () => {
+  it('reads the list again after the server rejects a delete: the row put back missed what arrived while it was pending', async () => {
     // The canonical key is the home list, or a filtered key where attachments also live below the organization.
     const canonical = attachmentsCanonicalOptions(ctx);
     queryClient.setQueryData(canonical.queryKey, { results: [attachment(att1), attachment(att2)], totalSize: 2 });
-    // An active observer, like a screen showing the list, makes the read after the refusal run at once.
+    // An active observer, like a screen showing the list, makes the read after the rejection run at once.
     onTestFinished(new QueryObserver(queryClient, canonical).subscribe(() => {}));
     goOffline(batchDeleteAttachments);
     hooks().remove.mutate([attachment(att1)]);
@@ -193,8 +193,8 @@ describe('a remote change of a row with a pending mutation', () => {
     listAttachments.mockResolvedValue({ results: [renamed], totalSize: 1 });
     await readRange();
 
-    batchDeleteAttachments.mockImplementation(async () => ({ results: [], refusedIds: [att1] }));
-    // The list fetch answers the stored rows, existing ones only (`existingRows`).
+    batchDeleteAttachments.mockImplementation(async () => ({ results: [], rejectedIds: [att1] }));
+    // The list fetch returns the stored rows, existing ones only (`existingRows`).
     listAttachments.mockResolvedValue({ results: [renamed, attachment(att2, { deletedAt: null })], totalSize: 2 });
     await goOnline();
     await settled('delete');
@@ -215,7 +215,7 @@ describe('a remote change of a row with a pending mutation', () => {
     await readRange();
     expect(homeList()).toMatchObject([{ name: 'Renamed offline', contentType: 'image/png' }]);
 
-    // The server stores the edit over the remote edit and answers the stored row.
+    // The server stores the edit over the remote edit and returns the stored row.
     updateAttachment.mockImplementation(async ({ body }) =>
       attachment(att1, { contentType: 'application/pdf', ...(body as { ops: Partial<Attachment> }).ops }),
     );
@@ -239,8 +239,8 @@ describe('a remote change of a row with a pending mutation', () => {
 });
 
 describe('the echo of the tab’s own write', () => {
-  // An echo that writes the stored HLC timestamps into the cached row makes the answer's derived columns read as unwritten.
-  it('takes the columns the server derived from a new description when the echo arrives before the answer', async () => {
+  // An echo that writes the stored HLC timestamps into the cached row makes the response's derived columns read as unwritten.
+  it('takes the columns the server derived from a new description when the echo arrives before the response', async () => {
     // The template's attachment derives no column from its description: `name` stands in for an app's title.
     registerDescriptionColumns('attachment', { columns: ['name'] });
     onTestFinished(() => registerDescriptionColumns('attachment', { columns: [] }));
@@ -248,12 +248,12 @@ describe('the echo of the tab’s own write', () => {
     primeHomeList([attachment(att1, { description: 'old', name: 'old', stx: elsewhere })]);
     userStore.setState({ user: { id: 'user-a' } as never });
     onTestFinished(() => userStore.getState().reset());
-    let answer = (_row: Attachment) => {};
-    updateAttachment.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    let respond = (_row: Attachment) => {};
+    updateAttachment.mockImplementation(() => new Promise((resolve) => (respond = resolve)));
     hooks().update.mutate({ id: att1, ops: { description: 'new' } });
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
-    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the answer.
+    // The server gives the description a new HLC timestamp and derives the name; its stream change arrives before the response.
     const stored = attachment(att1, {
       description: 'new',
       name: 'new',
@@ -270,7 +270,7 @@ describe('the echo of the tab’s own write', () => {
       jitterWindow: null,
       propagation: null,
     });
-    answer(stored);
+    respond(stored);
     await settled('update');
 
     expect(homeList()).toMatchObject([{ description: 'new', name: 'new' }]);

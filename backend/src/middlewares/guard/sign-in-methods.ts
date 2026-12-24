@@ -9,7 +9,7 @@ import type { TenantModel } from '#/modules/tenants/tenants-db';
  * The tenant's connection when the person holds an identity through it and signed in another way, else undefined.
  * Another way is a method the tenant does not allow, or a federation sign-in through another connection.
  */
-export const refusingConnection = async (
+export const rejectingConnection = async (
   ctx: DbContext,
   actor: Pick<UserActor, 'id' | 'authMethod' | 'connectionId'>,
   tenant: TenantModel,

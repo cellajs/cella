@@ -92,7 +92,7 @@ describe('tenantGuard', () => {
       connectionId,
     });
 
-    it('refuses a member who holds an identity through the connection but signed in another way, naming the entry', async () => {
+    it('rejects a member who holds an identity through the connection but signed in another way, naming the entry', async () => {
       setTenantCache(testOrgId, tenantRow('active', ['surfconext']));
       vi.mocked(findUserSsoConnection).mockResolvedValue(bound);
 
@@ -101,7 +101,7 @@ describe('tenantGuard', () => {
       expect(error.type).toBe('sso_required');
       expect(error.meta).toMatchObject({ connectionId: 'conn-1', entryPath: '/auth/sso/conn-1' });
 
-      // A token minted before the claim existed carries no method: refused the same way.
+      // A token minted before the claim existed carries no method: rejected the same way.
       expect((await runExpectingError(await mockCtx({ actor: member(null), organizationId: testOrgId }))).type).toBe('sso_required');
 
       // The system role exempts no member from the policy.
@@ -144,12 +144,12 @@ describe('tenantGuard', () => {
     expect(ctx.set).toHaveBeenCalledWith('tenant', tenantRow());
   });
 
-  it('refuses a user with no membership in the organization', async () => {
+  it('rejects a user with no membership in the organization', async () => {
     const error = await runExpectingError(await mockCtx({ actor: user([membership(otherOrgId)]), organizationId: testOrgId }));
     expect(error.status).toBe(403);
   });
 
-  it("refuses a system admin and the tenant's creator without a membership", async () => {
+  it("rejects a system admin and the tenant's creator without a membership", async () => {
     const systemAdmin = await runExpectingError(await mockCtx({ actor: user([]), isSystemAdmin: true, organizationId: testOrgId }));
     expect(systemAdmin.status).toBe(403);
     expect(systemAdmin.meta).toEqual({ resource: 'tenant' });
@@ -160,7 +160,7 @@ describe('tenantGuard', () => {
     expect(error.meta).toEqual({ resource: 'tenant' });
   });
 
-  it('refuses a service account whose API key belongs to another organization, before any lookup', async () => {
+  it('rejects a service account whose API key belongs to another organization, before any lookup', async () => {
     const ctx = await mockCtx({ actor: service(testOrgId), organizationId: otherOrgId });
     vi.mocked(loadTenant).mockClear();
     const error = await runExpectingError(ctx);
@@ -176,7 +176,7 @@ describe('tenantGuard', () => {
     expect(elsewhere.status).toBe(403);
   });
 
-  it('refuses an inactive tenant alike for a member and an outsider, an id of another shape, and a missing id', async () => {
+  it('rejects an inactive tenant alike for a member and an outsider, an id of another shape, and a missing id', async () => {
     setTenantCache(testOrgId, tenantRow('suspended'));
     const member = await runExpectingError(await mockCtx({ actor: user([membership(testOrgId)]), organizationId: testOrgId }));
     expect(member.status).toBe(403);

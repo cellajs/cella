@@ -15,7 +15,7 @@ interface AuthStoreState {
   signedIn: boolean;
   /** The flow that sent the link; `neutral` when the page cannot tell whether the address has an account. */
   magicLinkMode: MagicLinkMode;
-  /** True when the visitor answers the invitation with an account other than the invited address. */
+  /** True when the visitor accepts the invitation with an account other than the invited address. */
   inviteOtherAccount: boolean;
 
   setStep: (step: AuthStep, email: string) => void;

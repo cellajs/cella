@@ -70,7 +70,7 @@ describe('appConfig service dependencies', () => {
 
   afterEach(() => vi.doUnmock('../../config/config.staging.ts'));
 
-  it('refuses MCP without the authorization server, also when another mode is the one running', async () => {
+  it('rejects MCP without the authorization server, also when another mode is the one running', async () => {
     stagingServices({ mcp: { enabled: true }, oauth: { enabled: false } });
     await expect(loadAppConfig({ APP_MODE: 'development' })).rejects.toThrow(
       /in staging mode: services\.mcp is enabled while services\.oauth is off/,
@@ -115,12 +115,12 @@ describe('appConfig devAppIndex', () => {
     await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '0' })).resolves.toBeDefined();
   });
 
-  it('refuses a port that fetch refuses: index 9 in the first worktree block', async () => {
+  it('rejects a port that fetch rejects: index 9 in the first worktree block', async () => {
     useIndex(9);
-    await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '100' })).rejects.toThrow(/one fetch refuses/);
+    await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '100' })).rejects.toThrow(/one fetch rejects/);
   });
 
-  it('refuses an index outside 0-9', async () => {
+  it('rejects an index outside 0-9', async () => {
     useIndex(10);
     await expect(loadAppConfig({ APP_MODE: 'development', DEV_PORT_OFFSET: '0' })).rejects.toThrow(/Invalid config devAppIndex/);
   });

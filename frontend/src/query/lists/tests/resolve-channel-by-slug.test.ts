@@ -57,7 +57,7 @@ describe('resolveChannelBySlug', () => {
     expect(await resolveOnEnter(fetchDetail)).toEqual(stored);
   });
 
-  it('fetches by slug when no row is cached, and caches the answer under the key of its detail query', async () => {
+  it('fetches by slug when no row is cached, and caches the response under the key of its detail query', async () => {
     const fetchBySlug = vi.fn(async () => stored);
 
     expect(await resolveOnEnter(fetchBySlug, 'enter', () => undefined)).toEqual(stored);

@@ -8,7 +8,7 @@ import { appConfig } from 'shared';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { env, serviceSecret } from '#/env';
 import { overrideConfig } from '../fixtures';
-import { expectRefusal } from '../helpers';
+import { expectRejection } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createTestTenant, type TestTenant } from './helpers';
 import { paragraph, seedAttachment } from './yjs-helpers';
@@ -48,7 +48,7 @@ function upgradeStatus(port: number, target: string, headers: Headers): Promise<
   });
 }
 
-/** A JSON POST with the request target unchanged; `body` is undefined when the answer is not JSON. */
+/** A JSON POST with the request target unchanged; `body` is undefined when the response is not JSON. */
 function post(port: number, target: string, body: unknown, headers: Headers): Promise<{ status: number; body?: unknown }> {
   return new Promise((resolve, reject) => {
     const req = request(
@@ -72,7 +72,7 @@ function post(port: number, target: string, body: unknown, headers: Headers): Pr
   });
 }
 
-/** Emits an upgrade from a peer address no test socket can have; the handler writes its refusal synchronously. */
+/** Emits an upgrade from a peer address no test socket can have; the handler writes its rejection synchronously. */
 function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers: Headers): number {
   let statusLine = '';
   const socket = {
@@ -129,15 +129,15 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     for (const target of ['/internal/cdc', '/api/../internal/cdc', '/api/internal/cdc']) {
       expect(await upgradeStatus(publicPort, target, secret), target).toBe(404);
     }
-    // The HTTP server refuses an encoded dot segment before the app reads the path.
+    // The HTTP server rejects an encoded dot segment before the app reads the path.
     expect(await upgradeStatus(publicPort, '/api/%2e%2e/internal/cdc', secret)).toBe(400);
   });
 
   it('must not write a document via the public listener, under any path', async () => {
     const headers = { 'x-yjs-relay-secret': serviceSecret('YJS_RELAY_SECRET'), Origin: appConfig.frontendUrl };
     for (const target of ['/internal/yjs/materialize', '/api/internal/yjs/materialize', '/yjs/materialize', '/api/yjs/materialize']) {
-      const answer = await post(publicPort, target, materializeBody('via the public listener'), headers);
-      await expectRefusal(answer, 404, 'route_not_found', target);
+      const result = await post(publicPort, target, materializeBody('via the public listener'), headers);
+      await expectRejection(result, 404, 'route_not_found', target);
     }
     const encoded = await post(publicPort, '/api/%2e%2e/internal/yjs/materialize', materializeBody('via the public listener'), headers);
     expect(encoded.status).toBe(400);
@@ -211,7 +211,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     expect((await internalApp.request('/health', {}, publicPeer)).status).toBe(403);
     const upgrade = emittedUpgradeStatus(internal.server, '1.1.1.1', { 'x-cdc-secret': serviceSecret('CDC_SECRET') });
     expect(upgrade).toBe(403);
-    // The peer is refused before its secret is read: a public peer cannot tell a wrong secret from a right one.
+    // The peer is rejected before its secret is read: a public peer cannot tell a wrong secret from a right one.
     const withoutSecret = await internalApp.request('/internal/yjs/materialize', { method: 'POST' }, publicPeer);
     expect(withoutSecret.status).toBe(403);
     expect(emittedUpgradeStatus(internal.server, '1.1.1.1', {})).toBe(403);
@@ -222,7 +222,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     expect((await attachment.read())?.description).toBe(original);
   });
 
-  it('answers the health path to a loopback peer, the private side of the refusals above', async () => {
+  it('responds on the health path to a loopback peer, the private side of the rejections above', async () => {
     // A co-hosted service reaches the internal listener from loopback; the pool's check probes the public port.
     const response = await fetch(`http://127.0.0.1:${internalPort}/health`);
     expect(response.status).toBe(204);

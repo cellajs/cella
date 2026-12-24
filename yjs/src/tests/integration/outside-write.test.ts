@@ -328,7 +328,7 @@ describe('two relays on one database', () => {
         DATABASE_YJS_URL: testYjsDatabaseUrl,
         YJS_TOKEN_PUBLIC_KEY: testYjsTokenPublicKey,
         YJS_RELAY_SECRET: 'test-yjs-relay-secret-for-unit-tests',
-        // Port 9 answers nothing: the second relay's compactions keep the log and retry.
+        // Port 9 never responds: the second relay's compactions keep the log and retry.
         BACKEND_INTERNAL_URL: 'http://127.0.0.1:9',
         PINO_LOG_LEVEL: 'silent',
       },

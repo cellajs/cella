@@ -11,14 +11,14 @@ import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig, transloaditTestKeys } from '../fixtures';
-import { createSystemAdminUser, createTestSession, expectRefusal, maintenanceDb } from '../helpers';
+import { createSystemAdminUser, createTestSession, expectRejection, maintenanceDb } from '../helpers';
 import { insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestTenant } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
-// The upload token's route answers while uploads are on, which an app may turn off.
+// The upload token's route responds while uploads are on, which an app may turn off.
 overrideConfig(appConfig.has, { uploads: true });
 
 /** A signed assembly step: `exported` stores the files (`acl`, `credentials`, `path`), the others process them. */
@@ -35,7 +35,7 @@ interface UploadTokenBody {
   publicBucket: boolean;
   sub: string;
   params: { auth: { max_number_of_files: number }; steps: Record<string, AssemblyStep> } | null;
-  /** Error type, on a refusal. */
+  /** Error type, on a rejection. */
   type?: string;
 }
 
@@ -112,11 +112,11 @@ describe('Upload visibility', async () => {
 
     it('must not mint an attachment upload token without an organization the user may create in', async () => {
       // Without an organization the files lie under the user's prefix, which no row names and no sweep removes.
-      await expectRefusal(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
+      await expectRejection(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
 
       const member = await createOrgUser(tenant.organization.id, 'upload-visibility-member');
       const asMember = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id }, member.sessionCookie);
-      await expectRefusal(asMember, 403, 'forbidden');
+      await expectRejection(asMember, 403, 'forbidden');
 
       // Positive control: the organization's admin may create attachments.
       const asAdmin = await requestToken({ templateId: 'attachment', organizationId: tenant.organization.id });
@@ -136,7 +136,7 @@ describe('Upload visibility', async () => {
       // The tenant user administers an organization but holds no system role.
       for (const query of systemQueries()) {
         const { status, body } = await requestToken(query);
-        await expectRefusal({ status, body }, 403, 'no_sysadmin');
+        await expectRejection({ status, body }, 403, 'no_sysadmin');
       }
     });
 
@@ -146,7 +146,7 @@ describe('Upload visibility', async () => {
       const stale = await createTestSession(admin, { ageMs: 11 * 60 * 1000 });
       for (const query of systemQueries()) {
         const { status, body } = await requestToken(query, stale);
-        await expectRefusal({ status, body }, 403, 'step_up_required');
+        await expectRejection({ status, body }, 403, 'step_up_required');
       }
 
       // The system role opens no organization: a fresh passkey sign-in gets the 404 of one it is no member of.
@@ -157,7 +157,7 @@ describe('Upload visibility', async () => {
       ];
       for (const query of organizationQueries) {
         const { status, body } = await requestToken(query, cookie);
-        await expectRefusal({ status, body }, 404, 'not_found');
+        await expectRejection({ status, body }, 404, 'not_found');
       }
 
       // Positive control: once the admin joins, it signs under the organization.

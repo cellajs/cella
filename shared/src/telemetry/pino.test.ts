@@ -36,7 +36,7 @@ describe('createLogger', () => {
     const { logger, lines, parsed } = collectingLogger([]);
     // Built at run time: the test proves these values never reach a log line.
     const [codeSecret, pathSecret, causeSecret] = [randomUUID(), randomUUID(), randomUUID()];
-    const cause = new Error(`GET https://app.example/me/unsubscribe?token=${causeSecret} answered 502`);
+    const cause = new Error(`GET https://app.example/me/unsubscribe?token=${causeSecret} returned 502`);
 
     createLog(logger).warn(`SSO callback https://app.example/auth/sso/callback?code=${codeSecret} failed`, {
       err: new Error(`fetch /api/auth/invoke-token/magic/${pathSecret} failed`, { cause }),
@@ -49,7 +49,7 @@ describe('createLogger', () => {
     expect(line?.msg).toBe('SSO callback https://app.example/auth/sso/callback?code=[REDACTED] failed');
     expect(line?.err).toMatchObject({
       message: 'fetch /api/auth/invoke-token/magic/[REDACTED] failed',
-      cause: { message: 'GET https://app.example/me/unsubscribe?token=[REDACTED] answered 502' },
+      cause: { message: 'GET https://app.example/me/unsubscribe?token=[REDACTED] returned 502' },
     });
   });
 

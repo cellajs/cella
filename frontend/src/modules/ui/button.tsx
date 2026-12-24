@@ -77,7 +77,7 @@ export interface ButtonProps extends ComponentProps<'button'>, VariantProps<type
 
 const preventActivation = (event: MouseEvent) => event.preventDefault();
 
-/** A `loading` button refuses activation and keeps its width, accessible name and focus. */
+/** A `loading` button rejects activation and keeps its width, accessible name and focus. */
 export function Button({ className, variant, soft, size, press, render, loading, disabled, onClick, children, ...props }: ButtonProps) {
   const content = loading ? (
     <span className="relative inline-flex items-center justify-center gap-[inherit]">

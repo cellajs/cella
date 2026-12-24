@@ -115,17 +115,17 @@ export function writeServerRows(entityType: ProductEntityType, rows: RowBase[], 
 }
 
 // Non-`ok` or incomplete responses trigger lane invalidation; only `error` is retryable.
-interface RangeAnswer {
-  status: 'ok' | 'overflow' | 'unsupported' | 'refused' | 'error';
+interface RangeResult {
+  status: 'ok' | 'overflow' | 'unsupported' | 'rejected' | 'error';
   rows: RowBase[];
   /** True when the response includes rows through `untilSeq`. */
   complete: boolean;
 }
 
-const failedRange = (status: Exclude<RangeAnswer['status'], 'ok'>): RangeAnswer => ({ status, rows: [], complete: false });
+const failedRange = (status: Exclude<RangeResult['status'], 'ok'>): RangeResult => ({ status, rows: [], complete: false });
 
 /** Fetches rows for a single sequence range without writing to the query cache. */
-export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RangeAnswer> {
+export async function fetchRange({ organizationId, productType, afterSeq, untilSeq }: Lane & SeqRange): Promise<RangeResult> {
   const label = `${productType} after ${afterSeq} until ${untilSeq}`;
   const rangeFetch = getEntityRangeFetch(productType);
   if (!rangeFetch) {
@@ -150,11 +150,11 @@ export async function fetchRange({ organizationId, productType, afterSeq, untilS
       return failedRange('unsupported');
     }
 
-    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} answered ${rows.length} entities`);
+    if (rows.length > 0) console.debug(`[CacheOps] Range fetch: ${label} returned ${rows.length} entities`);
     return { status: 'ok', rows, complete: rows.some((row) => (seqOf(row) ?? 0) >= untilSeq) };
   } catch (error) {
     console.warn(`[CacheOps] Range fetch failed for ${label}, falling back to invalidation`, error);
     // Non-429 4xx rejections are terminal for this lane.
-    return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'refused' : 'error');
+    return failedRange(error instanceof ApiError && error.status < 500 && !isRateLimited(error) ? 'rejected' : 'error');
   }
 }

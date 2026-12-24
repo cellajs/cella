@@ -75,7 +75,7 @@ class StreamManager {
   private abortController: AbortController | null = null;
   private catchupFailureReported = false;
   // Halts automatic reconnects after a session rejection until visibility change or explicit `reconnect()`.
-  private sessionRefused = false;
+  private sessionRejected = false;
   private backoffMs = initialBackoffMs;
   private connectedAt: number | null = null;
   private visibilityHandler: (() => void) | null = null;
@@ -112,8 +112,8 @@ class StreamManager {
     const { status } = this.store.getState();
     if (status === 'catching-up' || status === 'connecting' || status === 'live') return;
 
-    if (this.sessionRefused) {
-      console.debug(`[${streamName}] Session refused, not connecting`);
+    if (this.sessionRejected) {
+      console.debug(`[${streamName}] Session rejected, not connecting`);
       return;
     }
 
@@ -223,7 +223,7 @@ class StreamManager {
     this.catchupFailureReported = true;
     this.store.getState().setStatus('error');
 
-    if (this.isPermanentError(error)) return this.endForRejectedSession('catchup refused');
+    if (this.isPermanentError(error)) return this.endForRejectedSession('catchup rejected');
     this.scheduleReconnect();
   }
 
@@ -367,8 +367,8 @@ class StreamManager {
   }
 
   private endForRejectedSession(reason: string) {
-    this.sessionRefused = true;
-    console.warn(`[${streamName}] Session refused, stream ended:`, reason);
+    this.sessionRejected = true;
+    console.warn(`[${streamName}] Session rejected, stream ended:`, reason);
   }
 
   private scheduleReconnect() {
@@ -390,7 +390,7 @@ class StreamManager {
     this.visibilityHandler = () => {
       if (document.visibilityState === 'visible' && isLeader() && !this.isConnected()) {
         console.debug(`[${streamName}] Tab visible, attempting reconnect...`);
-        this.sessionRefused = false;
+        this.sessionRejected = false;
         void this.connect();
       }
     };
@@ -428,7 +428,7 @@ class StreamManager {
     this.onlineUnsubscribe = onlineManager.subscribe((online) => {
       const cameBack = online && !wasOnline;
       wasOnline = online;
-      if (cameBack && isLeader() && !this.isConnected() && !this.sessionRefused) {
+      if (cameBack && isLeader() && !this.isConnected() && !this.sessionRejected) {
         console.debug(`[${streamName}] Back online, reconnecting...`);
         this.reconnect();
       }
@@ -468,7 +468,7 @@ class StreamManager {
   /** Clears session rejection state and reconnect backoff (call on auth change). */
   forgetFailures() {
     this.catchupFailureReported = false;
-    this.sessionRefused = false;
+    this.sessionRejected = false;
     this.connectedAt = null;
     this.backoffMs = initialBackoffMs;
   }

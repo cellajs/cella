@@ -125,11 +125,11 @@ describe('TTLCache', () => {
     const heldRead = () => {
       let resolve: (value: string) => void = () => {};
       let reject: (reason: Error) => void = () => {};
-      const answer = new Promise<string>((res, rej) => {
+      const promise = new Promise<string>((res, rej) => {
         resolve = res;
         reject = rej;
       });
-      return { read: vi.fn(() => answer), resolve, reject };
+      return { read: vi.fn(() => promise), resolve, reject };
     };
 
     it('returns a cached value without reading', async () => {

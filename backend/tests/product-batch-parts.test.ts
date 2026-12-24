@@ -50,11 +50,12 @@ describe('Product batch parts', async () => {
     return Object.fromEntries(rows.map((row) => [row.id, { name: row.name, deleted: row.deletedAt !== null }]));
   };
 
-  const renameRefusing =
-    (refused: string[], status: 403 | 409 = 403): RowWriter<'attachment', RenameItem> =>
+  const renameRejecting =
+    (rejected: string[], status: 403 | 409 = 403): RowWriter<'attachment', RenameItem> =>
     async (txCtx, row, { name }) => {
       const [updated] = await txCtx.var.db.update(attachmentsTable).set({ name }).where(eq(attachmentsTable.id, row.id)).returning();
-      if (refused.includes(row.id)) throw new AppError(status, status === 403 ? 'forbidden' : 'write_conflict', 'warn', { entityType: 'attachment' });
+      if (rejected.includes(row.id))
+        throw new AppError(status, status === 403 ? 'forbidden' : 'write_conflict', 'warn', { entityType: 'attachment' });
       return updated;
     };
 
@@ -77,21 +78,21 @@ describe('Product batch parts', async () => {
     await clearSecurityTestData();
   });
 
-  it('rejects a row its writer refuses, rolls back its write, and writes and dispatches the others', async () => {
-    const [first, refused, last] = await insert(3);
+  it('rejects a row its writer rejects, rolls back its write, and writes and dispatches the others', async () => {
+    const [first, rejected, last] = await insert(3);
     const unknown = generateId();
     dispatched.updated.length = 0;
 
-    const { results, refusedIds } = await renameAll([first, unknown, refused, last], renameRefusing([refused]));
+    const { results, rejectedIds } = await renameAll([first, unknown, rejected, last], renameRejecting([rejected]));
 
-    expect(refusedIds).toEqual([unknown, refused]);
+    expect(rejectedIds).toEqual([unknown, rejected]);
     expect(results.map(({ id, name }) => ({ id, name }))).toEqual([
       { id: first, name: 'After' },
       { id: last, name: 'After' },
     ]);
-    expect(await stored([first, refused, last])).toMatchObject({
+    expect(await stored([first, rejected, last])).toMatchObject({
       [first]: { name: 'After' },
-      [refused]: { name: 'Before' },
+      [rejected]: { name: 'Before' },
       [last]: { name: 'After' },
     });
 
@@ -104,36 +105,36 @@ describe('Product batch parts', async () => {
     expect(after.map(({ id }) => id)).toEqual([first, last]);
   });
 
-  it('answers 403 and writes nothing when the writer refuses every row', async () => {
+  it('fails with 403 and writes nothing when the writer rejects every row', async () => {
     const ids = await insert(2);
     dispatched.updated.length = 0;
 
-    await expect(renameAll(ids, renameRefusing(ids))).rejects.toMatchObject({ status: 403, type: 'forbidden' });
+    await expect(renameAll(ids, renameRejecting(ids))).rejects.toMatchObject({ status: 403, type: 'forbidden' });
     expect(Object.values(await stored(ids)).map(({ name }) => name)).toEqual(['Before', 'Before']);
     expect(dispatched.updated).toHaveLength(0);
   });
 
-  it('fails the whole batch on a refusal that is no 403', async () => {
+  it('fails the whole batch on a rejection that is no 403', async () => {
     const [written, conflicted] = await insert(2);
 
-    await expect(renameAll([written, conflicted], renameRefusing([conflicted], 409))).rejects.toMatchObject({ status: 409 });
+    await expect(renameAll([written, conflicted], renameRejecting([conflicted], 409))).rejects.toMatchObject({ status: 409 });
     expect((await stored([written]))[written].name).toBe('Before');
   });
 
   it('hands back what onDelete returned', async () => {
     const ids = await insert(2);
 
-    const answer = await deleteProductsOp(await actorContext(), {
+    const result = await deleteProductsOp(await actorContext(), {
       entityType: 'attachment',
       table: attachmentsTable,
       ids,
       onDelete: async (_txCtx, deleted) => deleted.map(({ id }) => id).sort(),
     });
 
-    expect(answer).toMatchObject({ results: [], refusedIds: [], onDeleteResult: [...ids].sort() });
+    expect(result).toMatchObject({ results: [], rejectedIds: [], onDeleteResult: [...ids].sort() });
   });
 
-  it('answers a delete as one sent again when another delete of its row commits while it waits for the row lock', async () => {
+  it('responds to a delete as to one sent again when another delete of its row commits while it waits for the row lock', async () => {
     const [id] = await insert(1);
     const holderPid = Promise.withResolvers<number>();
     const secondWaits = Promise.withResolvers<void>();
@@ -155,7 +156,7 @@ describe('Product batch parts', async () => {
     secondWaits.resolve();
     await first;
 
-    expect(await second).toMatchObject([{ status: 'fulfilled', value: { refusedIds: [] } }]);
+    expect(await second).toMatchObject([{ status: 'fulfilled', value: { rejectedIds: [] } }]);
   });
 
   it('tombstones and dispatches the ids an app narrows to inside its own transaction', async () => {

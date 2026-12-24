@@ -24,7 +24,7 @@ export type RowWriter<K extends ProductEntityType, I> = (txCtx: ActorContext, ro
 
 /** Per-item batch update result using the request's original `id` spelling. */
 type RowOutcome<M> =
-  { outcome: 'written'; id: string; before: M; row: M } | { outcome: 'unchanged'; id: string; row: M } | { outcome: 'refused'; id: string };
+  { outcome: 'written'; id: string; before: M; row: M } | { outcome: 'unchanged'; id: string; row: M } | { outcome: 'rejected'; id: string };
 
 /**
  * Locks updatable rows for `ids` in id order until the transaction ends; missing or unauthorized ids are omitted.
@@ -50,7 +50,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
     const { id } = item;
     const before = rows.get(id.toLowerCase());
     if (!before) {
-      outcomes.push({ outcome: 'refused', id });
+      outcomes.push({ outcome: 'rejected', id });
       continue;
     }
     try {
@@ -58,7 +58,7 @@ export const writeEachRow = async <K extends ProductEntityType, I extends { id: 
       outcomes.push(updated ? { outcome: 'written', id, before, row: updated } : { outcome: 'unchanged', id, row: before });
     } catch (error) {
       if (!(error instanceof AppError) || error.status !== 403) throw error;
-      outcomes.push({ outcome: 'refused', id });
+      outcomes.push({ outcome: 'rejected', id });
     }
   }
   return outcomes;
@@ -81,15 +81,15 @@ export const dispatchUpdated = async <K extends ProductEntityType>(txCtx: ActorC
  * @throws AppError 403 when every row is rejected.
  * @public
  */
-export const batchUpdateAnswer = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; refusedIds: string[] } => {
+export const batchUpdateResponse = <M>(entityType: ProductEntityType, outcomes: RowOutcome<M>[]): { results: M[]; rejectedIds: string[] } => {
   const results: M[] = [];
-  const refusedIds: string[] = [];
+  const rejectedIds: string[] = [];
   for (const outcome of outcomes) {
-    if (outcome.outcome === 'refused') refusedIds.push(outcome.id);
+    if (outcome.outcome === 'rejected') rejectedIds.push(outcome.id);
     else results.push(outcome.row);
   }
   if (!results.length) throw new AppError(403, 'forbidden', 'warn', { entityType });
-  return { results, refusedIds };
+  return { results, rejectedIds };
 };
 
 interface UpdateProductsInput<K extends ProductEntityType, I extends { id: string }> {
@@ -105,20 +105,20 @@ interface UpdateProductsInput<K extends ProductEntityType, I extends { id: strin
 export async function updateProductsOp<K extends ProductEntityType, I extends { id: string }>(
   ctx: ActorContext,
   { entityType, items, writeRow }: UpdateProductsInput<K, I>,
-): Promise<{ results: EntityModel<K>[]; refusedIds: string[] }> {
+): Promise<{ results: EntityModel<K>[]; rejectedIds: string[] }> {
   const ids = items.map(({ id }) => id);
-  const { answer, outcomes } = await tenantWrite(ctx, async (txCtx) => {
+  const { response, outcomes } = await tenantWrite(ctx, async (txCtx) => {
     const rows = await lockUpdatableRows(txCtx, entityType, ids);
     const outcomes = await writeEachRow(txCtx, items, rows, writeRow);
-    const answer = batchUpdateAnswer(entityType, outcomes);
+    const response = batchUpdateResponse(entityType, outcomes);
     await dispatchUpdated(txCtx, entityType, outcomes);
-    return { answer, outcomes };
+    return { response, outcomes };
   });
 
   const writtenIds = outcomes.flatMap((outcome) => (outcome.outcome === 'written' ? [outcome.row.id] : []));
   if (writtenIds.length) log.info('Products updated', { entityType, ids: writtenIds });
 
-  return answer;
+  return response;
 }
 
 /** Product table columns required for server-driven updates. */

@@ -53,7 +53,7 @@ export interface TableBarShellProps<TRow extends object> {
   searchVars: { q?: string };
   /** Null while loading keeps the last count shown; undefined shows no count. */
   total: number | null | undefined;
-  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its answer. */
+  /** The query of a list the server filters: the search field spins while a new search, filter or sort waits for its response. */
   queryKey?: QueryKey;
   /** The counted noun, pluralized by the total. */
   resource: TKey;
@@ -127,7 +127,7 @@ export function TableBarShell<TRow extends object>({
 
   // A first load shows pending rows and no spinner: only a list that kept a count waits under it.
   const keyHash = queryKey && hashKey(queryKey);
-  const awaitsAnswer = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
+  const awaitsResponse = useIsFetching({ predicate: (query) => query.queryHash === keyHash && query.state.data === undefined }) > 0;
 
   return (
     <>
@@ -146,7 +146,7 @@ export function TableBarShell<TRow extends object>({
               isFiltered={isFiltered}
               allowOfflineSearch={allowOfflineSearch}
               wide={wide}
-              isSearching={awaitsAnswer && shownTotal !== null}
+              isSearching={awaitsResponse && shownTotal !== null}
               name={searchName}
               label={label ?? t('c:placeholder.search_list')}
               value={searchVars.q ?? ''}

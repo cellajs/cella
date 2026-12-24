@@ -12,7 +12,7 @@ interface Req {
   body: Record<string, unknown> | Record<string, unknown>[];
 }
 const { batchCreateAttachments, updateAttachment } = vi.hoisted(() => ({
-  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; refusedIds: string[] }> => ({ results: [], refusedIds: [] })),
+  batchCreateAttachments: vi.fn(async (_req: Req): Promise<{ results: unknown[]; rejectedIds: string[] }> => ({ results: [], rejectedIds: [] })),
   updateAttachment: vi.fn(async (_req: Req): Promise<unknown> => ({})),
 }));
 
@@ -63,10 +63,10 @@ describe('attachment mutation hooks', () => {
 
     batchCreateAttachments.mockImplementation(async ({ body }) => ({
       results: (body as Attachment[]).map(({ id, name }) => attachment(id, { name, bucketName: 'stored' })),
-      refusedIds: [],
+      rejectedIds: [],
     }));
-    let answerUpdate = (_row: Attachment) => {};
-    updateAttachment.mockImplementation(() => new Promise((resolve) => (answerUpdate = resolve)));
+    let resolveUpdate = (_row: Attachment) => {};
+    updateAttachment.mockImplementation(() => new Promise((resolve) => (resolveUpdate = resolve)));
     const online = goOnline();
     await vi.waitFor(() => expect(updateAttachment).toHaveBeenCalledOnce());
 
@@ -74,20 +74,20 @@ describe('attachment mutation hooks', () => {
     expect(homeList()).toContainEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
     expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
 
-    answerUpdate(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
+    resolveUpdate(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
     await online;
     await vi.waitFor(() => expect(mutationsOf('attachment', 'update').every(({ state }) => state.status === 'success')).toBe(true));
     expect(detail(att1)).toEqual(attachment(att1, { name: 'Renamed', bucketName: 'stored' }));
   });
 
-  it('fetches the row of a refused edit again in its detail and its lists, once the write queued behind it has settled', async () => {
+  it('fetches the row of a rejected edit again in its detail and its lists, once the write queued behind it has settled', async () => {
     const fetched = attachment(att1, { name: 'Remote' });
     const fetches = vi.fn();
-    const observe = <T>(queryKey: readonly unknown[], data: T, answer: T) => {
+    const observe = <T>(queryKey: readonly unknown[], data: T, response: T) => {
       queryClient.setQueryData(queryKey, data);
       const queryFn = async () => {
         fetches(mutationsOf('attachment', 'update').map(({ state }) => state.status));
-        return answer;
+        return response;
       };
       return new QueryObserver(queryClient, { queryKey, queryFn, staleTime: Number.POSITIVE_INFINITY }).subscribe(() => {});
     };

@@ -64,7 +64,7 @@ interface LaunchRule {
   rule: string;
   holds: (facts: LaunchFacts) => boolean | Promise<boolean>;
   /** Error returned when the rule fails; defaults to 401 `lti_launch_invalid` with `meta.rule`. */
-  refusal?: { status: 403; type: ErrorKey };
+  rejection?: { status: 403; type: ErrorKey };
 }
 
 const audiences = ({ aud }: JWTPayload) => (aud === undefined ? [] : Array.isArray(aud) ? aud : [aud]);
@@ -123,10 +123,10 @@ const launchRules: LaunchRule[] = [
     holds: ({ claims }) => z.object({ id: ltiIdSchema }).safeParse(claims[ltiClaims.resourceLink]).success,
   },
   { rule: 'context', holds: ({ claims }) => ltiLaunchSchema.shape[ltiClaims.context].safeParse(claims[ltiClaims.context]).success },
-  { rule: 'sub', holds: ({ claims }) => ltiIdSchema.safeParse(claims.sub).success, refusal: { status: 403, type: 'lti_launch_anonymous' } },
+  { rule: 'sub', holds: ({ claims }) => ltiIdSchema.safeParse(claims.sub).success, rejection: { status: 403, type: 'lti_launch_anonymous' } },
   // A missing claim is malformed; an empty list is a launch without a role (LTI Core 1.3, section 5.3.7).
   { rule: 'roles', holds: ({ claims }) => Array.isArray(claims[ltiClaims.roles]) },
-  { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), refusal: { status: 403, type: 'lti_launch_test_user' } },
+  { rule: 'test_user', holds: ({ claims }) => !rolesOf(claims).includes(ltiTestUserRole), rejection: { status: 403, type: 'lti_launch_test_user' } },
 ];
 
 /** Unverified claims for looking up the launch's connection; undefined if the header or payload fails to parse. */
@@ -166,9 +166,9 @@ export const validateLtiLaunch = async ({ token, connection, state, storageValue
   const signed = await readPlatformSignedToken(token, connection);
   if (!signed) throw invalid('signature');
   const facts = { ...signed, connection, state, storageValue, nowSeconds: Math.floor(Date.now() / 1000) };
-  for (const { rule, holds, refusal } of launchRules) {
+  for (const { rule, holds, rejection } of launchRules) {
     if (await holds(facts)) continue;
-    throw refusal ? new AppError(refusal.status, refusal.type, 'warn', { meta: { rule, connectionId: connection.id } }) : invalid(rule);
+    throw rejection ? new AppError(rejection.status, rejection.type, 'warn', { meta: { rule, connectionId: connection.id } }) : invalid(rule);
   }
   const launch = ltiLaunchSchema.safeParse(signed.claims);
   if (!launch.success) throw invalid('claims');

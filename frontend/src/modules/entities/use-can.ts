@@ -62,7 +62,7 @@ export const archivedChannelIds = (row: CanRow): ReadonlySet<string> => {
   return new Set([...own, ...above]);
 };
 
-/** The engine's answer without the archive rule, for code outside React. */
+/** The engine's decision without the archive rule, for code outside React. */
 export const canAccess = (access: Access, action: EntityActionType, entityType: EntityType, row: CanRow): boolean => {
   const toCheck = toCheckFor(entityType, row);
   return !!toCheck && checkAccess(access, action, toCheck).allowed;
@@ -72,7 +72,7 @@ export const canAccess = (access: Access, action: EntityActionType, entityType: 
 export const userAccess = (user: { id: string } | null, memberships: MembershipBase[]): Access =>
   user ? sessionAccess(user.id, memberships) : { visitor: true };
 
-/** The check {@link useCan} answers. */
+/** The check {@link useCan} returns. */
 export type CanCheck = (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean;
 
 /** Asks the permission engine what the user may do; the backend decides. */

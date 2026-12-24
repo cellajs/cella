@@ -20,7 +20,7 @@ export function SubmitButton({ onClick, children, allowOffline, loading, disable
   const showOfflineWarning = !allowOffline && !isOnline;
 
   const handleClick: MouseEventHandler<HTMLButtonElement> = (event) => {
-    // With `icon`, `Button` is not `loading`: this handler refuses the busy click.
+    // With `icon`, `Button` is not `loading`: this handler rejects the busy click.
     if (loading) return event.preventDefault();
     if (showOfflineWarning) {
       event.preventDefault();

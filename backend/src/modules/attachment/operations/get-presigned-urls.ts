@@ -21,7 +21,7 @@ type AttachmentVariant = z.infer<typeof attachmentVariantSchema>;
 
 interface PresignedUrlsResult {
   results: PresignedUrlItem[];
-  refusedIds: string[];
+  rejectedIds: string[];
 }
 
 /** A preview or thumbnail is an image the pipeline wrote, typed by its key's extension; a waveform is JSON, which downloads. */
@@ -42,7 +42,7 @@ const filenameOf = (attachment: AttachmentModel, variant: AttachmentVariant): st
 const idsOf = (items: PresignedUrlsBody['items']) => [...new Set(items.map((item) => item.attachmentId))];
 
 /**
- * Signs the requested variants of the `rows`, each one the caller may read; `refusedIds` never tells a missing id from a denied one.
+ * Signs the requested variants of the `rows`, each one the caller may read; `rejectedIds` never tells a missing id from a denied one.
  * @param lifetime - `getSignedUrlFromKey`'s default when absent.
  */
 async function signFiles(
@@ -55,7 +55,7 @@ async function signFiles(
   const ids = idsOf(items);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
-  // An id with any requested variant key outside its organization's storage is refused whole, like a denied id.
+  // An id with any requested variant key outside its organization's storage is rejected whole, like a denied id.
   const unsignableIds = new Set(
     [...pairs.values()]
       .filter(({ attachmentId, variant }) => {
@@ -70,7 +70,7 @@ async function signFiles(
     const row = rowById.get(pair.attachmentId);
     return row && isSignable(pair.attachmentId) ? [{ ...pair, row }] : [];
   });
-  const refusedIds = ids.filter((id) => !isSignable(id));
+  const rejectedIds = ids.filter((id) => !isSignable(id));
 
   const signed = await Promise.all(
     allowedPairs.map(async ({ attachmentId, variant, row }) => {
@@ -84,7 +84,7 @@ async function signFiles(
     }),
   );
 
-  return { results: signed, refusedIds };
+  return { results: signed, rejectedIds };
 }
 
 /** Signs private-bucket download URLs for up to 50 attachments the caller may read. */

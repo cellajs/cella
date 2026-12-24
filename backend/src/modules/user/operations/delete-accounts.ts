@@ -10,7 +10,7 @@ import { findOrganizationsLeftWithoutAdmin } from '#/modules/organization/organi
 import { deleteUsersByIds } from '#/modules/user/user-queries';
 
 /**
- * Refuses to delete an organization's last admin: another member becomes admin, or the organization goes, first.
+ * Rejects deleting an organization's last admin: another member becomes admin, or the organization goes, first.
  * @throws AppError 409 `last_admin` with those organizations in `organizationIds` and `organizationNames`.
  */
 async function requireOrganizationsKeepAdmin(ctx: DbContext, { userIds }: { userIds: string[] }) {
@@ -31,7 +31,7 @@ export const closeDeletedSessions = (userIds: string[]) => {
  * Deletes the users with their authorization server rows and sessions, in the caller's transaction. No organization goes
  * with them. The caller runs `closeDeletedSessions` after its commit.
  * @throws AppError 409 `last_admin` before any write while a user is the last admin of an organization whose tenant is
- * not deleted; the database refuses a concurrent write that leaves one without an admin all the same.
+ * not deleted; the database rejects a concurrent write that leaves one without an admin all the same.
  */
 export async function deleteAccountRows(txCtx: DbContext, { userIds }: { userIds: string[] }): Promise<void> {
   await requireOrganizationsKeepAdmin(txCtx, { userIds });

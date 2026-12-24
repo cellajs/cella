@@ -51,7 +51,7 @@ import {
 import { announceUploads } from '~/modules/common/yjs/document-hold';
 import { wsSyncDeadlineMs } from '~/modules/common/yjs/http-transport';
 import { parkEdits, parkStoredEdits } from '~/modules/common/yjs/parked-edits';
-import { type FinalAnswer, yjsTokenQueryOptions, yjsTokenRefusal } from '~/modules/common/yjs/query';
+import { type ServerEndReason, yjsTokenQueryOptions, yjsTokenRejection } from '~/modules/common/yjs/query';
 import { bindSocket, heldToken } from '~/modules/common/yjs/socket-transport';
 import { storageOrigin } from '~/modules/common/yjs/store-writer';
 import { userStore } from '~/modules/user/user-store';
@@ -63,7 +63,7 @@ const resumeWaitMs = 60_000;
 
 const endMessages: Partial<Record<EndReason, TKey>> = {
   denied: 'error:no_permission_to_edit.text',
-  refused: 'error:sync_failed.text',
+  rejected: 'error:sync_failed.text',
   expired: 'error:sync_token_expired.text',
 };
 
@@ -138,7 +138,7 @@ function openParts(docRef: YjsDocKey, connOf: () => YjsConnection): DocParts {
     connect: () => void connectIfReady(connOf()),
     onConnecting: () => armHttpDeadline(connOf(), parts),
     onSync: (synced) => socketSynced(connOf(), parts, synced),
-    onRefusal: (refusal) => patchFlags(connOf(), { refusal }),
+    onRejection: (rejection) => patchFlags(connOf(), { rejection }),
     onExpired: () => stopConnection(connOf(), 'expired'),
   });
 
@@ -202,7 +202,7 @@ function stopConnection(conn: YjsConnection, reason: EndReason, warns = true) {
 }
 
 // Parks unsaveable edits (suppressing the plain warning toast when a parked notice is shown).
-function endConnection(conn: YjsConnection, reason: FinalAnswer) {
+function endConnection(conn: YjsConnection, reason: ServerEndReason) {
   const { unsaved } = stateOf(conn);
   void parkEdits({ ...conn.parts, unsaved }, conn.docRef, reason);
   setUnsaved(conn, false);
@@ -232,7 +232,7 @@ function rebuildConnection(conn: YjsConnection) {
     unsaved,
     rebuilds: rebuilds + 1,
     storageFailed,
-    refusal: null,
+    rejection: null,
     presenceLive: false,
   }));
   if (conn.uploading.size) announceUploads(conn);
@@ -280,9 +280,9 @@ export async function resumeConnection(entry: YDocEntry): Promise<void> {
       await queryClient.query(yjsTokenQueryOptions(docRef));
     } catch (error) {
       // Park edits on rejection; transient network errors retry once back online.
-      const refusal = yjsTokenRefusal(error);
-      if (!refusal) return console.warn(`[yjs] No token to resume ${entityType}:${entityId}`, error);
-      return parkStoredEdits(entry, refusal);
+      const rejection = yjsTokenRejection(error);
+      if (!rejection) return console.warn(`[yjs] No token to resume ${entityType}:${entityId}`, error);
+      return parkStoredEdits(entry, rejection);
     }
   }
   if (connections.has(entityId)) return;

@@ -7,7 +7,7 @@ import { churnBatch, churnBatchSize } from '../attachment-requests';
 import { benchUser } from '../bench-user';
 import { benchOrgPath } from '../seeds/ids';
 
-/** What a create answers; a delete answers the same shape without rows. */
+/** What a create returns; a delete returns the same shape without rows. */
 type BatchResponse = z.output<typeof attachmentBatchResponseSchema>;
 
 export default defineScenario({
@@ -37,7 +37,7 @@ export default defineScenario({
         headers: { cookie },
         name: 'POST /attachments:batch-delete',
       });
-      const removed = deleted.ok ? churnBatchSize - (deleted.json() as BatchResponse).refusedIds.length : 0;
+      const removed = deleted.ok ? churnBatchSize - (deleted.json() as BatchResponse).rejectedIds.length : 0;
       if (removed > 0) {
         vu.counter('bench.rows_written', removed);
         vu.counter('bench.rows_deleted.attachment', removed);

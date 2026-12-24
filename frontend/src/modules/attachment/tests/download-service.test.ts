@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { callHook, mutationsOf, resetMutationHooks } from '~/query/tests/mutation-hooks-kit';
 
 const { batchDeleteAttachments } = vi.hoisted(() => ({
-  batchDeleteAttachments: vi.fn(async (): Promise<{ refusedIds: string[] }> => ({ refusedIds: [] })),
+  batchDeleteAttachments: vi.fn(async (): Promise<{ rejectedIds: string[] }> => ({ rejectedIds: [] })),
 }));
 
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), batchDeleteAttachments }));
@@ -42,14 +42,14 @@ const storedVariants = async (id: string) =>
   (await attachmentsDb.blobs.where('attachmentId').equals(id).toArray()).map((blob) => blob.variant).sort();
 const statusOf = async (id: string) => (await attachmentsDb.downloadQueue.get(id))?.status;
 /** A test holds the downloads back by swapping in a promise it settles itself. */
-let downloadsMayAnswer: Promise<void> = Promise.resolve();
+let downloadsMayRespond: Promise<void> = Promise.resolve();
 
 describe('download service', () => {
   beforeAll(() => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        await downloadsMayAnswer;
+        await downloadsMayRespond;
         return { ok: true, status: 200, blob: async () => new Blob(['bytes']) };
       }),
     );
@@ -66,7 +66,7 @@ describe('download service', () => {
     queryClient.removeQueries({ queryKey: attachmentQueryKeys.list.base });
     await attachmentsDb.downloadQueue.clear();
     await attachmentsDb.blobs.clear();
-    downloadsMayAnswer = Promise.resolve();
+    downloadsMayRespond = Promise.resolve();
     resetMutationHooks();
   });
 
@@ -153,7 +153,7 @@ describe('download service', () => {
     expect(await attachmentStorage.hasVariant('att-replaced', 'preview')).toBe(true);
 
     const { promise, resolve } = Promise.withResolvers<void>();
-    downloadsMayAnswer = promise;
+    downloadsMayRespond = promise;
     const fileReplacedAt = '2026-12-20T10:00:00.000Z';
     cacheRows({ ...row, keys: storedKeys('att-replaced-again'), fileReplacedAt });
 
@@ -174,7 +174,7 @@ describe('download service', () => {
     ['converted', ['original'], 'original'],
     ['preview', ['converted', 'raw'], 'raw'],
     ['raw', ['converted', 'original'], null],
-  ] as const)('answers a request for %s on a device holding %j with %s, never another file', async (asked, stored, answered) => {
+  ] as const)('responds to a request for %s on a device holding %j with %s, never another file', async (asked, stored, returned) => {
     for (const variant of stored) {
       await attachmentsDb.blobs.add({
         id: `att-chain:${variant}`,
@@ -190,7 +190,7 @@ describe('download service', () => {
       });
     }
     const found = await attachmentStorage.createBlobUrlWithVariant('att-chain', asked, true);
-    expect(found?.actualVariant ?? null).toBe(answered);
+    expect(found?.actualVariant ?? null).toBe(returned);
     if (found) URL.revokeObjectURL(found.url);
   });
 });

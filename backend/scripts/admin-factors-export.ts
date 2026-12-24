@@ -10,12 +10,12 @@ import { defaultAdminUser } from './fixtures';
 
 /**
  * Prints the seeded admin's passkeys and authenticator app as the `.env` lines the `factors` seed reads on every later
- * seed. The passkey line holds public keys alone. Refuses outside development.
+ * seed. The passkey line holds public keys alone. Rejects outside development.
  *
  * Usage: pnpm --filter backend admin-factors:export
  */
 if (appConfig.mode !== 'development') {
-  console.error(`Refusing to export the admin's factors in ${appConfig.mode} mode.`);
+  console.error(`Will not export the admin's factors in ${appConfig.mode} mode.`);
   process.exit(1);
 }
 

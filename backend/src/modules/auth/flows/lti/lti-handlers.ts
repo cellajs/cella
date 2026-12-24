@@ -3,8 +3,8 @@
 import type { z } from '@hono/zod-openapi';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env, RequestContext } from '#/core/context';
-import { launchStepRefusalPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';
-import { registeredPage, registrationRefusalPage } from '#/modules/auth/flows/lti/helpers/registration-page';
+import { launchStepRejectionPage, type StorageExchange, storagePage } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';
+import { registeredPage, registrationRejectionPage } from '#/modules/auth/flows/lti/helpers/registration-page';
 import { authLtiRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
 import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { finishLtiLaunchOp, redeemLtiHandoffOp } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
@@ -23,28 +23,29 @@ app.openapi(authLtiRoutes.registerLtiPlatform, async (ctx) => {
     await registerLtiPlatformOp(ctx.req.valid('query'));
     return registeredPage(ctx);
   } catch (err) {
-    return registrationRefusalPage(ctx, err);
+    return registrationRejectionPage(ctx, err);
   }
 });
 
-const answerStoragePage = async (ctx: RequestContext, step: () => Promise<StorageExchange>) => {
+const respondWithStoragePage = async (ctx: RequestContext, step: () => Promise<StorageExchange>) => {
   try {
     return storagePage(ctx, await step());
   } catch (err) {
-    return launchStepRefusalPage(ctx, err);
+    return launchStepRejectionPage(ctx, err);
   }
 };
 
-const answerLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) => answerStoragePage(ctx, () => initiateLtiLoginOp(params));
+const respondToLogin = (ctx: RequestContext, params: z.infer<typeof ltiLoginParamsSchema>) =>
+  respondWithStoragePage(ctx, () => initiateLtiLoginOp(params));
 
-app.openapi(authLtiRoutes.initiateLtiLogin, (ctx) => answerLogin(ctx, ctx.req.valid('query')));
+app.openapi(authLtiRoutes.initiateLtiLogin, (ctx) => respondToLogin(ctx, ctx.req.valid('query')));
 
 app.openapi(authLtiRoutes.initiateLtiLoginByPost, (ctx) => {
   const form = ctx.req.valid('form');
-  return answerLogin(ctx, { ...form, lti_storage_target: form.lti_storage_target ?? ctx.req.valid('query').lti_storage_target });
+  return respondToLogin(ctx, { ...form, lti_storage_target: form.lti_storage_target ?? ctx.req.valid('query').lti_storage_target });
 });
 
-app.openapi(authLtiRoutes.receiveLtiLaunch, (ctx) => answerStoragePage(ctx, () => receiveLtiLaunchOp(ctx.req.valid('form'))));
+app.openapi(authLtiRoutes.receiveLtiLaunch, (ctx) => respondWithStoragePage(ctx, () => receiveLtiLaunchOp(ctx.req.valid('form'))));
 
 app.openapi(authLtiRoutes.getLtiKeySet, async (ctx) =>
   ctx.json(await getLtiKeySetOp(ctx.req.valid('param').connectionId), 200, { 'Cache-Control': 'public, max-age=300' }),
@@ -54,7 +55,7 @@ app.openapi(authLtiRoutes.finishLtiLaunch, async (ctx) => {
   try {
     return ctx.redirect(await finishLtiLaunchOp(ctx, ctx.req.valid('form')), 303);
   } catch (err) {
-    return launchStepRefusalPage(ctx, err);
+    return launchStepRejectionPage(ctx, err);
   }
 });
 

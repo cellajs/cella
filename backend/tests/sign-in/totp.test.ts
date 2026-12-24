@@ -17,7 +17,7 @@ import {
   createTotpUser,
   emailsTo,
   enableMFAForUser,
-  expectRefusal,
+  expectRejection,
   sessionsOf,
   setCookiePair,
   totpCode,
@@ -78,12 +78,12 @@ describe('TOTP Authentication', async () => {
   });
 
   describe('TOTP Setup with an authenticator app in place', () => {
-    it('should refuse a new key and a new authenticator app with 409', async () => {
+    it('should reject a new key and a new authenticator app with 409', async () => {
       const user = await createTotpUser(signUpUser.email);
       const headers = { ...defaultHeaders, Cookie: await createTestSession(user, { authMethod: 'magic', steppedUpVia: 'totp' }) };
 
-      await expectRefusal(await call(generateTotpKey, { headers }), 409, 'resource_already_exists');
-      await expectRefusal(await call(createTotp, { body: { code: '123456' }, headers }), 409, 'resource_already_exists');
+      await expectRejection(await call(generateTotpKey, { headers }), 409, 'resource_already_exists');
+      await expectRejection(await call(createTotp, { body: { code: '123456' }, headers }), 409, 'resource_already_exists');
       expect(await db.select().from(totpsTable).where(eq(totpsTable.userId, user.id))).toHaveLength(1);
     });
   });
@@ -129,13 +129,13 @@ describe('TOTP Authentication', async () => {
         headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', mfaToken) },
       });
 
-      await expectRefusal({ response: res, error }, 401, 'invalid_token');
+      await expectRejection({ response: res, error }, 401, 'invalid_token');
     });
 
     it('should reject TOTP verification for non-existent user', async () => {
       const { response: res, error } = await call(signInWithTotp, { body: { code: '123456' }, headers: defaultHeaders });
 
-      await expectRefusal({ response: res, error }, 401, 'mfa-challenge_not_found');
+      await expectRejection({ response: res, error }, 401, 'mfa-challenge_not_found');
     });
 
     it('should reject TOTP verification for user without TOTP', async () => {
@@ -149,7 +149,7 @@ describe('TOTP Authentication', async () => {
         headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', mfaToken) },
       });
 
-      await expectRefusal({ response: res, error }, 404, 'not_found');
+      await expectRejection({ response: res, error }, 404, 'not_found');
     });
   });
 });

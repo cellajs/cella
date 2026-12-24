@@ -38,7 +38,7 @@ export function AttachmentsTableBar({ channel, selection, searchVars, filters, s
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
   const total = useListQueryTotal(queryKey);
-  // The edit hint shows from the first answer with rows: a search or sort that waits for its answer never hides it.
+  // The edit hint shows from the first response with rows: a search or sort that waits for its response never hides it.
   const [hasRows, setHasRows] = useState(false);
   if (!hasRows && total) setHasRows(true);
 

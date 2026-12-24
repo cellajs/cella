@@ -25,7 +25,7 @@ describe('Submission form email caps', async () => {
     expect([await submit(victim, 'contact', 'Hi'), await submit(victim, 'contact', 'Hi'), await submit(victim, 'waitlist', null)]).toEqual([
       204, 204, 204,
     ]);
-    // A waitlist entry is answered before it is stored.
+    // A waitlist entry gets its response before it is stored.
     await vi.waitFor(async () =>
       expect(await db.select({ kind: submissionsTable.kind }).from(submissionsTable).where(eq(submissionsTable.email, victim))).toHaveLength(3),
     );

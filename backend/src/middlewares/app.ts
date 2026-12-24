@@ -123,7 +123,7 @@ const isCrossSiteRequest = (ctx: RequestContext) => getCrossSiteRequests().some(
 export const csrfCheck: MiddlewareHandler<Env> = async (ctx, next) => {
   if (!carriesMachineProof(ctx) && !isCrossSiteRequest(ctx))
     await csrfMiddleware(ctx, async () => {}).catch(() => {
-      throw new AppError(403, 'forbidden', 'warn', { refusalReason: 'csrf' });
+      throw new AppError(403, 'forbidden', 'warn', { rejectionReason: 'csrf' });
     });
   await next();
 };

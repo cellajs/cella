@@ -12,7 +12,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { recordEmailProof } from '#/modules/user/operations/email-proof';
 import { getIsoDate } from '#/utils/iso-date';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRefusal } from '../helpers';
+import { createTestOrganization, createTestSession, createTestUser, emailsTo, expectRejection } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -20,7 +20,7 @@ import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A declined invitation is answered: nobody can accept it later, and it neither lists nor counts as pending. */
+/** A declined invitation is decided: nobody can accept it later, and it neither lists nor counts as pending. */
 describe('Rejected invitations', async () => {
   const call = await createAppClient();
   const { baseApp } = await import('#/routes');
@@ -54,7 +54,7 @@ describe('Rejected invitations', async () => {
     expect((await respond(invitation.id, 'decline', sessionCookie)).response.status).toBe(200);
 
     const { response, error } = await respond(invitation.id, 'accept', sessionCookie);
-    await expectRefusal({ response, error }, 404, 'not_found');
+    await expectRejection({ response, error }, 404, 'not_found');
     expect(await membershipsIn(invitee.id, organization.id)).toEqual([]);
     expect(await declinedAtOf(invitation.id)).not.toBeNull();
   });
@@ -75,7 +75,7 @@ describe('Rejected invitations', async () => {
     const { response, error } = await call(acceptInvitationToken, {
       headers: { ...defaultHeaders, Cookie: [sessionCookie, invitationCookie].join('; ') },
     });
-    await expectRefusal({ response, error }, 404, 'not_found');
+    await expectRejection({ response, error }, 404, 'not_found');
     expect(await membershipsIn(invitee.id, organization.id)).toEqual([]);
   });
 
@@ -126,9 +126,9 @@ describe('Rejected invitations', async () => {
     expect(emailsTo(email)).toEqual([]);
     expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
 
-    // Withdrawing the declined row is refused: the next invite would start a fresh invitation.
+    // Withdrawing the declined row is rejected: the next invite would start a fresh invitation.
     const withdrawn = await call(deleteInvitation, { path: { ...path, invitationId: declined.invitation.id }, headers });
-    await expectRefusal(withdrawn, 404, 'not_found');
+    await expectRejection(withdrawn, 404, 'not_found');
     expect(await declinedAtOf(declined.invitation.id)).not.toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe('Rejected invitations', async () => {
     expect(invited.data).toMatchObject({ outcomes: [{ outcome: 'invite' }] });
 
     const overQuota = await inviteToOrganization(organization, ['past-the-quota@security-test.com'], memberRole, admin.sessionCookie);
-    await expectRefusal(overQuota, 403, 'restrict_by_org');
+    await expectRejection(overQuota, 403, 'restrict_by_org');
 
     // A reminder takes no seat: the pending address is invited again with the quota full.
     const reminded = await inviteToOrganization(organization, ['pending-address@security-test.com'], memberRole, admin.sessionCookie);

@@ -22,7 +22,7 @@ export function ConfirmSignInPage() {
 
   if (isLoading) return <Spinner size="lg" />;
 
-  // The route answers a 401 for a link that is gone: any other failure says nothing about the link.
+  // The route returns 401 for a link that is gone: any other failure says nothing about the link.
   if (error instanceof ApiError && error.status === 401) {
     return (
       <>

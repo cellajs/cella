@@ -32,6 +32,8 @@ the upgrade never copies this folder into an app, and apps read them with `pnpm 
 | `generate` | `true` when the change needs `pnpm generate` | no |
 | `roots` | the codemod's default scan roots | beside a codemod |
 
+A `renames.json` beside the README needs no key: the folder holding one is what the upgrade reads.
+
 Besides what the frontmatter says, `pnpm cella align` reads from git which PR added each
 alignment, which other alignments that PR carried, and which of its files the app pins, ignores or
 changed. It searches the app's own and changed files for the `grep` terms; files identical to
@@ -61,7 +63,7 @@ Ship the alignment in the same PR as the breaking change:
    Apps run an extracted copy, so it imports only `node:*` and the root devDependencies, never
    another folder of this repo. [plain-names](./20261208T1026-plain-names/plain-names.ts) shows the shape to copy.
 4. A schema change sets `generate: true` and ships what a combined generate needs: `hints.json`,
-   the `--hints` array that answers drizzle's rename-or-create questions (a `create` hint for every
+   the `--hints` array that settles drizzle's rename-or-create questions (a `create` hint for every
    new table or column in a diff that also drops one), and `data.sql`, the hand-written
    statements, each under a comment that says where it goes in the generated migration.
    [activity-actor-id](./20261110T1835-activity-actor-id/README.md) is a rename with hints alone;
@@ -70,20 +72,25 @@ Ship the alignment in the same PR as the breaking change:
 5. A change to an app-owned path that template code reads from (a pinned file, an output of
    `pnpm cella brand`, `backend/drizzle`) is a breaking change for apps even when nothing else moves: the app's copy
    never updates. `pnpm style` asks for the alignment; `Alignment: none, <reason>` in a commit
-   message answers it when apps have nothing to do.
+   message settles it when apps have nothing to do.
 6. A reference module (attachment, organization) that starts to call a shared helper another way
    gets a `breaking: false` alignment too: apps copied the old call into their own modules, as in
    [filter-builders](./20261208T0607-filter-builders/README.md). A fix to a step every app module
    copies ships as a shared function the reference calls, never as an edit to the reference alone: the
    compiler then names each copy.
 7. In a security, permission or API-contract change, prefer one that leaves the app no step: the
-   primitive enforces it, a check at load refuses the old form, or a test the app inherits fails.
-   A README step is the last choice. [route-scope-gate](./20261207T2201-route-scope-gate/README.md) refuses at load.
+   primitive enforces it, a check at load rejects the old form, or a test the app inherits fails.
+   A README step is the last choice. [route-scope-gate](./20261207T2201-route-scope-gate/README.md) rejects at load.
 8. A `caughtBy: nothing` alignment's **Verify** states the result to expect, such as a request and
    its status or a count that must be zero: a green `pnpm check` proves nothing there.
    [invitation-sender-check](./20261208T0124-invitation-sender-check/README.md) names both.
-9. Each half of a change is its own step with its own expected result: "the schema omits the
-   field" and "every answer goes through `withActorRefs`" are two steps.
+9. A rename of a word or of whole names ships as `renames.json`, a table the upgrade applies to the app's files and
+   to its last upgrade point before it merges, so the rename itself brings no conflict. Make the template's own change
+   with `pnpm cella align rename <id> --write`, and settle by hand first every line the table would get wrong.
+   A stored name still needs `hints.json` and `data.sql`.
+   [reject-and-response](./20261223T1509-reject-and-response/README.md) ships all three.
+10. Each half of a change is its own step with its own expected result: "the schema omits the
+   field" and "every response goes through `withActorRefs`" are two steps.
 
 A `breaking: true` change without an alignment is what this system exists to prevent; treat it
 like a missing `clientCacheVersion` bump.

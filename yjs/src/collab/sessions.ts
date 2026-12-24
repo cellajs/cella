@@ -2,7 +2,7 @@
 
 import * as encoding from 'lib0/encoding';
 import type { YjsDocKey } from 'shared';
-import { type YjsRefusal, yjsCloseCodes, yjsMessageTypes, yjsRefusals } from 'shared/documents/yjs-protocol';
+import { type YjsRejection, yjsCloseCodes, yjsMessageTypes, yjsRejections } from 'shared/documents/yjs-protocol';
 import type { WebSocket } from 'ws';
 import { docKey, resourceLimits } from '../constants';
 import { retireDocument, stampDocumentActive } from '../data/storage';
@@ -42,7 +42,7 @@ export interface CollabSession {
   /** Current backoff delay in ms for compaction retries; cleared on non-retry outcome. */
   retryDelayMs?: number;
   /** Last materialization rejection reason (`too-large` or `too-deep`), or null if accepted. */
-  refusal: YjsRefusal | null;
+  rejection: YjsRejection | null;
   stampTimer: ReturnType<typeof setInterval>;
 }
 
@@ -112,7 +112,7 @@ function openCollab(doc: YjsDocKey, sockets: CollabSocket[]): CollabSession {
     seedId: null,
     seen: new Set(),
     maxHeldBytes: 0,
-    refusal: null,
+    rejection: null,
     // A session never keeps the process alive at shutdown.
     stampTimer: setInterval(() => stampActive(collab), resourceLimits.session.activeStampMs).unref(),
   };
@@ -176,12 +176,12 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
 
     let result: CompactionResult;
     try {
-      result = await compactDocument(collab.doc, collab.seedId, { materialized: () => recordRefusal(collab, 'ok') });
+      result = await compactDocument(collab.doc, collab.seedId, { materialized: () => recordRejection(collab, 'ok') });
     } catch (err) {
       log.error(`Final compaction failed for ${key}`, { err });
       result = 'retry';
     }
-    recordRefusal(collab, result);
+    recordRejection(collab, result);
     if (joinedSince(collab)) return 'joined';
     if (result === 'retry' || result === 'too-large' || result === 'too-deep') return 'retry';
     if (result === 'gone') {
@@ -287,22 +287,22 @@ export function claimAwarenessClient(
   return 'relay';
 }
 
-const refusalCodes = { 'too-large': yjsRefusals.TooLarge, 'too-deep': yjsRefusals.TooDeep } as const;
+const rejectionCodes = { 'too-large': yjsRejections.TooLarge, 'too-deep': yjsRejections.TooDeep } as const;
 
-/** Encodes a `Refusal` protocol frame (`None` when null). */
-export function encodeRefusal(refusal: YjsRefusal | null): Uint8Array {
+/** Encodes a `Rejection` protocol frame (`None` when null). */
+export function encodeRejection(rejection: YjsRejection | null): Uint8Array {
   return encoding.encode((encoder) => {
-    encoding.writeVarUint(encoder, yjsMessageTypes.Refusal);
-    encoding.writeVarUint(encoder, refusal ? refusalCodes[refusal] : yjsRefusals.None);
+    encoding.writeVarUint(encoder, yjsMessageTypes.Rejection);
+    encoding.writeVarUint(encoder, rejection ? rejectionCodes[rejection] : yjsRejections.None);
   });
 }
 
 /** Updates and broadcasts the session's materialization rejection state on change. */
-export function recordRefusal(collab: CollabSession, result: CompactionResult): void {
-  const refusal = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.refusal;
-  if (refusal === collab.refusal) return;
-  collab.refusal = refusal;
-  broadcastToCollab(collab, encodeRefusal(refusal));
+export function recordRejection(collab: CollabSession, result: CompactionResult): void {
+  const rejection = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.rejection;
+  if (rejection === collab.rejection) return;
+  collab.rejection = rejection;
+  broadcastToCollab(collab, encodeRejection(rejection));
 }
 
 /** Force-terminates a socket exceeding buffer limits and releases its tenant quota. */

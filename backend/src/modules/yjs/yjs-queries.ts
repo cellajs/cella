@@ -101,7 +101,7 @@ export const insertYjsUpdate = async (ctx: DbContext, { doc, seedId, userId, pay
     )
     SELECT (SELECT seed_id FROM document) AS "seedId", (SELECT id FROM inserted) AS id`);
   const row = rows.at(0);
-  if (!row) throw new Error('The append statement answered no row');
+  if (!row) throw new Error('The append statement returned no row');
   return { seedId: row.seedId, id: row.id === null ? null : Number(row.id) };
 };
 

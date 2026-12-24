@@ -39,7 +39,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     request: { params: organizationParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel archived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
+        'Channel archived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
         batchResponseSchema(),
       ),
     },
@@ -57,7 +57,7 @@ export const entityRoutes = createXRoutes(['entities', 'cella'], {
     request: { params: organizationParamSchema, body: jsonBody(channelArchiveBodySchema) },
     responses: {
       200: json(
-        'Channel unarchived\n\n`refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
+        'Channel unarchived\n\n`rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.',
         batchResponseSchema(),
       ),
     },

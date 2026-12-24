@@ -61,7 +61,7 @@ export async function deleteStoredObjects(bucketName: string, keys: string[]): P
     );
     const failed = result.Errors ?? [];
     if (failed.length > 0) {
-      throw new Error(`Object storage refused ${failed.length} of ${batch.length} deletes in ${bucketName}: ${failed[0].Code} ${failed[0].Key}`);
+      throw new Error(`Object storage rejected ${failed.length} of ${batch.length} deletes in ${bucketName}: ${failed[0].Code} ${failed[0].Key}`);
     }
   }
 }

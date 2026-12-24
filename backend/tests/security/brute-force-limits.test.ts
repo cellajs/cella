@@ -34,7 +34,7 @@ import {
   createTotpUser,
   emailedLink,
   emailsTo,
-  expectRefusal,
+  expectRejection,
   membersOf,
   sessionRow,
   setCookiePair,
@@ -55,7 +55,7 @@ const lockoutEmailsTo = (email: string) => emailsTo(email).filter(({ statics }) 
 const magicLinkEmailsTo = (email: string) => emailsTo(email).filter(({ template }) => template === magicLinkEmail);
 
 /**
- * After the configured number of failures the next attempt is refused with 429, even one that would succeed.
+ * After the configured number of failures the next attempt is rejected with 429, even one that would succeed.
  * Every other backend test mocks the limiters: this file is where they are proven.
  */
 describe('brute-force budgets', async () => {
@@ -75,7 +75,7 @@ describe('brute-force budgets', async () => {
     expect(blocked.response.status).toBe(429);
     // The sign-in page points at the links already sent by this type.
     expect(blocked.error?.type).toBe('magic_link_recently_sent');
-    // Each link goes out after its answer.
+    // Each link goes out after its response.
     await waitForEmail(() => expect(magicLinkEmailsTo(owner.email)).toHaveLength(3));
 
     // Another address is unaffected (positive control).
@@ -90,12 +90,12 @@ describe('brute-force budgets', async () => {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await request(account);
-      // Each link goes out after its answer and deletes the address's previous link: the newest is the last emailed.
+      // Each link goes out after its response and deletes the address's previous link: the newest is the last emailed.
       await waitForEmail(() => expect(magicLinkEmailsTo(account)).toHaveLength(attempt + 1));
       await request(nobody);
     }
 
-    // Following the refusal's text, the account holder opens and confirms the newest link in another browser.
+    // Following the rejection's text, the account holder opens and confirms the newest link in another browser.
     const opened = await call(openLinkToken, { path: { kind: 'magic', token: emailedLink('magicLinkUrl', account).token }, headers: defaultHeaders });
     const held = setCookiePair(opened.response, 'magic-held') ?? '';
     const confirmed = await call(confirmMagicLink, { headers: { ...defaultHeaders, Cookie: held } });
@@ -139,7 +139,7 @@ describe('brute-force budgets', async () => {
 
     // More than the three an unrecognized browser gets (positive control), up to the recognized browser's own budget.
     for (let attempt = 0; attempt < 10; attempt++) expect((await request()).response.status).toBe(204);
-    await expectRefusal(await request(), 429, 'magic_link_recently_sent');
+    await expectRejection(await request(), 429, 'magic_link_recently_sent');
     expect(magicLinkEmailsTo(owner.email)).toHaveLength(11);
   });
 
@@ -201,7 +201,7 @@ describe('brute-force budgets', async () => {
     }
     const blocked = await call(checkEmail, { body: { email: known.email }, headers: fromIp(ip) });
     expect(blocked.response.status).toBe(429);
-    // The refusal names the wait alone, and the table counts the client under a pseudonym, never its address.
+    // The rejection names the wait alone, and the table counts the client under a pseudonym, never its address.
     expect(membersOf(blocked.error)).toEqual({ retryAfter: expect.any(Number) });
     const keys = getMaintenanceDb('rate limit test').select({ key: rateLimitsTable.key }).from(rateLimitsTable);
     expect(await keys.where(like(rateLimitsTable.key, `%${ip}%`))).toEqual([]);
@@ -226,11 +226,11 @@ describe('brute-force budgets', async () => {
 
     // Every lookup counts, whatever its response.
     for (let attempt = 0; attempt < 200; attempt++) expect((await check()).response.status).toBe(200);
-    await expectRefusal(await check(), 429, 'too_many_requests');
+    await expectRejection(await check(), 429, 'too_many_requests');
     // A create and a rename tell the same with their 409: they spend the same budget.
     const create = await call(batchCreateOrganizations, { body: [{ id: `temp-${generateId()}`, name: 'Globex', slug: acme.slug }], headers });
-    await expectRefusal(create, 429, 'too_many_requests');
-    await expectRefusal(await call(updateOrganization, { path, body: { slug: acme.slug }, headers }), 429, 'too_many_requests');
+    await expectRejection(create, 429, 'too_many_requests');
+    await expectRejection(await call(updateOrganization, { path, body: { slug: acme.slug }, headers }), 429, 'too_many_requests');
 
     // An update without a slug looks up nothing and spends nothing (positive control).
     expect((await call(updateOrganization, { path, body: { name: 'Renamed' }, headers })).response.status).toBe(200);
@@ -266,35 +266,35 @@ describe('brute-force budgets', async () => {
 
   it("must not keep guessing many accounts' second factors from one IP via totp-verification", async () => {
     const ip = randomIp();
-    const answerFrom = async (from: string, code: string) => {
+    const submitCodeFrom = async (from: string, code: string) => {
       const user = await createTotpUser(`totp-ip-${nanoid(8)}@security-test.com`);
       const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(from), Cookie } })).response;
     };
 
     // One wrong code for each of five accounts: every account's own budget stays far from its limit.
-    for (let account = 0; account < 5; account++) expect((await answerFrom(ip, wrongTotpCode())).status).toBe(401);
+    for (let account = 0; account < 5; account++) expect((await submitCodeFrom(ip, wrongTotpCode())).status).toBe(401);
 
-    // The address is spent: refused even with the right code of yet another account.
-    const blocked = await answerFrom(ip, totpCode());
+    // The address is spent: rejected even with the right code of yet another account.
+    const blocked = await submitCodeFrom(ip, totpCode());
     expect(blocked.status).toBe(429);
     expect(cookieChange(blocked, 'session')).toBeUndefined();
 
     // Another address is unaffected (positive control).
-    expect((await answerFrom(randomIp(), totpCode())).status).toBe(204);
+    expect((await submitCodeFrom(randomIp(), totpCode())).status).toBe(204);
   });
 
   it('lets people behind one address keep signing in with a second factor: a code that verifies ends the failure series', async () => {
     const ip = randomIp();
-    const answerFrom = async (code: string) => {
+    const submitCodeFrom = async (code: string) => {
       const user = await createTotpUser(`totp-shared-${nanoid(8)}@security-test.com`);
       const Cookie = authCookie('mfa-challenge', await createMfaToken(user));
       return (await call(signInWithTotp, { body: { code }, headers: { ...fromIp(ip), Cookie } })).response.status;
     };
 
-    for (let attempt = 0; attempt < 4; attempt++) expect(await answerFrom(wrongTotpCode())).toBe(401);
-    expect(await answerFrom(totpCode())).toBe(204);
-    for (let attempt = 0; attempt < 4; attempt++) expect(await answerFrom(wrongTotpCode())).toBe(401);
+    for (let attempt = 0; attempt < 4; attempt++) expect(await submitCodeFrom(wrongTotpCode())).toBe(401);
+    expect(await submitCodeFrom(totpCode())).toBe(204);
+    for (let attempt = 0; attempt < 4; attempt++) expect(await submitCodeFrom(wrongTotpCode())).toBe(401);
   });
 
   it("must not keep guessing one account's authenticator codes from many IPs via totp-verification", async () => {
@@ -307,7 +307,7 @@ describe('brute-force budgets', async () => {
       expect(response.status).toBe(401);
     }
 
-    // The account's own budget is spent: refused even with the right code, from yet another address.
+    // The account's own budget is spent: rejected even with the right code, from yet another address.
     const { response } = await call(signInWithTotp, { body: { code: totpCode() }, headers: { ...fromIp(randomIp()), Cookie: cookie } });
     expect(response.status).toBe(429);
     expect(cookieChange(response, 'session')).toBeUndefined();
@@ -369,13 +369,13 @@ describe('brute-force budgets', async () => {
     expect(lockoutEmailsTo(user.email)).toHaveLength(1);
   });
 
-  it('answers a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
+  it('responds to a browser navigation past its budget with a redirect to the error page, never JSON', async () => {
     const ip = randomIp();
     /** A token link opened with a guessed token: a failure the link's budget counts. */
     const open = async () => (await call(openLinkToken, { path: { kind: 'invitation', token: nanoid(40) }, headers: fromIp(ip) })).response;
 
     for (let attempt = 0; attempt < 10; attempt++) expect((await open()).status).not.toBe(429);
-    // Tests read the refusal as JSON, like every other error.
+    // Tests read the rejection as JSON, like every other error.
     expect((await open()).status).toBe(429);
 
     const testMode = appConfig.mode;
@@ -383,12 +383,12 @@ describe('brute-force budgets', async () => {
       Reflect.set(appConfig, 'mode', testMode);
     });
     Reflect.set(appConfig, 'mode', 'development');
-    const refused = await open();
-    expect(refused.status).toBe(302);
-    const location = new URL(refused.headers.get('location') ?? '', appConfig.frontendUrl);
+    const rejected = await open();
+    expect(rejected.status).toBe(302);
+    const location = new URL(rejected.headers.get('location') ?? '', appConfig.frontendUrl);
     expect(location.pathname).toBe('/auth/error');
     expect(location.searchParams.get('error')).toBe('too_many_requests');
-    expect(refused.headers.get('retry-after')).not.toBeNull();
+    expect(rejected.headers.get('retry-after')).not.toBeNull();
   });
 
   it('must not grow the limiter table or read on past the budget via LTI key sets of ever new connection ids from one address', async () => {

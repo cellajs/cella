@@ -6,7 +6,7 @@ import type { InviteOutcome } from 'sdk';
 import type { InviteForm } from '~/modules/memberships/invite/invite-form';
 import { isInviteEmail, parseInviteText } from '~/modules/memberships/invite/invite-text';
 
-/** Someone picked by name; `outcome` from the search's check places them until the list's own check answers. */
+/** Someone picked by name; `outcome` from the search's check places them until the list's own check returns. */
 export interface InvitePerson {
   id: string;
   name: string;

@@ -38,7 +38,7 @@ describe('isOriginIn', () => {
     expect(isOriginIn('https://localhost:3000/a.png', ['http://localhost:3000'])).toBe(false);
   });
 
-  it('refuses unparseable, relative and non-http input', () => {
+  it('rejects unparseable, relative and non-http input', () => {
     expect(isOriginIn('', [cdn])).toBe(false);
     expect(isOriginIn('/a.png', [cdn])).toBe(false);
     expect(isOriginIn('//files.example.test/a.png', [cdn])).toBe(false);

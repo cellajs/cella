@@ -46,7 +46,7 @@ export function PreferencesContent() {
   const { mutate: updateSelf } = useUpdateSelfMutation();
   const tools = resolvePlacementList(slot, getTools(slot));
 
-  // Set locally first: the page answers at once. The `contrast` column makes the choice follow the user.
+  // Set locally first: the page updates at once. The `contrast` column makes the choice follow the user.
   const handleContrastChange = (checked: boolean) => {
     const next = checked ? 'more' : 'system';
     uiStore.getState().setContrast(next);

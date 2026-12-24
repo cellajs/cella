@@ -58,7 +58,7 @@ function eventOf(message: CdcMessage): ActivityEvent {
 const idleTimeoutMs = 90_000;
 
 /** Returns the rejection reason for `x-cdc-secret`, or undefined when it matches `CDC_SECRET`. */
-export function cdcSecretRefusal(presented: string | string[] | undefined): string | undefined {
+export function cdcSecretRejection(presented: string | string[] | undefined): string | undefined {
   let expected: string;
   try {
     expected = serviceSecret('CDC_SECRET');

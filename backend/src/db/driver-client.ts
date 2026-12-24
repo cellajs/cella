@@ -8,12 +8,12 @@ import { Client, type ClientConfig, DatabaseError } from 'pg';
 /** Errors a pool's client gave from a connect or a statement: the driver's or the server's, never a caller's own. */
 const driverErrors = new WeakSet<Error>();
 
-/** How long `databaseAnswers` waits for the server, connect included. */
-const answerMs = 2_000;
+/** How long `databaseResponds` waits for the server, connect included. */
+const responseMs = 2_000;
 
-/** Returns whether the server responds within `answerMs` on a fresh connection outside the pool. */
-export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
-  const ask = new Client({ ...config, connectionTimeoutMillis: answerMs, query_timeout: answerMs });
+/** Returns whether the server responds within `responseMs` on a fresh connection outside the pool. */
+export async function databaseResponds(config: ClientConfig): Promise<boolean> {
+  const ask = new Client({ ...config, connectionTimeoutMillis: responseMs, query_timeout: responseMs });
   ask.on('error', () => undefined);
   const asking = (async () => {
     await ask.connect();
@@ -22,7 +22,7 @@ export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
   })().catch(() => false);
   let timer: NodeJS.Timeout | undefined;
   const silence = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), answerMs);
+    timer = setTimeout(() => resolve(false), responseMs);
   });
   try {
     return await Promise.race([asking, silence]);
@@ -35,13 +35,13 @@ export async function databaseAnswers(config: ClientConfig): Promise<boolean> {
 
 /** A pool client's options: node-postgres's, and the deadline `DriverClient` keeps. */
 export interface DriverClientConfig extends ClientConfig {
-  /** Milliseconds a statement may go unanswered before the client ends the connection; absent = no limit. */
+  /** Milliseconds a statement may wait for a response before the client ends the connection; absent = no limit. */
   clientDeadlineMs?: number;
 }
 
 /**
  * Pool client used by `createPgConnection`; tags errors for `isDatabaseUnavailable`.
- * Ends the connection if a statement goes unanswered past `clientDeadlineMs` (frozen server or dead network).
+ * Ends the connection if a statement has no response past `clientDeadlineMs` (frozen server or dead network).
  */
 export class DriverClient extends Client {
   readonly #config: DriverClientConfig;
@@ -68,10 +68,10 @@ export class DriverClient extends Client {
 
   // biome-ignore lint/suspicious/noExplicitAny: one forwarder for every overload of node-postgres's `query`.
   override query(...args: any[]): any {
-    let answered = false;
+    let settled = false;
     let timer: NodeJS.Timeout | undefined;
     const settle = (error: unknown) => {
-      answered = true;
+      settled = true;
       clearTimeout(timer);
       if (error instanceof Error) driverErrors.add(error);
     };
@@ -82,21 +82,21 @@ export class DriverClient extends Client {
         callback(error, result);
       };
     }
-    const answer = Reflect.apply(super.query, this, args);
+    const returned = Reflect.apply(super.query, this, args);
     if (typeof callback !== 'function') {
       // Submittables (cursors) emit their own events; none run on these pools.
-      if (answer instanceof Promise) answer.then(() => settle(undefined), settle);
+      if (returned instanceof Promise) returned.then(() => settle(undefined), settle);
       else settle(undefined);
     }
     // Armed once the driver holds the statement, unref'd: it never outlives the statement or holds the process.
     const deadlineMs = this.#config.clientDeadlineMs;
-    if (deadlineMs && !answered) {
+    if (deadlineMs && !settled) {
       timer = setTimeout(() => {
-        if (!answered) this.end().catch(() => undefined);
+        if (!settled) this.end().catch(() => undefined);
       }, deadlineMs);
       timer.unref();
     }
-    return answer;
+    return returned;
   }
 }
 

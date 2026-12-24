@@ -40,7 +40,7 @@ async function run(): Promise<SideEffectBlock> {
   ].join(', ');
   const publication = ident(cdcPublicationName);
 
-  // The migrate step sets the other captured tables, after the side effects in this transaction. Postgres refuses every update
+  // The migrate step sets the other captured tables, after the side effects in this transaction. Postgres rejects every update
   // of a table whose row filter reads a column outside its replica identity: a new table's backfill before that step would fail.
   const migrationSql = `-- The publication CDC reads, only on a server with wal_level=logical (see compose.yaml).
 -- A table with a row filter gets its full replica identity first; one that has it is not locked.

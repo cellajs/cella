@@ -32,7 +32,7 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
-      - name: Wait for the release to answer
+      - name: Wait for the release to respond
         id: wait
         run: |
           report() {
@@ -46,16 +46,16 @@ jobs:
             '{ $ref, $description, environment: "production", auto_merge: false, required_contexts: [] }' |
             gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          report in_progress "Waiting for $TAG to answer"
+          report in_progress "Waiting for $TAG to respond"
 
-          # Five answers in a row, two minutes: the version moves during the switch, before its smoke tests end.
-          answers=0
+          # Five matching responses in a row, two minutes: the version moves during the switch, before its smoke tests end.
+          matches=0
           deadline=$((SECONDS + 1200))
           while [ "$SECONDS" -lt "$deadline" ]; do
             live=$(curl -fsS -o /dev/null -w '%header{x-app-version}' --max-time 10 "$PRODUCTION_URL/api/health") || live=''
-            if [ "$live" = "$sha" ]; then answers=$((answers + 1)); else answers=0; fi
-            if [ "$answers" -ge 5 ]; then
-              report success "$TAG answers in production"
+            if [ "$live" = "$sha" ]; then matches=$((matches + 1)); else matches=0; fi
+            if [ "$matches" -ge 5 ]; then
+              report success "$TAG responds in production"
               exit 0
             fi
             sleep 30

@@ -20,7 +20,7 @@ export function AcceptInvitationStep({ tokenData, user }: { tokenData: RedeemedL
   const { invitation, email: invitedEmail } = tokenData;
   const accountEmail = user.email;
   const addressDiffers = invitedEmail !== accountEmail;
-  // The backend refuses a token linked to another account.
+  // The backend rejects a token linked to another account.
   const boundToOther = !!tokenData.userId && tokenData.userId !== user.id;
   // Linked to this account through the invited inbox: the account joins without holding the invited address.
   const confirmedByLink = addressDiffers && tokenData.userId === user.id;

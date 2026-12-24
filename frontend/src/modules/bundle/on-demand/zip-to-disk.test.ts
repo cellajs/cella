@@ -3,7 +3,7 @@
 import { unzipSync } from 'fflate';
 import type { BundleTextEntry } from 'shared/bundle/entries';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type ZipRefusal, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
+import { type ZipRejection, zipToDisk } from '~/modules/bundle/on-demand/zip-to-disk';
 import type { ZipTarget } from '~/modules/bundle/zip-target';
 
 const disk = { chunks: [] as Uint8Array[], aborted: false };
@@ -26,10 +26,10 @@ afterEach(() => {
 
 // An unpacker trusts the zip's paths: no entry may end up outside the folder or overwrite another entry.
 describe('zipToDisk', () => {
-  it.each<[string, ZipRefusal]>([
+  it.each<[string, ZipRejection]>([
     ['../../evil.sh', 'unsafe_path'],
     ['task/A.md', 'duplicate_path'],
-  ])('refuses %j and drops the file', async (path, reason) => {
+  ])('rejects %j and drops the file', async (path, reason) => {
     const entries = [
       { path: 'task/a.md', text: 'first' },
       { path, text: 'second' },

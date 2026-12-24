@@ -47,7 +47,7 @@ describe('Draft attachments', async () => {
     const home = await seedAttachmentHome(organization, uploader.id);
     await joinAttachmentHome(organization, home, member.id);
 
-    const keys = { original: `${organization.id}/${uploader.id}/answers.pdf` };
+    const keys = { original: `${organization.id}/${uploader.id}/worksheet.pdf` };
     const created = await call(batchCreateAttachments, {
       path: path(),
       body: [attachmentBody(draftId, home, { keys, draft: true })],

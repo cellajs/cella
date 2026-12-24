@@ -11,7 +11,7 @@ import { getValidChannel } from '#/permissions/get-valid-channel';
 import { requirePeopleRead } from '#/permissions/readable-people';
 
 /**
- * Refuses assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
+ * Rejects assigning a role that outranks the actor's own, or removing its holder; `mayAssignRole` holds the exemptions.
  * @throws AppError 403 `forbidden` with `meta.reason: 'role_exceeds_actor'` and the role.
  */
 export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssignment): void => {
@@ -26,7 +26,7 @@ export const requireRoleAssignment = (ctx: AccessContext, assignment: RoleAssign
 export type ManageMembersContext = TenantDbContext & AccessContext & PreconditionContext & ArchiveContext & { var: Pick<OrgContext['var'], 'actor'> };
 
 /**
- * Refuses an actor who may not manage members at `roles` on a channel.
+ * Rejects an actor who may not manage members at `roles` on a channel.
  * Decides from stored memberships, which the session cache trails by up to 10s.
  * Read inside the write's transaction, the rows of the actor and of `userIds` stay locked until it ends.
  * @returns The channel row, and the context with the stored memberships it decided from.

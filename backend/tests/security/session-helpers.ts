@@ -11,7 +11,7 @@ import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-qu
 import { streamSubscriberManager } from '#/modules/entities/stream/subscriber-manager';
 import { hashToken, newHashedToken } from '#/utils/hash-token';
 import { defaultHeaders } from '../fixtures';
-import { authCookie, CookieJar, cookiesAfter, expectRefusal, insertTestSession, sentEmails, setCookiePair, type TestSessionOpts } from '../helpers';
+import { authCookie, CookieJar, cookiesAfter, expectRejection, insertTestSession, sentEmails, setCookiePair, type TestSessionOpts } from '../helpers';
 import { createAppClient } from '../test-client';
 
 export interface TestSession {
@@ -70,7 +70,7 @@ const meWith = async (cookie: string) => (await createAppClient())(getMe, { head
 export const warmSession = async ({ cookie }: { cookie: string }) => expect((await meWith(cookie)).response.status).toBe(200);
 
 /** A browser holding `cookie` gets a 401 with `type`, an error type the client signs out on. */
-export const expectSignedOut = async (cookie: string, type: SessionLostType) => expectRefusal(await meWith(cookie), 401, type);
+export const expectSignedOut = async (cookie: string, type: SessionLostType) => expectRejection(await meWith(cookie), 401, type);
 
 /** The session behind a cookie's token: a row stores the token's hash only. */
 const sessionIdFor = async (token: string) => {

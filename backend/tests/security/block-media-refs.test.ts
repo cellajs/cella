@@ -12,7 +12,7 @@ import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-d
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { log } from '#/utils/logger';
 import { defaultHeaders } from '../fixtures';
-import { expectRefusal, maintenanceDb } from '../helpers';
+import { expectRejection, maintenanceDb } from '../helpers';
 import { cleanupEntityHierarchy, insertAttachmentIn, seedAttachmentHome } from '../hierarchy-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -35,7 +35,7 @@ const urlsIn = (description: string | null) => (JSON.parse(description ?? '[]') 
 
 /**
  * A media block may name only an attachment id, a key under the document's organization or a re-hosted asset.
- * A client write naming anything else is refused; the Yjs relay, whose writes must persist, blanks it.
+ * A client write naming anything else is rejected; the Yjs relay, whose writes must persist, blanks it.
  */
 describe('Block media references', async () => {
   const call = await createAppClient();
@@ -112,17 +112,17 @@ describe('Block media references', async () => {
     it('must not load media from outside the organization via any of the bypass vectors', async () => {
       for (const [label, url] of bypasses()) {
         const { error, response } = await putDescription(documentOf(url));
-        await expectRefusal({ response, error }, 400, 'invalid_request', label);
+        await expectRejection({ response, error }, 400, 'invalid_request', label);
         expect(await storedDescription(), label).toBe(original);
       }
     });
 
-    it('must not write the outside address of a refused client write to the log', async () => {
+    it('must not write the outside address of a rejected client write to the log', async () => {
       const outside = 'https://outside.test/tracking-pixel.png?recipient=someone';
       const logged = (['info', 'warn', 'error'] as const).map((level) => vi.spyOn(log, level));
       try {
         const { error, response } = await putDescription(documentOf(outside));
-        await expectRefusal({ response, error }, 400, 'invalid_request');
+        await expectRejection({ response, error }, 400, 'invalid_request');
         expect(logged.some((spy) => spy.mock.calls.length > 0)).toBe(true);
         expect(JSON.stringify(logged.map((spy) => spy.mock.calls))).not.toContain('outside.test');
       } finally {
@@ -138,15 +138,15 @@ describe('Block media references', async () => {
       ];
       for (const blocks of malformed) {
         const { error, response } = await putDescription(JSON.stringify(blocks));
-        await expectRefusal({ response, error }, 400, 'invalid_request', JSON.stringify(blocks));
+        await expectRejection({ response, error }, 400, 'invalid_request', JSON.stringify(blocks));
         expect(await storedDescription()).toBe(original);
       }
     });
 
     // The walkers over a document recurse once per level: 400,000 levels exceed the stack.
-    it('must not answer a server error to a description nested past the depth cap', async () => {
+    it('must not return a server error for a description nested past the depth cap', async () => {
       const { error, response } = await putDescription(`${'['.repeat(400_000)}${']'.repeat(400_000)}`);
-      await expectRefusal({ response, error }, 400, 'nested_too_deep');
+      await expectRejection({ response, error }, 400, 'nested_too_deep');
       expect(await storedDescription()).toBe(original);
     });
 
@@ -154,21 +154,21 @@ describe('Block media references', async () => {
       const before = await storedWelcomeText();
       for (const url of ['//evil.example/pixel.png', victimKey()]) {
         const { error, response } = await putWelcomeText(documentOf(url));
-        await expectRefusal({ response, error }, 400, 'invalid_request', url);
+        await expectRejection({ response, error }, 400, 'invalid_request', url);
       }
       expect(await storedWelcomeText()).toBe(before);
     });
 
     it('must not load an image or a player from another site, or link to a script, via a link card', async () => {
-      const refused = [
+      const rejected = [
         { image: 'https://evil.example/pixel.png' },
         { icon: '//evil.example/favicon.png' },
         { url: 'javascript:alert(1)' },
         { kind: 'video', playerUrl: 'https://login.evil.example/embed' },
       ];
-      for (const props of refused) {
+      for (const props of rejected) {
         const { error, response } = await putDescription(JSON.stringify([linkCardBlock(props)]));
-        await expectRefusal({ response, error }, 400, 'invalid_request', JSON.stringify(props));
+        await expectRejection({ response, error }, 400, 'invalid_request', JSON.stringify(props));
         expect(await storedDescription()).toBe(original);
       }
 
@@ -193,7 +193,7 @@ describe('Block media references', async () => {
   describe('relay writes', () => {
     it('must not persist media from outside the organization via a collaborative document', async () => {
       const valid = [generateId(), ownKey()];
-      const refused = bypasses().map(([, url]) => url);
+      const rejected = bypasses().map(([, url]) => url);
 
       const result = await materializeDescriptionOp({
         entityType: 'attachment',
@@ -202,12 +202,12 @@ describe('Block media references', async () => {
         editors: [owner.user.id],
         editedAt: new Date().toISOString(),
         outsideWriteIds: [],
-        description: documentOf(...refused, ...valid),
+        description: documentOf(...rejected, ...valid),
       });
 
       expect(result).toEqual({ sanitized: true });
-      // Refused references are blanked in place, so the document keeps its shape; valid ones survive unchanged.
-      expect(urlsIn(await storedDescription())).toEqual([...refused.map(() => ''), ...valid]);
+      // The document keeps its shape: rejected references are blanked in place, valid ones survive unchanged.
+      expect(urlsIn(await storedDescription())).toEqual([...rejected.map(() => ''), ...valid]);
       await resetDescription();
     });
 

@@ -74,7 +74,7 @@ export const attachmentSchema = z
     'x-tags': schemaTags('data', 'attachments', 'cella'),
   });
 
-/** An attachment as a write or a single read answers it: its served columns, its writers as references. */
+/** An attachment as a write or a single read returns it: its served columns, its writers as references. */
 export type AttachmentResponse = WithActorRefs<Omit<AttachmentModel, UnservedColumnsOf<typeof attachmentsTable>>>;
 
 const attachmentCreateBodySchema = attachmentInsertSchema

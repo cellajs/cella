@@ -10,7 +10,7 @@ import {
   createTotpUser,
   emailsTo,
   enableMFAForUser,
-  expectRefusal,
+  expectRejection,
   getUserByEmail,
   insertPasskey,
   insertTestSession,
@@ -65,7 +65,7 @@ describe('account recovery by a system administrator', async () => {
     await waitForEmail(() => expect(emailTypesTo(user.email)).toContain('admin-totp-removed'));
   });
 
-  it('is refused without the system role, without a proven factor, for the own account and for another administrator', async () => {
+  it('is rejected without the system role, without a proven factor, for the own account and for another administrator', async () => {
     const user = await createTestUser('target@security-test.com');
     const member = await createTestUser('member@security-test.com');
     const coldAdmin = await createSystemAdminUser('cold-admin@security-test.com');
@@ -79,10 +79,10 @@ describe('account recovery by a system administrator', async () => {
 
     // A recent sign-in is no factor: removing someone's factor needs a factor of the administrator's own.
     const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authMethod: 'magic' }) };
-    await expectRefusal(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
+    await expectRejection(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
 
-    await expectRefusal(await call(revokeUserSessions, { path: { userId: admin.id }, headers }), 400, 'invalid_request');
-    await expectRefusal(await call(revokeUserSessions, { path: { userId: coldAdmin.id }, headers }), 403, 'forbidden');
+    await expectRejection(await call(revokeUserSessions, { path: { userId: admin.id }, headers }), 400, 'invalid_request');
+    await expectRejection(await call(revokeUserSessions, { path: { userId: coldAdmin.id }, headers }), 403, 'forbidden');
     expect((await sessionsOf(user.id)).length).toBe(0);
   });
 });

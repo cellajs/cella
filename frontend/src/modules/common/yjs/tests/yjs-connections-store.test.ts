@@ -146,7 +146,7 @@ vi.mock('~/query/query-client', () => ({
 vi.mock('~/modules/common/yjs/query', () => ({
   yjsTokenKeys: { entity: (...key: unknown[]) => key },
   yjsTokenQueryOptions: (params: unknown) => ({ params }),
-  yjsTokenRefusal: (error: { status?: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
+  yjsTokenRejection: (error: { status?: number } | null) => (error?.status === 404 ? 'deleted' : error?.status === 403 ? 'denied' : null),
   usableToken: (data: string | undefined, error: { status?: number } | null) =>
     error?.status === 404 || error?.status === 403 ? null : (data ?? null),
 }));
@@ -248,7 +248,7 @@ async function mountConnection(entityId = `doc-${++counter}`) {
   return { entityId, provider, state: () => latest, conn: () => findConnection(`attachment:${entityId}`)! };
 }
 
-/** The relay announces the document's seed id, before every handshake answer. */
+/** The relay announces the document's seed id, before every handshake response. */
 const announce = (provider: MockProvider, seedId: string) =>
   act(async () => {
     const decoder = decoding.createDecoder(encoding.encode((encoder) => encoding.writeVarString(encoder, seedId)));
@@ -305,13 +305,13 @@ describe('yjs connection with the store: loading before connect', () => {
     expect(conn().seedId).toBe('gen-2');
   });
 
-  it('must not connect once a slow load answers when a token refusal stopped the connection meanwhile', async () => {
-    await seedStored('refused-early', 'stored text');
+  it('must not connect once a slow load resolves when a token rejection stopped the connection meanwhile', async () => {
+    await seedStored('rejected-early', 'stored text');
     let open = () => {};
     loadGate = new Promise((resolve) => {
       open = resolve;
     });
-    const { entityId, provider, state, conn } = await mountConnection('refused-early');
+    const { entityId, provider, state, conn } = await mountConnection('rejected-early');
     await act(async () => settleTokenQuery(entityId, { error: { status: 403 } }));
     expect(state()?.phase).toBe('ended');
 
@@ -604,7 +604,7 @@ describe('yjs connection with the store: boot resume', () => {
     expect(provider.destroy).toHaveBeenCalledOnce();
   });
 
-  it('parks the stored edits only when the token route refuses, the entity gone or edit rights lost, never on a network failure', async () => {
+  it('parks the stored edits only when the token route rejects, the entity gone or edit rights lost, never on a network failure', async () => {
     // A network failure: the next reconnect resumes the stored edits.
     await seedStored('resume-offline', 'waiting', { unsynced: true });
     tokenQuery.mockRejectedValueOnce(new NetworkError('Failed to fetch'));
@@ -613,17 +613,17 @@ describe('yjs connection with the store: boot resume', () => {
     expect(await db.yDocs.get(keyPath('resume-offline'))).toMatchObject({ unsynced: 1 });
     expect(await db.unsaveableYDocs.count()).toBe(0);
 
-    // A refusal: the edits can never be saved and park with a notice to copy them.
-    await seedStored('resume-refused', 'never to be saved', { unsynced: true });
+    // A rejection: the edits can never be saved and park with a notice to copy them.
+    await seedStored('resume-rejected', 'never to be saved', { unsynced: true });
     const opened = providers.length;
     tokenQuery.mockRejectedValueOnce({ status: 403 });
-    await resumeConnection((await db.yDocs.get(keyPath('resume-refused')))!);
+    await resumeConnection((await db.yDocs.get(keyPath('resume-rejected')))!);
     await settled();
 
     expect(providers).toHaveLength(opened);
-    expect(await db.yDocs.get(keyPath('resume-refused'))).toBeUndefined();
+    expect(await db.yDocs.get(keyPath('resume-rejected'))).toBeUndefined();
     const [parked] = await db.unsaveableYDocs.toArray();
-    expect(parked).toMatchObject({ entityId: 'resume-refused', reason: 'denied' });
+    expect(parked).toMatchObject({ entityId: 'resume-rejected', reason: 'denied' });
     const check = new Y.Doc();
     Y.applyUpdate(check, parked.state);
     expect(check.getText('t').toString()).toBe('never to be saved');
@@ -688,7 +688,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(fragmentText(provider.doc)).toBe('');
   });
 
-  it('must not seed while the entity’s create waits in the queue: its token would answer 404, read as a deletion', async () => {
+  it('must not seed while the entity’s create waits in the queue: its token request would get a 404, read as a deletion', async () => {
     online = false;
     queuedMutations = [{ state: { status: 'pending', variables: { data: [{ id: 'seed-3' }] } } }];
     const { state, conn } = await mountOffline('seed-3', paragraph('created offline'));
@@ -714,10 +714,10 @@ describe('yjs connection with the store: offline seed', () => {
     online = false;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const unconvertible = JSON.stringify([{ id: 'x', type: 'no-such-block', props: {}, content: [], children: [] }]);
-    const refused = await mountOffline('seed-6', unconvertible);
+    const rejected = await mountOffline('seed-6', unconvertible);
     await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
-    expect(refused.state()?.phase).not.toBe('ready');
-    expect(refused.conn().offlineSeed).toBeUndefined();
+    expect(rejected.state()?.phase).not.toBe('ready');
+    expect(rejected.conn().offlineSeed).toBeUndefined();
     warn.mockRestore();
   });
 
@@ -903,7 +903,7 @@ describe('yjs connection with the store: offline seed', () => {
     expect(provider.params.token).toBe('token-v1');
   });
 
-  it('ends a connection that never held a token once the token route refuses it: its offline edits are parked', async () => {
+  it('ends a connection that never held a token once the token route rejects it: its offline edits are parked', async () => {
     online = false;
     const { entityId, provider, state } = await mountOffline('seed-13', paragraph('deleted meanwhile'));
     await vi.waitFor(() => expect(state()?.phase).toBe('ready'));

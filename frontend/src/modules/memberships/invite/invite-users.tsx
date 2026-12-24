@@ -216,7 +216,7 @@ export function InviteUsers({ channel }: InviteUsersProps) {
     formRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
   };
 
-  // An address the check could not answer for still goes: the send decides, and its result says what happened.
+  // An address the check failed for still goes: the send decides, and its result says what happened.
   const invite = check.groups.new.length + check.groups.unchecked.length + (list.typedAddress ? 1 : 0);
   const resend = check.groups.again.length;
   const isEmpty = !list.hasList && !list.typed.trim();

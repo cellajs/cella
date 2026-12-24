@@ -21,13 +21,13 @@ import {
   type CollabSession,
   type CollabSocket,
   claimAwarenessClient,
-  encodeRefusal,
+  encodeRejection,
   endCollab,
   finishNoticed,
   getCollab,
   getCollabs,
   leaveCollab,
-  recordRefusal,
+  recordRejection,
   sendFrame,
   setCatchUpHandler,
   withDocumentLock,
@@ -83,8 +83,8 @@ function sendSaved(collab: CollabSession, ws: CollabSocket): void {
 }
 
 /** Closes a socket with BadRequest (4400) when a frame is rejected. */
-export function refuseFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
-  log.warn(`${reason} refused for ${docKey(doc)}`, { userId });
+export function rejectFrame(doc: YjsDocKey, userId: string, ws: CollabSocket, reason = 'Malformed update'): void {
+  log.warn(`${reason} rejected for ${docKey(doc)}`, { userId });
   ws.close(yjsCloseCodes.BadRequest, reason);
 }
 
@@ -196,19 +196,19 @@ export async function applyFrame(ctx: SocketContext, ws: CollabSocket, data: Uin
       syncType = decoding.readVarUint(decoder);
       payload = decoding.readVarUint8Array(decoder);
     } catch {
-      refuseFrame(doc, ctx.userId, ws);
+      rejectFrame(doc, ctx.userId, ws);
       return;
     }
 
     if (syncType === yjsSyncSubtypes.Step1) {
       // Reject duplicate handshakes to avoid repeated full-document loads.
       if (ctx.handshaken) {
-        refuseFrame(doc, ctx.userId, ws, 'Second handshake');
+        rejectFrame(doc, ctx.userId, ws, 'Second handshake');
         return;
       }
       ctx.handshaken = true;
       log.trace(`Sync step 1 from ${docKey(doc)}`, { bytes: data.length });
-      await answerStep1(ctx, collab, ws, payload);
+      await respondToStep1(ctx, collab, ws, payload);
     } else if (syncType === yjsSyncSubtypes.Step2) {
       ctx.awaitingReply = false;
       if (await receiveUpdate(collab, ctx.userId, ws, payload)) sendSaved(collab, ws);
@@ -221,7 +221,7 @@ export async function applyFrame(ctx: SocketContext, ws: CollabSocket, data: Uin
     try {
       entries = decodeAwarenessEntries(decoding.readVarUint8Array(decoder));
     } catch {
-      refuseFrame(doc, ctx.userId, ws, 'Malformed awareness');
+      rejectFrame(doc, ctx.userId, ws, 'Malformed awareness');
       return;
     }
     if (!entries) return;
@@ -318,12 +318,12 @@ async function loadDocumentState(collab: CollabSession, ws?: CollabSocket): Prom
 }
 
 /** Responds to Sync Step1 with seed id, rejection state, Step2 diff, relay Step1, and buffered peer frames. */
-async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
+async function respondToStep1(ctx: SocketContext, collab: CollabSession, ws: CollabSocket, clientStateVector: Uint8Array): Promise<void> {
   if (ws.readyState !== ws.OPEN) return;
   try {
     Y.decodeStateVector(clientStateVector);
   } catch {
-    refuseFrame(collab.doc, ctx.userId, ws, 'Malformed state vector');
+    rejectFrame(collab.doc, ctx.userId, ws, 'Malformed state vector');
     return;
   }
   const held: Uint8Array[] = [];
@@ -334,7 +334,7 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
 
     const send = (frame: Uint8Array) => sendFrame(collab.doc.organizationId, ws, frame);
     send(encodeSeedId(loaded.seedId));
-    send(encodeRefusal(collab.refusal));
+    send(encodeRejection(collab.rejection));
     ctx.awaitingReply = true;
     if (!loaded.state) {
       send(encodeSync(yjsSyncSubtypes.Step2, Y.encodeStateAsUpdate(new Y.Doc())));
@@ -344,7 +344,7 @@ async function answerStep1(ctx: SocketContext, collab: CollabSession, ws: Collab
         send(encodeSync(yjsSyncSubtypes.Step2, Y.diffUpdate(loaded.state, clientStateVector)));
         send(encodeSync(yjsSyncSubtypes.Step1, Y.encodeStateVectorFromUpdate(loaded.state)));
       } catch (err) {
-        log.error(`The stored state of ${docKey(collab.doc)} does not encode: answering with all of it`, { err });
+        log.error(`The stored state of ${docKey(collab.doc)} does not encode: responding with all of it`, { err });
         send(encodeSync(yjsSyncSubtypes.Step2, loaded.state));
         ctx.awaitingReply = false;
       }
@@ -360,7 +360,7 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSo
   const kind = classifyUpdate(update);
   if (kind === 'empty') return true;
   if (kind === 'malformed') {
-    refuseFrame(collab.doc, userId, ws);
+    rejectFrame(collab.doc, userId, ws);
     return false;
   }
 
@@ -371,7 +371,7 @@ async function receiveUpdate(collab: CollabSession, userId: string, ws: CollabSo
   collab.maxHeldBytes += update.length;
   const appendResult = await appendUpdate(collab.doc, userId, update, seedId, maxHeldBytes, (id) => collab.seen.add(id));
   if (appendResult.status === 'too-large') {
-    refuseFrame(collab.doc, userId, ws, 'Document too large');
+    rejectFrame(collab.doc, userId, ws, 'Document too large');
     return false;
   }
   if (appendResult.status !== 'appended') {
@@ -450,10 +450,10 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
         removed: (ids) => {
           for (const id of ids) collab.seen.delete(id);
         },
-        materialized: () => recordRefusal(collab, 'ok'),
+        materialized: () => recordRejection(collab, 'ok'),
       });
       if (result === 'retired' || result === 'reseeded') endCollab(collab, result);
-      else recordRefusal(collab, result);
+      else recordRejection(collab, result);
       return result;
     } catch (err) {
       log.error(`Compaction failed for ${docKey(collab.doc)}`, { err });

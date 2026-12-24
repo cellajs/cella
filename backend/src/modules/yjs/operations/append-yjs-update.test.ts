@@ -144,7 +144,7 @@ describe('the Yjs log', () => {
     expect(await asSystem((tx) => findYjsDocument(ctxOf(tx), { doc: docOf() }))).toBeNull();
   });
 
-  it('must not log an update that is too large, malformed or empty: answered before any query (16)', async () => {
+  it('must not log an update that is too large, malformed or empty: rejected before any query (16)', async () => {
     const untouchable = ctxOf(
       new Proxy({} as Tx, {
         get: () => {
@@ -181,7 +181,7 @@ describe('the Yjs log', () => {
     expect(await rowsOf(doc)).toEqual({ docs: 0, log: 0 });
   });
 
-  it('must not log an update of another seed id: it answers the current one (15)', async () => {
+  it('must not log an update of another seed id: it returns the current one (15)', async () => {
     const doc = docOf();
     const seedId = await seed(doc);
     expect(await asSystem((tx) => appendYjsUpdate(ctxOf(tx), { doc, update: textUpdate('a'), userId: null, seedId: randomUUID() }))).toEqual({

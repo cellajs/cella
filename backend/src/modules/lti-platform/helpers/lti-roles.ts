@@ -24,13 +24,13 @@ const everyCan = Array.from(
 
 /**
  * Checks every input of the app-owned role functions at boot: a non-empty list needs a LIS role (LTI Core 1.3, 5.3.7).
- * @throws Error naming the function and the input it answered wrongly.
+ * @throws Error identifying the function and the input it returned a wrong list for.
  */
 const validateLisRoles = () => {
-  const check = (roles: string[], answer: string, can: (action: EntityActionType) => boolean) => {
+  const check = (roles: string[], call: string, can: (action: EntityActionType) => boolean) => {
     if (!roles.length || roles.some(isLisRole)) return;
     const allowed = appConfig.entityActions.filter(can).join(', ') || 'nothing';
-    throw new Error(`${answer} with ${allowed} allowed sends ${roles.join(', ')}: a list of LTI roles holds a LIS role (LTI Core 1.3, 5.3.7)`);
+    throw new Error(`${call} with ${allowed} allowed sends ${roles.join(', ')}: a list of LTI roles holds a LIS role (LTI Core 1.3, 5.3.7)`);
   };
   for (const channelType of appConfig.channelEntityTypes.filter((type) => ltiContextTypes(type))) {
     for (const role of [...hierarchy.getRoles(channelType), null])

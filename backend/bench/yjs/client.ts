@@ -5,7 +5,7 @@ import type { Vu } from '@cellajs/cli/bench';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { appConfig } from 'shared';
-import { yjsCloseCodes, yjsMessageTypes, yjsRefusals, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
+import { yjsCloseCodes, yjsMessageTypes, yjsRejections, yjsSyncSubtypes, yjsTokenRenewMs } from 'shared/documents/yjs-protocol';
 import WebSocket from 'ws';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
@@ -35,7 +35,7 @@ export const yjsCounters = [
   'yjs.token_renewals',
   'yjs.token_errors',
   'yjs.seed_id_changes',
-  'yjs.refusals',
+  'yjs.rejections',
   'yjs.probes_skipped',
 ] as const;
 export const yjsHistograms = [...syncHistograms, 'yjs.peer_latency_ms', 'yjs.saved_latency_ms', 'yjs.notify_delay_ms'] as const;
@@ -58,7 +58,7 @@ export interface YjsClient {
   docIndex: number;
   doc: Y.Doc;
   provider: WebsocketProvider;
-  /** Send times of the Step2 and Update frames the open socket sent that no `Saved` answered yet. */
+  /** Send times of the Step2 and Update frames the open socket sent that no `Saved` has acknowledged yet. */
   unsaved: number[];
   /** Ends token renewal and closes the socket. */
   stop: () => void;
@@ -73,7 +73,7 @@ async function mintToken({ vu, product }: TypingRun, docIndex: number, userIndex
     headers: { cookie: benchCookie(userIndex) },
     name: 'GET /yjs/token',
   });
-  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} answered ${res.status}: ${res.text().slice(0, 200)}`);
+  if (!res.ok) throw new Error(`token for ${product.type} ${docIndex} returned ${res.status}: ${res.text().slice(0, 200)}`);
   return (res.json() as z.output<typeof yjsTokenResponseSchema>).token;
 }
 
@@ -97,7 +97,7 @@ interface Ledger {
   opened: boolean;
 }
 
-/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay answers with `Saved` in order. */
+/** A `ws` socket that stamps every Step2 and Update frame it sends, which the relay responds to with `Saved` in order. */
 function ledgerSocket(run: TypingRun, ledger: Ledger) {
   // @types/ws does not declare the WHATWG socket ws implements. ws stays for handshake errors with the HTTP status.
   const Base = WebSocket as unknown as typeof globalThis.WebSocket;
@@ -182,9 +182,9 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
     if (seedId !== null && seedId !== next) vu.counter('yjs.seed_id_changes');
     seedId = next;
   };
-  // Sent after each handshake and on a change: `None` is no refusal.
-  provider.messageHandlers[yjsMessageTypes.Refusal] = (_encoder, decoder) => {
-    if (decoding.readVarUint(decoder) !== yjsRefusals.None) vu.counter('yjs.refusals');
+  // Sent after each handshake and on a change: `None` is no rejection.
+  provider.messageHandlers[yjsMessageTypes.Rejection] = (_encoder, decoder) => {
+    if (decoding.readVarUint(decoder) !== yjsRejections.None) vu.counter('yjs.rejections');
   };
   provider.messageHandlers[yjsMessageTypes.Saved] = () => {
     const sentAt = ledger.unsaved.shift();

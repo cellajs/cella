@@ -80,7 +80,7 @@ export function SignInStep() {
   };
 
   const resetAuth = () => {
-    // Answering an invitation with another account: back to choosing the address, the invitation stays in hand.
+    // Accepting an invitation with another account: back to choosing the address, the invitation stays in hand.
     if (inviteOtherAccount) return authStore.getState().setStep('checkEmail', '');
     userStore.getState().reset();
     authStore.getState().reset();

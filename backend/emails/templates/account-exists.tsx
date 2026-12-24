@@ -10,7 +10,7 @@ interface AccountExistsStatic {
   name: string;
 }
 
-/** Answers a waitlist entry from an account's address; the form answers any address alike, and nothing is stored. */
+/** Replies to a waitlist entry from an account's address; the form responds to any address alike, and nothing is stored. */
 export const accountExistsEmail = defineEmailTemplate<AccountExistsStatic>()({
   name: 'account-exists',
   translate(lng, { name }) {

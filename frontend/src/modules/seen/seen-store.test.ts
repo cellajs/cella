@@ -3,8 +3,8 @@
 import { appConfig, type ProductEntityType, seenBatchMax } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 
-const answers = vi.hoisted((): (() => void)[] => []);
-vi.mock('sdk', () => ({ markSeen: vi.fn(() => new Promise<void>((resolve) => answers.push(resolve))) }));
+const resolvers = vi.hoisted((): (() => void)[] => []);
+vi.mock('sdk', () => ({ markSeen: vi.fn(() => new Promise<void>((resolve) => resolvers.push(resolve))) }));
 vi.mock('~/modules/seen/unseen-delta', () => ({ applyUnseenDelta: vi.fn() }));
 
 const { markSeen } = await import('sdk');
@@ -16,8 +16,8 @@ vi.stubGlobal('document', { visibilityState: 'visible' });
 
 const tracked: readonly ProductEntityType[] = appConfig.seenTrackedProductTypes;
 const meta = { organizationId: 'org-1', channelId: 'org-1', productType: tracked[0], productId: 'product-1' };
-const answerAll = () => {
-  for (const resolve of answers.splice(0)) resolve();
+const resolveAll = () => {
+  for (const resolve of resolvers.splice(0)) resolve();
 };
 
 // An id in flight read as unseen: a synced row or a second sighting counted the badge down again.
@@ -29,21 +29,21 @@ describe('a seen flush still in flight', () => {
     expect(isSeenLocally('product-1')).toBe(true);
     seenStore.getState().markProductSeen(meta);
 
-    answerAll();
+    resolveAll();
     await flushed;
     expect(isSeenLocally('product-1')).toBe(true);
     expect(applyUnseenDelta).toHaveBeenCalledTimes(1);
   });
 });
 
-// The route takes at most `seenBatchMax` ids: a longer batch was refused on every flush and never sent.
+// The route takes at most `seenBatchMax` ids: a longer batch was rejected on every flush and never sent.
 describe('a seen batch over the route limit', () => {
   it.skipIf(tracked.length === 0)('goes out in parts the route accepts', async () => {
     vi.mocked(markSeen).mockClear();
     for (let i = 0; i <= seenBatchMax; i++) seenStore.getState().markProductSeen({ ...meta, productId: `batch-${i}` });
 
     const flushed = seenStore.getState().flush();
-    answerAll();
+    resolveAll();
     await flushed;
     expect(vi.mocked(markSeen).mock.calls.map(([options]) => options.body.productIds.length)).toEqual([seenBatchMax, 1]);
   });

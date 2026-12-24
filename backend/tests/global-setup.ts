@@ -8,7 +8,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { cdcTestDatabase, testDatabaseUrl, testWorkerDatabase, withDatabase } from 'shared/testing/test-db';
 import type { TestProject } from 'vitest/node';
-import { serverVersionRefusal } from '#/db/server-version';
+import { serverVersionRejection } from '#/db/server-version';
 import { ident, literal } from '#/db/sql-objects';
 import { crossMark, startSpinner, succeedSpinner } from '#/utils/console';
 
@@ -48,9 +48,9 @@ export default async function globalSetup(project: TestProject) {
     process.exit(1);
   }
 
-  const refusal = serverVersionRefusal(versionNum);
-  if (refusal) {
-    console.error(`\n${crossMark}  ${refusal}: the test database runs an image older than backend/db/Dockerfile`);
+  const rejection = serverVersionRejection(versionNum);
+  if (rejection) {
+    console.error(`\n${crossMark}  ${rejection}: the test database runs an image older than backend/db/Dockerfile`);
     console.error('   Run `pnpm docker:test`, which rebuilds it, then run tests again.\n');
     process.exit(1);
   }

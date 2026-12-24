@@ -24,7 +24,7 @@ export interface ResponseIncluded {
 }
 
 /**
- * A channel row as one response answers it: its writers as references, and in `included` the counts the caller may
+ * A channel row as one response returns it: its writers as references, and in `included` the counts the caller may
  * read and the caller's membership when asked for. Below the organization it also holds its inherited tools layer.
  * A module with counts of its own merges them into the result.
  * @param binding - A service account's binding is no membership row: only a user's membership is returned.
@@ -68,7 +68,7 @@ interface CreatedIncluded {
 }
 
 /**
- * Channel rows a create just inserted, as its response answers them: the creator as writer and membership in `included`.
+ * Channel rows a create just inserted, as its response returns them: the creator as writer and membership in `included`.
  * Their counts hold the creator alone: CDC has counted nothing for a new channel yet.
  * Below the organization each also holds its inherited tools layer.
  * @param memberships - The creator's memberships the create inserted, one per row.
@@ -99,7 +99,7 @@ export async function toCreatedChannelResponses<R extends ResponseRow>(
   ]);
   return withRefs.map((row, index) => {
     const membership = membershipByChannelId.get(row.id);
-    if (!membership) throw new Error(`Created ${channelType} ${row.id} has no creator's membership to answer with`);
+    if (!membership) throw new Error(`Created ${channelType} ${row.id} has no creator's membership to return`);
     return {
       ...row,
       included: {

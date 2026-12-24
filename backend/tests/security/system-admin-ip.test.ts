@@ -11,7 +11,7 @@ import {
   createSystemAdminUser,
   createTestSession,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   grantSystemAdmin,
   totpCode,
   wrongTotpCode,
@@ -50,7 +50,7 @@ describe('System-admin rights follow the request address', async () => {
     expect(allowlisted.response.status).toBe(200);
 
     const elsewhere = await readTenants(otherIp);
-    await expectRefusal(elsewhere, 403, 'no_sysadmin');
+    await expectRejection(elsewhere, 403, 'no_sysadmin');
 
     const back = await readTenants(allowlistedIp);
     expect(back.response.status).toBe(200);
@@ -61,7 +61,7 @@ describe('System-admin rights follow the request address', async () => {
 
     // Authenticated from another address first, which caches the session there.
     const elsewhere = await readTenants(otherIp);
-    await expectRefusal(elsewhere, 403, 'no_sysadmin');
+    await expectRejection(elsewhere, 403, 'no_sysadmin');
 
     const allowlisted = await readTenants(allowlistedIp);
     expect(allowlisted.response.status).toBe(200);
@@ -78,7 +78,7 @@ describe('System-admin rights follow the request address', async () => {
       call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, 'x-forwarded-for': ip, Cookie: mfaCookie } });
 
     // More wrong codes than an hour allows: none is counted.
-    for (let attempt = 0; attempt < 6; attempt++) await expectRefusal(await totpSignIn(wrongTotpCode(), otherIp), 403, 'system_access_forbidden');
+    for (let attempt = 0; attempt < 6; attempt++) await expectRejection(await totpSignIn(wrongTotpCode(), otherIp), 403, 'system_access_forbidden');
 
     const signedIn = await totpSignIn(totpCode(), allowlistedIp);
     expect(signedIn.response.status).toBe(204);
@@ -89,7 +89,7 @@ describe('System-admin rights follow the request address', async () => {
   it('must not open a system route to a system admin calling from another address', async () => {
     const { readTenants } = await setup();
 
-    await expectRefusal(await readTenants(otherIp), 403, 'no_sysadmin');
+    await expectRejection(await readTenants(otherIp), 403, 'no_sysadmin');
     expect((await readTenants(allowlistedIp)).response.status).toBe(200);
   });
 });

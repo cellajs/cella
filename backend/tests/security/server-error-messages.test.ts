@@ -9,7 +9,7 @@ import { failSubmissionInserts } from './helpers';
 
 const testMode = appConfig.mode;
 
-/** Sends a submission whose insert Postgres refuses (see `failSubmissionInserts`), in the given app mode. */
+/** Sends a submission whose insert Postgres rejects (see `failSubmissionInserts`), in the given app mode. */
 const failQueryIn = async (mode: typeof appConfig.mode) => {
   Reflect.set(appConfig, 'mode', mode);
   const { baseApp } = await import('#/routes');

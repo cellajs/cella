@@ -9,9 +9,9 @@ import { toaster } from '~/modules/common/toaster/toaster';
 import { queuedUpdateOf } from '~/query/writes/mutation-variables';
 
 /** The value is compared beside the HLC timestamp: a field set to what the row already holds keeps the other writer's HLC timestamp. */
-function replacedFieldsOf(sent: object, answered: object): string[] {
+function replacedFieldsOf(sent: object, returned: object): string[] {
   const update = queuedUpdateOf(sent);
-  const row = asRecord(answered);
+  const row = asRecord(returned);
   const stored = stxSchema.safeParse(row.stx).data?.fieldTimestamps;
   if (!update || !stored) return [];
   const fromAnotherSource = (field: string, timestamp: string) => {
@@ -25,6 +25,6 @@ function replacedFieldsOf(sent: object, answered: object): string[] {
 }
 
 /** Tells the person that another writer's later edit replaced theirs; the toaster shows a repeat once. */
-export function reportReplacedFields(sent: object, answered: object): void {
-  if (replacedFieldsOf(sent, answered).length > 0) toaster.info(i18n.t('c:edits_replaced.text'));
+export function reportReplacedFields(sent: object, returned: object): void {
+  if (replacedFieldsOf(sent, returned).length > 0) toaster.info(i18n.t('c:edits_replaced.text'));
 }

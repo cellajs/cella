@@ -89,7 +89,7 @@ describe('Unsubscribe links', () => {
     expect([await emailSettings(owner.id), await emailSettings(other.id)]).toEqual(before);
   });
 
-  it("must not refuse a recipient's one-click unsubscribe via other recipients' dead links from the same email provider", async () => {
+  it("must not reject a recipient's one-click unsubscribe via other recipients' dead links from the same email provider", async () => {
     const reader = await signUp('one-click-reader');
     // An email provider posts every recipient's one-click from a few addresses, dead links included.
     const provider = `198.51.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`;

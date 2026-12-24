@@ -6,11 +6,11 @@ import type { RequestContext } from '#/core/context';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
 import { loadArchivedChannelIds } from '#/middlewares/guard/archived-channels-cache';
-import { challengeRefusal, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
+import { challengeRejection, setServiceActor, unauthorized } from '#/middlewares/guard/machine-guard';
 import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { linkContext, ltiTabBlockReason } from '#/modules/lti-platform/helpers/context-channel';
 import { findLtiChannelTabs, findLtiInstallation } from '#/modules/lti-platform/lti-platform-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
@@ -43,7 +43,7 @@ const contextBindings = async (installationId: string, organizationId: string, c
   );
   if (!tab || !linkContext(tab.resourceLink)) return [];
   const archivedChannelIds = await loadArchivedChannelIds(dbCtx, organizationId);
-  if (ltiTabRefusal({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
+  if (ltiTabBlockReason({ link: tab.resourceLink, account: tab.account, installation: tab.installation, archivedChannelIds })) return [];
   return [{ channelType, channelId, organizationId, role: hierarchy.getLeastPrivilegedRole(channelType) }];
 };
 
@@ -68,7 +68,7 @@ export const ltiToolGuard = xMiddleware(
       ctx.header('WWW-Authenticate', bearerChallenge(ref));
       throw unauthorized('access_token_required');
     }
-    const { found, scopes } = await challengeRefusal(ctx, ref, async () => {
+    const { found, scopes } = await challengeRejection(ctx, ref, async () => {
       const token = await verifyAccessToken(jwt, [ref]);
       return { found: await resolveInstallationToken(token), scopes: token.scopes };
     });

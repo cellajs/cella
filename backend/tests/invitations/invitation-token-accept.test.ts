@@ -69,7 +69,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     expect(await db.select().from(tokensTable).where(eq(tokensTable.id, token.id))).toHaveLength(0);
   });
 
-  it('refuses a forwarded link opened by another account, and its confirmation goes only to the invited inbox', async () => {
+  it('rejects a forwarded link opened by another account, and its confirmation goes only to the invited inbox', async () => {
     const { token, invitationCookie } = await setup();
     const other = await createTestUser('forwarded-to@example.com');
     const cookies = [await createTestSession(other), invitationCookie];
@@ -128,7 +128,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     expect(await membershipsOf(other.id)).toHaveLength(0);
   });
 
-  it('refuses an invitation already bound to another user (GHSA-fmh4-wcc4-5jm3)', async () => {
+  it('rejects an invitation already bound to another user (GHSA-fmh4-wcc4-5jm3)', async () => {
     const owner = await createTestUser('owner@example.com');
     const organization = await createTestOrganization();
     // The row is bound to its owner while the token was never linked: possession of the link must not be enough.
@@ -150,7 +150,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     expect(still.userId).toBe(owner.id);
   });
 
-  it('refuses a token already linked to another user', async () => {
+  it('rejects a token already linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
     const { invitationCookie } = await setup({ userId: owner.id });
 
@@ -182,7 +182,7 @@ describe('Accept an invitation token as the signed-in user', async () => {
     expect(await membershipsOf(me.id)).toHaveLength(0);
   });
 
-  it('refuses an expired token', async () => {
+  it('rejects an expired token', async () => {
     const { token, invitationCookie } = await setup();
     await db
       .update(tokensTable)
@@ -268,7 +268,7 @@ describe('Opening a token link while signed in', async () => {
     expect(minutesLeft).toBeLessThanOrEqual(5);
   });
 
-  it('still refuses an invitation linked to another user', async () => {
+  it('still rejects an invitation linked to another user', async () => {
     const owner = await createTestUser('owner@example.com');
     const me = await createTestUser('my-account@example.com');
     const { rawToken: raw } = await freshInvitation({ email: owner.email, userId: owner.id });
@@ -281,7 +281,7 @@ describe('Opening a token link while signed in', async () => {
     expect(response.status).toBe(409);
   });
 
-  it("still refuses another user's magic link", async () => {
+  it("still rejects another user's magic link", async () => {
     const owner = await createTestUser('owner@example.com');
     const me = await createTestUser('my-account@example.com');
     const { raw, row: link } = await insertTestToken('magic', owner);

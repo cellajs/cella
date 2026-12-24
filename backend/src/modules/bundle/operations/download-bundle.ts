@@ -7,7 +7,7 @@ import { isObjectStorageConfigured } from '#/lib/object-storage';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import type { bundleDownloadBodySchema } from '#/modules/bundle/bundle-schema';
-import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { bundleRequestRejected, bundleStatusRejected, bundleUnavailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { bundleVolumeFileName } from '#/modules/bundle/helpers/bundle-storage';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { isExpiredDate } from '#/utils/is-expired-date';
@@ -25,11 +25,11 @@ const downloadUrlSeconds = 5 * 60;
 export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volume }: z.infer<typeof bundleDownloadBodySchema>) {
   if (!isObjectStorageConfigured()) throw bundleUnavailable();
   const { entity } = await getValidProduct(ctx, bundleId, 'bundle', 'read');
-  if (entity.status !== 'ready') throw bundleStatusRefused(entity.status);
-  if (!entity.expiresAt || isExpiredDate(entity.expiresAt)) throw bundleStatusRefused('expired');
+  if (entity.status !== 'ready') throw bundleStatusRejected(entity.status);
+  if (!entity.expiresAt || isExpiredDate(entity.expiresAt)) throw bundleStatusRejected('expired');
   const key = entity.keys[String(volume)];
   if (!key || !isSignableKey(key, entity.bucketName, entity.organizationId)) {
-    throw bundleRequestRefused('volume_out_of_range');
+    throw bundleRequestRejected('volume_out_of_range');
   }
 
   const url = await getSignedUrlFromKey(key, {

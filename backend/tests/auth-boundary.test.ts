@@ -28,7 +28,7 @@ const authImportsOf = (file: string) =>
 /** The one allowed core-to-flow import: `findStepUpFacts` reads which factors the user holds. */
 const heldFactorsRead = 'src/modules/auth/core/sessions/sessions-queries.ts: #/modules/auth/flows/mfa/mfa-queries';
 
-/** `main.api.ts` imports this one flow to refuse at boot an `lti` role map opening more than the launched channel. */
+/** `main.api.ts` imports this one flow to reject at boot an `lti` role map opening more than the launched channel. */
 const ltiBootCheck = 'src/main.api.ts: #/modules/auth/flows/lti/operations/provision-lti-person';
 
 describe('auth module boundary', () => {

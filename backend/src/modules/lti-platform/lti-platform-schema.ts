@@ -7,7 +7,7 @@ import { schemaTags } from '#/core/openapi-helpers';
 import { maxLength } from '#/db/utils/constraints';
 import { isFetchableUrl } from '#/lib/guarded-fetch';
 import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
-import { ltiTabChannelTypes, ltiTabRefusals } from '#/modules/lti-platform/helpers/context-channel';
+import { ltiTabBlockReasons, ltiTabChannelTypes } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiReleasableFields } from '#/modules/lti-platform/lti-installations-db';
 import { mockLtiInstallationResponse, mockLtiResourceLinkResponse } from '#/modules/lti-platform/lti-platform-mocks';
 import { ltiAudiences } from '#/modules/lti-platform/lti-resource-links-db';
@@ -203,10 +203,10 @@ export const ltiTabSchema = z.object({
   readsMembers: z
     .boolean()
     .describe(
-      'Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `refusal`).',
+      'Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`).',
     ),
-  refusal: z
-    .enum(ltiTabRefusals)
+  blockReason: z
+    .enum(ltiTabBlockReasons)
     .nullable()
     .describe('Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.'),
   resourceLink: z
@@ -227,8 +227,8 @@ export const ltiInstallationTabSchema = z.object({
   channelName: z.string(),
   enabled: z.boolean().describe('Whether the tab is enabled.'),
   audience: ltiAudienceSchema,
-  refusal: z
-    .enum(ltiTabRefusals)
+  blockReason: z
+    .enum(ltiTabBlockReasons)
     .nullable()
     .describe('Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.'),
   archived: z.boolean().describe('Whether the channel is archived; tabs on archived channels cannot open.'),

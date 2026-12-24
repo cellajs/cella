@@ -5,8 +5,8 @@ import type { ChannelEntityType, ProductEntityType } from 'shared';
 import type { BundleEntry, BundleFileEntry } from 'shared/bundle/entries';
 import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manifest';
 import type { BundleTableCell } from 'shared/bundle/tables';
-import type { VolumeRefusal } from 'shared/bundle/volumes';
-import type { ZipRefusal } from '~/modules/bundle/on-demand/zip-to-disk';
+import type { VolumeRejection } from 'shared/bundle/volumes';
+import type { ZipRejection } from '~/modules/bundle/on-demand/zip-to-disk';
 import type { RowBase } from '~/query/lists/types';
 import type { QueryOrgContext } from '~/query/types';
 
@@ -28,7 +28,7 @@ export interface BundleSectionContext {
 
 /** How a product's or a channel's rows go into a bundle, declared on its module as `bundleSection`. */
 export interface BundleSection {
-  /** The record shape's version: a reader refuses a section whose version it does not know. */
+  /** The record shape's version: a reader rejects a section whose version it does not know. */
   version: number;
   /** A fixed folder name for the documents; defaults to the type's name. */
   folder?: string;
@@ -65,7 +65,7 @@ export type ExportLevel = 'data' | 'documents' | 'files';
 
 export interface ExportEntriesOptions {
   /**
-   * Below `files` the browser zips the text itself and refuses any file entry; at `data` an app's `entries` yields the
+   * Below `files` the browser zips the text itself and rejects any file entry; at `data` an app's `entries` yields the
    * records and tables alone, no document.
    */
   level: ExportLevel;
@@ -90,7 +90,7 @@ export type ExportProgress =
   | { phase: 'starting'; volume: number; volumes: number }
   | { phase: 'uploading'; volume: number; volumes: number; done: number; total: number };
 
-export type ExportServerRefusal =
+export type ExportServerRejection =
   | 'bundle_limit_reached'
   | 'quota'
   | 'bundle_status'
@@ -101,11 +101,11 @@ export type ExportServerRefusal =
   | 'file_unreadable'
   | 'rate_limited';
 
-/** `path` names the entry that caused the refusal, when a single entry did. */
-export type ExportRefusal =
-  | { source: 'plan'; reason: VolumeRefusal; path?: string }
-  | { source: 'zip'; reason: ZipRefusal; path: string }
-  | { source: 'server'; reason: ExportServerRefusal };
+/** `path` names the entry that caused the rejection, when a single entry did. */
+export type ExportRejection =
+  | { source: 'plan'; reason: VolumeRejection; path?: string }
+  | { source: 'zip'; reason: ZipRejection; path: string }
+  | { source: 'server'; reason: ExportServerRejection };
 
 /** Told to the user: files the rows name that no export packs, and rows a section failed on. */
 export interface ExportGaps {
@@ -118,4 +118,4 @@ export type ExportOutcome =
   | ({ kind: 'saved' } & ExportGaps)
   | ({ kind: 'handed_over'; bundle: Bundle } & ExportGaps)
   | { kind: 'not_saved' }
-  | { kind: 'refused'; refusal: ExportRefusal };
+  | { kind: 'rejected'; rejection: ExportRejection };

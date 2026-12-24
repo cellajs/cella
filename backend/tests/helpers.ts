@@ -44,20 +44,20 @@ export type ErrorResponse = z.infer<typeof apiErrorSchema>;
 /** The maintenance connection, past RLS: on it tests see rows that a `runtime_role` connection would hide. */
 export const maintenanceDb = getMaintenanceDb('test setup');
 
-type Answer = Response | { response: Response; error?: unknown } | { status: number; body?: unknown };
+type CallResult = Response | { response: Response; error?: unknown } | { status: number; body?: unknown };
 
 /**
- * Asserts the app refused with exactly this status and error type; a raw response's body is read from a clone.
+ * Asserts the app rejected with exactly this status and error type; a raw response's body is read from a clone.
  * A raw response is told by its shape: a `fetch` response is no instance of the node server's global `Response`.
  */
-export async function expectRefusal(answer: Answer, status: number, type: string, label?: string) {
+export async function expectRejection(result: CallResult, status: number, type: string, label?: string) {
   const unreadable = () => undefined;
   const [actual, body] =
-    'response' in answer
-      ? [answer.response.status, answer.error]
-      : 'clone' in answer
-        ? [answer.status, await answer.clone().json().catch(unreadable)]
-        : [answer.status, answer.body];
+    'response' in result
+      ? [result.response.status, result.error]
+      : 'clone' in result
+        ? [result.status, await result.clone().json().catch(unreadable)]
+        : [result.status, result.body];
   expect({ status: actual, type: (body as { type?: unknown } | undefined)?.type }, label).toEqual({ status, type });
 }
 
@@ -96,18 +96,18 @@ export function emailedLink(key: string, email?: string) {
 }
 
 /** An error response without the members that differ per request. */
-export const refusalOf = ({
+export const rejectionOf = ({
   instance: _instance,
   version: _version,
   path: _path,
   method: _method,
   timestamp: _timestamp,
-  ...refusal
-}: ErrorResponse) => refusal;
+  ...rejection
+}: ErrorResponse) => rejection;
 
 const problemMembers = new Set(Object.keys(apiErrorSchema.shape));
 
-/** The extension members of an error answer: the `meta` its `AppError` was thrown with. */
+/** The extension members of an error response: the `meta` its `AppError` was thrown with. */
 export const membersOf = (error: unknown) =>
   Object.fromEntries(Object.entries((error ?? {}) as ErrorResponse).filter(([member]) => !problemMembers.has(member)));
 
@@ -186,11 +186,11 @@ export async function createSystemAdminUser(email: string) {
   return user;
 }
 
-/** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger refuses its writes. */
+/** Gives `user` the `admin` system role. `runtime_role` may only read `system_roles`: a trigger rejects its writes. */
 export const grantSystemAdmin = (user: { id: string }) =>
   maintenanceDb.insert(systemRolesTable).values({ id: user.id, userId: user.id, role: 'admin', createdAt: mockPastIsoDate() });
 
-/** Registers a software passkey to `user`; returns its row id and the authenticator that answers its challenges. */
+/** Registers a software passkey to `user`; returns its row id and the authenticator that signs its challenges. */
 export async function insertPasskey(user: { id: string }, { counter = 0 } = {}) {
   const authenticator = softwarePasskey();
   const [{ id }] = await db

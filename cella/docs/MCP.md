@@ -67,7 +67,7 @@ Because `summary`, `description`, and Zod field descriptions serve both OpenAPI 
 - **Distinct verb + entity titles:** Use `"List attachments"` vs `"Get attachment"` (≤60 chars) instead of near-identical titles across sibling routes.
 - **Disambiguate sibling tools:** When both single and batch routes carry `xMcpTool`, state when to pick each (for example, `"Use batchUpdateAttachments to rename multiple attachments in one transaction."`).
 - **Describe every input field:** Add `.describe()` (or `.openapi({ description })`) on every path param, query param, and body field, including expected text formats (plain text vs BlockNote JSON) and pagination (`nextPageToken`).
-- **State outputs and partial failures, skip backend internals:** Mention returned keys like `items`, `nextPageToken`, or `refusedIds`. Use `xMcpTool.description` only when REST docs need HTTP details that would distract a model.
+- **State outputs and partial failures, skip backend internals:** Mention returned keys like `items`, `nextPageToken`, or `rejectedIds`. Use `xMcpTool.description` only when REST docs need HTTP details that would distract a model.
 
 `backend/src/modules/mcp/mcp-tools.test.ts` enforces this contract on every mounted MCP tool (non-empty concise `title`/`description`, zero leaked sync/tenant params, and a `description` on every top-level input property).
 

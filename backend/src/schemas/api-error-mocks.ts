@@ -24,7 +24,7 @@ const errorTexts = {
   },
 };
 
-/** The body `AppError(status, <its type>)` answers, at `warn` unless the entry names a severity. */
+/** The response body of `AppError(status, <its type>)`, at `warn` unless the entry specifies a severity. */
 export const mockApiError = (status: keyof typeof errorTexts = 400) => {
   const { type, title, detail, ...members } = errorTexts[status];
   return {

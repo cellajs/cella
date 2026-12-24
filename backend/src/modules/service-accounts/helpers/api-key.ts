@@ -88,7 +88,7 @@ export function apiKeyFrom(ctx: RequestContext): string | null {
 export const hasApiKeyHeader = (ctx: RequestContext): boolean => apiKeyFrom(ctx) !== null;
 
 /** Why a key does not authenticate its service account; the response to a revoked or expired key holds `invalid_api_key`. */
-export type ApiKeyRefusal = 'invalid_api_key' | 'revoked_api_key' | 'expired_api_key' | 'service_account_disabled';
+export type ApiKeyRejection = 'invalid_api_key' | 'revoked_api_key' | 'expired_api_key' | 'service_account_disabled';
 
 /** A key, its service account, the organizations the account is bound in and the creator's memberships there. */
 export interface KeyWithCreator {
@@ -100,10 +100,10 @@ export interface KeyWithCreator {
 
 /**
  * Decides at each use whether a secret key, and every access token minted with it, still authenticates.
- * A key whose creator lost standing is refused as a revoked one: the holder learns nothing of the creator.
+ * A key whose creator lost standing is rejected as a revoked one: the holder learns nothing of the creator.
  * @returns Why the key does not authenticate, or null while it does.
  */
-export function apiKeyRefusal({ apiKey, account, organizations, creatorMemberships }: KeyWithCreator): ApiKeyRefusal | null {
+export function apiKeyRejection({ apiKey, account, organizations, creatorMemberships }: KeyWithCreator): ApiKeyRejection | null {
   if (apiKey.revokedAt) return 'revoked_api_key';
   if (apiKey.expiresAt && isExpiredDate(apiKey.expiresAt)) return 'expired_api_key';
   if (account.status !== 'active') return 'service_account_disabled';

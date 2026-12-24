@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { and, eq, isNull } from 'drizzle-orm';
-import type { UserGrantRefusal } from 'shared/oauth-consent';
+import type { UserGrantRejection } from 'shared/oauth-consent';
 import { baseDb } from '#/db/db';
 import { isActiveConnection } from '#/modules/connections/connections-queries';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
@@ -10,7 +10,7 @@ import { serviceAccountsTable } from '#/modules/service-accounts/service-account
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { usersTable } from '#/modules/user/user-db';
 
-export type { UserGrantRefusal };
+export type { UserGrantRejection };
 
 interface UserGrantRef {
   userId: string;
@@ -19,7 +19,7 @@ interface UserGrantRef {
 }
 
 /** Returns why a user grant is invalid, or null if it remains valid. */
-export async function grantRefusal({ userId, clientId, organizationId }: UserGrantRef): Promise<UserGrantRefusal | null> {
+export async function grantRejection({ userId, clientId, organizationId }: UserGrantRef): Promise<UserGrantRejection | null> {
   // Query `users` directly; an `actors` row outlives a deleted user.
   const [person] = await baseDb
     .select({ membershipId: membershipsTable.id })
@@ -52,15 +52,15 @@ export async function grantRefusal({ userId, clientId, organizationId }: UserGra
 }
 
 /** Reason an active grant is rejected, including an inactive SSO connection. */
-export type UsedGrantRefusal = UserGrantRefusal | 'connection_inactive';
+export type UsedGrantRejection = UserGrantRejection | 'connection_inactive';
 
 /**
  * Checks whether an active grant remains valid, rejecting if its SSO connection is inactive.
  * @param connectionId - SSO connection recorded on the grant, or null if not signed in via SSO.
  */
-export async function usedGrantRefusal(grant: UserGrantRef, connectionId: string | null): Promise<UsedGrantRefusal | null> {
+export async function usedGrantRejection(grant: UserGrantRef, connectionId: string | null): Promise<UsedGrantRejection | null> {
   if (connectionId && !(await isActiveConnection({ var: { db: baseDb } }, { id: connectionId }))) return 'connection_inactive';
-  return grantRefusal(grant);
+  return grantRejection(grant);
 }
 
 /** Reads `allowUnregisteredClients` regardless of tenant status; `tenantGuard` rejects suspended tenants without revoking grants. */

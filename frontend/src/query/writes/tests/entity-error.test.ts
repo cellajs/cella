@@ -19,12 +19,12 @@ const handleError = createEntityError('attachment');
 const title = 'Attachment could not be updated';
 
 describe('createEntityError', () => {
-  it('shows the reason the server gave for refusing the request, in the words of an app type no key describes too', () => {
+  it('shows the reason the server gave for rejecting the request, in the words of an app type no key describes too', () => {
     handleError('update', new ApiError({ status: 403, type: 'forbidden', entityType: 'attachment', severity: 'warn' }));
     expect(toaster.error).toHaveBeenLastCalledWith(title, { description: "You don't have access to it." });
 
-    const refusal = { status: 409, type: 'label_mode_locked', title: 'Mode is fixed', detail: 'A primary label keeps its mode.' } as const;
-    handleError('update', new ApiError({ ...refusal, severity: 'warn' }));
+    const rejection = { status: 409, type: 'label_mode_locked', title: 'Mode is fixed', detail: 'A primary label keeps its mode.' } as const;
+    handleError('update', new ApiError({ ...rejection, severity: 'warn' }));
     expect(toaster.error).toHaveBeenLastCalledWith(title, { description: 'A primary label keeps its mode.' });
   });
 });

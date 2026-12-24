@@ -7,8 +7,8 @@ export const yjsMessageTypes = {
   SeedId: 4,
   /** Empty ack sent to the sender after each Step2 or Update the relay logs, finds empty, or drops as redundant. */
   Saved: 5,
-  /** One varUint of `yjsRefusals` broadcast when document rejection state changes, and sent after `SeedId` in handshake responses. */
-  Refusal: 6,
+  /** One varUint of `yjsRejections` broadcast when document rejection state changes, and sent after `SeedId` in handshake responses. */
+  Rejection: 6,
   /** Client varString carrying a fresh token to extend the socket deadline; closes with `TokenInvalid` on mismatch or failure. */
   Renewal: 7,
 } as const;
@@ -20,10 +20,10 @@ export const yjsTokenTtlMs = 90 * 1000;
 export const yjsTokenRenewMs = 40 * 1000;
 
 /** Why the entity rejects the document; resets to `None` once a subsequent update is saved. */
-export const yjsRefusals = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
+export const yjsRejections = { None: 0, TooLarge: 1, TooDeep: 2 } as const;
 
 /** Document rejection reason: exceeds size limit or nesting depth bound. */
-export type YjsRefusal = 'too-large' | 'too-deep';
+export type YjsRejection = 'too-large' | 'too-deep';
 
 /** y-protocols' sync subtypes: the handshake's two steps and a live update. */
 export const yjsSyncSubtypes = { Step1: 0, Step2: 1, Update: 2 } as const;

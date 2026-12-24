@@ -115,7 +115,7 @@ export const stampActiveDays = async (ctx: DbContext, { userId, organizationId, 
 };
 
 /** Caches null after a failed stamp: a database fault adds no statement per request. */
-const answered = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
+const stampCache = new TTLCache<DaysBefore | null>({ maxEntries: 50_000, defaultTtlMs: dayMs });
 
 interface UsageRequest {
   tenant: Pick<TenantModel, 'kind'>;
@@ -140,13 +140,13 @@ export const usageDays = ({ tenant, organization, user, proof, status, backgroun
 
   const opts = { userId: user.id, organizationId: organization.id, day };
   const key = `${opts.userId}:${opts.organizationId}:${day}`;
-  const before = answered.get(key);
+  const before = stampCache.get(key);
   if (before !== undefined) return { day, ...before };
 
-  void answered.load(key, () =>
+  void stampCache.load(key, () =>
     stampActiveDays({ var: { db: baseDb } }, opts).catch((err) => {
       log.warn('Active days stamp failed', { userId: opts.userId, organizationId: opts.organizationId, err });
-      answered.set(key, null, retryMs);
+      stampCache.set(key, null, retryMs);
       return undefined;
     }),
   );

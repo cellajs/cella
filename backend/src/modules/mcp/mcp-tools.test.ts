@@ -34,12 +34,12 @@ const thingRoutes = createXRoutes(['things'], {
     request: { params: z.object({ organizationId: z.string() }), body: jsonBody(z.array(itemSchema)) },
     responses: { 201: json('Created', z.any()) },
   }),
-  refuseThing: xRoute({
+  rejectThing: xRoute({
     method: 'delete',
     path: '/{id}',
     xGuard: [publicGuard],
     xMcpTool: { entity: 'attachment' },
-    summary: 'Refuse thing',
+    summary: 'Reject thing',
     request: { params: z.object({ organizationId: z.string(), id: z.string() }) },
     responses: { 200: json('Deleted', z.any()), ...errors(404) },
   }),
@@ -51,7 +51,7 @@ things.openapi(thingRoutes.listThings, (ctx) =>
   ctx.json({ params: ctx.req.valid('param'), query: ctx.req.valid('query'), ip: ctx.req.header('x-forwarded-for') }, 200),
 );
 things.openapi(thingRoutes.createThings, (ctx) => ctx.json(ctx.req.valid('json'), 201));
-things.openapi(thingRoutes.refuseThing, (ctx) => {
+things.openapi(thingRoutes.rejectThing, (ctx) => {
   if (ctx.req.valid('param').id === 'broken') throw new Error('select secret from things');
   throw new AppError(404, 'not_found', 'warn');
 });
@@ -85,14 +85,14 @@ describe('buildMcpTools', () => {
       ok: true,
       output: { params: { organizationId: 'org-1', id: 'a/b' }, query: { q: 'hi', limit: 5 }, ip: '203.0.113.7' },
     });
-    // A refused argument answers with the route's own validation, which names it.
+    // A rejected argument gets the route's own validation error, which identifies it.
     expect(await list.call(ctx, { id: 'thing-1', limit: 'five' })).toMatchObject({ ok: false, detail: expect.stringMatching(/^limit: /) });
   });
 
   it('must not run another route via a path param that is a dot segment or empty', async () => {
-    const refuse = named('refuseThing');
-    const refused = { ok: false, type: 'invalid_request', detail: 'id: not an id' };
-    for (const id of ['..', '.', '']) expect(await refuse.call(ctx, { id }), JSON.stringify(id)).toEqual(refused);
+    const reject = named('rejectThing');
+    const rejected = { ok: false, type: 'invalid_request', detail: 'id: not an id' };
+    for (const id of ['..', '.', '']) expect(await reject.call(ctx, { id }), JSON.stringify(id)).toEqual(rejected);
   });
 
   it('nests an array body under items and rebuilds the sync transaction per item', async () => {
@@ -110,16 +110,16 @@ describe('buildMcpTools', () => {
     expect(body[0].stx.mutationId).not.toBe('model');
   });
 
-  it("answers with the route's error type and message, and never with a server error's internals", async () => {
-    const refuse = named('refuseThing');
-    expect(refuse.descriptor.annotations.destructiveHint).toBe(true);
+  it("responds with the route's error type and message, and never with a server error's internals", async () => {
+    const reject = named('rejectThing');
+    expect(reject.descriptor.annotations.destructiveHint).toBe(true);
 
-    expect(await refuse.call(ctx, { id: 'missing' })).toMatchObject({ ok: false, type: 'not_found' });
-    const broken = await refuse.call(ctx, { id: 'broken' });
+    expect(await reject.call(ctx, { id: 'missing' })).toMatchObject({ ok: false, type: 'not_found' });
+    const broken = await reject.call(ctx, { id: 'broken' });
     expect(broken).toEqual({ ok: false, type: 'server_error', detail: 'Internal server error' });
   });
 
-  it('refuses two routes with the same operation', () => {
+  it('rejects two routes with the same operation', () => {
     const twice = createBaseApp();
     twice.route('/:organizationId/a', things);
     twice.route('/:organizationId/b', things);

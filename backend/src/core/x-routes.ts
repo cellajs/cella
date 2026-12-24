@@ -135,31 +135,32 @@ const namesVerb = (operationId: string, verb: string) => {
 
 /** Rejects at boot any route violating aep.dev resource conventions. */
 const validateRouteShape = (route: string, { method, path, operationId, request }: RouteOpts) => {
-  const refuse = (problem: string): never => {
+  const rejectRoute = (problem: string): never => {
     throw new Error(`[routes] ${route}: ${problem}`);
   };
   if (method === 'put')
-    refuse('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
+    rejectRoute('put replaces a whole resource, which no route offers. Make it a patch, or a post custom method (/~verb) for an action.');
   if ((method === 'get' || method === 'delete') && request?.body)
-    refuse(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
+    rejectRoute(`a ${method} carries no request body. Move its input into the query, or make it a post custom method (/~verb).`);
   const segments = path.split('/').filter(Boolean);
   for (const [index, segment] of segments.entries()) {
     if (/^\{\w+\}$/.test(segment) || segment === '-' || segment === '.well-known') continue;
     if (segment.startsWith('~')) {
       const verb = segment.slice(1);
-      if (index < segments.length - 1) refuse(`the custom method ${segment} is not the last segment. End the path with it.`);
-      if (!kebabCase.test(verb)) refuse(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
-      if (method !== 'post' && method !== 'get') refuse(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
+      if (index < segments.length - 1) rejectRoute(`the custom method ${segment} is not the last segment. End the path with it.`);
+      if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
+      if (method !== 'post' && method !== 'get')
+        rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
       if (!namesVerb(operationId, verb)) {
-        refuse(
+        rejectRoute(
           `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
         );
       }
       continue;
     }
     if (segment.includes(':'))
-      refuse(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
-    if (!kebabCase.test(segment)) refuse(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+      rejectRoute(`the segment "${segment}" holds a colon. Declare a custom method as the last segment /~verb: the server routes :verb there.`);
+    if (!kebabCase.test(segment)) rejectRoute(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
   }
 };
 
@@ -170,25 +171,25 @@ const firstSegment = (path: string) => path.split('/').find(Boolean) ?? '';
  * @param routePaths - The mounted app's own route paths, in Hono syntax (`/:id`).
  */
 export const validateMountPath = (path: string, routePaths: string[]) => {
-  const refuse = (problem: string): never => {
+  const rejectMount = (problem: string): never => {
     throw new Error(`[routes] The mount path ${path}: ${problem}`);
   };
   if (firstSegment(path).startsWith(':')) {
-    refuse(
-      'it starts with a param, which would answer for the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
+    rejectMount(
+      'it starts with a param, which would match the paths of every module mounted after it. Start it with a literal segment, such as /organizations/:organizationId.',
     );
   }
   if (firstSegment(path) === '') {
     const shadowing = routePaths.find((routePath) => firstSegment(routePath).startsWith(':'));
     if (shadowing) {
-      refuse(
-        `its route ${shadowing} starts with a param, which would answer for the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
+      rejectMount(
+        `its route ${shadowing} starts with a param, which would match the paths of every module mounted after it. Give the route a literal first segment, or mount the module under one.`,
       );
     }
   }
   for (const segment of path.split('/').filter(Boolean)) {
     if (segment.startsWith(':') || segment === '-' || kebabCase.test(segment)) continue;
-    refuse(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
+    rejectMount(`the segment "${segment}" is not lowercase kebab-case. Rename it, such as "${toKebabCase(segment)}".`);
   }
 };
 
@@ -229,7 +230,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const existing = [config.middleware ?? []].flat();
   const target = preconditionTarget(config);
   // Checked on the route to ensure no channel update body can bypass it.
-  if (patchMedia && 'schema' in patchMedia && target?.answersEntity && hierarchy.isChannel(target.entityType)) {
+  if (patchMedia && 'schema' in patchMedia && target?.returnsEntity && hierarchy.isChannel(target.entityType)) {
     const { schema } = patchMedia;
     if (!(schema instanceof z.ZodObject))
       throw new Error(`[routes] ${route}: a channel's update body is a z.object, whose fields are checked at boot.`);
@@ -240,7 +241,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
       existing.length > 0
         ? ['its own middleware', 'move that check into xGuard, which runs ahead of xCache, or drop xCache']
         : ['its precondition check (ETag and If-Match)', 'drop xCache from a route for one entity'];
-    throw new Error(`[routes] ${route}: xCache answers a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
+    throw new Error(`[routes] ${route}: xCache serves a cache hit before ${skipped} runs, which the hit would skip. Fix: ${fix}.`);
   }
 
   if (!authGuard?.__provides?.some((key) => key === 'actor' || key === 'public')) {
@@ -285,7 +286,7 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const owners = chainErrors(config, xMiddlewares);
   for (const [code, owner] of owners) {
     if (config.responses[code] === sharedErrorResponses[code]) {
-      throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} answers with. Drop it.`);
+      throw new Error(`[routes] ${route}: errors(${code}) repeats the ${code} that ${owner} responds with. Drop it.`);
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };
@@ -343,7 +344,7 @@ export const json = <S extends z.ZodType>(description: string, schema: S, exampl
 
 /** The `200` label of a product batch create that inserted no row. */
 export const replayedCreateLabel =
-  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.';
+  'Nothing created\n\nThis request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.';
 
 /** Shared error responses for the statuses a handler throws; `createXRoute` documents the chain's statuses itself. */
 export const errors = <C extends ErrorCode>(...codes: C[]): Pick<typeof sharedErrorResponses, C> => pickShared(codes);

@@ -75,7 +75,7 @@ vi.stubGlobal(
           .catch(() => ({}));
       return { ok: true, status: 200, json, text: async () => '', clone: () => input.clone() };
     }
-    const answer = { json: async () => ({}), text: async () => '' };
-    return { ok: true, status: 200, ...answer, clone: () => answer };
+    const emptyBody = { json: async () => ({}), text: async () => '' };
+    return { ok: true, status: 200, ...emptyBody, clone: () => emptyBody };
   }),
 );

@@ -13,7 +13,7 @@ import { log } from '#/utils/logger';
 /** `except` names a session that stays. */
 type SessionSelection = { sessionIds: string[] } | { all: true; kind?: SessionKind; except?: string };
 
-/** These reasons also end the user's OAuth server sessions and the pushes: a browser the user left answers no OAuth client and shows no notification. */
+/** These reasons also end the user's OAuth server sessions and the pushes: a browser the user left serves no OAuth client and shows no notification. */
 const leavingReasons = new Set<SessionRevocationReason>(['sign_out', 'other_session', 'mfa_enabled', 'admin_revoke']);
 
 type RevokeSessionsOpts = SessionSelection & {

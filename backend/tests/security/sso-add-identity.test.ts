@@ -14,7 +14,7 @@ import {
   cookieChange,
   createTestOrganization,
   createTestUser,
-  expectRefusal,
+  expectRejection,
   insertTestSession,
   linkIdentity,
   setCookieOf,
@@ -36,7 +36,7 @@ vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   discoverFederation: vi.fn(),
   forgetFederation: vi.fn(),
 }));
-// The deployment under test holds no federation client; the registry answers as if it did.
+// The deployment under test holds no federation client; the registry responds as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/auth/core/federations/federations')>();
   return {
@@ -128,12 +128,12 @@ describe('starting an institution sign-in', async () => {
       browser.absorb(response);
     }
     expect(browser.header().match(/sso-state/g)).toHaveLength(1);
-    // Node answers 431 to every request whose headers pass 16 KiB.
+    // Node returns 431 to every request whose headers pass 16 KiB.
     expect(browser.header().length).toBeLessThan(16 * 1024);
 
     const callback = (state: string) => call(ssoCallback, { query: { state, code: 'test-code' }, headers: inBrowser() });
 
-    await expectRefusal(await callback(states[0]), 401, 'invalid_state');
+    await expectRejection(await callback(states[0]), 401, 'invalid_state');
     const { response } = await callback(states[states.length - 1]);
     expect(response.status).toBe(302);
     expect(cookieChange(response, 'session')).toBe('set');

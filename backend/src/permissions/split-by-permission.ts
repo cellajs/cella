@@ -9,7 +9,7 @@ import { accessFrom } from '#/permissions/access';
 import { archiveClosesFor } from '#/permissions/archive';
 
 /**
- * Splits `ids` into `allowedIds` and `refusedIds` without distinguishing missing, out-of-scope, archived, or denied rows.
+ * Splits `ids` into `allowedIds` and `rejectedIds` without distinguishing missing, out-of-scope, archived, or denied rows.
  * @throws AppError 403 when no requested entities are allowed.
  */
 export const splitByPermission = async <K extends ChannelEntityType | ProductEntityType>(
@@ -48,12 +48,12 @@ export const partitionByPermission = async <K extends ChannelEntityType | Produc
       .map((entity) => entity.id),
   );
   const allowedIds: string[] = [];
-  const refusedIds: string[] = [];
+  const rejectedIds: string[] = [];
   for (const id of new Set(ids)) {
     const stored = id.toLowerCase();
-    if (!allowed.has(stored)) refusedIds.push(id);
+    if (!allowed.has(stored)) rejectedIds.push(id);
     else if (!allowedIds.includes(stored)) allowedIds.push(stored);
   }
 
-  return { allowedIds, refusedIds, allowed: entities.filter((entity) => allowed.has(entity.id)) };
+  return { allowedIds, rejectedIds, allowed: entities.filter((entity) => allowed.has(entity.id)) };
 };

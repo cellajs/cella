@@ -213,7 +213,7 @@ class AttachmentUploadService {
       // The row already holds a stored file, which other devices can fetch.
       if (status === 409) return attachmentStorage.recordKeysLinked(blob.id);
 
-      // A 404 can be a create still queued offline; any other judged request is refused for good.
+      // A 404 can be a create still queued offline; any other judged request is rejected for good.
       const isPermanent = judged && status !== 404;
       const attempts = isPermanent ? linkAttemptLimit : (blob.linkAttempts ?? 0) + 1;
       await attachmentStorage.recordLinkFailure(blob.id, error instanceof Error ? error.message : 'Link failed', attempts);
@@ -222,7 +222,7 @@ class AttachmentUploadService {
 
   /** Gives up a replacement the server will never take: this device shows the stored file again, and says so. */
   private async dropReplacement(blob: AttachmentBlob, changedSince = false): Promise<void> {
-    // A replacement stored since gets an answer of its own.
+    // A replacement stored since gets a response of its own.
     if (!(await attachmentStorage.holdsFile(blob))) return;
     await attachmentStorage.dropReplacement(blob.attachmentId);
     toaster.error(i18n.t(changedSince ? 'c:file_replaced_elsewhere.text' : 'c:file_not_replaced.text'));

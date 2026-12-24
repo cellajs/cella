@@ -20,7 +20,7 @@ export type OrganizationMemberContext = OrgContext & { var: Pick<UserContext['va
 /**
  * A user's context inside an organization as the guards build a request's, for a write that runs without one.
  * Reads the user's memberships through `ctx`, so the rows its transaction wrote count. No system-admin bypass, and no
- * archived channel: the archive check refuses none of its writes.
+ * archived channel: the archive check rejects none of its writes.
  */
 export const organizationMemberContext = async (
   ctx: DbContext,

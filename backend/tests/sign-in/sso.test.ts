@@ -27,7 +27,7 @@ import {
   emailedLink,
   emailsTo,
   enableMFAForUser,
-  expectRefusal,
+  expectRejection,
   getUserByEmail,
   grantSystemAdmin,
   insertTestSession,
@@ -53,7 +53,7 @@ vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   discoverFederation: vi.fn(),
   forgetFederation: vi.fn(),
 }));
-// The deployment under test holds no federation client; the registry answers as if it did.
+// The deployment under test holds no federation client; the registry behaves as if it did.
 vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#/modules/auth/core/federations/federations')>();
   return {
@@ -178,7 +178,7 @@ describe('SSO sign-in through an institution', async () => {
       organization: { id: organization.id, name: organization.name },
     });
 
-    await expectRefusal(await call(getSsoEntry, { path: { connectionId: generateId() }, headers: defaultHeaders }), 404, 'not_found');
+    await expectRejection(await call(getSsoEntry, { path: { connectionId: generateId() }, headers: defaultHeaders }), 404, 'not_found');
   });
 
   it("sends the browser to the federation, straight to the institution's IdPs, and stores the round trip", async () => {
@@ -196,14 +196,14 @@ describe('SSO sign-in through an institution', async () => {
     expect(payload.nonce).toBeTruthy();
   });
 
-  it('refuses before the redirect: a connection that is not active, and an unknown one', async () => {
+  it('rejects before the redirect: a connection that is not active, and an unknown one', async () => {
     const pending = await seedConnection({ status: 'pending' });
-    await expectRefusal(await start(pending.connection.id), 403, 'sso_not_active', 'pending');
+    await expectRejection(await start(pending.connection.id), 403, 'sso_not_active', 'pending');
 
     const disabled = await seedConnection({ status: 'disabled' });
-    await expectRefusal(await start(disabled.connection.id), 403, 'sso_not_active', 'disabled');
+    await expectRejection(await start(disabled.connection.id), 403, 'sso_not_active', 'disabled');
 
-    await expectRefusal(await start(generateId()), 404, 'not_found', 'unknown');
+    await expectRejection(await start(generateId()), 404, 'not_found', 'unknown');
   });
 
   it('returns to the path the start was given, and never to a path that resolves to another host', async () => {
@@ -332,17 +332,22 @@ describe('SSO sign-in through an institution', async () => {
     expect(vi.mocked(setUserSession).mock.calls.length).toBe(sessionsBefore);
   });
 
-  it('refuses an account from an institution the connection does not accept, eduID included', async () => {
+  it('rejects an account from an institution the connection does not accept, eduID included', async () => {
     const { connection } = await seedConnection();
 
-    await expectRefusal(
+    await expectRejection(
       await signInThrough(connection.id, claimsOf({ schac_home_organization: 'uu.nl' })),
       403,
       'sso_wrong_institution',
       'other institution',
     );
-    await expectRefusal(await signInThrough(connection.id, claimsOf({ schac_home_organization: 'eduid.nl' })), 403, 'sso_wrong_institution', 'eduID');
-    await expectRefusal(
+    await expectRejection(
+      await signInThrough(connection.id, claimsOf({ schac_home_organization: 'eduid.nl' })),
+      403,
+      'sso_wrong_institution',
+      'eduID',
+    );
+    await expectRejection(
       await signInThrough(connection.id, claimsOf({ schac_home_organization: undefined })),
       403,
       'sso_wrong_institution',
@@ -352,14 +357,14 @@ describe('SSO sign-in through an institution', async () => {
     expect(await getUserByEmail(studentEmail)).toHaveLength(0);
   });
 
-  it('a first sign-in needs an address, and refuses one another account holds', async () => {
+  it('a first sign-in needs an address, and rejects one another account holds', async () => {
     const { connection } = await seedConnection();
 
-    await expectRefusal(await signInThrough(connection.id, claimsOf({ email: undefined })), 400, 'sso_email_missing');
+    await expectRejection(await signInThrough(connection.id, claimsOf({ email: undefined })), 400, 'sso_email_missing');
     expect(await getUserByEmail(studentEmail)).toHaveLength(0);
 
     await createTestUser(studentEmail);
-    await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+    await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
     expect(await identitiesOf((await getUserByEmail(studentEmail))[0].id)).toHaveLength(0);
   });
 
@@ -372,8 +377,8 @@ describe('SSO sign-in through an institution', async () => {
     const invitee = async (id: string) => (await db.select().from(invitationsTable).where(eq(invitationsTable.id, id)))[0].userId;
     const ledgerOf = (email: string) => db.select().from(emailsTable).where(eq(emailsTable.email, email));
 
-    // A first sign-in is refused, with an offer to prove the inbox by email.
-    await expectRefusal(await signInThrough(connection.id, claimsOf({ email: foreign, sub: 'attacker' })), 409, 'sso_email_unproven');
+    // A first sign-in is rejected, with an offer to prove the inbox by email.
+    await expectRejection(await signInThrough(connection.id, claimsOf({ email: foreign, sub: 'attacker' })), 409, 'sso_email_unproven');
     expect(await getUserByEmail(foreign)).toHaveLength(0);
     expect(JSON.parse(mockCookieStore.get('sso-recovery') ?? '{}')).toEqual({ email: foreign, connectionId: connection.id });
 
@@ -400,7 +405,7 @@ describe('SSO sign-in through an institution', async () => {
     const { connection } = await seedConnection();
     const nested = 's.devries@med.hu.nl';
 
-    await expectRefusal(await signInThrough(connection.id, claimsOf({ email: nested })), 409, 'sso_email_unproven');
+    await expectRejection(await signInThrough(connection.id, claimsOf({ email: nested })), 409, 'sso_email_unproven');
     expect(await getUserByEmail(nested)).toHaveLength(0);
   });
 
@@ -412,8 +417,8 @@ describe('SSO sign-in through an institution', async () => {
     const { invitation } = await createInvitation({ organization: victim, email, createdBy: inviter.id });
     const invitee = async () => (await db.select().from(invitationsTable).where(eq(invitationsTable.id, invitation.id)))[0].userId;
 
-    // A first sign-in is refused, and an account that asserts the address later does not get it.
-    await expectRefusal(await signInThrough(connection.id, claimsOf({ email, sub: 'attacker' })), 409, 'sso_email_unproven');
+    // A first sign-in is rejected, and an account that asserts the address later does not get it.
+    await expectRejection(await signInThrough(connection.id, claimsOf({ email, sub: 'attacker' })), 409, 'sso_email_unproven');
     await signInThrough(connection.id, claimsOf({ email: 'sanne@hu.nl' }));
     expect((await signInThrough(connection.id, claimsOf({ email }))).response.status).toBe(302);
     expect(await db.select().from(emailsTable).where(eq(emailsTable.email, email))).toHaveLength(0);
@@ -462,7 +467,7 @@ describe('SSO sign-in through an institution', async () => {
   it('with provisioning off, only an invited address gets an account, and the invitation keeps its role', async () => {
     const { organization, connection } = await seedConnection({ jitProvisioning: false });
 
-    await expectRefusal(await signInThrough(connection.id), 403, 'sign_up_restricted');
+    await expectRejection(await signInThrough(connection.id), 403, 'sign_up_restricted');
     expect(await getUserByEmail(studentEmail)).toHaveLength(0);
 
     const inviter = await createTestUser('teacher@hu.nl');
@@ -493,13 +498,13 @@ describe('SSO sign-in through an institution', async () => {
     expect((await identitiesOf(user.id))[0].connectionId).toBe(connection.id);
 
     const { response: unconnected } = await call(startSsoFederation, { path: { federation: 'surfconext' }, query: {}, headers: defaultHeaders });
-    await expectRefusal(
+    await expectRejection(
       await finish(stateOf(unconnected), claimsOf({ schac_home_organization: 'uu.nl', email: 'x@uu.nl' })),
       403,
       'sso_wrong_institution',
     );
 
-    await expectRefusal(await call(startSsoFederation, { path: { federation: 'nowhere' }, query: {}, headers: defaultHeaders }), 404, 'not_found');
+    await expectRejection(await call(startSsoFederation, { path: { federation: 'nowhere' }, query: {}, headers: defaultHeaders }), 404, 'not_found');
   });
 
   describe('adding an identity: the institution account of a signed-in user', () => {
@@ -537,7 +542,7 @@ describe('SSO sign-in through an institution', async () => {
       expect(await membershipsOf(user.id)).toHaveLength(0);
     });
 
-    it('refuses an institution account that belongs to another user, and an identity add without an add-identity token', async () => {
+    it('rejects an institution account that belongs to another user, and an identity add without an add-identity token', async () => {
       const { connection } = await seedConnection();
       const holder = await createTestUser('holder@hu.nl');
       await linkIdentity(holder, { kind: 'sso', provider: 'surfconext', subject, connectionId: connection.id });
@@ -545,7 +550,7 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser('l.jansen@hu.nl');
       await signInWithAddIdentityToken(user);
       const started = (await start(connection.id, { kind: 'add-identity' })).response;
-      await expectRefusal(await finish(stateOf(started), claimsOf()), 409, 'sso_conflict');
+      await expectRejection(await finish(stateOf(started), claimsOf()), 409, 'sso_conflict');
       expect(await identitiesOf(user.id)).toHaveLength(0);
 
       expect((await start(connection.id, { kind: 'add-identity' })).response.status).toBe(401);
@@ -562,7 +567,7 @@ describe('SSO sign-in through an institution', async () => {
         .update(sessionsTable)
         .set({ revokedAt: new Date().toISOString(), revocationReason: 'other_session' })
         .where(eq(sessionsTable.id, sessionId));
-      await expectRefusal(await finish(stateOf(started), claimsOf()), 401, 'sso-add-identity_not_found');
+      await expectRejection(await finish(stateOf(started), claimsOf()), 401, 'sso-add-identity_not_found');
       expect(await identitiesOf(user.id)).toHaveLength(0);
       expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'sso-add-identity'))).toHaveLength(0);
 
@@ -598,15 +603,15 @@ describe('SSO sign-in through an institution', async () => {
       });
     });
 
-    it("sends a federation's refusal of an identity add back to the account page, with the error to show", async () => {
+    it("sends a federation's rejection of an identity add back to the account page, with the error to show", async () => {
       const denied = () =>
         call(ssoCallback, {
           query: { state: storeRoundTrip({ kind: 'add-identity' }), error: 'access_denied', error_description: 'User denied access' },
           headers: defaultHeaders,
         });
 
-      // In test mode the refusal answers JSON, like every other error.
-      await expectRefusal(await denied(), 400, 'sso_failed');
+      // In test mode the rejection is JSON, like every other error.
+      await expectRejection(await denied(), 400, 'sso_failed');
 
       const testMode = appConfig.mode;
       onTestFinished(() => {
@@ -636,9 +641,9 @@ describe('SSO sign-in through an institution', async () => {
       const user = await createTestUser(studentEmail);
 
       // Nothing to recover from before a sign-in at the institution collided.
-      await expectRefusal(await recover(), 401, 'sso_recovery_expired');
+      await expectRejection(await recover(), 401, 'sso_recovery_expired');
 
-      await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+      await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
       const sent = await recover();
 
       expect(sent.response.status).toBe(200);
@@ -648,7 +653,7 @@ describe('SSO sign-in through an institution', async () => {
       ]);
 
       // Spent by asking: another link takes another sign-in at the institution.
-      await expectRefusal(await recover(), 401, 'sso_recovery_expired');
+      await expectRejection(await recover(), 401, 'sso_recovery_expired');
       expect(await magicTokensOf(user.id)).toHaveLength(1);
     });
 
@@ -656,11 +661,11 @@ describe('SSO sign-in through an institution', async () => {
       const { connection } = await seedConnection({ jitProvisioning: false });
       const personal = 'sanne@personal.example';
       const askForLink = async () => {
-        await expectRefusal(await signInThrough(connection.id, claimsOf({ email: personal })), 409, 'sso_email_unproven');
+        await expectRejection(await signInThrough(connection.id, claimsOf({ email: personal })), 409, 'sso_email_unproven');
         expect((await recover()).response.status).toBe(200);
       };
 
-      // Registration is closed and nothing admits the address: the answer is the same, and no link goes out.
+      // Registration is closed and nothing admits the address: the response is the same, and no link goes out.
       await askForLink();
       expect(await db.select().from(tokensTable).where(eq(tokensTable.email, personal))).toHaveLength(0);
 
@@ -677,10 +682,10 @@ describe('SSO sign-in through an institution', async () => {
     it('keeps the offer while magic links are switched off', async () => {
       const { connection } = await seedConnection();
       await createTestUser(studentEmail);
-      await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+      await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
 
       setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
-      await expectRefusal(await recover(), 400, 'forbidden_auth_method');
+      await expectRejection(await recover(), 400, 'forbidden_auth_method');
       setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
       expect((await recover()).response.status).toBe(200);
@@ -698,38 +703,38 @@ describe('SSO sign-in through an institution', async () => {
       expect(await magicTokensOf(user.id)).toHaveLength(0);
 
       // A new subject collides with the person's own account, and that sign-in earns the recovery link.
-      await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+      await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
       expect((await recover()).response.status).toBe(200);
       expect(await magicTokensOf(user.id)).toMatchObject([{ kind: 'magic', email: studentEmail }]);
     });
 
     // Bug: the recovery link proved the address by its mailbox, and no later sign-in at the institution took that back.
-    it('refuses magic links again once the recovered person adds the identity or signs in at the institution', async () => {
+    it('rejects magic links again once the recovered person adds the identity or signs in at the institution', async () => {
       const { organization, connection } = await seedConnection();
       const user = await createTestUser(studentEmail);
       await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: 'the-subject-before', connectionId: connection.id });
       await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.id);
 
-      await expectRefusal(await signInThrough(connection.id), 409, 'sso_email_exists');
+      await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
       await recover();
       const { token } = emailedLink('magicLinkUrl', studentEmail);
       const opened = await call(openLinkToken, { path: { kind: 'magic', token }, headers: defaultHeaders });
       expect(opened.response.headers.get('location')).toBe(`${appConfig.frontendUrl}/account?addIdentity=${connection.id}#authentication`);
 
       const pointersSent = () => emailsTo(studentEmail).filter(({ template }) => template === ssoRequiredEmail).length;
-      const expectRefused = async (times: number) => {
+      const expectRejected = async (times: number) => {
         expect((await call(sendMagicLink, { body: { email: studentEmail }, headers: defaultHeaders })).response.status).toBe(204);
         await waitForEmail(() => expect(pointersSent()).toBe(times));
       };
 
       await signInWithAddIdentityToken(user);
       expect((await addIdentityThrough(connection.id, claimsOf())).response.status).toBe(302);
-      await expectRefused(1);
+      await expectRejected(1);
 
       await db.update(emailsTable).set({ lastProvenVia: 'magic' }).where(eq(emailsTable.email, studentEmail));
       expect((await signInThrough(connection.id)).response.status).toBe(302);
-      await expectRefused(2);
+      await expectRejected(2);
     });
 
     it('does not lift the policy for a sign-in through another institution', async () => {
@@ -741,10 +746,10 @@ describe('SSO sign-in through an institution', async () => {
       await requireSso(organization.id);
 
       // Another connected institution asserts the same address, outside its own domains.
-      const refused = await signInThrough(other.connection.id, claimsOf({ sub: 'someone-at-uu', schac_home_organization: 'uu.nl' }));
-      await expectRefusal(refused, 409, 'sso_email_unproven');
+      const rejected = await signInThrough(other.connection.id, claimsOf({ sub: 'someone-at-uu', schac_home_organization: 'uu.nl' }));
+      await expectRejection(rejected, 409, 'sso_email_unproven');
 
-      await expectRefusal(await recover(), 403, 'sso_required');
+      await expectRejection(await recover(), 403, 'sso_required');
       expect(await magicTokensOf(user.id)).toHaveLength(0);
     });
   });

@@ -35,7 +35,7 @@ node cella/skills/android-emulator/edit-driver.mjs \
 
 | Option | Meaning |
 |---|---|
-| `--email` | The user to sign in, through `session:mint` |
+| `--email` | The user to sign in, through `session:issue` |
 | `--path` | The page to open. The driver forwards this checkout's port, letting linked worktrees work too |
 | `--editor` | What to tap to focus the editor. Tapped up to three times, as a first tap may only expand the card holding it |
 | `--tap` | Taps before that, one flag per step, such as a button that opens a form |

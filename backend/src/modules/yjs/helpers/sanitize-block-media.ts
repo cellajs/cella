@@ -2,7 +2,7 @@
 
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { parseBlocks } from 'shared/documents/text-from-block';
-import { blankMediaReference, findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
+import { blankMediaReference, findRejectedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 
 /**
  * Blanks media references rejected by the media grammar so relay writes remain persistable.
@@ -16,9 +16,9 @@ export function sanitizeBlockMediaUrls(
   const blocks = parseBlocks(description);
   if (!blocks) return { description: '[]', sanitized: true, blankedBlocks: 0 };
 
-  const refused = findRefusedMediaBlocks(blocks, ctx);
-  if (refused.length === 0) return { description, sanitized: false, blankedBlocks: 0 };
+  const rejected = findRejectedMediaBlocks(blocks, ctx);
+  if (rejected.length === 0) return { description, sanitized: false, blankedBlocks: 0 };
 
-  for (const block of refused) blankMediaReference(block);
-  return { description: JSON.stringify(blocks), sanitized: true, blankedBlocks: refused.length };
+  for (const block of rejected) blankMediaReference(block);
+  return { description: JSON.stringify(blocks), sanitized: true, blankedBlocks: rejected.length };
 }

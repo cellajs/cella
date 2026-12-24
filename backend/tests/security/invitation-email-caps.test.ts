@@ -13,7 +13,7 @@ import { organizationsTable } from '#/modules/organization/organization-db';
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, emailsTo, endRateLimitWindows, expectRefusal, membersOf } from '../helpers';
+import { createTestOrganization, emailsTo, endRateLimitWindows, expectRejection, membersOf } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
@@ -70,11 +70,11 @@ describe('Invitation email caps', async () => {
     expect((await invite(organization, first, [a, b])).response.status).toBe(200);
 
     // A second admin spends the same daily cap; a request that exceeds what remains writes and sends nothing.
-    const refused = await invite(organization, second, [c, d]);
-    await expectRefusal(refused, 429, 'invitation_limit_reached');
-    const { retryAfter } = membersOf(refused.error);
+    const rejected = await invite(organization, second, [c, d]);
+    await expectRejection(rejected, 429, 'invitation_limit_reached');
+    const { retryAfter } = membersOf(rejected.error);
     expect(typeof retryAfter).toBe('number');
-    expect(refused.response.headers.get('retry-after')).toBe(String(retryAfter));
+    expect(rejected.response.headers.get('retry-after')).toBe(String(retryAfter));
     expect([...emailsTo(c), ...emailsTo(d)]).toEqual([]);
     expect([await invitationOf(organization, c), await invitationOf(organization, d)]).toEqual([undefined, undefined]);
 
@@ -82,13 +82,13 @@ describe('Invitation email caps', async () => {
     expect((await invite(organization, second, [c])).response.status).toBe(200);
     expect(emailsTo(c)).toHaveLength(1);
     await endRateLimitWindows('invitationEmailAddress');
-    await expectRefusal(await invite(organization, first, [a]), 429, 'invitation_limit_reached');
+    await expectRejection(await invite(organization, first, [a]), 429, 'invitation_limit_reached');
     expect(emailsTo(a)).toHaveLength(1);
   });
 
-  // An inviter to a full draft organization must not spend the tenant's daily cap with invitations the limit refuses.
-  it('must not spend the day on invitations the member limit refuses, draft ones included', async () => {
-    const { organization, first } = await tenantWithAdmins('refused-draft');
+  // An inviter to a full draft organization must not spend the tenant's daily cap with invitations the limit rejects.
+  it('must not spend the day on invitations the member limit rejects, draft ones included', async () => {
+    const { organization, first } = await tenantWithAdmins('rejected-draft');
     const restrictions = defaultRestrictions();
     const limit = async (user: RestrictionCap) => {
       const quotas = { ...restrictions.quotas, user };
@@ -103,10 +103,10 @@ describe('Invitation email caps', async () => {
     await limit(await countTakenSeats({ var: { db } }, { organizationId: organization.id }));
 
     for (const name of ['a', 'b', 'c']) {
-      await expectRefusal(await invite(organization, first, [`refused-draft-${name}@security-test.com`]), 403, 'restrict_by_org');
+      await expectRejection(await invite(organization, first, [`rejected-draft-${name}@security-test.com`]), 403, 'restrict_by_org');
     }
     await limit('unlimited');
-    const draft = await invite(organization, first, ['refused-draft-d@security-test.com']);
+    const draft = await invite(organization, first, ['rejected-draft-d@security-test.com']);
     expect(draft.response.status).toBe(200);
     expect(draft.data).toMatchObject({ draft: true });
   });

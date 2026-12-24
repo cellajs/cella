@@ -111,7 +111,7 @@ describe('Accept the followed invitation at the magic-link sign-in', async () =>
 
     await call(sendMagicLink, { body: { email: invitedEmail }, headers: { ...defaultHeaders, Cookie: opened.invitationCookie } });
 
-    // The link is issued after the answer.
+    // The link is issued after the response.
     const link = await vi.waitFor(async () => {
       const [row] = await db
         .select()

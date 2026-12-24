@@ -34,7 +34,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Invite members',
     description:
-      'Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `refusedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.',
+      'Invites emails to a channel with per-address outcomes. Unassignable existing invite roles return in `rejectedEmails`; declined addresses are held for `retention.declinedInvitationHoldDays`. Capped at one email per address daily and `invitationEmailsPerDay` per tenant (429, no changes); admin roles require step-up authentication, and muted/hidden/order apply only to the caller.',
     request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(membershipCreateBodySchema) },
     responses: { 200: json('Invitation outcomes per email', membershipInviteResponseSchema, mockMembershipInviteResponse()), ...errors(409) },
   }),
@@ -62,7 +62,7 @@ export const membershipRoutes = createXRoutes(['memberships', 'cella'], {
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Remove members',
     description:
-      'Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `refusedIds`.',
+      'Removes one or more members from a channel entity by user ID without deleting the user accounts. User IDs without a membership in the channel are returned in `rejectedIds`.',
     request: { params: organizationParamSchema, query: channelRefSchema, body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()), ...errors(409) },
   }),

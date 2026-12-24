@@ -11,7 +11,7 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, expectRefusal } from '../helpers';
+import { createTestOrganization, expectRejection } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, orgMembershipOf } from './helpers';
 
@@ -30,7 +30,7 @@ describe('last organization admin', async () => {
     return { org, admin, member, headers, membershipOf };
   }
 
-  const expectLastAdmin = (result: { response: Response; error: unknown }) => expectRefusal(result, 409, 'last_admin');
+  const expectLastAdmin = (result: { response: Response; error: unknown }) => expectRejection(result, 409, 'last_admin');
 
   it('must not leave an organization without an admin via demoting its only admin', async () => {
     const { org, admin, headers, membershipOf } = await orgWithOneAdmin();
@@ -89,9 +89,9 @@ describe('last organization admin', async () => {
     const { org, admin, member, headers } = await orgWithOneAdmin();
     await db.delete(emailsTable).where(eq(emailsTable.userId, member.id));
 
-    const refused = await call(deleteMe, { headers: headers(admin) });
-    await expectLastAdmin(refused);
-    expect(refused.error).toMatchObject({ organizationIds: [org.id], organizationNames: [org.name] });
+    const rejected = await call(deleteMe, { headers: headers(admin) });
+    await expectLastAdmin(rejected);
+    expect(rejected.error).toMatchObject({ organizationIds: [org.id], organizationNames: [org.name] });
     const [tenant] = await db.select({ status: tenantsTable.status }).from(tenantsTable).where(eq(tenantsTable.id, org.id));
     expect(tenant.status).toBe('active');
     expect(await db.select().from(usersTable).where(eq(usersTable.id, admin.id))).toHaveLength(1);

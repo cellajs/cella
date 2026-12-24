@@ -32,7 +32,7 @@ export function InvitationStep({ tokenData, federations }: { tokenData: Redeemed
     mutationFn: () => sendMagicLink({ body: { email, redirectPath: redirect } }),
     // A `userId` means an account holds the invited address by now: the link signs in.
     onSuccess: () => authStore.getState().setMagicLinkSent(email, tokenData.userId ? 'signin' : 'signup'),
-    // The global handler toasts an ApiError; a failure without a server answer gets this toast
+    // The global handler toasts an ApiError; a failure without a server response gets this toast
     onError: (error) => {
       if (!(error instanceof ApiError)) toaster.error(t('error:reported_try_later'));
     },

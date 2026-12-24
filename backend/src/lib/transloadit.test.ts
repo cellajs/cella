@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { env } from '#/env';
 import { assemblyOutcome, createBundleAssembly, verifyCallbackSignature } from '#/lib/transloadit';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
-import { assemblyCreatedAnswer, overrideConfig, transloaditTestKeys } from '../../tests/fixtures';
+import { assemblyCreatedResponse, overrideConfig, transloaditTestKeys } from '../../tests/fixtures';
 
 overrideConfig(env, transloaditTestKeys);
 const secret = transloaditTestKeys.TRANSLOADIT_SECRET;
@@ -70,7 +70,7 @@ describe('bundle volume Assembly', () => {
   };
 
   const createdForm = async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedAnswer('a1'));
+    vi.mocked(fetch).mockResolvedValueOnce(assemblyCreatedResponse('a1'));
     await createBundleAssembly(input);
     const form = vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body;
     if (!(form instanceof FormData)) throw new Error('The create sends a form');

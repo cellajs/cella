@@ -16,7 +16,7 @@ const nullableActorSchema = z.union([
   z.null(),
 ]);
 
-/** The stored columns an inbox row answers with: all but its recipient, activity and email stamp. */
+/** The stored columns of an inbox row in a response: all but its recipient, activity and email stamp. */
 export const notificationRowSchema = createSelectSchema(notificationsTable).omit({ userId: true, activityId: true, emailedAt: true });
 
 // Route params accept ids in place of slugs: `organizationId` and `channelId` deep-link as they are.

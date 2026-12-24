@@ -12,13 +12,13 @@ import { chargeLimiter } from '#/middlewares/rate-limiter/buckets';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { amrOf, cookieSecrets, knownAuthMethods, stepUpProofs } from '#/modules/auth/core';
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
-import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
+import { usedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
 import { readSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
-import { apiKeyRefusal } from '#/modules/service-accounts/helpers/api-key';
+import { apiKeyRejection } from '#/modules/service-accounts/helpers/api-key';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
 import { usersTable } from '#/modules/user/user-db';
 import { hashToken } from '#/utils/hash-token';
@@ -56,8 +56,8 @@ function readLtiTokenRequest(ctx: KoaContextWithOIDC, client: object, resource: 
   const asked = String(ctx.oidc.params.scope ?? '')
     .split(' ')
     .filter(Boolean);
-  const refused = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
-  if (refused) throw new errors.InvalidScope('requested scope is not granted', refused);
+  const rejected = asked.find((scope) => scope !== ltiNrps.scope || !installation.granted_scopes.includes(ltiNrps.accessScope));
+  if (rejected) throw new errors.InvalidScope('requested scope is not granted', rejected);
   // The grant handler reads `params.scope` after this and keeps only the scopes the resource lists.
   if (asked.length) ctx.oidc.params.scope = ltiNrps.accessScope;
 }
@@ -100,13 +100,13 @@ async function userMayUseGrant(sub: string, source: GrantSource | undefined): Pr
   if (!organizationIds.every((organizationId): organizationId is string => !!organizationId)) return false;
 
   const { connectionId } = source.grantId ? await findGrantSignIn({ var: { db: baseDb } }, { grantId: source.grantId }) : { connectionId: null };
-  let refusal: string | null = null;
+  let rejection: string | null = null;
   for (const organizationId of organizationIds) {
-    refusal ??= await usedGrantRefusal({ userId: sub, clientId: source.clientId ?? '', organizationId }, connectionId);
+    rejection ??= await usedGrantRejection({ userId: sub, clientId: source.clientId ?? '', organizationId }, connectionId);
   }
-  if (!refusal) return true;
+  if (!rejection) return true;
   if (source.grantId) await revokeGrant({ var: { db: baseDb } }, { grantId: source.grantId });
-  log.info('OAuth grant refused', { refusal, grantId: source.grantId });
+  log.info('OAuth grant rejected', { rejection, grantId: source.grantId });
   return false;
 }
 
@@ -137,8 +137,8 @@ function allowClient(_ctx: KoaContextWithOIDC, client: object): boolean {
 async function providerFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const url = input instanceof Request ? input.url : input.toString();
   const headers = Object.fromEntries(new Headers(init.headers));
-  const { status, headers: answered, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
-  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: answered });
+  const { status, headers: responseHeaders, body } = await guardedFetch(url, { headers, signal: init.signal ?? undefined });
+  return new Response(body.length ? new Uint8Array(body) : null, { status, headers: responseHeaders });
 }
 
 /** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */
@@ -276,7 +276,7 @@ export async function createProvider(): Promise<Provider> {
     if (clientKindOf(this) === 'service') {
       // Verify API key and account status live on every token request.
       const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { hash: presented }, actorId: this.clientId });
-      if (!found || apiKeyRefusal(found)) return false;
+      if (!found || apiKeyRejection(found)) return false;
       const { apiKey, account } = found;
       const ctx = Provider.ctx;
       if (ctx) presentedKeys.set(ctx, { id: apiKey.id, scopes: apiKey.scopes, organizationId: account.organizationId });

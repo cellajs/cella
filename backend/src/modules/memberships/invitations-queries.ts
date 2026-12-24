@@ -96,7 +96,7 @@ export const stampInvitationsEmailed = async (ctx: DbContext, { ids, by }: { ids
 
 interface FindPendingInvitationOpts {
   id: string;
-  /** Locks the row until the enclosing transaction ends: a concurrent answer, decline or resend waits. */
+  /** Locks the row until the enclosing transaction ends: a concurrent acceptance, decline or resend waits. */
   forUpdate?: boolean;
 }
 
@@ -174,7 +174,7 @@ interface FindInvitationForUserOpts extends FindPendingInvitationOpts {
   userId: string;
 }
 
-/** Id path: a pending invitation bound to this user; a draft one waits for its publish, a declined one is answered. */
+/** Id path: a pending invitation bound to this user; a draft one waits for its publish, a declined one is decided. */
 export const findPendingInvitationForUser = (ctx: DbContext, { userId, ...opts }: FindInvitationForUserOpts) =>
   findPendingInvitation(ctx, opts, eq(invitationsTable.userId, userId));
 
@@ -303,7 +303,7 @@ export const deleteOpenInvitationsOfRemoved = async (
 
 /**
  * Declines a pending invitation as its invitee.
- * @returns False when the invitation is no longer pending: an answer that committed first stays.
+ * @returns False when the invitation is no longer pending: a decision that committed first stays.
  */
 export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: string; userId: UserId }): Promise<boolean> => {
   const at = getIsoDate();
@@ -317,7 +317,7 @@ export const declineInvitation = async (ctx: DbContext, { id, userId }: { id: st
   return rows.length > 0;
 };
 
-/** The user's pending invitations in serving tenants, with each channel's row: no answer carries that row whole. */
+/** The user's pending invitations in serving tenants, with each channel's row: no response carries that row whole. */
 export const findPendingInvitationsByUser = async (ctx: DbContext, { userId }: { userId: string }) => {
   const results = await Promise.all(
     appConfig.channelEntityTypes.map(async (channelType) => {

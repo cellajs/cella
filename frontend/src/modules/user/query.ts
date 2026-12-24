@@ -16,7 +16,7 @@ import { findInCache } from '~/query/lists/find-in-list-cache';
 import { tokenPaging } from '~/query/lists/infinite-query-options';
 import { inPlaceErrorMeta } from '~/query/query-meta';
 import type { ListFilters, MutationData } from '~/query/types';
-import { type BatchRefusals, deleteInBatches } from '~/query/writes/delete-in-batches';
+import { type BatchRejections, deleteInBatches } from '~/query/writes/delete-in-batches';
 import { invalidateIfLastMutation } from '~/query/writes/mutation-queue';
 
 type UserFilters = ListFilters<NonNullable<ListUsersData['query']>>;
@@ -100,15 +100,15 @@ export const useUpdateUser = (userId: string) => {
 export const useUserDeleteMutation = () => {
   const listKey = keys.list.base;
 
-  return useMutation<BatchRefusals, ApiError, BaseUser[]>({
+  return useMutation<BatchRejections, ApiError, BaseUser[]>({
     mutationKey: keys.delete,
     mutationFn: (users) => withStepUp(() => deleteInBatches(users, (batch) => batchDeleteUsers({ body: { ids: batch.map(({ id }) => id) } }))),
-    onSuccess: ({ refusedIds }, users) => {
-      const deleted = users.filter(({ id }) => !refusedIds.includes(id));
+    onSuccess: ({ rejectedIds }, users) => {
+      const deleted = users.filter(({ id }) => !rejectedIds.includes(id));
       cacheRemove(listKey, deleted);
       const deletedIds = deleted.map(({ id }) => id);
       removeDetailQueriesById(keys.detail.base, deletedIds);
-      toastDeleteResult('c:user', users.length, refusedIds.length);
+      toastDeleteResult('c:user', users.length, rejectedIds.length);
     },
     onSettled: () => invalidateIfLastMutation(keys.all, listKey),
   });

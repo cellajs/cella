@@ -18,7 +18,7 @@ import {
   createTestSession,
   createTestUser,
   emailedLink,
-  expectRefusal,
+  expectRejection,
 } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { clearDatabase, setTestConfig } from '../test-utils';
@@ -110,7 +110,7 @@ describe('Membership Invitation', async () => {
 
     const [invitation] = await getInvitations(organization.id);
     expect(invitation.userId).toBe(existingUser.id);
-    // A known address gets no token: the invitation is answered in-app.
+    // A known address gets no token: the invitee decides in-app.
     expect(await db.select().from(tokensTable).where(eq(tokensTable.invitationId, invitation.id))).toHaveLength(0);
   });
 
@@ -172,7 +172,7 @@ describe('Membership Invitation', async () => {
     expect(await linksTo('raced@example.com')).toEqual(firstLinks);
   });
 
-  it("answers an invited address's waitlist submission at once", async () => {
+  it("replies to an invited address's waitlist submission at once", async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     await insertSubmission({ var: { db } }, { email: 'waiting@example.com', kind: 'waitlist' });
 
@@ -182,12 +182,12 @@ describe('Membership Invitation', async () => {
     expect(submission.emailedAt).not.toBeNull();
   });
 
-  it('refuses a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {
+  it('rejects a system admin who invites themself into an organization it is no member of: the join is the way in', async () => {
     const organization = await createTestOrganization();
     const sysAdmin = await createSystemAdminUser('sysadmin@example.com');
 
-    const answer = await makeInviteRequest(organization.id, { emails: [sysAdmin.email], role: memberRole }, await createTestSession(sysAdmin));
+    const result = await makeInviteRequest(organization.id, { emails: [sysAdmin.email], role: memberRole }, await createTestSession(sysAdmin));
 
-    await expectRefusal(answer, 403, 'forbidden');
+    await expectRejection(result, 403, 'forbidden');
   });
 });

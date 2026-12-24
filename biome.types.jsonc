@@ -18,7 +18,7 @@
   },
   "overrides": [
     {
-      // Storybook's `expect` answers a promise, and 88 play functions call it bare. `--only` reports them at the
+      // Storybook's `expect` returns a promise, and 88 play functions call it bare. `--only` reports them at the
       // rule's own level, a notice, which `lint:types` hides.
       "includes": ["**/*.stories.tsx"],
       "linter": {

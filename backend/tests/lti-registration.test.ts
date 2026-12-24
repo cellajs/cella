@@ -11,12 +11,12 @@ import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
-import { registrationRefusalPage } from '#/modules/auth/flows/lti/helpers/registration-page';
+import { registrationRejectionPage } from '#/modules/auth/flows/lti/helpers/registration-page';
 import { ltiKeySetUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
 import { connectionsTable } from '#/modules/connections/connections-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { createTestOrganization, expectRefusal } from './helpers';
+import { createTestOrganization, expectRejection } from './helpers';
 import { canvasPlatform } from './lti-platform-fixtures';
 import { decodeHtml } from './oauth-helpers';
 import { createFactorOrgUser } from './security/helpers';
@@ -53,7 +53,7 @@ const platformConfiguration = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A platform that reads the registration's key set before it answers, as Brightspace does. */
+/** A platform that reads the registration's key set before it responds, as Brightspace does. */
 const fakePlatform = (configuration = platformConfiguration(), { clientId = `client-${nanoid(8)}`, onConfiguration = async () => {} } = {}) => {
   const registrations: { authorization: string | undefined; body: Record<string, unknown>; keySetStatus: number }[] = [];
   const requests: string[] = [];
@@ -92,7 +92,7 @@ const heldConnection = (organizationId: string, issuerOf: string, clientId: stri
   privateJwk: 'a key the check needs, never decrypted',
 });
 
-/** Runs a refusal page's one script against a frame's parent, and clicks its button when `click` is set. */
+/** Runs a rejection page's one script against a frame's parent, and clicks its button when `click` is set. */
 const runPageScript = (page: string, { click = false } = {}) => {
   const [open, close] = ['<script>', '</script>'];
   const start = page.indexOf(open);
@@ -112,15 +112,15 @@ describe('LTI registration', async () => {
   async function mintLink(role = adminRole) {
     const org = await createTestOrganization();
     const user = await createFactorOrgUser(org.id, `lti-${nanoid(8)}`, role);
-    const answer = await call(createLtiRegistrationLink, {
+    const result = await call(createLtiRegistrationLink, {
       path: { organizationId: org.id },
       headers: { ...defaultHeaders, Cookie: user.sessionCookie },
     });
-    const created = answer.data;
-    return { org, user, answer, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
+    const created = result.data;
+    return { org, user, result, link: created ? (new URL(created.url).searchParams.get('link') ?? '') : '' };
   }
 
-  // The launch builds on this connection; its key set already answers while the platform handles the registration.
+  // The launch builds on this connection; its key set is already served while the platform handles the registration.
   it("stores the platform's connection with the client id it returned, written by the admin who created the link", async () => {
     const { org, user, link } = await mintLink();
     const platform = fakePlatform();
@@ -181,7 +181,7 @@ describe('LTI registration', async () => {
   });
 
   // Attack: the account domain goes into the login and launch pages' `frame-ancestors`, and must be a bare host.
-  it('refuses a configuration whose account domain is no bare host', async () => {
+  it('rejects a configuration whose account domain is no bare host', async () => {
     const platformMember = 'https://purl.imsglobal.org/spec/lti-platform-configuration';
     for (const accountDomain of ['*.instructure.com', 'school.example.edu https://elsewhere.example.com', 'school.example.edu/path']) {
       const { org, link } = await mintLink();
@@ -197,12 +197,12 @@ describe('LTI registration', async () => {
     }
   });
 
-  // A refused registration leaves nothing behind, and the admins' list hides its connection while it is pending.
-  it('deletes the pending connection of a registration the platform refuses, and its key set answers no more', async () => {
+  // A rejected registration leaves nothing behind, and the admins' list hides its connection while it is pending.
+  it('deletes the pending connection of a registration the platform rejects, and its key set is served no more', async () => {
     const { org, user, link } = await mintLink();
     const keySets: string[] = [];
     const listed: unknown[] = [];
-    const refusing: GuardedTransport = async ({ url, method, body }) => {
+    const rejecting: GuardedTransport = async ({ url, method, body }) => {
       if (method === 'GET' && url.href === configurationUrl) return Response.json(platformConfiguration());
       keySets.push((JSON.parse(body ?? '{}') as { jwks_uri: string }).jwks_uri);
       const path = { organizationId: org.id };
@@ -213,17 +213,17 @@ describe('LTI registration', async () => {
     await expect(
       registerLtiPlatformOp(
         { link, openid_configuration: configurationUrl },
-        { transport: refusing, resolve: async () => [{ address: '1.1.1.1', family: 4 }] },
+        { transport: rejecting, resolve: async () => [{ address: '1.1.1.1', family: 4 }] },
       ),
-    ).rejects.toMatchObject({ type: 'lti_registration_refused' });
+    ).rejects.toMatchObject({ type: 'lti_registration_rejected' });
     expect(listed).toEqual([{ results: [], totalSize: 0 }]);
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toEqual([]);
     const { baseApp } = await import('#/routes');
     expect((await baseApp.request(new URL(keySets[0]).pathname)).status).toBe(404);
   });
 
-  // Contract: a refusal page stays in the platform's frame until the person closes it, which tells the platform.
-  it('refuses a link used before, on a page any platform may frame that closes only by its button', async () => {
+  // Contract: a rejection page stays in the platform's frame until the person closes it, which tells the platform.
+  it('rejects a link used before, on a page any platform may frame that closes only by its button', async () => {
     const { link } = await mintLink();
     await registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, fakePlatform().options);
 
@@ -238,7 +238,7 @@ describe('LTI registration', async () => {
     expect(runPageScript(page, { click: true })).toEqual([{ subject: 'org.imsglobal.lti.close' }]);
   });
 
-  it('refuses an expired link', async () => {
+  it('rejects an expired link', async () => {
     const { link } = await mintLink();
     await db
       .update(tokensTable)
@@ -251,7 +251,7 @@ describe('LTI registration', async () => {
   });
 
   // A configuration naming another platform's issuer would let launches signed by that platform pass.
-  it('refuses a configuration whose issuer is not the address it is served from', async () => {
+  it('rejects a configuration whose issuer is not the address it is served from', async () => {
     const { link } = await mintLink();
     const platform = fakePlatform(platformConfiguration({ issuer: 'https://other-platform.example.edu' }));
 
@@ -261,7 +261,7 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(0);
   });
 
-  it('refuses a platform that does not offer private_key_jwt', async () => {
+  it('rejects a platform that does not offer private_key_jwt', async () => {
     const { link } = await mintLink();
     const platform = fakePlatform(platformConfiguration({ token_endpoint_auth_methods_supported: ['client_secret_basic'] }));
 
@@ -272,7 +272,7 @@ describe('LTI registration', async () => {
   });
 
   // Attack: a tenant that adds connections without end holds every slot of the member import.
-  it("refuses a registration link and a registration past the tenant's quota of LTI connections, keeping the link", async () => {
+  it("rejects a registration link and a registration past the tenant's quota of LTI connections, keeping the link", async () => {
     const { org, user, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
     await db
@@ -286,7 +286,7 @@ describe('LTI registration', async () => {
     expect(platform.requests).toEqual([]);
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toHaveLength(quota);
     const path = { organizationId: org.id };
-    await expectRefusal(
+    await expectRejection(
       await call(createLtiRegistrationLink, { path, headers: { ...defaultHeaders, Cookie: user.sessionCookie } }),
       403,
       'lti_connection_limit',
@@ -297,8 +297,8 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(1);
   });
 
-  // Another registration takes the last slot while this one asks the platform; the check under the quota lock refuses.
-  it('refuses a registration that loses the last slot after the link is spent, saying the link is used', async () => {
+  // Another registration takes the last slot while this one asks the platform; the check under the quota lock rejects.
+  it('rejects a registration that loses the last slot after the link is spent, saying the link is used', async () => {
     const { org, link } = await mintLink();
     const quota = appConfig.defaultRestrictions.quotas.ltiConnection ?? 0;
     const held = Array.from({ length: quota - 1 }, (_, index) => heldConnection(org.id, `https://held-${index}.example.edu`, `held-${index}`));
@@ -318,14 +318,14 @@ describe('LTI registration', async () => {
     });
   });
 
-  // Attack: a configuration address the app never contacts is refused before any request and before the link is spent.
-  it('refuses a configuration address on a private network without a request, keeping the link', async () => {
+  // Attack: a configuration address the app never contacts is rejected before any request and before the link is spent.
+  it('rejects a configuration address on a private network without a request, keeping the link', async () => {
     const { link } = await mintLink();
     const platform = fakePlatform();
 
     const privateAddress = 'https://10.0.0.5/.well-known/openid-configuration';
     await expect(registerLtiPlatformOp({ link, openid_configuration: privateAddress }, platform.options)).rejects.toMatchObject({
-      type: 'lti_configuration_address_refused',
+      type: 'lti_configuration_address_rejected',
     });
     expect(platform.requests).toEqual([]);
 
@@ -333,8 +333,8 @@ describe('LTI registration', async () => {
     expect(platform.registrations).toHaveLength(1);
   });
 
-  // Attack: a client id another tenant holds for this issuer is refused without naming that tenant or its connection.
-  it('refuses a client id the platform gave before, naming the connection only to its own tenant', async () => {
+  // Attack: a client id another tenant holds for this issuer is rejected without naming that tenant or its connection.
+  it('rejects a client id the platform gave before, naming the connection only to its own tenant', async () => {
     const own = await mintLink();
     const ownPlatform = fakePlatform();
     await db.insert(connectionsTable).values(heldConnection(own.org.id, issuer, ownPlatform.clientId));
@@ -349,10 +349,10 @@ describe('LTI registration', async () => {
       .insert(connectionsTable)
       .values(heldConnection(other.id, issuer, otherPlatform.clientId))
       .returning();
-    const refused = await registerLtiPlatformOp({ link: elsewhere.link, openid_configuration: configurationUrl }, otherPlatform.options).catch(
+    const rejected = await registerLtiPlatformOp({ link: elsewhere.link, openid_configuration: configurationUrl }, otherPlatform.options).catch(
       (err: unknown) => err,
     );
-    const response = await new Hono<Env>().get('/', (ctx) => registrationRefusalPage(ctx, refused)).request('/');
+    const response = await new Hono<Env>().get('/', (ctx) => registrationRejectionPage(ctx, rejected)).request('/');
     const page = decodeHtml(await response.text());
     expect(response.status).toBe(409);
     expect(page).toContain(new AppError(409, 'lti_client_id_taken', 'warn').message);
@@ -361,8 +361,8 @@ describe('LTI registration', async () => {
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, elsewhere.org.id))).toEqual([]);
   });
 
-  it('refuses a member creating a registration link', async () => {
-    const { answer } = await mintLink(memberRole);
-    await expectRefusal(answer, 403, 'forbidden');
+  it('rejects a member creating a registration link', async () => {
+    const { result } = await mintLink(memberRole);
+    await expectRejection(result, 403, 'forbidden');
   });
 });

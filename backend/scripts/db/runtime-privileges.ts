@@ -94,7 +94,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
     signing_keys: crud,
     oidc_payloads: crud,
     users: crud,
-    // `session:mint` (backend/scripts/mint-session.ts) deletes its own ended sessions on the runtime pool.
+    // `session:issue` (backend/scripts/issue-session.ts) deletes its own ended sessions on the runtime pool.
     sessions: crud,
     tokens: crud,
     passkeys: crud,
@@ -133,7 +133,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
   // FOR SHARE in a seed needs UPDATE on a column: the relay gets `id`, which the immutable-keys trigger keeps fixed.
   const relayLockedTables = productTableNames;
 
-  // Tables without an organization_id that key to a tenant table; the release verify refuses any other.
+  // Tables without an organization_id that key to a tenant table; the release verify rejects any other.
   // A table that holds a tenant's rows carries an organization_id.
   const tablesWithoutTenant: Record<string, string> = {
     sessions: "a user's sign-in spans tenants; its connection names the trust it came through",
@@ -155,13 +155,13 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
  * Functions in `public` `runtime_role` executes; every release revokes EXECUTE on any other from it and PUBLIC.
  * A trigger needs no EXECUTE on its function, but the writer needs EXECUTE on any function that function calls.
  * A `definer` runs as `admin_role` with `search_path` pinned, which the verify asserts, and checks its own input.
- * The verify refuses EXECUTE on any other definer function.
+ * The verify rejects EXECUTE on any other definer function.
  */
 export const runtimeFunctions = [
   // Search filters (`searchFilter`).
   { name: 'fold_search', definer: false },
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
-  // The function answers organization, type and id for an exact code; the read under that tenant decides.
+  // The function returns organization, type and id for an exact code; the read under that tenant decides.
   { name: 'find_shared_row', definer: true },
   // The same for a link code, which names a row of any product type and opens none.
   { name: 'find_linked_row', definer: true },

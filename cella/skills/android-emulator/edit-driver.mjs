@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
-import { loadPlaywright, mintSession, signOut } from '@cellajs/cli/drive';
+import { issueSession, loadPlaywright, signOut } from '@cellajs/cli/drive';
 
 const { values: args } = parseArgs({
   options: {
@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 mkdirSync(args.out, { recursive: true });
 
 const { chromium } = await loadPlaywright();
-const session = mintSession(args.email);
+const session = issueSession(args.email);
 const port = new URL(session.frontendUrl).port;
 adb(`reverse tcp:${port} tcp:${port}`);
 adb('forward tcp:9222 localabstract:chrome_devtools_remote');

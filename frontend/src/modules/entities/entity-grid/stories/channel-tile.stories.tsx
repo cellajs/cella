@@ -30,7 +30,7 @@ const postType = appConfig.memberCountProductTypes[0];
 
 const previews = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'].map((name, index) => ({ id: `user-${index}`, name, thumbnailUrl: null }));
 
-/** A row as a list answers it with `include=counts,members`. */
+/** A row as a list returns it with `include=counts,members`. */
 const organization: ChannelTileEntity = {
   id: 'org-1',
   entityType: 'organization',

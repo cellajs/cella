@@ -35,7 +35,7 @@ const { createProductKeys } = await import('~/query/lists/create-query-keys');
 const { registerEntityQueryKeys } = await import('~/query/lists/entity-query-registry');
 const { queryClient } = await import('~/query/query-client');
 const { patchEmbeddingHostsOf } = await import('~/query/lists/embedding-hosts');
-const { patchRow, writeAnsweredRow } = await import('~/query/writes/product-update');
+const { patchRow, writeReturnedRow } = await import('~/query/writes/product-update');
 const { productDeleteOptions } = await import('~/query/writes/product-delete');
 const { removeCreatedRows, writeCreatedRows } = await import('~/query/writes/product-create');
 const { createStxForDelete } = await import('~/query/writes/stx');
@@ -134,29 +134,29 @@ describe('the write steps of an embedded product', () => {
     queryClient.setQueryData(hostDetailKey, { id: 't1', organizationId: org, labels: [labelRow('old', '2026-01-01')] });
   });
 
-  it('writes an update and its answer into the host copies', () => {
+  it('writes an update and its response into the host copies', () => {
     patchRow(labelType, 'l1', { name: 'patched' });
     expect(hostCopies()).toMatchObject([{ name: 'patched' }]);
 
-    writeAnsweredRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
+    writeReturnedRow(labelRow('stored', '2999-01-01'), { mutatedKeys: ['name'] });
     expect(hostCopies()).toMatchObject([{ name: 'stored' }]);
   });
 
-  it('strips the host copies as a delete is made, and reads the hosts again once the server refuses it', async () => {
-    let answer: (value: { refusedIds: string[] }) => void = () => {};
-    const send = vi.fn(() => new Promise<{ refusedIds: string[] }>((resolve) => (answer = resolve)));
+  it('strips the host copies as a delete is made, and reads the hosts again once the server rejects it', async () => {
+    let respond: (value: { rejectedIds: string[] }) => void = () => {};
+    const send = vi.fn(() => new Promise<{ rejectedIds: string[] }>((resolve) => (respond = resolve)));
     const mutation = queryClient.getMutationCache().build(queryClient, productDeleteOptions({ keys: labelKeys, send }));
     const deleted = mutation.execute({ organizationId: org, rows: [labelRow('old', '2026-01-01')], stx: createStxForDelete() });
 
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     expect(hostCopies()).toEqual([]);
 
-    answer({ refusedIds: ['l1'] });
+    respond({ rejectedIds: ['l1'] });
     await deleted;
     expect(hostsInvalidated()).toBe(true);
   });
 
-  it('reads the hosts again after a create fails, or when its answer lacks a row', () => {
+  it('reads the hosts again after a create fails, or when its response lacks a row', () => {
     writeCreatedRows(labelType, org, { stored: [labelRow('stored', '2026-02-01')], optimistic: [labelRow('old', '2026-01-01')] });
     expect(hostsInvalidated()).toBe(false);
 

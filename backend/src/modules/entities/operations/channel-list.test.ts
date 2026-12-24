@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import type { UserContext } from '#/core/context';
 import { resolveChannelListFilters } from '#/modules/entities/operations/channel-list';
 
-// Cast: a test mock, and each refusal below answers before the context is read.
+// Cast: a test mock, and each rejection below returns before the context is read.
 const ctx = { var: { user: { id: 'caller' }, memberships: [] } } as unknown as UserContext;
 
-// No list of cella itself passes `scope`: the list of an app's channel below the organization relies on these refusals.
+// No list of cella itself passes `scope`: the list of an app's channel below the organization relies on these rejections.
 describe('resolveChannelListFilters', () => {
   it.each([
     ['no organization', {}],

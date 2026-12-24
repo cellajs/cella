@@ -10,7 +10,7 @@ import { createAppClient } from '../test-client';
 import { clearSecurityTestData } from './helpers';
 import { expectSignedOut, insertSession, warmSession } from './session-helpers';
 
-/** Counts session lookups; a lookup that has read its row waits on `held` before it answers. */
+/** Counts session lookups; a lookup that has read its row waits on `held` before it returns. */
 const lookup = vi.hoisted(() => ({ asked: 0, started: 0, read: 0, held: undefined as Promise<void> | undefined }));
 
 vi.mock('#/middlewares/guard/session-cache', async (importOriginal) => {
@@ -38,7 +38,7 @@ vi.mock('#/modules/auth/core/sessions/sessions-queries', async (importOriginal) 
   };
 });
 
-/** Holds every lookup's answer from now on; returns the function that releases them. */
+/** Holds every lookup's result from now on; returns the function that releases them. */
 function holdLookups() {
   let release = () => {};
   lookup.held = new Promise<void>((resolve) => {
@@ -63,7 +63,7 @@ describe('a session read in flight', async () => {
     const user = await createTestUser(`race-${nanoid(8)}@security-test.com`);
     const [revoked, other] = [await insertSession(user), await insertSession(user)];
 
-    // A request reads the session while it is active, and the database's answer arrives after the revocation.
+    // A request reads the session while it is active, and the database's response arrives after the revocation.
     const readBefore = lookup.read;
     const release = holdLookups();
     const inFlight = call(getMe, { headers: revoked.headers });
@@ -73,7 +73,7 @@ describe('a session read in flight', async () => {
     const ended = await revokeSessions({ var: { db } }, { userId: user.id, sessionIds: [revoked.id], reason: 'other_session', by: user.id });
     expect(ended.map((session) => session.id)).toEqual([revoked.id]);
     release();
-    // The request that was in flight is answered with the session it read.
+    // The request that was in flight is served with the session it read.
     expect((await inFlight).response.status).toBe(200);
 
     await expectSignedOut(revoked.cookie, 'session_revoked');
@@ -88,7 +88,7 @@ describe('a session read in flight', async () => {
     const [askedBefore, startedBefore] = [lookup.asked, lookup.started];
     const release = holdLookups();
     const burst = Array.from({ length: 20 }, () => call(getMe, { headers: session.headers }));
-    // Every request of the burst asks for the session before the database answers: a later one would find it cached.
+    // Every request of the burst asks for the session before the database responds: a later one would find it cached.
     await vi.waitFor(() => expect(lookup.asked - askedBefore).toBe(burst.length), { timeout: 10_000 });
     release();
 

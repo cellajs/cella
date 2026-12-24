@@ -66,15 +66,15 @@ function sendEdit(variables: QueuedEdit, options: Pick<MutationObserverOptions<u
   new MutationObserver<unknown, Error, QueuedEdit>(queryClient, { mutationKey: ['thing', 'queued'] }).mutate(variables).catch(() => {});
 }
 
-/** An edit made offline, held in the queue; once online its request waits for `answer`. */
+/** An edit made offline, held in the queue; once online its request waits for `respond`. */
 function queueOfflineEdit(variables: QueuedEdit) {
-  const request = { answer: (_error: Error) => {} };
+  const request = { respond: (_error: Error) => {} };
   onlineManager.setOnline(false);
   sendEdit(variables, {
     retryDelay: 0,
     mutationFn: async () => {
       if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
-      await new Promise((_resolve, reject) => (request.answer = reject));
+      await new Promise((_resolve, reject) => (request.respond = reject));
     },
   });
   return request;
@@ -174,7 +174,7 @@ describe('the per-user database follows who is signed in', () => {
 
     // The session ended meanwhile: the replay's 401 makes the global handler end the session.
     vi.mocked(onError).mockImplementationOnce(() => void endSession('lost'));
-    request.answer(Object.assign(new Error('Unauthorized'), { status: 401, type: 'session_expired' }));
+    request.respond(Object.assign(new Error('Unauthorized'), { status: 401, type: 'session_expired' }));
     await vi.waitFor(() => expect(getLocalUserDb()).toBeNull());
 
     // Online, the restored replay goes out at once: it is in memory, and stored as paused until it settles.
@@ -185,8 +185,8 @@ describe('the per-user database follows who is signed in', () => {
     expect(await storedQueue()).toMatchObject([{ isPaused: true, variables: { name: 'offline edit' } }]);
   });
 
-  // A replay a gateway answered settled as an error, and the next write dropped it from the stored queue.
-  it('must not lose an edit whose replay meets a deploy: the gateway answers it and the probe, the app goes offline and the replay waits stored', async () => {
+  // A replay a gateway responded to settled as an error, and the next write dropped it from the stored queue.
+  it('must not lose an edit whose replay meets a deploy: the gateway responds to it and the probe, the app goes offline and the replay waits stored', async () => {
     const gateway = () => new Response(null, { status: 503 });
     const probe = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => gateway());
     onTestFinished(() => probe.mockRestore());
@@ -196,7 +196,7 @@ describe('the per-user database follows who is signed in', () => {
     sendEdit(
       { name: 'offline edit', stx: { mutationId: 'm-2' } },
       {
-        // A gateway's answer waits out the probe's attempts, like the default backoff.
+        // A gateway's response waits out the probe's attempts, like the default backoff.
         retryDelay: (_failureCount, error) => (error instanceof NetworkError ? 0 : 800),
         mutationFn: async () => {
           if (!onlineManager.isOnline()) throw new NetworkError('Failed to fetch');
@@ -217,7 +217,7 @@ describe('the per-user database follows who is signed in', () => {
   });
 
   // Behind a healthy edge the probe found the API reachable: the replay failed after three sends and was dropped.
-  it('must not lose an edit whose replay meets a deploy behind a healthy edge: it retries past any count, stored, until the API answers', async () => {
+  it('must not lose an edit whose replay meets a deploy behind a healthy edge: it retries past any count, stored, until the API responds', async () => {
     const probe = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
     onTestFinished(() => probe.mockRestore());
     userStore.setState({ user: target as never });

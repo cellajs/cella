@@ -14,7 +14,7 @@ import { removeDueTenants } from '#/modules/tenants/operations/remove-due-tenant
 import { defaultRestrictions } from '#/modules/tenants/tenant-restrictions';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, overrideConfig } from './fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection } from './helpers';
 import { createAppClient, dataOf } from './test-client';
 import { clearDatabase } from './test-utils';
 
@@ -55,7 +55,7 @@ describe('tenant responses with stored restrictions that lack a field', async ()
     expect(items[0].restrictions).toEqual(defaultRestrictions());
   });
 
-  it('updates a tenant and answers with the default for a missing restriction', async () => {
+  it('updates a tenant and responds with the default for a missing restriction', async () => {
     const { tenant, headers } = await staleTenant();
     const quotas = { ...defaultRestrictions().quotas, attachment: 7 };
 
@@ -153,11 +153,11 @@ describe('self-service tenants per user', async () => {
     const headers = { ...defaultHeaders, Cookie: await createTestSession(user) };
     const create = () => call(batchCreateOrganizations, { body: newOrganization(), headers });
 
-    // A parallel burst takes the count one request at a time: the creates past the cap are refused.
+    // A parallel burst takes the count one request at a time: the creates past the cap are rejected.
     const burst = await Promise.all(Array.from({ length: 5 }, create));
     expect(burst.map(({ response }) => response.status).sort()).toEqual([201, 201, 403, 403, 403]);
 
-    await expectRefusal(await create(), 403, 'restrict_by_app');
+    await expectRejection(await create(), 403, 'restrict_by_app');
     expect(await db.select({ id: tenantsTable.id }).from(tenantsTable).where(eq(tenantsTable.createdBy, user.id))).toHaveLength(cap);
   });
 });

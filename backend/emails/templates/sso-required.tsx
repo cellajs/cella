@@ -13,7 +13,7 @@ interface SsoRequiredStatic {
   entryUrl: string;
 }
 
-/** Answers a magic link request for an address that must sign in through SSO; the form answers any address alike. */
+/** Replies to a magic link request for an address that must sign in through SSO; the form responds to any address alike. */
 export const ssoRequiredEmail = defineEmailTemplate<SsoRequiredStatic>()({
   name: 'sso-required',
   translate(lng, { name, institution, entryUrl }) {

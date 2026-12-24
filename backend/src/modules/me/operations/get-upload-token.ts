@@ -50,7 +50,7 @@ const requireUploadAllowed = (ctx: UserContext, organizationId?: string) => {
 };
 
 /**
- * Files the tenant's attachment quota still allows in one upload; the row insert would refuse them only after storage.
+ * Files the tenant's attachment quota still allows in one upload; the row insert would reject them only after storage.
  * @throws AppError 403 `restrict_by_app` at the quota, with the cap in `meta.quota`.
  */
 const attachmentsLeft = async (ctx: UserContext, organizationId?: string) => {

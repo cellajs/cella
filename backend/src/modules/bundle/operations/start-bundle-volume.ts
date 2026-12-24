@@ -18,7 +18,7 @@ import { getFetchUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import { type BundleAssembly, type BundleModel, bundlesTable, pendingVolume } from '#/modules/bundle/bundle-db';
 import { findBundleStorage, lockBundle, updateBundle } from '#/modules/bundle/bundle-queries';
 import type { BundleResponse, BundleVolumeState, bundleStartVolumeBodySchema } from '#/modules/bundle/bundle-schema';
-import { bundleRequestRefused, bundleStatusRefused, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { bundleRequestRejected, bundleStatusRejected, bundleUnavailable, requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { bundleNotifyUrl, bundleVolumeKey } from '#/modules/bundle/helpers/bundle-storage';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { partitionByPermission } from '#/permissions/split-by-permission';
@@ -34,16 +34,16 @@ const bundleStartWindowMs = (appConfig.retention.unfinishedDays * 24 * 60 * 60 *
 /** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
-/** Paths compare in any letter case, and a file named twice is refused: the packer would fetch and zip it twice. */
+/** Paths compare in any letter case, and a file named twice is rejected: the packer would fetch and zip it twice. */
 const requireSafeFiles = (files: StartVolumeInput['files']) => {
   const paths = new Set<string>();
   const named = new Set<string>();
   for (const { attachmentId, path } of files) {
-    if (!isSafeBundlePath(path)) throw bundleRequestRefused('unsafe_path');
+    if (!isSafeBundlePath(path)) throw bundleRequestRejected('unsafe_path');
     const key = bundlePathKey(path);
-    if (reservedPathKeys.has(key)) throw bundleRequestRefused('reserved_path');
-    if (paths.has(key)) throw bundleRequestRefused('duplicate_path');
-    if (named.has(attachmentId)) throw bundleRequestRefused('duplicate_file');
+    if (reservedPathKeys.has(key)) throw bundleRequestRejected('reserved_path');
+    if (paths.has(key)) throw bundleRequestRejected('duplicate_path');
+    if (named.has(attachmentId)) throw bundleRequestRejected('duplicate_file');
     paths.add(key);
     named.add(attachmentId);
   }
@@ -70,7 +70,7 @@ interface Claim {
 
 /**
  * Claims the volume and records its zip key before any Assembly exists: a bundle's deletion always finds the zip.
- * A volume already uploading answers its upload target and claims nothing.
+ * A volume already uploading returns its upload target and claims nothing.
  */
 async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, textCount, textBytes }: StartVolumeInput) {
   return tenantWrite(ctx, async (txCtx): Promise<Claim | { target: { tusUrl: string; assemblyUrl: string; bundle: BundleModel } }> => {
@@ -78,14 +78,14 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     requireBundlesAvailable();
     // The served row lacks the secret column; the lock above holds the row this read finds
     const bundle = { ...entity, assemblies: (await findBundleStorage(txCtx, entity))?.assemblies ?? {} };
-    if (bundle.status !== 'building') throw bundleStatusRefused(bundle.status);
+    if (bundle.status !== 'building') throw bundleStatusRejected(bundle.status);
     const current = bundle.volumes[volume - 1];
-    if (!current) throw bundleRequestRefused('volume_out_of_range');
+    if (!current) throw bundleRequestRejected('volume_out_of_range');
 
     const started = bundle.assemblies[String(volume)];
     if (current.status === 'uploading' && started) return { target: { tusUrl: started.tusUrl, assemblyUrl: started.statusUrl, bundle } };
-    if (current.status !== 'pending') throw bundleStatusRefused(current.status);
-    if (Date.now() - Date.parse(bundle.createdAt) > bundleStartWindowMs) throw bundleStatusRefused('start_window_passed');
+    if (current.status !== 'pending') throw bundleStatusRejected(current.status);
+    if (Date.now() - Date.parse(bundle.createdAt) > bundleStartWindowMs) throw bundleStatusRejected('start_window_passed');
 
     const { allowed } = await partitionByPermission(
       txCtx,
@@ -96,7 +96,7 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
     const byId = new Map(allowed.map((attachment) => [attachment.id, attachment]));
     const readFiles = files.map((file) => {
       const attachment = byId.get(file.attachmentId);
-      // One answer for missing and unreadable files alike, naming neither
+      // One response for missing and unreadable files alike, identifying neither
       if (!attachment) throw new AppError(404, 'not_found', 'warn', { entityType: 'attachment' });
       return { file, attachment };
     });
@@ -109,9 +109,9 @@ async function claimVolume(ctx: OrgContext, bundleId: string, { volume, files, t
         bucketName: attachment.bucketName,
         size: attachment.size,
       }));
-    if (resolved.length === 0 && textCount === 0) throw bundleRequestRefused('empty_volume');
+    if (resolved.length === 0 && textCount === 0) throw bundleRequestRejected('empty_volume');
     const bytes = resolved.reduce((sum, { size }) => sum + size, textBytes);
-    if (bytes > bundleLimits.bytesPerVolume) throw bundleRequestRefused('volume_too_large');
+    if (bytes > bundleLimits.bytesPerVolume) throw bundleRequestRejected('volume_too_large');
 
     const token = newHashedToken();
     const storeKey = bundleVolumeKey(bundle, volume);
@@ -167,9 +167,9 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
  * @throws AppError 404 for a bundle the caller may not read, and alike for a missing or unreadable file.
  * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
  * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
- * @throws AppError 400 `invalid_request` for a refused path, a file named twice or a volume number out of range.
+ * @throws AppError 400 `invalid_request` for a rejected path, a file named twice or a volume number out of range.
  * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
- * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_refused'` when Transloadit refuses the Assembly.
+ * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_rejected'` when Transloadit rejects the Assembly.
  */
 export async function startBundleVolumeOp(
   ctx: OrgContext,
@@ -197,9 +197,9 @@ export async function startBundleVolumeOp(
     });
   } catch (error) {
     await releaseClaim(ctx, claim);
-    if (error instanceof RangeError) throw bundleRequestRefused('params_too_large');
+    if (error instanceof RangeError) throw bundleRequestRejected('params_too_large');
     log.warn('Bundle volume could not start its Assembly', { bundleId, volume, code: error instanceof TransloaditError ? error.code : 'unknown' });
-    throw bundleUnavailable('packer_refused');
+    throw bundleUnavailable('packer_rejected');
   }
 
   let recorded: BundleModel | undefined;
@@ -211,7 +211,7 @@ export async function startBundleVolumeOp(
   }
   if (!recorded) {
     await cancelAssembly(assembly.statusUrl);
-    throw bundleStatusRefused('claim_lost');
+    throw bundleStatusRejected('claim_lost');
   }
 
   log.info('Bundle volume started', { bundleId, volume, files: files.length, textCount });

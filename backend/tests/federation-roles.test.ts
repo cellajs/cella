@@ -8,7 +8,7 @@ import { policyEntry } from 'shared/testing/policies';
 import { describe, expect, it } from 'vitest';
 import { validateLeastRoleAdministersNothing } from '#/permissions/federation-roles';
 
-// Names of its own: an app's least organization role is `participant`, which an organization without a channel below refuses.
+// Names of its own: an app's least organization role is `participant`, which an organization without a channel below rejects.
 const adminRole = 'admin';
 const memberRole = 'member';
 const roles = createRoleRegistry([adminRole, memberRole] as const);
@@ -35,15 +35,15 @@ const federationInSomeMode = Object.values<DeepPartial<typeof config>>(configMod
 
 describe('the least organization role a federation may give', () => {
   it.each([
-    { name: 'reads and creates', elevated: [], cells: { read: 1, create: 1 }, refusal: null },
-    { name: 'is elevated', elevated: [adminRole, memberRole], cells: { read: 1 }, refusal: '(elevated)' },
-    { name: 'updates the organization', elevated: [], cells: { read: 1, update: 1 }, refusal: '(organization.update = 1)' },
-    { name: 'deletes the organization', elevated: [], cells: { read: 1, delete: 1 }, refusal: '(organization.delete = 1)' },
-  ] satisfies { name: string; elevated: Role[]; cells: Cells; refusal: string | null }[])('$name', ({ elevated, cells, refusal }) => {
+    { name: 'reads and creates', elevated: [], cells: { read: 1, create: 1 }, rejection: null },
+    { name: 'is elevated', elevated: [adminRole, memberRole], cells: { read: 1 }, rejection: '(elevated)' },
+    { name: 'updates the organization', elevated: [], cells: { read: 1, update: 1 }, rejection: '(organization.update = 1)' },
+    { name: 'deletes the organization', elevated: [], cells: { read: 1, delete: 1 }, rejection: '(organization.delete = 1)' },
+  ] satisfies { name: string; elevated: Role[]; cells: Cells; rejection: string | null }[])('$name', ({ elevated, cells, rejection }) => {
     const hierarchy = organizationOf(elevated);
     const check = () => validateLeastRoleAdministersNothing(hierarchy, withLeastCells(cells));
-    if (refusal === null) expect(check).not.toThrow();
-    else expect(check).toThrow(`the least privileged organization role "${memberRole}" administers ${refusal}`);
+    if (rejection === null) expect(check).not.toThrow();
+    else expect(check).toThrow(`the least privileged organization role "${memberRole}" administers ${rejection}`);
   });
 
   it.runIf(federationInSomeMode)("passes the app's own config, which a mode boots with lti or sso on", () => {

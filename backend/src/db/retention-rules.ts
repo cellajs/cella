@@ -138,7 +138,7 @@ export const sweepRules: SweepRule[] = [
     table: 'invitations',
     what: 'Declined invitations',
     period: 'declinedInvitationHoldDays',
-    anchor: 'refusal',
+    anchor: 'decline',
     aged: ({ after }) => `status = 'declined' AND status_changed_at < now() - ${after}`,
   },
   // The limiter reads an expired bucket as empty and resets it at its next write: a delete changes no limit.

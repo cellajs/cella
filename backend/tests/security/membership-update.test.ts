@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createTestOrganization, expectRefusal, rawJsonRequest } from '../helpers';
+import { createTestOrganization, expectRejection, rawJsonRequest } from '../helpers';
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser, orgMembershipOf } from './helpers';
 
@@ -40,7 +40,7 @@ describe('Membership updates', async () => {
     const target = await membershipOf(admin.id);
 
     const { error, response } = await update(member, target.id, {});
-    await expectRefusal({ response, error }, 400, 'invalid_request');
+    await expectRejection({ response, error }, 400, 'invalid_request');
     // Nothing is written: the row carries no stamp of the caller.
     expect(await membershipOf(admin.id)).toEqual(target);
   });
@@ -55,11 +55,11 @@ describe('Membership updates', async () => {
       method: 'PATCH',
       headers: { ...headers, Cookie: member.sessionCookie },
     });
-    await expectRefusal(response, 400, 'invalid_request');
+    await expectRejection(response, 400, 'invalid_request');
     expect(await membershipOf(admin.id)).toEqual(target);
   });
 
-  it("refuses an empty update from an admin and on the caller's own membership too", async () => {
+  it("rejects an empty update from an admin and on the caller's own membership too", async () => {
     const { admin, member, membershipOf, update } = await orgWithAdminAndMember();
     const target = await membershipOf(member.id);
 
@@ -97,7 +97,7 @@ describe('Membership updates', async () => {
     const target = await membershipOf(admin.id);
 
     const { error, response } = await update(member, target.id, { muted: true, hidden: true });
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
     expect(await membershipOf(admin.id)).toMatchObject({ muted: false, hidden: false });
   });
 

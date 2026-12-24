@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('shared', () => ({ appConfig: { apiUrl: 'https://test.example.com' } }));
 
 const unreachable = new TypeError('Failed to fetch');
-const answered = new Response(null, { status: 204 });
+const response = new Response(null, { status: 204 });
 
 describe('connectivity', () => {
   const page = { hidden: false, onVisibilityChange: () => {} };
@@ -41,7 +41,7 @@ describe('connectivity', () => {
 
   it('takes the app offline only once every probe attempt fails, so a radio waking after resume is no outage', async () => {
     // A backgrounded mobile PWA: the first fetch fails while the radio wakes, the retry reaches the server.
-    vi.mocked(fetch).mockRejectedValueOnce(unreachable).mockResolvedValueOnce(answered);
+    vi.mocked(fetch).mockRejectedValueOnce(unreachable).mockResolvedValueOnce(response);
     const { onlineManager, reportNetworkFailure } = await load();
 
     const recovering = reportNetworkFailure();
@@ -74,7 +74,7 @@ describe('connectivity', () => {
   });
 
   // The re-check loop ends an outage on its own, also when the alert never showed or was dismissed.
-  it('re-checks until the API answers however long the outage lasts, pauses in a hidden tab and re-checks at once on resume', async () => {
+  it('re-checks until the API responds however long the outage lasts, pauses in a hidden tab and re-checks at once on resume', async () => {
     vi.mocked(fetch).mockRejectedValue(unreachable);
     const { onlineManager, reportNetworkFailure, startConnectivity } = await load();
     const stop = startConnectivity();
@@ -87,7 +87,7 @@ describe('connectivity', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(onlineManager.isOnline()).toBe(false);
 
-    vi.mocked(fetch).mockResolvedValue(answered);
+    vi.mocked(fetch).mockResolvedValue(response);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(onlineManager.isOnline()).toBe(true);
 

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { YjsDocKey } from 'shared';
-import type { YjsRefusal } from 'shared/documents/yjs-protocol';
+import type { YjsRejection } from 'shared/documents/yjs-protocol';
 import { stateToBlocksJson } from '#/modules/yjs/helpers/description-update';
 import type { YjsMaterializeRequest } from '#/modules/yjs/yjs-schema';
 import { docKey } from '../constants';
@@ -9,7 +9,7 @@ import { env } from '../env';
 import { log } from '../lib/pino';
 
 /** Outcome of posting blocks to the backend; only `ok` allows folding, and `gone` (410) marks the document for deletion. */
-export type MaterializeResult = 'ok' | 'gone' | 'retry' | YjsRefusal;
+export type MaterializeResult = 'ok' | 'gone' | 'retry' | YjsRejection;
 
 /** Request timeout in ms while holding the document lock. */
 const materializeTimeoutMs = 10_000;
@@ -54,10 +54,10 @@ export async function postMaterialize(
       return 'gone';
     }
 
-    const refusal: YjsRefusal | null =
+    const rejection: YjsRejection | null =
       res.status === 413 ? 'too-large' : res.status === 400 && (await problemType(res)) === 'nested_too_deep' ? 'too-deep' : null;
-    log.warn(`Materialize refused for ${docKey(doc)}`, { status: res.status, refusal });
-    return refusal ?? 'retry';
+    log.warn(`Materialize rejected for ${docKey(doc)}`, { status: res.status, rejection });
+    return rejection ?? 'retry';
   } catch (err) {
     log.warn(`Materialize unreachable for ${docKey(doc)}`, { err });
     return 'retry';

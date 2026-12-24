@@ -4,7 +4,7 @@ import { hierarchy } from 'shared';
 import type { DbContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
-import { admissionRefusal } from '#/middlewares/guard/admitted-bindings';
+import { admissionRejection } from '#/middlewares/guard/admitted-bindings';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { deleteInvitationTokens } from '#/modules/auth/core';
 import { resolveEntity } from '#/modules/entities/entities-queries';
@@ -20,24 +20,24 @@ import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-querie
 import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusalError } from '#/modules/tenants/tenant-serving';
+import { tenantRejectionError } from '#/modules/tenants/tenant-serving';
 import { isProvenAccount } from '#/modules/user/user-queries';
 import { archiveClosesJoin } from '#/permissions/archive';
 import { channelBaseSchema } from '#/schemas/entity-base';
 import { log } from '#/utils/logger';
 import { pick } from '#/utils/pick';
 
-/** The request fields an invitation answer reads; a sign-in builds it before the user has a session. */
-export interface InvitationAnswerContext {
+/** The request fields an invitation decision reads; a sign-in builds it before the user has a session. */
+export interface InvitationDecisionContext {
   var: Pick<UserContext['var'], 'db' | 'user'> & Partial<Pick<UserContext['var'], 'session'>>;
 }
 
-/** Reads the invitation an answer is for; `forUpdate` locks it until the enclosing transaction ends. */
+/** Reads the invitation a decision is for; `forUpdate` locks it until the enclosing transaction ends. */
 type InvitationLookup = (ctx: DbContext, forUpdate: boolean) => Promise<InvitationModel | undefined>;
 
 interface AcceptPath {
   lookup: InvitationLookup;
-  /** The refusal when the locked read finds the invitation gone. */
+  /** The rejection when the locked read finds the invitation gone. */
   onMissing: () => AppError;
   /** Writes under the invitation's lock. */
   collect?: (ctx: DbContext, invitation: InvitationModel) => Promise<unknown>;
@@ -46,7 +46,7 @@ interface AcceptPath {
 const notFound = (id: string) => new AppError(404, 'not_found', 'warn', { meta: { resource: 'invitation', id } });
 
 /** Locks the invitee's memberships before the invitation row: every membership write keeps that order. */
-const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationModel, { lookup, onMissing, collect }: AcceptPath) => {
+const acceptInvitation = async (ctx: InvitationDecisionContext, read: InvitationModel, { lookup, onMissing, collect }: AcceptPath) => {
   const userId = ctx.var.user.id;
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
@@ -72,21 +72,21 @@ const acceptInvitation = async (ctx: InvitationAnswerContext, read: InvitationMo
       ? []
       : await insertMemberships(txCtx, { items: [{ entity, userId, role: invitation.role, createdBy: invitation.createdBy }] });
 
-    // The emailed links go with the row: they have no further use once the invitation is answered.
+    // The emailed links go with the row: they have no further use once the invitation is decided.
     await deleteInvitations(txCtx, { ids: [invitation.id] });
 
     log.info('Membership accepted', { ids: activatedMemberships.map((m) => m.id), alreadyMember });
   });
 };
 
-/** The invitee may have declined and is no member: the answer names the organization, never its settings or writers. */
-const answeredOrganization = async (ctx: DbContext, invitation: InvitationModel) => {
+/** The invitee may have declined and is no member: the response carries the organization, never its settings or writers. */
+const returnedOrganization = async (ctx: DbContext, invitation: InvitationModel) => {
   const organization = await findOrganizationById(ctx, { id: invitation.organizationId });
   if (!organization) throw new AppError(404, 'not_found', 'error', { entityType: 'organization' });
   return pick(organization, channelBaseSchema.keyof().options);
 };
 
-const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, path: AcceptPath) => {
+const acceptVia = async (ctx: InvitationDecisionContext, invitationId: string, path: AcceptPath) => {
   const userId = ctx.var.user.id;
   if (!(await isProvenAccount(ctx, { userId }))) throw new AppError(403, 'anonymous_account', 'warn', { meta: { resource: 'invitation' } });
 
@@ -95,12 +95,12 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
 
   const { session } = ctx.var;
   const signIn = session && { id: userId, authMethod: session.authMethod, connectionId: session.connectionId };
-  const refusal = await admissionRefusal(ctx, await loadTenant(invitation.organizationId), signIn);
-  if (refusal) throw tenantRefusalError(refusal);
+  const rejection = await admissionRejection(ctx, await loadTenant(invitation.organizationId), signIn);
+  if (rejection) throw tenantRejectionError(rejection);
 
   await acceptInvitation(ctx, invitation, path);
   invalidateCache.user(userId);
-  return answeredOrganization(ctx, invitation);
+  return returnedOrganization(ctx, invitation);
 };
 
 /**
@@ -109,9 +109,9 @@ const acceptVia = async (ctx: InvitationAnswerContext, invitationId: string, pat
  * @throws AppError 403 `channel_archived` for a channel archived or below an archived one.
  * @throws AppError 403 `anonymous_account` for an account without a proven address.
  * @throws AppError 400 `invalid_role` for a role its channel no longer declares.
- * @throws AppError 403 from `tenantRefusalError` when the tenant refuses the user now: an accept into it seats no one.
+ * @throws AppError 403 from `tenantRejectionError` when the tenant rejects the user now: an accept into it seats no one.
  */
-export const acceptInvitationOp = (ctx: InvitationAnswerContext, invitationId: string) => {
+export const acceptInvitationOp = (ctx: InvitationDecisionContext, invitationId: string) => {
   const userId = ctx.var.user.id;
   return acceptVia(ctx, invitationId, {
     lookup: (lookupCtx, forUpdate) => findPendingInvitationForUser(lookupCtx, { id: invitationId, userId, forUpdate }),
@@ -121,10 +121,10 @@ export const acceptInvitationOp = (ctx: InvitationAnswerContext, invitationId: s
 
 /**
  * Accepts an invitation through its emailed token, binding an unbound one to the signed-in user: only a caller who
- * proved the token may answer an unbound invitation (GHSA-fmh4-wcc4-5jm3).
+ * proved the token may decide an unbound invitation (GHSA-fmh4-wcc4-5jm3).
  * @throws what `acceptInvitationOp` throws, and AppError 409 `user_mismatch` when another account binds it first.
  */
-export const acceptInvitationByTokenOp = (ctx: InvitationAnswerContext, invitationId: string) => {
+export const acceptInvitationByTokenOp = (ctx: InvitationDecisionContext, invitationId: string) => {
   const userId = ctx.var.user.id;
   return acceptVia(ctx, invitationId, {
     lookup: (lookupCtx, forUpdate) => findCollectableInvitation(lookupCtx, { id: invitationId, userId, forUpdate }),
@@ -138,7 +138,7 @@ export const acceptInvitationByTokenOp = (ctx: InvitationAnswerContext, invitati
  * Declines an invitation bound to the signed-in user; its emailed links stop working.
  * @throws AppError 404 `not_found` alike for a missing, draft, declined or another user's invitation.
  */
-export async function declineInvitationOp(ctx: InvitationAnswerContext, invitationId: string) {
+export async function declineInvitationOp(ctx: InvitationDecisionContext, invitationId: string) {
   const userId = ctx.var.user.id;
   const invitation = await findPendingInvitationForUser(ctx, { id: invitationId, userId, forUpdate: false });
   if (!invitation) throw notFound(invitationId);
@@ -149,5 +149,5 @@ export async function declineInvitationOp(ctx: InvitationAnswerContext, invitati
     if (!(await declineInvitation(txCtx, { id: invitation.id, userId }))) throw notFound(invitationId);
     await deleteInvitationTokens(txCtx, { invitationIds: [invitation.id] });
   });
-  return answeredOrganization(ctx, invitation);
+  return returnedOrganization(ctx, invitation);
 }

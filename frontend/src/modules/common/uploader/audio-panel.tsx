@@ -27,7 +27,7 @@ export function AudioPanel({ uppy, hasFiles }: { uppy: CustomUppy; hasFiles: boo
   const isMobile = useBreakpointBelow('sm');
   const { microphone, failed, inputs, retry } = useMicrophone();
 
-  // `addFiles` reports a refused file through Uppy's info messages, where `addFile` would throw
+  // `addFiles` reports a rejected file through Uppy's info messages, where `addFile` would throw
   const { recording, seconds, levels, start, stop } = useAudioRecorder((blob, recorded) => {
     keepRecordedLevels(blob, recorded);
     const extension = blob.type.split(/[/;]/)[1];

@@ -58,7 +58,7 @@ jobs:
         run: pnpm sdk && git diff --exit-code -- sdk/gen
 
       # A table changed without `pnpm generate` deploys code ahead of its database. A new folder is untracked, which
-      # `git diff` passes over. A rename nobody answered fails the step by name.
+      # `git diff` passes over. A rename prompt left without input fails the step by name.
       - name: Check the committed migrations match the tables
         run: pnpm generate && test -z "$(git status --porcelain -- backend/drizzle)"
 
@@ -97,7 +97,7 @@ jobs:
             echo "✅ No breaking OpenAPI changes."
             exit 0
           fi
-          # 1 is oasdiff's verdict on the spec. Any other code means it never gave one: Docker answers 125 when the
+          # 1 is oasdiff's verdict on the spec. Any other code means it never gave one: Docker exits with 125 when the
           # image pull fails (a registry rate limit), oasdiff 100 and up when it cannot read a spec.
           if [ "$BREAKING" -ne 1 ]; then
             echo "::error::oasdiff did not run (exit $BREAKING), so the gate has no verdict on the spec. Rerun the job."

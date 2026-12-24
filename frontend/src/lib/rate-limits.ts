@@ -17,7 +17,7 @@ export const recordRateLimit = (response: Response) => {
 };
 
 /** True only when the shared read rate limiter rejected the request (false for route-specific 429s). */
-export const isReadRefusal = (response: Response) => response.status === 429 && readReport(response)?.left === 0;
+export const isReadRejection = (response: Response) => response.status === 429 && readReport(response)?.left === 0;
 
 /** Milliseconds until remaining read quota exceeds `share` of the budget; 0 before the first report. */
 export const rateLimitWaitMs = (share: number) => {

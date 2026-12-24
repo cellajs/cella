@@ -13,7 +13,7 @@ describe('createHealthApp', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=5');
   });
 
-  it('depth=full answers the components, their worst status and the release, with the same headers', async () => {
+  it('depth=full returns the components, their worst status and the release, with the same headers', async () => {
     const res = await app.request('/health?depth=full');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -26,7 +26,7 @@ describe('createHealthApp', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=5');
   });
 
-  it('answers 503 with every component while one is unhealthy, as the smoke step grades it', async () => {
+  it('returns 503 with every component while one is unhealthy, as the smoke step grades it', async () => {
     const sick = createHealthApp({
       version: 'sha-503',
       components: async () => ({

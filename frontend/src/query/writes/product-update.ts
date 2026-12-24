@@ -14,11 +14,11 @@ import type { RowBase } from '~/query/lists/types';
 import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { type AnswerFields, mergeAnsweredRow } from '~/query/writes/answered-row';
 import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
+import { mergeReturnedRow, type ReturnedRowOptions } from '~/query/writes/returned-row';
 import { createStxForUpdate } from '~/query/writes/stx';
 
 interface ProductRow extends RowBase {
@@ -31,7 +31,7 @@ interface ProductRow extends RowBase {
 interface ProductUpdateConfig<TOps, TRow> extends UpdateSenders<TOps, TRow> {
   keys: EntityKeys & { all: [ProductEntityType] };
   /** Per field, the columns the server derives when it stores that field. */
-  derivedKeys?: AnswerFields['derivedKeys'];
+  derivedKeys?: ReturnedRowOptions['derivedKeys'];
 }
 
 function withOps<TRow extends RowBase>(row: TRow, ops: object): TRow {
@@ -63,11 +63,11 @@ export function patchRow(entityType: ProductEntityType, id: string, ops: object)
 }
 
 /** Merges a server-returned row over the cached copy and its embedded hosts (no-op if uncached). */
-export function writeAnsweredRow(answered: ProductRow, fields: AnswerFields): void {
-  const cached = findInCache<ProductRow>(answered.entityType, answered.id);
+export function writeReturnedRow(returned: ProductRow, fields: ReturnedRowOptions): void {
+  const cached = findInCache<ProductRow>(returned.entityType, returned.id);
   if (!cached) return;
-  overwriteRows([mergeAnsweredRow({ ...fields, cached, answered })]);
-  patchEmbeddingHostsOf(answered.entityType, [answered.id], 'update');
+  overwriteRows([mergeReturnedRow({ ...fields, cached, returned })]);
+  patchEmbeddingHostsOf(returned.entityType, [returned.id], 'update');
 }
 
 /** Shared product update mutation options for hooks and offline-replay defaults. */
@@ -96,7 +96,7 @@ export function productUpdateOptions<TRow extends ProductRow, TOps extends objec
       if (error instanceof ApiError && error.status === 404 && !findInCache(entityType, id)) return;
       handleError('update', error);
     },
-    onSuccess: (updated, { ops }) => writeAnsweredRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
+    onSuccess: (updated, { ops }) => writeReturnedRow(updated, { mutatedKeys: ops ? Object.keys(ops) : [], derivedKeys }),
     // Read `organizationId` from variables because `onMutate` does not run on replay.
     onSettled: (_data, error, { id, organizationId }) => {
       if (!error) return;

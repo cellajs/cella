@@ -112,14 +112,14 @@ export function shiftByCheckoutOffset(config: DevPortsConfig): number {
 }
 
 /** Fetch-standard bad ports reachable by port shifting; `fetch` rejects them (used by Yjs relay for internal API calls). */
-const refusedPorts = [4045, 4190];
+const rejectedPorts = [4045, 4190];
 
 /** @throws Error identifying any configured service port rejected by `fetch`. */
 export function validateDevPorts(config: DevPortsConfig): void {
   for (const [slug, service] of Object.entries(config.services)) {
     for (const port of [service.port, service.internalPort]) {
-      if (port !== undefined && refusedPorts.includes(port))
-        throw new Error(`Dev port ${port} of ${slug} is one fetch refuses: pick another devAppIndex or DEV_PORT_OFFSET.`);
+      if (port !== undefined && rejectedPorts.includes(port))
+        throw new Error(`Dev port ${port} of ${slug} is one fetch rejects: pick another devAppIndex or DEV_PORT_OFFSET.`);
     }
   }
 }

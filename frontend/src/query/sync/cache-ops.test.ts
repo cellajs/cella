@@ -41,9 +41,9 @@ const comment = 'comment' as ProductEntityType;
 
 /** Reads a range and writes its rows, as a flush does. */
 async function readRange(productType: ProductEntityType, organizationId: string, range: SeqRange) {
-  const answer = await fetchRange({ organizationId, productType, ...range });
-  writeServerRows(productType, answer.rows, organizationId);
-  return answer;
+  const result = await fetchRange({ organizationId, productType, ...range });
+  writeServerRows(productType, result.rows, organizationId);
+  return result;
 }
 
 describe('realtime cache ops', () => {
@@ -174,8 +174,8 @@ describe('realtime cache ops', () => {
       },
     ],
     [
-      'refused',
-      'a refusal, which no second try changes',
+      'rejected',
+      'a rejection, which no second try changes',
       { afterSeq: 4, untilSeq: 7 },
       async () => {
         throw new ApiError({ status: 403, type: 'forbidden' });

@@ -12,7 +12,7 @@ import { reportNetworkFailure, reportReachable } from '~/lib/connectivity';
 import { embeddedSessionSecret, isEmbedded } from '~/lib/embedded-context';
 import { reportRejectedResponse, setPageSessionBaggage } from '~/lib/monitoring';
 import { noteOwnWrite } from '~/lib/own-writes';
-import { isReadRefusal, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
+import { isReadRejection, recordRateLimit, waitForReadRateLimit } from '~/lib/rate-limits';
 import { noteServerDate } from '~/lib/server-clock';
 import { serverDownStore } from '~/lib/server-down-store';
 import { noteApiRelease, takesUpdates } from '~/service-worker/app-update';
@@ -124,7 +124,7 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => 
     const response = await send(request);
     if (response.ok) return response;
     // Only reads wait on the read rate limiter; retry non-read rejections via caller logic.
-    if (!isRead(request) || !isReadRefusal(response)) throw await failedResponseError(response);
+    if (!isRead(request) || !isReadRejection(response)) throw await failedResponseError(response);
   }
 };
 

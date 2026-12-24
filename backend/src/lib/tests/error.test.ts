@@ -24,7 +24,7 @@ const seenByClient = (err: unknown) => {
 
 /** Clients branch on and translate `type`: `server_error` is for the server's own fault alone. */
 describe('toClientError', () => {
-  it('answers anything unexpected as a server error without its message', () => {
+  it('treats anything unexpected as a server error without its message', () => {
     expect(seenByClient(new TypeError('Cannot read properties of undefined'))).toEqual({
       status: 500,
       type: 'server_error',
@@ -33,7 +33,7 @@ describe('toClientError', () => {
     });
   });
 
-  it('answers an exhausted pool as the service being unavailable', () => {
+  it('treats an exhausted pool as the service being unavailable', () => {
     expect(seenByClient(new Error('timeout exceeded when trying to connect'))).toMatchObject({
       status: 503,
       type: 'service_unavailable',
@@ -41,7 +41,7 @@ describe('toClientError', () => {
     });
   });
 
-  it('answers a database that cannot be reached or did not answer in time as unavailable, with the wait to retry, when drizzle wraps it too', () => {
+  it('treats a database that cannot be reached or did not respond in time as unavailable, with the wait to retry, when drizzle wraps it too', () => {
     const unavailable = [
       new Error('timeout exceeded when trying to connect'),
       new Error('Connection terminated due to connection timeout'),
@@ -60,7 +60,7 @@ describe('toClientError', () => {
     }
   });
 
-  it('answers what a caller wrote, a cancelled statement, a write in a read-only transaction and an email service cut off as before, never as an outage', () => {
+  it('treats what a caller wrote, a cancelled statement, a write in a read-only transaction and an email service cut off as before, never as an outage', () => {
     const quoted = Object.assign(new DatabaseError('invalid input syntax for type uuid: "Query read timeout"', 0, 'error'), { code: '22P02' });
     expect(seenByClient(new DrizzleQueryError('select 1 where id = $1', ['Query read timeout'], quoted))).toMatchObject({
       status: 400,
@@ -75,7 +75,7 @@ describe('toClientError', () => {
     expect(seenByClient(mailer)).toMatchObject({ status: 500, type: 'server_error' });
   });
 
-  it('answers a deadlock and a serialization failure as a write conflict to retry', () => {
+  it('treats a deadlock and a serialization failure as a write conflict to retry', () => {
     for (const code of ['40P01', '40001']) {
       expect(seenByClient(Object.assign(new Error('conflict'), { code })), code).toMatchObject({
         status: 409,
@@ -85,7 +85,7 @@ describe('toClientError', () => {
     }
   });
 
-  it('answers a refusal by the framework as a fault in the request, with its own message', () => {
+  it('treats a rejection by the framework as a fault in the request, with its own message', () => {
     expect(seenByClient(new HTTPException(400, { message: 'Malformed JSON in request body' }))).toEqual({
       status: 400,
       type: 'invalid_request',
@@ -124,9 +124,14 @@ describe('AppError', () => {
     i18n.addResourceBundle('en', 'error', error, true, true);
 
     try {
-      const refusal = new AppError(409, 'label_mode_locked' as ErrorKey, 'warn');
-      expect(seenByClient(refusal)).toEqual({ status: 409, type: 'label_mode_locked', severity: 'warn', detail: 'A primary label keeps its mode.' });
-      expect(toClientError(refusal).title).toBe('Mode is fixed');
+      const rejection = new AppError(409, 'label_mode_locked' as ErrorKey, 'warn');
+      expect(seenByClient(rejection)).toEqual({
+        status: 409,
+        type: 'label_mode_locked',
+        severity: 'warn',
+        detail: 'A primary label keeps its mode.',
+      });
+      expect(toClientError(rejection).title).toBe('Mode is fixed');
 
       expect(toClientError(new AppError(409, 'slug_exists', 'warn')).title).toBe('Handle taken');
     } finally {

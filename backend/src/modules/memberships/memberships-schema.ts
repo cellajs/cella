@@ -114,7 +114,7 @@ export const membershipInviteResponseSchema = z.object({
   results: memberMembershipSchema.array(),
   outcomes: inviteOutcomeSchema.array(),
   /** Addresses left out without an outcome: each one's invitation holds a role the caller may not hand out. */
-  refusedEmails: validEmailSchema.array(),
+  rejectedEmails: validEmailSchema.array(),
   /** The channel is a draft and the role waits for its publish: the invitations are saved as drafts, their emails unsent. */
   draft: z.boolean(),
 });

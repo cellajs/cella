@@ -27,7 +27,7 @@ export const isToggleStoredOpen = (blockId: string): boolean => {
   try {
     return defaultToggledState.get({ id: blockId });
   } catch {
-    // Storage can refuse access (blocked site data, a full quota): the toggle shows closed and no render fails
+    // Storage can reject access (blocked site data, a full quota): the toggle shows closed and no render fails
     return false;
   }
 };

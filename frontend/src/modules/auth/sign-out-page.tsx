@@ -6,7 +6,7 @@ import { CircleCheckIcon, CloudOffIcon } from 'lucide-react';
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
-import { reportUnanswered, settleOrReport } from '~/lib/monitoring';
+import { reportNoResponse, settleOrReport } from '~/lib/monitoring';
 import { AuthHeader } from '~/modules/auth/auth-header';
 import { endSession } from '~/modules/auth/end-session';
 import { Spinner } from '~/modules/common/spinner';
@@ -20,7 +20,7 @@ const UnsavedEditsGate = lazyNamed(() => import('~/modules/auth/unsaved-edits-di
 
 /**
  * Signs out once every server holds what this device does, after asking when that takes longer than a moment; `force` does neither.
- * A count that answers too late is taken as zero: no read on this device keeps the session alive.
+ * A count that resolves too late is taken as zero: no read on this device keeps the session alive.
  */
 export function SignOutPage() {
   const { t } = useTranslation();
@@ -34,7 +34,7 @@ export function SignOutPage() {
   const [flushed, setFlushed] = useState(!!force);
   useEffect(() => {
     if (force) return;
-    // Loads beside the flush: a slow connection still leaves the count time to answer.
+    // Loads beside the flush: a slow connection still leaves the count time to resolve.
     void UnsavedEditsGate.preload();
     void settleOrReport('sign_out.flush', shortWaitMs, Promise.all([flushYjsStore(), flushPersister()])).then(() => setFlushed(true));
   }, [force]);
@@ -53,7 +53,7 @@ export function SignOutPage() {
   useEffect(() => {
     if (force || !flushed || unsaved !== undefined) return;
     const timer = setTimeout(() => {
-      reportUnanswered('sign_out.unsaved_check', longWaitMs);
+      reportNoResponse('sign_out.unsaved_check', longWaitMs);
       setUnsaved(0);
     }, longWaitMs);
     return () => clearTimeout(timer);

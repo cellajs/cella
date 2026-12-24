@@ -42,7 +42,7 @@ import {
   createTestUser,
   emailedLink,
   emailsTo,
-  expectRefusal,
+  expectRejection,
   insertOrgMembership,
   insertTestSession,
   linkIdentity,
@@ -109,7 +109,7 @@ describe("the tenant's sign-in methods", async () => {
       path,
       headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'magic' }) },
     });
-    await expectRefusal(viaMagic, 403, 'sso_required');
+    await expectRejection(viaMagic, 403, 'sso_required');
     expect(viaMagic.error).toMatchObject({ connectionId: connection.id, entryPath: `/auth/sso/${connection.id}` });
 
     const viaSso = await call(getOrganization, {
@@ -133,7 +133,7 @@ describe("the tenant's sign-in methods", async () => {
     expect(unpoliced.response.status).toBe(200);
   });
 
-  it('must refuse a member of an SSO-only tenant who signs in through another connection', async () => {
+  it('must reject a member of an SSO-only tenant who signs in through another connection', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const other = await seed({ name: 'Universiteit Utrecht', claimValues: ['uu.nl'], config: { idpEntityIds: ['https://idp.uu.nl'] } });
     const path = { organizationId: organization.id };
@@ -149,16 +149,16 @@ describe("the tenant's sign-in methods", async () => {
       });
 
     const elsewhere = await signedIn(other.connection.id);
-    await expectRefusal(elsewhere, 403, 'sso_required');
+    await expectRejection(elsewhere, 403, 'sso_required');
     expect(elsewhere.error).toMatchObject({ connectionId: connection.id });
     // A session that recorded no connection proves none either.
-    await expectRefusal(await signedIn(), 403, 'sso_required');
+    await expectRejection(await signedIn(), 403, 'sso_required');
 
     // Positive control: through the tenant's own connection.
     expect((await signedIn(connection.id)).response.status).toBe(200);
   });
 
-  it("shows a session the policy refuses none of the tenant's people on a user-level route", async () => {
+  it("shows a session the policy rejects none of the tenant's people on a user-level route", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
@@ -174,7 +174,7 @@ describe("the tenant's sign-in methods", async () => {
     expect(await listed({ authMethod: 'surfconext', connectionId: connection.id })).toContain(colleague.id);
   });
 
-  it("must not register a session the policy refuses on the tenant's stream topics or catchup", async () => {
+  it("must not register a session the policy rejects on the tenant's stream topics or catchup", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
@@ -188,7 +188,7 @@ describe("the tenant's sign-in methods", async () => {
       return { registered, inCatchup: organization.id in data.organizations };
     };
 
-    // REST answers a passkey session `sso_required`: the stream must hand it nothing of the tenant either.
+    // REST rejects a passkey session with `sso_required`: the stream must hand it nothing of the tenant either.
     expect(await streamOn({ authMethod: 'passkey' })).toEqual({ registered: false, inCatchup: false });
     // Positive control: through the tenant's own connection.
     expect(await streamOn({ authMethod: 'surfconext', connectionId: connection.id })).toEqual({ registered: true, inCatchup: true });
@@ -214,7 +214,7 @@ describe("the tenant's sign-in methods", async () => {
     await expectClosedWith(stream, 'access_changed');
   });
 
-  it("must not list the tenant's memberships to a session the policy refuses, which still reads its institution on the account page", async () => {
+  it("must not list the tenant's memberships to a session the policy rejects, which still reads its institution on the account page", async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const student = await createOrganizationAdminUser(`student-${suffix()}@hu.nl`, organization.id, memberRole);
     await linkIdentity(student, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
@@ -235,7 +235,7 @@ describe("the tenant's sign-in methods", async () => {
     });
   });
 
-  it('must not seat a person by an invitation while the policy refuses their sign-in', async () => {
+  it('must not seat a person by an invitation while the policy rejects their sign-in', async () => {
     const { organization, connection } = await seed({}, ['surfconext']);
     const email = `invitee-${suffix()}@hu.nl`;
     const invitee = await createTestUser(email);
@@ -248,9 +248,9 @@ describe("the tenant's sign-in methods", async () => {
         headers: { ...defaultHeaders, Cookie: await createTestSession(invitee, session) },
       });
 
-    const refused = await accept({ authMethod: 'passkey' });
-    await expectRefusal(refused, 403, 'sso_required');
-    expect(refused.error).toMatchObject({ connectionId: connection.id });
+    const rejected = await accept({ authMethod: 'passkey' });
+    await expectRejection(rejected, 403, 'sso_required');
+    expect(rejected.error).toMatchObject({ connectionId: connection.id });
     // Positive control: through the tenant's own connection.
     expect((await accept({ authMethod: 'surfconext', connectionId: connection.id })).response.status).toBe(200);
   });
@@ -262,7 +262,7 @@ describe("the tenant's sign-in methods", async () => {
     await linkIdentity(user, { kind: 'sso', provider: 'surfconext', subject: `sub-${nanoid(6)}`, connectionId: connection.id });
     await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, email));
 
-    // Any browser gets the answer every address gets: the inbox learns where to sign in.
+    // Any browser gets the response every address gets: the inbox learns where to sign in.
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
     await vi.waitFor(() =>
       expect(emailsTo(email)).toMatchObject([
@@ -274,19 +274,19 @@ describe("the tenant's sign-in methods", async () => {
     );
     expect(await db.select().from(tokensTable).where(eq(tokensTable.userId, user.id))).toHaveLength(0);
 
-    // A browser that signed in to the account knows the account exists and gets the refusal directly.
+    // A browser that signed in to the account knows the account exists and gets the rejection directly.
     const deviceId = nanoid(24);
     await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
-    const refused = await call(sendMagicLink, { body: { email }, headers: ownBrowser });
-    await expectRefusal(refused, 403, 'sso_required');
-    expect(refused.error).toMatchObject({ connectionId: connection.id });
+    const rejected = await call(sendMagicLink, { body: { email }, headers: ownBrowser });
+    await expectRejection(rejected, 403, 'sso_required');
+    expect(rejected.error).toMatchObject({ connectionId: connection.id });
 
     await setPolicy(organization.id, []);
     expect((await call(sendMagicLink, { body: { email }, headers: defaultHeaders })).response.status).toBe(204);
   });
 
-  // Bug: a suspended tenant's sign-in methods still refused the magic link, which kept the person from their other tenants.
+  // Bug: a suspended tenant's sign-in methods still rejected the magic link, which kept the person from their other tenants.
   it("lets an address governed by a suspended tenant sign in by magic link to the person's other tenants", async () => {
     const { organization: governing, connection } = await seed({}, ['surfconext']);
     const other = await createTestOrganization();
@@ -313,7 +313,7 @@ describe("the tenant's sign-in methods", async () => {
     const deviceId = nanoid(24);
     await recordDevice(user.id, deviceId);
     const ownBrowser = { ...defaultHeaders, Cookie: authCookie('device-id', deviceId, 400 * 24 * 60 * 60) };
-    await expectRefusal(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
+    await expectRejection(await call(sendMagicLink, { body: { email }, headers: ownBrowser }), 403, 'sso_required');
 
     await setStatus('suspended');
     const signedIn = await call(openLinkToken, { path: { kind: 'magic', token }, headers: { ...defaultHeaders, Cookie: browser.header() } });

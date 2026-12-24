@@ -18,12 +18,12 @@ const { appErrorHandler } = await import('#/lib/error');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-type Answer = 200 | 204 | 302 | 400 | 401;
+type HandlerStatus = 200 | 204 | 302 | 400 | 401;
 
 /** A route behind a fresh limiter; after `hold`, a request waits in the handler until `release`. */
 function guardedRoute(
   mode: RateLimitMode,
-  status: Answer,
+  status: HandlerStatus,
   limits: typeof budget = budget,
   opts: Pick<BudgetOpts, 'getPointsBudget' | 'countsInProcess' | 'reportsRateLimit'> = {},
 ) {
@@ -65,16 +65,16 @@ const randomIp = () => `203.0.${Math.floor(Math.random() * 256)}.${1 + Math.floo
 /** Sends `size` requests at once, held in the handler until the whole burst is in flight, however slow the database. */
 async function burst(route: ReturnType<typeof guardedRoute>, ip: string, size: number) {
   const reachedBefore = route.reached();
-  let answered = 0;
+  let responded = 0;
   route.hold();
   const statuses = Array.from({ length: size }, () =>
     route.attempt(ip).then((response) => {
-      answered++;
+      responded++;
       return response.status;
     }),
   );
   try {
-    await vi.waitFor(() => expect(answered + route.reached() - reachedBefore).toBe(size), { timeout: 10_000 });
+    await vi.waitFor(() => expect(responded + route.reached() - reachedBefore).toBe(size), { timeout: 10_000 });
   } finally {
     route.release();
   }
@@ -110,14 +110,14 @@ describe('fail-mode budgets under a parallel burst', () => {
 
     for (let attempt = 0; attempt < budget.points; attempt++) expect((await route.attempt(ip)).status).toBe(401);
 
-    const refused = await route.attempt(ip);
-    expect(refused.status).toBe(429);
+    const rejected = await route.attempt(ip);
+    expect(rejected.status).toBe(429);
     // Every process reads the same block, and the lockout email announces the same length.
     const row = await bucketOf(route.limiter, ip);
     const blockSeconds = ((row?.expire?.getTime() ?? 0) - Date.now()) / 1000;
     expect(blockSeconds).toBeGreaterThan(budget.blockDuration - 60);
     expect(blockSeconds).toBeLessThanOrEqual(budget.blockDuration);
-    expect(Number(refused.headers.get('retry-after'))).toBeLessThanOrEqual(budget.blockDuration);
+    expect(Number(rejected.headers.get('retry-after'))).toBeLessThanOrEqual(budget.blockDuration);
   });
 
   it('must not keep a key blocked in this process after its block ended in the database', async () => {
@@ -203,7 +203,7 @@ describe('a points budget at the static ceiling', () => {
     expect(route.reached()).toBe(10);
   });
 
-  it('must not reopen a tenant budget via a bulk request refused after requests counted in process', async () => {
+  it('must not reopen a tenant budget via a bulk request rejected after requests counted in process', async () => {
     const route = guardedRoute(
       'limit',
       200,
@@ -214,7 +214,7 @@ describe('a points budget at the static ceiling', () => {
     for (let attempt = 0; attempt < 7; attempt++) expect((await route.attempt(ip)).status).toBe(200);
 
     expect((await route.attempt(ip, { cost: 4 })).status).toBe(429);
-    // The seven reach the row with the refusal; the refused four do not.
+    // The seven reach the row with the rejection; the rejected four do not.
     expect((await bucketOf(route.limiter, ip))?.points).toBe(7);
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 5; attempt++) statuses.push((await route.attempt(ip)).status);
@@ -300,14 +300,14 @@ describe('a points budget at the static ceiling', () => {
   });
 });
 
-/** A client paces background reads by what the budget reports, so the report must match what the limiter refuses. */
+/** The budget's report must match what the limiter rejects: a client paces background reads by it. */
 describe('a reported budget', () => {
   const left = (response: Response) => {
     const [, remaining, seconds] = response.headers.get('ratelimit')?.match(/^"[\w-]+";r=(\d+);t=(\d+)$/) ?? [];
     return remaining === undefined ? null : { remaining: Number(remaining), seconds: Number(seconds) };
   };
 
-  it('must not report a budget other than the one the limiter refuses at, in process or past it in the database', async () => {
+  it('must not report a budget other than the one the limiter rejects at, in process or past it in the database', async () => {
     // The read limiter's shape, scaled down: the first 7 count in process, the rest in the database.
     const route = guardedRoute('limit', 200, { points: 10, duration: 60 * 5, blockDuration: 0 }, { countsInProcess: true, reportsRateLimit: true });
     const ip = randomIp();
@@ -326,7 +326,7 @@ describe('a reported budget', () => {
     expect((await route.attempt(ip)).status).toBe(429);
   });
 
-  it('must not refuse without naming the limiter that refused, one that reports its budget or not, one that counts failures too', async () => {
+  it('must not reject without naming the limiter that rejected, one that reports its budget or not, one that counts failures too', async () => {
     const limits = { points: 1, duration: 60, blockDuration: 0 };
     const routes = [
       guardedRoute('limit', 200, limits, { reportsRateLimit: true }),
@@ -336,11 +336,11 @@ describe('a reported budget', () => {
     for (const route of routes) {
       const ip = randomIp();
       await route.attempt(ip);
-      const refused = await route.attempt(ip);
+      const rejected = await route.attempt(ip);
 
-      expect(refused.status).toBe(429);
-      expect(refused.headers.get('ratelimit')).toMatch(/^"burst_[\w-]+";r=0;t=[1-9]\d*$/);
-      expect(refused.headers.get('ratelimit-policy')).toMatch(/^"burst_[\w-]+";q=1;w=60$/);
+      expect(rejected.status).toBe(429);
+      expect(rejected.headers.get('ratelimit')).toMatch(/^"burst_[\w-]+";r=0;t=[1-9]\d*$/);
+      expect(rejected.headers.get('ratelimit-policy')).toMatch(/^"burst_[\w-]+";q=1;w=60$/);
     }
   });
 
@@ -354,31 +354,31 @@ describe('a reported budget', () => {
 });
 
 /**
- * An attempt counted before the handler runs must never lock anyone out by itself: a burst past the budget is refused
- * while it is in flight, and once it is answered only the outcomes the bucket counts remain.
+ * An attempt counted before the handler runs must never lock anyone out by itself: a burst past the budget is rejected
+ * while it is in flight, and once its responses are in, only the outcomes the bucket counts remain.
  */
 describe('a parallel burst past the budget', () => {
   it('must not lock a client out via a parallel burst of successes past a failure budget', async () => {
     // An OAuth callback's success is a 302 and a passkey sign-in's a 204: a series neither counts nor resets on them.
-    for (const [mode, answer] of [
+    for (const [mode, status] of [
       ['failseries', 302],
       ['failseries', 204],
       ['fail', 200],
     ] as const) {
-      const route = guardedRoute(mode, answer);
+      const route = guardedRoute(mode, status);
       const ip = randomIp();
 
       const statuses = await burst(route, ip, budget.points + 5);
-      expect(statuses, `${mode} ${answer}`).toContain(429);
-      expect(route.reached(), `${mode} ${answer}`).toBeLessThanOrEqual(budget.points);
+      expect(statuses, `${mode} ${status}`).toContain(429);
+      expect(route.reached(), `${mode} ${status}`).toBeLessThanOrEqual(budget.points);
 
-      expect((await route.attempt(ip)).status, `${mode} ${answer}`).toBe(answer);
-      expect((await bucketOf(route.limiter, ip))?.points ?? 0, `${mode} ${answer}`).toBe(0);
+      expect((await route.attempt(ip)).status, `${mode} ${status}`).toBe(status);
+      expect((await bucketOf(route.limiter, ip))?.points ?? 0, `${mode} ${status}`).toBe(0);
     }
   });
 
   it('must not lock a sender out via a parallel burst of failed sends past a success budget', async () => {
-    // The email spam limiter's shape: ten successful sends per hour, here every one refused by validation.
+    // The email spam limiter's shape: ten successful sends per hour, here every one rejected by validation.
     const route = guardedRoute('success', 400, { points: 10, duration: 60 * 60, blockDuration: 60 * 30 });
     const ip = randomIp();
 
@@ -389,11 +389,11 @@ describe('a parallel burst past the budget', () => {
     expect((await bucketOf(route.limiter, ip))?.points ?? 0).toBe(0);
   });
 
-  it('must not block a key via one failure answered while successes fill the budget', async () => {
+  it('must not block a key via one failure returned while successes fill the budget', async () => {
     const route = guardedRoute('fail', 200);
     const ip = randomIp();
 
-    // One quick failure among slower successes that hold the rest of the budget until after it is answered.
+    // One quick failure among slower successes that hold the rest of the budget until after it returns.
     const statuses = await Promise.all([
       route.attempt(ip, { failFast: true }).then((response) => response.status),
       ...Array.from({ length: budget.points - 1 }, () => route.attempt(ip).then((response) => response.status)),
@@ -413,8 +413,8 @@ describe('a parallel burst past the budget', () => {
       expect(statuses.filter((status) => status === 401).length, mode).toBe(budget.points);
       expect(statuses.filter((status) => status === 429).length, mode).toBe(5);
 
-      const refused = await route.attempt(ip);
-      expect(refused.status, mode).toBe(429);
+      const rejected = await route.attempt(ip);
+      expect(rejected.status, mode).toBe(429);
       // Blocked from the last failure for the block duration, in every process alike.
       const blockSeconds = (((await bucketOf(route.limiter, ip))?.expire?.getTime() ?? 0) - Date.now()) / 1000;
       expect(blockSeconds, mode).toBeGreaterThan(budget.blockDuration - 60);
@@ -422,7 +422,7 @@ describe('a parallel burst past the budget', () => {
     }
   });
 
-  it('still refuses a sender whose successful sends spent the budget (positive control)', async () => {
+  it('still rejects a sender whose successful sends spent the budget (positive control)', async () => {
     const route = guardedRoute('success', 200, { points: 10, duration: 60 * 60, blockDuration: 60 * 30 });
     const ip = randomIp();
 

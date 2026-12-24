@@ -32,7 +32,7 @@ export function AttachmentVisitorView(share: VisitorViewProps) {
   );
 }
 
-/** A shared link holds no file to sign: the card it answers is all a visitor needs. */
+/** A shared link holds no file to sign: the card in the response is all a visitor needs. */
 function SharedLink({ title, linkCard }: { title: string; linkCard: NonNullable<OpenAttachmentShareResponse['linkCard']> }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">

@@ -1,12 +1,12 @@
 // review:unreviewed
 
 import { TTLCache } from '#/lib/ttl-cache';
-import type { UsedGrantRefusal } from '#/modules/oauth-server/grant-policy';
+import type { UsedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import type { VerifiedAccessToken } from '#/modules/oauth-server/verify-access-token';
 import type { UserModel } from '#/modules/user/user-db';
 
 /** The grant policy's verdict on a person's active grant in one organization, with the user row for the token's actor. */
-export type TokenGrantEntry = { refusal: UsedGrantRefusal } | { refusal: null; user: UserModel };
+export type TokenGrantEntry = { rejection: UsedGrantRejection } | { rejection: null; user: UserModel };
 
 interface CachedVerdict {
   entry: TokenGrantEntry;

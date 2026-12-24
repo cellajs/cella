@@ -37,7 +37,7 @@ export const uploadAttachmentFiles = async (files: File[], organizationId: strin
         .on('restriction-failed', (_file, error) => reject(error))
         .on('error', (error) => reject(error));
 
-      // A refused file throws here, which rejects the promise.
+      // A file the upload restrictions reject throws here and fails the promise.
       for (const file of files) rowIds.push(uppy.getFile(uppy.addFile({ name: file.name, type: file.type, data: file })).meta.attachmentId);
       uppy.upload().catch(reject);
     });

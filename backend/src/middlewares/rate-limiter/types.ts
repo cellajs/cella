@@ -60,7 +60,7 @@ interface LimiterBaseOpts {
   /** Short human-readable label for OpenAPI documentation */
   name?: string;
   /** Error key returned on rejection for actionable client messages. Default: `too_many_requests`. */
-  refusalType?: ErrorKey;
+  rejectionType?: ErrorKey;
   /** Returns true for requests exempt from this budget (neither counted nor rejected). */
   exempt?: (ctx: RequestContext, identifiers: Identifiers) => boolean | Promise<boolean>;
   /** Description for OpenAPI documentation */

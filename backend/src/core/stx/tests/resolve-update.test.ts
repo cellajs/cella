@@ -16,7 +16,7 @@ describe('resolveFieldOps write ordering', () => {
   const resolve = (fieldTimestamps: Record<string, string>) =>
     resolveFieldOps(entity, { name: 'edited' }, { mutationId: 'm1', sourceId: 'tab-1', fieldTimestamps });
 
-  // A queued edit, and one sent again after its answer was lost.
+  // A queued edit, and one sent again after its response was lost.
   it('an edit made before the stored one loses, however late it arrives', () => {
     expect(resolve({ name: earlierHLC }).changed).toBe(false);
   });

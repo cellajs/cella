@@ -10,7 +10,7 @@ import { createSyncClient, syncCounters, syncHistograms, waitFor } from './clien
 import type { BenchProduct } from './product';
 import { rowDivergence } from './row-divergence';
 
-export const replayCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_refused'] as const;
+export const replayCounters = [...syncCounters, 'bench.rows_written', 'bench.rows_diverged', 'sync.lww_violations', 'sync.replay_rejected'] as const;
 export const replayHistograms = [...syncHistograms, 'sync.replay_write_ms', 'sync.converged_ms'] as const;
 type ReplayVu = Vu<(typeof replayCounters)[number], (typeof replayHistograms)[number]>;
 
@@ -24,8 +24,8 @@ const queueUser = totalAttachments + Math.floor(Math.random() * (totalUsers - to
 const rivalUser = 1;
 const readerUser = 2;
 
-/** An update's answer: the stored row with its writer. */
-type Answer = Record<string, unknown> & { updatedBy?: { id: string } | null };
+/** An update's response: the stored row with its writer. */
+type UpdateResponse = Record<string, unknown> & { updatedBy?: { id: string } | null };
 
 interface Queued {
   row: number;
@@ -68,7 +68,7 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
         const res = await rivalClient.http.patch(edit.path, { json: edit.json, headers: { cookie: benchCookie(rivalUser) }, name: patchName });
         if (res.status !== 200) continue;
         vu.counter('bench.rows_written');
-        writerOf.set(row, (res.json() as Answer).updatedBy?.id);
+        writerOf.set(row, (res.json() as UpdateResponse).updatedBy?.id);
         expected.set(product.rowId(row), value);
       }
 
@@ -78,20 +78,20 @@ export async function runReplay(vu: ReplayVu, product: BenchProduct, { sizes }: 
         const res = await queueClient.http.patch(path, { json, headers: { cookie: benchCookie(queueUser) }, name: `${patchName} (replay)` });
         vu.histogram('sync.replay_write_ms', performance.now() - started);
         if (res.status !== 200) {
-          vu.counter('sync.replay_refused');
+          vu.counter('sync.replay_rejected');
           continue;
         }
-        const stored = res.json() as Answer;
+        const stored = res.json() as UpdateResponse;
         const writer = stored.updatedBy?.id;
         if (stored[product.field] === value || writer !== writerOf.get(row)) vu.counter('bench.rows_written');
         writerOf.set(row, writer);
       }
       const drainMs = performance.now() - drainStarted;
 
-      const answeredAt = performance.now();
+      const respondedAt = performance.now();
       const ids = [...expected.keys()];
       const waited = await waitFor(() => ids.every((id) => reader.rows.get(id) === expected.get(id)), convergedWithinMs, 10);
-      const convergedMs = waited === null ? null : performance.now() - answeredAt;
+      const convergedMs = waited === null ? null : performance.now() - respondedAt;
       if (convergedMs !== null) vu.histogram('sync.converged_ms', convergedMs);
 
       // `expected` against the database proves the merge; the reader's rows against the database prove the delivery.

@@ -75,8 +75,8 @@ describe('getMaintenanceDb', () => {
     const app = new Hono<Env>();
     app.use((ctx, next) => runWithLogContext(ctx, next));
     app.get('/', (ctx) => {
-      expect(() => getMaintenanceDb('request probe')).toThrow(/refused/);
-      expect(() => getSeedDb()).toThrow(/refused/);
+      expect(() => getMaintenanceDb('request probe')).toThrow(/rejected/);
+      expect(() => getSeedDb()).toThrow(/rejected/);
       return ctx.body(null, 204);
     });
     expect((await app.request('/')).status).toBe(204);

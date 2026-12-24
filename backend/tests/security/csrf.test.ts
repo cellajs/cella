@@ -3,11 +3,11 @@
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { onBackendModuleRegister } from '#/lib/module';
-import { createTestUser, expectRefusal, insertTestSession, sessionRow } from '../helpers';
+import { createTestUser, expectRejection, insertTestSession, sessionRow } from '../helpers';
 import { clearSecurityTestData } from './helpers';
 
 /**
- * A cross-site form post carries the session cookie: the CSRF check refuses it by Origin before any handler runs.
+ * A cross-site form post carries the session cookie: the CSRF check rejects it by Origin before any handler runs.
  * A JSON request needs no check: another origin cannot send one without a CORS grant, and the API grants none.
  */
 describe('cross-site form posts', async () => {
@@ -30,7 +30,7 @@ describe('cross-site form posts', async () => {
     const { id, cookie } = await insertTestSession(user);
 
     const response = await formPost('/auth/sign-out', cookie, origin);
-    await expectRefusal(response, 403, 'forbidden');
+    await expectRejection(response, 403, 'forbidden');
     // The handler never ran: the session stands and its cookie was left alone.
     expect(response.headers.getSetCookie()).toEqual([]);
     expect((await sessionRow(id)).revokedAt).toBeNull();
@@ -40,26 +40,26 @@ describe('cross-site form posts', async () => {
   const notifyOrganizationId = '01900000-0000-7000-8000-000000000001';
 
   /** Each template module's `crossSiteRequests`, by module; an app tests its own modules' declarations itself. */
-  const examined: Record<string, { proof: string; admits: string[]; refuses: string[] }[]> = {
+  const examined: Record<string, { proof: string; admits: string[]; rejects: string[] }[]> = {
     notifications: [
       {
         proof: "an email provider's one-click unsubscribe (RFC 8058) carries no Origin; the HMAC token in its URL names the user",
         admits: ['/notifications/unsubscribe'],
-        refuses: ['/notifications:resubscribe'],
+        rejects: ['/notifications:resubscribe'],
       },
     ],
     auth: [
       {
         proof: "an LTI platform's login initiation and launch are cross-site form posts; a one-use nonce and the frame's value hold them",
         admits: ['/auth/lti/login', '/auth/lti/launch'],
-        refuses: ['/auth/lti/finish'],
+        rejects: ['/auth/lti/finish'],
       },
     ],
     bundles: [
       {
         proof: "Transloadit's notification carries no Origin; its signature with the account secret and the volume's token prove it",
         admits: [`/organizations/${notifyOrganizationId}/bundles:notify`],
-        refuses: [
+        rejects: [
           `/organizations/${notifyOrganizationId}/bundles/b1:refresh`,
           '/organizations/o1/bundles:notify',
           `/organizations/${notifyOrganizationId}/bundles/~notify/x`,
@@ -86,13 +86,13 @@ describe('cross-site form posts', async () => {
     expect(response.status).not.toBe(403);
   });
 
-  it.each(entries.flatMap(({ refuses }) => refuses))(
+  it.each(entries.flatMap(({ rejects }) => rejects))(
     'must not let a form posted from another site reach %s, which no module declares',
     async (path) => {
       const user = await createTestUser('csrf-undeclared@security-test.com');
       const { cookie } = await insertTestSession(user);
 
-      await expectRefusal(await formPost(path, cookie, 'https://evil.example'), 403, 'forbidden');
+      await expectRejection(await formPost(path, cookie, 'https://evil.example'), 403, 'forbidden');
     },
   );
 

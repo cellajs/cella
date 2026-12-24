@@ -139,7 +139,7 @@ const fileBlocks = <T extends { type: string }>(blocks: T[]) => blocks.filter((b
 const lines = Array.from({ length: 50 }, (_, i) => `line ${i} ${prose(6, i)}`).join('\n');
 
 describe('the document guard, standalone', () => {
-  it('must not take a key that passes the size the server refuses, and takes a deletion past it', async () => {
+  it('must not take a key that passes the size the server rejects, and takes a deletion past it', async () => {
     const editor = await renderEditor({ defaultValue: JSON.stringify(proseOf(limit - 4000)) });
     await fillTo(editor, limit - 3);
     await type(editor, 'abc');
@@ -415,7 +415,7 @@ describe('the document guard, across editors', () => {
     });
   const heldText = 'dragged '.repeat(800).trim();
 
-  it('must not take dragged blocks out of the editor they came from when the editor they are dropped in refuses them', async () => {
+  it('must not take dragged blocks out of the editor they came from when the editor they are dropped in rejects them', async () => {
     const target = await renderEditor({ defaultValue: JSON.stringify(proseOf(limit - 6000)) });
     await fillTo(target, limit - 2000);
     const source = await renderOther('source', [para('stays'), para(heldText), para('end')]);
@@ -440,7 +440,7 @@ describe('the document guard, across editors', () => {
     expect(textsOf(source.document)).toEqual(['end']);
   });
 
-  it('must not refuse a deletion in another editor after a drop from another app was refused', async () => {
+  it('must not reject a deletion in another editor after a drop from another app was rejected', async () => {
     const target = await renderEditor({ defaultValue: JSON.stringify(proseOf(limit - 6000)) });
     await fillTo(target, limit - 100);
     const other = await renderOther('other', [para('alpha'), para(heldText), para('end')]);

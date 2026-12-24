@@ -20,7 +20,7 @@ type ParentFormFieldProps<TFieldValues extends FieldValues> = BaseFormFieldProps
 };
 
 export function useParentChannels(parentType: ChannelEntityType, organizationId?: string, enabled = true) {
-  // No `memberUserId`: the endpoint answers with the caller's channels, and that filter narrows them to memberships.
+  // No `memberUserId`: the endpoint returns the caller's channels, and that filter narrows them to memberships.
   const listQuery = getChannelListQuery(parentType);
   if (!listQuery) throw new Error(`Channel '${parentType}' declares no list query to pick a parent from`);
   const query = useInfiniteQuery({ ...listQuery({ organizationId }), enabled });

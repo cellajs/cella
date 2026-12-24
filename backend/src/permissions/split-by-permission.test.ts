@@ -45,7 +45,7 @@ describe('splitByPermission', () => {
     engineDenies({});
   });
 
-  it('lists the refused ids in request order, so a denied row and a missing one read alike', async () => {
+  it('lists the rejected ids in request order, so a denied row and a missing one read alike', async () => {
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([
       row('own'),
       row('denied'),
@@ -55,7 +55,7 @@ describe('splitByPermission', () => {
 
     const split = await splitByPermission(caller, 'delete', 'attachment', ['denied', 'missing', 'own', 'foreign']);
 
-    expect(outcome(split)).toEqual({ allowedIds: ['own'], refusedIds: ['denied', 'missing', 'foreign'], allowed: ['own'] });
+    expect(outcome(split)).toEqual({ allowedIds: ['own'], rejectedIds: ['denied', 'missing', 'foreign'], allowed: ['own'] });
   });
 
   it('acts on a row named in another letter case, as the single read does, under the id the row has', async () => {
@@ -64,19 +64,19 @@ describe('splitByPermission', () => {
 
     const split = await splitByPermission(caller, 'delete', 'attachment', [stored.toUpperCase(), stored, 'missing']);
 
-    expect(outcome(split)).toEqual({ allowedIds: [stored], refusedIds: ['missing'], allowed: [stored] });
+    expect(outcome(split)).toEqual({ allowedIds: [stored], rejectedIds: ['missing'], allowed: [stored] });
   });
 
-  it('must not act on a row the caller may not read, as the single read answers it as missing', async () => {
+  it('must not act on a row the caller may not read, as the single read reports it missing', async () => {
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable'), row('readable')]);
     engineDenies({ read: ['unreadable'] });
 
     const split = await splitByPermission(caller, 'delete', 'attachment', ['unreadable', 'readable']);
 
-    expect(outcome(split)).toEqual({ allowedIds: ['readable'], refusedIds: ['unreadable'], allowed: ['readable'] });
+    expect(outcome(split)).toEqual({ allowedIds: ['readable'], rejectedIds: ['unreadable'], allowed: ['readable'] });
   });
 
-  it('refuses a batch that may act on none of its ids, whatever each id names', async () => {
+  it('rejects a batch that may act on none of its ids, whatever each id names', async () => {
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable')]);
     engineDenies({ read: ['unreadable'] });
 

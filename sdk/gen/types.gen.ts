@@ -1249,11 +1249,11 @@ export type PresignAttachmentUrlsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1265,11 +1265,11 @@ export type GetAttachmentData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1341,7 +1341,7 @@ export type UpdateAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1478,18 +1478,18 @@ export type BatchCreateAttachmentsResponses = {
   /**
    * Nothing created
    *
-   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it refused.
+   * This request inserted no row. The body returns the rows an earlier attempt created (an idempotent replay) and lists the ids it rejected.
    */
   200: {
     results: Array<Attachment>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1501,11 +1501,11 @@ export type BatchCreateAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1582,11 +1582,11 @@ export type BatchUpdateAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1607,7 +1607,7 @@ export type LinkAttachmentKeysData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1695,7 +1695,7 @@ export type ReplaceAttachmentFileData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1826,11 +1826,11 @@ export type BatchDeleteAttachmentsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -1857,7 +1857,7 @@ export type ShareAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -1936,7 +1936,7 @@ export type UnshareAttachmentData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -2113,11 +2113,11 @@ export type PresignAttachmentShareUrlsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -2700,11 +2700,11 @@ export type RevokeMySessionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -4437,10 +4437,10 @@ export type ListLtiContextsResponses = {
        */
       importIssue:
         | 'register_again'
-        | 'address_refused'
+        | 'address_rejected'
         | 'scope_not_granted'
-        | 'token_refused'
-        | 'members_refused'
+        | 'token_rejected'
+        | 'members_rejected'
         | 'retrying'
         | 'failed'
         | 'too_many_members'
@@ -4645,11 +4645,11 @@ export type GetBundleData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4711,7 +4711,7 @@ export type StartBundleVolumeData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4787,7 +4787,7 @@ export type RefreshBundleData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -4843,7 +4843,7 @@ export type DownloadBundleData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -5030,11 +5030,11 @@ export type BatchDeleteBundlesResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5147,18 +5147,18 @@ export type ArchiveChannelResponses = {
   /**
    * Channel archived
    *
-   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+   * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5219,18 +5219,18 @@ export type UnarchiveChannelResponses = {
   /**
    * Channel unarchived
    *
-   * `refusedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
+   * `rejectedIds` lists descendant channels the caller can read but cannot update; those remain unchanged.
    */
   200: {
     results: Array<unknown>;
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -5777,7 +5777,7 @@ export type ListLtiInstallationTabsResponses = {
       /**
        * Reason the tab cannot open, or null when it can. Only an openable tab on an LTI context channel grants member read access.
        */
-      refusal:
+      blockReason:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'
@@ -6058,13 +6058,13 @@ export type ListLtiTabsResponses = {
        */
       status: 'pending' | 'active' | 'disabled';
       /**
-       * Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `refusal`).
+       * Whether this tab, when enabled, lets the tool read channel members (requires member-read scope, an LTI context channel, and a null `blockReason`).
        */
       readsMembers: boolean;
       /**
        * Error code explaining why the caller cannot place, enable, or open this tab, or null when allowed.
        */
-      refusal:
+      blockReason:
         | 'lti_tab_switched_off'
         | 'lti_installation_not_active'
         | 'lti_tab_type_holds_no_tabs'
@@ -7350,7 +7350,7 @@ export type InviteMembersResponses = {
       displayOrder?: number;
     }>;
     outcomes: Array<InviteOutcome>;
-    refusedEmails: Array<string>;
+    rejectedEmails: Array<string>;
     draft: boolean;
   };
 };
@@ -7480,11 +7480,11 @@ export type BatchDeleteMembersResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -8360,11 +8360,11 @@ export type BatchCreateOrganizationsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -8523,7 +8523,7 @@ export type DeleteOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8576,11 +8576,11 @@ export type GetOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`: while the resource still has one, the answer is 304 without a body.
+     * Entity tags from `ETag`: while the resource still has one, the response is 304 without a body.
      */
     'If-None-Match'?: string;
     /**
-     * Entity tags from `ETag`, or `*`: unless the resource still has one, the answer is 412.
+     * Entity tags from `ETag`, or `*`: unless the resource still has one, the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8687,7 +8687,7 @@ export type UpdateOrganizationData = {
   };
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -8752,7 +8752,7 @@ export type PublishOrganizationData = {
   body?: never;
   headers?: {
     /**
-     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the answer is 412.
+     * Entity tags from `ETag`, or `*`: the write applies only while the resource still has one, else the response is 412.
      */
     'If-Match'?: string;
   };
@@ -9600,11 +9600,11 @@ export type ApproveSubmissionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9662,11 +9662,11 @@ export type BatchDeleteSubmissionsResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };
@@ -9728,11 +9728,11 @@ export type BatchDeleteUsersResponses = {
     /**
      * IDs rejected by the batch operation.
      */
-    refusedIds: Array<string>;
+    rejectedIds: Array<string>;
     /**
      * Map of rejection reason codes to rejected IDs.
      */
-    refusalReasons?: {
+    rejectionReasons?: {
       [key: string]: Array<string>;
     };
   };

@@ -71,7 +71,7 @@ export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocKey 
 /** The fake storage's key for a document. */
 export const storageKey = ({ organizationId, entityType, entityId }: YjsDocKey) => `${organizationId}:${entityType}:${entityId}`;
 
-const YMessage = { Sync: 0, Awareness: 1, SeedId: 4, Saved: 5, Refusal: 6, Renewal: 7 } as const;
+const YMessage = { Sync: 0, Awareness: 1, SeedId: 4, Saved: 5, Rejection: 6, Renewal: 7 } as const;
 const YSync = { Step1: 0, Step2: 1, Update: 2 } as const;
 
 /** The relay's `Saved` frame: its message type and no body. */
@@ -110,10 +110,10 @@ export function decodeSeedId(message: Uint8Array): string | null {
   return decoding.readVarString(decoder);
 }
 
-/** The refusal code a relay frame carries; null for any other frame. */
-export function decodeRefusal(message: Uint8Array): number | null {
+/** The rejection code a relay frame carries; null for any other frame. */
+export function decodeRejection(message: Uint8Array): number | null {
   const decoder = decoding.createDecoder(message);
-  if (decoding.readVarUint(decoder) !== YMessage.Refusal) return null;
+  if (decoding.readVarUint(decoder) !== YMessage.Rejection) return null;
   return decoding.readVarUint(decoder);
 }
 
@@ -364,7 +364,7 @@ export function mapUpdate(key: string, value: unknown): Uint8Array {
   return Y.encodeStateAsUpdate(doc);
 }
 
-/** A row logged before the relay refused updates Yjs cannot decode: no merge takes it. */
+/** A row logged before the relay rejected updates Yjs cannot decode: no merge takes it. */
 export const undecodableUpdate = new Uint8Array([1, 2, 3]);
 
 /** Applies a state to a fresh doc and reads the `data` map. */

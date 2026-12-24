@@ -13,7 +13,7 @@ import {
   createTestSession,
   createTestUser,
   emailsTo,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   insertTestSession,
   insertTestToken,
@@ -92,7 +92,7 @@ describe('removing an institution identity and its address', async () => {
     // A session copied long after its sign-in removes nothing.
     const [identity] = await identitiesOf(user.id);
     const stale = { ...defaultHeaders, Cookie: await createTestSession(user, { authMethod: 'magic', ageMs: 60 * 60 * 1000 }) };
-    await expectRefusal(await call(removeMyIdentity, { path: { identityId: identity.id }, headers: stale }), 403, 'step_up_required');
+    await expectRejection(await call(removeMyIdentity, { path: { identityId: identity.id }, headers: stale }), 403, 'step_up_required');
     expect(await identitiesOf(user.id)).toHaveLength(2);
   });
 

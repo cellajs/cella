@@ -30,13 +30,13 @@ vi.mock('~/modules/common/blocknote/lazy-full-html', () => ({
 const connectionDefaults = {
   phase: 'ready' as 'syncing' | 'ready' | 'ended',
   transport: 'ws' as 'none' | 'ws' | 'http',
-  reason: null as 'denied' | 'refused' | 'expired' | null,
+  reason: null as 'denied' | 'rejected' | 'expired' | null,
   wasReady: true,
   rebuilds: 0,
   unsaved: false,
   storageFailed: false,
   presenceLive: true,
-  refusal: null as 'too-large' | 'too-deep' | 'other' | null,
+  rejection: null as 'too-large' | 'too-deep' | 'other' | null,
 };
 const connection = { awareness: {}, fragment: {}, ...connectionDefaults };
 vi.mock('~/modules/common/yjs/use-yjs-connection', () => ({
@@ -117,7 +117,7 @@ describe('CollaborativeBlockNote after the relay reseeded the document', () => {
 });
 
 describe('CollaborativeBlockNote after the session ends', () => {
-  it('must not accept edits once the relay kept refusing tokens: the read-only editor keeps what it holds, which stays stored', async () => {
+  it('must not accept edits once the relay kept rejecting tokens: the read-only editor keeps what it holds, which stays stored', async () => {
     await render();
     // Positive control: a live collaborative editor is editable.
     expect(editors.at(-1)?.collaboration).toBeDefined();
@@ -135,18 +135,18 @@ describe('CollaborativeBlockNote after the session ends', () => {
   });
 });
 
-describe('CollaborativeBlockNote while the entity refuses the document', () => {
+describe('CollaborativeBlockNote while the entity rejects the document', () => {
   it('must not let edits go unstored without a word: a line says why above the same editor, which stays editable so it can be shortened', async () => {
     await render();
     expect(status()).toBeNull();
 
-    connection.refusal = 'too-large';
+    connection.rejection = 'too-large';
     await render();
     expect(status()).not.toBeNull();
     // Alone: the editor's own line that the description is full would ask for the same shortening
     expect(editors.at(-1)?.showFillStatus).toBe(false);
 
-    connection.refusal = null;
+    connection.rejection = null;
     await render();
     expect(status()).toBeNull();
     expect(editors.at(-1)?.showFillStatus).toBe(true);

@@ -19,7 +19,7 @@ import { ltiResourceLinksQueryOptions } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
 import { queryClient } from '~/query/query-client';
 
-const isOffered = ({ tab }: LtiTabRow) => !tab.resourceLink?.enabled && !tab.refusal;
+const isOffered = ({ tab }: LtiTabRow) => !tab.resourceLink?.enabled && !tab.blockReason;
 
 interface AddLtiTabMenuProps {
   channel: EnrichedChannel;

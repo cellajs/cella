@@ -132,7 +132,7 @@ describe('parking edits that can never be saved', () => {
 
     for (const [i, { text, writer }] of parks.entries()) {
       const doc = documentWith(text);
-      parkEdits({ yDoc: doc, writer, unsaved: true }, scope, 'refused');
+      parkEdits({ yDoc: doc, writer, unsaved: true }, scope, 'rejected');
       // The connection's rebuild clears and destroys the dropped document at once.
       doc.getXmlFragment('document-store').delete(0, doc.getXmlFragment('document-store').length);
       doc.destroy();

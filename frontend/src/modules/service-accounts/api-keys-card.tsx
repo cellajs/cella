@@ -49,7 +49,7 @@ function CreateApiKeyForm({ organization, onCreated }: CreateApiKeyFormProps) {
   const canGrantRole = useCanAssignRole();
   const { mutateAsync: create, isPending } = useCreateServiceAccountMutation();
 
-  // The backend caps the role at the maker's own; the form offers no role it would refuse.
+  // The backend caps the role at the maker's own; the form offers no role it would reject.
   const grantableRoles = hierarchy.getInviteRoles('organization').filter((role) => canGrantRole(role, organization));
 
   const form = useForm<FormValues>({ resolver: formResolver(formSchema), defaultValues: { name: '', role: defaultKeyRole } });

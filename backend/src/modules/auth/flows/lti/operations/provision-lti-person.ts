@@ -94,7 +94,7 @@ export const ltiRoleIn = (channelType: ChannelEntityType, facts: Omit<LtiRoleFac
   if (role === null) return null;
   const roles: readonly string[] = hierarchy.getRoles(channelType);
   if (roles.includes(role)) return role;
-  log.warn('LTI role mapping answered no role of the channel type', { channelType, role, connectionId: facts.connection.id });
+  log.warn('LTI role mapping returned no role of the channel type', { channelType, role, connectionId: facts.connection.id });
   return hierarchy.getLeastPrivilegedRole(channelType);
 };
 

@@ -2,7 +2,7 @@
 
 // Boot smoke for a checkout or a new app: starts the dev stack, signs in as the seeded admin and opens the first pages.
 // Usage, from the app's repo root: [START='pnpm dev'] [EMAIL=<admin email>] [OUT_DIR=<dir>] node <cella>/cella/skills/verify/smoke-driver.mjs
-// START= (empty) attaches to a stack that already answers at the app's URLs.
+// START= (empty) attaches to a stack that already responds at the app's URLs.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,8 +15,8 @@ import { parseEnv } from 'node:util';
 const { chromium } = createRequire(join(process.cwd(), 'frontend/package.json'))('playwright');
 
 /** A two-hour session; the mint prints the cookie and a curl line holding this checkout's API URL. */
-function mintSession(email) {
-  const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:mint', email, '2'], { encoding: 'utf8' });
+function issueSession(email) {
+  const minted = spawnSync('pnpm', ['--silent', '--filter', 'backend', 'session:issue', email, '2'], { encoding: 'utf8' });
   const cookieMatch = /^([\w-]+-session-v\d+)=(\S+)$/m.exec(minted.stdout);
   const apiMatch = /^curl (\S+)\/me /m.exec(minted.stdout);
   if (!cookieMatch || !apiMatch) throw new Error(`Could not mint a session for ${email}:\n${minted.stdout}\n${minted.stderr}`);
@@ -33,7 +33,7 @@ if (!email) throw new Error('No admin email: set EMAIL, or ADMIN_EMAIL in .env.'
 const bootMs = 5 * 60_000;
 // The first signed-in page of a dev server compiles most of the app on demand
 const pageMs = 120_000;
-// The sign-in routes refuse a user agent that names a headless browser
+// The sign-in routes reject a user agent that names a headless browser
 const browserUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 const t0 = Date.now();
@@ -53,14 +53,14 @@ const fail = (message) => {
   throw new Error(message);
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const answers = (url, accept) =>
+const responds = (url, accept) =>
   fetch(url).then(
     (response) => accept(response.status),
     () => false,
   );
 
 // The session is a database row: the mint needs no running stack, and its output names the API URL.
-const session = mintSession(email);
+const session = issueSession(email);
 const { base, api } = session;
 log('target', { base, api, email: email, start: startCommand || '(attached)' });
 // Every service is a path under the app origin; a backend on its own port means a config from create-cella < 0.3.8
@@ -136,7 +136,8 @@ const signInWithPrintedLink = async () => {
 let browser = null;
 try {
   if (startCommand) {
-    if (await answers(base, (status) => status < 500)) fail(`Something already answers at ${base}. Stop it, or run with START= to smoke that stack.`);
+    if (await responds(base, (status) => status < 500))
+      fail(`Something already responds at ${base}. Stop it, or run with START= to smoke that stack.`);
     const [command, ...args] = startCommand.split(/\s+/);
     const out = openSync(logPath, 'w');
     stack = spawn(command, args, { detached: true, stdio: ['ignore', out, out] });
@@ -144,12 +145,12 @@ try {
   }
 
   const deadline = Date.now() + bootMs;
-  while (!((await answers(base, (status) => status < 500)) && (await answers(`${api}/health`, (status) => status < 300)))) {
+  while (!((await responds(base, (status) => status < 500)) && (await responds(`${api}/health`, (status) => status < 300)))) {
     if (stack && stack.exitCode !== null) fail(`The stack stopped while starting (exit ${stack.exitCode}): see ${logPath}`);
-    if (Date.now() > deadline) fail(`Nothing answered at ${base} and ${api}/health within ${bootMs / 60_000} minutes: see ${logPath}`);
+    if (Date.now() > deadline) fail(`Nothing responded at ${base} and ${api}/health within ${bootMs / 60_000} minutes: see ${logPath}`);
     await sleep(2000);
   }
-  check('the frontend and the API answer', true, { base, api, ms: Date.now() - t0 });
+  check('the frontend and the API respond', true, { base, api, ms: Date.now() - t0 });
 
   // The API reports the grade CDC gives itself; below healthy, no change reaches another tab.
   const cdcDeadline = Date.now() + 60_000;
@@ -163,7 +164,7 @@ try {
     await sleep(2000);
   }
   check('CDC is connected and reads the replication stream', cdc?.status === 'healthy', {
-    status: cdc?.status ?? 'no answer',
+    status: cdc?.status ?? 'no response',
     reason: cdc?.reason,
   });
 
@@ -171,7 +172,7 @@ try {
   const call = async (path, init) => {
     const headers = init ? { cookie, 'content-type': 'application/json' } : { cookie };
     const response = await fetch(`${api}${path}`, { method: init?.method, headers, body: init && JSON.stringify(init.body) });
-    if (!response.ok) fail(`${init?.method ?? 'GET'} ${path} answered ${response.status}`);
+    if (!response.ok) fail(`${init?.method ?? 'GET'} ${path} returned ${response.status}`);
     return response.json();
   };
   const { user } = await call('/me');

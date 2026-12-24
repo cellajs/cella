@@ -33,8 +33,8 @@ const lockPendingInstallation = async (txCtx: DbContext, { id, organizationId }:
 
 /** Rejects any scope not requested by the LTI tool or unsupported by the platform with 400 `lti_scope_not_grantable`. */
 const requireScopesGrantable = ({ client }: Pick<LtiInstallationRecord, 'client'>, grantedScopes: AccessScope[]) => {
-  const refused = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
-  if (refused) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: refused } });
+  const rejected = grantedScopes.find((scope) => !client.requestedScopes?.includes(scope) || scope !== ltiNrps.accessScope);
+  if (rejected) throw new AppError(400, 'lti_scope_not_grantable', 'warn', { meta: { scope: rejected } });
 };
 
 /** Rejects any personal field not requested by the LTI tool's claims with 400 `lti_field_not_requested`. */

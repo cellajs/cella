@@ -8,7 +8,7 @@ import { appConfig, servicePaths, type YjsDocKey } from 'shared';
 import { yjsCloseCodes, yjsMessageTypes } from 'shared/documents/yjs-protocol';
 import { verifyYjsToken, yjsTokenVerifyKey } from 'shared/documents/yjs-token';
 import type { WebSocket, WebSocketServer } from 'ws';
-import { applyFrame, peekMessageType, refuseFrame, removeSocket, sendPresence } from '../collab/relay';
+import { applyFrame, peekMessageType, rejectFrame, removeSocket, sendPresence } from '../collab/relay';
 import { joinCollab } from '../collab/sessions';
 import { heldBy, type Limit, releaseQueuedFrame, releaseSocket, socketLimit, takeQueuedFrame, takeSocket } from '../collab/tenant-parts';
 import { docKey, resourceLimits } from '../constants';
@@ -35,7 +35,7 @@ export interface SocketContext {
 const statusText = { 400: 'Bad Request', 403: 'Forbidden', 429: 'Too Many Requests', 500: 'Internal Server Error' } as const;
 
 /** WebSocket close codes and reasons when queued frame limits are exceeded. */
-const queuedFrameRefusals = {
+const queuedFrameRejections = {
   socket: { code: 1011, reason: 'Too many queued frames' },
   part: { code: 1013, reason: 'Tenant at its part of queued frames' },
   whole: { code: 1013, reason: 'Relay at its whole of queued frames' },
@@ -47,7 +47,7 @@ const appOrigin = new URL(appConfig.frontendUrl).origin;
 const tokenVerifyKey = yjsTokenVerifyKey(env.YJS_TOKEN_PUBLIC_KEY);
 
 /** Writes an HTTP error response and destroys the socket once flushed. */
-function refuseUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
+function rejectUpgrade(socket: Duplex, status: keyof typeof statusText, reason: string): void {
   if (socket.destroyed) return;
   const body = JSON.stringify({ reason });
   socket.once('finish', () => socket.destroy());
@@ -66,7 +66,7 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     decoding.readVarUint(decoder);
     token = decoding.readVarString(decoder);
   } catch {
-    refuseFrame(ctx.doc, ctx.userId, ws, 'Malformed renewal');
+    rejectFrame(ctx.doc, ctx.userId, ws, 'Malformed renewal');
     return;
   }
   const result = verifyYjsToken(token, tokenVerifyKey);
@@ -83,7 +83,7 @@ function renewToken(ctx: SocketContext, ws: WebSocket, data: Uint8Array): void {
     return;
   }
   if (!result.ok && result.reason === 'expired') log.debug('Yjs token in a renewal expired');
-  else log.warn(`Yjs token in a renewal refused for ${docKey(doc)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
+  else log.warn(`Yjs token in a renewal rejected for ${docKey(doc)}`, { userId: ctx.userId, reason: result.ok ? 'mismatch' : result.reason });
   ws.close(yjsCloseCodes.TokenInvalid, 'Invalid or expired token');
 }
 
@@ -118,7 +118,7 @@ export function setupUpgradeHandler(server: WebSocketServer): (req: IncomingMess
     admitUpgrade(server, req, socket, handOver).catch((err) => {
       log.error('WS upgrade failed', { err });
       if (handedOver) socket.destroy();
-      else refuseUpgrade(socket, 500, 'Upgrade failed');
+      else rejectUpgrade(socket, 500, 'Upgrade failed');
     });
   };
 }
@@ -133,20 +133,20 @@ async function admitUpgrade(
   const { origin } = req.headers;
   if (origin !== undefined && origin !== appOrigin) {
     log.warn('WS upgrade from another origin', { origin: origin.slice(0, 200) });
-    refuseUpgrade(socket, 403, 'Origin not allowed');
+    rejectUpgrade(socket, 403, 'Origin not allowed');
     return;
   }
 
   const url = parseTarget(req);
   if (!url) {
     log.warn('WS upgrade with a malformed request target');
-    refuseUpgrade(socket, 400, 'Malformed request');
+    rejectUpgrade(socket, 400, 'Malformed request');
     return;
   }
   const token = url.searchParams.get('token');
   if (!token) {
     log.warn('WS upgrade without a token');
-    refuseUpgrade(socket, 400, 'Missing token');
+    rejectUpgrade(socket, 400, 'Missing token');
     return;
   }
 
@@ -169,19 +169,19 @@ async function admitUpgrade(
   const entityId = url.pathname.replace(/^\/+/, '');
 
   if (!entityId) {
-    refuseUpgrade(socket, 400, 'Missing entityId');
+    rejectUpgrade(socket, 400, 'Missing entityId');
     return;
   }
 
   if (payload.entityId !== entityId) {
     log.warn('Token entityId mismatch', { tokenEntity: payload.entityId, requestedEntity: entityId });
-    refuseUpgrade(socket, 403, 'Token not valid for this entity');
+    rejectUpgrade(socket, 403, 'Token not valid for this entity');
     return;
   }
 
   const allowed = await checkConnectionRate(payload.userId);
   if (!allowed) {
-    refuseUpgrade(socket, 429, 'Too many connections');
+    rejectUpgrade(socket, 429, 'Too many connections');
     return;
   }
 
@@ -202,8 +202,8 @@ async function admitUpgrade(
   const { organizationId } = ctx.doc;
   const socketsFull = socketLimit(organizationId);
   if (socketsFull) {
-    log.warn('WS upgrade refused: open sockets at a limit', { organizationId, limit: socketsFull, held: heldBy(organizationId) });
-    refuseUpgrade(socket, 429, 'Too many open sockets');
+    log.warn('WS upgrade rejected: open sockets at a limit', { organizationId, limit: socketsFull, held: heldBy(organizationId) });
+    rejectUpgrade(socket, 429, 'Too many open sockets');
     return;
   }
   log.info(`Connection accepted for ${docKey(ctx.doc)}`, { userId: ctx.userId, organizationId });
@@ -219,13 +219,13 @@ async function admitUpgrade(
     };
     deadline = setTimeout(closeAtExpiry, Math.max(0, ctx.expiresAt - Date.now()));
     // Terminate sockets that fail to respond to periodic WebSocket pings.
-    let answered = true;
+    let alive = true;
     ws.on('pong', () => {
-      answered = true;
+      alive = true;
     });
     const heartbeat = setInterval(() => {
-      if (!answered) return ws.terminate();
-      answered = false;
+      if (!alive) return ws.terminate();
+      alive = false;
       ws.ping();
     }, resourceLimits.socket.pingIntervalMs);
     ws.once('close', () => {
@@ -266,17 +266,17 @@ export function setupConnectionHandler(server: WebSocketServer): void {
       // Ignore frames emitted by `ws` while closing.
       if (ws.readyState !== ws.OPEN) return;
       const messageType = peekMessageType(data);
-      if (messageType === null) return refuseFrame(doc, ctx.userId, ws, 'Malformed frame');
+      if (messageType === null) return rejectFrame(doc, ctx.userId, ws, 'Malformed frame');
       if (messageType === yjsMessageTypes.Renewal) return renewToken(ctx, ws, data);
       if (messageType === yjsMessageTypes.Awareness) {
         applyFrame(ctx, ws, data).catch((err) => log.error(`Error handling awareness for ${docKey(doc)}`, { err }));
         return;
       }
       // Enforce queued-frame memory caps; client reconnect re-syncs dropped frames.
-      const refused = takeQueuedFrame(organizationId, ws, data.length);
-      if (refused) {
-        log.warn('Sync frame refused: queued frames at a limit', { organizationId, limit: refused, held: heldBy(organizationId) });
-        ws.close(queuedFrameRefusals[refused].code, queuedFrameRefusals[refused].reason);
+      const rejected = takeQueuedFrame(organizationId, ws, data.length);
+      if (rejected) {
+        log.warn('Sync frame rejected: queued frames at a limit', { organizationId, limit: rejected, held: heldBy(organizationId) });
+        ws.close(queuedFrameRejections[rejected].code, queuedFrameRejections[rejected].reason);
         return;
       }
       void enqueueCharged(data);

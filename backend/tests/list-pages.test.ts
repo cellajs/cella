@@ -153,12 +153,12 @@ describe('List pages', async () => {
     let pageToken: string | undefined;
     do {
       const query = { maxPageSize: 2, ...(pageToken && { pageToken }) };
-      const answer = await call(listAttachments, {
+      const result = await call(listAttachments, {
         path: { organizationId: organization.id },
         query,
         headers: { ...defaultHeaders, Cookie: tenant.sessionCookie },
       });
-      const page = dataOf(answer);
+      const page = dataOf(result);
       pages.push(page);
       pageToken = page.nextPageToken;
     } while (pageToken && pages.length < 5);

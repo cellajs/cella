@@ -226,7 +226,7 @@ describe('CollaborativeBlockNote with Yjs on', () => {
       rebuilds: 0,
       unsaved: false,
       storageFailed: false,
-      refusal: null,
+      rejection: null,
     };
     const onCommit = vi.fn();
     await renderHost({ onCommit });

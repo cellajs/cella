@@ -6,11 +6,11 @@ import { guardedFetch } from '#/lib/guarded-fetch';
 import { clientMetadataFetchLimiter } from '#/middlewares/rate-limiter/limiters';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { adminRole } from '../fixtures';
-import { CookieJar, createTestOrganization, expectRefusal } from '../helpers';
+import { CookieJar, createTestOrganization, expectRejection } from '../helpers';
 import {
   authorizationCodeToken,
   installApp,
-  jsonAnswer,
+  jsonResponse,
   realGuardedFetch,
   registerApp,
   startTestOauthServer,
@@ -54,15 +54,15 @@ describe('authorization server fetch budget', async () => {
     vi.mocked(guardedFetch).mockImplementation(async (url, init) => {
       if (url === cimdId || url === sectorClientId) {
         fetched.push(url);
-        return jsonAnswer(url, 200, { ...cimdDocument, client_id: url, ...(url === sectorClientId && { sector_identifier_uri: sectorUri }) });
+        return jsonResponse(url, 200, { ...cimdDocument, client_id: url, ...(url === sectorClientId && { sector_identifier_uri: sectorUri }) });
       }
       if (url === sectorUri) {
         fetched.push(url);
-        return jsonAnswer(url, 200, [redirectUri]);
+        return jsonResponse(url, 200, [redirectUri]);
       }
       if (!new URL(url).hostname.endsWith(floodedHost)) return realGuardedFetch(url, init);
       fetched.push(url);
-      return jsonAnswer(url, 404, 'not found');
+      return jsonResponse(url, 404, 'not found');
     });
   });
   afterAll(async () => {
@@ -133,9 +133,9 @@ describe('authorization server fetch budget', async () => {
     const ip = randomIp();
     const before = fetched.length;
 
-    const refused = await spendBudget(ip);
-    expect(refused.headers.get('retry-after')).toBeTruthy();
-    expect(await refused.json()).toMatchObject({ error: 'too_many_requests' });
+    const rejected = await spendBudget(ip);
+    expect(rejected.headers.get('retry-after')).toBeTruthy();
+    expect(await rejected.json()).toMatchObject({ error: 'too_many_requests' });
     const sentOut = fetched.length - before;
     expect(sentOut).toBeGreaterThan(0);
     expect(sentOut).toBeLessThanOrEqual(fetchBudget);
@@ -176,9 +176,9 @@ describe('authorization server fetch budget', async () => {
       const details = (from: string) =>
         fetch(`${origin()}/oauth/interaction/${uid}/details`, { headers: { Cookie: browser.header(), 'x-forwarded-for': from } });
 
-      const refused = await details(ip);
-      await expectRefusal(refused, 429, 'too_many_requests');
-      expect(refused.headers.get('retry-after')).toBeTruthy();
+      const rejected = await details(ip);
+      await expectRejection(rejected, 429, 'too_many_requests');
+      expect(rejected.headers.get('retry-after')).toBeTruthy();
       expect(fetched.length).toBe(before);
 
       // Positive control: from another address the page fetches the document again and shows the consent.

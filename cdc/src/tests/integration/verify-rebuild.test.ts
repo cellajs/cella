@@ -430,18 +430,18 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await rebuildSyncCounters('lost_counters');
 
-      // The rebuild leaves the verify request open: the requester still gets a verify's answer.
+      // The rebuild leaves the verify request open: the requester still gets a verify's result.
       expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
       await clearSyncCounterRequest(cdcDb, 'verify');
     }, 60_000);
   });
 
   describe('the lost cases, between two subscriptions', () => {
-    const refused = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
+    const rejected = Object.assign(new Error('null value in column "organization_id"'), { code: '23502' });
 
     /** Runs `fn` while CDC is stuck on one change for longer than health allows. */
     const whileStalled = async (fn: () => Promise<void>) => {
-      replicationState.recordFailure('0/AB', refused);
+      replicationState.recordFailure('0/AB', rejected);
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + resourceLimits.health.stuckUnhealthyMs + 1000);
       try {
@@ -503,7 +503,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       expect(await rebuildsSince(since)).toEqual([]);
       expect(await confirmedPosition()).toBe(position);
-      expect(replicationState.failure).toMatchObject({ position: '0/AB', error: refused.message });
+      expect(replicationState.failure).toMatchObject({ position: '0/AB', error: rejected.message });
 
       // The change passes: the slot still holds the backlog, and the first acknowledgement ends the failure.
       await readAgain();
@@ -529,7 +529,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       // The incident keeps the failure: where CDC stood, and why.
       const [incident, ...others] = await incidentsSince(since);
       expect(others).toEqual([]);
-      expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: refused.message });
+      expect(incident).toMatchObject({ reason: 'lost_slot', positionFrom: '0/AB', error: rejected.message });
       expect(replicationState.failure).toBeNull();
       expect(metrics.lagBytes).toBeLessThan(resourceLimits.health.walLagUnhealthyBytes);
 
@@ -564,7 +564,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect((await counts())['e:c:attachment']).toBe(await existingAttachments());
     }, 60_000);
 
-    it('answers a request with the rebuild a lost case starts: one rebuild, not two', async () => {
+    it('completes a request with the rebuild a full reset starts: one rebuild, not two', async () => {
       await stopReading();
       await requestSyncCounters(cdcDb, 'rebuild');
       await cdcDb.execute(sql`TRUNCATE channel_counters`);
@@ -579,7 +579,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
     }, 60_000);
   });
 
-  describe('requests, answered while CDC reads', () => {
+  describe('requests, completed while CDC reads', () => {
     it('verifies when asked through the sync state, as `pnpm sync verify` does', async () => {
       await readingWithNoFence();
       const before = await dbNow();
@@ -587,7 +587,11 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       startCounterVerifySchedule();
       try {
-        expect(await awaitSyncCounterResult(cdcDb, 'verify', since, 30)).toEqual({ answered: true, differences: [], generation: await generation() });
+        expect(await awaitSyncCounterResult(cdcDb, 'verify', since, 30)).toEqual({
+          responded: true,
+          differences: [],
+          generation: await generation(),
+        });
         await waitFor(async () => (await findSyncCounterRequest(cdcDb)) === null, 5000, 'the request taken out');
       } finally {
         stopCounterVerifySchedule();
@@ -596,7 +600,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       expect(await rebuildsSince(before)).toEqual([]);
     }, 60_000);
 
-    it('answers a verify that found the books wrong with what differed, after it rebuilt them', async () => {
+    it('responds to a verify that found the sync counters wrong with what differed, after it rebuilt them', async () => {
       await readingWithNoFence();
       const existing = await existingAttachments();
       await setCounts({ 'e:c:attachment': existing + 3 });
@@ -604,9 +608,9 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await processSyncCounterRequests();
 
-      const answer = await awaitSyncCounterResult(cdcDb, 'verify', since, 5);
-      expect(answer).toEqual({
-        answered: true,
+      const result = await awaitSyncCounterResult(cdcDb, 'verify', since, 5);
+      expect(result).toEqual({
+        responded: true,
         differences: [{ channelKey: organizationId, key: 'e:c:attachment', stored: existing + 3, counted: existing }],
         generation: await generation(),
       });
@@ -622,7 +626,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       await processSyncCounterRequests();
 
-      expect(await awaitSyncCounterResult(cdcDb, 'rebuild', since, 5)).toEqual({ answered: true, differences: [], generation: await generation() });
+      expect(await awaitSyncCounterResult(cdcDb, 'rebuild', since, 5)).toEqual({ responded: true, differences: [], generation: await generation() });
       expect(await rebuildsSince(since)).toEqual(['requested']);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       expect(replicationState.client).toBe(replicationClient);
@@ -648,7 +652,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       });
       expect(await verifying).toEqual([]);
 
-      // The request waited: the next poll answers it.
+      // The request waited: the next poll completes it.
       expect(await findSyncCounterRequest(cdcDb)).toBe('rebuild');
       await processSyncCounterRequests();
       expect(await rebuildsSince(since)).toEqual(['requested']);
@@ -671,21 +675,21 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Without a subscription no verify runs: the request stays.
       expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(false);
 
       await readAgain();
       await processSyncCounterRequests();
 
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(true);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
       // Asked for once that day: the next poll writes no second request.
       await processSyncCounterRequests();
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 
-    it('must not verify again at once after a verify that gave no answer: a recount that cannot finish does not run back to back', async () => {
+    it('must not verify again at once after a verify that wrote no response: a recount that cannot finish does not run back to back', async () => {
       await readingWithNoFence();
-      // The verify recounts, and then cannot write its answer.
+      // The verify recounts, and then cannot write its response.
       await cdcDb.execute(sql`ALTER TABLE sync_state RENAME TO sync_state_away`);
       try {
         expect(await verifySyncCounters()).toBeNull();
@@ -699,7 +703,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
 
       // Still asked for, and not tried: the next poll is five seconds away, the next verify ten minutes.
       expect(await findSyncCounterRequest(cdcDb)).toBe('verify');
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(false);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(false);
 
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(Date.now() + resourceLimits.books.verifyRetryMs + 1000);
@@ -709,7 +713,7 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
         vi.useRealTimers();
       }
 
-      expect(((await syncState()).answeredAt ?? '') > since).toBe(true);
+      expect(((await syncState()).respondedAt ?? '') > since).toBe(true);
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
 
@@ -727,13 +731,13 @@ describe.skipIf(!ready)('Verify and rebuild (integration)', () => {
       await clearSyncCounterRequest(cdcDb, 'verify');
     }, 60_000);
 
-    it('takes a request back that no CDC process answered in time', async () => {
+    it('takes a request back that no CDC process responded to in time', async () => {
       await stopReading();
       const since = await requestSyncCounters(cdcDb, 'verify');
 
-      const answer = await awaitSyncCounterResult(cdcDb, 'verify', since, 1);
+      const result = await awaitSyncCounterResult(cdcDb, 'verify', since, 1);
 
-      expect(answer).toMatchObject({ answered: false, differences: [] });
+      expect(result).toMatchObject({ responded: false, differences: [] });
       expect(await findSyncCounterRequest(cdcDb)).toBeNull();
     }, 60_000);
   });

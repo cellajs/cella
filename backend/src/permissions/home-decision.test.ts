@@ -64,11 +64,11 @@ const stored = { id: 'task-1', organizationId: org, projectId: p1, createdBy: 'c
 
 /** A move places the row as a create would: what decides is the destination, never the home the row leaves. */
 describe('the home a create and a move take', () => {
-  it('refuses a move into a project the caller reads without a create grant', async () => {
+  it('rejects a move into a project the caller reads without a create grant', async () => {
     await expect(resolveRowHome(cleo, task, { projectId: p2 }, stored, { hierarchy })).rejects.toMatchObject({ status: 403, type: 'forbidden' });
   });
 
-  it('answers a project the caller cannot read as a home that does not exist', async () => {
+  it('treats a project the caller cannot read as a home that does not exist', async () => {
     await expect(resolveRowHome(cleo, task, { projectId: p3 }, stored, { hierarchy })).rejects.toMatchObject({ status: 404, type: 'not_found' });
   });
 

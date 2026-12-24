@@ -65,18 +65,18 @@ import { expectClosedWith, expectStillOpen, readStream } from './security/sessio
 import { createAppClient } from './test-client';
 import { setTestConfig } from './test-utils';
 
-// The context mapping answers as the template's until a test gives contexts a channel below the organization.
+// The context mapping behaves as the template's until a test gives contexts a channel below the organization.
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal());
   return {
     ...template,
     ltiContextChannelType: vi.fn(template.ltiContextChannelType),
     createLtiContextChannel: vi.fn(template.createLtiContextChannel),
   };
 });
-// `ltiContextTypes` answers as the template's until a test makes the organization no context.
+// `ltiContextTypes` behaves as the template's until a test makes the organization no context.
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: vi.fn(template.ltiContextTypes) };
 });
 
@@ -199,7 +199,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     return { started, idToken, response: await finish({ id_token: idToken, state: started.state, storage_value: started.value }, headers) };
   }
 
-  const expectRefusalPage = async (response: Response, status: number, type: ErrorKey, entityType?: string) => {
+  const expectRejectionPage = async (response: Response, status: number, type: ErrorKey, entityType?: string) => {
     expect(response.status).toBe(status);
     const text = resourceErrorTexts(type, entityType)?.text ?? new AppError(400, type, 'info').message;
     expect(decodeHtml(await response.text())).toContain(text);
@@ -233,7 +233,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // An attacker holds a platform registration of their own, a launch of someone else, or a frame beside the app's.
-  it('refuses forged, replayed, misdirected and incomplete launches, and creates no account for them', async () => {
+  it('rejects forged, replayed, misdirected and incomplete launches, and creates no account for them', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const other = await connect(await fakePlatform('platform-b'));
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -403,19 +403,19 @@ describe('LTI launch at the app as an LTI tool', async () => {
       },
     ];
     for (const row of rows)
-      await expectRefusalPage(await row.run(), row.status, row.type).catch((err) => Promise.reject(new Error(`${row.name}: ${err}`)));
+      await expectRejectionPage(await row.run(), row.status, row.type).catch((err) => Promise.reject(new Error(`${row.name}: ${err}`)));
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'))).toHaveLength(0);
 
     // A launch is spent once: the same token and value again find no nonce.
     const valid = await launch(connected);
     expect(valid.response.status).toBe(303);
     const replay = await finish({ id_token: valid.idToken, state: valid.started.state, storage_value: valid.started.value });
-    await expectRefusalPage(replay, 401, 'lti-nonce_not_found');
+    await expectRejectionPage(replay, 401, 'lti-nonce_not_found');
   });
 
   // Attack: an Instructor, whom the template maps to the most privileged role, gets the organization's least role.
   // Canvas sends institution Administrator to anyone who administers any of its accounts: only a context role provisions.
-  it('provisions a Learner and an Instructor at the least privileged role, and refuses institution roles alone and no roles', async () => {
+  it('provisions a Learner and an Instructor at the least privileged role, and rejects institution roles alone and no roles', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const roleOf = async (sub: string) => {
       const [identity] = await db.select().from(identitiesTable).where(eq(identitiesTable.subject, sub));
@@ -431,7 +431,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       ['lms-staff', [lisInstitutionRoles.staff]],
       ['lms-nobody', []],
     ] as const) {
-      await expectRefusalPage((await launch(connected, { sub, [ltiClaims.roles]: roles })).response, 403, 'lti_launch_no_roles');
+      await expectRejectionPage((await launch(connected, { sub, [ltiClaims.roles]: roles })).response, 403, 'lti_launch_no_roles');
       expect(await roleOf(sub)).toBeUndefined();
     }
   });
@@ -468,7 +468,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(laterUser.id).not.toBe(embeddedUser.id);
     expect((await userOf(embeddedHeaders(embedded))).id).toBe(embeddedUser.id);
 
-    // A launch's account has no proven address: `anonymousGuard` refuses it what it refuses a guest, such as an organization.
+    // A launch's account has no proven address: `anonymousGuard` rejects it what it rejects a guest, such as an organization.
     const created = await fetchApp('/organizations:batch-create', {
       method: 'POST',
       headers: { ...embeddedHeaders(embedded), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
@@ -527,7 +527,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     await recheckStreamSessions();
     expectStillOpen(userId, stream);
 
-    // Attack: an open stream of a disabled connection's session would keep delivering while requests answer 401.
+    // Attack: an open stream of a disabled connection's session would keep delivering while requests are rejected with 401.
     await db.update(connectionsTable).set({ status: 'disabled' }).where(eq(connectionsTable.id, connected.connection.id));
     await recheckStreamSessions();
     await expectClosedWith(stream, 'access_changed');
@@ -553,7 +553,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Attack: a page on the platform's site sends the browser key cookie and may hold a token that left the frame.
-  it('refuses cross-site writes on the embedded session', async () => {
+  it('rejects cross-site writes on the embedded session', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const embedded = await embeddedSessionOf(fetchApp, (await launch(connected)).response);
     const unredeemed = (await launch(connected, {}, connected.platform, { Cookie: embedded.cookie })).response;
@@ -570,7 +570,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
         init: { method: 'POST', headers: { ...crossSite, 'Content-Type': 'text/plain' }, body: JSON.stringify({ code: handoffCodeOf(unredeemed) }) },
       },
     ];
-    // The app's origin check refuses each before it reads a session.
+    // The app's origin check rejects each before it reads a session.
     for (const row of rows) expect([row.name, (await fetchApp(row.path, row.init)).status]).toEqual([row.name, 403]);
     expect((await fetchApp('/me', { headers: embeddedHeaders(embedded) })).status).toBe(200);
   });
@@ -599,13 +599,13 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Attack: a platform keeps launching into a suspended tenant or an ended demo; the demo's end needs no write.
-  it('refuses launches into a suspended tenant or a demo past its end as an unknown platform, and seats no one', async () => {
+  it('rejects launches into a suspended tenant or a demo past its end as an unknown platform, and seats no one', async () => {
     const hour = 60 * 60 * 1000;
     const written = async () => ({
       memberships: (await db.select().from(membershipsTable)).length,
       identities: (await db.select().from(identitiesTable)).length,
     });
-    const refusesLaunches = async (connected: Connected) => {
+    const rejectsLaunches = async (connected: Connected) => {
       const handedOver = (await launch(connected)).response;
       expect(handedOver.status).toBe(303);
       const started = await login(connected);
@@ -614,14 +614,18 @@ describe('LTI launch at the app as an LTI tool', async () => {
         const query = new URLSearchParams({ iss: connected.issuer, client_id: connected.clientId, login_hint: 'hint' });
         expect((await fetchApp(`/auth/lti/login?${query}`)).status).toBe(401);
         const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
-        await expectRefusalPage(await finish({ id_token: idToken, state: started.state, storage_value: started.value }), 401, 'lti_platform_unknown');
+        await expectRejectionPage(
+          await finish({ id_token: idToken, state: started.state, storage_value: started.value }),
+          401,
+          'lti_platform_unknown',
+        );
         expect((await redeemHandoff(fetchApp, handoffCodeOf(handedOver), browserKeyCookieOf(handedOver)?.pair ?? '')).status).toBe(401);
         expect(await written()).toEqual(before);
       };
     };
 
     const suspended = await connect(await fakePlatform('platform-a'));
-    const afterSuspension = await refusesLaunches(suspended);
+    const afterSuspension = await rejectsLaunches(suspended);
     await db.update(tenantsTable).set({ status: 'suspended' }).where(eq(tenantsTable.id, suspended.org.id));
     invalidateCache.tenant(suspended.org.id);
     await afterSuspension();
@@ -632,7 +636,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .insert(organizationsTable)
       .values({ ...mockOrganization(), id: demoId })
       .returning();
-    const afterItsEnd = await refusesLaunches(await connect(await fakePlatform('platform-b'), { org: demoOrg }));
+    const afterItsEnd = await rejectsLaunches(await connect(await fakePlatform('platform-b'), { org: demoOrg }));
     vi.useFakeTimers({ toFake: ['Date'] });
     onTestFinished(() => {
       vi.useRealTimers();
@@ -793,7 +797,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   }
 
   // Attack: a person the member limit keeps out of an invitation does not walk in by launching; a member always does.
-  it('refuses a launch that needs a seat when the member limit leaves none, and lets a member in', async () => {
+  it('rejects a launch that needs a seat when the member limit leaves none, and lets a member in', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
@@ -801,13 +805,13 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
     await limitMembers(connected);
 
-    await expectRefusalPage((await launch(connected)).response, 403, 'lti_member_limit');
+    await expectRejectionPage((await launch(connected)).response, 403, 'lti_member_limit');
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.provider, connected.issuer))).toHaveLength(1);
     expect((await launch(connected, { sub: 'lms-member' })).response.status).toBe(303);
   });
 
-  // Attack: an archive refuses joining a channel, and a launch is no way around it; a member is never locked out.
-  it('refuses a launch that would add a person to an archived course, and lets a member in with the role they hold', async () => {
+  // Attack: an archive rejects joining a channel, and a launch is no way around it; a member is never locked out.
+  it('rejects a launch that would add a person to an archived course, and lets a member in with the role they hold', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const member = await createFactorOrgUser(connected.org.id, `lti-${nanoid(8)}`, adminRole);
     await db
@@ -816,7 +820,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     // The template's course is the organization, which only a direct write archives.
     await db.update(organizationsTable).set({ archived: true }).where(eq(organizationsTable.id, connected.org.id));
 
-    await expectRefusalPage((await launch(connected)).response, 403, 'channel_archived', 'organization');
+    await expectRejectionPage((await launch(connected)).response, 403, 'channel_archived', 'organization');
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.provider, connected.issuer))).toHaveLength(1);
     expect((await launch(connected, { sub: 'lms-member' })).response.status).toBe(303);
     expect(await orgMembershipOf(member.id, connected.org.id)).toMatchObject({ role: adminRole });
@@ -830,7 +834,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const admin = { [ltiClaims.roles]: [lisInstitutionRoles.administrator] };
 
     for (const changes of outsideCourse)
-      await expectRefusalPage((await launch(connected, { sub: 'lms-stranger', ...admin, ...changes })).response, 403, 'lti_launch_no_context');
+      await expectRejectionPage((await launch(connected, { sub: 'lms-stranger', ...admin, ...changes })).response, 403, 'lti_launch_no_context');
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.kind, 'lti'))).toHaveLength(0);
 
     // An identity the tenant knows from the platform is not enough: its account must hold a seat.
@@ -843,7 +847,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       subject: 'lms-seatless',
       email: null,
     });
-    await expectRefusalPage(
+    await expectRejectionPage(
       (await launch(connected, { sub: 'lms-seatless', [ltiClaims.context]: undefined })).response,
       403,
       'lti_launch_no_context',
@@ -1082,7 +1086,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     const { toolSide, platformSide, connection, installationId } = await registerAppAtItself(oauth.issuer);
     await approveLtiTool(platformSide, installationId, { releasedFields: ['name'], grantedScopes: ['member:read'] });
     const resourceLinkId = await placeLtiTool(platformSide, installationId);
-    const { initiation, loginPage, put, answer, get, idToken, finished } = await launchLtiTab(
+    const { initiation, loginPage, put, authResponse, get, idToken, finished } = await launchLtiTab(
       oauth.issuer,
       { platformSide, resourceLinkId },
       platformSide.admin.sessionCookie,
@@ -1091,7 +1095,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(initiation.action).toBe(`${appConfig.apiAuthUrl}/lti/login?lti_storage_target=_parent`);
     expect(loginPage.headers.get('Content-Security-Policy')).toContain(`frame-ancestors ${new URL(appConfig.oauthUrl).origin}`);
     expect(put).toMatchObject({ subject: 'lti.put_data', origin: new URL(appConfig.oauthUrl).origin });
-    expect(answer.action).toBe(ltiLaunchUrl());
+    expect(authResponse.action).toBe(ltiLaunchUrl());
     expect(get).toMatchObject({ subject: 'lti.get_data', key: put.key });
     return { toolSide, platformSide, connection, claims: decodeJwt(idToken), finished };
   }
@@ -1137,7 +1141,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       expect(claims).not.toHaveProperty(ltiClaims.context);
       expect(claims).not.toHaveProperty(ltiClaims.namesRoleService);
       expect(claims[ltiClaims.roles]).toEqual([lisInstitutionRoles.administrator]);
-      await expectRefusalPage(finished, 403, 'lti_launch_no_context');
+      await expectRejectionPage(finished, 403, 'lti_launch_no_context');
       expect(await db.select().from(identitiesTable).where(eq(identitiesTable.organizationId, toolSide.org.id))).toEqual([]);
     } finally {
       vi.mocked(ltiContextTypes).mockReset();

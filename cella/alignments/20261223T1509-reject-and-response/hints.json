@@ -1,0 +1,8 @@
+[
+  {
+    "type": "rename",
+    "kind": "column",
+    "from": ["public", "sync_state", "answered_at"],
+    "to": ["public", "sync_state", "responded_at"]
+  }
+]

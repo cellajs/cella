@@ -4,7 +4,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
-import { autoPostPage, launchRefusalPage } from '#/modules/lti-platform/helpers/launch-pages';
+import { autoPostPage, launchRejectionPage } from '#/modules/lti-platform/helpers/launch-pages';
 import { ltiLaunchRoutes, ltiMemberRoutes, ltiPlatformRoutes, ltiResourceLinkRoutes, ltiTabRoutes } from '#/modules/lti-platform/lti-platform-routes';
 import {
   approveLtiInstallationOp,
@@ -95,13 +95,13 @@ export const ltiResourceLinkHandlers = resourceLinks;
 
 const launches = new OpenAPIHono<Env>();
 
-// A 401 answers a refusal page too: the frame shows the outcome either way.
+// A 401 carries a rejection page too: the frame shows the outcome either way.
 launches.openapi(ltiLaunchRoutes.initiateLtiLaunchLogin, async (ctx) => {
   try {
     return autoPostPage(ctx, await initiateLtiLoginOp(ctx.req.valid('query').token));
   } catch (err) {
     if (!(err instanceof AppError) || err.status !== 401) throw err;
-    return launchRefusalPage(ctx, err);
+    return launchRejectionPage(ctx, err);
   }
 });
 

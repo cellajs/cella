@@ -32,10 +32,10 @@ async function clearBundleStorage(removed: BundleModel[]) {
 export async function deleteBundlesOp(ctx: ActorContext, ids: string[], stx?: Pick<StxBase, 'mutationId' | 'sourceId'>) {
   const {
     results,
-    refusedIds,
+    rejectedIds,
     onDeleteResult: removed = [],
   } = await deleteProductsOp(ctx, { entityType: 'bundle', table: bundlesTable, ids, stx, onDelete: async (_txCtx, deleted) => deleted });
 
   await clearBundleStorage(removed);
-  return { results, refusedIds };
+  return { results, rejectedIds };
 }

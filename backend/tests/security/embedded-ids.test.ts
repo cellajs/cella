@@ -36,7 +36,7 @@ vi.mock('shared', async (importOriginal) => {
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** A host row answers with the fields of the rows it embeds: it keeps only the ids its writer reads. */
+/** A host row is returned with the fields of the rows it embeds: it keeps only the ids its writer reads. */
 describe('Embedded ids and create homes', async () => {
   // A member reads only the attachments it created: the admin's rows stand in for a channel the member is not in.
   assumeMemberAttachmentPolicy({ read: 'own' });
@@ -124,7 +124,7 @@ describe('Embedded ids and create homes', async () => {
     });
   });
 
-  it('answers a create in a home the caller cannot read as one in a home that does not exist', async () => {
+  it('responds to a create in a home the caller cannot read as to one in a home that does not exist', async () => {
     // The home a create names: a channel below the organization in the body, or else the organization in the path.
     const [homeKey] = Object.keys(homeColumns(plan));
     const unreadablePlan = homeKey ? await seedAttachmentHome(organization, admin.id) : undefined;

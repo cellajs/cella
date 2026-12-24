@@ -5,7 +5,7 @@ import { type DeepChannelType, type DeepRole, deepBinding } from 'shared/testing
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorBinding } from '#/core/context';
 import { lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti-vocabulary';
-import { holdsLtiTabs, linkContext, ltiTabRefusal } from '#/modules/lti-platform/helpers/context-channel';
+import { holdsLtiTabs, linkContext, ltiTabBlockReason } from '#/modules/lti-platform/helpers/context-channel';
 import { ltiLaunchRoles } from '#/modules/lti-platform/helpers/lti-roles';
 import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 
@@ -17,7 +17,7 @@ vi.mock('shared', async (importOriginal) => {
   const editors = new Set(['admin', 'staff', 'owner']);
   const rules = configureDeepPermissions(({ entityType, channels }) => {
     if (!['organization', 'course', 'courseSection', 'project'].includes(entityType)) return;
-    // The template sets the participant's cell and refuses a row for it.
+    // The template sets the participant's cell and rejects a row for it.
     for (const roles of Object.values(channels))
       for (const [role, build] of Object.entries(roles)) if (role !== 'participant') build({ read: 1, update: editors.has(role) ? 1 : 0 });
   }, nested);
@@ -40,7 +40,7 @@ vi.mock('shared', async (importOriginal) => {
 });
 
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) => {
-  const template = (await import('./lti-template-answers')).templateLaunchContext(await importOriginal());
+  const template = (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal());
   return { ...template, ltiContextTypes: (channelType: string) => (channelType === 'courseSection' ? null : [lisContextTypes.group]) };
 });
 
@@ -91,7 +91,7 @@ describe('LTI roles and audiences on a nested hierarchy', () => {
     expect(holdsLtiTabs(courseSection)).toBe(false);
     expect(linkContext({ channelType: courseSection, channelId: 's1' })).toBeNull();
     const tab = { link: { enabled: true, channelType: courseSection, channelId: 's1' }, account: { status: 'active' as const } };
-    expect(ltiTabRefusal({ ...tab, installation: { channelTypes: [course, courseSection] }, archivedChannelIds: new Set() })).toBe(
+    expect(ltiTabBlockReason({ ...tab, installation: { channelTypes: [course, courseSection] }, archivedChannelIds: new Set() })).toBe(
       'lti_tab_type_holds_no_tabs',
     );
   });

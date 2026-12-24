@@ -93,7 +93,7 @@ describe('upgrade: a closing socket', () => {
 });
 
 describe('upgrade: Saved', () => {
-  it('answers Step2 and update frames one by one in the order the socket sent them, each once it is handled', async () => {
+  it('responds to Step2 and update frames one by one in the order the socket sent them, each once it is handled', async () => {
     const doc = 'doc-saved-order';
     const editor = await open('user-a', doc);
     await until(() => socketCount(doc) === 1);

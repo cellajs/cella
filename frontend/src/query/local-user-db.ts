@@ -66,7 +66,7 @@ export interface YDocUpdateEntry extends YDocKey {
 }
 
 /** Why edits can never be saved; `replaced` means the server reseeded the document. */
-export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'refused';
+export type ParkReason = 'deleted' | 'denied' | 'replaced' | 'rejected';
 
 /** Parked edits: they can never be saved, and stay until the user copies or discards them. */
 export interface ParkedYDocEntry extends YjsDocKey {
@@ -164,6 +164,15 @@ export class LocalUserDatabase extends Dexie {
         .modify((entry: Record<string, unknown>) => {
           entry.seedId = entry.generation;
           delete entry.generation;
+        }),
+    );
+    // Version 4 stored the fourth park reason under another word: a reason outside the other three is that one.
+    this.version(5).upgrade((tx) =>
+      tx
+        .table('unsaveableYDocs')
+        .toCollection()
+        .modify((entry: Record<string, unknown>) => {
+          if (entry.reason !== 'deleted' && entry.reason !== 'denied' && entry.reason !== 'replaced') entry.reason = 'rejected';
         }),
     );
 

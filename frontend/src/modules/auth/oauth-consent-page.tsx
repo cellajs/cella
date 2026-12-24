@@ -15,10 +15,10 @@ import { ScopeBadges } from '~/modules/common/scope-badges';
 import { Spinner } from '~/modules/common/spinner';
 import { Button } from '~/modules/ui/button';
 
-const refusalLabels: Record<NonNullable<ConsentDetails['refusal']>, TKey> = {
-  not_a_member: 'c:oauth_refusal.not_a_member',
-  unregistered_clients_not_allowed: 'c:oauth_refusal.unregistered_clients_not_allowed',
-  app_not_installed: 'c:oauth_refusal.app_not_installed',
+const rejectionLabels: Record<NonNullable<ConsentDetails['rejection']>, TKey> = {
+  not_a_member: 'c:oauth_rejection.not_a_member',
+  unregistered_clients_not_allowed: 'c:oauth_rejection.unregistered_clients_not_allowed',
+  app_not_installed: 'c:oauth_rejection.app_not_installed',
 };
 
 export function OAuthConsentPage() {
@@ -36,11 +36,11 @@ export function OAuthConsentPage() {
     void navigate({ to: '/auth/authenticate', search: { redirect }, replace: true });
   }, [unauthenticated, navigate, uid]);
 
-  // An expired or unknown interaction is an answer, not a wait.
+  // An expired or unknown interaction is a response, not a wait.
   if (error && !unauthenticated) return <ErrorNotice error={error} boundary="auth" />;
   if (isPending || !data) return <Spinner size="lg" />;
 
-  const { client, redirectHost, scopes, refusal, organization } = data;
+  const { client, redirectHost, scopes, rejection, organization } = data;
 
   return (
     <>
@@ -59,14 +59,14 @@ export function OAuthConsentPage() {
         <ScopeBadges scopes={scopes} withLabels />
       </div>
 
-      {refusal ? (
-        <p className="text-destructive text-center text-sm">{t(refusalLabels[refusal])}</p>
+      {rejection ? (
+        <p className="text-destructive text-center text-sm">{t(rejectionLabels[rejection])}</p>
       ) : (
         <p className="text-muted-foreground text-center text-xs">{t('c:oauth_consent_user.text', { name: data.user.name })}</p>
       )}
 
       <div className="flex flex-col gap-2">
-        <Button size="block" loading={deciding && accepting} disabled={deciding || !!refusal} onClick={() => decide(true)}>
+        <Button size="block" loading={deciding && accepting} disabled={deciding || !!rejection} onClick={() => decide(true)}>
           {t('c:accept')}
         </Button>
         <Button variant="glass" size="block" loading={deciding && !accepting} disabled={deciding} onClick={() => decide(false)}>

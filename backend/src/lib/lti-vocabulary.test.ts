@@ -6,7 +6,7 @@ import { isLisContextRole, isLisRole, lisContextRoles, lisInstitutionRoles, lisR
 const membership = 'http://purl.imsglobal.org/vocab/lis/v2/membership';
 
 // Contract: only a context role of LTI Core 1.3 A.2.3 may come by its short name; any other name is no LIS role.
-// The template's mapping admits nobody by a non-LIS name, and a role answer of only such names fails at boot.
+// The template's mapping admits nobody by a non-LIS name, and a returned role list of only such names fails at boot.
 describe('LIS roles', () => {
   it.each([
     ['Learner', lisContextRoles.learner],

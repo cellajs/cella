@@ -9,12 +9,12 @@ import { waitlistApprovedEmail } from '../../../../emails';
 
 /**
  * Approves waitlist submissions: each address may sign up and create its own organization, and is told by email.
- * A submission of another kind, one approved before, or one whose address an account has proven comes back in `refusedIds`.
+ * A submission of another kind, one approved before, or one whose address an account has proven comes back in `rejectedIds`.
  */
 export async function approveSubmissionsOp(ctx: UserContext, ids: string[]) {
   const approved = await approveWaitlistSubmissions(ctx, { ids, approvedBy: ctx.var.user.id });
   const approvedIds = new Set(approved.map(({ id }) => id));
-  const refusedIds = ids.filter((id) => !approvedIds.has(id));
+  const rejectedIds = ids.filter((id) => !approvedIds.has(id));
 
   if (approved.length) {
     // An approval stands without its email: the address can still sign up from the sign-in page.
@@ -23,5 +23,5 @@ export async function approveSubmissionsOp(ctx: UserContext, ids: string[]) {
   }
 
   log.info('Waitlist submissions approved', { count: approved.length });
-  return { results: [], refusedIds };
+  return { results: [], rejectedIds };
 }

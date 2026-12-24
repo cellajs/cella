@@ -55,7 +55,7 @@ export function AttachmentsTable({ channel }: AttachmentsTableProps) {
   const canonical = useQuery({ ...canonicalOptions, enabled: unfiltered, select: selectUnfilteredRows });
 
   const queryOptions = attachmentsListQueryOptions({ organizationId, q, orderBy, kinds, shared });
-  // No placeholder: after the unfiltered list it would be an earlier search's answer. The table keeps the rows it showed.
+  // No placeholder: after the unfiltered list it would be an earlier search's response. The table keeps the rows it showed.
   const filtered = useInfiniteRows({ ...queryOptions, enabled: !unfiltered, placeholderData: undefined });
 
   // The canonical query holds every row: its paging has no next page.

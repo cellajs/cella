@@ -99,9 +99,9 @@ describe('readWholeList', () => {
       let mostInFlight = 0;
       const fetchPage = async (page: PageRequest) => {
         mostInFlight = Math.max(mostInFlight, ++inFlight);
-        const answer = await endpoint(page);
+        const response = await endpoint(page);
         inFlight--;
-        return answer;
+        return response;
       };
       expect(await read(fetchPage)).toEqual(all);
       expect(endpoint.mock.calls.every(([{ maxPageSize, skip }]) => maxPageSize <= 1000 && !skip)).toBe(true);
@@ -130,7 +130,7 @@ describe('readWholeList', () => {
     expect(endpoint).toHaveBeenCalledTimes(8);
   });
 
-  it('stops at a short page under a total far above the list, reads the list again, and refuses to return short', async () => {
+  it('stops at a short page under a total far above the list, reads the list again, and never returns short', async () => {
     const endpoint = backend(rowsOf(1500), { reportedTotal: 10_000_000 });
     await expect(read(endpoint)).rejects.toMatchObject({ name: 'IncompleteReadError' });
     // Four passes of two pages
@@ -268,10 +268,10 @@ describe('readWholeList', () => {
   it('waits out a rate limit and reads on, and stops at once when the signal aborts', async () => {
     const all = rowsOf(3);
     const endpoint = backend(all);
-    let refused = false;
+    let rejected = false;
     const limited = async (page: PageRequest) => {
-      if (!refused) {
-        refused = true;
+      if (!rejected) {
+        rejected = true;
         throw new ApiError({ status: 429, retryAfter: 1 });
       }
       return endpoint(page);
@@ -348,7 +348,7 @@ async function churnRead(seed: number, rate: number, mix: Partial<Record<Write, 
     }
   };
   let served = 0;
-  // A plain counter: a spy keeps every answer, which a few hundred reads make heavy
+  // A plain counter: a spy keeps every result, which a few hundred reads make heavy
   const fetchPage = async (request: PageRequest) => {
     if (served++ > 0) for (let budget = rate; budget > 0; budget--) if (random() < budget) write();
     return servePage(list, request, 50);

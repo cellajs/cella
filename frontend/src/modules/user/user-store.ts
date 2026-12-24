@@ -65,7 +65,7 @@ export const useUserStore = create<UserStoreState>()(
       immer((set, get) => ({
         ...initStore,
         updateUser: (user) => {
-          // A save can answer after its session ended or another user took this browser: only the signed-in user's own row is stored.
+          // A save can return after its session ended or another user took this browser: only the signed-in user's own row is stored.
           if (get().user?.id !== user.id) return;
           set((state) => ({ user: { ...state.user, ...user }, lastUser: { id: user.id, email: user.email } }));
 

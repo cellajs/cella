@@ -88,7 +88,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@cellajs/cli": "^0.23.2",
+    "@cellajs/cli": "^0.24.0",
     "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/rollup": "^3.1.1",
     "@sentry/vite-plugin": "^11.29.0",

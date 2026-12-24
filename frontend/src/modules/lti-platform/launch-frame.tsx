@@ -7,7 +7,7 @@ import { getErrorInfo } from '~/lib/get-error-info';
 import { ContentPlaceholder } from '~/modules/common/content-placeholder';
 import { Spinner } from '~/modules/common/spinner';
 import { channelOrganizationId } from '~/modules/entities/channel-organization-id';
-import { answerStorageMessage, type PlatformStorage } from '~/modules/lti-platform/platform-storage';
+import { type PlatformStorage, replyToStorageMessage } from '~/modules/lti-platform/platform-storage';
 import { type ResourceLinkChannel, useStartLtiLaunchMutation } from '~/modules/lti-platform/query';
 import { Button } from '~/modules/ui/button';
 
@@ -39,7 +39,7 @@ export function LtiLaunchFrame({ channel, resourceLink }: LtiLaunchFrameProps) {
     const storage: PlatformStorage = new Map();
     const onMessage = (event: MessageEvent) => {
       const frame = frameRef.current?.contentWindow ?? null;
-      const reply = answerStorageMessage(event, { frame, storage });
+      const reply = replyToStorageMessage(event, { frame, storage });
       if (reply) frame?.postMessage(reply.message, reply.targetOrigin);
     };
     window.addEventListener('message', onMessage);

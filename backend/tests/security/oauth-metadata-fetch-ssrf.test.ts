@@ -14,7 +14,7 @@ const redirectUri = 'http://localhost:9999/callback';
 /** An error's cause chain, outermost first. */
 const causes = (error: unknown): unknown[] => (error instanceof Error ? [error, ...causes(error.cause)] : []);
 
-/** A plain HTTP listener on 127.0.0.1 that answers every path with a valid metadata document. */
+/** A plain HTTP listener on 127.0.0.1 that responds to every path with a valid metadata document. */
 async function startInternalService() {
   const requests: string[] = [];
   const server = createServer((req, res) => {
@@ -39,14 +39,14 @@ async function startInternalService() {
   };
 }
 
-/** The guarded fetch refuses a client id URL on a non-public address before any HTTP request leaves. */
+/** The guarded fetch rejects a client id URL on a non-public address before any HTTP request leaves. */
 describe('client metadata document fetch to an internal address', () => {
   let oauth: TestOauthServer;
-  const refusals: unknown[] = [];
+  const rejections: unknown[] = [];
 
   beforeAll(async () => {
     oauth = await startTestOauthServer();
-    oauth.provider.on('authorization.error', (_ctx, err) => refusals.push(err));
+    oauth.provider.on('authorization.error', (_ctx, err) => rejections.push(err));
   });
   afterAll(async () => await oauth.close());
 
@@ -54,16 +54,16 @@ describe('client metadata document fetch to an internal address', () => {
   const authorize = (clientId: string) =>
     startAuthorization(oauth.issuer, { clientId, redirectUri: redirectUri, scope: accessScopes.all[0], resource });
 
-  it('must refuse a client_id metadata document on a private address', async () => {
+  it('must reject a client_id metadata document on a private address', async () => {
     const { status } = await authorize('https://169.254.169.254/oauth/client.json');
 
     expect(status).toBe(400);
-    expect(causes(refusals.at(-1)).at(-1)).toMatchObject({ type: 'outbound_request_refused', meta: { reason: 'address' } });
+    expect(causes(rejections.at(-1)).at(-1)).toMatchObject({ type: 'outbound_request_rejected', meta: { reason: 'address' } });
   });
 
   it('fetches a client_id metadata document on a public address', async () => {
     const service = await startInternalService();
-    // No public host answers in a test: the client's host resolves to the listener, which speaks plain HTTP.
+    // No public host responds in a test: the client's host resolves to the listener, which speaks plain HTTP.
     vi.mocked(guardedFetch).mockImplementationOnce((url, init) =>
       realGuardedFetch(url.replace(/^https:/, 'http:'), { ...init, resolve: async () => [{ address: '127.0.0.1', family: 4 }] }),
     );

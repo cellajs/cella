@@ -13,7 +13,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
 import { type BundleResponse, bundleContract, type bundleCreateBodyStxSchema } from '#/modules/bundle/bundle-schema';
-import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-refusals';
+import { requireBundlesAvailable } from '#/modules/bundle/helpers/bundle-rejections';
 import { insertWithinTenantQuota, lockTenantQuota } from '#/modules/tenants/quota-lock';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { resolveRowHome } from '#/permissions/product-home';
@@ -71,7 +71,7 @@ export async function createBundleOp(
   });
 
   if (!inserted) {
-    // A concurrent attempt committed it first, or the id names a row that is not the caller's to answer with.
+    // A concurrent attempt committed it first, or the id identifies a row that is not the caller's to return.
     const [committed] = await findReplayedRows(ctx, bundlesTable, [input.id]);
     if (committed) return { bundle: await withActorRef(ctx, servedRow(bundlesTable, committed)), created: false };
     throw new AppError(409, 'resource_already_exists', 'warn', { entityType: 'bundle' });

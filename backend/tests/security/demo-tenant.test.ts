@@ -36,7 +36,7 @@ import {
   createOrganizationAdminUser,
   createSystemAdminUser,
   createTestSession,
-  expectRefusal,
+  expectRejection,
   openHeldLink,
   sentEmails,
   setCookiePair,
@@ -69,12 +69,12 @@ describe('Demo tenants', async () => {
 
   /** Takes a demo from a browser of its own. */
   const takeDemo = async () => {
-    const answer = await call(createDemo, {
+    const result = await call(createDemo, {
       headers: { ...defaultHeaders, 'x-forwarded-for': `10.0.${Math.floor(Math.random() * 250)}.${nanoid(2).length}` },
     });
-    expect(answer.response.status).toBe(201);
-    const tenant = dataOf(answer);
-    const cookie = setCookiePair(answer.response, 'session');
+    expect(result.response.status).toBe(201);
+    const tenant = dataOf(result);
+    const cookie = setCookiePair(result.response, 'session');
     const [demoUser] = await db
       .select({ id: usersTable.id, email: usersTable.email })
       .from(tenantsTable)
@@ -94,10 +94,10 @@ describe('Demo tenants', async () => {
 
     const organization = { id: `temp-${nanoid(8)}`, name: 'Second', slug: `second-${nanoid(8)}` };
     const created = await call(batchCreateOrganizations, { body: [organization], headers: demo.headers });
-    await expectRefusal(created, 403, 'anonymous_session_restricted');
+    await expectRejection(created, 403, 'anonymous_session_restricted');
 
     const totp = await call(createTotp, { body: { code: '000000' }, headers: demo.headers });
-    await expectRefusal(totp, 403, 'anonymous_session_restricted');
+    await expectRejection(totp, 403, 'anonymous_session_restricted');
 
     const invite = (organizationId: string) => ({
       path: { organizationId },
@@ -105,7 +105,7 @@ describe('Demo tenants', async () => {
       body: { emails: ['third-party@security-test.com'], role: memberRole },
     });
     const invited = await call(inviteMembers, { ...invite(demo.tenant.organization.id), headers: demo.headers });
-    await expectRefusal(invited, 403, 'restrict_by_tenant_kind');
+    await expectRejection(invited, 403, 'restrict_by_tenant_kind');
     expect(sentEmails()).toHaveLength(0);
 
     // The rightful user: an admin of a live tenant invites, and the invitation goes out.
@@ -155,9 +155,9 @@ describe('Demo tenants', async () => {
     await openHeldLink('invitation', rawToken, browser);
     const asDemo = () => ({ headers: { ...defaultHeaders, Cookie: browser.header() } });
 
-    await expectRefusal(await call(confirmInvitationAddress, asDemo()), 403, 'anonymous_session_restricted');
-    await expectRefusal(await call(acceptInvitationToken, asDemo()), 403, 'anonymous_session_restricted');
-    await expectRefusal(await call(sendStepUpCode, { headers: demo.headers }), 403, 'anonymous_session_restricted');
+    await expectRejection(await call(confirmInvitationAddress, asDemo()), 403, 'anonymous_session_restricted');
+    await expectRejection(await call(acceptInvitationToken, asDemo()), 403, 'anonymous_session_restricted');
+    await expectRejection(await call(sendStepUpCode, { headers: demo.headers }), 403, 'anonymous_session_restricted');
     expect(sentEmails()).toHaveLength(0);
     const elsewhere = await db
       .select()
@@ -176,13 +176,13 @@ describe('Demo tenants', async () => {
     expect(tenant.status).toBe('deleted');
     expect(deletedOrganizationIds).toContain(demo.tenant.organization.id);
     // The cookie a browser kept signs nobody in; that browser takes a new demo.
-    await expectRefusal(await call(getMe, { headers: demo.headers }), 401, 'no_session');
+    await expectRejection(await call(getMe, { headers: demo.headers }), 401, 'no_session');
     const next = await call(createDemo, { headers: { ...demo.headers, 'x-forwarded-for': '10.201.0.1' } });
     expect([201, 503]).toContain(next.response.status);
     expect(next.data?.id).not.toBe(demo.tenant.id);
   });
 
-  it('gives a browser its demo back, refuses a signed-in account and is gone while the feature is off', async () => {
+  it('gives a browser its demo back, rejects a signed-in account and is gone while the feature is off', async () => {
     const demo = await takeDemo();
     const again = await call(createDemo, { headers: demo.headers });
     expect(again.response.status).toBe(200);
@@ -190,7 +190,7 @@ describe('Demo tenants', async () => {
 
     const live = await createTestTenant('demo-signed-in');
     const signedIn = await call(createDemo, { headers: { ...defaultHeaders, Cookie: live.sessionCookie } });
-    await expectRefusal(signedIn, 409, 'demo_signed_in');
+    await expectRejection(signedIn, 409, 'demo_signed_in');
 
     const restore = overrideConfig(appConfig.has, { demos: false });
     try {
@@ -250,8 +250,8 @@ describe('Demo tenants', async () => {
     expect(idsOf(await call(listOrganizations, { headers }))).toEqual([]);
     expect(idsOf(await call(listUsers, { headers }))).not.toContain(demo.user.id);
     expect(idsOf(await call(listUsers, { query: { includeAnonymous: true }, headers }))).toContain(demo.user.id);
-    // A member asking for anonymous accounts is refused: the switch belongs to the system table.
+    // A member asking for anonymous accounts is rejected: the switch belongs to the system table.
     const member = await call(listUsers, { query: { includeAnonymous: true }, headers: { ...defaultHeaders, Cookie: live.sessionCookie } });
-    await expectRefusal(member, 403, 'forbidden');
+    await expectRejection(member, 403, 'forbidden');
   });
 });

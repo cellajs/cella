@@ -22,7 +22,7 @@ export function FormField<TFieldValues extends FieldValues = FieldValues, TName 
   );
 }
 
-/** Pass `name` when the control renders no input with that name: a refused submit otherwise also toasts its error. */
+/** Pass `name` when the control renders no input with that name: a rejected submit otherwise also toasts its error. */
 export function FormItem({ className, name, ...props }: Omit<ComponentProps<'div'>, 'name'> & { name?: string; disabled?: boolean }) {
   const { invalid, isDirty, isTouched } = useFieldState();
 

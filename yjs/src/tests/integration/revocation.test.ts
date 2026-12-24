@@ -85,7 +85,7 @@ describe('revoking access reaches open sockets', () => {
     await sleep(2000);
     expect(first.ws.readyState).toBe(first.ws.OPEN);
 
-    // The token route refuses a revoked member's next renewal: the socket closes at the expiry of the last token.
+    // The token route rejects a revoked member's next renewal: the socket closes at the expiry of the last token.
     expect(await first.closed).toEqual({ code: 4001, reason: 'Token expired' });
     expect(Date.now()).toBeLessThan(renewedUntil + 500);
   });

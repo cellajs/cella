@@ -104,10 +104,10 @@ export async function clearSecurityTestData() {
   ]);
 }
 
-/** Postgres's error message for an insert `failSubmissionInserts` refuses. */
-export const failedInsertReason = 'insert refused by a test trigger';
+/** Postgres's error message for an insert `failSubmissionInserts` rejects. */
+export const failedInsertReason = 'insert rejected by a test trigger';
 
-/** Makes Postgres refuse the insert of a submission whose message starts with `failing:`; resolves to the undo. */
+/** Makes Postgres reject the insert of a submission whose message starts with `failing:`; resolves to the undo. */
 export async function failSubmissionInserts() {
   const maintenanceDb = getMaintenanceDb('test trigger');
   await maintenanceDb.execute(
@@ -128,7 +128,7 @@ export async function failSubmissionInserts() {
 
 export const passkeysOf = (userId: string) => db.select().from(passkeysTable).where(eq(passkeysTable.userId, userId));
 
-/** Reads the challenge, credentials and cookie pair from a passkey challenge route's answer. */
+/** Reads the challenge, credentials and cookie pair from a passkey challenge route's response. */
 export function issuedChallenge(result: TestResult<GeneratePasskeyChallengeResponse>) {
   expect(result.response.status).toBe(200);
   const { challenge, credentials } = dataOf(result);
@@ -142,7 +142,7 @@ export async function passkeyChallenge(purpose: 'authentication' | 'mfa' | 'regi
   return issuedChallenge(await call(generatePasskeyChallenge, { body: { purpose }, headers }));
 }
 
-/** Answers a passkey challenge on the sign-in route from a browser holding `cookie`. */
+/** Sends the assertion for a passkey challenge to the sign-in route from a browser holding `cookie`. */
 export async function passkeySignIn(assertion: PasskeyAssertion, cookie: string, purpose: 'authentication' | 'mfa' = 'authentication') {
   const call = await createAppClient();
   const headers = cookie ? { ...defaultHeaders, Cookie: cookie } : defaultHeaders;

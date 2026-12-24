@@ -78,7 +78,7 @@ describe('the account budget behind TOTP checks', () => {
       expect(lockoutEmails()).toHaveLength(20);
       expect(lockoutEmails().at(-1)).toEqual(['totp-lockout', { attempts: 100, duration: 60 * 60 * 24 * 21 }]);
 
-      // The day's block ends and its count starts again; the long block refuses even the right code.
+      // The day's block ends and its count starts again; the long block rejects even the right code.
       vi.setSystemTime(start + days(2));
       expect(await check(totpCode())).toBe(429);
       vi.setSystemTime(start + days(21));

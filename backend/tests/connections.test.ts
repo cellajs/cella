@@ -10,7 +10,7 @@ import { clearSessionCache } from '#/middlewares/guard/session-cache';
 import { isFederationConfigured } from '#/modules/auth/core/federations/federations';
 import { identitiesTable } from '#/modules/user/identities-db';
 import { defaultHeaders } from './fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal, linkIdentity } from './helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection, linkIdentity } from './helpers';
 import { createAppClient, dataOf } from './test-client';
 import { clearDatabase, setTestConfig } from './test-utils';
 
@@ -61,7 +61,7 @@ describe('connections, managed per tenant by system admins', async () => {
     expect(dataOf(listed).results.map(({ id }) => id)).toEqual([dataOf(created).id]);
   });
 
-  it('refuses a second SSO connection for the same tenant, and a domain another connection accepts', async () => {
+  it('rejects a second SSO connection for the same tenant, and a domain another connection accepts', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
     expect((await call(createConnection, { path: { tenantId: organization.id }, body: institution, headers })).response.status).toBe(201);
@@ -71,7 +71,7 @@ describe('connections, managed per tenant by system admins', async () => {
       body: { ...institution, claimValues: ['other.nl'] },
       headers,
     });
-    await expectRefusal(again, 409, 'resource_already_exists', 'second connection of the tenant');
+    await expectRejection(again, 409, 'resource_already_exists', 'second connection of the tenant');
 
     const other = await createTestOrganization();
     const taken = await call(createConnection, {
@@ -79,17 +79,17 @@ describe('connections, managed per tenant by system admins', async () => {
       body: { ...institution, claimValues: ['student.hu.nl'] },
       headers,
     });
-    await expectRefusal(taken, 409, 'resource_already_exists', 'domain of another tenant');
+    await expectRejection(taken, 409, 'resource_already_exists', 'domain of another tenant');
   });
 
-  // An unknown federation never reaches the API: the SDK refuses a federation the OpenAPI schema does not list.
-  it('refuses a federation this deployment holds no client for', async () => {
+  // An unknown federation never reaches the API: the SDK rejects a federation the OpenAPI schema does not list.
+  it('rejects a federation this deployment holds no client for', async () => {
     const headers = await adminHeaders();
     const organization = await createTestOrganization();
 
     vi.mocked(isFederationConfigured).mockReturnValueOnce(false);
     const unconfigured = await call(createConnection, { path: { tenantId: organization.id }, body: institution, headers });
-    await expectRefusal(unconfigured, 400, 'sso_not_configured');
+    await expectRejection(unconfigured, 400, 'sso_not_configured');
   });
 
   it('updates status, domains and provisioning, keeping domains unique across connections', async () => {
@@ -110,7 +110,7 @@ describe('connections, managed per tenant by system admins', async () => {
     });
 
     const collision = await call(updateConnection, { path, body: { claimValues: ['uu.nl'] }, headers });
-    await expectRefusal(collision, 409, 'resource_already_exists');
+    await expectRejection(collision, 409, 'resource_already_exists');
   });
 
   it('stops a session through a connection while the connection is not active, and lets it act after a re-enable', async () => {
@@ -146,18 +146,18 @@ describe('connections, managed per tenant by system admins', async () => {
     expect((await call(deleteConnection, { path, headers })).response.status).toBe(204);
     const left = await db.select().from(identitiesTable).where(eq(identitiesTable.userId, student.id));
     expect(left).toEqual([{ ...launched, connectionId: null }]);
-    await expectRefusal(await call(deleteConnection, { path, headers }), 404, 'not_found');
+    await expectRejection(await call(deleteConnection, { path, headers }), 404, 'not_found');
   });
 
-  it('answers 404 for a tenant that does not exist', async () => {
+  it('returns 404 for a tenant that does not exist', async () => {
     const headers = await adminHeaders();
     const path = { tenantId: generateId() };
 
-    await expectRefusal(await call(listConnections, { path, headers }), 404, 'not_found', 'list');
-    await expectRefusal(await call(createConnection, { path, body: institution, headers }), 404, 'not_found', 'create');
+    await expectRejection(await call(listConnections, { path, headers }), 404, 'not_found', 'list');
+    await expectRejection(await call(createConnection, { path, body: institution, headers }), 404, 'not_found', 'create');
   });
 
-  it('refuses a member who is no system admin, and every route while the sso method is off', async () => {
+  it('rejects a member who is no system admin, and every route while the sso method is off', async () => {
     const organization = await createTestOrganization();
     const user = await createTestUser(`member-${nanoid(8)}@test.com`);
     const memberHeaders = { ...defaultHeaders, Cookie: await createTestSession(user) };
@@ -166,6 +166,6 @@ describe('connections, managed per tenant by system admins', async () => {
     setTestConfig({ enabledAuthMethods: ['passkey'] });
     onTestFinished(() => setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] }));
     const headers = await adminHeaders();
-    await expectRefusal(await call(listConnections, { path: { tenantId: organization.id }, headers }), 400, 'forbidden_auth_method');
+    await expectRejection(await call(listConnections, { path: { tenantId: organization.id }, headers }), 400, 'forbidden_auth_method');
   });
 });

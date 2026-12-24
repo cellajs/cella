@@ -2,13 +2,13 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, expectRejection } from '../helpers';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser } from './helpers';
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-// Postgres refuses a NUL character in any text value with SQLSTATE 22021.
+// Postgres rejects a NUL character in any text value with SQLSTATE 22021.
 const nul = encodeURIComponent('x\u0000y');
 
 // Not a UUID: a word, a 6-character id, a quote, an id longer than any id, a NUL character.
@@ -16,7 +16,7 @@ const malformedIds = ['not-a-uuid', 'acme', 'test01', encodeURIComponent("o'rg")
 
 const sqlLeak = /select|invalid input syntax|invalid byte sequence|from "/;
 
-/** An id Postgres cannot read as its column type answers 4xx, never a server error carrying the failed SQL. */
+/** An id Postgres cannot read as its column type is rejected with a 4xx, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
   const { baseApp } = await import('#/routes');
   let member: { sessionCookie: string };
@@ -38,7 +38,7 @@ describe('Malformed ids in a path', async () => {
   it('must not reveal the failed query via a malformed organization id', async () => {
     for (const id of malformedIds) {
       const { status, text } = await get(`/organizations/${id}/attachments`);
-      await expectRefusal({ status, body: JSON.parse(text) }, 403, 'forbidden', id);
+      await expectRejection({ status, body: JSON.parse(text) }, 403, 'forbidden', id);
       expect(text.toLowerCase(), id).not.toMatch(sqlLeak);
     }
   });
@@ -66,13 +66,13 @@ describe('Malformed ids in a path', async () => {
     }
   });
 
-  it('must not answer a server error for a NUL character in a slug filter', async () => {
+  it('must not return a server error for a NUL character in a slug filter', async () => {
     const { status, text } = await get(`/organizations?slug=${nul}`);
     expect(status).toBe(400);
     expect(text.toLowerCase()).not.toMatch(sqlLeak);
   });
 
-  it('must not answer a server error for a NUL character in an id of a delete batch or in a written value', async () => {
+  it('must not return a server error for a NUL character in an id of a delete batch or in a written value', async () => {
     const send = (method: string, path: string, body: unknown) =>
       baseApp.request(`/organizations/${organization.id}${path}`, {
         method,
@@ -99,7 +99,7 @@ describe('Malformed ids in a path', async () => {
     expect(await response.json()).toMatchObject({ results: [{ id: named.id, slug }] });
   });
 
-  it('answers a well-formed id that names nothing with 404 (positive control)', async () => {
+  it('returns 404 for a well-formed id that identifies nothing (positive control)', async () => {
     const { status } = await get(`/organizations/${organization.id}/attachments/00000000-0000-4000-8000-000000000000`);
     expect(status).toBe(404);
   });

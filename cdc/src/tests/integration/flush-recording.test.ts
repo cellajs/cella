@@ -313,7 +313,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       (await cdcDb.select({ id: activitiesTable.id }).from(activitiesTable).where(inArray(activitiesTable.id, ids))).map((row) => row.id).toSorted();
 
     try {
-      // The API refuses the attachment once recorded: nothing is acknowledged, and the subscription reads it all again.
+      // The API rejects the attachment once recorded: nothing is acknowledged, and the subscription reads it all again.
       vi.mocked(wsClient.send).mockImplementationOnce(() => {
         throw new Error('The API is not reachable');
       });

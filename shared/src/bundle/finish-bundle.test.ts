@@ -39,7 +39,7 @@ const manifestOf = (finished: ReturnType<typeof finishBundle>): unknown => JSON.
 describe('finishBundle', () => {
   it('adds to volume 1 a manifest of the true volume and file counts, and a file list naming the volume of each file', () => {
     const finished = finishBundle(entries, content, limits);
-    if (!('volumes' in finished)) throw new Error(finished.refusal);
+    if (!('volumes' in finished)) throw new Error(finished.rejection);
 
     expect(finished.volumes.map(({ fileEntries }) => fileEntries.map(({ path }) => path))).toEqual([['files/a.png', 'files/c.png'], ['files/b.png']]);
     expect(finished.volumes[0].textEntries.map(({ path }) => path)).toEqual([
@@ -75,14 +75,14 @@ describe('finishBundle', () => {
 
   it('counts the three files it adds against the caps', () => {
     const full = [{ path: 'notes.md', text: 'x'.repeat(limits.bytesPerVolume - 100) }];
-    expect(finishBundle(full, content, { ...limits, textBytesPerVolume: limits.bytesPerVolume - 50 })).toEqual({ refusal: 'text_too_large' });
-    expect(finishBundle(full, content, { ...limits, textEntriesPerVolume: 3 })).toEqual({ refusal: 'too_many_text_entries' });
+    expect(finishBundle(full, content, { ...limits, textBytesPerVolume: limits.bytesPerVolume - 50 })).toEqual({ rejection: 'text_too_large' });
+    expect(finishBundle(full, content, { ...limits, textEntriesPerVolume: 3 })).toEqual({ rejection: 'too_many_text_entries' });
   });
 
   it.each([
     [bundleManifestPath, bundleManifestPath],
     ['readme.md', 'readme.md'],
-  ])('refuses an entry at %s, the path of a file it adds in any letter case', (path, refused) => {
-    expect(finishBundle([{ path, text: '{}' }], content, limits)).toEqual({ refusal: 'duplicate_path', path: refused });
+  ])('rejects an entry at %s, the path of a file it adds in any letter case', (path, rejected) => {
+    expect(finishBundle([{ path, text: '{}' }], content, limits)).toEqual({ rejection: 'duplicate_path', path: rejected });
   });
 });

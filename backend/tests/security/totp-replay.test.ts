@@ -12,7 +12,7 @@ import {
   createTestSession,
   createTestUser,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   sessionRow,
   sessionsOf,
   setCookiePair,
@@ -33,8 +33,8 @@ afterEach(async () => await clearSecurityTestData());
 describe('TOTP replay', async () => {
   const call = await createAppClient();
 
-  /** Answers a new second-factor challenge with `code`: each sign-in gets its own challenge. */
-  const answerChallenge = async (user: { id: string; email: string }, code: string) => {
+  /** Responds to a new second-factor challenge with `code`: each sign-in gets its own challenge. */
+  const respondToChallenge = async (user: { id: string; email: string }, code: string) => {
     const mfaToken = await createMfaToken(user);
     const result = await call(signInWithTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', mfaToken) } });
     return { ...result, mfaToken };
@@ -44,16 +44,16 @@ describe('TOTP replay', async () => {
     const user = await createTotpUser(`replay-${nanoid(8)}@security-test.com`);
     const code = totpCode();
 
-    const first = await answerChallenge(user, code);
+    const first = await respondToChallenge(user, code);
     expect(first.response.status).toBe(204);
 
-    const replay = await answerChallenge(user, code);
-    await expectRefusal(replay, 401, 'totp_code_used');
+    const replay = await respondToChallenge(user, code);
+    await expectRejection(replay, 401, 'totp_code_used');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
     expect(await tokenRowOf('mfa-challenge', replay.mfaToken)).toBeDefined();
     expect(await sessionsOf(user.id)).toHaveLength(1);
 
-    // Positive control: the next code, a later step, answers the same challenge.
+    // Positive control: the next code, a later step, completes the same challenge.
     const next = await call(signInWithTotp, {
       body: { code: totpCode(testTotpSecret, 1) },
       headers: { ...defaultHeaders, Cookie: authCookie('mfa-challenge', replay.mfaToken) },
@@ -66,15 +66,15 @@ describe('TOTP replay', async () => {
     const user = await createTotpUser(`replay-step-up-${nanoid(8)}@security-test.com`);
     const code = totpCode();
 
-    expect((await answerChallenge(user, code)).response.status).toBe(204);
+    expect((await respondToChallenge(user, code)).response.status).toBe(204);
 
     const session = await insertSession(user);
     const { error, response } = await call(stepUp, { body: { totpCode: code }, headers: session.headers });
-    await expectRefusal({ response, error }, 401, 'totp_code_used');
+    await expectRejection({ response, error }, 401, 'totp_code_used');
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
   });
 
-  it('must not answer a second-factor challenge via the code that confirmed TOTP setup', async () => {
+  it('must not complete a second-factor challenge via the code that confirmed TOTP setup', async () => {
     const user = await createTestUser(`replay-setup-${nanoid(8)}@security-test.com`);
     const sessionCookie = await createTestSession(user);
 
@@ -87,19 +87,19 @@ describe('TOTP replay', async () => {
     const created = await call(createTotp, { body: { code }, headers: { ...defaultHeaders, Cookie: [sessionCookie, challengeCookie].join('; ') } });
     expect(created.response.status).toBe(201);
 
-    const replay = await answerChallenge(user, code);
-    await expectRefusal(replay, 401, 'totp_code_used');
+    const replay = await respondToChallenge(user, code);
+    await expectRejection(replay, 401, 'totp_code_used');
     expect(cookieChange(replay.response, 'session')).toBeUndefined();
 
     // Positive control: the authenticator's next code signs in.
-    expect((await answerChallenge(user, totpCode(manualKey, 1))).response.status).toBe(204);
+    expect((await respondToChallenge(user, totpCode(manualKey, 1))).response.status).toBe(204);
   });
 
   it('must not open two sessions via one TOTP code sent twice at once', async () => {
     const user = await createTotpUser(`replay-race-${nanoid(8)}@security-test.com`);
     const code = totpCode();
 
-    const results = await Promise.all([answerChallenge(user, code), answerChallenge(user, code)]);
+    const results = await Promise.all([respondToChallenge(user, code), respondToChallenge(user, code)]);
     const statuses = results.map(({ response }) => response.status).sort();
     expect(statuses).toEqual([204, 401]);
     expect(await sessionsOf(user.id)).toHaveLength(1);
@@ -113,11 +113,11 @@ describe('TOTP replay', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(Math.floor(Date.now() / stepMs) * stepMs + stepMs / 2);
-      for (const steps of [2, -2]) await expectRefusal(await answerChallenge(user, totpCode(testTotpSecret, steps)), 401, 'invalid_token');
+      for (const steps of [2, -2]) await expectRejection(await respondToChallenge(user, totpCode(testTotpSecret, steps)), 401, 'invalid_token');
 
       // Positive control: one step either side verifies, the earlier first because a code spends the steps before it.
-      expect((await answerChallenge(user, totpCode(testTotpSecret, -1))).response.status).toBe(204);
-      expect((await answerChallenge(user, totpCode(testTotpSecret, 1))).response.status).toBe(204);
+      expect((await respondToChallenge(user, totpCode(testTotpSecret, -1))).response.status).toBe(204);
+      expect((await respondToChallenge(user, totpCode(testTotpSecret, 1))).response.status).toBe(204);
     } finally {
       vi.useRealTimers();
     }

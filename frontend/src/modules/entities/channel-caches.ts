@@ -17,7 +17,7 @@ const isInOrganization = (data: unknown, organizationId: string) =>
   'id' in data &&
   (data.id === organizationId || ('organizationId' in data && data.organizationId === organizationId));
 
-/** Null `organizationId` means all; CDC writes a detail's membership counts after the REST answer. */
+/** Null `organizationId` means all; CDC writes a detail's membership counts after the REST response. */
 export function invalidateChannelDetails(organizationId: string | null, refetchType: 'active' | 'none'): void {
   for (const channelType of appConfig.channelEntityTypes) {
     if (!hasEntityQueryKeys(channelType)) continue;

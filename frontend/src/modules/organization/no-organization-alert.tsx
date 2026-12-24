@@ -8,7 +8,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '~/modules/ui/a
 import { Button } from '~/modules/ui/button';
 import { cn } from '~/utils/cn';
 
-/** With `hasInvitations`, matches the invitation row's weight: answering the invitation comes first. */
+/** With `hasInvitations`, matches the invitation row's weight: deciding on the invitation comes first. */
 export function NoOrganizationAlert({ hasInvitations = false }: { hasInvitations?: boolean }) {
   const { t } = useTranslation();
   const createButtonRef = useRef<HTMLButtonElement>(null);

@@ -6,7 +6,7 @@ import { defaultOptions, Upload } from 'tus-js-client';
 
 type VolumeUploadTarget = Pick<StartBundleVolumeResponse, 'tusUrl' | 'assemblyUrl'>;
 
-/** `cause` is the last attempt's error, or the error that refused a target outside Transloadit. */
+/** `cause` is the last attempt's error, or the error that rejected a target outside Transloadit. */
 export class TextUploadError extends Error {
   path: string;
 
@@ -19,15 +19,15 @@ export class TextUploadError extends Error {
 
 const parallelUploads = 4;
 const attemptsPerEntry = 3;
-// tus-js-client waits on a request with no answer forever: an attempt without progress for this long starts again
+// tus-js-client waits on a request with no response forever: an attempt without progress for this long starts again
 const stallMs = 30_000;
-// Once every byte is sent, the packer may take a while to answer the last request: that wait does not count as a stall
-const answerMs = 120_000;
+// Once every byte is sent, the packer may take a while to respond to the last request: that wait does not count as a stall
+const responseMs = 120_000;
 const stallCheckMs = 5_000;
 
 class StalledError extends Error {}
 
-/** Whether a URL the server answered is Transloadit's, the only place the organization's text may go. */
+/** Whether a URL the server returned is Transloadit's, the only place the organization's text may go. */
 const isPackerUrl = (value: string) => {
   try {
     const { protocol, hostname } = new URL(value);
@@ -48,7 +48,7 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
       ...(upload.url && { uploadUrl: upload.url }),
       metadata: { assembly_url: target.assemblyUrl, fieldname: 'file', filename: entry.path.split('/').pop() ?? 'file', path: entry.path },
       retryDelays: [1000, 3000, 10_000, 20_000],
-      // Transloadit answers a burst of uploads with 429, which retries like a server error
+      // Transloadit responds to a burst of uploads with 429, which retries like a server error
       onShouldRetry: (error, attempt, options) =>
         error.originalResponse?.getStatus() === 429 || !!defaultOptions.onShouldRetry?.(error, attempt, options),
       // Resumed through `uploadUrl` within this run only: a stored fingerprint would outlive the job
@@ -65,7 +65,7 @@ function uploadOnce(target: VolumeUploadTarget, entry: BundleTextEntry, signal: 
     });
 
     const stallTimer = setInterval(() => {
-      if (Date.now() - lastActivity < (allSent ? answerMs : stallMs)) return;
+      if (Date.now() - lastActivity < (allSent ? responseMs : stallMs)) return;
       void tus.abort();
       settle(new StalledError());
     }, stallCheckMs);

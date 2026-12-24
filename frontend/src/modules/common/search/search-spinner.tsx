@@ -15,7 +15,7 @@ interface SearchSpinnerProps {
 
 /** In a `SearchDialogBar` the icon grows to size-5. */
 export function SearchSpinner({ isSearching, hasSearch, className }: SearchSpinnerProps) {
-  // A search that answers within the delay leaves the magnifier in place.
+  // A search that returns within the delay leaves the magnifier in place.
   const showsSpinner = useDelayedFlag(isSearching, spinnerDelayMs);
 
   return (

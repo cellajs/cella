@@ -86,7 +86,7 @@ describe('Write integrity', async () => {
     const [victimPlan, attackerPlan] = plans;
     const { id } = await createIn(victim, victimPlan);
 
-    // Accepted, not refused: a device whose clock runs fast still creates, and its HLC timestamp moves nothing.
+    // Accepted, not rejected: a device whose clock runs fast still creates, and its HLC timestamp moves nothing.
     const poison = await createIn(attacker, attackerPlan, {
       stx: { mutationId: generateId(), sourceId: 'attacker', fieldTimestamps: { name: farFutureTimestamp } },
     });
@@ -162,7 +162,7 @@ describe('Write integrity', async () => {
     expect((await send()).response.status).toBe(200);
     const stored = await storedRows();
 
-    // The first answer was lost: the client sends the same batch again.
+    // The first response was lost: the client sends the same batch again.
     const { response, data } = await send();
     expect(response.status).toBe(200);
     expect(data).toMatchObject({
@@ -170,7 +170,7 @@ describe('Write integrity', async () => {
         { id: arrived.id, name: 'Batched on arrival' },
         { id: timestamped.id, name: 'Batched with a timestamp' },
       ],
-      refusedIds: [],
+      rejectedIds: [],
     });
     expect(await storedRows()).toEqual(stored);
   });

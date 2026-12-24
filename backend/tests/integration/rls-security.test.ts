@@ -302,7 +302,7 @@ describe('RLS Security Tests', () => {
       expect(after[0]?.value ?? '').toBe('');
     });
 
-    it('refuses a write', async () => {
+    it('rejects a write', async () => {
       await expect(
         unwrapDrizzle(
           tenantReadById(organizationAId, (tx) =>
@@ -471,7 +471,7 @@ const rlsSuiteReady = await (async () => {
   describe('Writes on RLS tables', () => {
     describe.each(iterableRlsProducts)('%s', (_type, fixture) => {
       it('must not insert a row for another tenant', async () => {
-        // `fixture.insert` returns no row: only the policy's check on the written row can refuse it.
+        // `fixture.insert` returns no row: only the policy's check on the written row can reject it.
         const insert = queryAsRuntimeRole(organizationAId, async (tx) =>
           fixture.insert(tx, { id: randomUUID(), organizationId: organizationBId, createdBy: userAId }),
         );
@@ -845,7 +845,7 @@ const rlsSuiteReady = await (async () => {
     // One case per rule kind of `columnRulesByTable`; the release verify asserts each table's trigger exists.
     describe('column rules outside the entity hierarchy', () => {
       const sessionId = randomUUID();
-      const refused = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const rejected = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
       const accepted = (statement: string) => expect(maintenanceDb.execute(sql.raw(statement))).resolves.not.toThrow();
 
       beforeAll(async () => {
@@ -859,31 +859,31 @@ const rlsSuiteReady = await (async () => {
         await maintenanceDb.execute(sql`DELETE FROM sessions WHERE id = ${sessionId}`);
       });
 
-      it("refuses a change of a tenant's kind, in either direction", async () => {
-        await refused(`UPDATE tenants SET kind = 'test' WHERE id = '${organizationAId}'`);
-        await refused(`UPDATE tenants SET kind = 'demo', expires_at = now() WHERE id = '${organizationAId}'`);
+      it("rejects a change of a tenant's kind, in either direction", async () => {
+        await rejected(`UPDATE tenants SET kind = 'test' WHERE id = '${organizationAId}'`);
+        await rejected(`UPDATE tenants SET kind = 'demo', expires_at = now() WHERE id = '${organizationAId}'`);
         await accepted(`UPDATE tenants SET status = status WHERE id = '${organizationAId}'`);
       });
 
-      it('refuses a session moved to another account', async () => {
-        await refused(`UPDATE sessions SET user_id = '${userBId}' WHERE id = '${sessionId}'`);
+      it('rejects a session moved to another account', async () => {
+        await rejected(`UPDATE sessions SET user_id = '${userBId}' WHERE id = '${sessionId}'`);
       });
 
       it('lets an expiry move earlier and never later', async () => {
         await accepted(`UPDATE sessions SET expires_at = expires_at - interval '1 minute' WHERE id = '${sessionId}'`);
-        await refused(`UPDATE sessions SET expires_at = expires_at + interval '1 day' WHERE id = '${sessionId}'`);
+        await rejected(`UPDATE sessions SET expires_at = expires_at + interval '1 day' WHERE id = '${sessionId}'`);
       });
 
       it('lets a session be revoked once and never restored', async () => {
         await accepted(`UPDATE sessions SET revoked_at = now(), revocation_reason = 'sign_out' WHERE id = '${sessionId}'`);
-        await refused(`UPDATE sessions SET revoked_at = NULL, revocation_reason = NULL WHERE id = '${sessionId}'`);
-        await refused(`UPDATE sessions SET revoked_at = now() + interval '1 minute' WHERE id = '${sessionId}'`);
+        await rejected(`UPDATE sessions SET revoked_at = NULL, revocation_reason = NULL WHERE id = '${sessionId}'`);
+        await rejected(`UPDATE sessions SET revoked_at = now() + interval '1 minute' WHERE id = '${sessionId}'`);
       });
     });
 
     describe('a product row that stores a file', () => {
       const fileId = randomUUID();
-      const refused = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
+      const rejected = (statement: string) => expect(unwrapDrizzle(maintenanceDb.execute(sql.raw(statement)))).rejects.toThrow(/immutable/i);
       const accepted = (statement: string) => expect(maintenanceDb.execute(sql.raw(statement))).resolves.not.toThrow();
       const setKeys = (keys: Record<string, string>) => `UPDATE attachments SET keys = '${JSON.stringify(keys)}'::jsonb WHERE id = '${fileId}'`;
 
@@ -903,22 +903,22 @@ const rlsSuiteReady = await (async () => {
       it('lets a file reach storage and a variant join it, and keeps each stored key', async () => {
         await accepted(setKeys({ original: 'org/user/file' }));
         await accepted(setKeys({ original: 'org/user/file', thumbnail: 'org/user/thumbnail' }));
-        await refused(setKeys({ original: 'org/another/file', thumbnail: 'org/user/thumbnail' }));
-        await refused(setKeys({ original: 'org/user/file' }));
-        await refused(`UPDATE attachments SET bucket_name = 'another-bucket' WHERE id = '${fileId}'`);
+        await rejected(setKeys({ original: 'org/another/file', thumbnail: 'org/user/thumbnail' }));
+        await rejected(setKeys({ original: 'org/user/file' }));
+        await rejected(`UPDATE attachments SET bucket_name = 'another-bucket' WHERE id = '${fileId}'`);
       });
 
       it('lets another file take its place only in a write that moves the replace stamp later', async () => {
         const replaced = setKeys({ original: 'org/user/cropped' }).replace(' WHERE', ', file_replaced_at = now() WHERE');
         await accepted(replaced);
-        await refused(replaced.replace('cropped', 'again').replace('now()', "now() - interval '1 hour'"));
-        await refused(setKeys({ original: 'org/user/again' }));
-        await refused(`UPDATE attachments SET file_replaced_at = NULL WHERE id = '${fileId}'`);
+        await rejected(replaced.replace('cropped', 'again').replace('now()', "now() - interval '1 hour'"));
+        await rejected(setKeys({ original: 'org/user/again' }));
+        await rejected(`UPDATE attachments SET file_replaced_at = NULL WHERE id = '${fileId}'`);
       });
 
       it('keeps a tombstone', async () => {
         await accepted(`UPDATE attachments SET deleted_at = now() WHERE id = '${fileId}'`);
-        await refused(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
+        await rejected(`UPDATE attachments SET deleted_at = NULL WHERE id = '${fileId}'`);
       });
     });
   });
@@ -938,7 +938,7 @@ const rlsSuiteReady = await (async () => {
   });
 
   // Only definer triggers write the deletion queue and number counters, fired by a write of `runtime_role`.
-  // The release verify refuses `runtime_role` an insert or update of its own there.
+  // The release verify rejects `runtime_role` an insert or update of its own there.
   describe('Definer-fed tables', () => {
     const attachments = iterableRlsProducts.filter(([type]) => type === 'attachment');
     const numberedProducts = iterableRlsProducts.filter(([type]) => numberedProductTypes.includes(type));
@@ -984,7 +984,7 @@ const rlsSuiteReady = await (async () => {
     });
   });
 
-  // A short link names no tenant: `find_shared_row` is the one read of shared rows across tenants, and it answers an exact code only.
+  // A short link holds no tenant: `find_shared_row` is the one read of shared rows across tenants, and it returns rows for an exact code only.
   describe('Share lookup', () => {
     let code: string;
     const setShared = (shared: boolean) => maintenanceDb.execute(sql`UPDATE attachments SET shared = ${shared} WHERE id = ${attachmentAId}`);
@@ -1000,7 +1000,7 @@ const rlsSuiteReady = await (async () => {
       await setShared(false);
     });
 
-    it('answers organization, type and id alone for the exact code of a shared row, outside any tenant', async () => {
+    it('returns organization, type and id alone for the exact code of a shared row, outside any tenant', async () => {
       expect(getRows(await runtimeDb.execute(sql`SELECT id FROM attachments WHERE link_code = ${code}`))).toEqual([]);
       expect(await found(code)).toEqual([{ organization_id: organizationAId, entity_type: 'attachment', id: attachmentAId }]);
     });
@@ -1011,11 +1011,11 @@ const rlsSuiteReady = await (async () => {
       ['a pattern of its length', () => `${code.slice(0, -1)}_`],
       ['another case', () => code.toUpperCase()],
       ['no code', () => ''],
-    ])('must not answer %s', async (_case, presented) => {
+    ])('must not return a row for %s', async (_case, presented) => {
       expect(await found(presented())).toEqual([]);
     });
 
-    it('must not answer the code of a row that is not shared', async () => {
+    it('must not return a row for the code of a row that is not shared', async () => {
       await setShared(false);
       expect(await found(code)).toEqual([]);
     });

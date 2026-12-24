@@ -8,7 +8,7 @@ import { requireMemberManagement } from '#/permissions/role-assignment';
 import { log } from '#/utils/logger';
 
 /**
- * Withdraws an invitation and its links. A missing, foreign or declined row is 404; a decline is the invitee's answer.
+ * Withdraws an invitation and its links. A missing, foreign or declined row is 404; a decline is the invitee's decision.
  * @throws AppError 409 `write_conflict` when the invitation went or changed role after the check read it.
  */
 export async function withdrawPendingInvitationOp(ctx: UserContext & OrgContext, id: string) {

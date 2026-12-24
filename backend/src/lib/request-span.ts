@@ -76,7 +76,7 @@ export const requestSpanAttributes = ({
   background,
   userAgent,
   usage,
-  refusal,
+  rejection,
 }: ActingAs &
   Presented & {
     /** The id the response's `X-Request-Id` header holds. */
@@ -86,7 +86,7 @@ export const requestSpanAttributes = ({
     background?: boolean;
     userAgent?: string;
     usage?: Omit<UsageDays, 'day'>;
-    refusal?: Env['Variables']['refusal'];
+    rejection?: Env['Variables']['rejection'];
   }): Attributes => ({
   'request.id': requestId,
   ...(organizationId && { 'organization.id': organizationId }),
@@ -105,8 +105,8 @@ export const requestSpanAttributes = ({
   ...(usage?.previousDay && { 'usage.previous_day': usage.previousDay }),
   ...(usage?.previousProjectDay && { 'usage.previous_project_day': usage.previousProjectDay }),
   // A monitor counts a rejection by its type, whatever the span's status.
-  ...(refusal && { 'refusal.type': refusal.type, 'refusal.status': refusal.status }),
-  ...(refusal?.reason && { 'refusal.reason': refusal.reason }),
+  ...(rejection && { 'rejection.type': rejection.type, 'rejection.status': rejection.status }),
+  ...(rejection?.reason && { 'rejection.reason': rejection.reason }),
 });
 
 /**
@@ -121,8 +121,8 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
   const { organizationId, tenant, organization, user, proof }: ActingAs = ctx.var;
   const background = !!organization && isBackgroundRead(ctx.req.method, ctx.req.header(pageOrganizationHeader), organization.id);
   // A rejection behind a redirect counts by its own status: it is no usage and stamps no active day.
-  const { refusal, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
-  const status = refusal?.status ?? ctx.res.status;
+  const { rejection, isSystemAdmin, systemRoleStepUpMethods } = ctx.var;
+  const status = rejection?.status ?? ctx.res.status;
   const usage = organization && tenant && usageDays({ tenant, organization, user, proof, status, background }, at);
   // Cookies are read only for a request no proof verified: each read costs an HMAC per secret.
   const presented: Presented = proof ? {} : { presented: presentedProof(ctx), fromKnownBrowser: !!getAuthCookie(ctx, 'device-id') };
@@ -143,7 +143,7 @@ export const setRequestSpanAttributes = (ctx: RequestContext, at: Date): void =>
       background,
       userAgent,
       usage,
-      refusal,
+      rejection,
     }),
   );
 };

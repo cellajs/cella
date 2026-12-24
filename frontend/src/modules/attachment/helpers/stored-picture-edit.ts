@@ -19,7 +19,7 @@ export type StoredItem = CarouselItemData & { original: NonNullable<CarouselItem
 async function loadPicture(attachment: Attachment, { original }: StoredItem): Promise<Blob> {
   const url = await resolveOriginalFileUrl(original, original.context);
   const response = url ? await fetch(url).catch(() => null) : null;
-  // Typed by the row: storage may answer with a general type, and the edit is written as the type it reads
+  // Typed by the row: storage may respond with a general type, and the edit is written as the type it reads
   if (response?.ok) return new Blob([await response.blob()], { type: attachment.contentType });
 
   const kept = onlineManager.isOnline() ? null : await attachmentStorage.getVariantBlob(attachment.id, 'converted');

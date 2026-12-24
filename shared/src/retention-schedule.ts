@@ -17,7 +17,7 @@ export type RetentionAnchor =
   | 'use'
   | 'lastSignIn'
   | 'lastSeen'
-  | 'refusal'
+  | 'decline'
   | 'windowEnd'
   | 'removal'
   | 'cap'

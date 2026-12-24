@@ -14,7 +14,7 @@ export async function replaceAttachmentFile(attachment: Attachment, file: File):
   if (original === undefined) throw new Error(`Attachment ${attachment.id} holds no file to replace`);
 
   await attachmentStorage.storeReplacement(attachment, file, original);
-  // The row names a file on this device until the server answers with the stored one.
+  // The row points to a file on this device until the server responds with the stored one.
   const waiting: Attachment = {
     ...attachment,
     keys: { original: '' },

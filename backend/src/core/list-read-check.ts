@@ -30,7 +30,7 @@ export const requireReadableRows = (items: unknown[]): void => {
     if (typeof entityType !== 'string' || filtered?.has(entityType)) continue;
     if (!hierarchy.isProduct(entityType) && !hierarchy.isChannel(entityType)) continue;
     const filters = hierarchy.isProduct(entityType) ? 'listedProductsWhere or ownDraftsWhere' : 'readableChannelsWhere';
-    const message = `A list answered ${entityType} rows its request read through no readable-rows filter: read them through ${filters} (backend/src/permissions/readable-rows).`;
+    const message = `A list returned ${entityType} rows its request read through no readable-rows filter: read them through ${filters} (backend/src/permissions/readable-rows).`;
     throw new AppError(500, 'server_error', 'error', { entityType, message });
   }
 };

@@ -37,7 +37,7 @@ export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
     xRateLimiter: [spamLimiter, bulkPointsLimiter],
     summary: 'Approve submissions',
     description:
-      'Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `refusedIds`.',
+      'Approves waitlist submissions by ID: each address may sign up and create its own organization, and gets an email saying so. Submissions of another kind, approved before, or from an address an account holds are returned in `rejectedIds`.',
     request: { body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),
@@ -47,7 +47,7 @@ export const submissionRoutes = createXRoutes(['submissions', 'cella'], {
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [bulkPointsLimiter],
     summary: 'Delete submissions',
-    description: 'Deletes one or more submissions by ID. IDs that match no submission are returned in `refusedIds`.',
+    description: 'Deletes one or more submissions by ID. IDs that match no submission are returned in `rejectedIds`.',
     request: { body: jsonBody(idsBodySchema()) },
     responses: { 200: json('Success', batchResponseSchema()) },
   }),

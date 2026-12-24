@@ -32,7 +32,7 @@ export const tokensTable = defineTable(
     userId: uuid()
       .references(() => usersTable.id, { onDelete: 'cascade' })
       .$type<UserId>(),
-    /** A membership invitation's link goes with its row: no answered or deleted invitation keeps an active link. */
+    /** A membership invitation's link goes with its row: no decided or deleted invitation keeps an active link. */
     invitationId: uuid().references(() => invitationsTable.id, { onDelete: 'cascade' }),
     /** For a sign-in link: the invitation the asking browser had followed, accepted at the click on any device. */
     followedInvitationId: uuid().references(() => invitationsTable.id, { onDelete: 'set null' }),

@@ -31,7 +31,7 @@ export interface ResolvedSession {
 }
 
 /** Returns the rejection reason for an inactive session row, or null while active. */
-export const sessionRefusal = (
+export const sessionRejection = (
   row: Pick<SessionModel, 'revokedAt' | 'expiresAt' | 'connectionId'> & { connectionStatus: string | null },
 ): 'session_revoked' | 'session_expired' | 'connection_inactive' | null => {
   if (row.revokedAt) return 'session_revoked';
@@ -51,9 +51,9 @@ export const readSession = async (sessionSecret: string): Promise<ResolvedSessio
     const result = await findSessionBySecret(dbCtx, { secretHash });
 
     if (!result) throw new AppError(401, 'no_session', 'warn');
-    const refusal = sessionRefusal({ ...result.session, revokedAt: result.revokedAt, connectionStatus: result.connectionStatus });
-    if (refusal === 'connection_inactive') throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: refusal } });
-    if (refusal) throw new AppError(401, refusal, 'warn');
+    const rejection = sessionRejection({ ...result.session, revokedAt: result.revokedAt, connectionStatus: result.connectionStatus });
+    if (rejection === 'connection_inactive') throw new AppError(401, 'unauthorized', 'warn', { meta: { reason: rejection } });
+    if (rejection) throw new AppError(401, rejection, 'warn');
 
     const { session, browserKeyHash, user, systemRole, bindingsVersion, connectionOrganizationId } = result;
     return { session, browserKeyHash, user, hasSystemRole: systemRole === 'admin', bindingsVersion, connectionOrganizationId };
@@ -63,7 +63,7 @@ export const readSession = async (sessionSecret: string): Promise<ResolvedSessio
   return entry;
 };
 
-const refusalAsNull = (err: unknown): null => {
+const rejectionAsNull = (err: unknown): null => {
   if (err instanceof AppError) return null;
   throw err;
 };
@@ -101,4 +101,4 @@ export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedS
 
 /** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */
 export const findSession = (ctx: Context, opts?: { embedded?: boolean }): Promise<ResolvedSession | null> =>
-  resolveSession(ctx, opts).catch(refusalAsNull);
+  resolveSession(ctx, opts).catch(rejectionAsNull);

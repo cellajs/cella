@@ -30,7 +30,7 @@ export const shareHandlers = <S extends z.ZodType>(entityType: ProductEntityType
 };
 
 /**
- * The handler app of `~open-share`, which answers `shareNotFound` for every refusal; `presignAttachmentShareUrls` signs the row's files.
+ * The handler app of `~open-share`, which returns `shareNotFound` for every rejection; `presignAttachmentShareUrls` signs the row's files.
  * @throws At boot when the type declares no visitor view or its table lacks the share columns.
  */
 export const visitorHandlers = <S extends z.ZodType>(
@@ -46,11 +46,11 @@ export const visitorHandlers = <S extends z.ZodType>(
   app.openapi(open, async (ctx) => {
     const { linkCode } = ctx.req.valid('json');
     const access = presentLinkCode(ctx, linkCode);
-    const answer = await visitorShareRead(ctx, { code: linkCode, entityType }, async (readCtx) => {
+    const body = await visitorShareRead(ctx, { code: linkCode, entityType }, async (readCtx) => {
       const row = await readSharedRow(readCtx, entityType, access);
       return row && view.schema.parse(await view.view(readCtx, row));
     });
-    return answer ? ctx.json(answer, 200) : shareNotFound(ctx);
+    return body ? ctx.json(body, 200) : shareNotFound(ctx);
   });
 
   return app;

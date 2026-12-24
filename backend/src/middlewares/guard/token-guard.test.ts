@@ -52,7 +52,7 @@ const signed = async ({ key, alg = 'RS256', issuer = appConfig.oauthUrl, audienc
     .sign(key ?? (await importJWK(signingJwk, 'RS256')));
 };
 
-/** The same claims under the server's `kid` with `alg: none` and no signature, built by hand: `SignJWT` refuses to. */
+/** The same claims under the server's `kid` with `alg: none` and no signature, built by hand: `SignJWT` rejects to. */
 const unsigned = async () => {
   const [signingJwk] = (await readSigningJwks()).keys;
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -81,7 +81,7 @@ describe('tokenGuard', () => {
     expect(ctx.header).toHaveBeenCalledWith('WWW-Authenticate', `Bearer resource_metadata="${metadata}", scope="${mcpInitialScope}"`);
   });
 
-  it('must not set an actor via an API key, and says the proof was refused: the MCP face takes only access tokens', async () => {
+  it('must not set an actor via an API key, and says the proof was rejected: the MCP face takes only access tokens', async () => {
     const ctx = mockCtx(`Bearer ${appConfig.slug}_sk_test_notajwt`);
     expect((await runExpectingError(ctx)).status).toBe(401);
     expect(ctx.set).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe('tokenGuard', () => {
     );
   });
 
-  /** A token the verifier refuses never reaches the grant policy or the database, and sets no actor. */
+  /** A token the verifier rejects never reaches the grant policy or the database, and sets no actor. */
   const forgeries: [vector: string, forge: () => Promise<string>, reason: string][] = [
     ['a token from another issuer', () => signed({ issuer: 'https://evil.example/oauth' }), 'invalid_token'],
     ['an expired token', () => signed({ expiresAt: Math.floor(Date.now() / 1000) - 3600 }), 'token_expired'],
@@ -120,7 +120,7 @@ describe('tokenGuard', () => {
   it("passes the server's own token for this organization on to the grant policy (positive control)", async () => {
     const ctx = mockCtx(`Bearer ${await signed()}`);
     expect((await runExpectingError(ctx)).status).toBe(401);
-    // The verifier accepted it: the refusal is the policy's, about the grant the token names.
+    // The verifier accepted it: the rejection is the policy's, about the grant the token names.
     expect(ctx.header).toHaveBeenCalledWith(
       'WWW-Authenticate',
       `Bearer error="invalid_token", error_description="grant_revoked", resource_metadata="${metadata}", scope="${mcpInitialScope}"`,

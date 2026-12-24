@@ -45,7 +45,7 @@ if (!existsSync(templatePath)) {
 
 let failed = false;
 
-/** Restores `paths` from git after `run`, even on a throw or interrupt; refuses paths with uncommitted changes. */
+/** Restores `paths` from git after `run`, even on a throw or interrupt; rejects paths with uncommitted changes. */
 function withRestoredPaths(paths: string[], run: () => void): void {
   const git = (args: string[]) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
   if (git(['status', '--porcelain', '--', ...paths]).trim()) {

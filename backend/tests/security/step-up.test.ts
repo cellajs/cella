@@ -16,7 +16,7 @@ import {
   createMfaToken,
   createTestUser,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   insertTestSession,
   sentEmails,
@@ -53,7 +53,7 @@ describe('step-up', async () => {
     const session = await insertStaleSession(user);
 
     for (const kind of ['account', 'enroll', 'factor'] as const) expect((await stateOf(session, kind)).methods).toEqual([]);
-    await expectRefusal(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
+    await expectRejection(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
     expect(sentEmails()).toHaveLength(0);
   });
 
@@ -67,7 +67,7 @@ describe('step-up', async () => {
         body: { passkeyAssertion: passkey.assert(issued.challenge) },
         headers: { ...defaultHeaders, Cookie: `${session.cookie}; ${issued.cookie}` },
       });
-      await expectRefusal({ response, error }, 401, 'passkey_verification_failed');
+      await expectRejection({ response, error }, 401, 'passkey_verification_failed');
     }
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
 
@@ -87,7 +87,7 @@ describe('step-up', async () => {
     expect(await stateOf(session)).toEqual({ steppedUp: false, methods: ['totp'] });
 
     const { error, response } = await call(stepUp, { body: { totpCode: wrongTotpCode() }, headers: session.headers });
-    await expectRefusal({ response, error }, 401, 'invalid_token');
+    await expectRejection({ response, error }, 401, 'invalid_token');
     expect((await sessionRow(session.id)).steppedUpAt).toBeNull();
 
     const stepped = await call(stepUp, { body: { totpCode: totpCode() }, headers: session.headers });
@@ -109,7 +109,7 @@ describe('step-up', async () => {
 
     // The copy names the stamped session row but lacks the step-up cookie the stamp went out with.
     expect(await stateOf(copy)).toEqual({ steppedUp: false, methods: ['totp'] });
-    await expectRefusal(await endOtherDevice(copy), 403, 'step_up_required');
+    await expectRejection(await endOtherDevice(copy), 403, 'step_up_required');
     expect((await sessionRow(otherDevice.id)).revokedAt).toBeNull();
 
     // Positive control: the owner's browser holds the step-up cookie and passes the guard.
@@ -154,7 +154,7 @@ describe('step-up', async () => {
     const code = await askStepUpCode(asking);
 
     const elsewhere = await call(stepUp, { body: { emailCode: code }, headers: other.headers });
-    await expectRefusal(elsewhere, 401, 'invalid_proof');
+    await expectRejection(elsewhere, 401, 'invalid_proof');
     expect((await sessionRow(other.id)).steppedUpAt).toBeNull();
 
     const stepped = await call(stepUp, { body: { emailCode: code }, headers: asking.headers });
@@ -162,7 +162,7 @@ describe('step-up', async () => {
     expect(await sessionRow(asking.id)).toMatchObject({ steppedUpVia: 'email' });
     expect(await stateOf(keepCookiesOf(asking, stepped.response))).toEqual({ steppedUp: true, methods: ['email'] });
 
-    await expectRefusal(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_proof');
+    await expectRejection(await call(stepUp, { body: { emailCode: code }, headers: asking.headers }), 401, 'invalid_proof');
   });
 
   it('must leave one active step-up code after concurrent requests', async () => {
@@ -170,16 +170,16 @@ describe('step-up', async () => {
     const session = await insertStaleSession(user);
 
     // Ten at once: requests whose deletes all run before the others' inserts each try to store a code.
-    const answers = await Promise.all(Array.from({ length: 10 }, () => call(sendStepUpCode, { headers: session.headers })));
-    const sent = answers.filter(({ response }) => response.status === 204);
-    for (const refused of answers.filter(({ response }) => response.status !== 204)) await expectRefusal(refused, 409, 'resource_already_exists');
+    const results = await Promise.all(Array.from({ length: 10 }, () => call(sendStepUpCode, { headers: session.headers })));
+    const sent = results.filter(({ response }) => response.status === 204);
+    for (const rejected of results.filter(({ response }) => response.status !== 204)) await expectRejection(rejected, 409, 'resource_already_exists');
 
     const codes = await db
       .select()
       .from(tokensTable)
       .where(and(eq(tokensTable.kind, 'step-up'), eq(tokensTable.sessionId, session.id)));
     expect(codes).toHaveLength(1);
-    // A refused request emails nothing, and of the emailed codes only the stored one is active.
+    // A rejected request emails nothing, and of the emailed codes only the stored one is active.
     const emailed = sentEmails().map(({ statics }) => String(statics.code));
     expect(emailed).toHaveLength(sent.length);
     const stored = await Promise.all(emailed.map((code) => tokenRowOf('step-up', code)));
@@ -205,8 +205,8 @@ describe('step-up', async () => {
     const user = await createTotpUser('mfa-on@security-test.com');
     const session = await insertStaleSession(user);
 
-    await expectRefusal(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
-    await expectRefusal(await call(stepUp, { body: { emailCode: '123456' }, headers: session.headers }), 400, 'invalid_request');
+    await expectRejection(await call(sendStepUpCode, { headers: session.headers }), 400, 'invalid_request');
+    await expectRejection(await call(stepUp, { body: { emailCode: '123456' }, headers: session.headers }), 400, 'invalid_request');
     expect(vi.mocked(mailer.sendEmails)).not.toHaveBeenCalled();
   });
 });

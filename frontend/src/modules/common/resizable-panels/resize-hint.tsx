@@ -26,7 +26,7 @@ export function ResizeHint() {
   );
 }
 
-/** Eased so the curtain answers the first pixels of the zone and settles as it nears its reach. */
+/** Eased so the curtain reacts to the first pixels of the zone and settles as it nears its reach. */
 export const curtainProgress = (hint: HintData) => (hint.reach ? 1 - (1 - hint.progress) ** 2 : 0);
 
 export function showResizeHint(element: HTMLElement, hint: HintData, clientY: number) {

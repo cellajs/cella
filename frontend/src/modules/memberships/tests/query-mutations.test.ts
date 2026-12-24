@@ -123,7 +123,7 @@ describe('useMemberUpdateMutation', () => {
 
   it('onSuccess: a memberships read that started before a hide and lands after it keeps the hide, also for a caller awaiting it', async () => {
     queryClient.setQueryData(meKeys.memberships, memberships(false));
-    // The first read answers with the pre-write state and resolves only after the write's answer.
+    // The first read returns the pre-write state and resolves only after the write's response.
     let landStaleRead: (data: Memberships) => void = () => {};
     let reads = 0;
     const queryFn = () => (++reads === 1 ? new Promise<Memberships>((resolve) => (landStaleRead = resolve)) : Promise.resolve(memberships(true)));

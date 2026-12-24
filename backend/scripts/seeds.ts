@@ -37,12 +37,12 @@ if (target && !seedNames.includes(target)) {
 
 const toRun = target ? seedScripts.filter((s) => s.name === target) : seedScripts.filter((s) => !s.explicit);
 
-// A seed that refuses this database stops the run before the migrations write to it
+// A seed that rejects this database stops the run before the migrations write to it
 for (const seed of toRun) {
   try {
     seed.precheck?.();
   } catch (error) {
-    console.error(`Refusing seed "${seed.name}": ${error instanceof Error ? error.message : error}`);
+    console.error(`Rejecting seed "${seed.name}": ${error instanceof Error ? error.message : error}`);
     process.exit(1);
   }
 }

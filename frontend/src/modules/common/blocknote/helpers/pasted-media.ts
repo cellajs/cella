@@ -3,7 +3,7 @@
 import i18n from 'i18next';
 import { appConfig } from 'shared';
 import { type MediaRefContext, mediaStorageOrigins } from 'shared/documents/media-ref';
-import { isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { isRejectedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
 import { isOriginIn } from 'shared/utils/url-origin';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
@@ -53,15 +53,15 @@ export const mediaLine = (block: InsertedBlock) => {
   return line([{ type: 'link', href: url, content: [textOf(name || i18n.t(fromHost[type], { host: address.host }))] }]);
 };
 
-/** Replaces each media block the media grammar refuses with what `bringIn` answers, else with `mediaLine`. */
+/** Replaces each media block the media grammar rejects with what `bringIn` returns, else with `mediaLine`. */
 export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions): InsertedBlocks =>
   blocks.flatMap((block) => {
     const { bringIn, written, attachmentAt, ...ctx } = options;
     const children = mediaAsLines(block.children ?? [], options);
-    if (!isRefusedMediaBlock(block, ctx)) return [{ ...block, children }];
+    if (!isRejectedMediaBlock(block, ctx)) return [{ ...block, children }];
     const { url, caption, previewWidth } = propsOf(block);
     const attachment = attachmentAt?.(url);
-    // A refused block is a media block: the spread props belong to its own type
+    // A rejected block is a media block: the spread props belong to its own type
     if (attachment) return [{ ...block, props: { ...block.props, url: attachment, attachmentId: attachment }, children } as InsertedBlock];
     // An email's open tracker or a spacer: its address tells its sender who opened the email
     if (previewWidth === 1) return children;

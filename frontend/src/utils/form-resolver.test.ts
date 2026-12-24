@@ -14,7 +14,7 @@ const schema = z.object({
 const options: ResolverOptions<z.input<typeof schema>> = { fields: {}, shouldUseNativeValidation: false };
 
 describe('formResolver', () => {
-  it('reads a blank text field as no value: a cleared optional one submits null, a required one is refused', async () => {
+  it('reads a blank text field as no value: a cleared optional one submits null, a required one is rejected', async () => {
     const cleared = await formResolver(schema)({ name: 'Acme', shortName: '  ', description: '' }, undefined, options);
     expect(cleared.errors).toEqual({});
     expect(cleared.values).toEqual({ name: 'Acme', shortName: null, description: null });

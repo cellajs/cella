@@ -28,7 +28,7 @@ vi.mock('shared', async (importOriginal) => {
 
 setTestConfig({ enabledAuthMethods: ['passkey'] });
 
-/** An archived home refuses a new share of its rows but lets an existing share end. */
+/** An archived home rejects a new share of its rows but lets an existing share end. */
 describe('Product shares in an archived home', async () => {
   assumeMemberAttachmentPolicy({ read: 1, update: 'own' });
   const call = await createAppClient();

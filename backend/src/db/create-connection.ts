@@ -35,7 +35,7 @@ export type DbOrTx = DB | Tx;
 
 /**
  * Server-side `lock_timeout` and `statement_timeout` for every session of a pool, in milliseconds.
- * The client ends a connection whose statement is unanswered `clientDeadlineMarginMs` past `statementMs`.
+ * The client ends a connection whose statement has no response `clientDeadlineMarginMs` past `statementMs`.
  */
 export interface SessionTimeouts {
   lockMs: number;

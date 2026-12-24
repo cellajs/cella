@@ -68,7 +68,7 @@ export interface DataGridProps<TRow> extends Pick<ComponentProps<'div'>, 'aria-l
   onRowReorder?: (fromIdx: number, toIdx: number, edge: 'top' | 'bottom') => void;
   /** Makes the middle half of each row a drop zone that reparents, for tree data. */
   onRowReparent?: (fromIdx: number, toIdx: number) => void;
-  /** Checked on every drag move; a refused zone falls back to the nearest allowed zone, else nothing drops. */
+  /** Checked on every drag move; a rejected zone falls back to the nearest allowed zone, else nothing drops. */
   canDropRow?: (args: { fromIdx: number; toIdx: number; zone: 'top' | 'bottom' | 'center' }) => boolean;
   /** Fills the native drag preview; defaults to a generic preview. */
   renderRowDragPreview?: (row: TRow) => ReactNode;

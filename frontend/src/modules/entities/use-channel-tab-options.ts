@@ -11,7 +11,7 @@ import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entitie
 import { useLtiTabs } from '~/modules/lti-platform/lti-tabs';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
-/** `can` answers without the archive rule: an archived channel keeps `update` for unarchiving. */
+/** `can` decides without the archive rule: an archived channel keeps `update` for unarchiving. */
 export const channelTabActions = (
   can: (action: EntityActionType, entityType: EntityType, row: CanRow) => boolean,
   channel: CanRow,

@@ -26,10 +26,10 @@ const byteLength = (text: string) => encoder.encode(text).length;
 const storedBytes = (values: Map<string, string>) => [...values].reduce((sum, [key, value]) => sum + byteLength(key) + byteLength(value), 0);
 
 /**
- * Answers the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
+ * Responds to the framed LTI tool per the 1EdTech LTI Client Side postMessages platform storage profile (drafts 0.1).
  * Only the frame's messages count, from any origin but `null`; each origin reads and writes its own values alone.
  */
-export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {
+export function replyToStorageMessage(event: Pick<MessageEvent, 'data' | 'origin' | 'source'>, scope: StorageMessageScope): StorageReply | null {
   const { data, origin, source } = event;
   if (!source || source !== scope.frame || origin === 'null' || !isRecord(data)) return null;
   const { subject, message_id: messageId } = data;
@@ -39,29 +39,29 @@ export function answerStorageMessage(event: Pick<MessageEvent, 'data' | 'origin'
     message: { subject: `${subject}.response`, message_id: messageId, ...fields },
     targetOrigin: origin,
   });
-  const refuse = (code: string, message: string) => reply({ error: { code, message } });
+  const replyError = (code: string, message: string) => reply({ error: { code, message } });
 
-  if (!supportedSubjects.includes(subject)) return refuse('unsupported_subject', `${subject} is not supported`);
-  if (typeof messageId !== 'string' && typeof messageId !== 'number') return refuse('bad_request', 'message_id is required');
+  if (!supportedSubjects.includes(subject)) return replyError('unsupported_subject', `${subject} is not supported`);
+  if (typeof messageId !== 'string' && typeof messageId !== 'number') return replyError('bad_request', 'message_id is required');
   if (subject === 'lti.capabilities') return reply({ supported_messages: supportedSubjects.map((supported) => ({ subject: supported })) });
 
   const { key, value } = data;
-  if (typeof key !== 'string' || !key) return refuse('bad_request', 'key must be a non-empty string');
+  if (typeof key !== 'string' || !key) return replyError('bad_request', 'key must be a non-empty string');
   const values = scope.storage.get(origin) ?? new Map<string, string>();
 
   if (subject === 'lti.get_data') {
     const stored = values.get(key);
-    return stored === undefined ? refuse('key_not_found', 'There is no value stored for this key') : reply({ key, value: stored });
+    return stored === undefined ? replyError('key_not_found', 'There is no value stored for this key') : reply({ key, value: stored });
   }
 
   if (value === undefined || value === null || value === '') {
     values.delete(key);
     return reply({ key });
   }
-  if (typeof value !== 'string') return refuse('bad_request', 'value must be a string');
+  if (typeof value !== 'string') return replyError('bad_request', 'value must be a string');
 
-  const exhausted = () => refuse('storage_exhaustion', 'This origin holds the most platform storage it may');
-  // A string's UTF-8 length is at least its length: a pair past the capacity is refused before anything encodes it.
+  const exhausted = () => replyError('storage_exhaustion', 'This origin holds the most platform storage it may');
+  // A string's UTF-8 length is at least its length: a pair past the capacity is rejected before anything encodes it.
   if (key.length + value.length > storageCapacity.bytes) return exhausted();
   const next = new Map(values).set(key, value);
   const originIsNew = !scope.storage.has(origin);

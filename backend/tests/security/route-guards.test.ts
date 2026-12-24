@@ -7,7 +7,7 @@ import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Env } from '#/core/context';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -24,7 +24,7 @@ interface Operation {
   rateLimiters: string[];
   enabledBy?: ConfigSwitch;
   parameters: string[];
-  /** Answers with an event stream, which stays open. */
+  /** Responds with an event stream, which stays open. */
   streams: boolean;
   /** An API key passes with any one of these scopes; null where the route takes no API key. */
   keyScopes: AccessScope[] | null;
@@ -69,11 +69,11 @@ const routesWithoutLimiter: Record<string, string> = {
   removePushSubscription: "clears one column of the caller's own device row",
 };
 
-/** A route whose config switch is off is refused before any guard runs (`x-enabled-by`). */
+/** A route whose config switch is off is rejected before any guard runs (`x-enabled-by`). */
 const switchIsOn = ({ enabledBy }: Operation) => !enabledBy || isSwitchOn(enabledBy);
 
 /**
- * Each route without `publicGuard` refuses a request without a session, and each behind `sysAdminGuard` refuses a
+ * Each route without `publicGuard` rejects a request without a session, and each behind `sysAdminGuard` rejects a
  * session without the system role. Guards run before validation: a request needs no valid body.
  */
 describe('Route guards', async () => {
@@ -125,12 +125,12 @@ describe('Route guards', async () => {
 
   it('must not reach any system-admin route via a session without the system role', async () => {
     for (const operation of sysAdminOnly) {
-      await expectRefusal(await request(operation, user.sessionCookie), 403, 'no_sysadmin', nameOf(operation));
+      await expectRejection(await request(operation, user.sessionCookie), 403, 'no_sysadmin', nameOf(operation));
     }
-    // Positive control: the system role passes the guard on each route; a later guard or validation may still refuse.
+    // Positive control: the system role passes the guard on each route; a later guard or validation may still reject.
     for (const operation of sysAdminOnly) {
-      const answer = await request(operation, sysAdmin.sessionCookie);
-      const body = (await answer.json().catch(() => undefined)) as { type?: unknown } | undefined;
+      const response = await request(operation, sysAdmin.sessionCookie);
+      const body = (await response.json().catch(() => undefined)) as { type?: unknown } | undefined;
       expect(body?.type, nameOf(operation)).not.toBe('no_sysadmin');
     }
   });
@@ -142,7 +142,7 @@ describe('Route guards', async () => {
     const writes = sysAdminOnly.filter(({ method }) => method !== 'GET');
     expect(writes.length).toBeGreaterThanOrEqual(9);
     for (const operation of writes) {
-      await expectRefusal(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
+      await expectRejection(await request(operation, stale), 403, 'step_up_required', nameOf(operation));
     }
   });
 
@@ -161,13 +161,15 @@ describe('Route guards', async () => {
     for (const operation of keyed) {
       const key = keys.find(({ scope }) => !operation.keyScopes.some((needed) => accessScopes.covers([scope], needed)));
       if (!key) continue;
-      const answer = await baseApp.request(pathOf(operation), {
+      const response = await baseApp.request(pathOf(operation), {
         method: operation.method,
         headers: key.headers,
         body: operation.method === 'GET' ? undefined : '{}',
       });
-      const { type, reason } = (await answer.json()) as { type?: unknown; reason?: unknown };
-      expect({ status: answer.status, type, reason }, nameOf(operation)).toEqual({ status: 403, type: 'forbidden', reason: 'insufficient_scope' });
+      expect({ status: response.status, body: await response.json() }, nameOf(operation)).toMatchObject({
+        status: 403,
+        body: { type: 'forbidden', reason: 'insufficient_scope' },
+      });
     }
   });
 
@@ -184,7 +186,7 @@ describe('Route guards', async () => {
     expect(stale, 'these routesWithoutLimiter entries name a route that has a limiter now, or no route: drop them').toEqual([]);
   });
 
-  it('must not answer an organization member with a server error, whatever the ids name', async () => {
+  it('must not respond to an organization member with a server error, whatever the ids name', async () => {
     // A handler that reads a context value its guards never set fails here with a 500, before it reads a row.
     // A write that validates its body stops at 400 before its handler: the sweep reaches reads and bodiless writes.
     const swept = nonPublic.filter(({ streams }) => !streams);
@@ -200,8 +202,8 @@ describe('Route guards', async () => {
     expect(reached).toBeGreaterThan(swept.length / 2);
   });
 
-  it('must not answer a server error for a NUL character in any parameter of a path', async () => {
-    // Postgres refuses a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
+  it('must not return a server error for a NUL character in any parameter of a path', async () => {
+    // Postgres rejects a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
     // No such id names a row: one member serves every route.
     const member = await createOrgUser(organization.id, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');

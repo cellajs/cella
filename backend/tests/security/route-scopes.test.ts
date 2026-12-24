@@ -22,7 +22,7 @@ describe('Route scopes', async () => {
     return { organization, admin, headers: keys.map(({ clientSecret }) => bearerHeaders(clientSecret)) };
   };
 
-  // The refusal half is in route-guards.test.ts, for every route a key's scopes leave out.
+  // The rejection half is in route-guards.test.ts, for every route a key's scopes leave out.
   it('passes a key whose scope covers the route, which then meets the missing row (positive control)', async () => {
     const { organization, headers } = await keysIn(['attachment:write']);
     const path = { organizationId: organization.id, attachmentId: generateId() };

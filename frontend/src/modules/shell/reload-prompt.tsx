@@ -87,7 +87,7 @@ export function ReloadPrompt() {
     // The button spins through the new worker's activate phase
     const reload = () => {
       showPrompt(true);
-      // The page lives on when the person answers the browser's question about unsaved work with Stay.
+      // The page lives on when the person picks Stay in the browser's question about unsaved work.
       void reloadApp().then(() => showPrompt(false));
     };
 

@@ -17,7 +17,7 @@ import {
   createSystemAdminUser,
   createTestUser,
   createTotpUser,
-  expectRefusal,
+  expectRejection,
   insertPasskey,
   insertTestSession,
   type TestSessionOpts,
@@ -83,7 +83,7 @@ describe('Push subscription endpoints', async () => {
     const { user, headers } = await userWithSession();
 
     const { error, response } = await call(createPushSubscription, { body: { endpoint, keys }, headers });
-    await expectRefusal({ response, error }, 400, 'invalid_push_endpoint', endpoint);
+    await expectRejection({ response, error }, 400, 'invalid_push_endpoint', endpoint);
     expect(await endpointsOf(user.id)).toEqual([]);
   });
 
@@ -109,7 +109,7 @@ describe('Push subscription endpoints', async () => {
       call(createPushSubscription, { body: { endpoint: `https://fcm.googleapis.com/fcm/send/paced-${n}`, keys }, headers });
 
     for (let n = 0; n < 30; n++) expect((await register(n)).response.status).toBe(204);
-    await expectRefusal(await register(30), 429, 'too_many_requests');
+    await expectRejection(await register(30), 429, 'too_many_requests');
 
     // Another user's budget is their own (positive control).
     const other = await userWithSession();
@@ -143,7 +143,7 @@ describe('Push subscription endpoints', async () => {
   it('must not register pushes for an embedded session, which no sign-out from another browser names', async () => {
     const user = await createTestUser(`push-${nanoid(8)}@security-test.com`);
     const { headers } = await browserOf(user, { deviceIdHash: undefined });
-    await expectRefusal(await call(createPushSubscription, { body: { endpoint: realEndpoints[0], keys }, headers }), 403, 'forbidden');
+    await expectRejection(await call(createPushSubscription, { body: { endpoint: realEndpoints[0], keys }, headers }), 403, 'forbidden');
   });
 });
 

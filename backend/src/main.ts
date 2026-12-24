@@ -12,7 +12,7 @@ type StandaloneService = Exclude<ProcessService, 'api' | 'migrate'>;
 
 /**
  * Runs a service in a process of its own; a disabled one starts nothing, its telemetry included.
- * In development the service starts once the API answers: the API runs the migrations at boot.
+ * In development the service starts once the API responds: the API runs the migrations at boot.
  */
 async function runStandalone(name: StandaloneService, load: () => Promise<Pick<BackendService, 'start' | 'stop'>>) {
   if (!appConfig.services[name].enabled) return console.info(`[${name}] disabled by appConfig`);

@@ -81,7 +81,7 @@ export const ssoEntryQueryOptions = (connectionId?: string) =>
     queryFn: connectionId ? ({ signal }) => getSsoEntry({ path: { connectionId }, signal }) : skipToken,
   });
 
-/** Bound to one interaction, gone when it is answered: never persisted. */
+/** Bound to one interaction, gone once it is decided: never persisted. */
 export const consentDetailsQueryOptions = (uid: string) =>
   queryOptions({
     queryKey: authKeys.consent.details(uid),

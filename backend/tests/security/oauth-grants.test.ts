@@ -44,7 +44,7 @@ import {
   createTestOrganization,
   createTestSession,
   createTestUser,
-  expectRefusal,
+  expectRejection,
   insertOrgMembership,
   insertTestSession,
 } from '../helpers';
@@ -182,10 +182,10 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('app_not_installed');
 
-      const refused = await refresh(String(rotated.body.refresh_token));
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('invalid_grant');
-      // The refused grant is deleted with every token issued under it: the client must ask the person again.
+      const rejected = await refresh(String(rotated.body.refresh_token));
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
+      // The rejected grant is deleted with every token issued under it: the client must ask the person again.
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
 
@@ -227,9 +227,9 @@ describe('OAuth grants', async () => {
       expect(deleted.response.status).toBe(204);
 
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
-      const refused = await refresh(grant.refresh);
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('invalid_grant');
+      const rejected = await refresh(grant.refresh);
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
       const read = await readAttachments(ctx, grant.access);
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('grant_revoked');
@@ -268,9 +268,9 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('unknown_user');
 
-      const refused = await refresh(String(rotated.body.refresh_token));
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('invalid_grant');
+      const rejected = await refresh(String(rotated.body.refresh_token));
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
 
@@ -288,9 +288,9 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('unregistered_clients_not_allowed');
 
-      const refused = await refresh(String(rotated.body.refresh_token), cimdId);
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('invalid_grant');
+      const rejected = await refresh(String(rotated.body.refresh_token), cimdId);
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
 
@@ -319,7 +319,7 @@ describe('OAuth grants', async () => {
       });
       expect(tokens.status).toBe(200);
 
-      // The client hears the refusal on its redirect URI (RFC 8707 §2.1), with no code to exchange.
+      // The client hears the rejection on its redirect URI (RFC 8707 §2.1), with no code to exchange.
       const unscoped = await startAuthorization(oauth.issuer, { ...authorization(ctx), resource: undefined, browser });
       expect(unscoped.redirect?.get('error')).toBe('invalid_target');
       expect(unscoped.code).toBeNull();
@@ -390,9 +390,9 @@ describe('OAuth grants', async () => {
       expect(read.response.status).toBe(401);
       expect(read.error?.reason).toBe('connection_inactive');
 
-      const refused = await refresh(String(result.body.refresh_token));
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('invalid_grant');
+      const rejected = await refresh(String(result.body.refresh_token));
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('invalid_grant');
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
     });
 
@@ -432,7 +432,7 @@ describe('OAuth grants', async () => {
       return { accountId, path: { ...orgPath, serviceAccountId: accountId }, headers, key, mint, tokenFor, read };
     }
 
-    /** The token endpoint's answer to a key that no longer authenticates its account: no token. */
+    /** The token endpoint's response to a key that no longer authenticates its account: no token. */
     const noClient = { status: 401, body: { error: 'invalid_client' } };
 
     it('must not act or mint via a service token after its API key is revoked', async () => {
@@ -445,9 +445,9 @@ describe('OAuth grants', async () => {
       const revoked = await call(revokeApiKey, { path: { ...bot.path, apiKeyId: bot.key.id }, headers: bot.headers });
       expect(revoked.response.status).toBe(200);
 
-      const refused = await bot.read(jwt);
-      expect(refused.response.status).toBe(401);
-      expect(refused.error?.reason).toBe('invalid_api_key');
+      const rejected = await bot.read(jwt);
+      expect(rejected.response.status).toBe(401);
+      expect(rejected.error?.reason).toBe('invalid_api_key');
       expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
       // Positive control: the account and its other key are untouched.
       expect((await bot.read(await bot.tokenFor(secondKey.secret))).response.status).toBe(200);
@@ -461,9 +461,9 @@ describe('OAuth grants', async () => {
       const disabled = await call(updateServiceAccount, { path: bot.path, body: { status: 'disabled' }, headers: bot.headers });
       expect(disabled.response.status).toBe(200);
 
-      const refused = await bot.read(jwt);
-      expect(refused.response.status).toBe(401);
-      expect(refused.error?.reason).toBe('service_account_disabled');
+      const rejected = await bot.read(jwt);
+      expect(rejected.response.status).toBe(401);
+      expect(rejected.error?.reason).toBe('service_account_disabled');
     });
 
     it('must not act via a service token once another process revoked its API key', async () => {
@@ -474,9 +474,9 @@ describe('OAuth grants', async () => {
       // A revoke in another process: the key row changes, and nothing drops what this process holds.
       await db.update(apiKeysTable).set({ revokedAt: new Date().toISOString() }).where(eq(apiKeysTable.id, bot.key.id));
 
-      const refused = await bot.read(jwt);
-      expect(refused.response.status).toBe(401);
-      expect(refused.error?.reason).toBe('invalid_api_key');
+      const rejected = await bot.read(jwt);
+      expect(rejected.response.status).toBe(401);
+      expect(rejected.error?.reason).toBe('invalid_api_key');
     });
 
     it('must not mint a service token once another process disabled its account', async () => {
@@ -500,9 +500,9 @@ describe('OAuth grants', async () => {
         .set({ expiresAt: new Date(Date.now() - 1000).toISOString() })
         .where(eq(apiKeysTable.id, bot.key.id));
 
-      const refused = await bot.read(jwt);
-      expect(refused.response.status).toBe(401);
-      expect(refused.error?.reason).toBe('invalid_api_key');
+      const rejected = await bot.read(jwt);
+      expect(rejected.response.status).toBe(401);
+      expect(rejected.error?.reason).toBe('invalid_api_key');
       expect(await bot.mint(bot.key.secret)).toMatchObject(noClient);
     });
 
@@ -524,9 +524,9 @@ describe('OAuth grants', async () => {
 
         // The expiry passes by the clock alone: nothing announces it.
         vi.setSystemTime(keyEnd + 1000);
-        const refused = await bot.read(jwt);
-        expect(refused.response.status).toBe(401);
-        expect(refused.error?.reason).toBe('invalid_api_key');
+        const rejected = await bot.read(jwt);
+        expect(rejected.response.status).toBe(401);
+        expect(rejected.error?.reason).toBe('invalid_api_key');
       } finally {
         vi.useRealTimers();
       }
@@ -637,7 +637,7 @@ describe('OAuth grants', async () => {
       expect((await refresh(String(memberTokens.refresh_token))).status).toBe(200);
     });
 
-    it('answers a request that may ask nobody with login_required once the app session is someone else', async () => {
+    it('responds to a request that may ask nobody with login_required once the app session is someone else', async () => {
       const ctx = await tenantWithApp();
       const browser = new CookieJar([ctx.member.sessionCookie]);
       await consentIn(ctx, browser);
@@ -651,7 +651,7 @@ describe('OAuth grants', async () => {
       expect(silent.redirect?.get('error')).toBe('login_required');
     });
 
-    it('answers the consent details of an interaction this browser no longer holds as expired', async () => {
+    it('rejects a request for the consent details of an interaction this browser no longer holds as expired', async () => {
       const ctx = await tenantWithApp();
       const started = await startAuthorization(oauth.issuer, authorization(ctx));
       expect(started.uid).toBeTruthy();
@@ -662,7 +662,7 @@ describe('OAuth grants', async () => {
       expect((await details(started.browser.header())).status).toBe(200);
 
       const lost = await details(ctx.member.sessionCookie);
-      await expectRefusal(lost, 400, 'oauth_consent_expired');
+      await expectRejection(lost, 400, 'oauth_consent_expired');
     });
 
     it("ends the user's authorization server sessions with every ending where the person leaves", async () => {
@@ -696,7 +696,7 @@ describe('OAuth grants', async () => {
   describe('codes and refresh tokens are single use', () => {
     it('must not issue a code via an authorization request without a PKCE challenge', async () => {
       const ctx = await tenantWithApp();
-      // Positive control with PKCE: the refusal below comes from the missing challenge, not from consent.
+      // Positive control with PKCE: the rejection below comes from the missing challenge, not from consent.
       const browser = new CookieJar([ctx.member.sessionCookie]);
       expect((await authorizationCode(oauth.issuer, { ...authorization(ctx), browser })).code).toBeTruthy();
       expect((await startAuthorization(oauth.issuer, { ...authorization(ctx), browser })).code).toBeTruthy();
@@ -716,7 +716,7 @@ describe('OAuth grants', async () => {
       const first = await exchange();
       expect(first.status).toBe(200);
       const access = String(first.body.access_token);
-      // Positive control: the token reads, which also caches the grant's verdict; any refusal below is the grant's.
+      // Positive control: the token reads, which also caches the grant's verdict; any rejection below is the grant's.
       expect((await readAttachments(ctx, access)).response.status).toBe(200);
 
       const replay = await exchange();
@@ -812,13 +812,13 @@ describe('OAuth grants', async () => {
         .values({ id: 'grant-policy-partner', name: 'Partner', redirectUris: [redirectUri], secretHash: hashToken(secret) });
       const resource = resourceUri({ type: 'api', organizationId: org.id });
 
-      const refused = await clientCredentialsToken(
+      const rejected = await clientCredentialsToken(
         oauth.issuer,
         { clientId: 'grant-policy-partner', clientSecret: secret },
         { scope: 'organization:write', resource },
       );
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toBe('unauthorized_client');
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.error).toBe('unauthorized_client');
 
       // Positive control: a service account's key still mints a service token.
       const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
@@ -840,10 +840,10 @@ describe('OAuth grants', async () => {
         // The account's own organization in a resource shape no route serves.
         `${appConfig.apiUrl}/tenants/${org.id}`,
       ]) {
-        const refused = await mint(resource);
-        expect(refused.status).toBe(400);
-        expect(refused.body).toMatchObject({ error: 'invalid_target' });
-        expect(refused.body.access_token).toBeUndefined();
+        const rejected = await mint(resource);
+        expect(rejected.status).toBe(400);
+        expect(rejected.body).toMatchObject({ error: 'invalid_target' });
+        expect(rejected.body.access_token).toBeUndefined();
       }
 
       // Positive control: the account's own organization.
@@ -869,7 +869,7 @@ describe('OAuth grants', async () => {
       expect(described.status).toBe(400);
       expect(described.body.error).toBe('unauthorized_client');
 
-      // The kind comes from the adapter's table: a metadata document that sets `client_kind` is refused.
+      // The kind comes from the adapter's table: a metadata document that sets `client_kind` is rejected.
       const claimed = await mint(serviceClaimId);
       expect(claimed.status).toBe(400);
       expect(claimed.body).toMatchObject({
@@ -880,27 +880,27 @@ describe('OAuth grants', async () => {
   });
 
   describe('consent', () => {
-    it('must not grant consent via a posted accept despite a refusal', async () => {
+    it('must not grant consent via a posted accept despite a rejection', async () => {
       const installed = await tenantWithApp();
       const uninstalled = await tenantWithApp({ installed: false });
       await allowUnregisteredClients(uninstalled.org.id, false);
 
       const cases = [
-        { refusal: 'not_a_member', input: authorization(installed, appId, uninstalled.member), user: uninstalled.member },
-        { refusal: 'app_not_installed', input: authorization(uninstalled), user: uninstalled.member },
-        { refusal: 'unregistered_clients_not_allowed', input: authorization(uninstalled, cimdId), user: uninstalled.member },
+        { rejection: 'not_a_member', input: authorization(installed, appId, uninstalled.member), user: uninstalled.member },
+        { rejection: 'app_not_installed', input: authorization(uninstalled), user: uninstalled.member },
+        { rejection: 'unregistered_clients_not_allowed', input: authorization(uninstalled, cimdId), user: uninstalled.member },
       ];
-      for (const { refusal, input, user } of cases) {
+      for (const { rejection, input, user } of cases) {
         const result = await authorizationCode(oauth.issuer, input);
-        expect(result.consent.refusal).toBe(refusal);
+        expect(result.consent.rejection).toBe(rejection);
         expect(result.code).toBeNull();
-        expect(result.failure?.body).toMatchObject({ error: 'access_denied', error_description: refusal });
+        expect(result.failure?.body).toMatchObject({ error: 'access_denied', error_description: rejection });
         expect(await grantRowsOf(user.id)).toEqual([]);
       }
 
       // Positive control: the same accept for an installed app and a member yields a code.
       const allowed = await authorizationCode(oauth.issuer, authorization(installed));
-      expect(allowed.consent.refusal).toBeNull();
+      expect(allowed.consent.rejection).toBeNull();
       expect(allowed.code).toBeTruthy();
     });
 
@@ -961,7 +961,7 @@ describe('OAuth grants', async () => {
 
       // Asked to consent to an organization they are not in, a person learns no name.
       const foreign = await authorizationCode(oauth.issuer, authorization(ctx, appId, outsider.member));
-      expect(foreign.consent.refusal).toBe('not_a_member');
+      expect(foreign.consent.rejection).toBe('not_a_member');
       expect(foreign.consent.organization).toBeNull();
     });
 
@@ -987,8 +987,8 @@ describe('OAuth grants', async () => {
       expect(granted.status).toBe(200);
       const token = String(granted.body.access_token);
 
-      const refused = await rename(bearerHeaders(token));
-      expect(refused.response.status).toBe(403);
+      const rejected = await rename(bearerHeaders(token));
+      expect(rejected.response.status).toBe(403);
       // The token acts as the member it is.
       expect((await readAttachments(ctx, token)).response.status).toBe(200);
       // The same person's session acts as the member too: the system role gives nothing inside a tenant.
@@ -999,9 +999,9 @@ describe('OAuth grants', async () => {
       const ctx = await tenantWithApp();
       const stale = await insertStaleSession(ctx.member);
 
-      const refused = await authorizationCode(oauth.issuer, { ...authorization(ctx), sessionCookie: stale.cookie });
-      expect(refused.code).toBeNull();
-      expect(refused.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
+      const rejected = await authorizationCode(oauth.issuer, { ...authorization(ctx), sessionCookie: stale.cookie });
+      expect(rejected.code).toBeNull();
+      expect(rejected.failure).toMatchObject({ status: 403, body: { type: 'step_up_required' } });
 
       expect(await grantRowsOf(ctx.member.id)).toEqual([]);
 

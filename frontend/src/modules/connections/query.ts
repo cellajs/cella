@@ -44,7 +44,7 @@ export const ltiContextsQueryOptions = (path: QueryOrgContext, connectionId: str
     ...tokenPaging(contextsPageSize, (page, signal) => listLtiContexts({ path, query: { connectionId, ...page }, signal })),
   });
 
-/** A one-use registration link; its value is answered once and never enters the cache. */
+/** A one-use registration link; its value is returned once and never enters the cache. */
 export const useCreateLtiRegistrationLinkMutation = () =>
   useMutation<CreateLtiRegistrationLinkResponse, ApiError, MutationData<CreateLtiRegistrationLinkData>>({
     mutationKey: ltiConnectionKeys.createLink,

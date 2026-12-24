@@ -33,7 +33,7 @@ const tenant = (organizationId: string): void => {
 const serviceAccount = ({ id, organizationId, oauthClientId }: Pick<ServiceAccountModel, 'id' | 'organizationId' | 'oauthClientId'>): void => {
   dropCachedApiKeys(id);
   dropCachedActorRef(id);
-  // An installed app: its users' grants in the tenant rest on the installation (`grantRefusal`).
+  // An installed app: its users' grants in the tenant rest on the installation (`grantRejection`).
   if (oauthClientId) dropCachedTokenGrantsInOrganization(organizationId, oauthClientId);
 };
 

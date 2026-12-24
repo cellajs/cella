@@ -34,8 +34,8 @@ describe('reported rate limits', () => {
     expect(rateLimitWaitMs(0.3)).toBe(0);
   });
 
-  // Booking every refused GET on the read rate limit would make the refused list refetch in a loop.
-  it('must not hold reads back via a GET that a limiter of its own refused, while the read rate limit holds them on its own refusal', () => {
+  // Booking every rejected GET on the read rate limit would make the rejected list refetch in a loop.
+  it('must not hold reads back via a GET that a limiter of its own rejected, while the read rate limit holds them on its own rejection', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     report('"read";r=900;t=60', '"read";q=1000;w=300');
     report('"presignedUrl";r=0;t=30', '"presignedUrl";q=100;w=60', 429);

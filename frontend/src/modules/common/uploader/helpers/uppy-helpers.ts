@@ -33,7 +33,7 @@ const cleanFileName = (name: string): string => {
   return `${slugify(baseName, { lower: true, strict: true, replacement: '-' })}${extension}`;
 };
 
-/** Stores each blob in IndexedDB before it uploads; a public template refuses files while it cannot upload. */
+/** Stores each blob in IndexedDB before it uploads; a public template rejects files while it cannot upload. */
 export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: UploadTokenQuery): Promise<CustomUppy> => {
   let cloudToken: UploadToken | null = null;
   let hasCloudUpload = false;
@@ -53,7 +53,7 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
 
   // Others read a public image from the public bucket, so a copy on this device serves no one
   const isPublic = uploadStorage(tokenQuery.templateId).publicBucket;
-  const refusesWithoutCloud = () => {
+  const rejectsWithoutCloud = () => {
     const canWaitHere = !isPublic && getLocalUserDb() !== null;
     if (canWaitHere || (hasCloudUpload && onlineManager.isOnline())) return false;
     if (onlineManager.isOnline()) toaster.error(t('c:restrict_image_upload'));
@@ -65,10 +65,10 @@ export const createUppy = async (restrictions: UploadRestrictions, tokenQuery: U
   const uppy: CustomUppy = new Uppy({
     restrictions: { ...restrictions, maxFileSize: maxFileBytes, maxTotalFileSize: restrictions.maxNumberOfFiles * maxFileBytes },
     meta: { offlineUploaded: !hasCloudUpload },
-    onBeforeFileAdded: (file) => (refusesWithoutCloud() ? false : onBeforeFileAdded(file)),
+    onBeforeFileAdded: (file) => (rejectsWithoutCloud() ? false : onBeforeFileAdded(file)),
     onBeforeUpload: (files) => {
       // The connection can drop between adding a file and uploading it
-      if (refusesWithoutCloud()) return false;
+      if (rejectsWithoutCloud()) return false;
       for (const file of Object.values(files)) {
         const cleanName = cleanFileName(file.name || 'file');
         file.name = cleanName;
@@ -149,7 +149,7 @@ export const registerUppyPlugins = (uppy: CustomUppy, plugins: Plugins) => {
 
 /**
  * Adds the file a link points to, which Companion fetches; the Url plugin's own form calls the same method.
- * @returns the added file's id, or undefined when the link fails or a restriction refuses the file.
+ * @returns the added file's id, or undefined when the link fails or a restriction rejects the file.
  */
 export const addLinkFile = (uppy: CustomUppy, link: string): Promise<string | undefined> => {
   const plugin = uppy.getPlugin('Url');

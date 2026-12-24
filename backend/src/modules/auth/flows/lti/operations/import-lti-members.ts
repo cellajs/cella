@@ -25,7 +25,7 @@ import { resolveEntity } from '#/modules/entities/entities-queries';
 import type { MembershipChannel } from '#/modules/memberships/helpers/membership-helpers';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { findOrganizationById } from '#/modules/organization/organization-queries';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { findTenant } from '#/modules/tenants/tenants-queries';
 import { archiveClosesJoin } from '#/permissions/archive';
@@ -101,12 +101,19 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
       findOrganizationById(dbCtx, { id: connection.organizationId }),
       resolveEntity(dbCtx, { entityType: context.channelType, identifier: context.channelId, organizationId: connection.organizationId }),
     ]);
-    if (connection.status !== 'active' || !tenant || tenantRefusal(tenant) || !organization || !channel || (await archiveClosesJoin(dbCtx, channel)))
+    if (
+      connection.status !== 'active' ||
+      !tenant ||
+      tenantRejection(tenant) ||
+      !organization ||
+      !channel ||
+      (await archiveClosesJoin(dbCtx, channel))
+    )
       return record(0, 'inactive');
 
     const readFrom = getIsoDate();
     const read = await readLtiMembers(connection, context.membershipsUrl, options);
-    if ('refusal' in read) return record(0, read.refusal);
+    if ('rejection' in read) return record(0, read.rejection);
 
     const target: ImportTarget = { connection, context, channel, organization, memberQuota: tenant.restrictions.quotas.user, by };
     let issue: LtiImportIssue | null = read.issue;

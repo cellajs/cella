@@ -11,7 +11,7 @@ import type { BundleChannel, BundleVolumeState } from '#/modules/bundle/bundle-s
 
 const bundleStatuses = ['building', 'ready', 'failed'] as const;
 
-/** `starting` while a start holds the claim and creates the Assembly; a second start meanwhile is refused. */
+/** `starting` while a start holds the claim and creates the Assembly; a second start meanwhile is rejected. */
 export const bundleVolumeStatuses = ['pending', 'starting', 'uploading', 'stored', 'failed'] as const;
 
 /** Why a volume failed. */

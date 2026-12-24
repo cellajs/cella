@@ -64,14 +64,14 @@ const cases: { name: string; stored?: ActiveDays; day: string; sends?: string; s
 ];
 
 describe('nextActiveDays', () => {
-  it.each(cases)('answers and stores $name', ({ stored, day, sends, stores }) => {
+  it.each(cases)('returns and stores $name', ({ stored, day, sends, stores }) => {
     const { previousDay, write } = nextActiveDays(stored, day);
     expect(previousDay).toBe(sends);
     expect(write ?? stored).toEqual(stores);
   });
 
-  // A process that reads the pair after another process's write that day answers as the writer did.
-  it.each(cases)('answers $name alike from the pair its write leaves', ({ day, sends, stores }) => {
+  // A process that reads the pair after another process's write that day returns what the writer returned.
+  it.each(cases)('returns $name alike from the pair its write leaves', ({ day, sends, stores }) => {
     expect(nextActiveDays(stores, day).previousDay).toBe(sends);
   });
 });
@@ -129,7 +129,7 @@ const waitingOnLock = () =>
   );
 
 describe('stampActiveDays', () => {
-  it.each(cases)('answers and stores $name in one statement', async ({ stored, day, sends, stores }) => {
+  it.each(cases)('returns and stores $name in one statement', async ({ stored, day, sends, stores }) => {
     const { userId, organizationId } = await seed(stored);
 
     expect(await stampActiveDays(ctx, { userId, organizationId, day })).toEqual({ previousDay: sends, previousProjectDay: sends });
@@ -149,10 +149,10 @@ describe('stampActiveDays', () => {
 
   it('agrees on a day two processes stamp at once', async () => {
     const { userId, organizationId } = await seed({ last: '2026-12-01', previous: null });
-    const answers = await stampAtOnce({ userId, organizationId }, '2026-12-02', '2026-12-02');
+    const results = await stampAtOnce({ userId, organizationId }, '2026-12-02', '2026-12-02');
 
     const before = { previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
-    expect(answers).toEqual([before, before]);
+    expect(results).toEqual([before, before]);
     const moved = { last: '2026-12-02', previous: '2026-12-01' };
     expect(await storedPairs(userId, organizationId)).toEqual({ organization: moved, user: moved });
   });
@@ -255,8 +255,8 @@ describe('usageDays', () => {
       expect(usageDays(request(seeded), at)).toEqual({ day: '2026-12-02' });
     });
 
-    const answer = { day: '2026-12-02', previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
-    await vi.waitFor(() => expect(usageDays(request(seeded), at)).toEqual(answer));
+    const stampedDays = { day: '2026-12-02', previousDay: '2026-12-01', previousProjectDay: '2026-12-01' };
+    await vi.waitFor(() => expect(usageDays(request(seeded), at)).toEqual(stampedDays));
   });
 });
 
@@ -317,10 +317,10 @@ describe('a request span', async () => {
       'usage.previous_day': '2020-01-02',
       'usage.previous_project_day': '2020-01-02',
     });
-    const refused = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
-    expect(refused).toBeDefined();
-    expect(refused?.attributes['usage.previous_day']).toBeUndefined();
-    expect(refused?.attributes['usage.previous_project_day']).toBeUndefined();
+    const rejected = (await spansIn(organization.id)).find((span) => span.attributes['http.response.status_code'] === 400);
+    expect(rejected).toBeDefined();
+    expect(rejected?.attributes['usage.previous_day']).toBeUndefined();
+    expect(rejected?.attributes['usage.previous_project_day']).toBeUndefined();
   });
 
   // A monitor counts a user active through a person's proof alone.

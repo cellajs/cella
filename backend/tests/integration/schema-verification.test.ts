@@ -37,7 +37,7 @@ const channelReferenceColumns: ChannelReference[] = [
   ...membershipChannelTables.flatMap((table) => subOrganizationTypes.map((type) => referenceTo(table, type))),
 ];
 
-// Covers what the release verify (`scripts/db/verify-database.ts`) leaves out, and proves its refusals.
+// Covers what the release verify (`scripts/db/verify-database.ts`) leaves out, and proves its rejections.
 describe('Schema verification', () => {
   describe('Channel entities stay outside RLS (app-layer isolation)', () => {
     it.each(channelTables)('should NOT have forced RLS on %s', async (tableName) => {
@@ -98,8 +98,8 @@ describe('Schema verification', () => {
   });
 
   // The template never trips these checks: each test makes a change an app could, in a transaction that rolls back.
-  describe('Verify refusals', () => {
-    const refusals: [name: string, change: string, finding: string][] = [
+  describe('Verify rejections', () => {
+    const rejections: [name: string, change: string, finding: string][] = [
       [
         'a table keyed to a tenant table with no organization_id',
         'CREATE TABLE verify_probe (id uuid PRIMARY KEY, membership_id uuid REFERENCES memberships (id))',
@@ -168,7 +168,7 @@ describe('Schema verification', () => {
       ],
     ];
 
-    it.each(refusals)('refuses %s', async (_name, change, finding) => {
+    it.each(rejections)('rejects %s', async (_name, change, finding) => {
       let findings: string[] = [];
       await expect(
         getMaintenanceDb('test setup').transaction(async (tx) => {

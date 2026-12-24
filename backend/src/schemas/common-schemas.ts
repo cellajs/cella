@@ -307,7 +307,7 @@ export const validUrlSchema = z
   .transform((str) => lowercaseSchemeAndHost(str.trim()));
 
 // Control characters use `\x` escapes for compatibility with Python `re` and Go RE2.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern refuses
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are what the pattern rejects
 const namePattern = /^[^\x00-\x1F\x7F-\x9F<>]+$/;
 // Blocks URL schemes and `www.` prefixes that email clients auto-link in invitations while allowing bare domains.
 const webAddress = /:\/\/|\bwww\./i;

@@ -13,7 +13,7 @@ import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { maxLength } from '#/schemas';
 import { mockStxFor } from '#/schemas/sync-transaction-mocks';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { expectRefusal, maintenanceDb } from '../helpers';
+import { expectRejection, maintenanceDb } from '../helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
@@ -113,57 +113,57 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     ).map((row) => row.id);
 
   it('must not write without the relay secret or with a wrong one', async () => {
-    const refused = await materialize(bodyFor(ownScope(), 'no secret'), null);
-    await expectRefusal(refused, 401, 'unauthorized');
+    const rejected = await materialize(bodyFor(ownScope(), 'no secret'), null);
+    await expectRejection(rejected, 401, 'unauthorized');
     expect((await materialize(bodyFor(ownScope(), 'wrong secret'), `${serviceSecret('YJS_RELAY_SECRET')}x`)).status).toBe(401);
     expect((await stored())?.description).toBe(original);
   });
 
-  it('refuses a body the schema rejects as every route does', async () => {
+  it('rejects a body the schema rejects as every route does', async () => {
     const bodies = [
       { ...bodyFor(ownScope(), 'no editors'), editors: [] },
       { ...bodyFor(ownScope(), 'fractional row id'), outsideWriteIds: [1.5] },
       { ...bodyFor(ownScope(), 'too many row ids'), outsideWriteIds: Array.from({ length: 10_001 }, (_, i) => i + 1) },
     ];
-    for (const refused of bodies) await expectRefusal(await materialize(refused), 400, 'invalid_request', refused.description);
+    for (const rejected of bodies) await expectRejection(await materialize(rejected), 400, 'invalid_request', rejected.description);
     expect((await stored())?.description).toBe(original);
   });
 
-  it('names the refusal of a description the entity never takes as it stands, which the relay shows its editors: 413 past its length, nested_too_deep past its depth', async () => {
+  it('names the rejection of a description the entity never takes as it stands, which the relay shows its editors: 413 past its length, nested_too_deep past its depth', async () => {
     const long = JSON.stringify([
       { id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text: 'x'.repeat(maxLength.html), styles: {} }], children: [] },
     ]);
     const tooLong = bodyFor(ownScope(), 'too long');
-    // Under the listener's body limit: the route's own cap on the description answers.
+    // Under the listener's body limit: the route's own cap on the description rejects it.
     expect(JSON.stringify({ ...tooLong, description: long }).length).toBeLessThan(appConfig.maxBodyBytes);
-    await expectRefusal(await materialize({ ...tooLong, description: long }), 413, 'body_too_large');
+    await expectRejection(await materialize({ ...tooLong, description: long }), 413, 'body_too_large');
 
     let deep: unknown[] = [];
     for (let level = 0; level < 70; level++) deep = [{ id: generateId(), type: 'bulletListItem', props: {}, content: [], children: deep }];
-    await expectRefusal(await materialize({ ...bodyFor(ownScope(), 'too deep'), description: JSON.stringify(deep) }), 400, 'nested_too_deep');
+    await expectRejection(await materialize({ ...bodyFor(ownScope(), 'too deep'), description: JSON.stringify(deep) }), 400, 'nested_too_deep');
 
     expect((await stored())?.description).toBe(original);
   });
 
   it("must not write through a body that names another tenant's organization", async () => {
-    // The entity is not in the named organization: the route answers 410, the status of a deleted entity.
+    // The entity is not in the named organization: the route returns 410, the status of a deleted entity.
     const forged = await materialize(bodyFor({ organizationId: other.organization.id }, 'forged organization'));
-    await expectRefusal(forged, 410, 'not_found');
+    await expectRejection(forged, 410, 'not_found');
     // A document always belongs to an organization: a body with a null `organizationId` fails validation.
     const unscoped = await materialize(bodyFor({ organizationId: null }, 'no organization'));
-    await expectRefusal(unscoped, 400, 'invalid_request');
+    await expectRejection(unscoped, 400, 'invalid_request');
     expect((await stored())?.description).toBe(original);
   });
 
   it('must not write when no editor of the log may still update the entity', async () => {
     for (const editors of [[member.id], [generateId()]]) {
       const { status, body } = await materialize(bodyFor(ownScope(), 'no rightful editor', editors));
-      await expectRefusal({ status, body }, 403, 'forbidden', editors.join());
+      await expectRejection({ status, body }, 403, 'forbidden', editors.join());
     }
     expect(await stored()).toEqual({ description: original, updatedBy: null });
   });
 
-  it('must not write while its tenant is suspended or deleted, as tenantGuard refuses every request there', async () => {
+  it('must not write while its tenant is suspended or deleted, as tenantGuard rejects every request there', async () => {
     const setStatus = async (status: 'active' | 'suspended' | 'deleted') => {
       await maintenanceDb.update(tenantsTable).set({ status }).where(eq(tenantsTable.id, owner.organization.id));
       invalidateCache.tenant(owner.organization.id);
@@ -172,7 +172,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
       for (const status of ['suspended', 'deleted'] as const) {
         await setStatus(status);
         // 403 keeps the relay's log for a retry once the tenant is active again.
-        await expectRefusal(await materialize(bodyFor(ownScope(), `written while ${status}`)), 403, 'forbidden', status);
+        await expectRejection(await materialize(bodyFor(ownScope(), `written while ${status}`)), 403, 'forbidden', status);
       }
     } finally {
       await setStatus('active');
@@ -190,9 +190,9 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     expect(row?.updatedBy).toBe(admin.id);
   });
 
-  it('answers 410 for an entity that no longer exists, so the relay can drop its rows', async () => {
+  it('returns 410 for an entity that no longer exists, so the relay can drop its rows', async () => {
     const { status, body } = await materialize(bodyFor(ownScope(), 'too late', [owner.user.id], generateId()));
-    await expectRefusal({ status, body }, 410, 'not_found');
+    await expectRejection({ status, body }, 410, 'not_found');
   });
 
   it('must not write a merge that lacks an outside write of the document: 409, and the row keeps the write (12, X4)', async () => {
@@ -203,7 +203,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     // A relay from before release 2 sends no ids, which reads as none.
     const legacy = bodyFor(ownScope(), 'stale merge', [owner.user.id], live.id);
     for (const outsideWriteIds of [[], [serverRow + 1], undefined]) {
-      await expectRefusal(await materialize({ ...legacy, outsideWriteIds }), 409, 'field_conflict', String(outsideWriteIds));
+      await expectRejection(await materialize({ ...legacy, outsideWriteIds }), 409, 'field_conflict', String(outsideWriteIds));
     }
     expect((await live.read())?.description).toContain('written outside');
   });
@@ -228,7 +228,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   it('must not let a merge in flight overwrite an outside write that commits first: the row ends as the write, in both orders (14, X4)', async () => {
     const staleMerge = (entityId: string) => materialize({ ...bodyFor(ownScope(), 'stale merge', [owner.user.id], entityId), outsideWriteIds: [] });
 
-    // The write takes the row first and commits its outside write; the merge lacks that row and is refused.
+    // The write takes the row first and commits its outside write; the merge lacks that row and is rejected.
     const first = await withDocument();
     const heldFirst = await holdAttachmentRow(first.id);
     const write = writeOutside(first.id, 'written outside');
@@ -238,7 +238,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     heldFirst.release();
     await heldFirst.done;
     expect((await write).response.status).toBe(200);
-    await expectRefusal(await merge, 409, 'field_conflict');
+    await expectRejection(await merge, 409, 'field_conflict');
     expect((await first.read())?.description).toContain('written outside');
 
     // The merge takes the row first, with no outside write to miss; the write then writes over the merge.

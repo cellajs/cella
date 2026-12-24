@@ -25,8 +25,8 @@ export const shareBodySchema = z.object({
 
 export const unshareBodySchema = z.object({ stx: stxIdsSchema.optional() });
 
-/** The answer of `~share`: the link, and the row as the write left it. */
-export const shareAnswerSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
+/** The response of `~share`: the link, and the row as the write left it. */
+export const shareResponseSchema = (entityType: ProductEntityType, entitySchema: z.ZodType) =>
   z.object({
     link: z.string().openapi({ description: 'Short link granting public access to the item until the share expires.' }),
     [entityType]: entitySchema,

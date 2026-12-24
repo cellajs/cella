@@ -54,5 +54,5 @@ const forwardingPage = (address: string) => html`
   </html>
 `;
 
-/** The page of a short link whose row is not shared, built from the code alone: a code no row holds answers it too. The app page it opens decides. */
+/** The page of a short link whose row is not shared, built from the code alone: a code no row holds gets it too. The app page it opens decides. */
 export const linkCodePage = (code: string) => forwardingPage(`${appConfig.frontendUrl}${linkPagePath(code)}`);

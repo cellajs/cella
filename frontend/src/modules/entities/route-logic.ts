@@ -21,7 +21,7 @@ export async function redirectToLocation(location: ProductLocation): Promise<nev
   throw redirect({ to: route.to, params: route.params, search: route.search, ...(route.hash && { hash: route.hash }), replace: true }); // nosec
 }
 
-/** The location of the cached row that holds `code`; a row made on this device holds no code until the server answers. */
+/** The location of the cached row that holds `code`; a row made on this device holds no code until the server responds. */
 const findCachedLocation = (code: string): ProductRowLocation | undefined => {
   for (const productType of appConfig.productEntityTypes) {
     const row = findInCache<LinkedRow>(productType, (item) => item.linkCode === code);

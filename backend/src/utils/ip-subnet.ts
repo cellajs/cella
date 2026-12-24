@@ -109,7 +109,7 @@ export const isPublicPeer = (ip: string): boolean => {
   return false;
 };
 
-/** Whether the app may connect to an address, judged stricter than `isPublicPeer`: an extra refusal is safe. */
+/** Whether the app may connect to an address, judged stricter than `isPublicPeer`: an extra rejection is safe. */
 export const isPublicDestination = (ip: string): boolean => {
   if (!isPublicPeer(ip)) return false;
   if (isIPv4(ip)) return isPublicIPv4(ip);

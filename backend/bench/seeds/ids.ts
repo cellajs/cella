@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { benchUuidPrefix } from '#/utils/bench-identity';
 
-/** The fourth UUID group per id name, kept to refuse two names that hash alike. */
+/** The fourth UUID group per id name, kept to reject two names that hash alike. */
 const idGroups = new Map<string, string>();
 
 /** 14 bits of the name's hash under the two variant bits a UUID check asks for. */

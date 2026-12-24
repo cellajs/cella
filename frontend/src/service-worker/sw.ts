@@ -40,8 +40,8 @@ self.addEventListener('fetch', (event) => {
   if (!code) return;
 
   const appPage = () => Response.redirect(new URL(linkPagePath(code), self.location.origin));
-  const unanswered = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The server did not answer in time')), shortLinkServerMs));
-  event.respondWith(Promise.race([fetch(event.request), unanswered]).then((response) => (response.status >= 500 ? appPage() : response), appPage));
+  const deadline = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The server did not respond in time')), shortLinkServerMs));
+  event.respondWith(Promise.race([fetch(event.request), deadline]).then((response) => (response.status >= 500 ? appPage() : response), appPage));
 });
 
 // A new release waits until a browser tab sends `swMessage.skipWaiting`.

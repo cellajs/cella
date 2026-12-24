@@ -21,21 +21,21 @@ import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
 import { ltiKeySetUrl, ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
-import { grantRefusal } from '#/modules/oauth-server/grant-policy';
+import { grantRejection } from '#/modules/oauth-server/grant-policy';
 import { oauthClientsTable } from '#/modules/oauth-server/oauth-clients-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { createTestOrganization, expectRefusal } from './helpers';
+import { createTestOrganization, expectRejection } from './helpers';
 import { startAuthorization, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 import { setTestConfig } from './test-utils';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal()),
 );
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLaunchContext(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal()),
 );
 
 // The app takes both LTI roles: the round trip registers it with itself.
@@ -65,10 +65,10 @@ describe('LTI platform', async () => {
   type OrgUser = Awaited<ReturnType<typeof orgWithUser>>;
 
   async function startRegistration({ path, headers }: OrgUser, registrationUrl = toolRegistrationUrl) {
-    const answer = await call(startLtiToolRegistration, { path, body: { registrationUrl }, headers });
-    const started = answer.data;
+    const result = await call(startLtiToolRegistration, { path, body: { registrationUrl }, headers });
+    const started = result.data;
     const url = started ? new URL(started.url) : null;
-    return { answer, url, token: url?.searchParams.get('registration_token') ?? '' };
+    return { result, url, token: url?.searchParams.get('registration_token') ?? '' };
   }
 
   const register = (token: string, body: object = ltiRegistrationRequest(generateId(), appConfig.slug)) =>
@@ -95,7 +95,7 @@ describe('LTI platform', async () => {
     const { url } = await startRegistration(platformAdmin, link.data?.url);
     expect(url?.searchParams.get('openid_configuration')).toBe(`${appConfig.oauthUrl}/lti/openid-configuration`);
 
-    // `oauth` answers in-process, on its own listener, at the addresses the configuration names.
+    // `oauth` responds in-process, on its own listener, at the addresses the configuration lists.
     const transport: GuardedTransport = ({ url: target, method, headers, body }) =>
       fetch(new URL(`${target.pathname}${target.search}`, oauth.issuer), { method, headers, body, redirect: 'manual' });
     const connection = await registerLtiPlatformOp(
@@ -146,7 +146,7 @@ describe('LTI platform', async () => {
     const { messages: _messages, ...withoutMessages } = config;
     expect((await registered({ ...request, [ltiToolConfigurationMember]: withoutMessages }))[ltiToolConfigurationMember].messages).toEqual([]);
 
-    // Extra response and grant types are accepted; the answer names only the ones the platform records.
+    // Extra response and grant types are accepted; the response lists only the ones the platform records.
     const moreTypes = await registered({
       ...request,
       response_types: ['code', 'id_token'],
@@ -178,7 +178,7 @@ describe('LTI platform', async () => {
     expect(offDomain[ltiToolConfigurationMember]).not.toHaveProperty('client_uri');
   });
 
-  it('refuses a registration token used before', async () => {
+  it('rejects a registration token used before', async () => {
     const admin = await orgWithUser();
     const { token } = await startRegistration(admin);
     expect((await register(token)).status).toBe(201);
@@ -189,7 +189,7 @@ describe('LTI platform', async () => {
     expect(await db.select().from(oauthClientsTable)).toHaveLength(1);
   });
 
-  it('refuses an expired registration token', async () => {
+  it('rejects an expired registration token', async () => {
     const admin = await orgWithUser();
     const { token } = await startRegistration(admin);
     await db
@@ -212,22 +212,22 @@ describe('LTI platform', async () => {
     const listed = await call(listLtiInstallations, { path: other.path, headers: other.headers });
     expect(listed.data).toMatchObject({ results: [], totalSize: 0 });
     const approve = await call(approveLtiInstallation, { path: installationPath(other, installationId), headers: other.headers });
-    await expectRefusal(approve, 404, 'not_found');
+    await expectRejection(approve, 404, 'not_found');
   });
 
-  it('refuses a member starting, approving or rejecting', async () => {
+  it('rejects a member starting, approving or rejecting', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);
     const member = await createFactorOrgUser(admin.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...admin, headers: { ...defaultHeaders, Cookie: member.sessionCookie } };
 
-    await expectRefusal((await startRegistration(asMember)).answer, 403, 'forbidden', 'start');
+    await expectRejection((await startRegistration(asMember)).result, 403, 'forbidden', 'start');
     const path = installationPath(asMember, installationId);
-    await expectRefusal(await call(approveLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'approve');
-    await expectRefusal(await call(deleteLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'delete');
+    await expectRejection(await call(approveLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'approve');
+    await expectRejection(await call(deleteLtiInstallation, { path, headers: asMember.headers }), 403, 'forbidden', 'delete');
   });
 
-  it('refuses an approval that releases a field the LTI tool did not ask for', async () => {
+  it('rejects an approval that releases a field the LTI tool did not ask for', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);
     const path = installationPath(admin, installationId);
@@ -236,28 +236,28 @@ describe('LTI platform', async () => {
 
     // The app asks for name claims, an email only when its config opts in, never a picture.
     const widened = await call(updateLtiInstallation, { path, body: { releasedFields: ['name', 'picture'] }, headers: admin.headers });
-    await expectRefusal(widened, 400, 'lti_field_not_requested');
+    await expectRejection(widened, 400, 'lti_field_not_requested');
 
     const released = await call(updateLtiInstallation, { path, body: { releasedFields: ['name'] }, headers: admin.headers });
     expect(released.data).toMatchObject({ status: 'active', requestedFields: ['name'], releasedFields: ['name'] });
   });
 
   // An installation acts only once approved, and only through its registration.
-  it('refuses enabling a pending installation as a service account, and an API key for an approved one', async () => {
+  it('rejects enabling a pending installation as a service account, and an API key for an approved one', async () => {
     const admin = await orgWithUser();
     const { installationId } = await pendingInstallation(admin);
     const accountPath = { ...admin.path, serviceAccountId: installationId };
 
     const enabled = await call(updateServiceAccount, { path: accountPath, body: { status: 'active' }, headers: admin.headers });
-    await expectRefusal(enabled, 409, 'service_account_pending');
+    await expectRejection(enabled, 409, 'service_account_pending');
 
     await call(approveLtiInstallation, { path: installationPath(admin, installationId), headers: admin.headers });
     const key = await call(createApiKey, { path: accountPath, body: { name: 'key', scopes: 'all' }, headers: admin.headers });
-    await expectRefusal(key, 409, 'installation_takes_no_api_key');
+    await expectRejection(key, 409, 'installation_takes_no_api_key');
   });
 
   // Without a secret, a registration the provider read would pass as a public client with a code flow.
-  it("refuses an LTI registration at the provider's authorization endpoint and as a grant, approved or not", async () => {
+  it("rejects an LTI registration at the provider's authorization endpoint and as a grant, approved or not", async () => {
     const admin = await orgWithUser();
     const { clientId, installationId } = await pendingInstallation(admin);
     await call(approveLtiInstallation, { path: installationPath(admin, installationId), headers: admin.headers });
@@ -269,6 +269,6 @@ describe('LTI platform', async () => {
       sessionCookie: admin.user.sessionCookie,
     });
     expect({ status: authorization.status, uid: authorization.uid }).toEqual({ status: 400, uid: null });
-    expect(await grantRefusal({ userId: admin.user.id, clientId, organizationId: admin.org.id })).toBe('app_not_installed');
+    expect(await grantRejection({ userId: admin.user.id, clientId, organizationId: admin.org.id })).toBe('app_not_installed');
   });
 });

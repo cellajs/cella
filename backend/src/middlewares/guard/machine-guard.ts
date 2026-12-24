@@ -6,18 +6,18 @@ import type { Env, RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import { baseDb } from '#/db/db';
-import { admissionRefusal, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
+import { admissionRejection, setAdmittedUserActor } from '#/middlewares/guard/admitted-bindings';
 import { loadCachedApiKey } from '#/middlewares/guard/api-key-cache';
 import { loadMemberships } from '#/middlewares/guard/membership-cache';
 import { routeOrganizationId } from '#/middlewares/guard/route-organization-id';
 import { loadCachedTokenGrant, type TokenGrantEntry, type UserToken } from '#/middlewares/guard/token-grant-cache';
 import { machineBurstLimiter } from '#/middlewares/rate-limiter/limiters';
 import { updateLastSeenAt } from '#/middlewares/update-last-seen';
-import { usedGrantRefusal } from '#/modules/oauth-server/grant-policy';
+import { usedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import { findActiveGrantBindings } from '#/modules/oauth-server/oauth-server-queries';
 import { bearerChallenge, type ResourceRef } from '#/modules/oauth-server/resources';
 import { bearerJwtFrom, type VerifiedAccessToken, verifyAccessToken } from '#/modules/oauth-server/verify-access-token';
-import { type ApiKeyRefusal, apiKeyFrom, apiKeyRefusal, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { type ApiKeyRejection, apiKeyFrom, apiKeyRejection, parseApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { findApiKeyWithAccount } from '#/modules/service-accounts/service-accounts-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';
@@ -31,14 +31,14 @@ export const unauthorized = (reason: string) => new AppError(401, 'unauthorized'
  * The 401 of a key that does not authenticate. The response to a revoked or expired key holds `invalid_api_key`, as for
  * an unknown key: telling a caller that a key was once valid would disclose it. The request span records the finer reason.
  */
-const apiKeyRefused = (refusal: ApiKeyRefusal) =>
+const apiKeyRejected = (rejection: ApiKeyRejection) =>
   new AppError(401, 'unauthorized', 'warn', {
-    meta: { reason: refusal === 'service_account_disabled' ? refusal : 'invalid_api_key' },
-    refusalReason: refusal,
+    meta: { reason: rejection === 'service_account_disabled' ? rejection : 'invalid_api_key' },
+    rejectionReason: rejection,
   });
 
 /** Runs `check`; a 401 from it gets the `invalid_token` challenge with the reason (RFC 6750 §3.1). */
-export const challengeRefusal = async <T>(ctx: RequestContext, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
+export const challengeRejection = async <T>(ctx: RequestContext, ref: ResourceRef, check: () => Promise<T>): Promise<T> => {
   try {
     return await check();
   } catch (error) {
@@ -63,12 +63,12 @@ export const setServiceActor = async (
   ctx.set('proof', proof);
   ctx.set('isSystemAdmin', false);
   ctx.set('db', baseDb);
-  const refused = account.bindings.length > 0 && (await admissionRefusal(ctx, await loadTenant(account.organizationId))) !== null;
+  const rejected = account.bindings.length > 0 && (await admissionRejection(ctx, await loadTenant(account.organizationId))) !== null;
   ctx.set('actor', {
     kind: 'service_account',
     id: account.id,
     organizationId: account.organizationId,
-    bindings: refused ? [] : account.bindings,
+    bindings: rejected ? [] : account.bindings,
     scopes,
   });
 };
@@ -113,25 +113,25 @@ const resolveUserToken = async (token: UserToken): Promise<{ user: UserModel; bi
 
   const { bindingsVersion } = active;
   const entry = await loadCachedTokenGrant(token, bindingsVersion, () => readTokenGrant(token));
-  if (entry.refusal !== null) throw unauthorized(entry.refusal);
+  if (entry.rejection !== null) throw unauthorized(entry.rejection);
   return { user: entry.user, bindingsVersion };
 };
 
 const readTokenGrant = async (token: UserToken): Promise<TokenGrantEntry> => {
-  const refusal = await usedGrantRefusal(
+  const rejection = await usedGrantRejection(
     { userId: token.actorId, clientId: token.clientId, organizationId: token.organizationId },
     token.connectionId,
   );
-  const [user] = refusal ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
-  return user ? { refusal: null, user } : { refusal: refusal ?? 'unknown_user' };
+  const [user] = rejection ? [] : await findUserModelsByIds({ var: { db: baseDb } }, { ids: [token.actorId] });
+  return user ? { rejection: null, user } : { rejection: rejection ?? 'unknown_user' };
 };
 
 /** A revoked or expired key, a disabled account or an issuer without standing stops the token at its next request. */
 const resolveServiceToken = async (token: Extract<VerifiedAccessToken, { kind: 'service_account' }>) => {
   const found = await findApiKeyWithAccount({ var: { db: baseDb } }, { key: { id: token.keyId }, actorId: token.actorId });
   if (!found) throw unauthorized('invalid_api_key');
-  const refusal = apiKeyRefusal(found);
-  if (refusal) throw apiKeyRefused(refusal);
+  const rejection = apiKeyRejection(found);
+  if (rejection) throw apiKeyRejected(rejection);
   updateLastSeenAt(found.account.id);
   return found.account;
 };
@@ -145,8 +145,8 @@ const setActorFromApiKey = async (ctx: Context<Env>, raw: string): Promise<void>
 
   const resolved = await resolveApiKey(parsed.hash);
   if (!resolved) throw unauthorized('invalid_api_key');
-  const refusal = apiKeyRefusal(resolved);
-  if (refusal) throw apiKeyRefused(refusal);
+  const rejection = apiKeyRejection(resolved);
+  if (rejection) throw apiKeyRejected(rejection);
   const { apiKey, account } = resolved;
   updateLastSeenAt(account.id);
   await setServiceActor(ctx, account, apiKey.scopes, { type: 'api_key', id: apiKey.id });
@@ -171,7 +171,7 @@ export const machineGuard = xMiddleware(
     const jwt = bearerJwtFrom(ctx);
     if (jwt) {
       // An MCP tool call runs its REST route with the token the MCP endpoint took.
-      await challengeRefusal(ctx, ref, () => setActorFromToken(ctx, jwt, [ref, { type: 'mcp', organizationId }]));
+      await challengeRejection(ctx, ref, () => setActorFromToken(ctx, jwt, [ref, { type: 'mcp', organizationId }]));
       return machineBurstLimiter(ctx, next);
     }
 
@@ -184,7 +184,7 @@ export const machineGuard = xMiddleware(
     // API keys are server-only: reject browser requests carrying an Origin header.
     if (ctx.req.header('origin')) throw new AppError(403, 'forbidden', 'warn', { meta: { reason: 'browser_origin' } });
 
-    await challengeRefusal(ctx, ref, () => setActorFromApiKey(ctx, raw));
+    await challengeRejection(ctx, ref, () => setActorFromApiKey(ctx, raw));
     return machineBurstLimiter(ctx, next);
   },
 );

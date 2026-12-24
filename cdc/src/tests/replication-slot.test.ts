@@ -197,7 +197,7 @@ describe('subscribeWithReconnect: replication slot lifecycle', () => {
 
 describe('subscribeWithReconnect: between two subscriptions', () => {
   it('must not settle the lost cases while another CDC process still reads the slot: its flushes go on beside a rebuild', async () => {
-    // A deploy: the outgoing CDC process holds the slot. The subscribe is refused until it lets go.
+    // A deploy: the outgoing CDC process holds the slot. The subscribe is rejected until it lets go.
     const held = Object.assign(new Error('replication slot "cdc_slot" is active for PID 4242'), { code: '55006' });
     const client = makeClient(2, held);
     const settle = vi.fn(async () => {});

@@ -14,17 +14,17 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { defaultHeaders, memberRole, overrideConfig } from './fixtures';
-import { createSystemAdminUser, createTestSession, expectRefusal } from './helpers';
+import { createSystemAdminUser, createTestSession, expectRejection } from './helpers';
 import { installFakeLtiTool, type LtiSide, orgWithAdmin, placeLtiTool } from './lti-helpers';
 import { parseForm, sendLtiAuthenticationRequest, startTestOauthServer, type TestOauthServer } from './oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser } from './security/helpers';
 import { createAppClient, dataOf } from './test-client';
 
 vi.mock('#/modules/auth/flows/lti/lti-context-channel.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLtiContextChannel(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLtiContextChannel(await importOriginal()),
 );
 vi.mock('#/modules/lti-platform/launch-context.app', async (importOriginal) =>
-  (await import('./lti-template-answers')).templateLaunchContext(await importOriginal()),
+  (await import('./lti-template-defaults')).templateLaunchContext(await importOriginal()),
 );
 
 overrideConfig(appConfig.has, { ltiPlatform: true });
@@ -134,7 +134,7 @@ describe('LTI launch', async () => {
     for (const claim of ['given_name', 'family_name', 'email', 'picture']) expect(namedPayload).not.toHaveProperty(claim);
   });
 
-  it('refuses in place a redirect_uri the client did not register, and posts every later refusal back with its state', async () => {
+  it('rejects in place a redirect_uri the client did not register, and posts every later rejection back with its state', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const started = await startLaunch(org, await placeLtiTool(org, tool.installationId));
@@ -148,7 +148,7 @@ describe('LTI launch', async () => {
     expect(noNonce.fields).toMatchObject({ error: 'invalid_request', state: noNonce.params.state });
     expect(noNonce.fields).not.toHaveProperty('id_token');
 
-    // Neither refusal spent the record.
+    // Neither rejection spent the record.
     expect((await authorize(started, tool.redirectUri)).fields).toHaveProperty('id_token');
   });
 
@@ -178,7 +178,7 @@ describe('LTI launch', async () => {
     const otherPerson = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const started = await startLaunch(org, resourceLinkId);
 
-    // All three get one answer: the LTI tool never learns whether a visitor is signed in.
+    // All three get one response: the LTI tool never learns whether a visitor is signed in.
     for (const browser of [null, otherPerson.sessionCookie, await createTestSession(org.admin)]) {
       const launch = await authorize(started, tool.redirectUri, {}, browser);
       expect(launch.action).toBe(tool.redirectUri);
@@ -191,7 +191,7 @@ describe('LTI launch', async () => {
     expect(decodeJwt(own.fields.id_token).sub).toBe(org.admin.id);
   });
 
-  it('refuses a launch once the installation is disabled or waits for approval, and placing a pending one', async () => {
+  it('rejects a launch once the installation is disabled or waits for approval, and placing a pending one', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
@@ -209,11 +209,11 @@ describe('LTI launch', async () => {
       body: { channelType: 'organization', channelId: org.org.id, installationId: pending.installationId },
       headers: org.headers,
     });
-    await expectRefusal(placed, 409, 'lti_installation_not_active');
+    await expectRejection(placed, 409, 'lti_installation_not_active');
   });
 
   // Attack: a launch started before the tenant's suspension would carry the person's roles to the LTI tool.
-  it('refuses a launch whose tenant was suspended after its start', async () => {
+  it('rejects a launch whose tenant was suspended after its start', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
@@ -229,14 +229,14 @@ describe('LTI launch', async () => {
     expect(launch.fields).not.toHaveProperty('id_token');
   });
 
-  it('refuses a start by someone who cannot read the channel, and a launch by someone removed since the start', async () => {
+  it('rejects a start by someone who cannot read the channel, and a launch by someone removed since the start', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
     const resourceLinkId = await placeLtiTool(org, tool.installationId);
 
     const outsider = await orgWithAdmin();
-    const refused = await call(startLtiLaunch, { path: { ...org.path, ltiResourceLinkId: resourceLinkId }, headers: outsider.headers });
-    expect(refused.response.status).toBe(403);
+    const rejected = await call(startLtiLaunch, { path: { ...org.path, ltiResourceLinkId: resourceLinkId }, headers: outsider.headers });
+    expect(rejected.response.status).toBe(403);
     expect(await db.select().from(tokensTable).where(eq(tokensTable.kind, 'lti-launch'))).toHaveLength(0);
 
     // A member who may only read the context launches as a Learner, with no institution role.
@@ -252,7 +252,7 @@ describe('LTI launch', async () => {
   });
 
   // Attack: a system admin, or a launch started before the audience narrowed, opens a tab outside its audience.
-  // The list and the start answer such a tab as one that does not exist. An unknown audience opens for nobody.
+  // The list and the start respond to such a tab as to one that does not exist. An unknown audience opens for nobody.
   it('lists, starts and launches a tab for its audience alone', async () => {
     const org = await orgWithAdmin();
     const tool = await installTool(org, 'peer-review.example.com');
@@ -262,11 +262,11 @@ describe('LTI launch', async () => {
     const listed = async (headers: Record<string, string>) =>
       dataOf(await call(listLtiResourceLinks, { path: org.path, query, headers })).results.map(({ id }) => id);
 
-    // The tenant refuses a system admin who is no member of it, before any tab is read.
+    // The tenant rejects a system admin who is no member of it, before any tab is read.
     const systemAdmin = await createSystemAdminUser(`lti-${nanoid(8)}@test.com`);
     const asSystemAdmin = { ...defaultHeaders, Cookie: await createTestSession(systemAdmin) };
-    await expectRefusal(await call(listLtiResourceLinks, { path: org.path, query, headers: asSystemAdmin }), 403, 'forbidden');
-    await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: asSystemAdmin }), 403, 'forbidden');
+    await expectRejection(await call(listLtiResourceLinks, { path: org.path, query, headers: asSystemAdmin }), 403, 'forbidden');
+    await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: asSystemAdmin }), 403, 'forbidden');
 
     const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const asMember = { ...defaultHeaders, Cookie: member.sessionCookie };
@@ -277,7 +277,7 @@ describe('LTI launch', async () => {
 
     expect((await authorize(started, tool.redirectUri)).fields).toMatchObject({ error: 'access_denied' });
     expect(await listed(asMember)).toEqual([]);
-    await expectRefusal(await call(startLtiLaunch, { path: linkPath, headers: asMember }), 404, 'not_found');
+    await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: asMember }), 404, 'not_found');
     expect(await listed(org.headers)).toEqual([resourceLinkId]);
     expect((await authorize(await startLaunch(org, resourceLinkId), tool.redirectUri)).fields).toHaveProperty('id_token');
 

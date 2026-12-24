@@ -24,7 +24,7 @@ const accepted = [
   `a@${'b'.repeat(64)}.com`,
   `a@${'b.'.repeat(124)}com`,
   `${'a'.repeat(64)}@${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(60)}.com`,
-  // The next three were refused by the form although a submit accepts them.
+  // The next three were rejected by the form although a submit accepts them.
   'user@example-.com',
   'user@sub-.example.com',
   `${'a'.repeat(65)}@example.com`,
@@ -50,7 +50,7 @@ const rejected = [
   'user@exa mple.com',
   'user@example.c',
   'user@example.123',
-  // The rest were accepted by the form and then refused by a submit.
+  // The rest were accepted by the form and then rejected by a submit.
   'us..er@gmail.com',
   '.user@gmail.com',
   '"john doe"@example.com',
@@ -91,7 +91,7 @@ describe('parseInviteText', () => {
     ['an apostrophe in the address', "o'brien@x.ie", ["o'brien@x.ie"], []],
     ['a line with no address is named', 'a@x.com\ndfgdfgd\ndfgdfg dgfdfg', ['a@x.com'], ['dfgdfgd', 'dfgdfg dgfdfg']],
     ['a near-miss is named', 'jan@bartoletti', [], ['jan@bartoletti']],
-    ['an address the submit refuses is named', 'us..er@gmail.com', [], ['us..er@gmail.com']],
+    ['an address the submit rejects is named', 'us..er@gmail.com', [], ['us..er@gmail.com']],
     ['a character no address holds never leaves a shorter address', 'jöhn@example.com', [], ['jöhn@example.com']],
     ['a typed address and a pasted one on one line', 'typed@x.com\npasted@x.com', ['typed@x.com', 'pasted@x.com'], []],
   ])('reads %s', (_, text, emails, unparsed) => {

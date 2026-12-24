@@ -6,7 +6,7 @@ import { type EditorState, Plugin, PluginKey } from 'prosemirror-state';
 import { appConfig } from 'shared';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { mediaBlockTypes } from 'shared/documents/text-from-block';
-import { isRefusedMediaBlock } from 'shared/documents/validate-block-media-urls';
+import { isRejectedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
 import { generateId } from 'shared/utils/entity-id';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
@@ -23,10 +23,10 @@ interface PastedMediaExtensionOptions {
   getMedia: () => AttachmentMedia | undefined;
 }
 
-const holdsRefusedMedia = (node: Node, ctx: MediaRefContext) => {
+const holdsRejectedMedia = (node: Node, ctx: MediaRefContext) => {
   let found = false;
   node.descendants((child) => {
-    if (mediaBlockTypes.has(child.type.name) && isRefusedMediaBlock({ type: child.type.name, props: child.attrs }, ctx)) found = true;
+    if (mediaBlockTypes.has(child.type.name) && isRejectedMediaBlock({ type: child.type.name, props: child.attrs }, ctx)) found = true;
     return !found;
   });
   return found;
@@ -44,10 +44,10 @@ const convertSlice = (slice: Slice, ctx: MediaRefContext, convert: (blocks: Inse
     let changed = false;
     const nodes: Node[] = [];
     content.forEach((node) => {
-      if (node.type.isInGroup('bnBlock') && holdsRefusedMedia(node, ctx)) {
+      if (node.type.isInGroup('bnBlock') && holdsRejectedMedia(node, ctx)) {
         changed = true;
-        const refused: CustomBlock = nodeToBlock(node, node);
-        for (const block of convert([refused])) nodes.push(blockToNode(block, node.type.schema));
+        const rejected: CustomBlock = nodeToBlock(node, node);
+        for (const block of convert([rejected])) nodes.push(blockToNode(block, node.type.schema));
         return;
       }
       const inner = node.isTextblock || node.isLeaf || node.type.isInGroup('bnBlock') ? undefined : convertContent(node.content);
@@ -136,9 +136,9 @@ const uploadAtPlaces = async (editor: CustomBlockNoteEditor, brought: BroughtPic
   editor.transact(() => {
     for (const picture of standing) editor.replaceBlocks([picture.id], [mediaLine(picture.block)]);
   });
-  // Removes the places whose lines the guard also refused: a deletion always passes.
-  const refused = standing.map(({ id }) => id).filter((id) => editor.getBlock(id));
-  if (refused.length > 0) editor.removeBlocks(refused);
+  // Removes the places whose lines the guard also rejected: a deletion always passes.
+  const rejected = standing.map(({ id }) => id).filter((id) => editor.getBlock(id));
+  if (rejected.length > 0) editor.removeBlocks(rejected);
 };
 
 /** Pasted or dropped media of another site becomes a line; a pasted picture becomes an upload in its place. */

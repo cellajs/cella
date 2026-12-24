@@ -37,15 +37,15 @@ function createZipWriter(target: ZipTarget) {
   };
 }
 
-export type ZipRefusal = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
+export type ZipRejection = 'too_many_entries' | 'too_large' | 'unsafe_path' | 'duplicate_path' | 'file_entry';
 
-export class ZipRefusedError extends Error {
-  reason: ZipRefusal;
+export class ZipRejectedError extends Error {
+  reason: ZipRejection;
   path: string;
 
-  constructor(reason: ZipRefusal, path: string) {
-    super(`A zip written in the browser refused ${path}: ${reason}`);
-    this.name = 'ZipRefusedError';
+  constructor(reason: ZipRejection, path: string) {
+    super(`A zip written in the browser rejected ${path}: ${reason}`);
+    this.name = 'ZipRejectedError';
     this.reason = reason;
     this.path = path;
   }
@@ -59,13 +59,13 @@ function createZipTally(target: ZipTarget) {
   return {
     written,
     add(path: string, bytes: number) {
-      if (!isSafeBundlePath(path)) throw new ZipRefusedError('unsafe_path', path);
-      if (keys.has(bundlePathKey(path))) throw new ZipRefusedError('duplicate_path', path);
+      if (!isSafeBundlePath(path)) throw new ZipRejectedError('unsafe_path', path);
+      if (keys.has(bundlePathKey(path))) throw new ZipRejectedError('duplicate_path', path);
       keys.add(bundlePathKey(path));
       written.entries++;
       written.bytes += bytes;
-      if (written.entries > browserZipEntries) throw new ZipRefusedError('too_many_entries', path);
-      if (written.bytes > maxBytes) throw new ZipRefusedError('too_large', path);
+      if (written.entries > browserZipEntries) throw new ZipRejectedError('too_many_entries', path);
+      if (written.bytes > maxBytes) throw new ZipRejectedError('too_large', path);
     },
   };
 }
@@ -80,7 +80,7 @@ export async function zipToDisk(
   try {
     for (const { path, text } of entries) {
       signal.throwIfAborted();
-      // Refused, never rewritten: a document's links name the path it was given
+      // Rejected, never rewritten: a document's links name the path it was given
       tally.add(path, utf8Length(text));
       await writer.add(path, new TextEncoder().encode(text), 6);
       onProgress(tally.written.entries);

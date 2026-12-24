@@ -42,7 +42,7 @@ export function useLtiTabRows(channel: EnrichedChannel) {
 
 /** While its tab is on and opens, the row's LTI tool reads the channel's people, for any audience. */
 function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
-  if (!row.tab.readsMembers || !row.tab.resourceLink?.enabled || row.tab.refusal) return null;
+  if (!row.tab.readsMembers || !row.tab.resourceLink?.enabled || row.tab.blockReason) return null;
   return (
     <span className="text-muted-foreground text-xs leading-tight">
       <NamedText i18nKey="c:lti_tab_reads.text" name={channel.name} />
@@ -51,12 +51,12 @@ function LtiTabReads({ row, channel }: { row: LtiTabRow; channel: EnrichedChanne
 }
 
 /** Why the row's tab cannot be switched on, or for a placed tab why it does not open. */
-function LtiTabRefusal({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
+function LtiTabBlockReason({ row, channel }: { row: LtiTabRow; channel: EnrichedChannel }) {
   const { t } = useTranslation();
-  const { refusal } = row.tab;
-  if (!refusal) return null;
+  const { blockReason } = row.tab;
+  if (!blockReason) return null;
   return (
-    <span className="text-muted-foreground text-xs leading-tight">{t(`error:${refusal}.text`, { resource: t(`c:${channel.entityType}`) })}</span>
+    <span className="text-muted-foreground text-xs leading-tight">{t(`error:${blockReason}.text`, { resource: t(`c:${channel.entityType}`) })}</span>
   );
 }
 
@@ -138,7 +138,7 @@ export function LtiTabNameCell({ channel, row, tabIndex }: LtiTabCellProps) {
       </span>
       <LtiTabAudience channel={channel} row={row} tabIndex={tabIndex} />
       <LtiTabReads row={row} channel={channel} />
-      <LtiTabRefusal row={row} channel={channel} />
+      <LtiTabBlockReason row={row} channel={channel} />
     </>
   );
 }
@@ -205,7 +205,7 @@ export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
   };
 
   const on = !switchingOff && (switchingOn || !!link?.enabled);
-  const refused = !on && !!tab.refusal;
+  const blocked = !on && !!tab.blockReason;
 
   return (
     <Switch
@@ -213,7 +213,7 @@ export function LtiTabSwitch({ channel, row, tabIndex }: LtiTabCellProps) {
       aria-label={`${row.name}: ${t('c:visible')}`}
       tabIndex={tabIndex}
       checked={on}
-      disabled={switchingOn || switchingOff || refused}
+      disabled={switchingOn || switchingOff || blocked}
       onCheckedChange={onCheckedChange}
     />
   );

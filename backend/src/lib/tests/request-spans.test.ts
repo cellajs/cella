@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 it('leaves a request to a traced port without a span, and gives a request to any other port one', async () => {
-  // The requests reach the listeners: the setup's `fetch` stub answers without sending.
+  // The requests reach the listeners: the setup's `fetch` stub responds without sending.
   vi.unstubAllGlobals();
   const [traced, other] = await Promise.all([listen(), listen()]);
   const [tracedPort, otherPort] = [portOf(traced), portOf(other)];

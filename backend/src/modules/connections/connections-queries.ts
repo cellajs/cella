@@ -129,7 +129,7 @@ export const findConnectionsClaiming = async (ctx: DbContext, { federation, clai
 export const countLtiConnections = async (ctx: DbContext, { organizationId }: { organizationId: string }): Promise<number> =>
   ctx.var.db.$count(connectionsTable, and(eq(connectionsTable.organizationId, organizationId), eq(connectionsTable.kind, 'lti')));
 
-/** Inserts a connection; refused for a tenant's second SSO connection or a client's second LTI registration. */
+/** Inserts a connection; rejected for a tenant's second SSO connection or a client's second LTI registration. */
 export const insertConnection = async (ctx: DbContext, { values }: { values: InsertConnectionModel }): Promise<ServedConnection> => {
   const [row] = await ctx.var.db.insert(connectionsTable).values(values).returning(connectionColumns);
   return row;

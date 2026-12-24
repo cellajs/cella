@@ -250,7 +250,7 @@ describe('long formatted text with pictures', () => {
 
   // The fallback size was measured on the pasted HTML, not its Markdown: past 200 KB a failed upload left nothing
   it("must not drop a long paste whose upload fails by its pasted HTML's size: its file's content is what goes in", async () => {
-    uploadAttachmentFiles.mockRejectedValue(new Error('refused'));
+    uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const editor = await renderEditor();
     const padding = 'x'.repeat(2000);
     const rows = Array.from({ length: 120 }, (_, row) => `<p class="${padding}">Line ${row}</p>`);
@@ -429,7 +429,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     expect((await taken?.file)?.name).toBe(fileName);
   });
 
-  it('must not refuse a picture of exactly the upload limit by the padding of its address', async () => {
+  it('must not reject a picture of exactly the upload limit by the padding of its address', async () => {
     const { maxFileBytes } = appConfig.uploads;
     appConfig.uploads.maxFileBytes = 299;
     try {
@@ -473,8 +473,8 @@ describe('pictures whose bytes the clipboard holds', () => {
     expect([uploadAttachmentFiles.mock.calls.length, editor.document.find(isMediaBlock)?.props.url]).toEqual([0, attachment.id]);
   });
 
-  // Where a guard refused the upload's blocks, the person's blocks were taken for them: they moved and one was lost
-  it("must not move the person's blocks where the upload's blocks were refused: each picture's place says it was not copied", async () => {
+  // Where a guard rejected the upload's blocks, the person's blocks were taken for them: they moved and one was lost
+  it("must not move the person's blocks where the upload's blocks were rejected: each picture's place says it was not copied", async () => {
     const { Plugin } = await import('prosemirror-state');
     let release: () => void = () => {};
     const picture = new Blob([Buffer.from(png(400), 'base64')], { type: 'image/png' });
@@ -482,19 +482,19 @@ describe('pictures whose bytes the clipboard holds', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation(() => new Promise((resolve) => (release = () => resolve({ ok: true, blob: async () => picture } as Response))));
     const editor = await renderEditor(40);
-    let refuse = false;
+    let atLimit = false;
     await act(async () => {
       const view = editor.prosemirrorView;
-      // Mimics a document guard near its limit: a change that makes the document larger is refused
+      // Mimics a document guard near its limit: a change that makes the document larger is rejected
       const bytes = (doc: { toJSON: () => unknown }) => JSON.stringify(doc.toJSON()).length;
-      const guard = new Plugin({ filterTransaction: (tr) => !refuse || !tr.docChanged || bytes(tr.doc) <= bytes(tr.before) });
+      const guard = new Plugin({ filterTransaction: (tr) => !atLimit || !tr.docChanged || bytes(tr.doc) <= bytes(tr.before) });
       view?.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, guard] }));
     });
     const first = `blob:${location.origin}/1b2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d64`;
     await paste(editor, {
       'text/html': `<p>a</p><img src="${first}" alt="first"><p>b</p><p>c</p><p>d</p><img src="data:image/png;base64,${png(300)}" alt="second"><p>e</p>`,
     });
-    refuse = true;
+    atLimit = true;
     await act(async () => release());
     await settle();
     read.mockRestore();
@@ -523,8 +523,8 @@ describe('pictures whose bytes the clipboard holds', () => {
 });
 
 describe('the warning for media from other sites', () => {
-  // A document saves with the address left out, yet the warning told every editor the save would be refused
-  it("must not say a document's save will be refused: it says the address is left out", async () => {
+  // A document saves with the address left out, yet the warning told every editor the save would be rejected
+  it("must not say a document's save will be rejected: it says the address is left out", async () => {
     const fragment = new Y.Doc().getXmlFragment('document-store');
     const editor = await renderEditor(40, { provider: {} as never, fragment, user: { name: 'a', color: '#000000' } });
     await act(async () => editor.replaceBlocks(editor.document, [{ type: 'image', props: { url: 'https://outside.test/a.png', name: 'a.png' } }]));

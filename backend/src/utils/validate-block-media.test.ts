@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import type { MediaRefContext } from 'shared/documents/media-ref';
-import { findRefusedMediaBlocks } from 'shared/documents/validate-block-media-urls';
+import { findRejectedMediaBlocks } from 'shared/documents/validate-block-media-urls';
 import { describe, expect, it } from 'vitest';
 import { requireBlockMediaUrls } from '#/utils/validate-block-media';
 
@@ -14,8 +14,8 @@ const attachmentId = '0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
 
 const makeBlocks = (...blocks: Record<string, unknown>[]) => JSON.stringify(blocks);
 
-const refusedUrls = (blocksJson: string, context: MediaRefContext = ctx) =>
-  findRefusedMediaBlocks(JSON.parse(blocksJson) as unknown[], context).map(({ url }) => url);
+const rejectedUrls = (blocksJson: string, context: MediaRefContext = ctx) =>
+  findRejectedMediaBlocks(JSON.parse(blocksJson) as unknown[], context).map(({ url }) => url);
 
 const image = (url: unknown) => ({ id: '1', type: 'image', props: { url, caption: '', width: 512 }, content: [], children: [] });
 
@@ -48,22 +48,22 @@ const nestedBlock = (parentType: string, child: Record<string, unknown>) => ({
 describe('media references of a stored document', () => {
   describe('valid cases', () => {
     it('passes blocks without media and an empty document', () => {
-      expect(refusedUrls(makeBlocks(paragraph('Hello world')))).toEqual([]);
-      expect(refusedUrls('[]')).toEqual([]);
+      expect(rejectedUrls(makeBlocks(paragraph('Hello world')))).toEqual([]);
+      expect(rejectedUrls('[]')).toEqual([]);
     });
 
     it('passes an attachment id and a key under the own organization (positive control)', () => {
       const blocks = makeBlocks(image(attachmentId), image(ownKey), image(`/${ownKey}`), video(attachmentId));
-      expect(refusedUrls(blocks)).toEqual([]);
+      expect(rejectedUrls(blocks)).toEqual([]);
     });
 
     it('passes a media block that holds no file yet', () => {
-      expect(refusedUrls(makeBlocks(image('')))).toEqual([]);
-      expect(refusedUrls(makeBlocks({ id: '1', type: 'image', props: {}, children: [] }))).toEqual([]);
+      expect(rejectedUrls(makeBlocks(image('')))).toEqual([]);
+      expect(rejectedUrls(makeBlocks({ id: '1', type: 'image', props: {}, children: [] }))).toEqual([]);
     });
 
     it('leaves inline links alone: only media blocks load their reference', () => {
-      expect(refusedUrls(makeBlocks(linkParagraph('https://evil.example/phishing')))).toEqual([]);
+      expect(rejectedUrls(makeBlocks(linkParagraph('https://evil.example/phishing')))).toEqual([]);
     });
   });
 
@@ -71,12 +71,12 @@ describe('media references of a stored document', () => {
     it('must not load media from another host via a URL that starts like the CDN', () => {
       const cdn = appConfig.s3.publicCDNUrl;
       const bypasses = [`${cdn}@evil.example/pixel.png`, `${cdn}.evil.example/pixel.png`];
-      expect(refusedUrls(makeBlocks(...bypasses.map(image)))).toEqual(bypasses);
+      expect(rejectedUrls(makeBlocks(...bypasses.map(image)))).toEqual(bypasses);
     });
 
     it('must not load media from another host via a protocol-relative or backslash reference', () => {
       const bypasses = ['//evil.example/pixel.png', '\\\\evil.example\\pixel.png'];
-      expect(refusedUrls(makeBlocks(...bypasses.map(image)))).toEqual(bypasses);
+      expect(rejectedUrls(makeBlocks(...bypasses.map(image)))).toEqual(bypasses);
     });
 
     it('must not load media via any absolute URL, the former allowlist and the own CDN included', () => {
@@ -86,7 +86,7 @@ describe('media references of a stored document', () => {
         `${appConfig.s3.publicCDNUrl}/${ownKey}`,
         'https://evil.example/tracking-pixel.png',
       ];
-      expect(refusedUrls(makeBlocks(...urls.map(image)))).toEqual(urls);
+      expect(rejectedUrls(makeBlocks(...urls.map(image)))).toEqual(urls);
     });
 
     it("must not read another organization's object via its key or a path out of the own prefix", () => {
@@ -97,23 +97,23 @@ describe('media references of a stored document', () => {
         `${organizationId}/%2e%2e/${foreignKey}`,
         `${organizationId}/..%2f..%2f${foreignKey}`,
       ];
-      expect(refusedUrls(makeBlocks(...keys.map(image)))).toEqual(keys);
+      expect(rejectedUrls(makeBlocks(...keys.map(image)))).toEqual(keys);
     });
 
     it('must not trust a key checked without the document organization', () => {
-      expect(refusedUrls(makeBlocks(image(ownKey)), {})).toEqual([ownKey]);
+      expect(rejectedUrls(makeBlocks(image(ownKey)), {})).toEqual([ownKey]);
     });
 
     it('must not pass a URL via a non-string reference a renderer would coerce', () => {
-      expect(refusedUrls(makeBlocks(image(['https://evil.example/pixel.png'])))).toEqual(['["https://evil.example/pixel.png"]']);
+      expect(rejectedUrls(makeBlocks(image(['https://evil.example/pixel.png'])))).toEqual(['["https://evil.example/pixel.png"]']);
     });
 
-    it('refuses nested media blocks and reports every refused reference', () => {
+    it('rejects nested media blocks and reports every rejected reference', () => {
       const blocks = makeBlocks(image(ownKey), nestedBlock('paragraph', image('https://external.example/sneaky.png')), video('x'));
-      expect(refusedUrls(blocks)).toEqual(['https://external.example/sneaky.png', 'x']);
+      expect(rejectedUrls(blocks)).toEqual(['https://external.example/sneaky.png', 'x']);
     });
 
-    it('refuses a document that is malformed or no block list', () => {
+    it('rejects a document that is malformed or no block list', () => {
       for (const json of ['not valid json {{{', '{"type": "not-an-array"}']) {
         expect(() => requireBlockMediaUrls(json, organizationId, 'organization', 'welcomeText'), json).toThrow();
       }
@@ -123,23 +123,23 @@ describe('media references of a stored document', () => {
       const hidden = '//evil.example/pixel.png';
       for (const type of [123, null, ['image']]) {
         const blocks = makeBlocks({ id: '6', type, props: {}, children: [image(hidden)] });
-        expect(refusedUrls(blocks), JSON.stringify(type)).toEqual([hidden]);
+        expect(rejectedUrls(blocks), JSON.stringify(type)).toEqual([hidden]);
       }
       const untyped = makeBlocks({ id: '6', props: {}, children: [image(hidden)] });
-      expect(refusedUrls(untyped)).toEqual([hidden]);
+      expect(rejectedUrls(untyped)).toEqual([hidden]);
     });
 
     it('must not store a media block whose props is not an object', () => {
       for (const props of ['https://evil.example/pixel.png', null, 1, ['https://evil.example/pixel.png']]) {
         const blocks = makeBlocks({ id: '7', type: 'image', props, content: [], children: [] });
-        expect(refusedUrls(blocks), JSON.stringify(props)).toEqual(['[invalid props]']);
+        expect(rejectedUrls(blocks), JSON.stringify(props)).toEqual(['[invalid props]']);
       }
       const withoutProps = makeBlocks({ id: '8', type: 'video', content: [], children: [] });
-      expect(refusedUrls(withoutProps)).toEqual(['[invalid props]']);
+      expect(rejectedUrls(withoutProps)).toEqual(['[invalid props]']);
     });
 
     it('skips list items that are not blocks', () => {
-      expect(refusedUrls('[null, 1, "text", {"props": {"url": "//evil.example"}}]')).toEqual([]);
+      expect(rejectedUrls('[null, 1, "text", {"props": {"url": "//evil.example"}}]')).toEqual([]);
     });
   });
 });

@@ -22,7 +22,7 @@ import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';
 import { adminRole, defaultHeaders, memberRole } from '../fixtures';
-import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRefusal } from '../helpers';
+import { createSystemAdminUser, createTestOrganization, createTestSession, createTestUser, expectRejection } from '../helpers';
 import { createInvitation, inviteToOrganization } from '../invitations/helpers';
 import { assumeMembersReadPeople } from '../members-read-people';
 import { createAppClient, dataOf, type TestResult } from '../test-client';
@@ -55,7 +55,7 @@ interface Fixture {
 interface Row {
   act: string;
   attempt: (fixture: Fixture, actor: User) => Promise<TestResult<unknown, ApiError>>;
-  /** What a refused attempt must have left as it was. */
+  /** What a rejected attempt must have left as it was. */
   unchanged: (fixture: Fixture) => Promise<void>;
   /** The status the admin gets for the same attempt. */
   okStatus: number;
@@ -63,7 +63,7 @@ interface Row {
 
 /**
  * An actor assigns no role above their own. The suite gives `memberRole` `update` and `delete` on the
- * organization: the role rank, not the action check before it, then answers each attempt.
+ * organization: the role rank, not the action check before it, then decides each attempt.
  */
 describe('Role grants above the actor', async () => {
   const call = await createAppClient();
@@ -123,9 +123,9 @@ describe('Role grants above the actor', async () => {
     return { organizationId: org.id, invitationId: invitation.id };
   };
 
-  /** Expects the `role_exceeds_actor` refusal: a 403 from the earlier action check fails the row. */
-  const expectRoleRefusal = async ({ response, error }: TestResult<unknown, ApiError>) => {
-    await expectRefusal({ response, error }, 403, 'forbidden');
+  /** Expects the `role_exceeds_actor` rejection: a 403 from the earlier action check fails the row. */
+  const expectRoleRejection = async ({ response, error }: TestResult<unknown, ApiError>) => {
+    await expectRejection({ response, error }, 403, 'forbidden');
     expect(error?.reason).toBe('role_exceeds_actor');
   };
 
@@ -183,7 +183,7 @@ describe('Role grants above the actor', async () => {
 
     it.each(rows)('must not $act via a lower role that manages the organization', async ({ attempt, unchanged }) => {
       const shared = await fixture('grant');
-      await expectRoleRefusal(await attempt(shared, shared.member));
+      await expectRoleRejection(await attempt(shared, shared.member));
       await unchanged(shared);
     });
 
@@ -197,10 +197,10 @@ describe('Role grants above the actor', async () => {
       expect((await invite(own, own.member, 'floor@security-test.com', memberRole)).response.status).toBe(200);
       expect((await invitationsTo('floor@security-test.com')).map(({ role }) => role)).toEqual([memberRole]);
 
-      // The tenant refuses the system role alone: the admin joins the organization to hand out its roles.
+      // The tenant rejects the system role alone: the admin joins the organization to hand out its roles.
       const sysAdmin = await createSystemAdminUser('grant-sysadmin@security-test.com');
       const asSysAdmin = { ...sysAdmin, sessionCookie: await createTestSession(sysAdmin) };
-      await expectRefusal(await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole), 403, 'forbidden');
+      await expectRejection(await invite(own, asSysAdmin, 'by-sysadmin@security-test.com', adminRole), 403, 'forbidden');
       expect(await invitationsTo('by-sysadmin@security-test.com')).toEqual([]);
     });
 
@@ -208,14 +208,14 @@ describe('Role grants above the actor', async () => {
       const shared = await fixture('again');
       const { data, response } = await invite(shared, shared.member, shared.topInvitee, memberRole);
       expect(response.status).toBe(200);
-      expect(data).toMatchObject({ outcomes: [], refusedEmails: [shared.topInvitee] });
+      expect(data).toMatchObject({ outcomes: [], rejectedEmails: [shared.topInvitee] });
       expect((await invitationsTo(shared.topInvitee)).map(({ role, emailedAt }) => ({ role, emailedAt }))).toEqual([
         { role: adminRole, emailedAt: null },
       ]);
 
       // Rightful control: an invitation at their own role goes out again.
       const again = await invite(shared, shared.member, shared.invitee, memberRole);
-      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], refusedEmails: [] });
+      expect(again.data).toMatchObject({ outcomes: [{ email: shared.invitee, outcome: 'resend' }], rejectedEmails: [] });
     });
   });
 
@@ -266,21 +266,21 @@ describe('Role grants above the actor', async () => {
       expect((await call(getMe, { headers: headers(otherAdmin) })).response.status).toBe(200);
       await (await demotion(otherAdmin, org))(db);
 
-      await expectRoleRefusal(await setRole(shared, otherAdmin, otherAdmin, adminRole));
+      await expectRoleRejection(await setRole(shared, otherAdmin, otherAdmin, adminRole));
       expect((await orgMembershipOf(otherAdmin.id, org.id)).role).toBe(memberRole);
     });
 
     it('must not demote a holder of the top role who demotes them at the same moment', async () => {
       const shared = await fixture('mutual');
       const { org, admin, otherAdmin } = shared;
-      // A third admin keeps the rule that protects the organization's last admin from answering first.
+      // A third admin keeps the rule that protects the organization's last admin from deciding first.
       await createFactorOrgUser(org.id, `mutual-third-${nanoid(6)}`, adminRole);
       const commit = await inFlight(await demotion(otherAdmin, org));
 
       const attempt = setRole(shared, otherAdmin, admin, memberRole);
       await commit();
 
-      await expectRoleRefusal(await attempt);
+      await expectRoleRejection(await attempt);
       expect((await orgMembershipOf(admin.id, org.id)).role).toBe(adminRole);
     });
 
@@ -293,7 +293,7 @@ describe('Role grants above the actor', async () => {
       const attempt = call(deleteInvitation, { path, headers: headers(shared.member) });
       await commit();
 
-      await expectRefusal(await attempt, 409, 'write_conflict');
+      await expectRejection(await attempt, 409, 'write_conflict');
       expect((await invitationsTo(shared.invitee)).map(({ role }) => role)).toEqual([adminRole]);
     });
   });
@@ -310,7 +310,7 @@ describe('Role grants above the actor', async () => {
         userId: invitee.id,
       });
       const { data } = await invite(shared, shared.otherAdmin, invitee.email, memberRole);
-      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], refusedEmails: [] });
+      expect(data).toMatchObject({ outcomes: [{ email: invitee.email, outcome: 'resend' }], rejectedEmails: [] });
       const accepted = await call(acceptInvitation, {
         path: { invitationId: invitation.id },
         headers: headers({ sessionCookie: await createTestSession(invitee) }),
@@ -383,7 +383,7 @@ describe('Role grants above the actor', async () => {
 
     it.each(rows)('must not $act via a lower role that manages the organization', async ({ attempt, unchanged }) => {
       const shared = await fixture('account');
-      await expectRoleRefusal(await attempt(shared, shared.member));
+      await expectRoleRejection(await attempt(shared, shared.member));
       await unchanged(shared);
     });
 

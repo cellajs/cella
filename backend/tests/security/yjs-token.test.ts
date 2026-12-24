@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
 import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { adminRole, defaultHeaders } from '../fixtures';
-import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRefusal } from '../helpers';
+import { createOrganizationAdminUser, createSystemAdminUser, createTestSession, expectRejection } from '../helpers';
 import { createAppClient, dataOf } from '../test-client';
 import { setTestConfig } from '../test-utils';
 import { clearSecurityTestData, createOrgUser, createTestTenant, type TestOrgUser, type TestTenant } from './helpers';
@@ -75,27 +75,27 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
   it('must not sign a token for an entity the caller may not update', async () => {
     const { data, error, response } = await tokenFor(member.sessionCookie, ownScope(), ownersAttachment.id);
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
     expect(data).toBeUndefined();
   });
 
   it("must not sign a token for another tenant's entity", async () => {
-    // Through the other tenant's path, the tenant guard refuses.
+    // Through the other tenant's path, the tenant guard rejects.
     const viaTheirPath = await tokenFor(owner.sessionCookie, { organizationId: other.organization.id }, otherTenantAttachment.id);
-    await expectRefusal(viaTheirPath, 403, 'forbidden');
+    await expectRejection(viaTheirPath, 403, 'forbidden');
     expect(viaTheirPath.data).toBeUndefined();
 
     // Through the caller's own path, the row is outside the request's tenant and reads as missing.
     const viaOwnPath = await tokenFor(owner.sessionCookie, ownScope(), otherTenantAttachment.id);
-    await expectRefusal(viaOwnPath, 404, 'not_found');
+    await expectRejection(viaOwnPath, 404, 'not_found');
     expect(viaOwnPath.data).toBeUndefined();
   });
 
-  it('must not sign a system admin a token the relay would refuse: collaboration confers no system-admin bypass', async () => {
+  it('must not sign a system admin a token the relay would reject: collaboration confers no system-admin bypass', async () => {
     const admin = await createSystemAdminUser('yjs-token-sysadmin@security-test.com');
     const adminCookie = await createTestSession(admin);
     const { data, error, response } = await tokenFor(adminCookie, ownScope(), ownersAttachment.id);
-    await expectRefusal({ response, error }, 403, 'forbidden');
+    await expectRejection({ response, error }, 403, 'forbidden');
     expect(data).toBeUndefined();
 
     // Positive control: a system admin whose membership grants update gets a token the relay would accept.
@@ -107,7 +107,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs token security', 
 
   it('must not sign a token for an entity that does not exist', async () => {
     const { data, error, response } = await tokenFor(owner.sessionCookie, ownScope(), generateId());
-    await expectRefusal({ response, error }, 404, 'not_found');
+    await expectRejection({ response, error }, 404, 'not_found');
     expect(data).toBeUndefined();
   });
 });

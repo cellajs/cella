@@ -15,7 +15,7 @@ export function FAQ() {
       <Accordion className="w-full">
         {faqsData.map((faq, index) => {
           const question = `about:faq.question_${index + 1}` as TKey;
-          const answer = `about:faq.answer_${index + 1}` as TKey;
+          const text = `about:faq.answer_${index + 1}` as TKey;
           const isExternal = faq.link?.startsWith('http');
 
           return (
@@ -24,7 +24,7 @@ export function FAQ() {
               <AccordionContent className="px-3 pb-8 text-lg">
                 <KeyedTrans
                   t={t}
-                  i18nKey={answer}
+                  i18nKey={text}
                   components={{
                     Link: (
                       <Link

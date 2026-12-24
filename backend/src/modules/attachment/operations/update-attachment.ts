@@ -75,13 +75,13 @@ export async function updateAttachmentOp(ctx: ActorContext, id: string, input: U
 export async function batchUpdateAttachmentsOp(
   ctx: ActorContext,
   items: z.infer<typeof attachmentBatchUpdateBodySchema>,
-): Promise<{ results: AttachmentResponse[]; refusedIds: string[] }> {
-  const { results, refusedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
+): Promise<{ results: AttachmentResponse[]; rejectedIds: string[] }> {
+  const { results, rejectedIds } = await updateProductsOp(ctx, { entityType: 'attachment', items, writeRow: writeAttachmentUpdate });
   return {
     results: await withActorRefs(
       ctx,
       results.map((row) => servedRow(attachmentsTable, row)),
     ),
-    refusedIds,
+    rejectedIds,
   };
 }

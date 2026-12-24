@@ -104,8 +104,8 @@ export const useOrganizationPublishMutation = () => {
   });
 };
 
-/** One request per organization: a refused delete throws. */
+/** One request per organization: a rejected delete throws. */
 export const deleteOrganizations = async (organizations: Organization[]) => {
   await Promise.all(organizations.map(({ id }) => deleteOrganization({ path: { organizationId: id } })));
-  return { refusedIds: [] };
+  return { rejectedIds: [] };
 };

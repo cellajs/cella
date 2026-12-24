@@ -17,7 +17,7 @@ vi.mock('shared', async (importOriginal) => ({
 const org = 'org-a';
 
 /** The entity lookup and the permission engine are mocked: the tests check how a verdict becomes a 404 or a 403. */
-describe('getValidChannel refusals', () => {
+describe('getValidChannel rejections', () => {
   const ctx = (scope: Partial<{ organizationId: string }> = {}, bindings: unknown[] = []) =>
     ({ var: { db: {}, userId: 'user-1', actor: { id: 'user-1', bindings, scopes: null }, ...scope } }) as unknown as ChannelContext;
 

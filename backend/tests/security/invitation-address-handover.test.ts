@@ -8,7 +8,7 @@ import { baseDb as db } from '#/db/db';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { emailsTable } from '#/modules/user/emails-db';
 import { defaultHeaders } from '../fixtures';
-import { CookieJar, createTestOrganization, createTestSession, createTestUser, emailedLink, expectRefusal, openHeldLink } from '../helpers';
+import { CookieJar, createTestOrganization, createTestSession, createTestUser, emailedLink, expectRejection, openHeldLink } from '../helpers';
 import { createInvitation } from '../invitations/helpers';
 import { createAppClient } from '../test-client';
 import { setTestConfig } from '../test-utils';
@@ -35,7 +35,7 @@ describe('invitation address handover', async () => {
     const openInvitation = (token: string) => openHeldLink('invitation', token, victimBrowser);
 
     await openInvitation(rawToken);
-    await expectRefusal(await call(acceptInvitationToken, asVictim()), 403, 'invitation_address_unproven');
+    await expectRejection(await call(acceptInvitationToken, asVictim()), 403, 'invitation_address_unproven');
     expect((await call(confirmInvitationAddress, asVictim())).response.status).toBe(204);
 
     await openInvitation(emailedLink('confirmUrl').token);

@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { YjsRefusal } from './yjs-protocol.ts';
+import type { YjsRejection } from './yjs-protocol.ts';
 
 /** Below the server's 1,000,000-character cap, leaving room in a 1 MiB body for other fields and concurrent edits. */
 export const maxDocumentRequestBytes = 900_000;
@@ -39,5 +39,5 @@ export const bracketDepth = (json: string, stopAt = Number.POSITIVE_INFINITY): n
 export const nestsTooDeep = (json: string): boolean => bracketDepth(json, maxBlockDepth + 1) > maxBlockDepth;
 
 /** Reason the server rejects a description's JSON, or null when within limits. */
-export const documentRefusal = (json: string): YjsRefusal | null =>
+export const documentRejection = (json: string): YjsRejection | null =>
   documentRequestBytes(json) > maxDocumentRequestBytes ? 'too-large' : nestsTooDeep(json) ? 'too-deep' : null;

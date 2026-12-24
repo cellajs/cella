@@ -69,7 +69,7 @@ export const bundleRefreshOptions = ({ id, organizationId }: Pick<Bundle, 'id' |
   queryOptions({
     queryKey: ['bundle-refresh', id],
     queryFn: async () => {
-      // A refusal, such as the hourly cap, waits for the next turn like any answer
+      // A rejection, such as the hourly cap, waits for the next turn like any response
       await refreshBundle({ path: { organizationId, bundleId: id } }).then(writeBundleToCache, () => undefined);
       return null;
     },
@@ -89,16 +89,16 @@ const sendDelete = ({ organizationId, rows, stx }: DeleteVariables<Bundle>) =>
 
 const deleteOptions = productDeleteOptions({ keys, send: sendDelete });
 
-const { onError: _reportsAndRestores, onSuccess: _restoresRefused, ...deleteSteps } = deleteOptions;
+const { onError: _reportsAndRestores, onSuccess: _restoresRejected, ...deleteSteps } = deleteOptions;
 
 /**
- * Discards an export the run began: it reports nothing and puts nothing back, and the list fetch after a refusal shows
+ * Discards an export the run began: it reports nothing and puts nothing back, and the list fetch after a rejection shows
  * what the server kept. A bundle gone already counts as deleted.
  */
 const discardOptions: typeof deleteOptions = {
   ...deleteSteps,
   mutationKey: discardKey,
-  onSuccess: (_answer, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
+  onSuccess: (_response, { organizationId, rows }) => removeDeletedRows('bundle', organizationId, rows),
 };
 
 export const useBundleDeleteMutation = (context: QueryOrgContext) => {
@@ -108,7 +108,7 @@ export const useBundleDeleteMutation = (context: QueryOrgContext) => {
 
 /** Deletes through the mutation queue: offline, the delete waits for its replay. */
 export function discardBundle(context: QueryOrgContext, bundleId: string): Promise<void> {
-  // A create whose answer was lost left no row in the cache: the delete needs its id alone
+  // A create whose response was lost left no row in the cache: the delete needs its id alone
   const row = findInCache<Bundle>('bundle', bundleId) ?? createOptimisticRow(zBundle, { id: bundleId, ...context });
   const variables = productDeleteVariables(context, [row]);
   if (!variables) return Promise.resolve();

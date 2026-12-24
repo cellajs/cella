@@ -15,8 +15,8 @@ const handleError = (error: ApiError | NetworkError, meta: QueryMeta | undefined
 
 // While the API's read rate limit is spent, reads wait in the client without failing: this made-up 429 toasts the wait.
 onReadsRateLimited((waitMs) => {
-  const refusal = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(waitMs / 1000) });
-  void handleError(refusal, undefined);
+  const rejection = new ApiError({ status: 429, type: 'too_many_requests', severity: 'warn', retryAfter: Math.ceil(waitMs / 1000) });
+  void handleError(rejection, undefined);
 });
 
 export const defaultStaleTime = 30 * 1000;

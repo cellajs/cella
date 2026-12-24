@@ -12,8 +12,8 @@ import { findSharedRows } from '#/modules/short-links/short-links-queries';
 import { shortLinkRoutes } from '#/modules/short-links/short-links-routes';
 
 /**
- * A shared row answers the unfurl of its visitor view, and its page sends a browser to the share's app page.
- * Every other code answers one page built from the code alone: no row, a row that is not shared, an unmounted visitor view
+ * A shared row returns the unfurl of its visitor view, and its page sends a browser to the share's app page.
+ * Every other code gets one page built from the code alone: no row, a row that is not shared, an unmounted visitor view
  * and a tenant with no visitor read. The app page it opens decides for a signed-in reader.
  */
 const linkPage = async (ctx: RequestContext, code: string) => {

@@ -42,7 +42,7 @@ export async function readAllRows(entityType: ProductEntityType, scope: RowScope
     if (chunks >= maxChunks) throw new Error(`${entityType} kept changing: its read found no end in ${maxChunks} chunks of ${rangeChunkSize} rows`);
     const query = { afterSeq, untilSeq: endOfRange, maxPageSize: rangeChunkSize };
     const { results } = await readRequest(() => rangeFetch({ ...scope, query }), signal);
-    if (rowOutsideRange(results, query)) throw new Error(`A range fetch of ${entityType} answered rows outside its range`);
+    if (rowOutsideRange(results, query)) throw new Error(`A range fetch of ${entityType} returned rows outside its range`);
 
     // A row changed during the read comes again later: the last read wins, and a deletion or draft drops it
     for (const row of results) {

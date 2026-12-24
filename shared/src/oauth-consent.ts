@@ -8,9 +8,9 @@ const resourceRefSchema = z.object({ type: z.enum(['api', 'mcp']), organizationI
 export type ResourceRef = z.infer<typeof resourceRefSchema>;
 
 /** Why a person's grant does not hold. */
-const userGrantRefusalSchema = z.enum(['unknown_user', 'not_a_member', 'app_not_installed', 'unregistered_clients_not_allowed']);
+const userGrantRejectionSchema = z.enum(['unknown_user', 'not_a_member', 'app_not_installed', 'unregistered_clients_not_allowed']);
 
-export type UserGrantRefusal = z.infer<typeof userGrantRefusalSchema>;
+export type UserGrantRejection = z.infer<typeof userGrantRejectionSchema>;
 
 /**
  * Where an OAuth client comes from: its client id metadata document (`cimd`), an `oauth_clients` row (`registered`),
@@ -39,7 +39,7 @@ export const consentDetailsSchema = z.object({
   /** Provider prompt (`login`, `consent`) and reasons shown on rejection. */
   prompt: z.object({ name: z.string(), reasons: z.array(z.string()) }),
   /** Reason the consent page must reject (grant policy decision); null when the user may accept. */
-  refusal: userGrantRefusalSchema.exclude(['unknown_user']).nullable(),
+  rejection: userGrantRejectionSchema.exclude(['unknown_user']).nullable(),
 });
 
 export type ConsentDetails = z.infer<typeof consentDetailsSchema>;

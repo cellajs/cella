@@ -12,7 +12,7 @@ import { opensFor } from '#/modules/lti-platform/helpers/tab-audience';
 import { findLtiLaunchTarget } from '#/modules/lti-platform/lti-platform-queries';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';
 import { loadTenant } from '#/modules/tenants/load-tenant';
-import { tenantRefusal } from '#/modules/tenants/tenant-serving';
+import { tenantRejection } from '#/modules/tenants/tenant-serving';
 import { membershipActorVars } from '#/permissions/access';
 import { getValidChannel } from '#/permissions/get-valid-channel';
 import { log } from '#/utils/logger';
@@ -27,7 +27,7 @@ type LaunchedLink = Pick<LtiResourceLinkModel, 'organizationId' | 'channelType' 
  */
 export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
   const tenant = await loadTenant(link.organizationId);
-  if (!tenant || tenantRefusal(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
+  if (!tenant || tenantRejection(tenant)) throw new AppError(404, 'not_found', 'warn', { meta: { resource: 'ltiResourceLink' } });
   const { memberships } = await readMemberships(personId);
   const launcherCtx = {
     var: {
@@ -45,7 +45,7 @@ export const readAsLauncher = async (personId: string, link: LaunchedLink) => {
 /**
  * Starts a launch with a one-use record that the launch endpoint spends only in the caller's session.
  * @throws AppError 404 `not_found` for no such link or a caller who may not launch it.
- * @throws AppError 403 or 409 with the refusal type when the tab does not open (`requireLtiTabOpens`).
+ * @throws AppError 403 or 409 with the rejection type when the tab does not open (`requireLtiTabOpens`).
  */
 export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string) {
   const { organizationId } = ctx.var;
@@ -69,7 +69,7 @@ export async function startLtiLaunchOp(ctx: UserContext & OrgContext, id: string
   return { url: url.href, expiresAt };
 }
 
-/** The frame that answers platform storage messages: the frame host. */
+/** The frame that replies to platform storage messages: the frame host. */
 const storageTarget = '_parent';
 
 /**

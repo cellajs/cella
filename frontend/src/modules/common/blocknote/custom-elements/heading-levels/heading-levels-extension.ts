@@ -37,7 +37,7 @@ export const headingLevelsExtension = createExtension(({ options }: ExtensionOpt
     new Plugin({
       key: pluginKey,
       appendTransaction: (transactions, oldState, newState) => {
-        // Never rewrite remote Yjs steps: each peer would answer the other's document
+        // Never rewrite remote Yjs steps: each peer would rewrite the other's document in turn
         if (!transactions.some((tr) => tr.docChanged && !tr.getMeta('y-sync$'))) return null;
         const outside = headingsOutside(newState.doc, options.levels);
         if (!outside.length) return null;

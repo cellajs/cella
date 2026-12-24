@@ -175,7 +175,7 @@ interface PasteOptions {
  * These apply to every paste, whoever inserts it:
  * - `pasteScrollExtension`'s capture listener reveals the caret and keeps the pasted content's start in view.
  * - `pastedMediaExtension`'s `transformPasted` turns media of another site into a line and a picture into an upload.
- * - `documentGuardExtension`'s `filterTransaction` refuses a paste past the document's limits.
+ * - `documentGuardExtension`'s `filterTransaction` rejects a paste past the document's limits.
  * - `appendTransaction` plugins keep the written media lines, move headings to allowed levels and lift deep nesting.
  */
 export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext, { media, maxLines }: PasteOptions) => {
@@ -188,7 +188,7 @@ export const pasteByKind = ({ event, editor, defaultPasteHandler }: PasteContext
     const content = classifyPaste(data);
     if (content.type === 'internal' || content.type === 'none') return defaultPasteHandler();
 
-    // Text past the room goes in as a file: the document guard refuses it inline. `insertFiles` rechecks the real file.
+    // Text past the room goes in as a file: the document guard rejects it inline. `insertFiles` rechecks the real file.
     const room = documentRoom(editor);
     const text = content.type === 'table' ? content.rows.flat().join('') : content.text;
     const pastLimits = text.replace(/\s+/g, '').length > room || addedLines(editor, content, maxLines) > maxLines;

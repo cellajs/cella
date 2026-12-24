@@ -61,7 +61,7 @@ describe('Link cards', async () => {
     await clearSecurityTestData();
   });
 
-  it('refuses a URL with sign-in details, a non-public address or another port before fetching anything', async () => {
+  it('rejects a URL with sign-in details, a non-public address or another port before fetching anything', async () => {
     for (const url of [
       'https://user:secret@example.org/',
       'https://127.0.0.1/',
@@ -223,11 +223,11 @@ describe('Link cards', async () => {
       new Response(null, { status: 302, headers: { Location: 'https://internal.example/' } });
 
     const missing = await call(resolveLinkCard, { path, body: { url: 'https://example.org/hidden-marker-missing' }, headers });
-    const refused = await call(resolveLinkCard, { path, body: { url: 'https://example.org/hidden-marker-redirect' }, headers });
+    const rejected = await call(resolveLinkCard, { path, body: { url: 'https://example.org/hidden-marker-redirect' }, headers });
 
     expect(missing.error).toMatchObject({ type: 'link_card_unavailable', reason: 'status_404' });
-    expect(refused.error).toMatchObject({ type: 'outbound_request_refused', reason: 'address' });
-    const written = JSON.stringify([missing.error, refused.error, ...logged.map((spy) => spy.mock.calls)]);
+    expect(rejected.error).toMatchObject({ type: 'outbound_request_rejected', reason: 'address' });
+    const written = JSON.stringify([missing.error, rejected.error, ...logged.map((spy) => spy.mock.calls)]);
     expect(written).not.toContain('hidden-marker');
   });
 });

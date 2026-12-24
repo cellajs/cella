@@ -14,7 +14,7 @@ const watcherFile = 'node_modules/.migrated-under';
 /**
  * Migrates at the first start under a file watcher, so once per `pnpm dev`. A restart after a save leaves the database
  * as it is: code may name a table before `pnpm generate` writes its migration.
- * @throws When the database does not answer, with the usual cause on a developer's machine, or a step of the migration fails.
+ * @throws When the database does not respond, with the usual cause on a developer's machine, or a step of the migration fails.
  */
 export async function migrateOnDevStart(): Promise<void> {
   const watcher = String(process.ppid);
@@ -24,7 +24,7 @@ export async function migrateOnDevStart(): Promise<void> {
   await getMaintenanceDb('migrations', migrateSessionTimeouts)
     .execute(sql`SELECT 1`)
     .catch((error: Error) => {
-      throw new Error(`PostgreSQL does not answer: ${failedQueryReason(error.cause)}. Is Docker running? Try: pnpm docker`);
+      throw new Error(`PostgreSQL does not respond: ${failedQueryReason(error.cause)}. Is Docker running? Try: pnpm docker`);
     });
   await migrateWithReport();
   writeFileSync(watcherFile, watcher);
