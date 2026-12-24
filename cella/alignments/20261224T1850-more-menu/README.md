@@ -8,11 +8,11 @@ grep: dialogs, TabDialog, useTabDialog, JoinedButton, tabDialog
 
 # A channel page's More button opens its tabs in a sheet and holds the membership rows
 
-`appConfig.navigation` requires `moreMenu` (`'header'`, `'title'` or `'tabs'`). A tabs slot's `dialogs` list is `more`: those tabs leave the tab bar for the page's More menu and open in a wide sheet on the right. A channel page sets `header.more` to `<ChannelMoreMenu channel={…} parentRouteId="…" />` from `~/modules/entities/channel-more-menu`, which takes over the `JoinedButton` in the header. `TabDialog` is `TabSheet`, and its history state key `tabDialog` is `tabSheet`.
+`appConfig.navigation` requires `moreMenu` (`'header'` or `'tabs'`). A tabs slot's `dialogs` list is `more`: those tabs leave the tab bar for the page's More menu and open in a wide sheet on the right. A channel page sets `header.more` to `<ChannelMoreMenu channel={…} parentRouteId="…" />` from `~/modules/entities/channel-more-menu`, which takes over the `JoinedButton` in the header. `TabDialog` is `TabSheet`, and its history state key `tabDialog` is `tabSheet`.
 
 ## What & why
 
-A settings tab is a place to visit now and then, not a view to work in. The More button keeps it out of the tab row and opens it beside the page, where `JoinedButton` sat. The menu also shows the membership rows ("Joined as …" and leave). `appConfig.arrangements['<channel>.more'].buttons` puts a tool, such as `membership`, beside the menu as its own button.
+A settings tab is a place to visit now and then, not a view to work in. The More button keeps it out of the tab row and opens it beside the page, where `JoinedButton` sat. The menu also shows the membership rows ("Joined as …" and leave), a `membership` tool in the `<channel>.more` slot that `hidden` can leave out.
 
 ## Blast radius
 

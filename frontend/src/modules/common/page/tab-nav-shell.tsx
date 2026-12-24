@@ -75,8 +75,7 @@ interface TabNavShellProps {
 export function TabNavShell({ header, className, indicator, end, children }: TabNavShellProps) {
   const titleInTabRow = useTitleInTabRow();
   const titleHeader = titleInTabRow ? header : undefined;
-  const panel = titleHeader?.panel;
-  const more = showsMoreInTabRow(titleInTabRow) ? header?.more : undefined;
+  const more = showsMoreInTabRow(titleInTabRow) && header?.more;
 
   return (
     <StickyBox
@@ -103,12 +102,12 @@ export function TabNavShell({ header, className, indicator, end, children }: Tab
           {children}
         </div>
       </div>
-      {(end || panel || more) && (
+      {(end || titleHeader?.panel || more) && (
         <div className="col-start-3 flex items-center pr-3 empty:hidden">
           {end}
-          {(panel || more) && (
+          {(titleHeader?.panel || more) && (
             <div className="ml-auto flex items-center gap-2 pr-1 pl-3">
-              {panel}
+              {titleHeader?.panel}
               {more}
             </div>
           )}

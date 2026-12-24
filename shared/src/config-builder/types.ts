@@ -334,8 +334,6 @@ export interface SlotArrangement {
   readonly hidden?: readonly string[];
   /** In a `<channel>.tabs` slot: tabs the More menu shows in place of the tab bar; a channel's stored list replaces it. */
   readonly more?: readonly string[];
-  /** In a `<channel>.more` slot: tools shown as their own button beside the More button, outside its menu. */
-  readonly buttons?: readonly string[];
 }
 
 /** How the app navigates; `C` is its channel types. */
@@ -346,8 +344,8 @@ export interface NavigationConfig<C extends string = string> {
   menu: 'all' | 'perOrganization';
   /** Channel types whose page tabs move from the page header into the menu. */
   pageTabs: Partial<Record<C, 'menu'>>;
-  /** Where a channel page's More button sits: the end of the page header, after the page title, or the end of the tab bar. */
-  moreMenu: 'header' | 'title' | 'tabs';
+  /** Where a channel page's More button sits: the end of the page header or the end of the tab bar. */
+  moreMenu: 'header' | 'tabs';
   /** Nav bar items in order; defaults to `base` (excluding home) then `footer`. Omitted items without hotkeys in `app-nav.tsx` are unreachable. */
   items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }

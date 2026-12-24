@@ -17,11 +17,9 @@ import {
 } from '~/modules/common/page/tab-routes';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
+import { moreButtonRef } from '~/modules/entities/channel-more-menu';
 import type { TabsChannel } from '~/modules/entities/use-channel-tab-options';
 import { tw } from '~/utils/tw';
-
-/** The More button whose menu row opens the next tab sheet; that sheet returns focus to it, as the row is gone by then. */
-export const moreMenuTriggerRef: { current: HTMLButtonElement | null } = { current: null };
 
 interface TabSheetProps<C extends ChannelEntityType> {
   channel: TabsChannel & SlotContexts[`${C}.tabs`] & { entityType: C };
@@ -63,12 +61,9 @@ export function TabSheet<C extends ChannelEntityType>({ channel, parentRouteId, 
   };
 
   const open = useEffectEvent((openId: string, tabId: string) => {
-    // Read once: a sheet a URL opened has no trigger to return to
-    const triggerRef = { current: moreMenuTriggerRef.current };
-    moreMenuTriggerRef.current = null;
     sheeter.getState().create(content(tabId), {
       id: openId,
-      triggerRef,
+      triggerRef: moreButtonRef,
       side: 'right',
       title: tab && tabText(t, tab),
       className: tw('max-w-full'),
