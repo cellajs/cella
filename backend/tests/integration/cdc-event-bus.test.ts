@@ -153,13 +153,12 @@ describe('Full CDC Flow', () => {
     );
     await db.insert(attachmentsTable).values(attachment as never);
 
-    const counterKey = sql`${testOrg.id}::varchar`;
     // `f:attachment` is the attachment frontier: it advances by 1 per sequenced row and equals that row's seq.
     const readCounter = async () => {
       const [row] = await db
         .select({ s: sql<number>`(${channelCountersTable.counts}->>'e:f:attachment')::int` })
         .from(channelCountersTable)
-        .where(eq(channelCountersTable.channelId, counterKey));
+        .where(eq(channelCountersTable.channelId, testOrg.id));
       return row?.s ?? 0;
     };
     const readAttachment = async () => {
