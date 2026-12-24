@@ -62,23 +62,6 @@ const unwrap = (table: HTMLTableElement) => {
   table.replaceWith(...blocks);
 };
 
-const lineOf = (element: Element) => (element.textContent ?? '').replace(invisible, '').replace(/\s+/g, ' ').trim();
-
-// The editor's cells hold no table: a table nested in a data cell becomes a line per caption and row
-const intoLines = (table: HTMLTableElement) => {
-  const doc = table.ownerDocument;
-  const lines = [
-    ...captionsOf(table).map(lineOf),
-    ...rowGroups(table)
-      .flat()
-      .map((row) => [...row.cells].map(lineOf).filter(Boolean).join(' ')),
-  ].filter(Boolean);
-  const parts: (Node | string)[] = lines.flatMap((line, index) => (index > 0 ? [doc.createElement('br'), line] : [line]));
-  if (hasText(table.previousSibling)) parts.unshift(doc.createElement('br'));
-  if (hasText(table.nextSibling)) parts.push(doc.createElement('br'));
-  table.replaceWith(...parts);
-};
-
 const moveCaptionsAbove = (table: HTMLTableElement) => {
   const captions = captionsOf(table);
   for (const caption of captions) {
@@ -175,16 +158,13 @@ export const repairTables = (html: string) => {
   if (!/<table[\s>]/i.test(html)) return html;
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   const layout = new Set<HTMLTableElement>();
-  const inDataCells: HTMLTableElement[] = [];
   // Outer tables first: whether a table lays out the page depends on the table around it
   for (const table of body.querySelectorAll('table')) {
     const outer = table.parentElement?.closest('table');
-    if (outer && !layout.has(outer)) inDataCells.push(table);
-    else if (isLayoutTable(table, !!outer)) layout.add(table);
+    if ((!outer || layout.has(outer)) && isLayoutTable(table, !!outer)) layout.add(table);
   }
-  for (const table of inDataCells) if (table.isConnected) intoLines(table);
   for (const table of layout) unwrap(table);
-  let changed = layout.size > 0 || inDataCells.length > 0;
+  let changed = layout.size > 0;
   for (const table of body.querySelectorAll('table')) {
     changed = moveCaptionsAbove(table) || changed;
     changed = repairTable(table) || changed;

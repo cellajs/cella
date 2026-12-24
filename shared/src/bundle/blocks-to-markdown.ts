@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { maxWalkedBlockLevels } from '../documents/document-limits.ts';
-import { attachmentIdOf, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';
+import { attachmentIdOf, blockTableRows, type DescriptionBlock, type DescriptionInline } from '../documents/text-from-block.ts';
 import { isRecord } from '../utils/as-record.ts';
 
 /** The href of a media block's file (a path inside a zip, or a URL); null when the file is not available. */
@@ -162,16 +162,24 @@ const fenced = (code: string, language: string): string => {
   return `${fence}${language}\n${code}\n${fence}`;
 };
 
-const tableCells = (row: unknown): DescriptionInline[][] => {
-  const cells = isRecord(row) && Array.isArray(row.cells) ? row.cells : [];
-  return cells.map((cell) => (Array.isArray(cell) ? asInlines(cell) : isRecord(cell) ? asInlines(cell.content) : []));
-};
-
 // remark-gfm ends a cell at a pipe after an even run of backslashes, also in code text and link targets.
 const escapeCellPipes = (text: string): string => text.replace(/(\\*)\|/g, (_, run: string) => `${run}${run.length % 2 ? '\\' : ''}\\|`);
 
-const renderTable = (rows: unknown[]): string => {
-  const grid = rows.map((row) => tableCells(row).map((cell) => escapeCellPipes(flatInline(cell))));
+// A hard break ends its line with an odd run of backslashes
+const hardBreakEnd = /(?<!\\)((?:\\\\)*)\\$/;
+
+// A cell is one line: its blocks' lines join with a `<br>`, which GitHub renders in a table. A hard break's backslash
+// goes: it would escape the tag.
+const cellText = (blocks: DescriptionBlock[], resolveFile: ResolveFile, depth: number): string =>
+  escapeCellPipes(
+    join(renderBlocks(blocks, resolveFile, depth))
+      .split('\n')
+      .map((line) => line.trim().replace(hardBreakEnd, '$1'))
+      .filter(Boolean)
+      .join('<br>'),
+  );
+
+const renderTable = (grid: string[][]): string => {
   const width = Math.max(0, ...grid.map((row) => row.length));
   if (!width) return '';
   const line = (row: string[]) => `| ${Array.from({ length: width }, (_, index) => row[index] ?? '').join(' | ')} |`;
@@ -285,9 +293,9 @@ const renderBlock = (block: DescriptionBlock, run: number, resolveFile: ResolveF
       const card = renderLinkCard(block);
       return [...(card ? [single(card)] : []), ...rest()];
     }
-    case 'table': {
-      const rows = !Array.isArray(block.content) && Array.isArray(block.content?.rows) ? block.content.rows : [];
-      const table = renderTable(rows);
+    case 'blockTable': {
+      const grid = blockTableRows(block.content).map((cells) => cells.map((blocks) => cellText(blocks, resolveFile, depth + 1)));
+      const table = renderTable(grid);
       return [...(table ? [single(table)] : []), ...rest()];
     }
     case 'divider':

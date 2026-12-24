@@ -61,7 +61,7 @@ export const mediaBlockConfigs = {
 } satisfies Record<MediaBlockType, unknown>;
 
 /** Block types the schemas add to or replace in BlockNote's defaults; a schema missing any of them fails to compile. */
-export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard';
+export type CustomBlockType = MediaBlockType | 'checklistItem' | 'notify' | 'codeBlock' | 'linkCard' | 'blockTable';
 
 /** What a card's page is: a page, a video page (`og:type` video), or a page behind a sign-in, which the card shows as locked. */
 export const linkCardKinds = ['page', 'video', 'signIn'] as const;

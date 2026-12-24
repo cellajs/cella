@@ -8,6 +8,7 @@ import {
   type DescriptionBlock,
   holdsAttachment,
   inlineTextFromBlock,
+  innerBlocks,
   parseBlocks,
   searchableTextFromBlocks,
 } from './text-from-block.ts';
@@ -61,7 +62,7 @@ export const countDescriptionBlocks = (blocks: DescriptionBlock[]): DescriptionC
           counts.attachments.push(attachmentId);
         }
       }
-      if (Array.isArray(block.children) && depth < maxWalkedBlockLevels) walk(block.children, depth + 1);
+      if (depth < maxWalkedBlockLevels) walk(innerBlocks(block), depth + 1);
     }
   };
   walk(blocks, 0);

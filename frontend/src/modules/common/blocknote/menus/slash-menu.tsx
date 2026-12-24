@@ -1,9 +1,9 @@
 // review:unreviewed
 
-import { type DefaultSuggestionItem, filterSuggestionItems } from '@blocknote/core/extensions';
+import { type DefaultSuggestionItem, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from '@blocknote/core/extensions';
 import { type DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController, type SuggestionMenuProps } from '@blocknote/react';
 import i18n from 'i18next';
-import { PaperclipIcon } from 'lucide-react';
+import { PaperclipIcon, TableIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { objectKeys } from 'shared/utils/object-keys';
@@ -27,7 +27,7 @@ const headingKeyLevels = {
 } as const satisfies Partial<Record<SlashItemKeys, CustomBlockNoteMenuProps['headingLevels'][number]>>;
 
 const baseBlockNoteTypeToKeys = {
-  table: ['table'],
+  blockTable: ['table'],
   notify: ['notify'],
   paragraph: ['paragraph'],
   heading: objectKeys(headingKeyLevels),
@@ -68,6 +68,20 @@ const lookAliases: Record<MediaLook, string[]> = {
   tile: ['attachment', 'tile', 'audio', 'video', 'link'],
 };
 
+// BlockNote's own item inserts the inline table, which this schema leaves out; an empty cell gets a paragraph
+const emptyRow = { cells: Array.from({ length: 3 }, () => ({ type: 'blockTableCell' as const })) };
+
+const getTableSlashItem = (editor: CustomBlockNoteEditor) => ({
+  ...editor.dictionary.slash_menu.table,
+  key: 'table' as const,
+  icon: <TableIcon />,
+  onItemClick: () => {
+    const table = insertOrUpdateBlockForSlashMenu(editor, { type: 'blockTable', content: { type: 'blockTableContent', rows: [emptyRow, emptyRow] } });
+    // BlockNote selects a block table whole, and typing then goes in its last cell
+    if (table.type === 'blockTable') editor.setTextCursorPosition(table.content.rows[0].cells[0].content[0], 'start');
+  },
+});
+
 /** Opens the upload dialog at the cursor: images only for `inline`, any attachment for `tile`. */
 const addItem = (item: SlashItem, editor: CustomBlockNoteEditor, look: MediaLook): SlashItem => ({
   ...item,
@@ -98,7 +112,7 @@ const getSlashMenuItems = (
   allowedTypes: CustomBlockTypes[],
   headingLevels: CustomBlockNoteMenuProps['headingLevels'],
 ): OrderedSlashItems => {
-  const baseItems = [...getDefaultReactSlashMenuItems(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
+  const baseItems = [...getDefaultReactSlashMenuItems(editor), getTableSlashItem(editor), getNotifySlashItem(editor), getChecklistSlashItem(editor)];
 
   const { heading, ...restTypeToKeys } = baseBlockNoteTypeToKeys;
   const allowedTypeToKeys = { ...restTypeToKeys, heading: heading.filter((key) => headingLevels.includes(headingKeyLevels[key])) };

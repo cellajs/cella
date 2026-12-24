@@ -37,14 +37,14 @@ export const attachmentBlockProps = (attachment: Attachment, mediaMode: BlockNot
 export const writeFileBlocks = (editor: CustomBlockNoteEditor, files: FileBlockProps[], targetBlockId: string) => {
   editor.transact(() => {
     const target = editor.getBlock(targetBlockId);
-    let reference = target ?? editor.document[editor.document.length - 1];
+    let referenceId = (target ?? editor.document[editor.document.length - 1]).id;
     for (const [index, props] of files.entries()) {
       if (index === 0 && target) {
         // The target may hold a lost upload's file: none of that file's props may stay.
         const known = Object.fromEntries(Object.entries(props).filter(([, value]) => value !== undefined));
         const replaced = { attachmentId: '', mimeType: '', size: 0, width: 0, height: 0, excerpt: '', ...known };
-        reference = editor.updateBlock(target, { props: replaced });
-      } else if (reference) [reference] = editor.insertBlocks([{ type: mediaTypeOf(props.name, props.mimeType), props }], reference, 'after');
+        editor.updateBlock(target, { props: replaced });
+      } else referenceId = editor.insertBlocks([{ type: mediaTypeOf(props.name, props.mimeType), props }], referenceId, 'after')[0].id;
     }
   });
 };

@@ -1,6 +1,6 @@
 // review:reviewed by:flipvanhaaren (2026-12-18, 6f3e22be)
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   // Rules that read types make Biome scan the whole project, which an editor's Biome process keeps in memory.
   // No editor loads this file name: `pnpm lint:types` and CI pass it by path.
   "extends": ["./biome.jsonc"],

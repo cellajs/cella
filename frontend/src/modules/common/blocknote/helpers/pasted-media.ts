@@ -7,6 +7,7 @@ import { isRejectedMediaBlock } from 'shared/documents/validate-block-media-urls
 import { isRecord } from 'shared/utils/as-record';
 import { isOriginIn } from 'shared/utils/url-origin';
 import { fileBaseName } from '~/modules/common/blocknote/helpers/pasted-text';
+import { withMappedCells } from '~/modules/common/blocknote/helpers/table-cells';
 import type { InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 /** The document's organization decides which media references are its own. */
@@ -58,7 +59,7 @@ export const mediaAsLines = (blocks: InsertedBlocks, options: PastedMediaOptions
   blocks.flatMap((block) => {
     const { bringIn, written, attachmentAt, ...ctx } = options;
     const children = mediaAsLines(block.children ?? [], options);
-    if (!isRejectedMediaBlock(block, ctx)) return [{ ...block, children }];
+    if (!isRejectedMediaBlock(block, ctx)) return [{ ...withMappedCells(block, (cells) => mediaAsLines(cells, options)), children }];
     const { url, caption, previewWidth } = propsOf(block);
     const attachment = attachmentAt?.(url);
     // A rejected block is a media block: the spread props belong to its own type

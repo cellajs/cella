@@ -62,8 +62,14 @@ const blockForExport = (block: CustomBlock, options: ExportOptions): ExportBlock
   const children = block.children.flatMap((child) => blockForExport(child, options));
   // BlockNote's own checklist item, which Markdown writes as `- [x]` and HTML as a checkbox in a list
   if (block.type === 'checklistItem') return [{ type: 'checkListItem', props: { checked: block.props.checked }, content: block.content, children }];
-  // A Markdown table needs a header row: the first row becomes the header
-  if (block.type === 'table' && !block.content.headerRows) return [{ ...block, content: { ...block.content, headerRows: 1 }, children }];
+  if (block.type === 'blockTable') {
+    const rows = block.content.rows.map((row) => ({
+      ...row,
+      cells: row.cells.map((cell) => ({ ...cell, content: cell.content.flatMap((child) => blockForExport(child, options)) })),
+    }));
+    // A Markdown table needs a header row: the first row becomes the header
+    return [{ ...block, content: { ...block.content, headerRows: block.content.headerRows || 1, rows }, children }];
+  }
   return [{ ...block, children }];
 };
 

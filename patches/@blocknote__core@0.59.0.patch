@@ -1,0 +1,78 @@
+diff --git a/dist/TableBehaviorExtension-CvZ2nxky.js b/dist/TableBehaviorExtension-CvZ2nxky.js
+index 30dc1ed..9528d9d 100644
+--- a/dist/TableBehaviorExtension-CvZ2nxky.js
++++ b/dist/TableBehaviorExtension-CvZ2nxky.js
+@@ -447,14 +447,13 @@ var rr = p.create({
+ 			key: new l("uniqueID"),
+ 			appendTransaction: (e, t, n) => {
+ 				if (!e.some((e) => e.docChanged) || t.doc.eq(n.doc)) return;
+-				let { tr: r } = n, { types: i, generateID: a } = this.options, o = ln(t.doc, e), { mapping: s } = o;
++				let { tr: r } = n, { types: i, generateID: a } = this.options, o = ln(t.doc, e), { mapping: s } = o, changed = new Set();
+ 				if (un(o).forEach(({ newRange: e }) => {
+-					let o = h(n.doc, e, (e) => i.includes(e.type.name)), c = function(e) {
+-						return tr(e.filter((t, n) => e.indexOf(t) !== n));
+-					}(o.filter(({ node: e }) => !nr(e)).map(({ node: e }) => e.attrs.id).filter((e) => e !== null));
++					let o = h(n.doc, e, (e) => i.includes(e.type.name)), seen = new Set(), c = new Set();
++					for (let { node: e } of o) nr(e) || e.attrs.id === null || (seen.has(e.attrs.id) ? c.add(e.attrs.id) : seen.add(e.attrs.id));
+ 					o.forEach(({ node: e, pos: i }) => {
+ 						if (nr(e)) return;
+-						let o = r.doc.nodeAt(i)?.attrs.id;
++						let o = (changed.has(i) ? r.doc.nodeAt(i) : e)?.attrs.id;
+ 						if (o === null) {
+ 							let o = t.doc.type.createAndFill().content;
+ 							if (t.doc.content.findDiffStart(o) === null) {
+@@ -463,18 +462,18 @@ var rr = p.create({
+ 									r.setNodeMarkup(i, void 0, {
+ 										...e.attrs,
+ 										id: "initialBlockId"
+-									});
++									}), changed.add(i);
+ 									return;
+ 								}
+ 							}
+ 							r.setNodeMarkup(i, void 0, {
+ 								...e.attrs,
+ 								id: a()
+-							});
+-						} else c.includes(o) && s.invert().mapResult(i).deleted && r.setNodeMarkup(i, void 0, {
++							}), changed.add(i);
++						} else c.has(o) && s.invert().mapResult(i).deleted && (r.setNodeMarkup(i, void 0, {
+ 							...e.attrs,
+ 							id: a()
+-						});
++						}), changed.add(i));
+ 					});
+ 				}), r.steps.length) return r.setMeta("uniqueID", !0), r;
+ 			},
+diff --git a/dist/blocknote.js b/dist/blocknote.js
+index 72dfeca..c39e184 100644
+--- a/dist/blocknote.js
++++ b/dist/blocknote.js
+@@ -1,5 +1,6 @@
+ import { $ as e, A as t, At as n, Bt as r, C as i, D as a, Dt as o, E as s, Et as c, F as l, Ft as u, G as d, H as f, Ht as p, I as m, It as h, Jt as g, K as _, L as v, Lt as y, M as b, Mt as x, N as S, Nt as C, O as w, Ot as T, P as E, Pt as D, R as O, Rt as k, S as A, T as j, Tt as M, U as N, V as P, Vt as F, W as I, _t as L, a as R, at as z, b as B, bt as V, c as H, ct as U, d as W, dt as G, et as K, f as q, ft as J, g as Y, gt as X, h as Z, ht as Q, it as $, j as ee, jt as te, k as ne, kt as re, lt as ie, m as ae, mt as oe, nt as se, o as ce, ot as le, p as ue, pt as de, q as et, rt as tt, s as nt, st as rt, tt as it, u as at, ut as ot, vt as st, w as ct, x as lt, xt as ut, y as dt, yt as en, z as tn, zt as nn } from "./TableBehaviorExtension-CvZ2nxky.js";
+ import { A as rn, C as an, D as on, E as sn, M as cn, O as ln, S as un, T as dn, _ as er, a as tr, b as nr, c as rr, d as ir, f as ar, g as or, h as sr, i as cr, j as lr, k as ur, l as dr, m as ei, n as ti, o as ni, p as ri, r as ii, s as ai, t as oi, u as si, v as ci, w as li, x as ui, y as di } from "./src-CO-C_rI4.js";
++export { normalizeOfficeHTML } from "./src-CO-C_rI4.js";
+ import { I as ea, R as ta, U as na, V as ra, v as ia, y as aa } from "./extensions-DUWgbZdp.js";
+ import { S as oa, _ as sa, a as ca, b as la, c as ua, f as da, g as eo, h as to, m as no, n as ro, p as io, r as ao, t as oo, v as so, y as co } from "./getDefaultSlashMenuItems-C9lc_twv.js";
+ import { _ as lo, a as uo, c as es, d as ts, f as ns, g as rs, h as is, i as as, l as os, m as ss, n as cs, o as ls, p as us, t as ds, u as ec } from "./block-_Teeoyna.js";
+diff --git a/dist/src-CO-C_rI4.js b/dist/src-CO-C_rI4.js
+index 3ab7e8f..5d384e7 100644
+--- a/dist/src-CO-C_rI4.js
++++ b/dist/src-CO-C_rI4.js
+@@ -2274,6 +2274,7 @@ function i_(e) {
+ 	}
+ 	return i.innerHTML;
+ }
++export { i_ as normalizeOfficeHTML };
+ // src/api/clipboard/fromClipboard/pasteExtension.ts
+ function a_({ event: e, editor: t, prioritizeMarkdownOverHTML: n, plainTextAsMarkdown: r }) {
+ 	if (t.transact((e) => e.selection.$from.parent.type.spec.code && e.selection.$to.parent.type.spec.code)) {
+diff --git a/types/src/index.d.ts b/types/src/index.d.ts
+index 7b44e0e..7bfcbb9 100644
+--- a/types/src/index.d.ts
++++ b/types/src/index.d.ts
+@@ -43,3 +43,4 @@ export * from "./api/parsers/html/parseHTML.js";
+ export * from "./api/parsers/markdown/parseMarkdown.js";
+ export * from "./api/blockManipulation/getBlock/getBlock.js";
+ export * from "./api/positionMapping.js";
++export { normalizeOfficeHTML } from "./api/clipboard/fromClipboard/normalizeOfficeHTML.js";

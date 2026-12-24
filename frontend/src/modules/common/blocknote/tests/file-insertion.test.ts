@@ -13,7 +13,7 @@ import { yUndoPluginKey } from 'y-prosemirror';
 import { Awareness } from 'y-protocols/awareness';
 import { Doc, encodeStateAsUpdate } from 'yjs';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
-import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
+import { blockTableOf, cellText, editorIn, media, pasteEvent, tableRowsOf } from '~/modules/common/blocknote/tests/editor-harness';
 
 vi.mock('~/query/query-client', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
@@ -92,8 +92,7 @@ const raggedTable = (width: number, rows: number) => {
   return { html, text };
 };
 
-const tableCells = (blocks: { type: string; content?: unknown }[]) =>
-  blocks.flatMap((block) => (block.type === 'table' ? (block.content as { rows: { cells: unknown[] }[] }).rows.map((row) => row.cells.length) : []));
+const tableCells = (blocks: { type: string; content?: unknown }[]) => blocks.flatMap((block) => tableRowsOf(block).map((row) => row.length));
 
 const texts = (blocks: { content?: unknown; children: unknown[] }[]): string[] =>
   blocks.flatMap((block) => [
@@ -361,11 +360,11 @@ describe('what a failed or waiting upload puts in', () => {
     const rows = Array.from({ length: 6 }, (_, row) => `<tr><td>r${row}</td><td>x</td></tr>`).join('');
     paste(editor, 'a\tb\nr0\tx\nr1\tx', `<table><tr><td colspan="${span}">a</td><td>b</td></tr>${rows}</table>`);
     expect(mediaProps(editor).map(({ name }) => name.endsWith('.csv'))).toEqual([true]);
-    expect(settledDocument(editor).map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
+    expect(settledDocument(editor).map(({ type }) => type)).toEqual(['paragraph', 'blockTable', 'paragraph']);
 
     for (const failUpload of rejecters) failUpload();
     await vi.waitFor(() => expect(mediaProps(editor)).toEqual([]));
-    expect(editor.document.map(({ type }) => type)).toEqual(['paragraph', 'table', 'paragraph']);
+    expect(editor.document.map(({ type }) => type)).toEqual(['paragraph', 'blockTable', 'paragraph']);
   });
 
   // 2 KB of table HTML that the editor filled to 6,401 cells made the description reject every later edit
@@ -475,8 +474,8 @@ describe('what a failed or waiting upload puts in', () => {
   it.each([
     ['a paragraph 62 blocks deep', { type: 'paragraph', content: 'a' }, 62, true],
     ['a paragraph 63 blocks deep', { type: 'paragraph', content: 'a' }, 63, false],
-    ['a table 60 blocks deep', { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['a'] }] } }, 60, true],
-    ['a table 61 blocks deep', { type: 'table', content: { type: 'tableContent', rows: [{ cells: ['a'] }] } }, 61, false],
+    ['a table 59 blocks deep', blockTableOf([['a']]), 59, true],
+    ['a table 60 blocks deep', blockTableOf([['a']]), 60, false],
   ] as [string, Block, number, boolean][])('must not put in what the server rejects as nested too deep: %s', (_name, leaf, levels, fits) => {
     const editor = createEditor();
     expect(!!withinDocumentLimit(documentState(editor.prosemirrorState), [replaceBlock(editor.document[0].id, [nestedIn(levels, leaf)])])).toBe(fits);
@@ -599,7 +598,13 @@ describe('a paste in the mounted editor', () => {
 
   // prosemirror-tables reads only the selection's head, which this test puts in a table cell
   it("must not fill a table's cells from a Markdown table pasted over a selection that starts outside it", async () => {
-    const table = { type: 'table', content: { type: 'tableContent', headerRows: 1, rows: [{ cells: ['H1', 'H2'] }, { cells: ['c1', 'c2'] }] } };
+    const table = blockTableOf(
+      [
+        ['H1', 'H2'],
+        ['c1', 'c2'],
+      ],
+      1,
+    );
     const editor = await renderEditor(undefined, 40, JSON.stringify([{ type: 'paragraph', content: 'Hello world' }, table]));
     const view = editor.prosemirrorView;
     const at = (text: string, offset: number) => {
@@ -612,11 +617,9 @@ describe('a paste in the mounted editor', () => {
     await act(async () => view?.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at('Hello world', 5), at('c2', 1)))));
     await act(async () => paste(editor, '| h1 | h2 |\n|---|---|\n| a | b |'));
 
-    const cellTexts = (content: unknown) =>
-      (content as { rows: { cells: { content: { text?: string }[] }[] }[] }).rows.map((row) =>
-        row.cells.map((cell) => cell.content.map((part) => part.text).join('')),
-      );
-    expect(editor.document.map((block) => (block.type === 'table' ? cellTexts(block.content) : texts([block]).join('')))).toEqual([
+    expect(
+      editor.document.map((block) => (block.type === 'blockTable' ? tableRowsOf(block).map((row) => row.map(cellText)) : texts([block]).join(''))),
+    ).toEqual([
       'Hello',
       [
         ['h1', 'h2'],

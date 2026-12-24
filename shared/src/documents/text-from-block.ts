@@ -38,7 +38,7 @@ export interface DescriptionBlock {
   id?: unknown;
   type: string;
   props?: Record<string, unknown>;
-  content?: DescriptionInline[] | { type: 'tableContent'; rows: { cells: unknown[] }[] };
+  content?: DescriptionInline[] | { type: 'blockTableContent'; rows: { cells: unknown[] }[] };
   children?: DescriptionBlock[];
 }
 
@@ -92,29 +92,28 @@ const inlineText = (inline: DescriptionInline): string => {
 
 const inlineContentText = (content: DescriptionInline[]): string => collapseWhitespace(content.map(inlineText).join(' '));
 
-/** Every cell's inline content, row by row; empty for non-table content and for a cell in the older array form. */
-const tableCellContents = (content: Exclude<DescriptionBlock['content'], unknown[]>): DescriptionInline[][] =>
-  content?.type === 'tableContent' && Array.isArray(content.rows)
-    ? content.rows.flatMap((row) => row.cells.map((cell) => (isRecord(cell) && Array.isArray(cell.content) ? cell.content : [])))
+const blocksOf = (value: unknown): DescriptionBlock[] => (Array.isArray(value) ? value : []);
+
+/** A block table's cells as their blocks, row by row; empty for any other content. */
+export const blockTableRows = (content: unknown): DescriptionBlock[][][] =>
+  isRecord(content) && content.type === 'blockTableContent' && Array.isArray(content.rows)
+    ? content.rows.map((row) =>
+        (isRecord(row) && Array.isArray(row.cells) ? row.cells : []).map((cell) => (isRecord(cell) ? blocksOf(cell.content) : [])),
+      )
     : [];
 
-const contentText = (content: DescriptionBlock['content']): string =>
-  Array.isArray(content) ? inlineContentText(content) : collapseWhitespace(tableCellContents(content).map(inlineContentText).join(' '));
+/** The blocks inside a block in document order: its table cells' blocks, then its children. */
+export const innerBlocks = (block: DescriptionBlock): DescriptionBlock[] => [...blockTableRows(block.content).flat(2), ...blocksOf(block.children)];
 
-/** Covers inline content, table content, file-based blocks and children. */
+/** Covers inline content, file-based blocks, table cells and children. */
 export const textFromBlock = (block: DescriptionBlock): string => {
-  const { content, children } = block;
+  const { content } = block;
 
   // Media blocks and link cards carry no inline content; the file name or the link's title stands in.
   const name = block.type === linkCardBlockType ? block.props?.title : mediaBlockTypes.has(block.type) ? block.props?.name : '';
-  let text = contentText(content) || (typeof name === 'string' ? name : '');
+  const text = (Array.isArray(content) ? inlineContentText(content) : '') || (typeof name === 'string' ? name : '');
 
-  if (Array.isArray(children)) {
-    const childrenText = children.map(textFromBlock).filter(Boolean).join(' ');
-    if (childrenText) text += (text ? ' ' : '') + childrenText;
-  }
-
-  return text.trim();
+  return [text, ...innerBlocks(block).map(textFromBlock)].filter(Boolean).join(' ').trim();
 };
 
 const getSearchableTextFromInlineContent = (content: DescriptionInline[]): string =>
@@ -129,11 +128,10 @@ const getSearchableTextFromInlineContent = (content: DescriptionInline[]): strin
 
 /** `textFromBlock` plus terms from link and media URLs. */
 export const searchableTextFromBlock = (block: DescriptionBlock): string => {
-  const { content, children, props } = block;
+  const { content, props } = block;
   const parts: string[] = [];
 
   if (Array.isArray(content)) parts.push(getSearchableTextFromInlineContent(content));
-  else parts.push(tableCellContents(content).map(getSearchableTextFromInlineContent).filter(Boolean).join(' '));
 
   if (holdsAttachment(block.type) && props) {
     const name = block.type === linkCardBlockType ? props.title : props.name;
@@ -141,7 +139,7 @@ export const searchableTextFromBlock = (block: DescriptionBlock): string => {
     if (typeof props.url === 'string') parts.push(searchableTextFromUrl(props.url));
   }
 
-  if (Array.isArray(children)) parts.push(...children.map(searchableTextFromBlock));
+  parts.push(...innerBlocks(block).map(searchableTextFromBlock));
 
   return parts
     .filter((text) => text.trim().length > 0)
@@ -162,12 +160,33 @@ export const parseBlocks = (description: string | null | undefined): Description
   return Array.isArray(parsed) ? (parsed as DescriptionBlock[]) : null;
 };
 
-/** The block with fresh ids down its children: every document starts from the same `initialBlockId`. */
-export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: string } => ({
-  ...block,
-  id: crypto.randomUUID(),
-  ...(Array.isArray(block.children) && { children: block.children.map(rekeyBlock) }),
-});
+/**
+ * A block table's content with each cell's blocks replaced by `map`'s; undefined for any other content.
+ * Parsed JSON: a row or a cell of another shape stays as it is, and a cell's content that is no list is read as no blocks.
+ */
+export const mappedTableCells = (content: unknown, map: (blocks: DescriptionBlock[]) => unknown[]): DescriptionBlock['content'] | undefined =>
+  isRecord(content) && content.type === 'blockTableContent' && Array.isArray(content.rows)
+    ? {
+        ...content,
+        type: 'blockTableContent',
+        rows: content.rows.map((row) =>
+          isRecord(row) && Array.isArray(row.cells)
+            ? { ...row, cells: row.cells.map((cell) => (isRecord(cell) ? { ...cell, content: map(blocksOf(cell.content)) } : cell)) }
+            : row,
+        ),
+      }
+    : undefined;
+
+/** The block with fresh ids down its table cells and children: every document starts from the same `initialBlockId`. */
+export const rekeyBlock = (block: DescriptionBlock): DescriptionBlock & { id: string } => {
+  const content = mappedTableCells(block.content, (blocks) => blocks.map(rekeyBlock));
+  return {
+    ...block,
+    id: crypto.randomUUID(),
+    ...(content && { content }),
+    ...(Array.isArray(block.children) && { children: block.children.map(rekeyBlock) }),
+  };
+};
 
 /** Plain text of a stored description; null when the input holds no blocks. */
 export const textFromDocument = (description: string | null | undefined): string | null => {

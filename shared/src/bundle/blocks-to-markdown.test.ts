@@ -20,6 +20,8 @@ const p = (text: string, children: DescriptionBlock[] = []) => block('paragraph'
 const item = (type: string, text: string, children: DescriptionBlock[] = [], props: Record<string, unknown> = {}) =>
   block(type, [t(text)], props, children);
 
+const cellOf = (...content: DescriptionBlock[]) => ({ type: 'blockTableCell', content });
+
 const imageId = '3f2b1c4e-5d6a-4b7c-8d9e-0a1b2c3d4e5f';
 const videoId = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const files: Record<string, string> = { [imageId]: 'files/cat.png', [videoId]: 'files/my clip.mp4' };
@@ -64,23 +66,23 @@ const rows: [string, DescriptionBlock[], string][] = [
   ['notify error', [block('notify', [t('n')], { type: 'error' })], '> [!CAUTION]\n> n'],
   ['divider', [p('a'), block('divider', undefined), p('b')], 'a\n\n---\n\nb'],
   [
-    'table with a pipe in a cell, both cell shapes',
+    'table with a pipe in a cell, a hard break and a list on one line',
     [
       {
-        type: 'table',
+        type: 'blockTable',
         props: {},
         content: {
-          type: 'tableContent',
+          type: 'blockTableContent',
           rows: [
-            { cells: [[t('H1')], { type: 'tableCell', content: [t('H2', { bold: true })], props: {} }] },
-            { cells: [[t('x|y')], [t('z\nw')]] },
-            { cells: [[t('only')]] },
+            { cells: [cellOf(p('H1')), cellOf(block('paragraph', [t('H2', { bold: true })]))] },
+            { cells: [cellOf(p('x|y')), cellOf(p('z\nw'))] },
+            { cells: [cellOf(p('a\\')), cellOf(item('bulletListItem', 'one'), item('bulletListItem', 'two'))] },
+            { cells: [cellOf(p('only'))] },
           ],
         },
-        children: [],
-      } as unknown as DescriptionBlock,
+      },
     ],
-    '| H1 | **H2** |\n| --- | --- |\n| x\\|y | z w |\n| only |  |',
+    '| H1 | **H2** |\n| --- | --- |\n| x\\|y | z<br>w |\n| a\\\\ | - one<br>- two |\n| only |  |',
   ],
   ['bold', [block('paragraph', [t('b', { bold: true })])], '**b**'],
   ['italic', [block('paragraph', [t('i', { italic: true })])], '*i*'],
@@ -188,7 +190,10 @@ describe('blocksToMarkdown of a hostile document', () => {
   });
 
   const tableOf = (cell: Inline[]): DescriptionBlock[] => [
-    { type: 'table', content: { type: 'tableContent', rows: [{ cells: [[t('h')]] }, { cells: [cell] }] } },
+    {
+      type: 'blockTable',
+      content: { type: 'blockTableContent', rows: [{ cells: [cellOf(p('h'))] }, { cells: [cellOf(block('paragraph', cell))] }] },
+    },
   ];
 
   it.each([
