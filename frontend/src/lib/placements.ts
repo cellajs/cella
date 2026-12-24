@@ -79,26 +79,30 @@ interface SlotToolFields {
 }
 
 /** A tool of a channel page's More slot renders its menu rows, and `button` its form beside the More button. */
-type MoreSlotToolFields = {
-  [C in ChannelEntityType as `${C}.more`]: {
-    /** Shown where the slot's arrangement lists the tool in `buttons`. */
-    button?: (context: ChannelEntityContext<C>) => ReactNode;
-  };
-};
+interface MoreSlotToolFields<S extends Slot> {
+  /** Shown where the slot's arrangement lists the tool in `buttons`. */
+  button?: (context: SlotContexts[S]) => ReactNode;
+}
 
-type ToolFields = SlotToolFields & MoreSlotToolFields;
+// Not distributive: for a generic channel's More slot, `button` stays one function and not a union of them
+type ToolFieldsFor<S extends Slot> = [S] extends [`${ChannelEntityType}.more`]
+  ? MoreSlotToolFields<S>
+  : S extends keyof SlotToolFields
+    ? SlotToolFields[S]
+    : unknown;
 
 /** `render` returns the tool's whole content and lazy-loads heavy UI. */
 type ToolFor<S extends Slot> = PlacementDescriptor & {
   slot: S;
   render: (context: SlotContexts[S]) => ReactNode;
-} & (S extends keyof ToolFields ? ToolFields[S] : unknown);
+} & ToolFieldsFor<S>;
 
 export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
 
 export type { Slot };
 
-const bySlot = new Map<Slot, (Tool & { order: number })[]>();
+/** Typed by what every slot's tools share: `getTools` gives them their slot's type. */
+const bySlot = new Map<Slot, (PlacementDescriptor & { slot: Slot; order: number })[]>();
 
 function validateChannelRoles(tool: Tool): void {
   for (const pair of tool.visibleTo ?? []) {
