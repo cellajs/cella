@@ -68,7 +68,9 @@ Ship the alignment in the same PR as the breaking change:
    statements, each under a comment that says where it goes in the generated migration.
    [activity-actor-id](./20261110T1835-activity-actor-id/README.md) is a rename with hints alone;
    [share-links-replace-public](./20261207T2103-share-links-replace-public/README.md) adds `data.sql` and
-   the hints an app writes for its own tables.
+   the hints an app writes for its own tables. A hand-written statement never identifies a trigger or a
+   function of the side effects by name: they run after every folder, so a database built from nothing
+   has none of them yet. Write `DISABLE TRIGGER USER`, `DROP TRIGGER IF EXISTS` or `DROP FUNCTION IF EXISTS`.
 5. A change to an app-owned path that template code reads from (a pinned file, an output of
    `pnpm cella brand`, `backend/drizzle`) is a breaking change for apps even when nothing else moves: the app's copy
    never updates. `pnpm style` asks for the alignment; `Alignment: none, <reason>` in a commit
