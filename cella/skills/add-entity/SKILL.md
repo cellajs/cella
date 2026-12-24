@@ -339,7 +339,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   LTI context becomes also takes an entry in `embeddedChannelRouteConfig` there, with its route under
   `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
-  its tabs need an `order` other than their declared one, or a template tab is `hidden`.
+  its tabs need an `order` other than their declared one, a template tab is `hidden`, or a tab such as
+  `settings` moves to the More menu (`more`). The channel's page component shows that menu by setting
+  `more: <ChannelMoreMenu channel={…} parentRouteId="…" />` in the header it passes to `PageHeader` and
+  `ChannelPageTabs`, as `organization-page.tsx` does.
 - Routes under `frontend/src/routes/_app/@{$organizationSlug}/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`

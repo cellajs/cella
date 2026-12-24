@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { LoaderCircleIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { openPopConfirm } from '~/modules/common/confirm/popconfirm';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { useInDrawer, useOverlayClose } from '~/modules/common/overlay/overlay-close';
@@ -23,6 +23,8 @@ interface DropdownActionItemProps {
   loading?: boolean;
   disabled?: boolean;
   initialFocus?: boolean;
+  /** Renders the row as this element, such as a `Link` for a row that navigates. */
+  render?: ReactElement;
 }
 
 export function DropdownActionItem({
@@ -37,6 +39,7 @@ export function DropdownActionItem({
   loading,
   disabled,
   initialFocus,
+  render,
 }: DropdownActionItemProps) {
   const overlay = useOverlayClose();
 
@@ -55,6 +58,7 @@ export function DropdownActionItem({
     return (
       <Button
         variant="row"
+        render={render}
         data-variant={variant}
         data-autofocus={initialFocus || undefined}
         aria-pressed={selected}
@@ -72,6 +76,7 @@ export function DropdownActionItem({
 
   return (
     <DropdownMenuItem
+      render={render}
       // A spread, since an explicit `role={undefined}` would replace Base UI's own `menuitem`.
       {...(selected !== undefined && { role: 'menuitemradio', 'aria-checked': selected })}
       variant={variant}

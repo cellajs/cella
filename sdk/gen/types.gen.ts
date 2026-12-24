@@ -837,9 +837,9 @@ export type Organization = {
        */
       hidden?: Array<string>;
       /**
-       * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+       * Tab IDs the More menu shows in place of the tab bar; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
        */
-      dialogs?: Array<string>;
+      more?: Array<string>;
     };
     'organization.tabs'?: {
       /**
@@ -851,9 +851,9 @@ export type Organization = {
        */
       hidden?: Array<string>;
       /**
-       * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+       * Tab IDs the More menu shows in place of the tab bar; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
        */
-      dialogs?: Array<string>;
+      more?: Array<string>;
     };
   };
   path: string | null;
@@ -8681,9 +8681,9 @@ export type UpdateOrganizationData = {
          */
         hidden?: Array<string> | null;
         /**
-         * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+         * Tab IDs the More menu shows in place of the tab bar; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
          */
-        dialogs?: Array<string> | null;
+        more?: Array<string> | null;
       } | null;
       'organization.tabs'?: {
         /**
@@ -8695,9 +8695,9 @@ export type UpdateOrganizationData = {
          */
         hidden?: Array<string> | null;
         /**
-         * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+         * Tab IDs the More menu shows in place of the tab bar; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
          */
-        dialogs?: Array<string> | null;
+        more?: Array<string> | null;
       } | null;
     };
   };

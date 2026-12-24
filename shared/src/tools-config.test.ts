@@ -28,15 +28,11 @@ describe('mergeSlotArrangements', () => {
       { order: ['b', 'a'], hidden: ['x'] },
     ],
     [
-      'dialogs whole from the narrowest layer that stores a list',
-      [{ dialogs: ['a', 'b'] }, { order: ['a'] }, { dialogs: ['c'] }],
-      { order: ['a'], hidden: [], dialogs: ['c'] },
+      'more whole from the narrowest layer that stores a list',
+      [{ more: ['a', 'b'] }, { order: ['a'] }, { more: ['c'] }],
+      { order: ['a'], hidden: [], more: ['c'] },
     ],
-    [
-      'an empty dialogs list, which turns every broader dialog back into a page',
-      [{ dialogs: ['a'] }, { dialogs: [] }],
-      { order: [], hidden: [], dialogs: [] },
-    ],
+    ['an empty more list, which turns every broader dialog back into a page', [{ more: ['a'] }, { more: [] }], { order: [], hidden: [], more: [] }],
   ])('%s', (_, layers, expected) => {
     expect(mergeSlotArrangements(...layers)).toEqual(expected);
   });

@@ -14,11 +14,11 @@ import { Button } from '~/modules/ui/button';
 interface LtiTabHostProps {
   channel: EnrichedChannel;
   tabId: string;
-  /** Set in a tab dialog, which a gone tab closes and each opening of which launches once. */
+  /** Set in a tab sheet, which a gone tab closes and each opening of which launches once. */
   onGone?: () => void;
 }
 
-/** A tab gone or switched off sends the person to the channel's landing tab, or closes its dialog. */
+/** A tab gone or switched off sends the person to the channel's landing tab, or closes its sheet. */
 export function LtiTabHost({ channel, tabId, onGone }: LtiTabHostProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();

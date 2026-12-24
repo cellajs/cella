@@ -6,6 +6,7 @@ import { appConfig, type ChannelEntityType, type EntityActionType, hierarchy, ty
 import type { ChannelSlot, Slot } from 'shared/placements';
 import { type ChannelRole, mergeSlotArrangements, type SlotToolsConfig, type ToolsConfig } from 'shared/tools-config';
 import type { TKey } from '~/lib/i18n-locales';
+import type { IconComponent } from '~/modules/common/icons/types';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import type { MeUser } from '~/modules/me/types';
 import type { EnrichedOrganization } from '~/modules/organization/types';
@@ -32,6 +33,8 @@ export interface PlacementDescriptor {
   locked?: boolean;
   /** Lists draw the row in the destructive color. */
   destructive?: true;
+  /** Drawn where a list shows icons, such as the More menu. */
+  icon?: IconComponent;
 }
 
 /** Render context per channel type, augmented by apps via `declare module '~/lib/placements'`. */
@@ -42,7 +45,7 @@ export interface ChannelEntityByType {
 export type ChannelEntityContext<C extends ChannelEntityType> = EnrichedChannel &
   (C extends keyof ChannelEntityByType ? ChannelEntityByType[C] : unknown);
 
-type ChannelSlotContexts = { [C in ChannelEntityType as `${C}.settings` | `${C}.tabs`]: ChannelEntityContext<C> };
+type ChannelSlotContexts = { [C in ChannelEntityType as `${C}.settings` | `${C}.tabs` | `${C}.more`]: ChannelEntityContext<C> };
 
 /** Render context of the profile page; `organizationId` is set when an organization route opened the page. */
 interface UserProfileContext {
@@ -75,11 +78,21 @@ interface SlotToolFields {
   };
 }
 
+/** A tool of a channel page's More slot renders its menu rows, and `button` its form beside the More button. */
+type MoreSlotToolFields = {
+  [C in ChannelEntityType as `${C}.more`]: {
+    /** Shown where the slot's arrangement lists the tool in `buttons`. */
+    button?: (context: ChannelEntityContext<C>) => ReactNode;
+  };
+};
+
+type ToolFields = SlotToolFields & MoreSlotToolFields;
+
 /** `render` returns the tool's whole content and lazy-loads heavy UI. */
 type ToolFor<S extends Slot> = PlacementDescriptor & {
   slot: S;
   render: (context: SlotContexts[S]) => ReactNode;
-} & (S extends keyof SlotToolFields ? SlotToolFields[S] : unknown);
+} & (S extends keyof ToolFields ? ToolFields[S] : unknown);
 
 export type Tool = { [S in Slot]: ToolFor<S> }[Slot];
 
@@ -173,8 +186,8 @@ export function isPlacementHidden(
 }
 
 /** The narrowest layer that stores a list decides: the channel's stack, then the app's arrangement. */
-export const dialogTabIds = (slot: Slot, slotConfig?: SlotToolsConfig): readonly string[] =>
-  slotConfig?.dialogs ?? appConfig.arrangements[slot]?.dialogs ?? [];
+export const moreTabIds = (slot: Slot, slotConfig?: SlotToolsConfig): readonly string[] =>
+  slotConfig?.more ?? appConfig.arrangements[slot]?.more ?? [];
 
 /** A slot's placements in display order, including those the channel hides: the list a channel arranges. */
 export function arrangePlacements<T extends Arrangeable>(slot: Slot, items: T[], slotConfig?: SlotToolsConfig): T[] {

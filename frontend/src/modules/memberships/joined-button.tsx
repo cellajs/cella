@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { MembershipBase } from 'sdk';
 import { DeleteForm } from '~/modules/common/confirm/delete-form';
 import { openConfirm } from '~/modules/common/confirm/open-confirm';
+import { DropdownActionGroup, DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
 import { NamedText } from '~/modules/common/named-text';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { type LeaveChannelProps, useLeaveChannel } from '~/modules/memberships/use-leave-channel';
@@ -51,5 +52,27 @@ export function JoinedButton({ role, iconOnlyOnPhone = false, className, ...prop
       <span className={cn(iconOnlyOnPhone && 'max-xs:hidden')}>{role ? t(role) : t('c:joined')}</span>
       <span className="sr-only">{t('c:leave')}</span>
     </Button>
+  );
+}
+
+interface MembershipRowsProps extends LeaveChannelProps {
+  role: MembershipBase['role'];
+}
+
+/** The membership in a More menu: the role it holds, then a Leave row that asks in the menu itself. */
+export function MembershipRows({ role, ...props }: MembershipRowsProps) {
+  const { t } = useTranslation();
+  const { channel } = props;
+
+  return (
+    <DropdownActionGroup label={t('c:joined_as', { role: t(role) })}>
+      <DropdownActionItem
+        icon={UserRoundXIcon}
+        variant="destructive"
+        confirm={{ title: <NamedText i18nKey="c:confirm.leave_channel" name={channel.name} />, content: <LeaveChannelForm {...props} /> }}
+      >
+        {t('c:leave_resource', { resource: t(`c:${channel.entityType}`) })}
+      </DropdownActionItem>
+    </DropdownActionGroup>
   );
 }

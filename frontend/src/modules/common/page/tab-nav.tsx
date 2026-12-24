@@ -15,6 +15,7 @@ import {
   type PageTab,
   resolveNavTabs,
   showsTabsInMenu,
+  splitMoreTabs,
   useNavTabRedirect,
   useTabLocation,
 } from '~/modules/common/page/tab-routes';
@@ -36,7 +37,7 @@ export function PageTabNav({ parentRouteId, header, end, className, ...placement
 
   if (showsTabsInMenu(parentRouteId)) return null;
 
-  const tabs = resolveNavTabs(parentRouteId, placementOptions);
+  const tabs = splitMoreTabs(parentRouteId, resolveNavTabs(parentRouteId, placementOptions), placementOptions.slotConfig).bar;
 
   return (
     <LinkTabNav

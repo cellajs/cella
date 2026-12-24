@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { tabText } from '~/modules/common/page/tab-nav-shell';
-import { resolveChannelTabs } from '~/modules/common/page/tab-routes';
+import { getTabsRouteId, resolveChannelTabs, splitMoreTabs } from '~/modules/common/page/tab-routes';
 import { getChannelRouteParams } from '~/modules/entities/channel-route';
 import { useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import type { UserMenuItem } from '~/modules/navigation/types';
@@ -13,7 +13,11 @@ import { cn } from '~/utils/cn';
 export function MenuSheetChannelTabs({ channel, className }: { channel: UserMenuItem; className?: string }) {
   const { t } = useTranslation();
   const tabOptions = useChannelTabOptions(channel);
-  const tabs = resolveChannelTabs(channel.entityType, getChannelRouteParams(channel), tabOptions);
+  const routeId = getTabsRouteId(`${channel.entityType}.tabs`);
+  // The page's More menu shows the rest
+  const tabs = routeId
+    ? splitMoreTabs(routeId, resolveChannelTabs(channel.entityType, getChannelRouteParams(channel), tabOptions), tabOptions.slotConfig).bar
+    : [];
 
   if (!tabs.length) return null;
 
