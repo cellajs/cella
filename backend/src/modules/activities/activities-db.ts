@@ -60,7 +60,7 @@ export const activitiesTable = defineTable(
     /** The declared detail keys of an act. */
     details: jsonb().$type<ActivityDetails>(),
   },
-  (table) => [index('activities_created_at_index').on(table.createdAt.desc())],
+  (table) => [index('activities_created_at_index').on(table.createdAt)],
 );
 
 export type ActivityModel = typeof activitiesTable.$inferSelect;

@@ -259,8 +259,8 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   The generated `path` column reads these. Its constraints are `...channelConstraints('<name>s', table, '<name>')`,
   as `organization-db.ts` has them: `UNIQUE (organization_id, id)` (the target of the composite
   `(organization_id, <name>_id)` keys of the tables below it and the membership tables), the slug's unique key inside
-  the organization (which migrating rejects a channel table without), the writer indexes, and per ancestor column an
-  index and a key (composite below the organization), cascading with it.
+  the organization (which migrating rejects a channel table without), and per ancestor column an index and a key
+  (composite below the organization), cascading with it.
 - A lazy getter in `backend/src/db/channel-tables.app.ts`.
 - `<name>-schema.ts`: plain body schemas, as `organization-schema.ts` has them: the create items
   (`z.object({ … }).array().min(1).max(…)` with `noDuplicateSlugsRefine`) and the update body

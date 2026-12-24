@@ -149,8 +149,8 @@ describe('compareSyncCounters', () => {
     const counted = counters({ org: { 'e:c:attachment': 7, 'm:c:total': 2, sequence: 40, 'e:f:attachment': 40 } });
 
     expect(compareSyncCounters(stored, counted, new Map())).toEqual([
-      { channelKey: 'org', key: 'e:c:attachment', stored: 5, counted: 7 },
-      { channelKey: 'org', key: 'm:c:total', stored: 3, counted: 2 },
+      { channelId: 'org', key: 'e:c:attachment', stored: 5, counted: 7 },
+      { channelId: 'org', key: 'm:c:total', stored: 3, counted: 2 },
     ]);
   });
 
@@ -158,8 +158,8 @@ describe('compareSyncCounters', () => {
     const counted = counters({ org: { 'e:c:attachment': 5, 'm:c:total': 3, sequence: 44, 'e:f:attachment': 44 } });
 
     expect(compareSyncCounters(stored, counted, new Map())).toEqual([
-      { channelKey: 'org', key: 'sequence', stored: 40, counted: 44 },
-      { channelKey: 'org', key: 'e:f:attachment', stored: 40, counted: 44 },
+      { channelId: 'org', key: 'sequence', stored: 40, counted: 44 },
+      { channelId: 'org', key: 'e:f:attachment', stored: 40, counted: 44 },
     ]);
   });
 
@@ -172,15 +172,15 @@ describe('compareSyncCounters', () => {
   it('counts a key the tables give no row for as zero', () => {
     const counted = counters({ org: { 'm:c:total': 3, sequence: 40 } });
 
-    expect(compareSyncCounters(stored, counted, new Map())).toEqual([{ channelKey: 'org', key: 'e:c:attachment', stored: 5, counted: 0 }]);
+    expect(compareSyncCounters(stored, counted, new Map())).toEqual([{ channelId: 'org', key: 'e:c:attachment', stored: 5, counted: 0 }]);
   });
 
   it('counts a channel without a stored row from zero', () => {
     const counted = counters({ fresh: { 'e:c:attachment': 1, sequence: 9 } });
 
     expect(compareSyncCounters(new Map(), counted, new Map())).toEqual([
-      { channelKey: 'fresh', key: 'e:c:attachment', stored: 0, counted: 1 },
-      { channelKey: 'fresh', key: 'sequence', stored: 0, counted: 9 },
+      { channelId: 'fresh', key: 'e:c:attachment', stored: 0, counted: 1 },
+      { channelId: 'fresh', key: 'sequence', stored: 0, counted: 9 },
     ]);
   });
 

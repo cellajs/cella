@@ -10,7 +10,7 @@ export const syncStateId = 'sync';
 
 /** Single counter discrepancy found when verifying sync counters against tables. */
 export interface SyncCorrection {
-  channelKey: string;
+  channelId: string;
   key: string;
   /** Stored counter value adjusted for changes captured during the recount. */
   stored: number;

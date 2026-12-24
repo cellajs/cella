@@ -37,17 +37,17 @@ type IncidentDetails = Pick<
  */
 export function compareSyncCounters(stored: CounterDeltas, counted: CounterDeltas, alreadyCounted: CounterDeltas): SyncCorrection[] {
   const differences: SyncCorrection[] = [];
-  for (const [channelKey, countedCounts] of counted) {
-    const storedCounts = stored.get(channelKey) ?? {};
-    const seenCounts = alreadyCounted.get(channelKey) ?? {};
+  for (const [channelId, countedCounts] of counted) {
+    const storedCounts = stored.get(channelId) ?? {};
+    const seenCounts = alreadyCounted.get(channelId) ?? {};
     for (const key of new Set([...Object.keys(countedCounts), ...Object.keys(storedCounts)])) {
       const countedValue = Number(countedCounts[key] ?? 0);
       if (isForwardOnlyCounterKey(key)) {
         const storedValue = Number(storedCounts[key] ?? 0);
-        if (countedValue > storedValue) differences.push({ channelKey, key, stored: storedValue, counted: countedValue });
+        if (countedValue > storedValue) differences.push({ channelId, key, stored: storedValue, counted: countedValue });
       } else if (isPlainCountKey(key)) {
         const expected = Number(storedCounts[key] ?? 0) + (seenCounts[key] ?? 0);
-        if (expected !== countedValue) differences.push({ channelKey, key, stored: expected, counted: countedValue });
+        if (expected !== countedValue) differences.push({ channelId, key, stored: expected, counted: countedValue });
       }
     }
   }
@@ -55,8 +55,8 @@ export function compareSyncCounters(stored: CounterDeltas, counted: CounterDelta
 }
 
 async function readStoredCounters(db: Executor): Promise<CounterDeltas> {
-  const rows = await db.execute<{ channel_key: string; counts: Record<string, number> }>(sql`SELECT channel_key, counts FROM channel_counters`);
-  return new Map(rows.rows.map((row) => [row.channel_key, row.counts]));
+  const rows = await db.execute<{ channel_id: string; counts: Record<string, number> }>(sql`SELECT channel_id, counts FROM channel_counters`);
+  return new Map(rows.rows.map((row) => [row.channel_id, row.counts]));
 }
 
 /**

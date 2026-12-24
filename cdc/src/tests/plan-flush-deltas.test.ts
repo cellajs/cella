@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { planFlushDeltas, signalCountersOf } from '../utils/plan-flush-deltas';
 import { tableChange, tableMetaOf } from './factories';
 
-// `attachment` parents on organization: its sequence and count deltas share one channel key, its `organizationId`.
+// `attachment` parents on organization: its sequence and count deltas share one channel id, its `organizationId`.
 const attachmentEntry = () => tableMetaOf('entity', 'attachment');
 const membershipEntry = () => tableMetaOf('resource', 'membership');
 const invitationEntry = () => tableMetaOf('resource', 'invitation');
@@ -20,7 +20,7 @@ describe('membership count deltas (via planFlushDeltas)', () => {
     ]);
 
     expect(plan.organizationSequenceGroups).toHaveLength(0);
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'm:c:admin': 1, 'm:c:total': 1, 's:membership.changed': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'm:c:admin': 1, 'm:c:total': 1, 's:membership.changed': 1 });
   });
 
   it('membership delete: decrements role + total', () => {
@@ -32,7 +32,7 @@ describe('membership count deltas (via planFlushDeltas)', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'm:c:member': -1, 'm:c:total': -1, 's:membership.changed': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'm:c:member': -1, 'm:c:total': -1, 's:membership.changed': 1 });
   });
 
   it('membership update (role change): swaps role counts', () => {
@@ -45,7 +45,7 @@ describe('membership count deltas (via planFlushDeltas)', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'm:c:member': -1, 'm:c:admin': 1, 's:membership.changed': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'm:c:member': -1, 'm:c:admin': 1, 's:membership.changed': 1 });
   });
 
   it('invitation create (pending): increments pending count', () => {
@@ -57,7 +57,7 @@ describe('membership count deltas (via planFlushDeltas)', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'm:c:pending': 1, 's:membership.changed': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'm:c:pending': 1, 's:membership.changed': 1 });
   });
 
   it('invitation update (declined): decrements pending', () => {
@@ -70,7 +70,7 @@ describe('membership count deltas (via planFlushDeltas)', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'm:c:pending': -1, 's:membership.changed': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'm:c:pending': -1, 's:membership.changed': 1 });
   });
 });
 
@@ -88,7 +88,7 @@ describe('planFlushDeltas', () => {
     expect(plan.organizationSequenceGroups[0].changes).toHaveLength(5);
 
     // Without `createdAt`, the activity time falls back to Date.now().
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({
       'e:c:attachment': 5,
       'e:c:h:attachment': 5,
       'e:li:h:attachment': expect.any(Number),
@@ -114,7 +114,7 @@ describe('planFlushDeltas', () => {
     const plan = planFlushDeltas(changes);
 
     expect(plan.organizationSequenceGroups).toHaveLength(0);
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -2, 'e:c:h:attachment': -2 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': -2, 'e:c:h:attachment': -2 });
   });
 
   it('flush of attachment soft deletes, each a delete carrying its tombstone: sequence group and count deltas accumulated', () => {
@@ -138,7 +138,7 @@ describe('planFlushDeltas', () => {
     expect(plan.organizationSequenceGroups).toHaveLength(1);
     expect(plan.organizationSequenceGroups[0].orgKey).toBe('org-1');
     expect(plan.organizationSequenceGroups[0].changes).toHaveLength(2);
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -2, 'e:c:h:attachment': -2 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': -2, 'e:c:h:attachment': -2 });
   });
 
   it("one sequence group per organization, holding that organization's changes alone", () => {
@@ -165,7 +165,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1', createdAt } }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1, 'e:li:h:attachment': createdAtMs });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1, 'e:li:h:attachment': createdAtMs });
   });
 
   it('two creates in one flush max-merge the stamp (timestamps must not sum)', () => {
@@ -175,7 +175,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-2', organizationId: 'org-1', createdAt } }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({
       'e:c:attachment': 2,
       'e:c:h:attachment': 2,
       'e:li:h:attachment': Date.parse(laterCreatedAt),
@@ -189,7 +189,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
     ]);
     const after = Date.now();
 
-    const activityAt = plan.countDeltasByChannelKey.get('org-1')?.['e:li:h:attachment'];
+    const activityAt = plan.countDeltasByChannelId.get('org-1')?.['e:li:h:attachment'];
     expect(activityAt).toBeGreaterThanOrEqual(before);
     expect(activityAt).toBeLessThanOrEqual(after);
   });
@@ -200,7 +200,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       tableChange({ tableMeta: attachmentEntry(), action: 'create', rowData: { id: 'att-1', organizationId: 'org-1', createdAt, publishedAt } }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({
       'e:c:attachment': 1,
       'e:c:h:attachment': 1,
       'e:li:h:attachment': Date.parse(publishedAt),
@@ -218,7 +218,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:lu:h:attachment': Date.parse(updatedAt) });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:lu:h:attachment': Date.parse(updatedAt) });
   });
 
   it('update with missing updatedAt falls back to Date.now()', () => {
@@ -233,7 +233,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
     ]);
     const after = Date.now();
 
-    const activityAt = plan.countDeltasByChannelKey.get('org-1')?.['e:lu:h:attachment'];
+    const activityAt = plan.countDeltasByChannelId.get('org-1')?.['e:lu:h:attachment'];
     expect(activityAt).toBeGreaterThanOrEqual(before);
     expect(activityAt).toBeLessThanOrEqual(after);
   });
@@ -248,7 +248,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
   });
 
   it('restore moves no activity time either (remapped create is not a new post)', () => {
@@ -261,7 +261,7 @@ describe('activity times (e:li:h:{type} / e:lu:h:{type})', () => {
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1 });
   });
 });
 
@@ -279,7 +279,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({
       'e:c:attachment': 1,
       'e:c:h:attachment': 1,
       'e:li:h:attachment': Date.parse(publishedAt),
@@ -297,7 +297,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
   });
 
   it('publishing a trashed row arrives as INSERT with deletedAt set: counts nothing', () => {
@@ -309,7 +309,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toBeUndefined();
+    expect(plan.countDeltasByChannelId.get('org-1')).toBeUndefined();
     expect(plan.organizationSequenceGroups).toHaveLength(1); // still sequenced (tombstone is delta-fetchable)
   });
 
@@ -323,7 +323,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': -1, 'e:c:h:attachment': -1 });
   });
 
   it('restoring a PUBLISHED row from trash re-counts it but does not move li: (old content)', () => {
@@ -336,7 +336,7 @@ describe('draft lifecycle count deltas (publication row filter delivery)', () =>
       }),
     ]);
 
-    expect(plan.countDeltasByChannelKey.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1 });
+    expect(plan.countDeltasByChannelId.get('org-1')).toEqual({ 'e:c:attachment': 1, 'e:c:h:attachment': 1 });
   });
 });
 

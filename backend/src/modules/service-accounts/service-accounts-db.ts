@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { index, jsonb, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { jsonb, unique, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { generateId } from 'shared/utils/entity-id';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
@@ -43,8 +43,7 @@ export const serviceAccountsTable = defineTable(
     ...auditColumns(),
   },
   (table) => [
-    index('service_accounts_organization_id_idx').on(table.organizationId),
-    // The target of the composite keys that name an account.
+    // The target of the composite keys that name an account; its start serves a read by organization.
     unique('service_accounts_organization_id_unique').on(table.organizationId, table.id),
     uniqueIndex('service_accounts_oauth_client_idx').on(table.organizationId, table.oauthClientId),
     uniqueIndex('service_accounts_connection_id_idx').on(table.connectionId),

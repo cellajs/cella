@@ -82,9 +82,9 @@ async function recordFlush(
       // Exclude transactions already visible to an active recount snapshot.
       const seen = fresh.filter((change) => fence.sawTransaction(change.xid));
       if (seen.length > 0) {
-        counted = plainCounts(planFlushDeltas(seen).countDeltasByChannelKey);
+        counted = plainCounts(planFlushDeltas(seen).countDeltasByChannelId);
         // Rebuilds already counted these rows; verify fences only track them for comparison.
-        if (fence.mode === 'rebuild') addCounts(plan.countDeltasByChannelKey, counted, -1);
+        if (fence.mode === 'rebuild') addCounts(plan.countDeltasByChannelId, counted, -1);
       }
       signalCounters = signalCountersOf(fresh, await applyFlushDeltas(plan, tx));
     }

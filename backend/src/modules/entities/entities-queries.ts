@@ -34,20 +34,20 @@ import { getEntityTable } from '#/tables';
 
 const hasSlug = (table: ResolvableTable): table is TableWithIdAndSlug => 'slug' in table;
 
-/** Fetches `channel_counters` rows for the given keys; missing keys are omitted. */
-export const findChannelCountersByKeys = async (ctx: DbContext, { keys }: { keys: string[] }) =>
+/** The `channel_counters` rows of the given channels; a channel without a row is left out. */
+export const findChannelCounters = async (ctx: DbContext, { channelIds }: { channelIds: string[] }) =>
   ctx.var.db
-    .select({ channelKey: channelCountersTable.channelKey, counts: channelCountersTable.counts })
+    .select({ channelId: channelCountersTable.channelId, counts: channelCountersTable.counts })
     .from(channelCountersTable)
-    .where(inArray(channelCountersTable.channelKey, keys));
+    .where(inArray(channelCountersTable.channelId, channelIds));
 
 /**
  * Finds each channel's counts filtered by the caller's read permissions; defaults to zeros if absent.
  * @returns Readable counts keyed by channel id.
  */
 export const findChannelCounts = async (ctx: DbContext & AccessContext, channelType: ChannelEntityType, channels: ChannelRow[]) => {
-  const rows = channels.length ? await findChannelCountersByKeys(ctx, { keys: channels.map(({ id }) => id) }) : [];
-  const stored = new Map(rows.map(({ channelKey, counts }) => [channelKey, counts]));
+  const rows = channels.length ? await findChannelCounters(ctx, { channelIds: channels.map(({ id }) => id) }) : [];
+  const stored = new Map(rows.map(({ channelId, counts }) => [channelId, counts]));
   const access = accessFrom(ctx);
   return new Map(
     channels.map((channel) => [
@@ -81,7 +81,7 @@ interface GetOrganizationPublishedCountOpts {
 
 // Reads the organization's published `entityType` count from `channel_counters` (excludes drafts).
 const getOrganizationPublishedCount = async (ctx: DbContext, { organizationId, entityType }: GetOrganizationPublishedCountOpts) => {
-  const row = (await findChannelCountersByKeys(ctx, { keys: [organizationId] })).at(0);
+  const row = (await findChannelCounters(ctx, { channelIds: [organizationId] })).at(0);
   return Math.max(0, row?.counts[`${entityCountPrefix}${entityType}`] ?? 0);
 };
 

@@ -2,10 +2,10 @@
 
 import { sql } from 'drizzle-orm';
 import { check, jsonb, uuid, varchar } from 'drizzle-orm/pg-core';
-import type { AccessScope } from 'shared';
+import { type AccessScope, accessScopes } from 'shared';
 import { auditColumns } from '#/db/utils/audit-columns';
 import { maxLength } from '#/db/utils/constraints';
-import { defineTable } from '#/db/utils/define-table';
+import { defineTable, enumListCheck } from '#/db/utils/define-table';
 import type { LtiToolConfig } from '#/modules/lti-platform/lti-platform-schema';
 import { organizationsTable } from '#/modules/organization/organization-db';
 
@@ -28,10 +28,11 @@ export const oauthClientsTable = defineTable(
     initiateLoginUri: varchar({ length: maxLength.url }),
     ltiToolConfig: jsonb().$type<LtiToolConfig>(),
     /** Supported access scopes requested at LTI registration (upper bound on admin grants). */
-    requestedScopes: jsonb().$type<AccessScope[]>(),
+    requestedScopes: varchar().$type<AccessScope>().array(),
     ...auditColumns(),
   },
   (table) => [
+    enumListCheck('oauth_clients_requested_scopes_check', table.requestedScopes, accessScopes.all),
     // Require LTI config, login URI, and JWKS URI together for LTI registrations.
     check(
       'oauth_clients_lti_check',

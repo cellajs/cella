@@ -998,7 +998,7 @@ export type Tenant = {
   updatedAt: string | null;
   updatedBy: ActorRef | null;
   /**
-   * Organization owned by this tenant, or null if none has been created yet.
+   * The one organization of this tenant, which has the same id.
    */
   organization: {
     id: string;
@@ -1006,7 +1006,7 @@ export type Tenant = {
     slug: string;
     thumbnailUrl: string | null;
     entityType: 'organization';
-  } | null;
+  };
 };
 
 /**

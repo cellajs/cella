@@ -1,0 +1,5 @@
+[
+  {"type": "rename", "kind": "column", "from": ["public", "channel_counters", "channel_key"], "to": ["public", "channel_counters", "channel_id"]},
+  {"type": "create", "kind": "index", "entity": ["public", "invitations", "invitations_channel_id_email_idx"]},
+  {"type": "create", "kind": "index", "entity": ["public", "memberships", "memberships_channel_id_role_idx"]}
+]

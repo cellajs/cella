@@ -27,7 +27,7 @@ async function readSnapshot(pool: pg.Pool): Promise<PipelineSnapshot> {
     'SELECT count(*)::int AS total FROM activities WHERE organization_id = $1 AND entity_type = ANY($2)',
     [benchOrgId, appConfig.productEntityTypes],
   );
-  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_key = $1', [benchOrgId]);
+  const counters = await pool.query<{ counts: Record<string, number> }>('SELECT counts FROM channel_counters WHERE channel_id = $1', [benchOrgId]);
   const totals = await pool.query<{ transactions: number; walBytes: number }>(
     `SELECT xact_commit::float8 AS transactions, pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')::float8 AS "walBytes"
      FROM pg_stat_database WHERE datname = current_database()`,
@@ -113,7 +113,7 @@ export async function syncCounterFindings(waitSeconds = 60): Promise<string[]> {
     if (differences.length === 0) return [];
     return [
       `${differences.length} counter(s) differed from the tables, and CDC rebuilt its sync counters`,
-      ...differences.slice(0, 5).map(({ channelKey, key, stored, counted }) => `${key} of ${channelKey} held ${stored}, the tables give ${counted}`),
+      ...differences.slice(0, 5).map(({ channelId, key, stored, counted }) => `${key} of ${channelId} held ${stored}, the tables give ${counted}`),
     ];
   } finally {
     await db.$client.end();

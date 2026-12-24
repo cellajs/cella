@@ -407,9 +407,9 @@ function workloadOn(tx: Tx, seed: number) {
 
   /** What a verify would find wrong: the stored counters against a count from the tables. */
   const differences = async () => {
-    const stored = await tx.execute<{ channel_key: string; counts: Record<string, number> }>(sql`SELECT channel_key, counts FROM channel_counters`);
+    const stored = await tx.execute<{ channel_id: string; counts: Record<string, number> }>(sql`SELECT channel_id, counts FROM channel_counters`);
     const counted = await computeChannelCounters({ var: { db: tx } });
-    return compareSyncCounters(new Map(stored.rows.map((row) => [row.channel_key, row.counts])), counted, new Map());
+    return compareSyncCounters(new Map(stored.rows.map((row) => [row.channel_id, row.counts])), counted, new Map());
   };
 
   return { random, steps, log, newId, insert, run, differences };

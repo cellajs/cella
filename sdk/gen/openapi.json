@@ -4580,7 +4580,7 @@
             ]
           },
           "organization": {
-            "type": ["object", "null"],
+            "type": "object",
             "properties": {
               "id": {
                 "type": "string"
@@ -4600,7 +4600,7 @@
               }
             },
             "required": ["id", "name", "slug", "thumbnailUrl", "entityType"],
-            "description": "Organization owned by this tenant, or null if none has been created yet."
+            "description": "The one organization of this tenant, which has the same id."
           }
         },
         "required": [

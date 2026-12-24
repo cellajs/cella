@@ -146,8 +146,8 @@ describe('List pages', async () => {
     const counts = { 'e:c:attachment': 50 };
     await maintenanceDb
       .insert(channelCountersTable)
-      .values({ channelKey: organization.id, counts })
-      .onConflictDoUpdate({ target: channelCountersTable.channelKey, set: { counts } });
+      .values({ channelId: organization.id, counts })
+      .onConflictDoUpdate({ target: channelCountersTable.channelId, set: { counts } });
 
     const pages: { results: { id: string }[]; nextPageToken?: string; totalSize: number }[] = [];
     let pageToken: string | undefined;
@@ -170,7 +170,7 @@ describe('List pages', async () => {
     expect(pages.flatMap(({ results }) => results.map(({ id }) => id)).sort()).toEqual([...ids].sort());
 
     await maintenanceDb.delete(attachmentsTable).where(inArray(attachmentsTable.id, ids));
-    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
+    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelId, organization.id));
     await cleanupEntityHierarchy(maintenanceDb, plan);
   });
 });

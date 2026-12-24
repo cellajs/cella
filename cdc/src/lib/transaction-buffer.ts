@@ -53,7 +53,7 @@ export class TransactionBuffer {
   /** Total captured changes per table in the current transaction (kept and suppressed). */
   private readonly tableCounts = new Map<string, number>();
 
-  /** Entity count deltas for suppressed cascaded deletes, per channel key. */
+  /** Entity count deltas for suppressed cascaded deletes, per channel id. */
   private cascadeCounts: CounterDeltas = new Map();
 
   private discarded: DiscardedTransaction | null = null;
@@ -186,9 +186,9 @@ export class TransactionBuffer {
 
   /** Accumulates entity count deltas for a suppressed cascaded delete. */
   private countCascadedDelete({ tableMeta, activity, rowData, oldRowData }: ParseMessageResult): void {
-    for (const { channelKey, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData ?? null)) {
+    for (const { channelId, deltas } of getCountDeltas(tableMeta, activity, rowData, oldRowData ?? null)) {
       const counts = Object.fromEntries(Object.entries(deltas).filter(([key]) => key.startsWith(entityCountPrefix)));
-      if (Object.keys(counts).length > 0) mergeDelta(this.cascadeCounts, channelKey, counts);
+      if (Object.keys(counts).length > 0) mergeDelta(this.cascadeCounts, channelId, counts);
     }
   }
 

@@ -51,7 +51,7 @@ describe('Full CDC Flow', () => {
     const [row] = await db
       .select({ counts: channelCountersTable.counts })
       .from(channelCountersTable)
-      .where(eq(channelCountersTable.channelKey, testOrg.id));
+      .where(eq(channelCountersTable.channelId, testOrg.id));
     return (row?.counts ?? {}) as Record<string, number>;
   };
 
@@ -159,7 +159,7 @@ describe('Full CDC Flow', () => {
       const [row] = await db
         .select({ s: sql<number>`(${channelCountersTable.counts}->>'e:f:attachment')::int` })
         .from(channelCountersTable)
-        .where(eq(channelCountersTable.channelKey, counterKey));
+        .where(eq(channelCountersTable.channelId, counterKey));
       return row?.s ?? 0;
     };
     const readAttachment = async () => {

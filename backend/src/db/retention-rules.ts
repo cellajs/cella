@@ -18,8 +18,8 @@ interface PeriodOf {
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;
 
 /** SQL condition matching when `column` references no row in `tables` (true if `tables` is empty). */
-const referencesNoRowOf = (tables: string[], column: string, cast = ''): string =>
-  tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
+const referencesNoRowOf = (tables: string[], column: string): string =>
+  tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id = ${column})`).join(' AND ') || 'true';
 
 /** Each channel type's table name. */
 export const channelTableByType: Record<string, string> = Object.fromEntries(
@@ -182,7 +182,7 @@ export const sweepRules: SweepRule[] = [
     what: 'Counters of a removed channel',
     period: null,
     anchor: 'removal',
-    aged: () => referencesNoRowOf(channelTableNames, 'channel_counters.channel_key', '::text'),
+    aged: () => referencesNoRowOf(channelTableNames, 'channel_counters.channel_id'),
   },
   {
     table: 'product_counters',

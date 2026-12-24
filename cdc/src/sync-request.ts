@@ -23,8 +23,8 @@ async function main(): Promise<void> {
     console.info('Sync counters verified: the counters agree with the tables.');
   } else {
     console.error(`Sync counters were wrong: ${differences.length} counter(s) differed from the tables.`);
-    for (const { channelKey, key, stored, counted } of differences.slice(0, 50))
-      console.error(`  ${channelKey} ${key}: held ${stored}, counted ${counted}`);
+    for (const { channelId, key, stored, counted } of differences.slice(0, 50))
+      console.error(`  ${channelId} ${key}: held ${stored}, counted ${counted}`);
     console.error(`CDC rebuilt the sync counters from the tables. Generation ${generation}: clients refetch.`);
     process.exitCode = 1;
   }

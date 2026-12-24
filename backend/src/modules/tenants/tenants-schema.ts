@@ -51,7 +51,7 @@ export const tenantSchema = z
       authMethods: z.array(z.enum(knownAuthMethods)),
     }).shape,
     ...auditShape,
-    organization: minimalBaseSchema('organization').nullable().describe('Organization owned by this tenant, or null if none has been created yet.'),
+    organization: minimalBaseSchema('organization').describe('The one organization of this tenant, which has the same id.'),
   })
   .openapi('Tenant', {
     description:

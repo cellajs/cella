@@ -39,7 +39,7 @@ const tenantColumns = pick(tenantsTable, [
 
 const tenantOrderColumns = { organization: organizationsTable.name, createdAt: tenantsTable.createdAt };
 
-/** Tenant rows joined with the organization each holds, which shares the tenant's id. */
+/** Tenant rows joined with the organization each holds, which shares the tenant's id and is created in the same transaction. */
 const selectTenants = (ctx: DbContext) =>
   ctx.var.db
     .select({
@@ -47,7 +47,7 @@ const selectTenants = (ctx: DbContext) =>
       organization: minimalBaseColumns(organizationsTable),
     })
     .from(tenantsTable)
-    .leftJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
+    .innerJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .$dynamic();
 
 type TenantRow = Awaited<ReturnType<typeof selectTenants>>[number];
@@ -56,7 +56,7 @@ type TenantRow = Awaited<ReturnType<typeof selectTenants>>[number];
 const toTenant = ({ organization, ...tenant }: TenantRow) => ({
   ...tenant,
   restrictions: normalizeRestrictions(tenant.restrictions),
-  organization: organization && toMinimalBase('organization', organization),
+  organization: toMinimalBase('organization', organization),
 });
 
 /** Admits a row whose tenant (the `organizationId` column) is of one of `kinds`; an empty `kinds` admits no row. */
@@ -94,7 +94,7 @@ export const findTenantsPage = async (ctx: DbContext, { q, status, kinds, field,
   const totalQuery = ctx.var.db
     .select({ total: count() })
     .from(tenantsTable)
-    .leftJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
+    .innerJoin(organizationsTable, eq(organizationsTable.id, tenantsTable.id))
     .where(filter);
   return resolveListTotal(itemsQuery, exactTotal(totalQuery), { limit, offset });
 };
@@ -108,7 +108,7 @@ interface FindTenantOpts {
 /** The first tenant matching `where`, in its response shape; undefined when none matches. */
 export const findTenant = async (ctx: DbContext, { where, forUpdate = false }: FindTenantOpts) => {
   const query = selectTenants(ctx).where(where).limit(1);
-  // Lock only the tenant row because the organization join is nullable.
+  // The lock is the tenant row's alone: an organization write does not wait on it.
   const [row] = forUpdate ? await query.for('no key update', { of: tenantsTable }) : await query;
   return row ? toTenant(row) : undefined;
 };
@@ -212,7 +212,7 @@ interface DueTenantsOpts {
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
-/** Tenants deleted before `deletedBefore` or expired before `now`, each with its organization's name or null for none. */
+/** Tenants deleted before `deletedBefore` or expired before `now`; the outer join keeps a tenant whose organization a direct write deleted in the removal. */
 export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
   ctx.var.db
     .select({ ...pick(tenantsTable, ['id', 'kind', 'status', 'statusChangedAt', 'expiresAt']), organizationName: organizationsTable.name })

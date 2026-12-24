@@ -27,9 +27,5 @@ export const devicesTable = defineTable(
     /** Where the user's pushes to this browser go; null while push is off. It outlasts an expired session and goes with a revoked one. */
     pushSubscription: jsonb().$type<PushSubscription>(),
   },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.deviceIdHash] }),
-    index('devices_user_id_emailed_at_idx').on(table.userId, table.emailedAt),
-    index('devices_last_sign_in_at_idx').on(table.lastSignInAt),
-  ],
+  (table) => [primaryKey({ columns: [table.userId, table.deviceIdHash] }), index('devices_last_sign_in_at_idx').on(table.lastSignInAt)],
 );

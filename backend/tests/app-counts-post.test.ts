@@ -64,7 +64,7 @@ describe('app counts', async () => {
 
     await maintenanceDb.insert(channelCountersTable).values([
       {
-        channelKey: first.id,
+        channelId: first.id,
         counts: {
           [`m:c:${adminRole}`]: 1,
           [`m:c:${memberRole}`]: 2,
@@ -76,8 +76,8 @@ describe('app counts', async () => {
           sequence: 9,
         },
       },
-      { channelKey: second.id, counts: { [`m:c:${memberRole}`]: 1, 'm:c:total': 1, [`e:c:${lastType}`]: 2 } },
-      { channelKey: demo.id, counts: { [`m:c:${adminRole}`]: 50, 'm:c:total': 50, [`e:c:${firstType}`]: 70 } },
+      { channelId: second.id, counts: { [`m:c:${memberRole}`]: 1, 'm:c:total': 1, [`e:c:${lastType}`]: 2 } },
+      { channelId: demo.id, counts: { [`m:c:${adminRole}`]: 50, 'm:c:total': 50, [`e:c:${firstType}`]: 70 } },
     ]);
   });
 

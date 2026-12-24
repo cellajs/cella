@@ -93,7 +93,7 @@ const changedSql = (row: string, lastWrite: string, after: string): string => `(
         OR EXISTS (SELECT 1 FROM memberships m WHERE m.channel_id = ${row}.id AND m.created_at >= now() - ${after})
         OR EXISTS (SELECT 1 FROM invitations i WHERE i.channel_id = ${row}.id AND i.created_at >= now() - ${after})
         OR EXISTS (SELECT 1 FROM channel_counters k, jsonb_each_text(k.counts) AS activity(key, at)
-          WHERE k.channel_key = ${row}.id::text AND ${activityAtKeySql('activity.key')}
+          WHERE k.channel_id = ${row}.id AND ${activityAtKeySql('activity.key')}
             AND activity.at::numeric >= extract(epoch FROM now() - ${after}) * 1000))`;
 
 /**

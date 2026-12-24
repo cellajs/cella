@@ -72,18 +72,16 @@ export const channelRelationConstraints = (tableName: string, table: ChannelNami
 };
 
 /**
- * The keys and indexes of a channel table: its writer indexes, and below the organization `(organization_id, id)` for the
- * keys below it, its slug unique per organization (a slug check tells nothing of another tenant), and an index and a key per ancestor.
- * The organizations table keys its slug alone.
+ * The keys and indexes of a channel table below the organization: `(organization_id, id)` for the keys below it, its slug
+ * unique per organization (a slug check tells nothing of another tenant), and an index and a key per ancestor.
+ * The organizations table has none here: it keys its slug alone.
  */
 export const channelConstraints = (tableName: string, table: ChannelNamingColumns, channelType: ChannelEntityType) => {
-  const writerIndexes = [index(`${tableName}_created_by_index`).on(table.createdBy), index(`${tableName}_updated_by_index`).on(table.updatedBy)];
-  if (channelType === 'organization') return writerIndexes;
+  if (channelType === 'organization') return [];
   const ancestors = hierarchy.getOrderedAncestors(channelType);
   return [
     unique(`${tableName}_organization_id_unique`).on(table.organizationId, table.id),
     unique(`${tableName}_organization_id_slug_key`).on(table.organizationId, table.slug),
-    ...writerIndexes,
     ...ancestors.map((type) => ancestorIndex(tableName, table, type)),
     ...channelForeignKeys(table, ancestors),
   ];

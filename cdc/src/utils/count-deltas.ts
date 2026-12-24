@@ -10,8 +10,8 @@ import type { CdcRowData, TableMeta } from '../types';
 
 /** Counter deltas contributed by one change to a single channel. */
 export interface CountDelta {
-  /** Target channel key in `channel_counters`. */
-  channelKey: string;
+  /** Target channel id in `channel_counters`. */
+  channelId: string;
   /** Delta map; activity time keys (`e:li:h:<type>`, `e:lu:h:<type>`) carry epoch ms and merge via max. */
   deltas: Record<string, number>;
 }
@@ -31,7 +31,7 @@ export function getCountDeltas(
   const deltas = getTableDeltas(tableMeta, activity, newRow, oldRow, h);
   if (!activity.organizationId || signals.length === 0) return deltas;
   const signalBumps = Object.fromEntries(signals.map(({ type }) => [`${signalCounterPrefix}${type}`, 1]));
-  return [...deltas, { channelKey: activity.organizationId, deltas: signalBumps }];
+  return [...deltas, { channelId: activity.organizationId, deltas: signalBumps }];
 }
 
 function getTableDeltas(
@@ -67,7 +67,7 @@ function getTableDeltas(
           : getStringValue(newRow, 'updatedAt');
         const parsedMs = activityAtSource ? Date.parse(activityAtSource) : Number.NaN;
         deltas.push({
-          channelKey: h.resolveHomeId(tableMeta.type, newRow) ?? organizationId,
+          channelId: h.resolveHomeId(tableMeta.type, newRow) ?? organizationId,
           deltas: { [activityAtKey]: Number.isNaN(parsedMs) ? Date.now() : parsedMs },
         });
       }
@@ -104,19 +104,19 @@ function getMembershipDelta(action: ActivityAction, newRow: CdcRowData, oldRow: 
 
   if (action === 'create') {
     const role = getStringValue(newRow, 'role');
-    return role ? { channelKey: channelId, deltas: { [`m:c:${role}`]: 1, 'm:c:total': 1 } } : null;
+    return role ? { channelId, deltas: { [`m:c:${role}`]: 1, 'm:c:total': 1 } } : null;
   }
 
   if (action === 'delete') {
     const role = getStringValue(newRow, 'role');
-    return role ? { channelKey: channelId, deltas: { [`m:c:${role}`]: -1, 'm:c:total': -1 } } : null;
+    return role ? { channelId, deltas: { [`m:c:${role}`]: -1, 'm:c:total': -1 } } : null;
   }
 
   if (action === 'update' && oldRow) {
     const oldRole = getStringValue(oldRow, 'role');
     const newRole = getStringValue(newRow, 'role');
     if (oldRole && newRole && oldRole !== newRole) {
-      return { channelKey: channelId, deltas: { [`m:c:${oldRole}`]: -1, [`m:c:${newRole}`]: 1 } };
+      return { channelId, deltas: { [`m:c:${oldRole}`]: -1, [`m:c:${newRole}`]: 1 } };
     }
   }
 
@@ -130,22 +130,22 @@ function getInvitationDelta(action: ActivityAction, newRow: CdcRowData, oldRow: 
 
   if (action === 'create') {
     if (newRow.status === 'declined') return null;
-    return { channelKey: channelId, deltas: { 'm:c:pending': 1 } };
+    return { channelId, deltas: { 'm:c:pending': 1 } };
   }
 
   if (action === 'delete') {
     if (newRow.status === 'declined') return null;
-    return { channelKey: channelId, deltas: { 'm:c:pending': -1 } };
+    return { channelId, deltas: { 'm:c:pending': -1 } };
   }
 
   if (action === 'update' && oldRow) {
     const wasOpen = oldRow.status !== 'declined';
     const isOpen = newRow.status !== 'declined';
     if (wasOpen && !isOpen) {
-      return { channelKey: channelId, deltas: { 'm:c:pending': -1 } };
+      return { channelId, deltas: { 'm:c:pending': -1 } };
     }
     if (!wasOpen && isOpen) {
-      return { channelKey: channelId, deltas: { 'm:c:pending': 1 } };
+      return { channelId, deltas: { 'm:c:pending': 1 } };
     }
   }
 
@@ -167,14 +167,14 @@ function getEntityDeltas(
   if (action === 'create' || action === 'delete') {
     const value = action === 'create' ? 1 : -1;
     const row = action === 'delete' ? (oldRow ?? newRow) : newRow;
-    const deltas: CountDelta[] = [{ channelKey: organizationId, deltas: { [counterKey]: value } }];
+    const deltas: CountDelta[] = [{ channelId: organizationId, deltas: { [counterKey]: value } }];
     for (const ancestor of h.resolveNonNullAncestors(entityType, row)) {
       if (ancestor.id === organizationId) continue;
-      deltas.push({ channelKey: ancestor.id, deltas: { [counterKey]: value } });
+      deltas.push({ channelId: ancestor.id, deltas: { [counterKey]: value } });
     }
     // Home count records a row only at its deepest non-null ancestor.
     const home = h.resolveHomeId(entityType, row) ?? organizationId;
-    deltas.push({ channelKey: home, deltas: { [selfCountKey]: value } });
+    deltas.push({ channelId: home, deltas: { [selfCountKey]: value } });
     return deltas;
   }
 
@@ -183,16 +183,16 @@ function getEntityDeltas(
     const newIds = new Set(h.resolveNonNullAncestors(entityType, newRow).map((ancestor) => ancestor.id));
     const deltas: CountDelta[] = [];
     for (const id of newIds) {
-      if (!oldIds.has(id)) deltas.push({ channelKey: id, deltas: { [counterKey]: 1 } });
+      if (!oldIds.has(id)) deltas.push({ channelId: id, deltas: { [counterKey]: 1 } });
     }
     for (const id of oldIds) {
-      if (!newIds.has(id)) deltas.push({ channelKey: id, deltas: { [counterKey]: -1 } });
+      if (!newIds.has(id)) deltas.push({ channelId: id, deltas: { [counterKey]: -1 } });
     }
     const oldHome = h.resolveHomeId(entityType, oldRow) ?? organizationId;
     const newHome = h.resolveHomeId(entityType, newRow) ?? organizationId;
     if (oldHome !== newHome) {
-      deltas.push({ channelKey: oldHome, deltas: { [selfCountKey]: -1 } });
-      deltas.push({ channelKey: newHome, deltas: { [selfCountKey]: 1 } });
+      deltas.push({ channelId: oldHome, deltas: { [selfCountKey]: -1 } });
+      deltas.push({ channelId: newHome, deltas: { [selfCountKey]: 1 } });
     }
     return deltas;
   }

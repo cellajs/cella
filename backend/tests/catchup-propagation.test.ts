@@ -77,12 +77,12 @@ describe('Catchup propagation hints', async () => {
     readable = await insertAttachment(member.id, cursor + 1);
     hidden = await insertAttachment(admin.id, cursor + 2);
     removed = await insertAttachment(member.id, cursor + 3, { deletedAt: new Date().toISOString(), deletedBy: member.id });
-    await maintenanceDb.insert(channelCountersTable).values({ channelKey: organization.id, counts: { 'e:f:attachment': cursor + 3 } });
+    await maintenanceDb.insert(channelCountersTable).values({ channelId: organization.id, counts: { 'e:f:attachment': cursor + 3 } });
   });
 
   afterAll(async () => {
     await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, organization.id));
-    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, organization.id));
+    await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelId, organization.id));
     await cleanupEntityHierarchy(maintenanceDb, plan);
     await clearSecurityTestData();
   });
@@ -114,12 +114,12 @@ describe('Catchup propagation hints', async () => {
     const bulkPlan = await seedAttachmentHome(bulk, bulkAdmin.id);
     onTestFinished(async () => {
       await maintenanceDb.delete(attachmentsTable).where(eq(attachmentsTable.organizationId, bulk.id));
-      await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelKey, bulk.id));
+      await maintenanceDb.delete(channelCountersTable).where(eq(channelCountersTable.channelId, bulk.id));
       await cleanupEntityHierarchy(maintenanceDb, bulkPlan);
     });
     const rows = Array.from({ length: maxHintRows + 1 }, (_, index) => attachmentRow(bulkPlan, bulkAdmin.id, cursor + 1 + index));
     await Promise.all(rows.map(insertAttachmentRow));
-    await maintenanceDb.insert(channelCountersTable).values({ channelKey: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
+    await maintenanceDb.insert(channelCountersTable).values({ channelId: bulk.id, counts: { 'e:f:attachment': cursor + rows.length } });
 
     expect(await hintsOf(bulkAdmin, bulk.id)).toEqual([
       { embeddedProductType: 'attachment', update: [], remove: [], overflow: true, untilSeq: expect.any(Number) },

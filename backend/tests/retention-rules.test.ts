@@ -407,11 +407,11 @@ describe('runRetention() row rules', () => {
     await member(user.id, tenants.joined, recently);
     await invite(tenants.invited, null);
     await db.insert(channelCountersTable).values([
-      { channelKey: tenants.quiet.id, counts: { 'e:c:attachment': 3, 'e:li:h:attachment': quiet.getTime(), 'e:lu:h:attachment': quiet.getTime() } },
-      { channelKey: tenants.written.id, counts: { 'e:lu:h:attachment': recently.getTime() } },
+      { channelId: tenants.quiet.id, counts: { 'e:c:attachment': 3, 'e:li:h:attachment': quiet.getTime(), 'e:lu:h:attachment': quiet.getTime() } },
+      { channelId: tenants.written.id, counts: { 'e:lu:h:attachment': recently.getTime() } },
     ]);
     cleanups.push(async () => {
-      await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, [tenants.quiet.id, tenants.written.id]));
+      await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelId, [tenants.quiet.id, tenants.written.id]));
     });
     const tenantRowIds = Object.values(tenants).map(({ id }) => id);
     cases.push({
@@ -553,7 +553,7 @@ describe('runRetention() archive of quiet channels', () => {
   const counterKeys: string[] = [];
 
   afterAll(async () => {
-    await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelKey, counterKeys));
+    await db.delete(channelCountersTable).where(inArray(channelCountersTable.channelId, counterKeys));
     await db.delete(tenantsTable).where(inArray(tenantsTable.id, organizationIds));
   });
 
@@ -579,9 +579,9 @@ describe('runRetention() archive of quiet channels', () => {
       rows[type].push({ id, ...row });
       return id;
     };
-    const counters = async (channelKey: string, at: Date) => {
-      counterKeys.push(channelKey);
-      await db.insert(channelCountersTable).values({ channelKey, counts: { 'e:c:item': 2, 'e:li:h:item': at.getTime() } });
+    const counters = async (channelId: string, at: Date) => {
+      counterKeys.push(channelId);
+      await db.insert(channelCountersTable).values({ channelId, counts: { 'e:c:item': 2, 'e:li:h:item': at.getTime() } });
     };
     const longAgo = outside(retention.quietOrganizationDays);
     const organization = async (values: Partial<InsertTenantModel> = {}) => {
