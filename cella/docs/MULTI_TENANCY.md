@@ -11,6 +11,8 @@ The application enforces tenant isolation on its own by authenticating actors, s
 
 Application authorization must remain sound even if RLS is disabled: removing RLS must never broaden any query. Every lookup filters by tenant (from the route guard or parent row), and every organization-bound product query filters by its organization, whose ID is also its tenant's ID.
 
+A tenant and its organization share one ID and stay two rows: the tenant row holds the state system admins manage (status, expiry, restrictions, sign-in methods), and the organization row holds what its org admins edit (name, slug, settings).
+
 Channel, membership, and account tables rely solely on application checks. On product and collaborative-document tables, application checks and RLS backstop each other **across tenants**, never within one tenant:
 
 - **RLS absent, app intact:** Guards, permissions, and filters still block cross-tenant access.
@@ -41,7 +43,7 @@ Database constraints and triggers backstop guards and RLS:
 
 | Guarantee | Enforced by | Caveat |
 | --- | --- | --- |
-| Tenant and organization match | `organization_id` FKs to `organizations` on product and membership tables; `organizations.id` keys to `tenants.id` (one org per tenant, same ID, created with it) | Does not authorize the actor |
+| One organization per tenant | `organizations.id` keys to `tenants.id` (same ID, created with it); `organization_id` FKs to `organizations` on product and membership tables | Does not authorize the actor |
 | Channel references stay in-tenant | Composite `(organization_id, <channel>_id)` FKs plus a check binding `channel_id` to its `channel_type` column | Excludes host ID arrays, polymorphic IDs, and nulls |
 | Immutable product identity | Triggers lock `organization_id`, tombstones once set, and stored file buckets/keys | Nested ancestors may still move inside the tenant |
 | Immutable auth and machine records | Triggers lock tenant kind, session account, identity provider/subject, API key hash/scopes, and LTI context/tab channel; revocation is write-once and expiry only moves earlier | Does not block `runtime_role` delete-and-reinsert |
