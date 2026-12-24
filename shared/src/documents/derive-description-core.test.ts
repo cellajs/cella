@@ -48,10 +48,21 @@ describe('countDescriptionBlocks', () => {
     expect(counts.expandable).toBe(false);
   });
 
+  // Retention deletes an owned attachment no description lists: a file in a table cell must count
+  it('walks block table cells', () => {
+    const cell = (...content: DescriptionBlock[]) => ({ type: 'blockTableCell', content });
+    const table: DescriptionBlock = {
+      type: 'blockTable',
+      content: { type: 'blockTableContent', rows: [{ cells: [cell(paragraph('photo')), cell(media('image', a9, a9), checklist(true))] }] },
+    };
+    const counts = countDescriptionBlocks([table]);
+    expect([counts.attachments, counts.checkboxCount, counts.checkedCount]).toEqual([[a9], 1, 1]);
+  });
+
   // A card shows "..." for it, beside the count of files it already has
   it('is expandable when more than files and blank lines follow the summary', () => {
     const expandable = (...blocks: DescriptionBlock[]) => countDescriptionBlocks(blocks).expandable;
-    const table: DescriptionBlock = { type: 'table', props: {}, content: { type: 'tableContent', rows: [] } };
+    const table: DescriptionBlock = { type: 'blockTable', props: {}, content: { type: 'blockTableContent', rows: [] } };
     expect([expandable(media('file', a1), media('file', a2), paragraph('')), expandable(paragraph('title'), media('image', a1))]).toEqual([
       false,
       false,

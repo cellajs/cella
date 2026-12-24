@@ -1,15 +1,13 @@
 // review:unreviewed
 
-import { type DescriptionBlock, mediaBlockTypes, parseBlocks } from 'shared/documents/text-from-block';
-import { isRecord } from 'shared/utils/as-record';
+import { type DescriptionBlock, innerBlocks, mediaBlockTypes, parseBlocks } from 'shared/documents/text-from-block';
 
-const cellHasContent = (cell: unknown) => isRecord(cell) && Array.isArray(cell.content) && cell.content.length > 0;
-
-/** True for a block that holds text, a file, a link or table text, itself or at any depth below it. */
-const blockHasContent = ({ content, type, props, children }: DescriptionBlock): boolean => {
-  if (Array.isArray(content) ? content.length > 0 : content?.rows.some((row) => row.cells.some(cellHasContent))) return true;
+/** True for a block that holds text, a file or a link, itself or in a block below it or in its table cells. */
+const blockHasContent = (block: DescriptionBlock): boolean => {
+  const { content, type, props } = block;
+  if (Array.isArray(content) && content.length > 0) return true;
   if ((mediaBlockTypes.has(type) || type === 'linkCard') && props?.url) return true;
-  return children?.some(blockHasContent) ?? false;
+  return innerBlocks(block).some(blockHasContent);
 };
 
 export const blocknoteHasContent = (strBlocks: string): boolean => {

@@ -72,18 +72,22 @@ describe('CSV', () => {
 describe('what "Put in" and a failed paste put in', () => {
   type Blocks = NonNullable<ReturnType<Parameters<typeof withinPutInLimits>[1]>>;
   interface Cell {
-    type: 'tableCell';
-    content: string;
+    type: 'blockTableCell';
+    content: [{ type: 'paragraph'; content: string }];
     props: { colspan: number; rowspan: number };
   }
   const paragraphs = (count: number): Blocks => Array.from({ length: count }, () => ({ type: 'paragraph' }));
-  const table = (rows: number, columns: number): Blocks => [
-    { type: 'table', content: { type: 'tableContent', rows: Array.from({ length: rows }, () => ({ cells: Array<string>(columns).fill('') })) } },
+  const tableOf = (rows: Cell[][]): Blocks => [
+    { type: 'blockTable', content: { type: 'blockTableContent', rows: rows.map((cells) => ({ cells })) } },
   ];
-  const tableOf = (rows: Cell[][]): Blocks => [{ type: 'table', content: { type: 'tableContent', rows: rows.map((cells) => ({ cells })) } }];
-  const cell = (colspan = 1, rowspan = 1): Cell => ({ type: 'tableCell', content: 'x', props: { colspan, rowspan } });
+  const cell = (colspan = 1, rowspan = 1): Cell => ({
+    type: 'blockTableCell',
+    content: [{ type: 'paragraph', content: 'x' }],
+    props: { colspan, rowspan },
+  });
   const row = (length: number) => Array.from({ length }, () => cell());
   const rows = (count: number, length: number) => Array.from({ length: count }, () => row(length));
+  const table = (count: number, columns: number) => tableOf(rows(count, columns));
   // Short rows the editor fills up to the widest one
   const ragged = (width: number, count: number) => tableOf([[cell(width)], ...rows(count, 1)]);
   const { bytes, blocks, cells } = putInLimits;

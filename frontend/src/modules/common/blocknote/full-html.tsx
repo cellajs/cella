@@ -7,7 +7,7 @@ import DOMPurify from 'dompurify';
 import { type MouseEventHandler, type RefObject, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { MediaRefContext } from 'shared/documents/media-ref';
-import { attachmentIdOf } from 'shared/documents/text-from-block';
+import { attachmentIdOf, mappedTableCells } from 'shared/documents/text-from-block';
 import { childNodes, isRejectedMediaBlock } from 'shared/documents/validate-block-media-urls';
 import { isRecord } from 'shared/utils/as-record';
 import { getBlockPendingUpload, subscribePendingUploads } from '~/modules/attachment/helpers/pending-uploads';
@@ -29,6 +29,7 @@ import { usePlayingInPlace } from '~/modules/common/blocknote/custom-elements/me
 import { TextFileRow } from '~/modules/common/blocknote/custom-elements/media/text-file-row';
 import { findClickedMediaBlockId, getHeadlessEditor, getParsedContent } from '~/modules/common/blocknote/helpers/blocknote-helpers';
 import { openMediaBlocks } from '~/modules/common/blocknote/helpers/open-attachment';
+import { innerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { useStaticToggles } from '~/modules/common/blocknote/helpers/toggle-state';
 import { type CustomBlock, type EditorProps, isMediaBlock } from '~/modules/common/blocknote/types';
 import { useMentionLinks } from '~/modules/user/use-mention-links';
@@ -48,10 +49,12 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
   Array.isArray(nodes)
     ? nodes.flatMap((node) => {
         if (!isRecord(node)) return [];
-        const children = renderableBlocks(childNodes(node), ctx);
-        if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRejectedMediaBlock(node, ctx)) return children;
+        if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRejectedMediaBlock(node, ctx))
+          return renderableBlocks(childNodes(node), ctx);
+        // A table's cells keep their place, each holding those of its blocks that render
+        const content = mappedTableCells(node.content, (blocks) => renderableBlocks(blocks, ctx));
         // A node of a schema type keeps its natural shape; BlockNote reads it as the block it identifies.
-        return [{ ...node, children } as CustomBlock];
+        return [{ ...node, ...(content && { content }), children: renderableBlocks(node.children, ctx) } as CustomBlock];
       })
     : [];
 
@@ -74,7 +77,7 @@ interface StoredDocument {
 const mediaAttachmentIds = (blocks: CustomBlock[]): string[] =>
   blocks.flatMap((block) => {
     const attachmentId = isMediaBlock(block) ? attachmentIdOf(block.props) : undefined;
-    return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(block.children)];
+    return [...(attachmentId ? [attachmentId] : []), ...mediaAttachmentIds(innerBlocks(block))];
   });
 
 const storedDocument = (document: string, organizationId?: string): StoredDocument => {
@@ -132,6 +135,15 @@ async function resolveMediaBlocks(
       blocks.map(async (block): Promise<CustomBlock[]> => {
         let props = block.props;
         const children = await walk(block.children);
+        if (block.type === 'blockTable') {
+          const rows = await Promise.all(
+            block.content.rows.map(async (row) => ({
+              ...row,
+              cells: await Promise.all(row.cells.map(async (cell) => ({ ...cell, content: await walk(cell.content) }))),
+            })),
+          );
+          return [{ ...block, content: { ...block.content, rows }, children }];
+        }
 
         // renderableBlocks ran first: a media block here holds a props object.
         if (isMediaBlock(block) && block.props.url && !deferred.has(block.id)) {

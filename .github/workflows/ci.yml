@@ -317,9 +317,11 @@ jobs:
         if: steps.scope.outputs.targets != ''
         env:
           TARGETS: ${{ steps.scope.outputs.targets }}
+        # The newest Node of the `engines.node` major: the release build takes the newest the CLI pins within the range, by digest.
         run: |
+          node_major="$(jq -r '.engines.node | capture("(?<major>[0-9]+)").major' package.json)"
           for target in $TARGETS; do
-            docker build --build-arg NODE_VERSION="$(jq -r .engines.node package.json)" --target "$target" -t "$target-check" .
+            docker build --build-arg NODE_VERSION="$node_major" --target "$target" -t "$target-check" .
           done
 
       - name: pnpm resolves from the pin inside the image

@@ -71,3 +71,34 @@ interface Inline {
 /** The text of inline content, link text included; a string is returned as is. */
 export const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.map((part: Inline) => part.text ?? textOf(part.content)).join('') : typeof content === 'string' ? content : '';
+
+export interface TableCellShape {
+  content: { type: string; content?: unknown }[];
+  props?: { colspan?: number; rowspan?: number };
+}
+/** A block table's rows of cells; none for another block. */
+export const tableRowsOf = (block: { type?: string; content?: unknown }): TableCellShape[][] =>
+  block.type === 'blockTable' ? (block.content as { rows: { cells: TableCellShape[] }[] }).rows.map((row) => row.cells) : [];
+/** A cell's text, a line per block; a table in it as `[a | b; c | d]`. */
+export const cellText = (cell: TableCellShape): string =>
+  cell.content
+    .map((block) =>
+      block.type === 'blockTable'
+        ? `[${tableRowsOf(block)
+            .map((row) => row.map(cellText).join(' | '))
+            .join('; ')}]`
+        : textOf(block.content),
+    )
+    .join('\n');
+
+/** Cells of one paragraph each, for a block table to insert. */
+export const blockTableOf = (rows: string[][], headerRows?: number) => ({
+  type: 'blockTable' as const,
+  content: {
+    type: 'blockTableContent' as const,
+    ...(headerRows && { headerRows }),
+    rows: rows.map((cells) => ({
+      cells: cells.map((text) => ({ type: 'blockTableCell' as const, content: [{ type: 'paragraph' as const, content: text }] })),
+    })),
+  },
+});

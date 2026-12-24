@@ -113,6 +113,17 @@ describe('media references of a stored document', () => {
       expect(rejectedUrls(blocks)).toEqual(['https://external.example/sneaky.png', 'x']);
     });
 
+    it('must not hide a media block in a table cell', () => {
+      const otherKey = `${otherOrganizationId}/0199a1b2-c3d4-7e5f-8a6b-111111111111/image.webp`;
+      const cell = (block: Record<string, unknown>) => ({ type: 'blockTableCell', content: [block] });
+      const table = {
+        id: '6',
+        type: 'blockTable',
+        content: { type: 'blockTableContent', rows: [{ cells: [cell(image(otherKey)), cell(video('x'))] }] },
+      };
+      expect(rejectedUrls(makeBlocks(table))).toEqual([otherKey, 'x']);
+    });
+
     it('rejects a document that is malformed or no block list', () => {
       for (const json of ['not valid json {{{', '{"type": "not-an-array"}']) {
         expect(() => requireBlockMediaUrls(json, organizationId, 'organization', 'welcomeText'), json).toThrow();

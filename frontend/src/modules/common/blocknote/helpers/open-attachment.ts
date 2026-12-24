@@ -14,6 +14,7 @@ import {
   signedTypeOf,
 } from '~/modules/attachment/helpers/resolve-url';
 import { editorPropsStore } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
+import { innerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { type CustomBlock, type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 import { isTextFile } from '~/modules/common/file-placeholder';
 
@@ -39,7 +40,7 @@ const openMediaCarousel = (attachments: CarouselItemData[], blockId?: string, tr
 /** A slide per media block with a reference, in document order; `url` is set once resolved. */
 const mediaSlides = (blocks: CustomBlock[], context: RefContext): MediaSlide[] =>
   blocks.flatMap((block) => {
-    const below = mediaSlides(block.children, context);
+    const below = mediaSlides(innerBlocks(block), context);
     if (!isMediaBlock(block) || !block.props.url) return below;
     const { id, type, props } = block;
     // A text file's name picks the viewer, else `mimeType`; a block stored before that prop existed has only its block type.

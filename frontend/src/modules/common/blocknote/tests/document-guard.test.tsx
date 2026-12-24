@@ -11,7 +11,7 @@ import { bracketDepth, documentRequestBytes, maxDocumentRequestBytes } from 'sha
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
-import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
+import { blockTableOf, editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
 vi.mock('~/query/query-client', async () => {
@@ -547,7 +547,7 @@ describe('the measure the guard keeps', () => {
     prose: (n) => proseOf(n * 410),
     'styled runs': (n) => Array.from({ length: n }, (_, i) => ({ type: 'paragraph', content: [run(prose(3, i), { bold: true }), run(` ${prose(3, i + 1)} `), run(prose(3, i + 2), { italic: true, strike: true })] })),
     links: (n) => Array.from({ length: n }, (_, i) => ({ type: 'paragraph', content: [run(`${prose(5, i)} `), { type: 'link', href: `https://example.com/notes/${i}?ref="board"&view=card`, content: [run('details')] }] })),
-    table: (n) => [{ type: 'table', content: { type: 'tableContent', rows: Array.from({ length: n }, (_, r) => ({ cells: Array.from({ length: 4 }, (_, c) => `r${r}c${c} "${words[(r + c) % words.length]}"`) })) } }],
+    table: (n) => [blockTableOf(Array.from({ length: n }, (_, r) => Array.from({ length: 4 }, (_, c) => `r${r}c${c} "${words[(r + c) % words.length]}"`)))],
     'code with quote marks and backslashes': (n) => Array.from({ length: n }, (_, i) => ({ type: 'codeBlock', props: { language: 'typescript' }, content: `const a${i} = "x\\\\y";\nconsole.log('"quoted"');` })),
     'empty blocks': (n) => Array.from({ length: n }, () => ({ type: 'paragraph' })),
     checklist: (n) => Array.from({ length: n }, (_, i) => ({ type: 'checklistItem', props: { checked: i % 2 === 0 }, content: prose(6, i) })),

@@ -15,7 +15,7 @@
   "homepage": "https://cellajs.com",
   "type": "module",
   "engines": {
-    "node": "26.15.0"
+    "node": "^26.15.0"
   },
   "private": true,
   "scripts": {
@@ -58,8 +58,8 @@
     "unused": "knip --dependencies --include files,exports,nsExports,types"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@cellajs/cli": "^0.25.0",
+    "@biomejs/biome": "^2.6.12",
+    "@cellajs/cli": "^0.25.2",
     "@vitest/coverage-v8": "^5.1.2",
     "cross-env": "^10.1.0",
     "knip": "^6.57.0",

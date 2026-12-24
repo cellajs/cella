@@ -9,6 +9,7 @@ import {
   defaultBlockSpecs,
   type StyleSchema,
 } from '@blocknote/core';
+import { blockTable } from '@blocknote/core/blocks/block-table';
 import {
   type CustomBlockType,
   checklistItemConfig,
@@ -52,17 +53,20 @@ const renderMention: MentionImplementation['render'] = (inlineContent) => {
 };
 
 /** Mirrors the editor's schema (`blocknote-schema.ts`): Y.Doc round-trips need identical ProseMirror node specs. */
-export const serverBlockNoteSchema = BlockNoteSchema.create().extend({
-  blockSpecs: {
-    audio: { ...defaultBlockSpecs.audio, config: mediaBlockConfigs.audio },
-    file: { ...defaultBlockSpecs.file, config: mediaBlockConfigs.file },
-    image: { ...defaultBlockSpecs.image, config: mediaBlockConfigs.image },
-    video: { ...defaultBlockSpecs.video, config: mediaBlockConfigs.video },
-    checklistItem: createBlockSpec(checklistItemConfig, { render: renderInlineBlock })(),
-    notify: createBlockSpec(notifyConfig, { render: renderInlineBlock })(),
-    linkCard: createBlockSpec(linkCardConfig, { render: () => ({ dom: serverDocument().createElement('div') }) })(),
-    // No highlighter server-side: only the node spec matters.
-    codeBlock: createCodeBlockSpec(codeBlockConfig),
-  } satisfies Record<CustomBlockType, unknown>,
-  inlineContentSpecs: { mention: createInlineContentSpec(mentionConfig, { render: renderMention }) },
-});
+export const serverBlockNoteSchema = BlockNoteSchema.create()
+  .except({ blockSpecs: ['table'] })
+  .extend({
+    blockSpecs: {
+      audio: { ...defaultBlockSpecs.audio, config: mediaBlockConfigs.audio },
+      file: { ...defaultBlockSpecs.file, config: mediaBlockConfigs.file },
+      image: { ...defaultBlockSpecs.image, config: mediaBlockConfigs.image },
+      video: { ...defaultBlockSpecs.video, config: mediaBlockConfigs.video },
+      checklistItem: createBlockSpec(checklistItemConfig, { render: renderInlineBlock })(),
+      notify: createBlockSpec(notifyConfig, { render: renderInlineBlock })(),
+      linkCard: createBlockSpec(linkCardConfig, { render: () => ({ dom: serverDocument().createElement('div') }) })(),
+      // No highlighter server-side: only the node spec matters.
+      codeBlock: createCodeBlockSpec(codeBlockConfig),
+      blockTable,
+    } satisfies Record<CustomBlockType, unknown>,
+    inlineContentSpecs: { mention: createInlineContentSpec(mentionConfig, { render: renderMention }) },
+  });

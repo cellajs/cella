@@ -69,10 +69,11 @@ describe('blocksForExport', () => {
 
   it('writes a mention as @name and a table with its first row as header', () => {
     const mention = { type: 'mention', props: { id: 'u1', slug: 'jane', name: 'Jane' } };
-    const rows = [{ cells: [text('a'), text('b')] }, { cells: [text('1'), text('2')] }];
+    const cell = (value: string) => ({ type: 'blockTableCell', props: {}, content: [block('paragraph', {}, text(value))] });
+    const rows = [{ cells: [cell('a'), cell('b')] }, { cells: [cell('1'), cell('2')] }];
     const markdown = markdownOf([
       block('paragraph', {}, [...text('Ping '), mention]),
-      block('table', {}, { type: 'tableContent', columnWidths: [undefined, undefined], rows }),
+      block('blockTable', {}, { type: 'blockTableContent', columnWidths: [undefined, undefined], rows }),
     ]);
 
     expect(markdown).toContain('Ping @Jane');

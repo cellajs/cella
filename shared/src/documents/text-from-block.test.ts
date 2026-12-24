@@ -1,8 +1,14 @@
 // review:unreviewed
 
-import type { Block } from '@blocknote/core';
 import { describe, expect, it } from 'vitest';
-import { searchableTextFromBlock, searchableTextFromUrl, textFromBlock, textFromDocument, titleFromDocument } from './text-from-block.ts';
+import {
+  type DescriptionBlock,
+  searchableTextFromBlock,
+  searchableTextFromUrl,
+  textFromBlock,
+  textFromDocument,
+  titleFromDocument,
+} from './text-from-block.ts';
 
 describe('searchableTextFromUrl', () => {
   it('extracts host and path tokens but skips query strings and fragments', () => {
@@ -24,7 +30,7 @@ describe('searchableTextFromUrl', () => {
 
 describe('searchableTextFromBlock', () => {
   it('includes inline link href metadata and visible text', () => {
-    const block = {
+    const block: DescriptionBlock = {
       type: 'paragraph',
       props: {},
       content: [
@@ -36,7 +42,7 @@ describe('searchableTextFromBlock', () => {
         },
       ],
       children: [],
-    } as unknown as Block;
+    };
 
     const text = searchableTextFromBlock(block);
 
@@ -47,12 +53,12 @@ describe('searchableTextFromBlock', () => {
   });
 
   it('indexes media names but skips non-url media storage keys', () => {
-    const block = {
+    const block: DescriptionBlock = {
       type: 'file',
       props: { name: 'SSD haptic diagram.pdf', url: 'attachments/private/diagram.pdf' },
       content: undefined,
       children: [],
-    } as unknown as Block;
+    };
 
     const text = searchableTextFromBlock(block);
 
@@ -61,7 +67,7 @@ describe('searchableTextFromBlock', () => {
   });
 });
 
-const mentionParagraph = {
+const mentionParagraph: DescriptionBlock = {
   type: 'paragraph',
   props: {},
   content: [
@@ -71,7 +77,7 @@ const mentionParagraph = {
     { type: 'link', href: 'https://example.com/specs/haptics', content: [{ type: 'text', text: 'spec', styles: {} }] },
   ],
   children: [],
-} as unknown as Block;
+};
 
 describe('textFromBlock', () => {
   it('renders mentions as @name and keeps link text', () => {

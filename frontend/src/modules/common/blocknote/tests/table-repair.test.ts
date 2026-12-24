@@ -5,7 +5,16 @@ import { BlockNoteEditor } from '@blocknote/core';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { editorIn, media, pasteEvent, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
+import {
+  cellText,
+  editorIn,
+  media,
+  pasteEvent,
+  type TableCellShape,
+  tableRowsOf,
+  textOf,
+  uncaughtIn,
+} from '~/modules/common/blocknote/tests/editor-harness';
 import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 
 vi.mock('~/query/query-client', async () => {
@@ -44,19 +53,15 @@ type Editor = ReturnType<typeof createPastingEditor>;
 const paste = (editor: Editor, text: string, html?: string, more: Record<string, string> = {}) =>
   uncaughtIn(() => pasteEvent(editor, { 'text/plain': text, ...(html && { 'text/html': html }), ...more }));
 
-type Cell = string | { content: unknown; props?: { colspan?: number; rowspan?: number } };
-const cellLabel = (cell: Cell) => {
-  if (typeof cell === 'string') return cell;
+const cellLabel = (cell: TableCellShape) => {
   const { colspan = 1, rowspan = 1 } = cell.props ?? {};
-  return [textOf(cell.content).trim(), colspan > 1 || rowspan > 1 ? `${colspan}x${rowspan}` : ''].filter(Boolean).join(' ');
+  return [cellText(cell).trim(), colspan > 1 || rowspan > 1 ? `${colspan}x${rowspan}` : ''].filter(Boolean).join(' ');
 };
 
 /** A document as a person reads it, a merged cell labelled with its columns by rows. */
 const shown = (blocks: { type: string; content?: unknown }[]) =>
   blocks
-    .map((block) =>
-      block.type === 'table' ? (block.content as { rows: { cells: Cell[] }[] }).rows.map((row) => row.cells.map(cellLabel)) : textOf(block.content),
-    )
+    .map((block) => (block.type === 'blockTable' ? tableRowsOf(block).map((row) => row.map(cellLabel)) : textOf(block.content)))
     .filter((block) => block !== '');
 
 const tr = (...cells: string[]) => `<tr>${cells.join('')}</tr>`;
@@ -103,8 +108,8 @@ const shapes: [string, Shape, Shown][] = [
   ['a Mailchimp email: tables in tables without a role, its text in the innermost', { text: 'Hello\nFirst paragraph with a link.', html: mailchimp('') }, ['Hello', 'First paragraph with a link.']],
   ['an Outlook email: one table of one column, paragraphs in its cells', { text: 'Weekly update\nThe launch moved to Friday.\nPlease review the plan.\nAna Lee, Product', html: `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body><div class=WordSection1><table class=MsoNormalTable border=0 cellspacing=0 cellpadding=0 width="100%" style='width:100.0%'><tr><td style='padding:15pt'><p class=MsoNormal><b>Weekly update</b><o:p></o:p></p><p class=MsoNormal>The launch moved to Friday.<o:p></o:p></p><p class=MsoNormal>Please review the plan.<o:p></o:p></p></td></tr><tr><td><p class=MsoNormal>Ana Lee, Product<o:p></o:p></p></td></tr></table></div></body></html>` }, ['Weekly update', 'The launch moved to Friday.', 'Please review the plan.', 'Ana Lee, Product']],
   ['a newsletter in one table of one column, a heading and a list in its cells', { text: 'Release 2.4\nWhat is new:\nSearch\nExports\nSee you next month.', html: `<table width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><h1>Release 2.4</h1><p>What is new:</p><ul><li>Search</li><li>Exports</li></ul></td></tr><tr><td><p>See you next month.</p></td></tr></table>` }, ['Release 2.4', 'What is new:', 'Search', 'Exports', 'See you next month.']],
-  ['a data table holding a small table in one cell (Wikipedia)', { text: 'Year\tTeam\tScore\n2022\tLyon\t3\n2023\tParis\tflag\t2\n2024\tNice\t5', html: `<table class="wikitable">${tr(th('Year'), th('Team'), th('Score')) + tr(td('2022'), td('Lyon'), td('3')) + tr(td('2023'), td(`<table>${tr(td('Paris'), td('flag'))}</table>`), td('2')) + tr(td('2024'), td('Nice'), td('5'))}</table>` }, [[['Year', 'Team', 'Score'], ['2022', 'Lyon', '3'], ['2023', 'Paris flag', '2'], ['2024', 'Nice', '5']]]],
-  ['a Confluence Server table holding a table of ports in one cell', { text: 'Service\tOwner\tPorts\nAPI\tAna\t80\thttp\n443\thttps\nWeb\tBo\t8080', html: `<meta charset='utf-8'><div class="table-wrap"><table class="confluenceTable"><tbody>${tr(th('Service'), th('Owner'), th('Ports')) + tr(td('API'), td('Ana'), td(`<div class="table-wrap"><table class="confluenceTable"><tbody>${tr(td('80'), td('http')) + tr(td('443'), td('https'))}</tbody></table></div>`)) + tr(td('Web'), td('Bo'), td('8080'))}</tbody></table></div>` }, [[['Service', 'Owner', 'Ports'], ['API', 'Ana', '80 http\n443 https'], ['Web', 'Bo', '8080']]]],
+  ['a data table holding a small table in one cell (Wikipedia)', { text: 'Year\tTeam\tScore\n2022\tLyon\t3\n2023\tParis\tflag\t2\n2024\tNice\t5', html: `<table class="wikitable">${tr(th('Year'), th('Team'), th('Score')) + tr(td('2022'), td('Lyon'), td('3')) + tr(td('2023'), td(`<table>${tr(td('Paris'), td('flag'))}</table>`), td('2')) + tr(td('2024'), td('Nice'), td('5'))}</table>` }, [[['Year', 'Team', 'Score'], ['2022', 'Lyon', '3'], ['2023', '[Paris | flag]', '2'], ['2024', 'Nice', '5']]]],
+  ['a Confluence Server table holding a table of ports in one cell', { text: 'Service\tOwner\tPorts\nAPI\tAna\t80\thttp\n443\thttps\nWeb\tBo\t8080', html: `<meta charset='utf-8'><div class="table-wrap"><table class="confluenceTable"><tbody>${tr(th('Service'), th('Owner'), th('Ports')) + tr(td('API'), td('Ana'), td(`<div class="table-wrap"><table class="confluenceTable"><tbody>${tr(td('80'), td('http')) + tr(td('443'), td('https'))}</tbody></table></div>`)) + tr(td('Web'), td('Bo'), td('8080'))}</tbody></table></div>` }, [[['Service', 'Owner', 'Ports'], ['API', 'Ana', '[80 | http; 443 | https]'], ['Web', 'Bo', '8080']]]],
   ['two captions', { text: 'A\nB\n1\t2\n3\t4', html: `<table><caption>A</caption><caption>B</caption>${tr(td('1'), td('2')) + tr(td('3'), td('4'))}</table>` }, ['A', 'B', [['1', '2'], ['3', '4']]]],
   ['a first row spanning 400 columns, then 30 rows of one cell (618 B the editor filled to 12,001 cells)', { text: tableText([['Q'], ...Array.from({ length: 30 }, () => ['i'])]), html: `<table>${tr(td('Q', 'colspan="400"'))}${tr(td('i')).repeat(30)}</table>` }, [[['Q'], ...Array.from({ length: 30 }, () => ['i'])]]],
 ];

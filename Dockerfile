@@ -2,8 +2,8 @@
 # review:reviewed by:flipvanhaaren (2026-12-11, 65ff655c)
 
 # Each target is a service's `target` in cella/infra/description.yml; `backend` also serves mcp, oauth and jobs.
-# NODE_VERSION is package.json `engines.node`, the version CI tests; `check=skip` on top lets it have no default.
-# The release build passes NODE_IMAGE by digest from cella-cli:src/infra/lib/deploy/node-image.ts.
+# NODE_VERSION is the major of package.json `engines.node`, which CI builds on; `check=skip` on top lets it have no default.
+# The release build passes NODE_IMAGE by digest from cella-cli:src/infra/lib/deploy/node-image.ts, at the newest Node it pins within that range.
 
 ARG NODE_VERSION
 ARG NODE_IMAGE=node:${NODE_VERSION}-alpine

@@ -2,7 +2,7 @@
 
 import { isRecord } from '../utils/as-record.ts';
 import { type MediaRefContext, parseMediaRef } from './media-ref.ts';
-import { linkCardBlockType, mediaBlockTypes } from './text-from-block.ts';
+import { blockTableRows, linkCardBlockType, mediaBlockTypes } from './text-from-block.ts';
 
 /** A blank `url` means no file yet; a non-string fails because a renderer would coerce it to a URL. */
 const isAcceptedMediaUrl = (url: unknown, ctx: MediaRefContext): boolean =>
@@ -88,11 +88,15 @@ export const safeLinkCardProps = (props: unknown): Record<string, unknown> & Rec
 export interface DocumentNode {
   type?: unknown;
   props?: unknown;
+  content?: unknown;
   children?: unknown;
 }
 
-/** The nodes every walk descends into: `children` when it is an array, for a node of any type. */
-export const childNodes = (node: DocumentNode): unknown[] => (Array.isArray(node.children) ? node.children : []);
+/** The nodes every walk descends into, for a node of any type: each block table cell's blocks, then `children`. */
+export const childNodes = (node: DocumentNode): unknown[] => [
+  ...blockTableRows(node.content).flat(2),
+  ...(Array.isArray(node.children) ? node.children : []),
+];
 
 /**
  * Whether a media block has non-object props or an invalid `url`.

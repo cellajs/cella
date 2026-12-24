@@ -53,8 +53,8 @@
   },
   "devDependencies": {
     "@asteasolutions/zod-to-openapi": "^9.3.0",
-    "@aws-sdk/client-s3": "^3.1195.0",
-    "@aws-sdk/s3-request-presigner": "^3.1195.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/s3-request-presigner": "^3.1196.0",
     "@faker-js/faker": "^10.6.0",
     "@hono/node-server": "^2.1.13",
     "@hono/otel": "^1.4.1",

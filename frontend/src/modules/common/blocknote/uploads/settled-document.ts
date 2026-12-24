@@ -10,6 +10,7 @@ import {
   replaceBlock,
   withinDocumentLimit,
 } from '~/modules/common/blocknote/document-guard-extension';
+import { innerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { type CustomBlock, type CustomBlockNoteEditor, type InsertedBlocks, isMediaBlock } from '~/modules/common/blocknote/types';
 import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
@@ -36,7 +37,7 @@ const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => 
   const collect = (list: CustomBlock[]) => {
     for (const block of list) {
       if (waitsForUpload(uploading, block)) waiting.push(block.id);
-      collect(block.children);
+      collect(innerBlocks(block));
     }
   };
   if (uploading.size) collect(blocks);

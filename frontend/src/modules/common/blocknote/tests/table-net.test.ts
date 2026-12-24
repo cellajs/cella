@@ -5,7 +5,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 import i18n from 'i18next';
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { TKey } from '~/lib/i18n-locales';
-import { media, pasteEvent, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
+import { cellText, media, pasteEvent, tableRowsOf, textOf, uncaughtIn } from '~/modules/common/blocknote/tests/editor-harness';
 import type { InsertedBlocks } from '~/modules/common/blocknote/types';
 
 vi.mock('~/query/query-client', async () => {
@@ -43,21 +43,21 @@ const paste = (editor: Editor, text: string, html?: string) =>
 /** A document as a person reads it: each table its rows of cell texts, every other block its text. */
 const shown = (blocks: { type: string; content?: unknown }[]) =>
   blocks
-    .map((block) =>
-      block.type === 'table'
-        ? (block.content as { rows: { cells: unknown[] }[] }).rows.map((row) =>
-            row.cells.map((cell) => (typeof cell === 'string' ? cell : textOf((cell as { content: unknown }).content))),
-          )
-        : textOf(block.content),
-    )
+    .map((block) => (block.type === 'blockTable' ? tableRowsOf(block).map((row) => row.map(cellText)) : textOf(block.content)))
     .filter((block) => block !== '');
 
 // BlockNote throws on a cell that claims to be one of its paragraphs: it looks for the inline content element inside
 const pastedTable = `<table><tr><td>2022</td><td>Lyon</td><td>3</td></tr><tr><td rowspan="3" data-content-type="paragraph"><p>2023</p></td><td>Paris</td><td>2</td></tr></table>`;
 // A cell that spans rows the table does not have: BlockNote throws when it makes the node
 const pastLastRow: InsertedBlocks[number] = {
-  type: 'table',
-  content: { type: 'tableContent', rows: [{ cells: ['2022'] }, { cells: [{ type: 'tableCell', content: '2023', props: { rowspan: 3 } }] }] },
+  type: 'blockTable',
+  content: {
+    type: 'blockTableContent',
+    rows: [
+      { cells: [{ type: 'blockTableCell', content: [{ type: 'paragraph', content: '2022' }] }] },
+      { cells: [{ type: 'blockTableCell', content: [{ type: 'paragraph', content: '2023' }], props: { rowspan: 3 } }] },
+    ],
+  },
 };
 const tableText = '2022\tLyon\t3\n2023\tParis\t2';
 const tableCells = [

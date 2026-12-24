@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { blockToNode, getColspan, getRowspan, markdownToHTML, normalizeOfficeHTML } from '@blocknote/core';
+import { blockToNode, markdownToHTML, normalizeOfficeHTML } from '@blocknote/core';
 import i18n from 'i18next';
 import type { MediaRefContext } from 'shared/documents/media-ref';
 import { mediaBlockTypes } from 'shared/documents/text-from-block';
@@ -11,6 +11,7 @@ import { codeBlockLanguage, languageExtension } from '~/modules/common/blocknote
 import { fromCsv, toCsv } from '~/modules/common/blocknote/helpers/csv';
 import { mediaAsLines, type PastedMediaOptions } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyText, fileBaseName, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
+import { withMappedCells } from '~/modules/common/blocknote/helpers/table-cells';
 import { repairTables } from '~/modules/common/blocknote/helpers/table-repair';
 import { escapeHtml, formattedTextHeader, type TextFormat, withoutBom } from '~/modules/common/blocknote/helpers/text-file';
 import type { CustomBlockNoteEditor, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
@@ -191,7 +192,7 @@ const codeBlock = (text: string, language: string): InsertedBlock => ({
 const withLanguageKeys = (blocks: InsertedBlocks): InsertedBlocks =>
   blocks.map((block) => {
     const children = withLanguageKeys(block.children ?? []);
-    if (block.type !== 'codeBlock' || typeof block.props?.language !== 'string') return { ...block, children };
+    if (block.type !== 'codeBlock' || typeof block.props?.language !== 'string') return { ...withMappedCells(block, withLanguageKeys), children };
     return { ...block, props: { ...block.props, language: codeBlockLanguage(block.props.language) }, children };
   });
 
@@ -235,11 +236,16 @@ const buildable = (editor: CustomBlockNoteEditor, blocks: InsertedBlocks) =>
 const tableBlock = (rows: string[][], headerRows = 0): InsertedBlock => {
   const width = Math.max(0, ...rows.map((cells) => cells.length));
   return {
-    type: 'table',
+    type: 'blockTable',
     content: {
-      type: 'tableContent',
+      type: 'blockTableContent',
       ...(headerRows > 0 && { headerRows }),
-      rows: rows.map((cells) => ({ cells: [...cells, ...Array<string>(width - cells.length).fill('')] })),
+      rows: rows.map((cells) => ({
+        cells: [...cells, ...Array<string>(width - cells.length).fill('')].map((text) => ({
+          type: 'blockTableCell' as const,
+          content: [{ type: 'paragraph' as const, content: text }],
+        })),
+      })),
     },
   };
 };
@@ -266,10 +272,27 @@ export const blocksForPaste = (editor: CustomBlockNoteEditor, content: InsertedC
 /** Caps per file put into a document, `bytes` of the source; a Yjs update holds at most 2 MiB (`yjsMaxUpdateBytes`). */
 export const putInLimits = { bytes: 200 * 1024, cells: 1000, blocks: 1000 };
 
-const countBlocks = (blocks: InsertedBlocks): number => blocks.reduce((count, block) => count + 1 + countBlocks(block.children ?? []), 0);
+type TableRows = Extract<InsertedBlock['content'], { type: 'blockTableContent' }>['rows'];
+
+const tableRows = (block: InsertedBlock): TableRows => (block.type === 'blockTable' && block.content ? block.content.rows : []);
+
+// The blocks of each cell, then the children
+const innerBlocks = (block: InsertedBlock): InsertedBlocks => [
+  ...tableRows(block).flatMap(({ cells }) => cells.flatMap((cell) => cell.content ?? [])),
+  ...(block.children ?? []),
+];
+
+// A cell's first block comes with the cell, which `countCells` counts
+const blocksPastFirstInCells = (block: InsertedBlock) =>
+  tableRows(block)
+    .flatMap(({ cells }) => cells)
+    .reduce((count, cell) => count + Math.max(0, countBlocks(cell.content ?? []) - 1), 0);
+
+const countBlocks = (blocks: InsertedBlocks): number =>
+  blocks.reduce((count, block) => count + 1 + blocksPastFirstInCells(block) + countBlocks(block.children ?? []), 0);
 
 // Cells `fixTables` fills a table to: rows times the widest row, row spans from above included
-const tableGrid = (rows: { cells: Parameters<typeof getColspan>[0][] }[]) => {
+const tableGrid = (rows: TableRows) => {
   // Per row, the change in columns taken by row spans from above
   const carriedFrom = new Array<number>(rows.length + 1).fill(0);
   let carried = 0;
@@ -278,8 +301,8 @@ const tableGrid = (rows: { cells: Parameters<typeof getColspan>[0][] }[]) => {
     carried += carriedFrom[index];
     let rowWidth = carried;
     for (const cell of cells) {
-      const columns = getColspan(cell);
-      const rowSpan = getRowspan(cell);
+      const columns = cell.props?.colspan ?? 1;
+      const rowSpan = cell.props?.rowspan ?? 1;
       rowWidth += columns;
       if (rowSpan > 1) {
         carriedFrom[index + 1] += columns;
@@ -292,14 +315,11 @@ const tableGrid = (rows: { cells: Parameters<typeof getColspan>[0][] }[]) => {
 };
 
 const countCells = (blocks: InsertedBlocks): number =>
-  blocks.reduce((count, block) => {
-    const rows = block.type === 'table' && typeof block.content === 'object' && 'rows' in block.content ? block.content.rows : [];
-    return count + tableGrid(rows) + countCells(block.children ?? []);
-  }, 0);
+  blocks.reduce((count, block) => count + tableGrid(tableRows(block)) + countCells(innerBlocks(block)), 0);
 
 // Ids given once make the measured and the made insertion match; copied HTML brings its document's block ids
 const withIds = (blocks: InsertedBlocks): InsertedBlocks =>
-  blocks.map((block) => ({ ...block, id: crypto.randomUUID(), children: withIds(block.children ?? []) }));
+  blocks.map((block) => ({ ...withMappedCells(block, withIds), id: crypto.randomUUID(), children: withIds(block.children ?? []) }));
 
 /** Undefined past `putInLimits`; past the byte limit, `parse` never runs. */
 export const withinPutInLimits = (source: string, parse: () => InsertedBlocks | undefined): InsertedBlocks | undefined => {

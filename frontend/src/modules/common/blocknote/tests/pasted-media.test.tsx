@@ -8,7 +8,7 @@ import type { Attachment } from 'sdk';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { BlockNoteContentApi } from '~/modules/common/blocknote/blocknote-editor';
-import { editorIn, media, pasteEvent } from '~/modules/common/blocknote/tests/editor-harness';
+import { editorIn, media, pasteEvent, tableRowsOf } from '~/modules/common/blocknote/tests/editor-harness';
 import { watchPageMedia } from '~/modules/common/blocknote/tests/page-media';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
 
@@ -100,13 +100,25 @@ interface Part {
   href?: string;
   content?: Part[];
 }
-/** One line per block: its type, its text and its link's address; nested blocks follow, one `>` deeper. */
-const lines = (blocks: { type?: string; content?: unknown; children?: unknown[] }[], depth = ''): string[] =>
+interface LineBlock {
+  type?: string;
+  content?: unknown;
+  children?: LineBlock[];
+}
+/** One line per block: its type, its text and its link's address; its cells' blocks follow one `|` deeper, nested blocks one `>`. */
+const lines = (blocks: LineBlock[], depth = ''): string[] =>
   blocks.flatMap((block) => {
     const parts = Array.isArray(block.content) ? (block.content as Part[]) : [];
     const text = parts.map((part) => part.text ?? (part.content ?? []).map((inner) => inner.text).join('')).join('');
     const href = parts.find((part) => part.type === 'link')?.href;
-    return [`${depth}${[block.type, text, href].filter(Boolean).join(' ')}`, ...lines((block.children ?? []) as never, `${depth}>`)];
+    return [
+      `${depth}${[block.type, text, href].filter(Boolean).join(' ')}`,
+      ...lines(
+        tableRowsOf(block).flatMap((row) => row.flatMap((cell) => cell.content)),
+        `${depth}|`,
+      ),
+      ...lines(block.children ?? [], `${depth}>`),
+    ];
   });
 
 /** A block's text with each link in Markdown form, which shows where the link starts and ends. */
@@ -274,6 +286,7 @@ describe('a picture from another site in a short paste', () => {
     ['a video', { 'text/html': '<p>Watch.</p><video src="https://outside.test/v.mp4"></video><p>end</p>' }, ['paragraph Watch.', 'paragraph Video from outside.test https://outside.test/v.mp4', 'paragraph end']],
     ['in Markdown', { 'text/plain': '# Notes\n\n![Diagram](https://outside.test/md.png)\n\nend' }, ['heading Notes', 'paragraph Diagram https://outside.test/md.png', 'paragraph end']],
     ['on this computer, as its name alone', { 'text/html': '<p>Read this.</p><img src="file:///Users/ana/clip.png" alt="clip.png"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Image not copied: clip.png', 'paragraph Source']],
+    ['in a table cell', { 'text/html': '<table><tr><td>Load</td><td><img src="https://outside.test/t.png" alt="Weekly load"></td></tr></table><p>end</p>' }, ['blockTable', '|paragraph Load', '|paragraph Weekly load https://outside.test/t.png', 'paragraph end']],
     ['a tracking pixel, left out', { 'text/html': '<p>Read this.</p><img src="https://outside.test/open.gif" width="1" height="1"><p>Source</p>' }, ['paragraph Read this.', 'paragraph Source']],
     ['the app\'s own picture, kept', { 'text/plain': `# Notes\n\n![own](${ownAttachmentId})\n\nend` }, ['heading Notes', 'image', 'paragraph end']],
   ])('must not keep it as a block that shows nothing: %s becomes a line', async (_name, data, expected) => {
@@ -518,7 +531,7 @@ describe('pictures whose bytes the clipboard holds', () => {
     const editor = await renderEditor(40);
     const picture = new File([Buffer.from(png(300), 'base64')], 'image.png', { type: 'image/png' });
     await paste(editor, { 'text/html': '<table><tr><td>1</td><td>2</td></tr></table>', 'text/plain': '1\t2' }, [picture]);
-    expect([uploadAttachmentFiles.mock.calls.length, editor.document[0].type]).toEqual([0, 'table']);
+    expect([uploadAttachmentFiles.mock.calls.length, editor.document[0].type]).toEqual([0, 'blockTable']);
   });
 });
 

@@ -59,20 +59,12 @@ overrides:
   '@tanstack/query-devtools>superjson': '-'
   # express types behind oidc-provider's cookie types, which no code here uses.
   '@types/cookies>@types/express': '-'
-  domutils@>=1.0.0 <=4.0.2: ^4.1.0
-  domutils@>=1.1.0 <=4.0.2: ^4.1.0
-  domutils@>=1.3.0 <=4.0.2: ^4.1.0
-  domutils@>=1.5.0 <=4.0.2: ^4.1.0
-  domutils@>=2.8.0 <=4.0.2: ^4.1.0
-  domutils@>=3.1.0 <=4.0.2: ^4.1.0
-  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
   'gleap>@rrweb/packer': '-'
   'gleap>@rrweb/record': '-'
   'gleap>modern-screenshot': '-'
   js-yaml@>=5.0.0 <=5.4.0: ^5.4.1
   # Formats the files `knip --fix --format` rewrites, which no script here runs.
   knip>formatly: '-'
-  koa@<=3.3.0: ^3.3.1
   # Storybook pins an older oxc-resolver exactly; knip's version serves both.
   oxc-resolver: 11.25.0
   # pino requires it in a deprecations file that none of its other files loads.
@@ -109,7 +101,7 @@ packages:
 patchedDependencies:
   # The block-id plugin is quadratic in the blocks a change inserts: a long paste's fallback pays it at every settle.
   # BlockNote keeps its Word and Google Docs clean-up to its own paste; blocknote/helpers/text-file.ts needs it too.
-  '@blocknote/core@0.58.0': patches/@blocknote__core@0.58.0.patch
+  '@blocknote/core@0.59.0': patches/@blocknote__core@0.59.0.patch
 peerDependencyRules:
   allowedVersions:
     # The root CLI's scaleway peer brings a Pulumi on TypeScript 7; the infra render loads the cella package's, on TypeScript 6.
