@@ -160,7 +160,7 @@ export default defineConfig({
     rolldownOptions: {
       // The minifier drops console.debug calls along with other unused pure code.
       treeshake: { manualPureFunctions: ['console.debug'] },
-      // Names the start-up chunks and the two the service worker leaves out of its precache; Rolldown splits the rest.
+      // Lists the start-up chunks and the two the service worker leaves out of its precache; Rolldown splits the rest.
       output: { codeSplitting },
     },
     // Source maps are public by choice for an open-source frontend; a closed-source app sets 'hidden'.

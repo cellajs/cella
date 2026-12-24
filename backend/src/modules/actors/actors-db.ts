@@ -6,7 +6,7 @@ import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp, timestampColumns } from '#/db/utils/timestamp-columns';
 
-/** Who can act and be named in provenance: a human user, or a service account behind an API key. */
+/** Who can act and be identified in provenance: a human user, or a service account behind an API key. */
 export const actorKinds = ['user', 'service_account'] as const;
 export type ActorKind = (typeof actorKinds)[number];
 

@@ -47,7 +47,7 @@ describe('secretColumnsByTable registry', () => {
     expect(missing, 'add to secretColumnsByTable or secretLookingColumnsByTable in backend/src/db/secret-columns.ts').toEqual([]);
   });
 
-  it('names only tables and columns that exist', () => {
+  it('lists only tables and columns that exist', () => {
     for (const registry of [secretColumnsByTable, secretLookingColumnsByTable]) {
       for (const [table, columns] of Object.entries(registry)) {
         const pgTable = allTables.get(table);

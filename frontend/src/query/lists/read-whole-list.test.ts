@@ -250,7 +250,7 @@ describe('readWholeList', () => {
     expect((await run((rows, row) => rows.unshift(row))).error).toMatch(/^(ShiftedReadError|IncompleteReadError)$/);
   });
 
-  it('fails, named, when every pass loses its place', async () => {
+  it('fails with `ShiftedReadError` when every pass loses its place', async () => {
     const list = rowsOf(3000);
     const endpoint = backend(list, { beforePage: (served, rows) => served % 3 === 1 && rows.splice(100, 25) });
     await expect(read(endpoint)).rejects.toMatchObject({ name: 'ShiftedReadError' });

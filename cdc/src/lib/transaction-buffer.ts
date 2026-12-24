@@ -103,7 +103,7 @@ export class TransactionBuffer {
 
     // Cap per-transaction memory; oversized transactions discard and trigger a counter rebuild at COMMIT.
     if (this.keptChanges.length > this.maxChanges) {
-      log.error('Transaction holds more changes than CDC buffers: it is discarded and the books rebuilt at its commit', {
+      log.error('Transaction holds more changes than CDC buffers: it is discarded and the sync counters rebuilt at its commit', {
         xid: transaction.xid,
         maxChanges: this.maxChanges,
       });

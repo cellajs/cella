@@ -334,7 +334,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     }
   });
 
-  it('names the actor of the write provenance on a delete, and none on a system role assignment written without one', async () => {
+  it('records the actor of the write provenance on a delete, and none on a system role assignment written without one', async () => {
     const userId = generateId();
     await cdcDb.insert(actorsTable).values({ id: userId, kind: 'user' });
     await cdcDb.insert(usersTable).values({ ...mockUser(), id: userId });
@@ -368,7 +368,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
           await tx.execute(sql`SELECT pg_logical_emit_message(true, ${provenancePrefix}, ${JSON.stringify(provenance)})`);
           await tx.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
         });
-        // A system role assigned by SQL, like from a console: no provenance, and the row names no writer.
+        // A system role assigned by SQL, like from a console: no provenance, and the row holds no writer.
         await cdcDb.insert(systemRolesTable).values({ id: systemRoleId, userId, role: appConfig.systemRoles[0] });
       });
       await deliver(stream);

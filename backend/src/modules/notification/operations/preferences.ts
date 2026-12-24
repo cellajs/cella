@@ -13,11 +13,11 @@ function toResponse(row: Preferences): Preferences {
 }
 
 /** The caller's email and digest preferences; the defaults for a user who never saved any. */
-export async function getPreferencesOp(ctx: UserContext): Promise<Preferences> {
+export async function getNotificationPreferencesOp(ctx: UserContext): Promise<Preferences> {
   return toResponse((await findPreferences(ctx, { userId: ctx.var.user.id })) ?? defaultPreferences);
 }
 
 /** Partial update: only the keys in the body are written, so a tab that predates a preference cannot reset it. */
-export async function updatePreferencesOp(ctx: UserContext, input: UpdatePreferencesInput): Promise<Preferences> {
+export async function updateNotificationPreferencesOp(ctx: UserContext, input: UpdatePreferencesInput): Promise<Preferences> {
   return toResponse(await updatePreferences(ctx, { userId: ctx.var.user.id, values: input }));
 }

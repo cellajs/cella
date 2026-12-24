@@ -71,7 +71,7 @@ const scenarios: { name: string; row: Row; edits: FieldOps[]; expected: Record<s
     expected: { name: 'remote', status: 'done' },
   },
   {
-    name: 'a field only the older edit names keeps its own time, and loses to a remote edit made after it',
+    name: 'a field only the older edit specifies keeps its own time, and loses to a remote edit made after it',
     row: stored({ name: 'remote', status: 'open' }, { name: timestampAt(2, 'other-tab') }),
     edits: [edit(1, { name: 'v1', status: 'review' }), edit(3, { status: 'done' })],
     expected: { name: 'remote', status: 'done' },

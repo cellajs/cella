@@ -4,7 +4,7 @@ import { getEmailTemplates } from '#/lib/module';
 import type { RequestDetails } from '#/lib/request-details';
 import type { AnyEmailTemplateDef } from './types';
 
-/** The address a preview names in its footer. */
+/** The address a preview states in its footer. */
 export const previewRecipientEmail = 'emily@example.com';
 
 /** The request a preview pretends to run in, so templates that declare request details show them. */

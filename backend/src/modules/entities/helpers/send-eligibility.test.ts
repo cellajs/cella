@@ -105,7 +105,7 @@ const mulberry32 = (seed: number) => {
 };
 
 describe('dispatch batch eligibility: randomized parity sweep', () => {
-  it('the rows a batch names === the rows independent single decisions allow, for every subscriber, across 300 random events', () => {
+  it('the rows a batch lists === the rows independent single decisions allow, for every subscriber, across 300 random events', () => {
     const SEED = 0xce11a;
     const random = mulberry32(SEED);
     const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)];

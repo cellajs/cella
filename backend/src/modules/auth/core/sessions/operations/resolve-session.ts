@@ -45,7 +45,7 @@ export const sessionRejection = (
  * @throws AppError 401 (`no_session`, `session_revoked`, `session_expired`, or `unauthorized` when connection is inactive).
  * @public
  */
-export const readSession = async (sessionSecret: string): Promise<ResolvedSession> => {
+export const requireActiveSession = async (sessionSecret: string): Promise<ResolvedSession> => {
   const secretHash = hashToken(sessionSecret);
   const entry = await loadCachedSession(secretHash, async () => {
     const result = await findSessionBySecret(dbCtx, { secretHash });
@@ -82,7 +82,7 @@ const readEmbeddedSession = async (ctx: Context): Promise<ResolvedSession> => {
   const secret = embeddedSessionSecret(ctx);
   const browserKey = getAuthCookie(ctx, 'embedded-browser-key');
   if (!secret || !browserKey) throw new AppError(401, 'embedded_session_missing', 'warn');
-  const resolved = await readSession(secret);
+  const resolved = await requireActiveSession(secret);
   if (!resolved.browserKeyHash || !safeEqual(resolved.browserKeyHash, hashToken(browserKey)))
     throw new AppError(401, 'embedded_session_missing', 'warn');
   return resolved;
@@ -96,7 +96,7 @@ export const resolveSession = async (ctx: Context, { embedded = asksForEmbeddedS
   if (embedded) return readEmbeddedSession(ctx);
   const sessionSecret = getAuthCookie(ctx, 'session');
   if (!sessionSecret) throw new AppError(401, 'unauthorized', 'warn');
-  return readSession(sessionSecret);
+  return requireActiveSession(sessionSecret);
 };
 
 /** Returns the active session or null on 401; rethrows database or infrastructure errors when unreachable. */

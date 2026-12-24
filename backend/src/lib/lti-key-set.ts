@@ -54,10 +54,10 @@ const fetchKeySet = async (signer: LtiSigner): Promise<JSONWebKeySet> => {
 };
 
 /**
- * Reads the RS256 keys an LTI connection's other side publishes; a read in flight or failed never replaces a good set.
- * @throws AppError 400 `outbound_request_failed` when the key set cannot be read, and what `guardedFetch` throws.
+ * Loads the RS256 keys an LTI connection's other side publishes; a fetch in flight or failed never replaces a good set.
+ * @throws AppError 400 `outbound_request_failed` when the key set cannot be fetched, and what `guardedFetch` throws.
  */
-export const readLtiKeySet = async (signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
+export const loadLtiKeySet = async (signer: LtiSigner, kid: string | undefined): Promise<JSONWebKeySet> => {
   const cacheKey = `${signer.id} ${signer.jwksUri}`;
   const state = keySets.getOrInsertComputed(cacheKey, () => ({}));
   const { good, read } = state;

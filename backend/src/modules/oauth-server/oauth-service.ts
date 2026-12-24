@@ -15,12 +15,12 @@ const keyCheckMs = 60 * 60 * 1000;
 export async function startOauthService(): Promise<void> {
   const { port } = appConfig.services.oauth;
   // Dynamic import avoids loading oidc-provider (and its Node version warning) when the OAuth service is off.
-  const [{ currentSigningKeyId, mintMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
+  const [{ currentSigningKeyId, issueMissingSigningKeys, rotateSigningKeys }, { createProvider }, { createOauthListener }] = await Promise.all([
     import('#/modules/oauth-server/keystore'),
     import('#/modules/oauth-server/provider'),
     import('#/modules/oauth-server/server'),
   ]);
-  await mintMissingSigningKeys();
+  await issueMissingSigningKeys();
   await rotateSigningKeys();
   // Snapshot `kid` before provider creation; a mid-init rotation triggers one extra rebuild and never misses a key.
   let signerKid = await currentSigningKeyId();
@@ -31,7 +31,7 @@ export async function startOauthService(): Promise<void> {
   keyCheckTimer = setInterval(async () => {
     try {
       // Replaces a signing key whose row was deleted after a leak.
-      await mintMissingSigningKeys();
+      await issueMissingSigningKeys();
       await rotateSigningKeys();
       const kid = await currentSigningKeyId();
       if (kid === signerKid) return;

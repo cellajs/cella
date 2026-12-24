@@ -51,7 +51,7 @@ export interface CarouselItemData {
   isLocal?: boolean;
   /** Stored description blocks. */
   description?: string | null;
-  /** The file is only on its uploader's device: the slide names the uploader, and `url` is empty. */
+  /** The file is only on its uploader's device: the slide states the uploader, and `url` is empty. */
   pendingUpload?: PendingUpload;
   /** The file as uploaded, which Download saves; without it, Download saves `url`. */
   original?: { url: string; attachmentId?: string; context: RefContext };

@@ -9,7 +9,7 @@ vi.mock('~/lib/server-down-store', () => ({ serverDownStore: { getState: () => (
 
 const { ApiError } = await import('~/lib/api');
 const { createClientConfig } = await import('~/lib/api-client');
-const { onReadsRateLimited, recordRateLimit } = await import('~/lib/rate-limits');
+const { onReadsRateLimited, noteRateLimit } = await import('~/lib/rate-limits');
 const { getConsentDetails } = await import('~/modules/auth/oauth-interaction');
 
 const { fetch: clientFetch } = createClientConfig({});
@@ -85,7 +85,7 @@ describe('API client error responses', () => {
 describe('API client read rate limit', () => {
   afterEach(() => {
     onReadsRateLimited(() => {});
-    recordRateLimit(readResponse(999));
+    noteRateLimit(readResponse(999));
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });

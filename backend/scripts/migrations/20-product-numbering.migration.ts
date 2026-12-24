@@ -95,7 +95,7 @@ END $$;`,
     ];
   });
 
-  // Before the function stops naming its table: a type that left `numberedProducts` would have every write rejected.
+  // Before the function stops listing its table: a type that left `numberedProducts` would have every write rejected.
   // Only a table that holds such a trigger is locked.
   const dropStaleTriggers = `-- Product numbering: the next number in the row's home channel for a row inserted at 0, a draft as it publishes, or a row that moved
 DO $$

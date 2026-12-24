@@ -2,21 +2,17 @@
 
 import type { z } from '@hono/zod-openapi';
 import type { ChannelEntityType, EntityRole } from 'shared';
-import type { OrgContext, UserContext } from '#/core/context';
+import type { OrgContext } from '#/core/context';
 import { findInvitationsByEmails, type StoredInvitation } from '#/modules/memberships/invitations-queries';
 import { findInviteeAccounts } from '#/modules/memberships/memberships-queries';
-import type { inviteOutcomeSchema, membershipCheckBodySchema } from '#/modules/memberships/memberships-schema';
+import type { inviteOutcomeSchema } from '#/modules/memberships/memberships-schema';
 import { type AccessContext, accessFrom } from '#/permissions/access';
-import { getValidChannel } from '#/permissions/get-valid-channel';
-import { requirePeopleRead } from '#/permissions/readable-people';
-import type { channelRefSchema } from '#/schemas';
 
 type InviteOutcome = z.infer<typeof inviteOutcomeSchema>;
 
 interface PlanContext {
   var: Pick<OrgContext['var'], 'db' | 'organizationId'> & AccessContext['var'];
 }
-type CheckInvitesInput = z.infer<typeof membershipCheckBodySchema> & z.infer<typeof channelRefSchema>;
 
 /** What an invite does with one address, and the row the invite acts on; only the outcome goes on the wire. */
 export type PlannedAddress =
@@ -77,13 +73,4 @@ export function toInviteOutcome(planned: PlannedAddress): InviteOutcome {
   const { createdAt, declinedAt } = planned.invitation;
   if (planned.outcome === 'resend') return { email: planned.email, outcome: 'resend', invitedAt: createdAt };
   return { email: planned.email, outcome: 'declined', invitedAt: createdAt, declinedAt: declinedAt ?? undefined };
-}
-
-/** What an invite would do with each address; nothing is written or sent. */
-export async function checkInvitesOp(ctx: UserContext & OrgContext, { emails, channelId, channelType }: CheckInvitesInput) {
-  const { entity } = await getValidChannel(ctx, channelId, channelType, 'update');
-  requirePeopleRead(ctx, channelType, entity);
-
-  const plan = await planInvites(ctx, { emails, entity, channelType, draft: true });
-  return { outcomes: plan.map((item) => toInviteOutcome(item.outcome === 'add' ? { ...item, outcome: 'invite' } : item)) };
 }

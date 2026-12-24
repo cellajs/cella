@@ -13,7 +13,7 @@ const listening = new Set<number>();
 /** Edits by mutation id, until every subscriber that was listening has heard them. */
 const edits = new Map<string, { sentAt: number; waiting: Set<number> }>();
 
-/** Subscribers read each announcement in the slot the frontend's scheduler takes in the server's spread window. */
+/** Subscribers read each announcement in the slot the frontend's scheduler takes in the server's jitter window. */
 export default defineScenario({
   description: 'how long until every subscriber of an organization has heard of a change and can fetch it',
   phases: [

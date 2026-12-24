@@ -1,10 +1,10 @@
 // review:reviewed by:flipvanhaaren (2026-12-16, e8025978)
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rateLimitWaitMs, recordRateLimit } from '~/lib/rate-limits';
+import { noteRateLimit, rateLimitWaitMs } from '~/lib/rate-limits';
 
 const report = (left: string, policy: string, status = 200) =>
-  recordRateLimit(new Response(null, { status, headers: { RateLimit: left, 'RateLimit-Policy': policy } }));
+  noteRateLimit(new Response(null, { status, headers: { RateLimit: left, 'RateLimit-Policy': policy } }));
 
 describe('reported rate limits', () => {
   afterEach(() => {

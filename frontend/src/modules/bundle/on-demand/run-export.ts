@@ -43,7 +43,7 @@ function serverRejectionOf(error: unknown): ExportRejection | null {
     return rejected(error.reason === 'volume_too_large' || error.reason === 'params_too_large' ? 'too_large' : 'invalid_request');
   }
   if (error.type === 'bundle_unavailable') return rejected(error.reason === 'packer_rejected' ? 'packer_unavailable' : 'bundle_unavailable');
-  // A rejected start names no file, and a missing file maps to `file_unreadable` too
+  // A rejected start identifies no file, and a missing file maps to `file_unreadable` too
   if (error.status === 404 && error.entityType === 'attachment') return rejected('file_unreadable');
   return null;
 }

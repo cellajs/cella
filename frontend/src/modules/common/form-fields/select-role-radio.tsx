@@ -17,7 +17,7 @@ function RoleSegment({ role }: { role: EntityRole }) {
   const { t } = useTranslation();
   const labelId = useId();
 
-  // A `FormItem` around the group names every radio after the field's label.
+  // A `FormItem` around the group labels every radio with the field's label.
   return (
     <SegmentedControlItem value={role} aria-labelledby={labelId}>
       <span id={labelId}>{t(role)}</span>

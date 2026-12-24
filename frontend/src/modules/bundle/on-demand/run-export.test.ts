@@ -38,7 +38,7 @@ vi.mock('~/lib/monitoring', async (importOriginal) => ({
 }));
 vi.mock('sdk', async (importOriginal) => ({ ...(await importOriginal<typeof import('sdk')>()), ...sdk }));
 
-// The packer's tus endpoint: an upload succeeds on the next tick, fails for a path the test names, or goes silent once
+// The packer's tus endpoint: an upload succeeds on the next tick, fails for a path the test specifies, or goes silent once
 vi.mock('tus-js-client', () => ({
   defaultOptions: {},
   Upload: class {

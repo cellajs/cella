@@ -130,7 +130,7 @@ describe("Another user's organizations, where the caller sees them (memberUserId
       expect(data).toBeUndefined();
     }
 
-    // The menu-order default names the reader's own menu; another user's list comes in name order.
+    // The menu-order default specifies the reader's own menu; another user's list comes in name order.
     const byMenu = await listFor({ orderBy: 'displayOrder asc' });
     expect(byMenu.response.status).toBe(200);
     expect(idsOf(byMenu)).toEqual(pair);

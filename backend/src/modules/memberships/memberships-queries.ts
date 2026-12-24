@@ -134,7 +134,7 @@ export const updateMembershipRole = async (ctx: DbContext, { id, role, by }: { i
 /**
  * Deletes memberships of the request's organization by id; an organization one removes its user's memberships below.
  * @returns Every membership it deleted.
- * @throws AppError 409 `write_conflict` when a row named with its role has gone or holds another: nothing is deleted.
+ * @throws AppError 409 `write_conflict` when a row listed with its role has gone or holds another: nothing is deleted.
  */
 export const deleteMembershipsByIds = async (
   ctx: { var: Pick<OrgContext['var'], 'db' | 'organizationId'> },

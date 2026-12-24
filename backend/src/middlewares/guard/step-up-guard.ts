@@ -28,7 +28,7 @@ export const stepUpCodeGuard = stepUpKindGuard(
   `The user confirms it's them on this session in the last ${stepUpMinutes} minutes: with a passkey or TOTP code if they have one, otherwise an emailed code. Without a second factor, a fresh sign-in is not enough.`,
 );
 
-/** For actions that hand out lasting access: minting an API key, creating or re-enabling a service account. */
+/** For actions that hand out lasting access: generating an API key, creating or re-enabling a service account. */
 export const stepUpFactorGuard = stepUpKindGuard(
   'factor',
   'stepUpFactorGuard',

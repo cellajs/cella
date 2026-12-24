@@ -33,7 +33,7 @@ function dispositionOf(type: 'inline' | 'attachment', filename: string | null): 
  * @param filename - The name a browser saves the file under; null saves it under its key.
  * @param expiresIn - Seconds the URL lives from `signingDate`.
  * @param signingDate - The moment its lifetime counts from; now when absent.
- * @throws AppError 500 `server_error` for a `blob:` key, which names no stored object.
+ * @throws AppError 500 `server_error` for a `blob:` key, which identifies no stored object.
  */
 export async function getSignedUrlFromKey(
   Key: string,
@@ -45,7 +45,7 @@ export async function getSignedUrlFromKey(
     signingDate,
   }: { bucketName: string; contentType: string | null; filename: string | null; expiresIn?: number; signingDate?: Date },
 ): Promise<string> {
-  if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });
+  if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key identifies no stored object to sign' });
 
   const type = contentType?.toLowerCase() ?? '';
   const response = inlineTypePattern.test(type)
@@ -60,7 +60,7 @@ export async function getSignedUrlFromKey(
  * @throws AppError 500 `server_error` for a `blob:` key.
  */
 export async function getFetchUrlFromKey(Key: string, bucketName: string): Promise<string> {
-  if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key names no stored object to sign' });
+  if (Key.startsWith('blob:')) throw new AppError(500, 'server_error', 'error', { message: 'A blob: key identifies no stored object to sign' });
   const command = new GetObjectCommand({ Bucket: bucketName, Key, ResponseContentType: 'application/octet-stream' });
   return s3SignedUrl(getS3Client(), command, { expiresIn: urlLifetimeSeconds });
 }

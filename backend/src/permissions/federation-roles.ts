@@ -29,7 +29,7 @@ export const administersNothing = (
 
 /**
  * Rejects a config whose least privileged organization role administers anything: a federation gives that role.
- * @throws Error naming the role and what it administers.
+ * @throws Error stating the role and what it administers.
  */
 export const validateLeastRoleAdministersNothing = (entityHierarchy: EntityHierarchy = hierarchy, policies: PolicyMatrix = policyMatrix) => {
   const least = resolveHierarchy(entityHierarchy).hierarchy.getLeastPrivilegedRole('organization');

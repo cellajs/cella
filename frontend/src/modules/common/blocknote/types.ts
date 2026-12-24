@@ -33,7 +33,7 @@ export type MediaUpload =
   | { mediaMode: 'public-no-attachment'; templateId: UploadTemplateId }
   | {
       mediaMode: 'public-attachment' | 'private-attachment';
-      /** Creates the rows of the uploaded files. The editor awaits it before a block names a row. */
+      /** Creates the rows of the uploaded files. The editor awaits it before a block identifies a row. */
       persist: (attachments: Attachment[]) => void | Promise<void>;
       /** Opens the entity whose description this is. */
       openEntity?: () => void;
@@ -43,7 +43,7 @@ export type MediaUpload =
 export interface DocumentFiles {
   /** Storage prefix of the document's media: its organization id, or `systemUploadPrefix` for a system document. */
   organizationId: string;
-  /** A file group's download name, without `.zip`; when absent, the date names it. */
+  /** A file group's download name, without `.zip`; when absent, the date is its name. */
   zipName?: string;
   /** Separates the file groups and open text files of two documents that share block ids; editor and read-only render share it. */
   documentKey?: string;

@@ -2,7 +2,7 @@
 
 import i18n from 'i18next';
 import { appConfig } from 'shared';
-import { readLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
+import { fetchLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import { useAttachmentCreateMutation } from '~/modules/attachment/query';
 import type { AttachmentHomeIds } from '~/modules/attachment/types';
@@ -41,7 +41,7 @@ export const useAttachmentsUploadDialog = (channel: EnrichedChannel) => {
 
     // A web page becomes a link row with no upload.
     const link: LinkSource = {
-      read: (url) => readLinkAttachment(url, { organizationId, homeIds }),
+      read: (url) => fetchLinkAttachment(url, { organizationId, homeIds }),
       add: async (attachment) => createAttachments.mutate([attachment]),
     };
 

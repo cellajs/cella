@@ -27,7 +27,7 @@ import {
   getCollab,
   getCollabs,
   leaveCollab,
-  recordRejection,
+  noteRejection,
   sendFrame,
   setCatchUpHandler,
   withDocumentLock,
@@ -450,10 +450,10 @@ export async function runCompaction(collab: CollabSession): Promise<CompactionRe
         removed: (ids) => {
           for (const id of ids) collab.seen.delete(id);
         },
-        materialized: () => recordRejection(collab, 'ok'),
+        materialized: () => noteRejection(collab, 'ok'),
       });
       if (result === 'retired' || result === 'reseeded') endCollab(collab, result);
-      else recordRejection(collab, result);
+      else noteRejection(collab, result);
       return result;
     } catch (err) {
       log.error(`Compaction failed for ${docKey(collab.doc)}`, { err });

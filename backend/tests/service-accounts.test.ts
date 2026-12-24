@@ -188,7 +188,7 @@ describe('Service accounts and API keys', async () => {
     expect(serialized).not.toContain(hashToken(key));
   });
 
-  it('names the user who issued a key, at creation and in the list', async () => {
+  it('identifies the user who issued a key, at creation and in the list', async () => {
     const { org, user, headers, account, apiKey } = await issueKey();
     expect(apiKey.createdBy).toMatchObject({ id: user.id, kind: 'user' });
 

@@ -31,7 +31,7 @@ interface BuiltFilter {
 const selectable = <V extends string>(options: FilterOption<V>[], isChosen: (value: V) => boolean): SearchOption[] =>
   options.map(({ chipIcon: _, ...option }) => ({ ...option, isSelected: isChosen(option.value) }));
 
-/** The chip shows the value itself while no option names it, e.g. before the options are read. */
+/** The chip shows the value itself while no option matches it, e.g. before the options are read. */
 const chipOf = <V extends string>(key: string, options: FilterOption<V>[], value: V, onRemove: () => void): SearchChip => {
   const option = options.find((entry) => entry.value === value);
   return { key: `${key}:${value}`, group: key, value, label: option?.label ?? value, icon: option?.chipIcon, onRemove };

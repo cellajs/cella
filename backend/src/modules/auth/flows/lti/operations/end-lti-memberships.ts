@@ -10,7 +10,7 @@ import { findLtiContextPeopleBefore, releaseLtiContextMemberships } from '#/modu
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { holdConnection } from '#/modules/connections/connections-queries';
 import { deleteLoneOrganizationMembership, deleteMembershipsByIds } from '#/modules/memberships/memberships-queries';
-import { afterMembershipsRemoved } from '#/modules/memberships/operations/delete-memberships';
+import { afterMembershipsRemoved } from '#/modules/memberships/operations/batch-delete-members';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import { lockIdentityKey } from '#/modules/user/identities-queries';
 import { administersNothing } from '#/permissions/federation-roles';

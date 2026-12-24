@@ -9,7 +9,7 @@ import type { RowSelection } from '~/modules/common/data-table/use-row-selection
 /** Grid columns with a required `key`; the grid filters out hidden entries. */
 export interface TableColumn<TData> extends Column<TData> {
   key: string;
-  /** The CSV cell; without it the export writes the row field named by `key`. */
+  /** The CSV cell; without it the export writes the row field under `key`. */
   exportValue?: (row: TData) => string | number | null | undefined;
 }
 

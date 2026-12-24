@@ -35,7 +35,7 @@ const includedSchema = (entityType: ChannelEntityType) => {
   });
 };
 
-// Required: the compiler names every response builder below the organization that leaves out `inheritedToolsConfig`.
+// Required: the compiler lists every response builder below the organization that leaves out `inheritedToolsConfig`.
 const withInheritedLayer = (included: ReturnType<typeof includedSchema>, entityType: ChannelEntityType) =>
   included.extend({
     inheritedToolsConfig: channelToolsConfigSchema(entityType).describe(

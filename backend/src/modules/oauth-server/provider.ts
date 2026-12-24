@@ -14,7 +14,7 @@ import { amrOf, cookieSecrets, knownAuthMethods, stepUpProofs } from '#/modules/
 import { appClientProperties, clientKindOf, DrizzleAdapter, ltiInstallationOf } from '#/modules/oauth-server/adapter';
 import { usedGrantRejection } from '#/modules/oauth-server/grant-policy';
 import { appInteractionPolicy } from '#/modules/oauth-server/interaction-policy';
-import { readSigningJwks } from '#/modules/oauth-server/keystore';
+import { findSigningJwks } from '#/modules/oauth-server/keystore';
 import { findGrantSignIn } from '#/modules/oauth-server/oauth-server-queries';
 import { parseResource, type ResourceRef, resourceUri } from '#/modules/oauth-server/resources';
 import { revokeGrant } from '#/modules/oauth-server/revoke-grant';
@@ -143,7 +143,7 @@ async function providerFetch(input: string | URL | Request, init: RequestInit = 
 
 /** Creates the `node-oidc-provider` instance backed by the app keystore and Drizzle adapter. */
 export async function createProvider(): Promise<Provider> {
-  const jwks = await readSigningJwks();
+  const jwks = await findSigningJwks();
 
   const configuration: Configuration = {
     adapter: DrizzleAdapter,
@@ -226,7 +226,7 @@ export async function createProvider(): Promise<Provider> {
     extraTokenClaims: async (ctx, token) => {
       const aud = Array.isArray(token.aud) ? token.aud[0] : token.aud;
       const resource = parseResource(aud ?? '');
-      // Reject unrecognized resource audiences before minting a token.
+      // Reject unrecognized resource audiences before issuing a token.
       if (!resource) throw new errors.InvalidTarget();
       if ('accountId' in token && token.accountId) {
         // Include consenting session sign-in metadata for tenant auth-method checks.

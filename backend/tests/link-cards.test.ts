@@ -217,7 +217,7 @@ describe('Link cards', async () => {
     expect((await ask()).response.status).toBe(429);
   });
 
-  it('never names the URL in a log line or an error body', async () => {
+  it('never states the URL in a log line or an error body', async () => {
     const logged = (['info', 'warn', 'error'] as const).map((severity) => vi.spyOn(log, severity));
     site['https://example.org/hidden-marker-redirect'] = () =>
       new Response(null, { status: 302, headers: { Location: 'https://internal.example/' } });

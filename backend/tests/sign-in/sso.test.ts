@@ -41,7 +41,7 @@ import { clearCookieStore, clearDatabase, mockCookieStore, setTestConfig } from 
 
 setTestConfig({ enabledAuthMethods: ['passkey', 'sso'], selfRegistration: false });
 
-// The federation is out of reach: the mock returns the claims a test hands it and echoes `state` and the IdPs the start names.
+// The federation is out of reach: the mock returns the claims a test hands it and echoes `state` and the IdPs the start lists.
 vi.mock('#/modules/auth/flows/sso/helpers/federation-client', () => ({
   createFederationAuthorizationUrl: vi.fn(async (_federation: unknown, { state, loginHint }: { state: string; loginHint?: string }) => {
     const url = new URL('https://connect.test.surfconext.nl/oidc/authorize');
@@ -65,7 +65,7 @@ vi.mock('#/modules/auth/core/federations/federations', async (importOriginal) =>
       clientId: 'test.projectcampus.com',
       clientSecret: 'test-secret',
       redirectUri: `${appConfig.apiAuthUrl}/sso/callback`,
-      // A new app's config names no federation, so the MFA test's acr comes from here.
+      // A new app's config specifies no federation, so the MFA test's acr comes from here.
       mfaAcr: ['https://refeds.org/profile/mfa'],
     }),
   };
@@ -685,7 +685,7 @@ describe('SSO sign-in through an institution', async () => {
       await expectRejection(await signInThrough(connection.id), 409, 'sso_email_exists');
 
       setTestConfig({ enabledAuthMethods: ['passkey', 'sso'] });
-      await expectRejection(await recover(), 400, 'forbidden_auth_method');
+      await expectRejection(await recover(), 400, 'invalid_auth_method');
       setTestConfig({ enabledAuthMethods: ['passkey', 'magic', 'sso'] });
 
       expect((await recover()).response.status).toBe(200);
@@ -698,7 +698,7 @@ describe('SSO sign-in through an institution', async () => {
       await db.update(emailsTable).set({ lastProvenVia: 'surfconext' }).where(eq(emailsTable.email, studentEmail));
       await requireSso(organization.id);
 
-      // The institution proved the address and its tenant excludes magic links: a request mints no magic link.
+      // The institution proved the address and its tenant excludes magic links: a request issues no magic link.
       expect((await call(sendMagicLink, { body: { email: studentEmail }, headers: defaultHeaders })).response.status).toBe(204);
       expect(await magicTokensOf(user.id)).toHaveLength(0);
 

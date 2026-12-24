@@ -34,7 +34,7 @@ export const linkExpiresText = (lng: string, kind: LinkTokenKind) =>
 export const invitePreviewText = (lng: string) =>
   i18n.t('backend:email.invite_preview', { lng, duration: spanText(lng, tokenPolicies.invitation.ttl), ...plainText });
 
-/** Key suffix naming the organization beside a channel; an email about an organization passes no `organizationName`. */
+/** Key suffix for text that states the organization beside a channel; an email about an organization passes no `organizationName`. */
 export const organizationScope = (organizationName?: string) => (organizationName ? '_in_organization' : '');
 
 /** Translated HTML telling a reader what to do when the email was not their doing. */

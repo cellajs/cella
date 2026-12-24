@@ -261,7 +261,7 @@ async function queryAsRuntimeRole<T = Record<string, unknown>>(organizationId: s
 
 /**
  * Counts the rows `statement` touches as `runtime_role`, in a transaction that always rolls back.
- * @param organizationId - The organization the transaction names; empty for none.
+ * @param organizationId - The organization the transaction specifies; empty for none.
  */
 async function rowsTouched(organizationId: string, statement: string): Promise<number> {
   let touched = Number.NaN;
@@ -485,7 +485,7 @@ const rlsSuiteReady = await (async () => {
         await expect(unwrapDrizzle(insert)).rejects.toThrow(/row-level security policy/);
       });
 
-      it('must not reach another tenant with an UPDATE that names no row', async () => {
+      it('must not reach another tenant with an UPDATE that matches no row', async () => {
         // With no WHERE or RETURNING no read check runs: the policy's expression alone keeps tenant A's row untouched.
         expect(await rowsTouched(emptyOrganizationId, `UPDATE ${fixture.table} SET name = 'Reached'`)).toBe(0);
         expect(await rowsTouched('', `UPDATE ${fixture.table} SET name = 'Reached'`)).toBe(0);
@@ -562,7 +562,7 @@ const rlsSuiteReady = await (async () => {
       });
     });
 
-    // Every column naming a channel below the organization carries the organization in its foreign key.
+    // Every column identifying a channel below the organization carries the organization in its foreign key.
     type ChannelRow = TestEntityHierarchyPlan['seedChannelRows'][number];
     // Typed wide: with no channel below the organization the filter infers `never`.
     const subOrganizationTypes: ChannelRow['channelType'][] = appConfig.channelEntityTypes.filter((type) => type !== 'organization');
@@ -608,13 +608,13 @@ const rlsSuiteReady = await (async () => {
       column: string;
       foreignId: string;
       localId: string;
-      /** Inserts a new row of tenant A whose column names `channelId`. */
+      /** Inserts a new row of tenant A whose column holds `channelId`. */
       insert: (channelId: string) => Promise<unknown>;
       /** The seeded row of tenant A a move rewrites and the id to restore; null where a trigger freezes the column. */
       moved: { rowId: string; channelId: string | null } | null;
     }
 
-    /** The case of `column` on `table`; none for a column naming the organization. */
+    /** The case of `column` on `table`; none for a column identifying the organization. */
     const referenceCase = (
       table: string,
       column: string,
@@ -724,7 +724,7 @@ const rlsSuiteReady = await (async () => {
     );
 
     it.each(channelIdCases('organization', organizationAId, organizationBId))(
-      'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+      'must not insert, as runtime_role, a $name row of tenant A whose channel_id identifies a channel of tenant B',
       async ({ insert, constraint }) => {
         await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
       },
@@ -750,12 +750,15 @@ const rlsSuiteReady = await (async () => {
         await cleanupEntityHierarchy(maintenanceDb, ...[...channelPairs.values()].flatMap(({ foreign, local }) => [foreign.plan, local.plan]));
       });
 
-      it.each(channelReferenceCases)('must not insert a row of tenant A whose $name names a channel of tenant B', async ({ insert, foreignId }) => {
-        await expect(unwrapDrizzle(insert(foreignId))).rejects.toThrow(/foreign key constraint/i);
-      });
+      it.each(channelReferenceCases)(
+        'must not insert a row of tenant A whose $name identifies a channel of tenant B',
+        async ({ insert, foreignId }) => {
+          await expect(unwrapDrizzle(insert(foreignId))).rejects.toThrow(/foreign key constraint/i);
+        },
+      );
 
       it.each(subOrganizationChannelIdCases)(
-        'must not insert, as runtime_role, a $name row of tenant A whose channel_id names a channel of tenant B',
+        'must not insert, as runtime_role, a $name row of tenant A whose channel_id identifies a channel of tenant B',
         async ({ insert, constraint }) => {
           await expect(unwrapDrizzle(insert())).rejects.toMatchObject({ code: '23514', constraint });
         },
@@ -927,7 +930,7 @@ const rlsSuiteReady = await (async () => {
   describe('Tenant removal', () => {
     it('must not let runtime_role remove a tenant or its organization', async () => {
       const statements = [
-        sql`SELECT remove_due_tenant(${organizationAId})`,
+        sql`SELECT delete_due_tenant(${organizationAId})`,
         sql`DELETE FROM organizations WHERE id = ${organizationAId}`,
         sql`DELETE FROM tenants WHERE id = ${organizationAId}`,
       ];

@@ -30,7 +30,7 @@ describe('countDescriptionBlocks', () => {
       // External media URL: counted, but contributes no attachment id
       media('video', 'https://example.com/clip.mp4'),
       media('image', a1, a1),
-      // A link is an attachment too: its tile names the row
+      // A link is an attachment too: its tile identifies the row
       media('linkCard', 'https://example.com/post', a9),
     ]);
 
@@ -159,7 +159,7 @@ describe('deriveDescription', () => {
     expect(deriveDescription(JSON.stringify([{ type: 'paragraph', content: [mention(stored.toUpperCase())] }])).mentions).toEqual([stored]);
   });
 
-  it('ignores mention ids that are not UUIDs, so a hand-written node or attribute names no recipient', () => {
+  it('ignores mention ids that are not UUIDs, so a hand-written node or attribute identifies no recipient', () => {
     expect(deriveDescription('<span data-mention-id="not-a-uuid">@ X</span>').mentions).toEqual([]);
     expect(deriveDescription(JSON.stringify([{ type: 'paragraph', content: [mention('not-a-uuid')] }])).mentions).toEqual([]);
   });

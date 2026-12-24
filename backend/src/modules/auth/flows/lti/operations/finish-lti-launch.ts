@@ -130,7 +130,7 @@ const createContextChannel = async (txCtx: DbContext, { connection, organization
 
 /**
  * Provisions the launch's person into the context's channel, created now where the plan says so, and applies their role.
- * @throws AppError 403 `lti_member_limit`, 403 `restrict_by_app`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
+ * @throws AppError 403 `lti_member_limit_reached`, 403 `restrict_by_app`, 403 `channel_archived`, 409 `write_conflict`; see `finishLtiLaunchOp`.
  */
 const enterLtiContext = async (
   txCtx: DbContext,
@@ -140,7 +140,7 @@ const enterLtiContext = async (
   const provisioning = { via: 'launch', signedInAt } as const;
   const memberQuota = tenant.restrictions.quotas.user;
   const provisioned = await provisionLtiPerson(txCtx, { connection, organization, memberQuota, person, provisioning });
-  if (!provisioned) throw new AppError(403, 'lti_member_limit', 'warn', { meta: { connectionId: connection.id } });
+  if (!provisioned) throw new AppError(403, 'lti_member_limit_reached', 'warn', { meta: { connectionId: connection.id } });
   const { userId, seat } = provisioned;
   const { channel, created } =
     'channel' in plan
@@ -198,7 +198,7 @@ const enterWithoutContext = async (txCtx: DbContext, facts: LaunchFacts) => {
  *   connection's tenant or its organization is missing, 403 `lti_launch_no_context` for a launch without a context
  *   by a person the tenant does not know as a member, 403 `lti_launch_no_roles` for a person `ltiContextRole` maps to
  *   no role, 403 `channel_archived` for a person the launch would add to a channel archived or below an archived one,
- *   403 `lti_member_limit` for a person who needs a seat while none is left, 403 `restrict_by_app` for a context whose
+ *   403 `lti_member_limit_reached` for a person who needs a seat while none is left, 403 `restrict_by_app` for a context whose
  *   channel would pass the tenant's quota of its type, 401 `lti_platform_unknown` when the connection is deleted during
  *   the launch, 409 `write_conflict` when another launch gave the context another channel, and what
  *   `findLaunchConnection` and `validateLtiLaunch` throw.

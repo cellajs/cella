@@ -18,11 +18,11 @@ export type LinkAttachment = Attachment & { linkCard: NonNullable<Attachment['li
 export const isLinkAttachment = (attachment: Attachment): attachment is LinkAttachment => attachment.linkCard !== null;
 
 /**
- * Reads the page at `url` into a link attachment no request has created yet, at the address the API chose for its card.
+ * Fetches the page at `url` into a link attachment no request has created yet, at the address the API chose for its card.
  * Its `name` is the page's title, empty when the page gave none worth showing: the Link tab then asks for one.
- * @returns null when the address is no page the API reads: a file, a page that fails, or anything but https. Offline too: the read would wait for the connection.
+ * @returns null when the address is no page the API fetches: a file, a page that fails, or anything but https. Offline too: the fetch would wait for the connection.
  */
-export const readLinkAttachment = async (
+export const fetchLinkAttachment = async (
   url: string,
   { organizationId, homeIds }: QueryOrgContext & { homeIds?: AttachmentHomeIds },
 ): Promise<LinkAttachment | null> => {

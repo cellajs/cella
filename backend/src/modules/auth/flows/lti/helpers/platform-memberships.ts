@@ -201,7 +201,7 @@ const readMemberPages = async (
  * @returns Members with an issue if truncated or skipped, or a rejection for the key, URL, access token, or list.
  * @throws AppError 400 `outbound_request_failed` for an unexpected response or no response.
  */
-export const readLtiMembers = async (
+export const fetchLtiMembers = async (
   connection: LtiConnection,
   membershipsUrl: string,
   options: ReadLtiMembersOpts = {},

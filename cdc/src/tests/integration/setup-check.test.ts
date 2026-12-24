@@ -126,7 +126,7 @@ describe.skipIf(!ready)('Replication setup check: the role of CDC (integration)'
     const problems = await checkAs('runtime_role');
 
     expect(problems).toContain('role runtime_role lacks REPLICATION');
-    // The problem names the tables: the log says where the sequence values would go missing.
+    // The problem lists the tables: the log says where the sequence values would go missing.
     expect(problems).toContainEqual(expect.stringMatching(/^role runtime_role does not bypass row-level security on: .*\battachments\b/));
     expect(problems).toHaveLength(2);
   });

@@ -624,7 +624,7 @@ a.bn-file-tile-face,
   color: var(--muted-foreground);
   text-decoration: none;
 }
-/* A link's chip names its site beside the site's icon, and cuts a long name at the tile's edge. */
+/* A link's chip states its site beside the site's icon, and cuts a long name at the tile's edge. */
 .bn-file-tile-extension[data-kind="link"] {
   max-width: calc(100% - 0.75rem);
   overflow: hidden;

@@ -43,7 +43,7 @@ describe('invitation address handover', async () => {
     expect(await db.select().from(membershipsTable).where(eq(membershipsTable.userId, victim.id))).toHaveLength(1);
     expect(await db.select().from(emailsTable).where(eq(emailsTable.email, planted))).toEqual([]);
 
-    // A magic link to the planted address names no user: opening it signs up a new account.
+    // A magic link to the planted address identifies no user: opening it signs up a new account.
     const attackerBrowser = new CookieJar();
     const asked = await call(sendMagicLink, { body: { email: planted }, headers: defaultHeaders });
     expect(asked.response.status).toBe(204);

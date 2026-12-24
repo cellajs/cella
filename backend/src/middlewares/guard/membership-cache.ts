@@ -26,17 +26,17 @@ export const loadMemberships = async (userId: string, bindingsVersion: string): 
   if (cached?.version === bindingsVersion) return cached.memberships;
 
   return coalesce(`memberships:${userId}:${bindingsVersion}`, async () => {
-    const { version, memberships } = await readMemberships(userId);
+    const { version, memberships } = await findMemberships(userId);
     if (version !== undefined) membershipCache.set(userId, { version, memberships });
     return memberships;
   });
 };
 
 /**
- * The user's memberships in undeleted tenants with the bindings version they hold at, read in one statement.
+ * The user's memberships in undeleted tenants with the bindings version they hold at, queried in one statement.
  * @returns No `version` when no actor row has the id.
  */
-export async function readMemberships(userId: string): Promise<{ version?: string; memberships: GuardVariables['memberships'] }> {
+export async function findMemberships(userId: string): Promise<{ version?: string; memberships: GuardVariables['memberships'] }> {
   const query = baseDb
     .select({
       version: actorsTable.bindingsVersion,

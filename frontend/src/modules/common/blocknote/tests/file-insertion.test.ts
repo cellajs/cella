@@ -498,7 +498,7 @@ describe('what a failed or waiting upload puts in', () => {
     expect([levelsOf(editor.document), editor.document]).toEqual([left, draft]);
   });
 
-  // HTML copied from the document's blocks names their ids: a failed paste of it left blocks sharing an id
+  // HTML copied from the document's blocks holds their ids: a failed paste of it left blocks sharing an id
   it('must not give a failed paste the ids of blocks already in the document', async () => {
     uploadAttachmentFiles.mockRejectedValue(new Error('rejected'));
     const editor = createPastingEditor();
@@ -563,7 +563,7 @@ describe('a paste in the mounted editor', () => {
     ['a list item holding a quote', '# Notes\n\n- a\n\n  > quoted\n- b\n\nend'],
     ['a list item holding a code block', '# Notes\n\n- a\n\n  ```\n  code\n  ```\n- b\n\nend'],
     ['a hard break', '# Notes\n\nline one  \nline two'],
-    ['a fence naming its language by alias', '# Notes\n\n```ts\nconst a = 1;\n```'],
+    ['a fence specifying its language by alias', '# Notes\n\n```ts\nconst a = 1;\n```'],
     ['a flat checklist', '- [ ] a\n- [x] b'],
     ['spaced stars', 'Total: 2 * 3 * 4 items\n\n- one\n- two'],
     ['an escaped mark', 'Use \\*literal\\* stars\n\n- one\n- two'],

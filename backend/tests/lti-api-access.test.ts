@@ -154,7 +154,7 @@ describe('LTI installation API access', async () => {
     assertion?: string;
   }
 
-  /** A `private_key_jwt` `client_credentials` request; it names no resource unless given: LTI tools name none. */
+  /** A `private_key_jwt` `client_credentials` request; it specifies no resource unless given: LTI tools specify none. */
   async function requestToken(
     ltiTool: LtiTool,
     { scope = ltiNrps.scope, resource, key = ltiToolKey, audience = appConfig.oauthUrl, expiresIn = 120, assertion, headers }: TokenRequest = {},
@@ -242,7 +242,7 @@ describe('LTI installation API access', async () => {
   }
 
   // Contract: ltijs and pylti1.3 read the membership container (spec section 2.1) and page it by the `Link` header.
-  it('names the members in the NRPS claim, and a token for the registered key pages them as an NRPS membership container', async () => {
+  it('lists the members in the NRPS claim, and a token for the registered key pages them as an NRPS membership container', async () => {
     const org = await orgWithAdmin();
     const member = await createFactorOrgUser(org.org.id, `lti-${nanoid(8)}`, memberRole);
     const ltiTool = await installLtiTool(org);
@@ -332,7 +332,7 @@ describe('LTI installation API access', async () => {
     expect(configuration.scopes_supported).toContain(ltiNrps.scope);
   });
 
-  it('names no members in the launch of an LTI tool granted no scope', async () => {
+  it('lists no members in the launch of an LTI tool granted no scope', async () => {
     const org = await orgWithAdmin();
     const ltiTool = await installLtiTool(org, { approval: { releasedFields: [], grantedScopes: [] } });
     expect((await launch(ltiTool))[ltiClaims.namesRoleService]).toBeUndefined();
@@ -391,7 +391,7 @@ describe('LTI installation API access', async () => {
   });
 
   describe('the token endpoint rejects', () => {
-    // Attack: an installation acts only once approved, and stops when disabled, for tokens minted before too.
+    // Attack: an installation acts only once approved, and stops when disabled, for tokens issued before too.
     it('a pending or disabled installation, and one that asked for no scope', async () => {
       const org = await orgWithAdmin();
       const pending = await installLtiTool(org, { approval: null, placed: false });
@@ -400,11 +400,11 @@ describe('LTI installation API access', async () => {
       expect(await requestToken(unscoped, { scope: '' })).toMatchObject({ status: 401, body: { error: 'invalid_client' } });
 
       const ltiTool = await installLtiTool(org);
-      const minted = await tokenOf(ltiTool);
+      const issued = await tokenOf(ltiTool);
       const accountPath = { ...org.path, serviceAccountId: ltiTool.installationId };
       await call(updateServiceAccount, { path: accountPath, body: { status: 'disabled' }, headers: org.headers });
       expect(await requestToken(ltiTool)).toMatchObject({ status: 401, body: { error: 'invalid_client' } });
-      await expectRejection(await readMembers(org, minted), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, issued), 401, 'unauthorized');
     });
 
     // Attack: a token carries at most the admin's grant; on the wire only LTI service scope names are known.
@@ -416,17 +416,17 @@ describe('LTI installation API access', async () => {
       }
     });
 
-    // Attack: a grant taken away stops the tokens minted under it at their next request, not at their expiry.
-    it('a scope taken away, and stops a token minted before at its next request', async () => {
+    // Attack: a grant taken away stops the tokens issued under it at their next request, not at their expiry.
+    it('a scope taken away, and stops a token issued before at its next request', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
-      const minted = await tokenOf(ltiTool);
-      expect((await readMembers(org, minted)).response.status).toBe(200);
+      const issued = await tokenOf(ltiTool);
+      expect((await readMembers(org, issued)).response.status).toBe(200);
 
       const path = { ...org.path, ltiInstallationId: ltiTool.installationId };
       const narrowed = await call(updateLtiInstallation, { path, body: { grantedScopes: [] }, headers: org.headers });
       expect(narrowed.data).toMatchObject({ requestedScopes: ['member:read'], grantedScopes: [] });
-      await expectRejection(await readMembers(org, minted), 401, 'unauthorized');
+      await expectRejection(await readMembers(org, issued), 401, 'unauthorized');
       expect(await requestToken(ltiTool)).toMatchObject({ status: 400, body: { error: 'invalid_scope' } });
     });
 
@@ -448,7 +448,7 @@ describe('LTI installation API access', async () => {
     });
 
     // Attack: a client sets the host the provider builds its token endpoint from; only a published audience passes.
-    it('an audience at the host a request names, which a forged host header sets, and takes the published addresses', async () => {
+    it('an audience at the host a request specifies, which a forged host header sets, and takes the published addresses', async () => {
       const org = await orgWithAdmin();
       const ltiTool = await installLtiTool(org);
       const rejectedAs = { status: 401, body: { error: 'invalid_client' } };
@@ -456,7 +456,7 @@ describe('LTI installation API access', async () => {
       expect(await requestToken(ltiTool, { audience: `${oauth.issuer}/token` })).toMatchObject(rejectedAs);
       const forged = { 'X-Forwarded-Host': 'attacker.example.com', 'X-Forwarded-Proto': 'https' };
       expect(await requestToken(ltiTool, { audience: 'https://attacker.example.com/oauth/token', headers: forged })).toMatchObject(rejectedAs);
-      // The provider takes the token endpoint only at the host the request names: the public host a proxy forwards.
+      // The provider takes the token endpoint only at the host the request specifies: the public host a proxy forwards.
       const { host, protocol } = new URL(appConfig.oauthUrl);
       const proxied = { 'X-Forwarded-Host': host, 'X-Forwarded-Proto': protocol.replace(':', '') };
       expect((await requestToken(ltiTool, { audience: `${appConfig.oauthUrl}/token`, headers: proxied })).status).toBe(200);

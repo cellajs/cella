@@ -30,7 +30,7 @@ async function findSecretTables(): Promise<[SecretColumnTable, PgTable][]> {
   }
   return objectKeys(secretColumnsByTable).map((name) => {
     const table = byName.get(name);
-    if (!table) throw new Error(`secretColumnsByTable names ${name}, which no *-db.ts file declares`);
+    if (!table) throw new Error(`secretColumnsByTable lists ${name}, which no *-db.ts file declares`);
     return [name, table];
   });
 }

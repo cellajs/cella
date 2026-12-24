@@ -48,7 +48,7 @@ export const apiKeysTable = defineTable(
   ],
 );
 
-// `revokedBy` stays in the table for the audit trail: a response names no writer by its raw id.
+// `revokedBy` stays in the table for the audit trail: a response identifies no writer by its raw id.
 const { revokedBy: _revokedBy, ...responseColumns } = servedColumns(apiKeysTable);
 /** Every column but the hash and `revokedBy`: what any response may carry. */
 export const servedApiKeyColumns = responseColumns;

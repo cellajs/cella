@@ -127,6 +127,6 @@ this skill inside the raak checkout, whose shot list writes the four files to it
   button over an entity without a cover. `tidyHeader` in `cella/screenshots.ts` hides both.
 - A Base UI switch keeps a 1x1 off-screen checkbox, and that is what carries the `id`. Clicking `#keepNavOpen` fails
   with "element is outside of the viewport" after 30 seconds; reach for `getByRole('switch', { name })`.
-- Every run mints a session and signs it out at the end, and the account page lists it as another "Unnamed device"
+- Every run issues a session and signs it out at the end, and the account page lists it as another "Unnamed device"
   while it runs. That is why `settings` frames the authentication card and not the sessions card above it.
 - To drive the app beyond a screenshot (breakpoints, scroll behavior), the `verify` skill has the rest.

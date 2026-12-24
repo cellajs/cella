@@ -20,7 +20,7 @@ export const nullChannelIdColumns = recordFromKeys(channelIdColumnKeys, () => nu
  * @param row - New row image, or old row image for a hard delete.
  */
 function actorOf(row: Record<string, unknown>, action: ActivityAction): string | null {
-  // Tombstone records who deleted the row; null when removed by retention.
+  // Tombstone records who deleted the row; null when deleted by retention.
   if (getStringValue(row, 'deletedAt')) return getStringValue(row, 'deletedBy');
   if (action === 'create') return getStringValue(row, 'createdBy');
   // Null `updatedBy` indicates a server-driven write.

@@ -4,7 +4,7 @@ import type { UserContext } from '#/core/context';
 import { recordSecurityEvent } from '#/modules/activities/record-security-event';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
 import { findUserSessions } from '#/modules/auth/core/sessions/sessions-queries';
-import { requireStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
+import { requireStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 
 /**
  * Revokes the current user's sessions; revoking sessions other than the current one requires step-up.

@@ -13,7 +13,7 @@ export const processServices = ['api', 'mcp', 'oauth', 'jobs', 'migrate', ...app
 
 export type ProcessService = (typeof processServices)[number];
 
-/** Secrets only some services read; `serviceSecrets` names those services. */
+/** Secrets only some services read; `serviceSecrets` lists those services. */
 const serviceSecretNames = [
   'CDC_SECRET',
   'YJS_TOKEN_PRIVATE_KEY',

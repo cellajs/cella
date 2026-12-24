@@ -44,9 +44,9 @@ const event = (action: 'create' | 'update' | 'delete', rows: ActivityRow[]) =>
     trace: null,
   });
 
-/** A client learns of a change to an embedded row only from the hint, which names every row of the message. */
+/** A client learns of a change to an embedded row only from the hint, which lists every row of the message. */
 describe('buildStreamChange: the propagation hint of an embedded product', () => {
-  it('names the one row of a single-row message', () => {
+  it('lists the one row of a single-row message', () => {
     expect(buildStreamChange(event('update', [row('a1', 7)])).propagation).toMatchObject({
       embeddedProductType: 'attachment',
       update: ['a1'],
@@ -86,7 +86,7 @@ describe('buildStreamChange: the propagation hint of an embedded product', () =>
 describe('buildStreamChange: a frame past the row cap', () => {
   const many = (count: number, seq: (index: number) => number) => Array.from({ length: count }, (_, index) => row(`a${index}`, seq(index)));
 
-  it('names every row at the cap', () => {
+  it('lists every row at the cap', () => {
     const change = buildStreamChange(
       event(
         'update',
@@ -98,7 +98,7 @@ describe('buildStreamChange: a frame past the row cap', () => {
     expect(change.overflow).toBeNull();
   });
 
-  it('names the range of a create past it, and no row or hint', () => {
+  it('identifies the range of a create past it, and no row or hint', () => {
     const change = buildStreamChange(
       event(
         'create',
@@ -109,7 +109,7 @@ describe('buildStreamChange: a frame past the row cap', () => {
     expect(change).toMatchObject({ rows: [], propagation: null, overflow: { afterSeq: 99, untilSeq: 100 + maxStreamChangeRows * 2 } });
   });
 
-  it('names 25 deleted rows by id and no range, and 401 by none', () => {
+  it('lists 25 deleted rows by id and no range, and 401 by none', () => {
     const named = buildStreamChange(
       event(
         'delete',
@@ -128,14 +128,14 @@ describe('buildStreamChange: a frame past the row cap', () => {
     expect(unnamed.overflow).toEqual({ afterSeq: null, untilSeq: null, subjectIds: null });
   });
 
-  it('weighs at most a quarter of the pending limit of a stream at the most ids it names, as a frame of full rows does', () => {
+  it('weighs at most a quarter of the pending limit of a stream at the most ids it lists, as a frame of full rows does', () => {
     // Entity ids are UUIDs: the id is the whole weight of a row here.
     const rows = Array.from({ length: maxStreamChangeIds }, (_, index) => row(generateId(), index + 1));
     const bytes = Buffer.byteLength(JSON.stringify(buildStreamChange(event('update', rows))));
 
     expect(bytes).toBeLessThan(maxPendingStreamBytes / 4);
 
-    // A full row names its writer and its write by ids; the write's field timestamps stay off the frame.
+    // A full row identifies its writer and its write by ids; the write's field timestamps stay off the frame.
     const fieldTimestamps = { name: '1763456789012:0003:abcdefgh', description: '1763456789012:0004:abcdefgh' };
     const full = Array.from({ length: maxStreamChangeRows }, (_, index) => ({
       ...row(generateId(), index + 1),

@@ -35,7 +35,7 @@ export const RadioCards: Story = {
   ),
 };
 
-/** A fieldset names its tiles with a legend and reports an error below them. */
+/** A fieldset labels its tiles with a legend and reports an error below them. */
 export const FieldSetExample: Story = {
   render: () => (
     <FieldSet>

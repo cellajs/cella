@@ -19,7 +19,7 @@ export interface DialogData {
     overlay?: boolean;
   };
   title?: ReactNode;
-  /** Names the dialog for assistive technology alone: the header and its close X stay out of view. */
+  /** Labels the dialog for assistive technology alone: the header and its close X stay out of view. */
   titleHidden?: boolean;
   description?: ReactNode;
   className?: string;

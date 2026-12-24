@@ -460,7 +460,7 @@ describe('runRetention() collection of unreferenced owned rows', () => {
     await clearDatabase();
   });
 
-  it('soft-deletes a row past its period that no existing host of its organization names, and keeps every other', async () => {
+  it('soft-deletes a row past its period that no existing host of its organization lists, and keeps every other', async () => {
     const user = await createTestUser('retention-unreferenced@example.com');
     const organization = await createTestOrganization();
     const elsewhere = await createTestOrganization();

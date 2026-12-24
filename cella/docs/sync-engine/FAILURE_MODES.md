@@ -27,7 +27,7 @@ A duplicate handler at one tier or an unhandled gap is marked **`Open finding`**
 | Unseen counts miss creates (incomplete range or reconnect) | | Request exact server recount (`flushGroup`, `handleStreamCatchup`) | |
 | Write exceeds single-event cap | Create/update sends `overflow` range; delete/move-out lists IDs up to `maxStreamChangeIds` | Past ID cap, delete/move-out invalidates lists, recounts unseen, drops child details (`removeEntityDetailsBelow`). **Open finding:** stored files remain | |
 | Channel deleted while user only has access to a nested channel | | Offline: catchup sees signal counter and invalidates lists (`handleChannelDeleted`) | |
-| Durable signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`recordProcessedSignal`) | |
+| Durable signal missed (disconnect, cascade, older process, or handler error) | | Catchup compares signal counter and runs handler once (`noteProcessedSignal`) | |
 | Embedded update missed offline or past hint cap | | Catchup returns propagation hints (`buildPropagationHints`); past cap, host lists refetch (`invalidateEmbeddingHosts`) | |
 | List or detail fetch overlaps live patches | Re-apply mid-flight sync patches before returning response (`repeatOnceRead`) | Mid-flight invalidation or cancelled fetch re-invalidates query | |
 

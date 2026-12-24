@@ -44,7 +44,7 @@ The frontend uses the same OpenAPI 3.1 REST API documented in `/docs/schemas`. F
 - **Concurrency (`ETag`):** Single channels and products return a strong `ETag`. Sending `If-Match` on writes rejects stale edits with `412 precondition_failed` (no-op writes keep the tag; batches do not use `If-Match`). `GET` with `If-None-Match` returns `304`.
 - **Paging:** List endpoints return an opaque `nextPageToken` bound to the query (`pageToken` on subsequent requests; tampered tokens return `invalid_page_token`).
 - **Mirroring:** Product range fetches (`afterSeq` / `untilSeq`) stream changes in commit order with tombstones for deletions ([Sync engine](./SYNC_ENGINE.md#selective-sync)). Initial mirrors start at `afterSeq=-9007199254740991` to include unsequenced rows; absences longer than the activity window require a full refetch.
-- **Updates & idempotency:** `PATCH` follows JSON Merge Patch for channels and field operations for products. Product creates accept client-minted UUID v7 IDs for idempotent retries; server-minted resources (tenants, service accounts, API keys, connections, LTI resource links) omit IDs and are never queued offline.
+- **Updates & idempotency:** `PATCH` follows JSON Merge Patch for channels and field operations for products. Product creates accept client-generated UUID v7 IDs for idempotent retries; server-created resources (tenants, service accounts, API keys, connections, LTI resource links) omit IDs and are never queued offline.
 
 Breaking field changes ship only in releases marked breaking in the changelog; the API serves only the current OpenAPI shape.
 

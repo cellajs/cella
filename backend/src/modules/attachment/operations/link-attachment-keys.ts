@@ -12,7 +12,7 @@ import { withActorRef } from '#/modules/actors/actor-refs';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { updateAttachment } from '#/modules/attachment/attachment-queries';
 import type { AttachmentResponse, attachmentLinkKeysBodySchema } from '#/modules/attachment/attachment-schema';
-import { namesUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
+import { liesInUploaderStorage, sameKeys } from '#/modules/attachment/helpers/storage-key';
 import { storedFileSize } from '#/modules/attachment/helpers/stored-file';
 import { getValidProduct } from '#/permissions/get-valid-product';
 import { log } from '#/utils/logger';
@@ -32,7 +32,7 @@ export async function linkAttachmentKeysOp(
     // The bytes and the upload token are the uploader's, so no one else can name where they are stored.
     if (entity.createdBy !== actorId) throw new AppError(403, 'forbidden', 'warn', { entityType: 'attachment' });
 
-    if (!namesUploaderStorage(keys, entity.organizationId, actorId)) {
+    if (!liesInUploaderStorage(keys, entity.organizationId, actorId)) {
       throw new AppError(400, 'invalid_request', 'warn', { entityType: 'attachment', meta: { reason: 'storage_key' } });
     }
 

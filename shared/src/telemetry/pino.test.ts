@@ -130,7 +130,7 @@ describe('ids on exported logs', () => {
     ['a key outside the table as written', { itemCount: 2, 'activity.subject_id': 'a1' }, { itemCount: 2, 'activity.subject_id': 'a1' }],
     ['a dotted key over its camelCase twin', { 'user.id': 'u2', userId: 'u1' }, { 'user.id': 'u2' }],
     ['a dotted key over its camelCase twin written first', { organizationId: 'o1', 'organization.id': 'o2' }, { 'organization.id': 'o2' }],
-  ])('names %s', (_name, fields, attributes) => {
+  ])('identifies %s', (_name, fields, attributes) => {
     const record = toLogRecord({ time: 1, level: 30, msg: 'Done', ...fields }, { messageKey: 'msg', levels: { labels: { 30: 'info' } } });
     expect(record.attributes).toEqual(attributes);
   });

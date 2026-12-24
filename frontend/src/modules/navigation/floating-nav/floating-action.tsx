@@ -13,7 +13,7 @@ import { useNavigationStore } from '~/modules/navigation/navigation-store';
 interface FloatingActionProps {
   icon: IconComponent;
   label: string;
-  /** Names the action for a screen reader when `label` alone is too short. */
+  /** Labels the action for a screen reader when `label` alone is too short. */
   ariaLabel?: string;
   /** Shown as a count on the button's corner. */
   badge?: number;

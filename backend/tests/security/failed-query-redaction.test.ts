@@ -72,7 +72,7 @@ describe('failed queries in telemetry', () => {
   });
 });
 
-/** A unique violation's `detail` names the colliding value: the error log line keeps only the code and constraint. */
+/** A unique violation's `detail` states the colliding value: the error log line keeps only the code and constraint. */
 describe('rejected writes in the error log', () => {
   it("must not log a colliding value via a database error's detail", () => {
     // Built at run time: the test proves this value never reaches a log line.
@@ -88,7 +88,7 @@ describe('rejected writes in the error log', () => {
     const lines = logged.lines.filter((line) => line.includes('resource_already_exists'));
     expect(lines).toHaveLength(1);
     expect(lines.join('\n')).not.toContain(taken);
-    // Positive control: the line names the database's code and constraint.
+    // Positive control: the line states the database's code and constraint.
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({ pgCode: '23505', pgConstraint: 'emails_email_unique' });
   });
 });

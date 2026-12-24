@@ -49,7 +49,7 @@ export function RenderEnumSelect<TRow extends { id: string; name?: string | null
   const normalized: SelectDrawerOption<TValue>[] = options.map((value) => ({ value, label: renderOption(value) }));
 
   if (isMobile) {
-    // The sheet covers the row, so it names the row it edits
+    // The sheet covers the row, so it states the row it edits
     const lead =
       row.name && typeof column.name === 'string' ? (
         <NamedText i18nKey="c:change_field.text" name={row.name} values={{ field: column.name }} />

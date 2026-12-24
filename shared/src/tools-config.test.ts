@@ -20,7 +20,7 @@ describe('mergeSlotArrangements', () => {
     ],
     ['an empty layer between two others changes nothing', [{ order: ['a', 'b'] }, undefined, { order: ['b'] }], { order: ['b', 'a'], hidden: [] }],
     [
-      'an id named twice, in one layer or in several, once',
+      'an id listed twice, in one layer or in several, once',
       [
         { order: ['a', 'a', 'b'], hidden: ['x', 'x'] },
         { order: ['b', 'b'], hidden: ['x'] },

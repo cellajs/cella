@@ -5,8 +5,8 @@ import { stepUpGuard, sysAdminGuard, userGuard } from '#/middlewares/guard';
 import { bulkPointsLimiter, singlePointsLimiter } from '#/middlewares/rate-limiter/limiters';
 import {
   emailIdParamSchema,
-  factorRemovedSchema,
-  identitiesRemovedSchema,
+  factorDeletedSchema,
+  identitiesDeletedSchema,
   identityIdParamSchema,
   meAuthSchema,
   recoverableFactorParamSchema,
@@ -50,27 +50,27 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     request: { body: jsonBody(toggleMfaBodySchema) },
     responses: { 200: json('User', userSchema) },
   }),
-  removeMyIdentity: xRoute({
+  deleteMyIdentity: xRoute({
     method: 'delete',
     path: '/identities/{identityId}',
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Remove institution identity',
+    summary: 'Delete institution identity',
     description:
-      'Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.',
+      'Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.',
     request: { params: identityIdParamSchema },
-    responses: { 204: { description: 'Identity removed' } },
+    responses: { 204: { description: 'Identity deleted' } },
   }),
-  removeMyEmail: xRoute({
+  deleteMyEmail: xRoute({
     method: 'delete',
     path: '/emails/{emailId}',
     xGuard: [userGuard, stepUpGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: 'Remove sign-in email',
+    summary: 'Delete sign-in email',
     description:
-      'Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.',
+      'Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.',
     request: { params: emailIdParamSchema },
-    responses: { 204: { description: 'Email address removed' } },
+    responses: { 204: { description: 'Email address deleted' } },
   }),
   revokeUserSessions: xRoute({
     method: 'delete',
@@ -83,26 +83,26 @@ export const authAccountRoutes = createXRoutes(['auth', 'cella'], {
     request: { params: userIdParamSchema },
     responses: { 200: json('Sessions revoked', sessionsRevokedSchema), ...errors(404) },
   }),
-  removeUserFactor: xRoute({
+  deleteUserFactor: xRoute({
     method: 'delete',
     path: '/users/{userId}/factors/{factor}',
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: "Remove user's lost factor",
+    summary: "Delete user's lost factor",
     description:
-      'Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.',
+      'Deletes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.',
     request: { params: recoverableFactorParamSchema },
-    responses: { 200: json('Factor removed', factorRemovedSchema), ...errors(404) },
+    responses: { 200: json('Factor deleted', factorDeletedSchema), ...errors(404) },
   }),
-  removeUserIdentities: xRoute({
+  deleteUserIdentities: xRoute({
     method: 'delete',
     path: '/users/{userId}/identities',
     xGuard: [userGuard, sysAdminGuard],
     xRateLimiter: [singlePointsLimiter],
-    summary: "Remove user's identities",
+    summary: "Delete user's identities",
     description:
-      'Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.',
+      'Deletes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.',
     request: { params: userIdParamSchema },
-    responses: { 200: json('Identities removed', identitiesRemovedSchema), ...errors(404) },
+    responses: { 200: json('Identities deleted', identitiesDeletedSchema), ...errors(404) },
   }),
 });

@@ -5,7 +5,7 @@ import { getMaintenanceDb } from '#/db/db';
 import { retentionBatches } from '#/db/retention-batches';
 import { appRetentionSteps } from '#/db/retention-steps.app';
 import { writeTransaction } from '#/db/write-transaction';
-import { removeExpiredChannels } from '#/modules/entities/operations/remove-expired-channels';
+import { deleteExpiredChannels } from '#/modules/entities/operations/delete-expired-channels';
 import { deleteQuietTenants } from '#/modules/tenants/operations/delete-quiet-tenants';
 import { deleteInactiveAccounts } from '#/modules/user/operations/delete-inactive-accounts';
 import { log } from '#/utils/logger';
@@ -14,7 +14,7 @@ import { log } from '#/utils/logger';
  * What ends by a rule that takes more than one statement, in order: a removed channel ends memberships, and an account
  * left without one may then go the same night.
  */
-const lifecycleSteps = [removeExpiredChannels, deleteInactiveAccounts, deleteQuietTenants];
+const lifecycleSteps = [deleteExpiredChannels, deleteInactiveAccounts, deleteQuietTenants];
 
 /**
  * Runs the app's retention steps, repeats each batch statement until it touches no row, then runs the lifecycle steps:

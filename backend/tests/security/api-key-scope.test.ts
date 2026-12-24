@@ -21,7 +21,7 @@ import {
 import { createAppClient } from '../test-client';
 import { clearSecurityTestData, createFactorOrgUser } from './helpers';
 
-/** An API key is also its account's client secret: a token minted with it stays within the key's scopes. */
+/** An API key is also its account's client secret: a token issued with it stays within the key's scopes. */
 
 describe('API key scopes at the token endpoint', async () => {
   const call = await createAppClient();
@@ -65,7 +65,7 @@ describe('API key scopes at the token endpoint', async () => {
     expect(row.name).toBe(account.org.name);
   });
 
-  it('keeps read under a write scope: a write key may mint a read token', async () => {
+  it('keeps read under a write scope: a write key may be issued a read token', async () => {
     const account = await adminAccountWithKey(['attachment:write']);
     const token = await verifyAccessToken(await tokenFor(account, 'attachment:read attachment:write organization:read'), [
       { type: 'api', organizationId: account.org.id },
@@ -73,7 +73,7 @@ describe('API key scopes at the token endpoint', async () => {
     expect(token.scopes.sort()).toEqual(['attachment:read', 'attachment:write']);
   });
 
-  it('lets an unscoped key mint any scope it asks for (positive control)', async () => {
+  it('issues an unscoped key any scope it asks for (positive control)', async () => {
     const account = await adminAccountWithKey('all');
     const jwt = await tokenFor(account, 'organization:write');
     expect((await verifyAccessToken(jwt, [{ type: 'api', organizationId: account.org.id }])).scopes).toEqual(['organization:write']);

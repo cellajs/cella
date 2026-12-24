@@ -7,7 +7,7 @@ import { listAttachments } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { baseDb } from '#/db/db';
-import { mintMissingSigningKeys, readSigningJwks, rotateSigningKeys } from '#/modules/oauth-server/keystore';
+import { findSigningJwks, issueMissingSigningKeys, rotateSigningKeys } from '#/modules/oauth-server/keystore';
 import { resourceUri } from '#/modules/oauth-server/resources';
 import { signingKeysTable } from '#/modules/oauth-server/signing-keys-db';
 import { isoDateAgo } from '#/utils/iso-date';
@@ -24,7 +24,7 @@ interface SigningKey {
   privateKey: CryptoKey | Uint8Array;
 }
 
-/** A key minted like the keystore's keys but with no row: a key taken out of the keystore. */
+/** A key generated like the keystore's keys but with no row: a key taken out of the keystore. */
 async function removedKey(): Promise<SigningKey> {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const kid = await calculateJwkThumbprint({ ...(await exportJWK(publicKey)), alg: 'RS256', use: 'sig' });
@@ -37,8 +37,8 @@ describe('signing key rotation', async () => {
   let current: SigningKey;
 
   beforeAll(async () => {
-    await mintMissingSigningKeys();
-    const [currentJwk] = (await readSigningJwks()).keys;
+    await issueMissingSigningKeys();
+    const [currentJwk] = (await findSigningJwks()).keys;
     current = { kid: currentJwk.kid ?? '', privateKey: await importJWK(currentJwk, 'RS256') };
   });
 

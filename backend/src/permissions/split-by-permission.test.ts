@@ -58,7 +58,7 @@ describe('splitByPermission', () => {
     expect(outcome(split)).toEqual({ allowedIds: ['own'], rejectedIds: ['denied', 'missing', 'foreign'], allowed: ['own'] });
   });
 
-  it('acts on a row named in another letter case, as the single read does, under the id the row has', async () => {
+  it('acts on a row specified in another letter case, as the single read does, under the id the row has', async () => {
     const stored = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row(stored)]);
 
@@ -76,7 +76,7 @@ describe('splitByPermission', () => {
     expect(outcome(split)).toEqual({ allowedIds: ['readable'], rejectedIds: ['unreadable'], allowed: ['readable'] });
   });
 
-  it('rejects a batch that may act on none of its ids, whatever each id names', async () => {
+  it('rejects a batch that may act on none of its ids, whatever each id identifies', async () => {
     vi.mocked(resolveEntities, { partial: true, deep: true }).mockResolvedValue([row('unreadable')]);
     engineDenies({ read: ['unreadable'] });
 

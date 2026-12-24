@@ -20,7 +20,7 @@ export type ChannelRow = { id: string } & Partial<ChannelIdColumns>;
 
 /**
  * A channel's id and the ids of the channels above it, keyed by channel type.
- * @throws Error for a row that names no organization: a narrowed select must not read as a channel in no organization.
+ * @throws Error for a row that identifies no organization: a narrowed select must not read as a channel in no organization.
  */
 export const channelIdsAt = (channelType: ChannelEntityType, channel: ChannelRow) => {
   const organization = channelType === 'organization' ? channel.id : channel.organizationId;
@@ -52,7 +52,7 @@ const rowConditionWhere = (name: RowConditionName, table: AnyPgTable, actorId: s
 /**
  * Grants as SQL over a table of `entityType` rows, the same match the engine makes for one row.
  * An empty list matches no row: a missing grant never becomes a missing filter.
- * @param actorId - The actor a row condition names, absent for a visitor.
+ * @param actorId - The actor a row condition identifies, absent for a visitor.
  */
 export const grantsWhere = (grants: readonly Grant[], table: AnyPgTable, entityType: string, actorId: string | undefined): SQL => {
   const idColumn = (channelType: ChannelEntityType): PgColumn =>

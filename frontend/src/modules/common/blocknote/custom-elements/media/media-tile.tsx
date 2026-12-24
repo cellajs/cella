@@ -234,7 +234,7 @@ function usePreviewImage(attachmentId: string | undefined, media: RefContext) {
 
 interface LiveTileState {
   file: MediaFile;
-  /** Set while the file uploads, here or on the device its `note` names. */
+  /** Set while the file uploads, here or on the device its `note` identifies. */
   upload: { note?: string } | null;
   preview: string | undefined;
   lone: boolean;

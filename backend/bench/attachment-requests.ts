@@ -35,7 +35,7 @@ export const attachmentProduct: BenchProduct = {
 export const attachmentEdit = (userIndex: number) =>
   attachmentProduct.edit(userIndex % totalAttachments, `bench-attachment-${nanoid(8)}`, { sourceId: uuidv7(), intentMs: Date.now() });
 
-/** A create names only its home channel: the organization comes from the path. */
+/** A create specifies only its home channel: the organization comes from the path. */
 const homeField = homeIdsOf('attachment', benchHome.channelIdColumns);
 
 /** A batch of attachments to create and delete again, with empty keys that name no stored file. */

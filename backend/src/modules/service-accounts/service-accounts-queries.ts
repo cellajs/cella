@@ -142,7 +142,7 @@ export async function countActiveApiKeys(ctx: DbContext, { organizationId }: InT
 }
 
 interface FindApiKeyWithAccountOpts {
-  /** A presented API key by its hash, or the API key an access token names by its id. */
+  /** A presented API key by its hash, or the API key an access token identifies by its id. */
   key: { hash: string } | { id: string };
   /** The account the API key must belong to; any account when omitted. */
   actorId?: string;
@@ -193,7 +193,7 @@ export async function findApiKeysByActor(ctx: DbContext, { actorId }: { actorId:
 }
 
 interface InsertApiKeyOpts {
-  /** Prefix, last four and hash of a generated key (`mintApiKey`); the plaintext is never stored. */
+  /** Prefix, last four and hash of a generated key (`generateApiKey`); the plaintext is never stored. */
   values: InsertApiKeyModel;
 }
 

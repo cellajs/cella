@@ -5,7 +5,7 @@ import { functionSql } from '#/db/sql-objects';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
 /**
- * `remove_due_tenant` is the only delete of a tenant and its organization: the hourly job calls it as the owner, and
+ * `delete_due_tenant` is the only delete of a tenant and its organization: the hourly job calls it as the owner, and
  * `runtime_role` holds neither EXECUTE on it nor DELETE on either table.
  * Dueness is read under the row lock: a lost WHERE in the sweep removes no tenant that is not due.
  */
@@ -25,10 +25,10 @@ END;`;
 
   return {
     tag: 'tenant_removal',
-    title: 'Tenant removal, remove_due_tenant',
-    sql: `-- Tenant removal: remove_due_tenant(id), called by the owner of tenants and organizations
-${functionSql({ name: 'remove_due_tenant', params: 'p_tenant_id uuid', returns: 'boolean', language: 'plpgsql', body })}`,
-    notes: [`Function: remove_due_tenant(uuid) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
+    title: 'Tenant removal, delete_due_tenant',
+    sql: `-- Tenant removal: delete_due_tenant(id), called by the owner of tenants and organizations
+${functionSql({ name: 'delete_due_tenant', params: 'p_tenant_id uuid', returns: 'boolean', language: 'plpgsql', body })}`,
+    notes: [`Function: delete_due_tenant(uuid) → boolean, deleted tenants after ${intervalOf('deletedDays')}`],
   };
 }
 

@@ -66,7 +66,7 @@ When a channel is deleted, its nested channels and products cascade-delete witho
 | --- | --- | --- |
 | `ok` | User can read every row of this product type in the organization | Track frontier and use range fetches |
 | `opaque` | User can read only a subset (partial channel grants or row conditions) | Refetch visible cached lists and invalidate off-screen lists |
-| `forbidden` | User cannot read any rows of this type | Skip the lane |
+| `denied` | User cannot read any rows of this type | Skip the lane |
 
 ### Range response cache
 

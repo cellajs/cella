@@ -1030,7 +1030,7 @@ describe('removeSocket: presence', () => {
 });
 
 describe('compaction', () => {
-  it('runs once after the debounce, names the editors newest first, and deletes exactly the rows it read', async () => {
+  it('runs once after the debounce, lists the editors newest first, and deletes exactly the rows it read', async () => {
     const { ctx: c, doc, key, ws } = seededSession();
     const editor2 = mockSocketContext({ userId: 'user-2', doc });
     await applyFrame(c, ws, buildSyncUpdate(mapUpdate('a', 1)));
@@ -1380,7 +1380,7 @@ describe('catch-up: log rows the session has not relayed', () => {
     gate.release();
     expect(await compaction).toBe('ok');
 
-    // A mixed window: posted, credited to the client, naming the outside write.
+    // A mixed window: posted, credited to the client, identifying the outside write.
     const [, editors, , outsideWriteIds] = vi.mocked(postMaterialize).mock.calls[0];
     expect(editors).toEqual([c.userId]);
     expect(outsideWriteIds).toHaveLength(1);

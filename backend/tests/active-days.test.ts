@@ -24,7 +24,7 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-/** Every request of a day, in any process, names the same active day before; `sends` absent means unknown. */
+/** Every request of a day, in any process, holds the same active day before; `sends` absent means unknown. */
 const cases: { name: string; stored?: ActiveDays; day: string; sends?: string; stores: ActiveDays }[] = [
   { name: 'a first day', day: '2026-12-01', sends: noDayBefore, stores: { last: '2026-12-01', previous: null } },
   {
@@ -157,7 +157,7 @@ describe('stampActiveDays', () => {
     expect(await storedPairs(userId, organizationId)).toEqual({ organization: moved, user: moved });
   });
 
-  /** A span that names no day before counts nowhere: the monitor reads the day before from its own rows. */
+  /** A span that holds no day before counts nowhere: the monitor reads the day before from its own rows. */
   const timesCounted = (spans: { day: string; previousDay?: string }[], from: string) =>
     spans.filter(({ day, previousDay }) => day >= from && previousDay && (previousDay === noDayBefore || previousDay < from)).length;
 
@@ -206,7 +206,7 @@ describe('usageDays', () => {
   it.each([
     ['in a tenant whose kind is not counted', { kind: 'test' }],
     ['for an API key', { proof: 'api_key' }],
-  ] as const)('names the day alone %s, and stamps none', async (_name, scope) => {
+  ] as const)('holds the day alone %s, and stamps none', async (_name, scope) => {
     const seeded = await seed();
 
     expect(usageDays(request(seeded, scope), at)).toEqual({ day: '2026-12-02' });
@@ -214,7 +214,7 @@ describe('usageDays', () => {
   });
 
   // A request in a zone ahead moves the user's pair to a day the organization behind has not reached.
-  it("names the organization's day before alone when the user was last active on a later day in another zone", async () => {
+  it("holds the organization's day before alone when the user was last active on a later day in another zone", async () => {
     const ahead = await seed({ last: '2026-12-01', previous: null });
     const behind = { userId: ahead.userId, organizationId: (await createTestOrganization()).id };
     await baseDb.insert(activeDaysTable).values({ ...behind, lastDay: '2026-11-30' });
@@ -235,7 +235,7 @@ describe('usageDays', () => {
     });
   });
 
-  it('names the day alone after a failed stamp, and stamps no second time', async () => {
+  it('holds the day alone after a failed stamp, and stamps no second time', async () => {
     const seeded = await seed({ last: '2026-12-01', previous: null });
     const execute = vi.spyOn(baseDb, 'execute').mockRejectedValueOnce(new Error('database away'));
     const warn = vi.spyOn(log, 'warn').mockImplementation(() => {});
@@ -247,7 +247,7 @@ describe('usageDays', () => {
   });
 
   // A membership write holds the user's actors row until commit: the stamp waits on that lock, a response never does.
-  it('names the day alone while a row lock holds the stamp, and the days once the stamp is done', async () => {
+  it('lists the day alone while a row lock holds the stamp, and the days once the stamp is done', async () => {
     const seeded = await seed({ last: '2026-12-01', previous: null });
 
     await baseDb.transaction(async (tx) => {

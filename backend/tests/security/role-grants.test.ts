@@ -259,7 +259,7 @@ describe('Role grants above the actor', async () => {
       };
     };
 
-    it("must not promote themselves while this process's cached session still names them at the top role", async () => {
+    it("must not promote themselves while this process's cached session still holds them at the top role", async () => {
       const shared = await fixture('stale');
       const { org, otherAdmin } = shared;
       // A first request caches the other admin's memberships in this process; another process then demotes them.

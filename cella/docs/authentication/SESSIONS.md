@@ -74,7 +74,7 @@ Auth cookies carry active sessions and in-progress sign-in state. `SameSite=Lax`
 
 Server flows such as [demo tenants](../MULTI_TENANCY.md#tenant-kinds) and first-time [LTI](../LTI.md) launches create **anonymous accounts** (no verified email address, no sign-in method); demos sign them in with a bounded **anonymous session**. Unlike a **visitor** (unauthenticated, no actor), an anonymous user is a real actor in `users` with memberships in its assigned tenants.
 
-### Minting and lifecycle
+### Issuing and lifecycle
 
 Server-only helpers in `backend/src/modules/auth/core/anonymous/anonymous-account.ts` create anonymous accounts and sessions:
 
@@ -83,9 +83,9 @@ Server-only helpers in `backend/src/modules/auth/core/anonymous/anonymous-accoun
 
 `createDemo` provides the reference flow: one transaction creates the anonymous account, `demo` tenant, organization, and membership, then runs `organization.created` handlers. First-time LTI launches also call `insertAnonymousUser` alongside an `lti` identity and receive the same route restrictions on `lti` embedded sessions.
 
-Signing out of an `anonymous` session deletes its account: nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `removeDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
+Signing out of an `anonymous` session deletes its account: nothing can sign it back in. Because account deletion never deletes an organization (and fails while the user is the last organization admin), demo sign-out deletes the demo organization first; custom flows making an anonymous account an org admin must do the same. Otherwise, `deleteDueTenants` deletes any anonymous account left without memberships when its last tenant is removed.
 
-Each minting flow enforces its own limits (demos combine `appConfig.demo.perDay`, per-IP limits, and bot protection). Anonymous sessions and accounts without memberships share a 10% cap on total SSE stream capacity.
+Each flow that issues a session enforces its own limits (demos combine `appConfig.demo.perDay`, per-IP limits, and bot protection). Anonymous sessions and accounts without memberships share a 10% cap on total SSE stream capacity.
 
 ### API and route rules
 

@@ -196,7 +196,7 @@ describe('realtime cache ops', () => {
   });
 });
 
-describe('details of rows a frame removes without naming them', () => {
+describe('details of rows a frame removes without listing them', () => {
   afterEach(() => queryClient.clear());
 
   it('must not keep a cached detail of the type below the channel, and leaves those of another channel', () => {
@@ -214,7 +214,7 @@ describe('details of rows a frame removes without naming them', () => {
     expect(queryClient.getQueryData(keys.detail.byId('t1'))).toBeUndefined();
     expect(queryClient.getQueryData(keys.detail.byId('t2'))).toEqual(task('t2', 'p2'));
 
-    // A frame without a channel names the organization, an ancestor of every row.
+    // A frame without a channel identifies the organization, an ancestor of every row.
     removeEntityDetailsBelow(taskType, 'org-1');
     expect(queryClient.getQueryData(keys.detail.byId('t2'))).toBeUndefined();
   });

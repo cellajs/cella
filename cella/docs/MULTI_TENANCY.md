@@ -28,7 +28,7 @@ A table outside RLS is allowlisted with a documented reason (apps register exclu
 Product reads and writes run inside `backend/src/db/tenant-transaction.ts`, which opens a transaction setting the active tenant for RLS. Protected queries outside a tenant helper return zero rows on read and fail or affect zero rows on write:
 
 - `tenantRead` / `tenantWrite`: Request-scoped product reads and writes.
-- `tenantReadById` / `tenantWriteById`: Tenant IDs no request input names (importable only from files allowlisted in `biome.jsonc`).
+- `tenantReadById` / `tenantWriteById`: Tenant IDs no request input identifies (importable only from files allowlisted in `biome.jsonc`).
 - `tenantRead` with `organizationId`: Routes without `tenantGuard`; opens the org's tenant only for an actor bound there (404 otherwise).
 
 Keep all queries inside the callback; product queries filter soft-deleted rows themselves. Nested helpers for the same tenant join the transaction (writes use a savepoint); opening a different tenant or calling inside a non-tenant transaction (such as `writeTransaction`) is rejected.

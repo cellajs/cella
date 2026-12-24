@@ -44,7 +44,7 @@ Pulumi manages **privileged** resources on your operator key: database, VPC, res
 
 `pnpm cella infra apply` builds and pushes the engine image from tracked git files, previews changes and confirms once, applies without touching running machines, verifies DB privileges, and restarts matching `blocked` or `apply needed` targets. Use `pnpm cella infra preview` for a read-only plan (`pnpm cella infra --help` lists debug and mode flags).
 
-The database instance and logical database are protected against accidental replacement or deletion; any plan attempting either fails and names the resource to unprotect intentionally.
+The database instance and logical database are protected against accidental replacement or deletion; any plan attempting either fails and identifies the resource to unprotect intentionally.
 
 ### What needs an apply
 

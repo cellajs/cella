@@ -34,7 +34,7 @@ const bundleStartWindowMs = (appConfig.retention.unfinishedDays * 24 * 60 * 60 *
 /** Paths the browser writes into volume 1 itself, which no file may take. */
 const reservedPathKeys = new Set(bundleReservedPaths.map(bundlePathKey));
 
-/** Paths compare in any letter case, and a file named twice is rejected: the packer would fetch and zip it twice. */
+/** Paths compare in any letter case, and a file listed twice is rejected: the packer would fetch and zip it twice. */
 const requireSafeFiles = (files: StartVolumeInput['files']) => {
   const paths = new Set<string>();
   const named = new Set<string>();
@@ -167,7 +167,7 @@ async function releaseClaim(ctx: OrgContext, claim: Claim) {
  * @throws AppError 404 for a bundle the caller may not read, and alike for a missing or unreadable file.
  * @throws AppError 409 `bundle_status` for a bundle that is ready or failed or past its start window.
  * @throws AppError 409 `bundle_status` for a volume another start holds or that is done.
- * @throws AppError 400 `invalid_request` for a rejected path, a file named twice or a volume number out of range.
+ * @throws AppError 400 `invalid_request` for a rejected path, a file listed twice or a volume number out of range.
  * @throws AppError 400 `invalid_request` for a cap the request breaks, or a volume with no file and no text.
  * @throws AppError 503 `bundle_unavailable`, with `reason: 'packer_rejected'` when Transloadit rejects the Assembly.
  */

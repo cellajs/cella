@@ -50,7 +50,7 @@ const forbidden = { status: 403, type: 'forbidden' };
 interface Row {
   route: string;
   attempt: (as: Session) => Promise<TestResult>;
-  /** The rejection of a foreign id, the same as for an id that names nothing. */
+  /** The rejection of a foreign id, the same as for an id that identifies nothing. */
   rejection?: { status: number; type: string };
   unchanged?: () => Promise<void>;
 }
@@ -190,7 +190,7 @@ describe('Cross-organization API isolation', async () => {
     await unchanged?.();
   });
 
-  it("must not delete org B's attachment via a batch on org A's path that also names the caller's own", async () => {
+  it("must not delete org B's attachment via a batch on org A's path that also lists the caller's own", async () => {
     for (const attacker of [tenant, insider]) {
       const own = generateId();
       const created = await call(batchCreateAttachments, {
@@ -212,7 +212,7 @@ describe('Cross-organization API isolation', async () => {
     }
   });
 
-  it("must not update org B's attachment, or one the caller may not update, via a batch that also names the caller's own", async () => {
+  it("must not update org B's attachment, or one the caller may not update, via a batch that also lists the caller's own", async () => {
     // The admin's own row: the member reads it but may update only its own.
     const adminOwned = generateId();
     const path = { organizationId: tenant.organization.id };

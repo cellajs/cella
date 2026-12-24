@@ -18,7 +18,7 @@ export interface InvitedAddress {
   email: string;
   /** The account holding the address, if any: the email is in that account's language. */
   userId?: string | null;
-  /** The token minted for an address without an account: the email carries its link. */
+  /** The token issued for an address without an account: the email carries its link. */
   rawToken?: string;
 }
 
@@ -28,7 +28,7 @@ interface Sender {
 }
 
 interface ChannelEmailOpts {
-  /** The inviter, named in the email; replies reach their address. Without one the email names the system. */
+  /** The inviter, stated in the email; replies reach their address. Without one the email states the system. */
   sender?: Sender;
   /** The channel and the role it gives. */
   channel: Pick<InvitationModel, 'channelType' | 'channelId' | 'organizationId' | 'role'> & { name: string };
@@ -45,7 +45,7 @@ const readRecipients = async (ctx: DbContext, addresses: InvitedAddress[], defau
     withToken: addresses.flatMap(({ email, userId, rawToken }) =>
       rawToken ? [{ email, lng: lng(userId), inviteLink: tokenLinkUrl('invitation', rawToken) }] : [],
     ),
-    // An account removed after the invitation was planned is named from its address.
+    // An account deleted after the invitation was planned is named from its address.
     accountHolder: ({ email, userId }: InvitedAddress) => ({
       email,
       lng: lng(userId),

@@ -154,7 +154,7 @@ describe('LTI platform', async () => {
     });
     expect(moreTypes).toMatchObject({ response_types: ['id_token'], grant_types: ['implicit', 'client_credentials'] });
 
-    // The domain is a label: the admin sees each launch origin, the key set's origin and each page the request names.
+    // The domain is a label: the admin sees each launch origin, the key set's origin and each page the request lists.
     const offDomain = await registered({
       ...request,
       initiate_login_uri: 'https://login.example.org/lti',
@@ -201,7 +201,7 @@ describe('LTI platform', async () => {
     expect(await db.select().from(oauthClientsTable)).toHaveLength(0);
   });
 
-  // The token names its tenant: no input of the request can place the registration elsewhere.
+  // The token identifies its tenant: no input of the request can place the registration elsewhere.
   it("keeps a registration in the tenant whose admin started it, out of another tenant's reach", async () => {
     const admin = await orgWithUser();
     const other = await orgWithUser();

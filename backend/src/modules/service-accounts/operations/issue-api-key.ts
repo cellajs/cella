@@ -3,7 +3,7 @@
 import { accessScopes } from 'shared';
 import type { ActorContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { countActiveApiKeys, insertApiKey } from '#/modules/service-accounts/service-accounts-queries';
 import type { ApiKeyInput } from '#/modules/service-accounts/service-accounts-schema';
@@ -16,7 +16,7 @@ interface IssueApiKeyOpts {
 }
 
 /**
- * Mints a secret key within the tenant's `apiKey` quota and stores its hash, prefix and last four; `all` stores the offered scopes that exist at issue.
+ * Generates a secret key within the tenant's `apiKey` quota and stores its hash, prefix and last four; `all` stores the offered scopes that exist at issue.
  * @returns The stored key, and the plaintext for the response that shows it once.
  * @throws AppError 409 `installation_takes_no_api_key` for an account with an `oauthClientId` or a `connectionId`.
  * @throws AppError 403 `restrict_by_app` when the tenant already holds its quota of active API keys.
@@ -28,7 +28,7 @@ export async function issueApiKey(ctx: ActorContext, { account, key }: IssueApiK
   // Locked before the count: two creates in one tenant count one after the other.
   await lockTenantQuota(ctx, { organizationId, key: 'apiKey' });
   requireTenantQuota(ctx, 'apiKey', await countActiveApiKeys(ctx, { organizationId }));
-  const { key: secret, parsed } = mintApiKey();
+  const { key: secret, parsed } = generateApiKey();
   const apiKey = await insertApiKey(ctx, {
     values: {
       actorId,

@@ -224,7 +224,7 @@ interface FindInvitationsPageOpts extends OrderBy<typeof invitationListQuerySche
   limit: number;
 }
 
-/** A channel's draft and pending invitations; a row names the invited address, never an account that may hold it. */
+/** A channel's draft and pending invitations; a row holds the invited address, never an account that may hold it. */
 export const findInvitationsPage = async (ctx: DbContext, opts: FindInvitationsPageOpts) => {
   const { db } = ctx.var;
   const { organizationId, channelId, field, direction, offset, limit } = opts;

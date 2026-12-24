@@ -264,7 +264,7 @@ describe('the counters of channel.deleted and channel.updated (getCountDeltas)',
 
     expect(planFlushDeltas(events, h).countDeltasByChannelKey.get('o1')?.['s:channel.updated']).toBe(3);
 
-    // Each change carries its own counter, with which the API names its row to that row's readers.
+    // Each change carries its own counter, with which the API identifies its row to that row's readers.
     const signalCounters = signalCountersOf(events, new Map([['o1', { 's:channel.updated': 12 }]]), h);
     expect(events.map((event) => signalCounters.get(event))).toEqual([
       { 'channel.updated': 10 },

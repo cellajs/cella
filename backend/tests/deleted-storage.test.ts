@@ -8,7 +8,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects, deleteStoredPrefix } from '#/lib/object-storage';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { deletedStorageTable } from '#/modules/entities/deleted-storage-db';
-import { clearDeletedStorage } from '#/modules/entities/operations/clear-deleted-storage';
+import { deleteQueuedStorage } from '#/modules/entities/operations/delete-queued-storage';
 import { runRetention } from '#/modules/entities/operations/run-retention';
 import { organizationsTable } from '#/modules/organization/organization-db';
 import { yjsDocumentsTable } from '#/modules/yjs/yjs-db';
@@ -25,7 +25,7 @@ const deletedPrefixes = () => vi.mocked(deleteStoredPrefix).mock.calls.map(([buc
 
 /**
  * The job deletes a removed row's files for good, however the row left.
- * It takes only keys that row alone named under its organization's prefix.
+ * It takes only keys that row alone held under its organization's prefix.
  */
 describe('Deleted storage', async () => {
   // The routes register the product modules the operations below read.
@@ -63,10 +63,10 @@ describe('Deleted storage', async () => {
     await clearSecurityTestData();
   });
 
-  it("deletes a purged or dropped row's files and documents, never a key an existing row or a seed names", async () => {
+  it("deletes a purged or dropped row's files and documents, never a key an existing row or a seed holds", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-storage');
     const expiredAt = new Date(Date.now() - (appConfig.retention.deletedDays + 1) * 86_400_000).toISOString();
-    // A fresh row: retention collects an old row no host names when attachments are an owned embedding.
+    // A fresh row: retention collects an old row no host lists when attachments are an owned embedding.
     await insert({ original: keyOf('shared.pdf') }, { createdAt: getIsoDate() });
     await insert({ original: keyOf('gone.pdf'), preview: keyOf('shared.pdf') }, { deletedAt: expiredAt, seq: 5 });
     await insert({ original: 'seed/v1/notes/original.txt' }, { deletedAt: expiredAt, seq: 6 });
@@ -76,7 +76,7 @@ describe('Deleted storage', async () => {
 
     await runRetention();
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, dropped));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys()).toEqual(expect.arrayContaining([keyOf('gone.pdf'), keyOf('dropped.pdf')]));
     expect(deletedKeys()).not.toContain(keyOf('shared.pdf'));
@@ -94,7 +94,7 @@ describe('Deleted storage', async () => {
       .update(attachmentsTable)
       .set({ keys: { original: keyOf('cropped.png') }, fileReplacedAt: getIsoDate() })
       .where(eq(attachmentsTable.id, replaced));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys().sort()).toEqual([keyOf('picture-thumbnail.webp'), keyOf('picture.png')]);
     expect(await db.select().from(yjsDocumentsTable).where(eq(yjsDocumentsTable.entityId, replaced))).toHaveLength(1);
@@ -106,7 +106,7 @@ describe('Deleted storage', async () => {
     const attachment = await insert({ original: keyOf('cascaded.pdf') });
 
     await db.delete(organizationsTable).where(eq(organizationsTable.id, tenant.organization.id));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(
       await db
@@ -120,16 +120,16 @@ describe('Deleted storage', async () => {
     }
   });
 
-  it("deletes a deleted row's files, never one its organization's image still names", async () => {
+  it("deletes a deleted row's files, never one its organization's image still holds", async () => {
     const { tenant, keyOf, insert } = await seed('deleted-named-image');
     const banner = keyOf('banner.webp');
     const bannerUrl = `${appConfig.s3.publicCDNUrl}/${banner}`;
     await db.update(organizationsTable).set({ bannerUrl }).where(eq(organizationsTable.id, tenant.organization.id));
-    // The attachment stands in for any row of the organization that names its banner.
+    // The attachment stands in for any row of the organization that holds its banner.
     const attachment = await insert({ original: banner, thumbnail: keyOf('thumbnail.webp') }, { bucketName: appConfig.s3.publicBucketName });
 
     await db.delete(attachmentsTable).where(eq(attachmentsTable.id, attachment));
-    await clearDeletedStorage();
+    await deleteQueuedStorage();
 
     expect(deletedKeys()).toContain(keyOf('thumbnail.webp'));
     expect(deletedKeys()).not.toContain(banner);

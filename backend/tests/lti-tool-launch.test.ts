@@ -17,7 +17,7 @@ import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from
 import { getPgBoss } from '#/lib/pg-boss';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { createSession } from '#/modules/auth/core/sessions/operations/create-session';
-import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import { encodeLaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
 import { ltiLaunchUrl } from '#/modules/auth/flows/lti/helpers/registration-request';
 import { createLtiContextChannel, ltiContextChannelType } from '#/modules/auth/flows/lti/lti-context-channel.app';
@@ -119,7 +119,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .insert(connectionsTable)
       .values({
         id,
-        privateJwk: await mintConnectionKey(id),
+        privateJwk: await generateConnectionKey(id),
         organizationId: org.id,
         kind: 'lti',
         issuer,
@@ -289,7 +289,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
         type: 'lti_launch_invalid',
       },
       {
-        name: 'a valid launch under a state that names another connection',
+        name: 'a valid launch under a state that identifies another connection',
         run: async () => {
           const started = await login(connected);
           const idToken = await sign(launchClaims(connected, started.nonce), connected.platform);
@@ -312,13 +312,13 @@ describe('LTI launch at the app as an LTI tool', async () => {
         type: 'lti_platform_unknown',
       },
       {
-        name: 'another audience beside the client id, with azp naming the client',
+        name: 'another audience beside the client id, with azp identifying the client',
         run: async () => (await launch(connected, { aud: [connected.clientId, 'stranger'], azp: connected.clientId })).response,
         status: 401,
         type: 'lti_launch_invalid',
       },
       {
-        name: 'a header that names no key, signed by the one key of the set',
+        name: 'a header that identifies no key, signed by the one key of the set',
         run: async () => {
           const started = await login(connected);
           const claims = launchClaims(connected, started.nonce);
@@ -717,9 +717,9 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect((await sessionsOf(identity.userId)).map((session) => session.revocationReason)).toEqual(['iframe_closed']);
   });
 
-  // The connection's token goes to the member list address a launch names, on any host the guarded fetch takes.
-  // A launch without the claim keeps the stored address: Moodle names it on some launch paths only.
-  it('keeps the membership address a launch names, also through a launch without it, and asks for a member import after each launch', async () => {
+  // The connection's token goes to the member list address a launch specifies, on any host the guarded fetch takes.
+  // A launch without the claim keeps the stored address: Moodle specifies it on some launch paths only.
+  it('keeps the membership address a launch specifies, also through a launch without it, and asks for a member import after each launch', async () => {
     const connected = await connect(await fakePlatform('platform-a'));
     const membershipsUrl = 'https://school.example.net/api/lti/courses/c1/names_and_roles';
     const teacher = (claim?: Record<string, unknown>) => ({ [ltiClaims.roles]: [lisContextRoles.instructor], [ltiClaims.namesRoleService]: claim });
@@ -758,7 +758,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
     expect(await kept()).toMatchObject({ membershipsUrl });
     expect(send).toHaveBeenCalledWith(ltiMemberImportQueue.name, { contextId }, { singletonKey: contextId, group: { id: connected.connection.id } });
 
-    // NRPS's prose names one version where its example lists them: a single string reads as a list of one.
+    // NRPS's prose states one version where its example lists them: a single string reads as a list of one.
     await launch(connected, teacher({ context_memberships_url: membershipsUrl, service_versions: '2.0' }));
     expect(await kept()).toMatchObject({ membershipsUrl });
   });
@@ -805,7 +805,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
       .values({ userId: member.id, kind: 'lti', organizationId: connected.org.id, provider: connected.issuer, subject: 'lms-member', email: null });
     await limitMembers(connected);
 
-    await expectRejectionPage((await launch(connected)).response, 403, 'lti_member_limit');
+    await expectRejectionPage((await launch(connected)).response, 403, 'lti_member_limit_reached');
     expect(await db.select().from(identitiesTable).where(eq(identitiesTable.provider, connected.issuer))).toHaveLength(1);
     expect((await launch(connected, { sub: 'lms-member' })).response.status).toBe(303);
   });
@@ -951,7 +951,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
 
     const second = await connect(platform, { org: first.org, clientId: 'platform-a-client-again' });
     expect((await launch(second, teacher)).response.status).toBe(303);
-    // The takeover's launch named no member list: the address the old connection named is cleared.
+    // The takeover's launch specified no member list: the address the old connection specified is cleared.
     expect(await courses()).toEqual([
       expect.objectContaining({ id: course.id, connectionId: second.connection.id, channelId: course.channelId, membershipsUrl: null }),
     ]);
@@ -960,7 +960,7 @@ describe('LTI launch at the app as an LTI tool', async () => {
   });
 
   // Attack: another connection's launch writes nothing on the course and queues no import, also past the import period.
-  // An import signs as the connection that named the address and sends its token to that address alone.
+  // An import signs as the connection that specified the address and sends its token to that address alone.
   it("leaves a course another active connection holds as it is, and provisions that connection's people into it", async () => {
     const platform = await fakePlatform('platform-a');
     const first = await connect(platform);

@@ -57,7 +57,7 @@ overrides:
   '@tanstack/query-devtools>solid-js': '-'
   '@tanstack/query-devtools>solid-transition-group': '-'
   '@tanstack/query-devtools>superjson': '-'
-  # express types behind oidc-provider's cookie types, which no code here names.
+  # express types behind oidc-provider's cookie types, which no code here uses.
   '@types/cookies>@types/express': '-'
   domutils@>=1.0.0 <=4.0.2: ^4.1.0
   domutils@>=1.1.0 <=4.0.2: ^4.1.0

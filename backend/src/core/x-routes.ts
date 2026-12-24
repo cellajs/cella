@@ -19,10 +19,10 @@ import {
 } from '#/core/openapi-extensions';
 import {
   checksAuthoringRules,
-  recordCustomVerb,
-  recordDocumentedErrors,
-  recordPatchBody,
-  recordResponseSchemas,
+  noteCustomVerb,
+  noteDocumentedErrors,
+  notePatchBody,
+  noteResponseSchemas,
   requireNoAncestorColumns,
   undeclaredResponseMembers,
 } from '#/core/openapi-validation';
@@ -120,7 +120,7 @@ const toKebabCase = (text: string) => toSnakeCase(text).replaceAll('_', '-');
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** Whether `operationId` leads with the verb's first word and holds its other words after it, in order. */
-const namesVerb = (operationId: string, verb: string) => {
+const holdsVerb = (operationId: string, verb: string) => {
   const [first, ...rest] = verb.split('-');
   let from = first.length;
   return (
@@ -151,7 +151,7 @@ const validateRouteShape = (route: string, { method, path, operationId, request 
       if (!kebabCase.test(verb)) rejectRoute(`the custom verb "${verb}" is not lowercase kebab-case. Rename it, such as ~${toKebabCase(verb)}.`);
       if (method !== 'post' && method !== 'get')
         rejectRoute(`the custom method ${segment} is a ${method}. Make it a post, or a get when it is safe.`);
-      if (!namesVerb(operationId, verb)) {
+      if (!holdsVerb(operationId, verb)) {
         rejectRoute(
           `the operationId does not lead with the verb of ${segment}. Rename the route to start with "${verb.split('-')[0]}" and hold the verb's other words in order, as ~batch-delete takes batchDeleteOrganizations.`,
         );
@@ -221,9 +221,9 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
   const route = `${config.operationId} (${config.method} ${config.path})`;
   validateRouteShape(route, config);
   const verb = /\/~([^/]+)$/.exec(config.path)?.[1];
-  if (verb) recordCustomVerb(verb);
+  if (verb) noteCustomVerb(verb);
   const patchMedia = config.method === 'patch' ? config.request?.body?.content['application/json'] : undefined;
-  if (patchMedia && 'schema' in patchMedia) recordPatchBody(config.operationId, patchMedia.schema);
+  if (patchMedia && 'schema' in patchMedia) notePatchBody(config.operationId, patchMedia.schema);
   // A read declares a limiter only where its own budget differs from the read pace.
   const limited = config.method === 'get' && !config.xRateLimiter?.length ? { ...config, xRateLimiter: [readLimiter] } : config;
   const [authGuard, ...listed] = collectExtensionMiddleware(limited);
@@ -290,8 +290,8 @@ export const createXRoute = <P extends string, R extends Omit<RouteOpts, 'path'>
     }
   }
   const responses = { ...pickShared(owners.keys()), ...config.responses, ...(target && preconditionResponses(target, config.responses[200])) };
-  recordResponseSchemas(config.operationId, responses);
-  recordDocumentedErrors(
+  noteResponseSchemas(config.operationId, responses);
+  noteDocumentedErrors(
     config.operationId,
     Object.keys(responses)
       .map(Number)

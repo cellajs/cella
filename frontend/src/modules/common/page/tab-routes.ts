@@ -70,7 +70,7 @@ interface NavCandidate extends PlacementDescriptor {
 
 const toolParam = (params: unknown) => (isRecord(params) && typeof params.tool === 'string' ? params.tool : undefined);
 
-/** The tab a location opens: the `$tool` param names a tool tab, otherwise the leaf path matches a route tab. */
+/** The tab a location opens: the `$tool` param identifies a tool tab, otherwise the leaf path matches a route tab. */
 export const findActiveTab = <T extends { id: string; path: PageTab['path'] }>(tabs: T[], { toolId, leafPath }: TabLocation) =>
   toolId ? tabs.find((tab) => tab.id === toolId) : tabs.find((tab) => tab.path === leafPath);
 

@@ -191,7 +191,7 @@ export const config = {
 
   apiVersion: 'v1',
   cookieVersion: 'v3',
-  clientCacheVersion: 91,
+  clientCacheVersion: 93,
 
   // Authentication
 

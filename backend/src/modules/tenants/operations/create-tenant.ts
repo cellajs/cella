@@ -21,7 +21,7 @@ interface CreateTenantOpts {
 }
 
 /**
- * Creates a tenant with its one organization, both under one minted id, and the creator as that organization's admin
+ * Creates a tenant with its one organization, both under one generated id, and the creator as that organization's admin
  * in one tenant transaction.
  * `organization.created` handlers run inside it: a throw, a handler's included, leaves no tenant behind.
  */

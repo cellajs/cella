@@ -81,7 +81,7 @@ and the renderers.
   with `organization_id` below the organization, and an index per ancestor below it), adds an index for the list's default
   order, and ends with `tenantPolicy('<name>s', table)`. A secret column (a hash, a token) goes in
   `backend/src/db/secret-columns.app.ts` (pinned). Stored files take an attachment's `bucketName` and `keys`,
-  the one shape the delete trigger queues; a file named in any other column is deleted as an unused upload.
+  the one shape the delete trigger queues; a file held in any other column is deleted as an unused upload.
 - A lazy getter in `backend/src/db/product-tables.app.ts`, which feeds `entityTables`: RLS privileges, the
   CDC publication, triggers and activity tracking follow from it.
 - `<name>-schema.ts` from `attachment-schema.ts`: the response schema (the select schema with
@@ -90,7 +90,7 @@ and the renderers.
   `blockFields` lists the BlockNote columns, empty when there are none. A request array takes a
   `.max()`. `pnpm test:registry` fails an entity type without its contract.
 - `operations/`, one file per operation:
-  - **Create** (`create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
+  - **Create** (`batch-create-attachments.ts`): normalize the items with `await <name>Contract.normalizeCreateItems(ctx, items)`,
     which also rejects a block field with media of another organization.
     `splitReplayedItems(ctx, <name>sTable, items)` runs first, and only its `fresh` items go on:
     per item `resolveRowHome(txCtx, '<name>', item, values)`, which runs the create
@@ -114,7 +114,7 @@ and the renderers.
     policy composes `lockUpdatableRows`, `writeEachRow`, `batchUpdateResponse` and `dispatchUpdated` in its own
     operation. `fieldOps` never specifies an ancestor id column, which the contract rejects at boot: a type whose
     rows change channel takes a `/{<name>Id}/~move` route whose operation calls `moveProductOp`.
-  - **List** (`get-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
+  - **List** (`list-attachments.ts`): the query schema is `productListQuerySchema({ …own params })`,
     with `orderBy: orderByQuerySchema([...fields], '<field> <direction>')` when the list orders. The
     operation takes the query and the `PageSlice` (`offset`, `limit`) that the handler's
     `readListPage` passes it, which also opens and issues the page tokens.
@@ -130,7 +130,7 @@ and the renderers.
     comes from `productListTotal(ctx, '<name>', { unfiltered, countQuery })`, which returns the organization's
     counter for an unfiltered list: `unfiltered` is false under a search, a param or a condition the list
     always adds. A list that always filters passes `exactTotal(countQuery)`.
-  - **Delete** (`delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
+  - **Delete** (`batch-delete-attachments.ts`): one call of `deleteProductsOp` with the product's table
     and the body's `stx`; an `onDelete` callback holds the product's own logic in the transaction, and
     what it returns comes back as `onDeleteResult`. A delete that narrows the ids in the transaction
     calls `splitDeleteByPermission` there, then `tombstoneProducts` with the ids it keeps.
@@ -278,14 +278,14 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
 - **One row** (`to-organization-response.ts`): every operation that returns one channel calls
   `toChannelResponse(ctx, '<name>', row, binding, include)`, which fills its writers, the counts the caller
   may read, the caller's membership and `inheritedToolsConfig`; a module with counts of its own merges them in.
-- **List** (`get-organizations.ts`, `findListedOrganizations`): `resolveChannelListFilters(ctx, '<name>', input)`
+- **List** (`list-organizations.ts`, `findListedOrganizations`): `resolveChannelListFilters(ctx, '<name>', input)`
   decides which rows the list narrows to (the caller's memberships, another user's with `memberUserId` in the
   organizations where the caller sees them, every readable row of one organization with `scope=organization`) and
   rejects the filters that do not fit, among them `scope=organization` without `organizationId`: pass the list's
   `organizationId` in `input`; `channelListQuery(ctx, '<name>', filters)` gives the row filter, the exact total and the sort
-  columns, to which the module adds its own; `readChannelListIncluded(ctx, '<name>', rows, include)` gives each
+  columns, to which the module adds its own; `findChannelListIncluded(ctx, '<name>', rows, include)` gives each
   row's `included`.
-- **Create** (`create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
+- **Create** (`batch-create-organizations.ts`, which needs none of the checks a channel below it runs), in this order:
   read the parents in one query with `resolveEntities` and reject one from another organization;
   `requireCanCreate(ctx, rowToCheckFrom('<name>', { organizationId, <parent>Id }))` before any slug is read: a caller who may not
   create learns nothing of the slugs; `keepItemsWithFreeSlug(ctx, '<name>', items)`, which rejects a taken slug as

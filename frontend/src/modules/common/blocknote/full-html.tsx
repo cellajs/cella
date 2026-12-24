@@ -50,7 +50,7 @@ const renderableBlocks = (nodes: unknown, ctx: MediaRefContext): CustomBlock[] =
         if (!isRecord(node)) return [];
         const children = renderableBlocks(childNodes(node), ctx);
         if (typeof node.type !== 'string' || !isSchemaBlockType(node.type) || isRejectedMediaBlock(node, ctx)) return children;
-        // A node of a schema type keeps its natural shape; BlockNote reads it as the block it names.
+        // A node of a schema type keeps its natural shape; BlockNote reads it as the block it identifies.
         return [{ ...node, children } as CustomBlock];
       })
     : [];

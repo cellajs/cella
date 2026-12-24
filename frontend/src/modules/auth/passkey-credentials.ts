@@ -31,7 +31,7 @@ const requestOptions = (challenge: string, credentials?: PasskeyCredential[]): P
 
 export const isConditionalMediationAvailable = (): Promise<boolean> => browserSupportsWebAuthnAutofill();
 
-/** Passkey autofill: the passkey the user picks names the account. */
+/** Passkey autofill: the passkey the user picks identifies the account. */
 export const startConditionalMediation = async (onCredential: (data: ConditionalMediationResult) => void, signal: AbortSignal) => {
   const { challenge } = await getChallenge({ purpose: 'authentication' });
 

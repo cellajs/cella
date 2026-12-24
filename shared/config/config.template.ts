@@ -203,8 +203,8 @@ export const config = {
    * Identity federations institutions sign in through (`sso`). The key is the session's sign-in method, the identities
    * provider slug and the env prefix of the client secret (`SSO_<KEY>_CLIENT_ID` / `SSO_<KEY>_CLIENT_SECRET`); a
    * federation is live when those are set. Every mode but production signs in through its `sandbox`. A tenant's
-   * connection names one entry and the institution behind it. A new app starts with none; the template's own config
-   * declares `surfconext` as a worked example.
+   * connection identifies one entry and the institution behind it. A new app starts with none; the template's own
+   * config declares `surfconext` as a worked example.
    */
   federations: {} as Record<string, FederationConfig>,
 

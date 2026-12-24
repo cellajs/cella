@@ -10,7 +10,7 @@ export interface Federation extends FederationConfig {
   key: FederationKey;
   clientId: string;
   clientSecret: string;
-  /** One callback for every federation: the state cookie names which one a round trip belongs to. */
+  /** One callback for every federation: the state cookie identifies which one a round trip belongs to. */
   redirectUri: string;
 }
 

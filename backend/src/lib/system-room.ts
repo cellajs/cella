@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { env } from '#/env';
 import { mailer } from '#/lib/mailer';
-import { join, joinedRooms, type MatrixBot, readEncryption, send, whoami } from '#/lib/matrix';
+import { fetchEncryption, join, joinedRooms, type MatrixBot, send, whoami } from '#/lib/matrix';
 import { currentRequestDetails } from '#/lib/request-details';
 import { log } from '#/utils/logger';
 import { type DeliveryNoteStatic, type MatrixMessageContent, renderChatText } from '../../emails/chat-text';
@@ -46,7 +46,7 @@ async function connect({ bot, roomId }: SystemRoom): Promise<string | null> {
     if (!joined.ok) return joined.errcode;
   }
 
-  const encryption = await readEncryption(bot, roomId);
+  const encryption = await fetchEncryption(bot, roomId);
   if (!encryption.ok) return encryption.errcode;
   if (encryption.data) return 'encrypted';
 

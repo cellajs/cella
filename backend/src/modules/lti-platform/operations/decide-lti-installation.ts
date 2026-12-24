@@ -16,7 +16,7 @@ import {
   updateLtiInstallation,
 } from '#/modules/lti-platform/lti-platform-queries';
 import type { UpdateLtiInstallationInput } from '#/modules/lti-platform/lti-platform-schema';
-import { toLtiInstallation } from '#/modules/lti-platform/operations/get-lti-installations';
+import { toLtiInstallation } from '#/modules/lti-platform/operations/list-lti-installations';
 import { getManagedServiceAccount } from '#/modules/service-accounts/operations/get-managed-service-account';
 import { countActiveServiceAccounts } from '#/modules/service-accounts/service-accounts-queries';
 import { lockTenantQuota } from '#/modules/tenants/quota-lock';

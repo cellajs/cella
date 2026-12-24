@@ -62,7 +62,7 @@ export async function resolveAttachmentUrl(
 
 /** Org context a block reference falls back to when the attachment isn't in cache. */
 export interface RefContext {
-  /** The document's media prefix: an organization id, or `systemUploadPrefix`, which names no organization. */
+  /** The document's media prefix: an organization id, or `systemUploadPrefix`, which identifies no organization. */
   organizationId?: string;
 }
 

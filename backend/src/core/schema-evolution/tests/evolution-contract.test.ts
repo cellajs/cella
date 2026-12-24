@@ -28,7 +28,7 @@ beforeAll(() => {
 });
 
 /** A body that sets a share column would open a row past the checks of `~share`. */
-describe('a product body that names a share column', () => {
+describe('a product body that specifies a share column', () => {
   const [entityType] = appConfig.productEntityTypes;
   const createItem = z.object({ id: z.string(), name: z.string() });
 
@@ -39,8 +39,8 @@ describe('a product body that names a share column', () => {
   });
 });
 
-/** An update naming the channel above a row would move the row without the create check in the destination. */
-describe('a body that names the id of a channel above its type', () => {
+/** An update specifying the channel above a row would move the row without the create check in the destination. */
+describe('a body that specifies the id of a channel above its type', () => {
   // The deep fixture's types are typed apart from the app's config; its other suites cast them too.
   const item = 'item' as unknown as ProductEntityType;
   const createItem = z.object({ id: z.string() });

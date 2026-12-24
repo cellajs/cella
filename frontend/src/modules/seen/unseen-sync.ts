@@ -55,7 +55,7 @@ function applyUnfetchableRemovalUnseen(productType: ProductEntityType, entityIds
   else void queryClient.invalidateQueries({ queryKey: seenKeys.unseenCounts });
 }
 
-/** Counts each delivered range and each removal that leaves no row; rows no event named ask for the exact recount. */
+/** Counts each delivered range and each removal that leaves no row; rows no event listed ask for the exact recount. */
 export function subscribeUnseenSync(): () => void {
   const unsubscribes = [
     onSyncedRows(({ productType, organizationId, rows }) => ingestSyncedRows(productType, organizationId, rows)),

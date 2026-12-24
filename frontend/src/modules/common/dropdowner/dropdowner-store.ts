@@ -11,7 +11,7 @@ export interface DropdownData {
   /** 'menu' is Base UI's Menu with arrow keys and typeahead; 'panel' (default) is a Popover with a focus trap. */
   kind?: 'menu' | 'panel';
   align?: 'start' | 'center' | 'end';
-  /** Names what the dropdown acts on, above its rows in the mobile drawer; the desktop popup shows none. */
+  /** States what the dropdown acts on, above its rows in the mobile drawer; the desktop popup shows none. */
   lead?: ReactNode;
   /** For the desktop popup alone. */
   popupClassName?: string;

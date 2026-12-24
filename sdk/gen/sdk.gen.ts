@@ -127,6 +127,12 @@ import type {
   DeleteMeData,
   DeleteMeErrors,
   DeleteMeResponses,
+  DeleteMyEmailData,
+  DeleteMyEmailErrors,
+  DeleteMyEmailResponses,
+  DeleteMyIdentityData,
+  DeleteMyIdentityErrors,
+  DeleteMyIdentityResponses,
   DeleteOrganizationData,
   DeleteOrganizationErrors,
   DeleteOrganizationResponses,
@@ -136,6 +142,12 @@ import type {
   DeleteTotpData,
   DeleteTotpErrors,
   DeleteTotpResponses,
+  DeleteUserFactorData,
+  DeleteUserFactorErrors,
+  DeleteUserFactorResponses,
+  DeleteUserIdentitiesData,
+  DeleteUserIdentitiesErrors,
+  DeleteUserIdentitiesResponses,
   DownloadBundleData,
   DownloadBundleErrors,
   DownloadBundleResponses,
@@ -362,21 +374,9 @@ import type {
   RegisterLtiPlatformData,
   RegisterLtiPlatformErrors,
   RegisterLtiPlatformResponses,
-  RemoveMyEmailData,
-  RemoveMyEmailErrors,
-  RemoveMyEmailResponses,
-  RemoveMyIdentityData,
-  RemoveMyIdentityErrors,
-  RemoveMyIdentityResponses,
   RemovePushSubscriptionData,
   RemovePushSubscriptionErrors,
   RemovePushSubscriptionResponses,
-  RemoveUserFactorData,
-  RemoveUserFactorErrors,
-  RemoveUserFactorResponses,
-  RemoveUserIdentitiesData,
-  RemoveUserIdentitiesErrors,
-  RemoveUserIdentitiesResponses,
   ReplaceAttachmentFileData,
   ReplaceAttachmentFileErrors,
   ReplaceAttachmentFileResponses,
@@ -533,9 +533,13 @@ import {
   zDeleteLtiInstallationResponse,
   zDeleteLtiResourceLinkResponse,
   zDeleteMeResponse,
+  zDeleteMyEmailResponse,
+  zDeleteMyIdentityResponse,
   zDeleteOrganizationResponse,
   zDeletePasskeyResponse,
   zDeleteTotpResponse,
+  zDeleteUserFactorResponse,
+  zDeleteUserIdentitiesResponse,
   zDownloadBundleResponse,
   zGeneratePasskeyChallengeResponse,
   zGenerateStepUpPasskeyChallengeResponse,
@@ -601,11 +605,7 @@ import {
   zRedeemLinkTokenResponse,
   zRedeemLtiHandoffResponse,
   zRefreshBundleResponse,
-  zRemoveMyEmailResponse,
-  zRemoveMyIdentityResponse,
   zRemovePushSubscriptionResponse,
-  zRemoveUserFactorResponse,
-  zRemoveUserIdentitiesResponse,
   zReplaceAttachmentFileResponse,
   zResendInvitationResponse,
   zResendInvitationWithTokenResponse,
@@ -1319,85 +1319,85 @@ export const revokeUserSessions = <ThrowOnError extends boolean = true>(
   });
 
 /**
- * Remove user's lost factor
+ * Delete user's lost factor
  *
- * Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
+ * Deletes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
- * **DELETE /auth/users/{userId}/factors/{factor}** ·· [removeUserFactor](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/factors/{factor}) ·· _auth · cella_
+ * **DELETE /auth/users/{userId}/factors/{factor}** ·· [deleteUserFactor](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/factors/{factor}) ·· _auth · cella_
  *
- * @param {removeUserFactorData} options
+ * @param {deleteUserFactorData} options
  * @param {string} options.path.userId - `string`
  * @param {enum} options.path.factor - `enum`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
-export const removeUserFactor = <ThrowOnError extends boolean = true>(
-  options: Options<RemoveUserFactorData, ThrowOnError>,
-): RequestResult<RemoveUserFactorResponses, RemoveUserFactorErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<RemoveUserFactorResponses, RemoveUserFactorErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zRemoveUserFactorResponse.parseAsync(data),
+export const deleteUserFactor = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteUserFactorData, ThrowOnError>,
+): RequestResult<DeleteUserFactorResponses, DeleteUserFactorErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteUserFactorResponses, DeleteUserFactorErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteUserFactorResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/users/{userId}/factors/{factor}',
     ...options,
   });
 
 /**
- * Remove institution identity
+ * Delete institution identity
  *
- * Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
+ * Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.
  *
- * **DELETE /auth/identities/{identityId}** ·· [removeMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
+ * **DELETE /auth/identities/{identityId}** ·· [deleteMyIdentity](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/identities/{identityId}) ·· _auth · cella_
  *
- * @param {removeMyIdentityData} options
+ * @param {deleteMyIdentityData} options
  * @param {string} options.path.identityId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 429
  */
-export const removeMyIdentity = <ThrowOnError extends boolean = true>(
-  options: Options<RemoveMyIdentityData, ThrowOnError>,
-): RequestResult<RemoveMyIdentityResponses, RemoveMyIdentityErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<RemoveMyIdentityResponses, RemoveMyIdentityErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zRemoveMyIdentityResponse.parseAsync(data),
+export const deleteMyIdentity = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteMyIdentityData, ThrowOnError>,
+): RequestResult<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteMyIdentityResponses, DeleteMyIdentityErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteMyIdentityResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/identities/{identityId}',
     ...options,
   });
 
 /**
- * Remove sign-in email
+ * Delete sign-in email
  *
- * Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.
+ * Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.
  *
- * **DELETE /auth/emails/{emailId}** ·· [removeMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
+ * **DELETE /auth/emails/{emailId}** ·· [deleteMyEmail](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/emails/{emailId}) ·· _auth · cella_
  *
- * @param {removeMyEmailData} options
+ * @param {deleteMyEmailData} options
  * @param {string} options.path.emailId - `string`
  * @returns Possible status codes: 204, 400, 401, 403, 429
  */
-export const removeMyEmail = <ThrowOnError extends boolean = true>(
-  options: Options<RemoveMyEmailData, ThrowOnError>,
-): RequestResult<RemoveMyEmailResponses, RemoveMyEmailErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<RemoveMyEmailResponses, RemoveMyEmailErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zRemoveMyEmailResponse.parseAsync(data),
+export const deleteMyEmail = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteMyEmailData, ThrowOnError>,
+): RequestResult<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteMyEmailResponses, DeleteMyEmailErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteMyEmailResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/emails/{emailId}',
     ...options,
   });
 
 /**
- * Remove user's identities
+ * Delete user's identities
  *
- * Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
+ * Deletes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.
  *
- * **DELETE /auth/users/{userId}/identities** ·· [removeUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
+ * **DELETE /auth/users/{userId}/identities** ·· [deleteUserIdentities](https://www.cellajs.com/docs/operations?operationTag=auth#tag/auth/DELETE/auth/users/{userId}/identities) ·· _auth · cella_
  *
- * @param {removeUserIdentitiesData} options
+ * @param {deleteUserIdentitiesData} options
  * @param {string} options.path.userId - `string`
  * @returns Possible status codes: 200, 400, 401, 403, 404, 429
  */
-export const removeUserIdentities = <ThrowOnError extends boolean = true>(
-  options: Options<RemoveUserIdentitiesData, ThrowOnError>,
-): RequestResult<RemoveUserIdentitiesResponses, RemoveUserIdentitiesErrors, ThrowOnError, 'data'> =>
-  (options.client ?? client).delete<RemoveUserIdentitiesResponses, RemoveUserIdentitiesErrors, ThrowOnError, 'data'>({
-    responseValidator: async (data) => await zRemoveUserIdentitiesResponse.parseAsync(data),
+export const deleteUserIdentities = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteUserIdentitiesData, ThrowOnError>,
+): RequestResult<DeleteUserIdentitiesResponses, DeleteUserIdentitiesErrors, ThrowOnError, 'data'> =>
+  (options.client ?? client).delete<DeleteUserIdentitiesResponses, DeleteUserIdentitiesErrors, ThrowOnError, 'data'>({
+    responseValidator: async (data) => await zDeleteUserIdentitiesResponse.parseAsync(data),
     responseStyle: 'data',
     url: '/auth/users/{userId}/identities',
     ...options,

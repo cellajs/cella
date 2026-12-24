@@ -62,7 +62,7 @@ describe('laneStatus', () => {
       { read: everyRoleOf('organization'), memberships: [membership('organization', rootId, 'member')], hierarchy: deepElevatedHierarchy },
     ],
     ['a conditional read', 'opaque', { read: everyRoleOf('organization', 'own'), memberships: [membership('organization', rootId, 'member')] }],
-    ['no read route', 'forbidden', {}],
+    ['no read route', 'denied', {}],
   ])('%s returns %s', (_name, expected, opts) => {
     expect(statusFor(opts)).toBe(expected);
   });

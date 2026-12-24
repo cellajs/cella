@@ -24,7 +24,7 @@ import { ApiError } from '~/lib/api';
 import type { VisitorViewProps } from '~/lib/entity-modules';
 import { getCloudUrl } from '~/modules/attachment/file-url';
 import { clearStoredUploads, hasPendingUploads, isPendingUpload } from '~/modules/attachment/helpers/pending-uploads';
-import { removeStoredFiles } from '~/modules/attachment/offline/storage-service';
+import { deleteStoredFiles } from '~/modules/attachment/offline/storage-service';
 import type {
   CreateAttachmentInput,
   CreateAttachmentVars,
@@ -318,7 +318,7 @@ export const useSharedAttachmentUrls = (
 export const prepareAttachmentDelete = (context: QueryOrgContext, attachments: Attachment[]): DeleteAttachmentVars | null => {
   const variables = productDeleteVariables(context, attachments);
   const sentIds = new Set(variables?.rows.map(({ id }) => id));
-  removeStoredFiles(attachments.flatMap(({ id }) => (sentIds.has(id) ? [] : [id])));
+  deleteStoredFiles(attachments.flatMap(({ id }) => (sentIds.has(id) ? [] : [id])));
   return variables;
 };
 

@@ -206,7 +206,7 @@ export const useUpdateLtiResourceLinkMutation = () =>
     onSuccess: (link, { path }) => setCachedResourceLink(path.organizationId, link.channelId, link.id, link),
   });
 
-/** Removes a tab for good; `channelId` names the channel whose tabs drop it. */
+/** Deletes a tab for good; `channelId` identifies the channel whose tabs drop it. */
 export const useDeleteLtiResourceLinkMutation = () =>
   useMutation<void, ApiError, MutationData<DeleteLtiResourceLinkData> & { channelId: string }>({
     mutationKey: ltiPlatformKeys.deleteResourceLink,

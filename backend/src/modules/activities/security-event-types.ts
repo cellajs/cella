@@ -3,7 +3,7 @@
 import type { ActivityKind } from '#/modules/activities/activities-db';
 
 /**
- * Security event types, extended by an app through module augmentation; a type names the act, never its result.
+ * Security event types, extended by an app through module augmentation; a type identifies the act, never its result.
  * @public
  */
 export interface SecurityEventTypes {

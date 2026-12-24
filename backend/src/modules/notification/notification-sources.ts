@@ -40,7 +40,7 @@ export interface ModuleNotifications<TRow extends NotificationSubjectRow = Notif
   // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows
   resolveRecipients?(tx: DbOrTx, row: TRow): Promise<NotificationCandidate[]>;
   /**
-   * The row's thread: the row that groups its notifications, names them in the inbox, instant email and digest, and
+   * The row's thread: the row that groups its notifications, gives them their title in the inbox, instant email and digest, and
    * that their link opens. Defaults to the row's own id; a comment's thread is the row it belongs to.
    */
   // biome-ignore lint/style/useConsistentMethodSignatures: a registry holds this for any row, which the method form's looser parameter check allows

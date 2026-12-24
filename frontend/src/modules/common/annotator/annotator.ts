@@ -1034,7 +1034,7 @@ export const createAnnotator = (container: HTMLElement, image: Blob, options: An
     return { ...shape, width: Math.max(1, shape.width + dx), height: Math.max(1, shape.height + dy) };
   };
 
-  /** Arrow key presses in a row on one target, named by `key`, undo as one step. */
+  /** Arrow key presses in a row on one target, identified by `key`, undo as one step. */
   const nudgeTo = (next: Snapshot, key: string, what: TKey, message: string) => {
     if (nudged === key) state = next;
     else if (commit(next, what, message)) nudged = key;

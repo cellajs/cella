@@ -4,7 +4,7 @@ import { appConfig } from './config-builder/app-config.ts';
 import { isOrganizationKey } from './documents/media-ref.ts';
 import { isUuid } from './utils/entity-id.ts';
 
-/** A browser-minted blob URL in canonical form, with no dot segment, userinfo or query riding along. */
+/** A browser-created blob URL in canonical form, with no dot segment, userinfo or query riding along. */
 const isLocalBlobUrl = (key: string): boolean => {
   if (!key.startsWith('blob:')) return false;
   try {
@@ -31,7 +31,7 @@ export const hasLocalFile = (keys: StoredKeys) => keys.original !== undefined &&
 
 /**
  * Whether the presign boundary may sign `key` in `bucketName` for a row of `organizationId`.
- * The file purge deletes only such keys: a shared seed object is never removed with a row.
+ * The file purge deletes only such keys: a shared seed object is never deleted with a row.
  */
 export const isSignableKey = (key: string, bucketName: string, organizationId: string): boolean =>
   [appConfig.s3.privateBucketName, appConfig.s3.publicBucketName].includes(bucketName) &&

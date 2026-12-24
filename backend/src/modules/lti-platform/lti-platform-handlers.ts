@@ -11,16 +11,16 @@ import {
   deleteLtiInstallationOp,
   updateLtiInstallationOp,
 } from '#/modules/lti-platform/operations/decide-lti-installation';
-import { getLtiInstallationsOp } from '#/modules/lti-platform/operations/get-lti-installations';
-import { getLtiMembersOp } from '#/modules/lti-platform/operations/get-lti-members';
+import { listLtiInstallationsOp } from '#/modules/lti-platform/operations/list-lti-installations';
+import { listLtiMembersOp } from '#/modules/lti-platform/operations/list-lti-members';
 import {
   createLtiResourceLinkOp,
   deleteLtiResourceLinkOp,
-  getLtiInstallationTabsOp,
-  getLtiResourceLinksOp,
-  getLtiTabsOp,
+  listLtiInstallationTabsOp,
+  listLtiResourceLinksOp,
+  listLtiTabsOp,
   updateLtiResourceLinkOp,
-} from '#/modules/lti-platform/operations/manage-lti-resource-links';
+} from '#/modules/lti-platform/operations/lti-resource-links';
 import { initiateLtiLoginOp, startLtiLaunchOp } from '#/modules/lti-platform/operations/start-lti-launch';
 import { startLtiToolRegistrationOp } from '#/modules/lti-platform/operations/start-lti-tool-registration';
 import { readListPage, sliceOf } from '#/utils/list-page';
@@ -31,13 +31,13 @@ app.openapi(ltiPlatformRoutes.startLtiToolRegistration, async (ctx) => ctx.json(
 
 app.openapi(ltiPlatformRoutes.listLtiInstallations, async (ctx) => {
   const query = ctx.req.valid('query');
-  const installations = await getLtiInstallationsOp(ctx, query);
+  const installations = await listLtiInstallationsOp(ctx, query);
   return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(installations, page)), 200);
 });
 
 app.openapi(ltiPlatformRoutes.listLtiInstallationTabs, async (ctx) => {
   const query = ctx.req.valid('query');
-  const tabs = await getLtiInstallationTabsOp(ctx, ctx.req.valid('param').ltiInstallationId, query);
+  const tabs = await listLtiInstallationTabsOp(ctx, ctx.req.valid('param').ltiInstallationId, query);
   return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(tabs, page)), 200);
 });
 
@@ -60,7 +60,7 @@ const tabs = new OpenAPIHono<Env>();
 
 tabs.openapi(ltiTabRoutes.listLtiTabs, async (ctx) => {
   const query = ctx.req.valid('query');
-  const results = await getLtiTabsOp(ctx, query);
+  const results = await listLtiTabsOp(ctx, query);
   return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(results, page)), 200);
 });
 
@@ -70,7 +70,7 @@ const resourceLinks = new OpenAPIHono<Env>();
 
 resourceLinks.openapi(ltiResourceLinkRoutes.listLtiResourceLinks, async (ctx) => {
   const query = ctx.req.valid('query');
-  const links = await getLtiResourceLinksOp(ctx, query);
+  const links = await listLtiResourceLinksOp(ctx, query);
   return ctx.json(await readListPage(ctx, query, async (page) => sliceOf(links, page)), 200);
 });
 
@@ -111,7 +111,7 @@ const members = new OpenAPIHono<Env>();
 
 members.openapi(ltiMemberRoutes.listLtiMembers, async (ctx) => {
   const search = new URL(ctx.req.url).search;
-  const { container, nextUrl } = await getLtiMembersOp(ctx, ctx.req.valid('param'), ctx.req.valid('query'), search);
+  const { container, nextUrl } = await listLtiMembersOp(ctx, ctx.req.valid('param'), ctx.req.valid('query'), search);
   return ctx.json(container, 200, { 'Content-Type': ltiNrps.mediaType, ...(nextUrl && { Link: `<${nextUrl}>; rel="next"` }) });
 });
 

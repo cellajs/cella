@@ -201,7 +201,7 @@ describe('brute-force budgets', async () => {
     }
     const blocked = await call(checkEmail, { body: { email: known.email }, headers: fromIp(ip) });
     expect(blocked.response.status).toBe(429);
-    // The rejection names the wait alone, and the table counts the client under a pseudonym, never its address.
+    // The rejection states the wait alone, and the table counts the client under a pseudonym, never its address.
     expect(membersOf(blocked.error)).toEqual({ retryAfter: expect.any(Number) });
     const keys = getMaintenanceDb('rate limit test').select({ key: rateLimitsTable.key }).from(rateLimitsTable);
     expect(await keys.where(like(rateLimitsTable.key, `%${ip}%`))).toEqual([]);

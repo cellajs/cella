@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 const playerSandbox = 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox';
 
 /**
- * Adds the frame of the video player a link card names to `container`, without autoplay: the player shows its own play button.
+ * Adds the frame of the video player a link card identifies to `container`, without autoplay: the player shows its own play button.
  * Every attribute is set before the frame joins the page: Chromium loads a `credentialless` frame without the player site's cookies.
  */
 export const mountLinkPlayer = (container: Element, src: string, title: string): HTMLIFrameElement => {

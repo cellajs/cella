@@ -16,7 +16,7 @@ import {
   offlineFilesStore,
   offlineFilesTiers,
 } from '~/modules/attachment/offline/offline-files-store';
-import { attachmentStorage, removeStoredFiles } from '~/modules/attachment/offline/storage-service';
+import { attachmentStorage, deleteStoredFiles } from '~/modules/attachment/offline/storage-service';
 import { attachmentQueryKeys, findAttachmentInCache } from '~/modules/attachment/query';
 import { isPersisted } from '~/modules/attachment/types';
 import { isTextFile } from '~/modules/common/file-placeholder';
@@ -96,16 +96,16 @@ class AttachmentDownloadService {
 
     this.mutationUnsubscribe = queryClient.getMutationCache().subscribe((event) => {
       if (event.type !== 'updated' || !matchMutation({ mutationKey: attachmentQueryKeys.delete, status: 'success' }, event.mutation)) return;
-      removeStoredFiles(rowIdsOf(event.mutation.state.variables));
+      deleteStoredFiles(rowIdsOf(event.mutation.state.variables));
     });
 
     // Deletes made elsewhere arrive through sync: tombstone rows, hard deletes and moves out of this reader's reach.
     this.syncUnsubscribes = [
       onSyncedRows(({ productType, rows }) => {
-        if (productType === 'attachment') removeStoredFiles(rows.filter((row) => row.deletedAt).map((row) => row.id));
+        if (productType === 'attachment') deleteStoredFiles(rows.filter((row) => row.deletedAt).map((row) => row.id));
       }),
       onRowsRemoved(({ productType, ids }) => {
-        if (productType === 'attachment') removeStoredFiles(ids);
+        if (productType === 'attachment') deleteStoredFiles(ids);
       }),
     ];
 

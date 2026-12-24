@@ -28,7 +28,7 @@ describe('verifyYjsToken', () => {
     expect(result.ok && result.payload.exp).toBeGreaterThan(Date.now());
   });
 
-  it('must not accept a token minted with the relay secret', () => {
+  it('must not accept a token issued with the relay secret', () => {
     const payloadB64 = encode(claims());
     const mac = createHmac('sha256', relaySecret).update(payloadB64).digest();
     // The relay holds this secret: neither a truncated-hex HMAC nor a full MAC passes as a signature.
@@ -80,7 +80,7 @@ describe('verifyYjsToken', () => {
     expect(verifyToken(signPayload(withoutExp))).toEqual({ ok: false, reason: 'malformed' });
   });
 
-  // The seed queries the table a token's entityType names: only a product type may verify.
+  // The seed queries the table a token's entityType identifies: only a product type may verify.
   it.each(['organization', '__proto__', 'undeclaredType', 'attachments"; select 1; --'])(
     "must not accept a signed token's non-product entityType (%s)",
     (entityType) => {

@@ -137,7 +137,7 @@ const pasteAsFiles = (editor: CustomBlockNoteEditor, content: InsertedContent, m
       fallback: () => withinPutInLimits(source, () => blocksForPaste(editor, content, media)),
     });
   }
-  // Writes the file after reading every `blob:` picture; the file names an unreadable picture as not copied
+  // Writes the file after reading every `blob:` picture; the file lists an unreadable picture as not copied
   const reading = readPastedBlobs(content.html);
   if (!reading) return pasteFormattedAsFiles(editor, content.html, media, new Map());
   void reading.then((read) => pasteFormattedAsFiles(editor, content.html, media, read)).catch((error) => console.error('Paste failed:', error));

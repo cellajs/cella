@@ -9,7 +9,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { lisContextTypeUri, lisRoleUri, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';
 import { spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import type { LaunchState } from '#/modules/auth/flows/lti/helpers/launch-state';
-import { readPlatformSignedToken } from '#/modules/auth/flows/lti/helpers/platform-key-set';
+import { verifyPlatformSignedToken } from '#/modules/auth/flows/lti/helpers/platform-key-set';
 import { ltiIdSchema, profileClaim } from '#/modules/auth/flows/lti/lti-schema';
 import type { LtiConnection } from '#/modules/connections/connections-db';
 import { findActiveLtiConnections } from '#/modules/connections/connections-queries';
@@ -47,7 +47,7 @@ const ltiLaunchSchema = z.object({
     .optional(),
 });
 
-/** What the rules read of a launch: its header and claims come from `readPlatformSignedToken` alone. */
+/** What the rules read of a launch: its header and claims come from `verifyPlatformSignedToken` alone. */
 interface LaunchFacts {
   header: CompactJWSHeaderParameters;
   claims: JWTPayload;
@@ -163,7 +163,7 @@ export const findLaunchConnection = async (token: string) => {
  */
 export const validateLtiLaunch = async ({ token, connection, state, storageValue }: LaunchInput) => {
   const invalid = (rule: string) => new AppError(401, 'lti_launch_invalid', 'warn', { meta: { rule, connectionId: connection.id } });
-  const signed = await readPlatformSignedToken(token, connection);
+  const signed = await verifyPlatformSignedToken(token, connection);
   if (!signed) throw invalid('signature');
   const facts = { ...signed, connection, state, storageValue, nowSeconds: Math.floor(Date.now() / 1000) };
   for (const { rule, holds, rejection } of launchRules) {

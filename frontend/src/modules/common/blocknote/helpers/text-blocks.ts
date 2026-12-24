@@ -45,7 +45,7 @@ const firstMarkdownHeading = (text: string) => {
   return undefined;
 };
 
-// The first line that holds words, without the mark of a list, a task or a quote; a code fence names no content
+// The first line that holds words, without the mark of a list, a task or a quote; a code fence holds no content
 const firstWords = (text: string) =>
   text
     .slice(0, nameScanChars)
@@ -160,7 +160,7 @@ export const formattedTextFile = (editor: CustomBlockNoteEditor, html: string, m
   return { file: textFile(text, name, 'html'), format: { type: 'formatted' } as const, text };
 };
 
-/** Pasted content as one file of its own type, named from the content where it names itself, else by its kind. */
+/** Pasted content as one file of its own type, named from the content where it holds words, else by its kind. */
 export const pastedFile = (content: Exclude<InsertedContent, { type: 'html' }>): File => {
   switch (content.type) {
     case 'code': {

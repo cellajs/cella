@@ -27,7 +27,7 @@ describe('deriveAccessScopes', () => {
     expect(deriveAccessScopes({} as PolicyMatrix).all).toEqual([]);
   });
 
-  it('names read for reads and write for every other action', () => {
+  it('specifies read for reads and write for every other action', () => {
     expect(accessScopes.required('attachment', 'read')).toBe('attachment:read');
     expect(accessScopes.required('attachment', 'update')).toBe('attachment:write');
     expect(accessScopes.required('organization', 'delete')).toBe('organization:write');

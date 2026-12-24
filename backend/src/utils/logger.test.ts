@@ -16,9 +16,9 @@ afterEach(async () => {
   await clearDatabase();
 });
 
-// A monitor that counts named log records leaves demo and test tenants out by the kind a record names.
+// A monitor that counts named log records leaves demo and test tenants out by the kind a record holds.
 describe('log', () => {
-  it("names the request tenant's kind beside its organization's id alone", async () => {
+  it("states the request tenant's kind beside its organization's id alone", async () => {
     const id = generateId();
     await maintenanceDb.insert(tenantsTable).values({ id, kind: 'test' });
     const tenant = await loadTenant(id);
@@ -35,7 +35,7 @@ describe('log', () => {
       ctx.set('tenant', tenant);
       log.info('In the organization');
       log.info('Of another organization', { organizationId: 'other1' });
-      log.info('Of another organization, named as the export names it', { 'organization.id': 'other2' });
+      log.info('Of another organization, keyed as the export writes it', { 'organization.id': 'other2' });
       return ctx.body(null, 204);
     });
     expect((await app.request('/')).status).toBe(204);

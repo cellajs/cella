@@ -32,7 +32,7 @@ export function MockupCarousel({ items, containerClassName }: MockupCarouselProp
     else autoplay?.play();
   };
 
-  // The plugin emits before it flips its flag: the event names the new state, `isPlaying()` only the initial one.
+  // The plugin emits before it flips its flag: the event holds the new state, `isPlaying()` only the initial one.
   const handleSetApi = (api: CarouselApi) => {
     if (!api) return;
     apiRef.current = api;

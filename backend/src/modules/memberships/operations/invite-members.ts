@@ -1,0 +1,133 @@
+// review:unreviewed
+
+import type { z } from '@hono/zod-openapi';
+import { checkRoleAssignment, rowToCheck } from 'shared';
+import { generateId } from 'shared/utils/entity-id';
+import type { OrgContext, UserContext } from '#/core/context';
+import { AppError } from '#/core/error';
+import { dispatchMutation } from '#/lib/mutation-bus';
+import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
+import { channelIdColumnsOf, isDraftInvitation } from '#/modules/memberships/helpers/membership-helpers';
+import { membershipShownTo } from '#/modules/memberships/helpers/select';
+import type { InsertInvitationModel } from '#/modules/memberships/invitations-db';
+import { insertInvitations, reissueInvitations } from '#/modules/memberships/invitations-queries';
+import type { membershipCreateBodySchema } from '#/modules/memberships/memberships-schema';
+import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
+import { insertMemberships } from '#/modules/memberships/operations/insert-memberships';
+import { hasFreeSeats } from '#/modules/memberships/operations/organization-seats';
+import { type PlannedAddress, planInvites, toInviteOutcome } from '#/modules/memberships/operations/plan-invites';
+import { requireRoleStepUp } from '#/modules/memberships/operations/require-role-step-up';
+import { sendMemberAddedEmails } from '#/modules/memberships/operations/send-invitation-emails';
+import { refundInvitationEmails, takeInvitationEmails } from '#/modules/memberships/operations/take-invitation-emails';
+import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';
+import { accessFrom } from '#/permissions/access';
+import { requireMemberManagement } from '#/permissions/role-assignment';
+import type { channelRefSchema } from '#/schemas';
+import { log } from '#/utils/logger';
+
+type CreateMembershipsInput = z.infer<typeof membershipCreateBodySchema> & z.infer<typeof channelRefSchema>;
+
+type Planned<O extends PlannedAddress['outcome']> = Extract<PlannedAddress, { outcome: O }>;
+
+/**
+ * Invites each address as its plan says, for an inviter who may update the channel and read its people.
+ * An earlier invitation at a role the inviter may not hand out is left out as rejected.
+ * An address the tenant emailed in the last day gets no email; past the tenant's daily emails nothing is done.
+ */
+export async function inviteMembersOp(ctx: UserContext & OrgContext, { emails, role, channelId, channelType }: CreateMembershipsInput) {
+  const { db, user, organization } = ctx.var;
+
+  const { entity, stored } = await requireMemberManagement(ctx, { channelId, channelType }, [role], 'update');
+  requireTenantInvites(ctx.var.tenant);
+  await requireRoleStepUp(ctx, channelType, role);
+
+  // Draft: invites are recorded but their emails wait and existing users are not added, until the publish sends them.
+  const draft = isDraftInvitation(channelType, entity, role);
+
+  const plan = await planInvites(ctx, { emails, entity, channelType, draft });
+  const planned = <O extends PlannedAddress['outcome']>(outcome: O) => plan.filter((item): item is Planned<O> => item.outcome === outcome);
+  const invites = planned('invite');
+  const adds = planned('add');
+  // Only an inviter who may hand out the invitation's current role resends it: a new link retires the old one.
+  const row = rowToCheck(channelType, entity);
+  const mayResend = ({ invitation }: Planned<'resend'>) =>
+    checkRoleAssignment(accessFrom(stored), { channel: row, role: invitation.role, action: 'update' });
+  const resends = planned('resend').filter(mayResend);
+  const rejectedEmails = planned('resend')
+    .filter((item) => !mayResend(item))
+    .map(({ email }) => email);
+  const seatTakers = [...invites, ...(channelType === 'organization' ? adds : [])];
+
+  // A draft invitation counts toward the tenant's day now: it is emailed once, at its channel's publish.
+  const sendNow = draft ? [] : [...invites, ...resends].map(({ email }) => email);
+
+  // Outside the transaction: the caps' store waits for a pool connection, which must not happen under the quota lock.
+  const taken = await takeInvitationEmails(ctx, { sendNow, sendAtPublish: draft ? invites.length : 0 });
+
+  // Seats count under the lock a launch and an import take.
+  const writing = db.transaction(async (tx) => {
+    const txCtx = { var: { db: tx } };
+    // Locks `written` and the actor in one statement, in id order: the second lock in `insertMemberships` never waits.
+    const written = [...adds, ...planned('member')].map(({ userId }) => userId);
+    await requireMemberManagement({ var: { ...ctx.var, db: tx } }, { channelId, channelType }, [role], 'update', { userIds: written });
+    const seats = {
+      organizationId: organization.id,
+      quota: ctx.var.tenant.restrictions.quotas.user,
+      seats: seatTakers.length,
+      // A second invitation costs no second seat: an address this request charges is left out of the pending count.
+      exceptEmails: seatTakers.map(({ email }) => email),
+    };
+    if (!(await hasFreeSeats(txCtx, seats))) throw new AppError(403, 'restrict_by_org', 'warn', { entityType: channelType });
+
+    const createdMemberships = await insertMemberships(txCtx, {
+      items: adds.map(({ userId }) => ({ userId, role, entity, createdBy: user.id })),
+    });
+    const inserted = await insertInvitations(txCtx, {
+      invitations: invites.map(
+        ({ email, userId }): InsertInvitationModel => ({
+          id: generateId(),
+          email,
+          userId,
+          role,
+          status: draft ? 'draft' : 'pending',
+          createdBy: user.id,
+          channelType,
+          ...channelIdColumnsOf(entity),
+          channelId: entity.id,
+        }),
+      ),
+    });
+    await dispatchMutation(txCtx, 'invitation.created', { after: inserted });
+    const status = draft ? 'draft' : 'pending';
+    await reissueInvitations(txCtx, { invitations: resends.map(({ invitation }) => invitation), role, status, by: user.id });
+    return { createdMemberships, inserted };
+  });
+  // Rejected seats or a failed write send no email: what the take reserved goes back.
+  const { createdMemberships, inserted } = await writing.catch(async (error: unknown) => {
+    await refundInvitationEmails(ctx, taken);
+    throw error;
+  });
+  for (const { userId } of adds) invalidateCache.user(userId);
+
+  if (!draft) {
+    // New invitations and resends go out alike: a resend states the role its invitation holds now, and its inviter.
+    const invitations = [...inserted, ...resends.map(({ invitation }) => invitation)];
+    await emailWithinCaps(ctx, { invitations, organization, by: user.id, taken });
+
+    if (adds.length) {
+      const channel = { channelType, channelId: entity.id, organizationId: organization.id, name: entity.name, role };
+      await sendMemberAddedEmails(ctx, { sender: user, channel, organization, added: adds });
+    }
+  }
+
+  log.info('Users invited on entity level', {
+    invited: inserted.length,
+    resent: resends.length,
+    added: adds.length,
+    channelType,
+    channelId,
+  });
+
+  const outcomes = plan.filter(({ email }) => !rejectedEmails.includes(email)).map(toInviteOutcome);
+  return { results: createdMemberships.map((membership) => membershipShownTo(membership, user.id)), outcomes, rejectedEmails, draft };
+}

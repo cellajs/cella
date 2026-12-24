@@ -139,7 +139,7 @@ const readBlob = (url: string): Promise<Blob | undefined> =>
 
 const blobSources = /\bsrc\s*=\s*["']?\s*(blob:[^"'\s>]+)/gi;
 
-/** Reads the `blob:` pictures pasted HTML names; undefined, with no promise, when it names none. */
+/** Reads the `blob:` pictures pasted HTML lists; undefined, with no promise, when it lists none. */
 export const readPastedBlobs = (html: string): Promise<ReadonlyMap<string, Blob | undefined>> | undefined => {
   const addresses = [...new Set([...html.matchAll(blobSources)].map((match) => match[1]))];
   if (addresses.length === 0) return undefined;

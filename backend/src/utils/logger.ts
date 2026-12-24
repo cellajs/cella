@@ -27,7 +27,7 @@ const extractBase = (ctx: RequestContext | null, meta?: LogMeta) => {
   if (!ctx) return {};
   // Pino leaves undefined values out of the line, so unset ids need no guard.
   const { tenant, user, organizationId, requestId, session } = ctx.var;
-  // Either spelling: the export names a line's `organizationId` as `organization.id`.
+  // Either spelling: the export writes a line's `organizationId` as `organization.id`.
   const namesOtherOrganization = (key: string) => !!meta && key in meta && meta[key] !== organizationId;
   const namesNoOtherOrganization = !namesOtherOrganization('organizationId') && !namesOtherOrganization('organization.id');
   return { organizationId, ...(namesNoOtherOrganization && { tenantKind: tenant?.kind }), userId: user?.id, requestId, sessionId: session?.id };

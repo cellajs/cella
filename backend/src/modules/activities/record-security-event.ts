@@ -34,7 +34,7 @@ interface SecurityEventFacts {
   actorId?: string;
   subject?: { entityType: EntityType; id: string } | { resourceType: ResourceType; id: string };
   organizationId?: string | null;
-  /** Only the keys the type's declaration names are kept; an undefined value is left out. */
+  /** Only the keys the type's declaration lists are kept; an undefined value is left out. */
   details?: Record<string, string | number | boolean | null | undefined>;
 }
 
@@ -91,7 +91,7 @@ const quietUntilByDenial = new Map<string, number>();
 
 /**
  * Records a 403 as `authz.denied` once an hour per actor (else subnet), operation and error type, in this process.
- * The key names no path: ids in a path would give each rejection a key of its own.
+ * The key holds no path: ids in a path would give each rejection a key of its own.
  */
 export function recordDenial(ctx: RequestContext, errorType: string): void {
   const { actor, operationId, organizationId } = ctx.var;

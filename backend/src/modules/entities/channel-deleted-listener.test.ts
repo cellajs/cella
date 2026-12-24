@@ -29,7 +29,7 @@ vi.mock('#/modules/entities/stream/send-signal', () => ({ sendSignal: vi.fn() })
 
 const org = 'org-channel-deleted';
 
-// `rowToCheck` reads the app's hierarchy past this mock: the row names each app channel column, null where unused.
+// `rowToCheck` reads the app's hierarchy past this mock: the row holds each app channel column, null where unused.
 const { appConfig: ownConfig } = await vi.importActual<typeof import('shared')>('shared');
 const unusedChannelColumns = Object.fromEntries(
   ownConfig.channelEntityTypes.filter((type) => type !== 'organization').map((type) => [ownConfig.entityIdColumnKeys[type], null]),
@@ -56,7 +56,7 @@ const projectEvent = (action: 'update' | 'delete', id: string, counter: number) 
 const readersOf = (id: string) => ({ kind: 'readers', action: 'read', row: expect.objectContaining({ entityType: 'project', id }) });
 
 describe('entities listeners: a channel below the organization is updated or deleted', () => {
-  it('names each channel to its own readers only, never to every reader of the organization, with the counter its change gave the signal', async () => {
+  it('signals each channel to its own readers only, never to every reader of the organization, with the counter its change gave the signal', async () => {
     // An archive updates each channel inside it, each change with a counter of its own.
     activityBus.emit(projectEvent('update', 'project-1', 5));
     activityBus.emit(projectEvent('update', 'project-2', 6));
@@ -72,7 +72,7 @@ describe('entities listeners: a channel below the organization is updated or del
   });
 });
 
-/** An organization row change as CDC sends it; its activity names the organization by the row's id. */
+/** An organization row change as CDC sends it; its activity identifies the organization by the row's id. */
 const organizationEvent = (action: 'create' | 'update' | 'delete') =>
   ({
     ...(action === 'update' && { signalCounters: { 'channel.updated': 4 } }),
@@ -91,11 +91,11 @@ const organizationEvent = (action: 'create' | 'update' | 'delete') =>
   }) as unknown as ActivityEvent; // A fixture of the fields the listener reads, not a whole activity row.
 
 describe("entities listeners: an organization's own row changes", () => {
-  it('names its update to every reader of the organization, with its counter, and its create and delete to nobody', async () => {
+  it('signals its update to every reader of the organization, with its counter, and its create and delete to nobody', async () => {
     for (const action of ['create', 'update', 'delete'] as const) activityBus.emit(organizationEvent(action));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    // `sendSignal` adds the spread window to a frame for every reader of an organization (send-signal.test.ts).
+    // `sendSignal` adds the jitter window to a frame for every reader of an organization (send-signal.test.ts).
     expect(vi.mocked(sendSignal).mock.calls).toEqual([
       [
         'channel.updated',

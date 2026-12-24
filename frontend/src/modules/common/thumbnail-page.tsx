@@ -13,7 +13,7 @@ export function ThumbnailPage() {
   return file ? <FileKindThumbnail kind={file} /> : <AppThumbnail />;
 }
 
-/** The link preview image `index.html` names; `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`. */
+/** The link preview image `index.html` specifies; `pnpm cella shoot thumbnail` writes it to `thumbnail.jpg`. */
 function AppThumbnail() {
   const { t } = useTranslation();
   const mode = useUIStore((state) => state.mode);

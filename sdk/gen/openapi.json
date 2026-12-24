@@ -8139,10 +8139,10 @@
             "cookieAuth": []
           }
         ],
-        "operationId": "removeUserFactor",
+        "operationId": "deleteUserFactor",
         "tags": ["auth", "cella"],
-        "summary": "Remove user's lost factor",
-        "description": "Removes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
+        "summary": "Delete user's lost factor",
+        "description": "Deletes all passkeys or the TOTP authenticator app for a user who lost access to them, disabling MFA if no required second factor remains, and emails the user. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8167,22 +8167,22 @@
         ],
         "responses": {
           "200": {
-            "description": "Factor removed",
+            "description": "Factor deleted",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "removed": {
+                    "deleted": {
                       "type": "number",
-                      "description": "Number of passkeys removed, or 1 when removing TOTP."
+                      "description": "Number of passkeys deleted, or 1 when deleting TOTP."
                     },
                     "mfaDisabled": {
                       "type": "boolean",
                       "description": "Whether MFA was disabled because no required second factor remains."
                     }
                   },
-                  "required": ["removed", "mfaDisabled"]
+                  "required": ["deleted", "mfaDisabled"]
                 }
               }
             }
@@ -8212,10 +8212,10 @@
             "cookieAuth": []
           }
         ],
-        "operationId": "removeMyIdentity",
+        "operationId": "deleteMyIdentity",
         "tags": ["auth", "cella"],
-        "summary": "Remove institution identity",
-        "description": "Removes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.",
+        "summary": "Delete institution identity",
+        "description": "Deletes an institution identity from the current user, preventing it from signing in to the account. Revokes all other sessions for the user and sends a notification email. Returns 204 even if the user does not hold the specified ID.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8231,7 +8231,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Identity removed"
+            "description": "Identity deleted"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8255,10 +8255,10 @@
             "cookieAuth": []
           }
         ],
-        "operationId": "removeMyEmail",
+        "operationId": "deleteMyEmail",
         "tags": ["auth", "cella"],
-        "summary": "Remove sign-in email",
-        "description": "Removes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be removed; returns 204 if the user does not hold the specified ID.",
+        "summary": "Delete sign-in email",
+        "description": "Deletes a verified secondary email address from the current user, preventing sign-in links sent to it from accessing the account. Revokes all other sessions for the user and sends a notification email. The primary address cannot be deleted; returns 204 if the user does not hold the specified ID.",
         "x-guard": ["userGuard", "stepUpGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8274,7 +8274,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Email address removed"
+            "description": "Email address deleted"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -8298,10 +8298,10 @@
             "cookieAuth": []
           }
         ],
-        "operationId": "removeUserIdentities",
+        "operationId": "deleteUserIdentities",
         "tags": ["auth", "cella"],
-        "summary": "Remove user's identities",
-        "description": "Removes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
+        "summary": "Delete user's identities",
+        "description": "Deletes all institution identities and secondary email addresses for a compromised user, revokes all their sessions, and sends a notification email. Requires a system administrator with a second factor verified on this session; cannot target yourself or another system administrator.",
         "x-guard": ["userGuard", "sysAdminGuard"],
         "x-rate-limiter": ["pointsLimiter"],
         "parameters": [
@@ -8317,7 +8317,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Identities removed",
+            "description": "Identities deleted",
             "content": {
               "application/json": {
                 "schema": {
@@ -8325,11 +8325,11 @@
                   "properties": {
                     "identities": {
                       "type": "number",
-                      "description": "Number of institution identities removed."
+                      "description": "Number of institution identities deleted."
                     },
                     "emails": {
                       "type": "number",
-                      "description": "Number of secondary email addresses removed."
+                      "description": "Number of secondary email addresses deleted."
                     }
                   },
                   "required": ["identities", "emails"]
@@ -12386,7 +12386,7 @@
                           },
                           "status": {
                             "type": "string",
-                            "enum": ["ok", "opaque", "forbidden"]
+                            "enum": ["ok", "opaque", "denied"]
                           },
                           "frontier": {
                             "type": "integer",

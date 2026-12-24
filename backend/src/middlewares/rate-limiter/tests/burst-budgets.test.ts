@@ -326,7 +326,7 @@ describe('a reported budget', () => {
     expect((await route.attempt(ip)).status).toBe(429);
   });
 
-  it('must not reject without naming the limiter that rejected, one that reports its budget or not, one that counts failures too', async () => {
+  it('must not reject without identifying the limiter that rejected, one that reports its budget or not, one that counts failures too', async () => {
     const limits = { points: 1, duration: 60, blockDuration: 0 };
     const routes = [
       guardedRoute('limit', 200, limits, { reportsRateLimit: true }),

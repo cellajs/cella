@@ -2,7 +2,7 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
-import { deleteUsersOp } from '#/modules/system/operations/delete-users';
+import { batchDeleteUsersOp } from '#/modules/system/operations/batch-delete-users';
 import { joinOrganizationOp } from '#/modules/system/operations/join-organization';
 import { sendNewsletterOp } from '#/modules/system/operations/send-newsletter';
 import { updateUserOp } from '#/modules/system/operations/update-user';
@@ -11,7 +11,7 @@ import '#/modules/system/system-listeners';
 
 const app = new OpenAPIHono<Env>();
 
-app.openapi(systemRoutes.batchDeleteUsers, async (ctx) => ctx.json(await deleteUsersOp(ctx, ctx.req.valid('json').ids), 200));
+app.openapi(systemRoutes.batchDeleteUsers, async (ctx) => ctx.json(await batchDeleteUsersOp(ctx, ctx.req.valid('json').ids), 200));
 
 app.openapi(systemRoutes.updateUser, async (ctx) => ctx.json(await updateUserOp(ctx, ctx.req.valid('param').userId, ctx.req.valid('json')), 200));
 

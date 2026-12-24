@@ -211,7 +211,7 @@ export const redeemToken = async (ctx: RequestContext, { kind, rawToken, resolve
 export const spendRedeemedLink = (tokenId: string) => updateTokenSpent(dbCtx, { id: tokenId });
 
 /** Deletes an unredeemed held link token at sign-out; the caller clears the held cookie after sign-out writes succeed. */
-export const dropHeldLink = async (ctx: RequestContext, kind: LinkTokenKind) => {
+export const deleteHeldLink = async (ctx: RequestContext, kind: LinkTokenKind) => {
   const rawToken = getAuthCookie(ctx, `${kind}-held`);
   if (rawToken) await deleteUnredeemedLinkToken(dbCtx, { kind, rawToken });
 };
@@ -260,10 +260,10 @@ const findCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind) =>
 };
 
 /**
- * Reads the active token referenced by this browser's `kind` cookie without consuming it.
+ * Returns the active token referenced by this browser's `kind` cookie without consuming it.
  * @throws AppError 401 `<kind>_not_found` or `<kind>_expired`.
  */
-export const readCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel> => {
+export const requireCookieToken = async (ctx: RequestContext, kind: AddressedTokenKind): Promise<TokenModel> => {
   const token = await findCookieToken(ctx, kind);
   if (!token) throw new AppError(401, `${kind}_not_found`, 'warn');
   if (isExpiredDate(token.expiresAt)) throw expired(token);
@@ -347,10 +347,10 @@ const activeHandoff = <T extends { id: string; expiresAt: string }>(kind: Handof
 };
 
 /**
- * Reads an active handoff token by raw value without consuming it.
+ * Returns an active handoff token by raw value without consuming it.
  * @throws AppError 401 `<kind>_not_found` or `<kind>_expired`.
  */
-export const readHandoffToken = async ({ kind, rawToken }: HandoffRef) => activeHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
+export const requireHandoffToken = async ({ kind, rawToken }: HandoffRef) => activeHandoff(kind, await findHandoffToken(dbCtx, { kind, rawToken }));
 
 /**
  * Atomically consumes a handoff token (deleting expired rows on match); only one concurrent request succeeds.

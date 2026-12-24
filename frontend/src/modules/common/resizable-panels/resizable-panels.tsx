@@ -52,7 +52,7 @@ interface ResizablePanelProps {
   minWidth: number;
   /** In pixels, below `minWidth` */
   collapsedWidth: number;
-  /** Named, the panel is a region landmark; unnamed it stays generic */
+  /** Labeled, the panel is a region landmark; unlabeled it stays generic */
   label?: string;
   children?: ReactNode;
 }

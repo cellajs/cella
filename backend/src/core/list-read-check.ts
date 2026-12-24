@@ -10,7 +10,7 @@ import { ambientRequest } from '#/utils/logger';
 const readTypes = new WeakMap<object, Set<string>>();
 
 /** Notes that this request reads rows of `entityType` through a readable-rows filter. */
-export const recordReadableRows = (entityType: string): void => {
+export const noteReadableRows = (entityType: string): void => {
   const request = checksAuthoringRules ? ambientRequest() : null;
   if (!request) return;
   readTypes.set(request, (readTypes.get(request) ?? new Set<string>()).add(entityType));

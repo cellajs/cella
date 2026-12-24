@@ -26,7 +26,7 @@ export type PeopleReader = 'everyone' | { access: Access<ActorBinding>; userId: 
 export const peopleReaderOf = (ctx: UserContext): PeopleReader =>
   ctx.var.isSystemAdmin ? 'everyone' : { access: accessFrom(ctx), userId: ctx.var.user.id };
 
-/** The people `reader` names, in one semi-join; no condition for `everyone`. */
+/** The people `reader` specifies, in one semi-join; no condition for `everyone`. */
 export const readableUsersWhere = (ctx: DbContext, reader: PeopleReader): SQL | undefined => {
   if (reader === 'everyone') return undefined;
   const { access, userId } = reader;

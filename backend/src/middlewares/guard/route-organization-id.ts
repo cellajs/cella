@@ -4,7 +4,7 @@ import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
 
 /**
- * The route's organization id, lowercased to match the stored id; a system admin route names it `tenantId`.
+ * The route's organization id, lowercased to match the stored id; a system admin route takes it as `tenantId`.
  * @throws AppError 400 `invalid_request` for a URL without an organization id.
  */
 export const routeOrganizationId = (ctx: RequestContext): string => {

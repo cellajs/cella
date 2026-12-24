@@ -16,7 +16,7 @@ interface VisitorShareTarget {
 
 /**
  * Runs `read` in a visitor read of the organization whose shared `entityType` row holds `code`, which `find_shared_row`
- * resolves before any row is read; a visitor route names no organization.
+ * resolves before any row is read; a visitor route specifies no organization.
  * @returns The first value `read` returns, or undefined when no shared row holds the code or every `read` returns undefined.
  */
 export async function visitorShareRead<T>(

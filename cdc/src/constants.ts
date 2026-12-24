@@ -17,7 +17,7 @@ export const resourceLimits = {
   },
 
   /** Sync counter verification and rebuild timings. */
-  books: {
+  syncCounters: {
     /** Statement timeout for a rebuild recount across all counted tables. */
     countTimeoutMs: 10 * 60e3,
     /** Timeout for a verify recount and its wait for the stream to pass the snapshot. */

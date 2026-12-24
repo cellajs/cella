@@ -80,7 +80,7 @@ describe('resolveChannelBySlug', () => {
       cause: 'enter',
     });
 
-    // Resolved by id, the URL is rewritten to the slug the detail names
+    // Resolved by id, the URL is rewritten to the slug the detail holds
     await expect(resolving).rejects.toMatchObject({ redirect: { params: { organizationSlug: 'joined' }, replace: true } });
     expect(queryClient.getQueryData(detailKey(id))).toEqual(joined);
     expect(fetchDetail).toHaveBeenCalledTimes(1);

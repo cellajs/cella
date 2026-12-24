@@ -9,7 +9,7 @@ import { maxLength } from '#/db/utils/constraints';
 import { type Federation, getFederation } from '#/modules/auth/core/federations/federations';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
-import { readCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { requireCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { createFederationAuthorizationUrl } from '#/modules/auth/flows/sso/helpers/federation-client';
 import type { RoundTrip, SsoStartContext } from '#/modules/auth/flows/sso/sso-schema';
 import { findConnectionById } from '#/modules/connections/connections-queries';
@@ -63,7 +63,7 @@ export const startSso = async (ctx: SsoStartContext, target: SsoTarget) => {
   if (kind === 'add-identity') {
     // An identity add starts from the account page, which displays its rejections.
     ctx.set('errorPagePath', '/account');
-    const [addIdentityToken, { user, session }] = await Promise.all([readCookieToken(ctx, 'sso-add-identity'), resolveSession(ctx)]);
+    const [addIdentityToken, { user, session }] = await Promise.all([requireCookieToken(ctx, 'sso-add-identity'), resolveSession(ctx)]);
     const ofOtherSession = addIdentityToken.userId !== user.id || addIdentityToken.sessionId !== session.id;
     if (ofOtherSession) throw new AppError(401, 'sso-add-identity_not_found', 'warn');
   }

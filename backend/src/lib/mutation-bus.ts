@@ -53,7 +53,7 @@ let capturedTables: Map<string, Table> | undefined;
 const tableOf = (event: MutationEventType): Table => {
   capturedTables ??= new Map(Object.entries({ ...entityTables, ...resourceTables }));
   const table = capturedTables.get(event.slice(0, event.indexOf('.')));
-  if (!table) throw new Error(`[mutation-bus] ${event} names no captured table`);
+  if (!table) throw new Error(`[mutation-bus] ${event} identifies no captured table`);
   return table;
 };
 

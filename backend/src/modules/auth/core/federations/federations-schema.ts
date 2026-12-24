@@ -16,5 +16,5 @@ export const federationKeySchema = z
     ...(federationKeys.length ? { enum: federationKeys } : {}),
   });
 
-/** A federation as a response names it: its config key and name. */
+/** A federation as a response identifies it: its config key and name. */
 export const federationRefSchema = z.object({ key: federationKeySchema, name: z.string() });

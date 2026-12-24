@@ -51,7 +51,7 @@ describe('postMaterialize', () => {
     });
   });
 
-  it('tells a document the entity rejects as it stands from a rejection that can pass: 413, or a 400 that names the depth', async () => {
+  it('tells a document the entity rejects as it stands from a rejection that can pass: 413, or a 400 that states the depth', async () => {
     const responses: [number, unknown, string][] = [
       [413, { type: 'body_too_large' }, 'too-large'],
       // A proxy in front of the listener returns its own 413, with no problem body.

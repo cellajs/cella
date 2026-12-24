@@ -61,7 +61,7 @@ describe('resolveBlockNoteFileRef', () => {
     expect(getPresignedUrlBatched).not.toHaveBeenCalled();
   });
 
-  it('must not trust a key when the document names no organization', async () => {
+  it('must not trust a key when the document identifies no organization', async () => {
     expect(await resolveBlockNoteFileRef(ownKey, {})).toBe('');
   });
 

@@ -20,7 +20,7 @@ import { sendHealthReport } from '../network/health-reporter';
 import type { CounterDeltas } from '../types';
 import { runBetweenFlushes } from './collect-message';
 
-const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.books;
+const { countTimeoutMs, verifyTimeoutMs, verifyRetryMs, verifyHourUtc, requestPollMs } = resourceLimits.syncCounters;
 
 type InsertIncidentModel = typeof syncIncidentsTable.$inferInsert;
 
@@ -98,7 +98,7 @@ const isExpectedRebuild = (reason: IncidentReason, details: IncidentDetails): bo
 function reportRebuild(reason: IncidentReason, generation: number, details: IncidentDetails): void {
   replicationState.generation = generation;
   sendHealthReport();
-  log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync books rebuilt from the tables: clients refetch', {
+  log[isExpectedRebuild(reason, details) ? 'info' : 'error']('Sync counters rebuilt from the tables: clients refetch', {
     reason,
     generation,
     ...details,
@@ -113,7 +113,7 @@ let operations = 0;
 /** True if an open rebuild fence was found in `sync_state` at startup. */
 let fenceLeftOpen = false;
 
-let syncStateRead = false;
+let syncStateLoaded = false;
 
 /** Epoch ms of the last unsuccessful verify attempt. */
 let verifyGaveUpAt = 0;
@@ -217,9 +217,9 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
     }
 
     const differences = compareSyncCounters(stored, counted, fence.close());
-    if (differences.length > 0) await rebuildSyncCounters('wrong_books', { corrections: differences });
+    if (differences.length > 0) await rebuildSyncCounters('wrong_counters', { corrections: differences });
     await completeSyncCounterRequest(cdcDb, 'verify');
-    log.info('Sync books verified', { channels: counted.size, differences: differences.length });
+    log.info('Sync counters verified', { channels: counted.size, differences: differences.length });
     return differences;
   } catch (error) {
     log.warn('Verify failed', { err: error });
@@ -233,16 +233,16 @@ export async function verifySyncCounters(): Promise<SyncCorrection[] | null> {
 }
 
 /** Loads sync counter generation and open fence state at startup. */
-export async function readSyncState(): Promise<void> {
+export async function loadSyncState(): Promise<void> {
   const [state] = await cdcDb.select().from(syncStateTable).where(eq(syncStateTable.id, syncStateId));
   replicationState.generation = state?.generation ?? 1;
   fenceLeftOpen = Boolean(state?.fence);
-  syncStateRead = true;
+  syncStateLoaded = true;
 }
 
-/** Ensures `sync_state` is loaded if startup read failed, to detect interrupted rebuilds. */
-export async function readSyncStateIfMissing(): Promise<void> {
-  if (!syncStateRead) await readSyncState();
+/** Ensures `sync_state` is loaded if the startup load failed, to detect interrupted rebuilds. */
+export async function loadSyncStateIfMissing(): Promise<void> {
+  if (!syncStateLoaded) await loadSyncState();
 }
 
 /** True if the previous CDC process exited before its rebuild fence closed. */
@@ -250,8 +250,8 @@ export function rebuildWasInterrupted(): boolean {
   return fenceLeftOpen;
 }
 
-/** Reads full-reset preconditions; `lastActivityAt` is null on an empty database. */
-export async function readResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
+/** Finds full-reset preconditions; `lastActivityAt` is null on an empty database. */
+export async function findResetState(): Promise<{ lastActivityAt: string | null; countersAreLost: boolean }> {
   const result = await cdcDb.execute<{ has_counters: boolean; last_activity_at: string | null }>(
     sql`SELECT EXISTS (SELECT 1 FROM ${channelCountersTable}) AS has_counters,
                (SELECT max(${activitiesTable.createdAt})::text FROM ${activitiesTable}) AS last_activity_at`,
@@ -293,7 +293,7 @@ export async function processSyncCounterRequests(): Promise<void> {
 export function startCounterVerifySchedule(): void {
   if (scheduleTimer) return;
   scheduleTimer = setInterval(() => {
-    void processSyncCounterRequests().catch((error) => log.warn('Sync books schedule failed', { err: error }));
+    void processSyncCounterRequests().catch((error) => log.warn('Sync counters schedule failed', { err: error }));
   }, requestPollMs);
   scheduleTimer.unref?.();
 }

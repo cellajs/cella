@@ -32,7 +32,7 @@ export interface CanRow {
   archived?: boolean;
 }
 
-// A new row's id matches no membership: one fixed id spares minting an id per call.
+// A new row's id matches no membership: one fixed id spares generating an id per call.
 const newRowId = 'new';
 
 /**

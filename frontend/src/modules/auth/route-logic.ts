@@ -8,7 +8,7 @@ import { resolvePostAuthRedirect } from '~/modules/auth/post-auth-redirect';
 import { mfaChallengeQueryOptions } from '~/modules/auth/query';
 import type { authenticateRouteSearchParamsSchema } from '~/modules/auth/search-params-schemas';
 import { joinsWaitlist } from '~/modules/auth/sign-up-link';
-import { meKeys, meQueryOptions, readMe } from '~/modules/me/query';
+import { loadMe, meKeys, meQueryOptions } from '~/modules/me/query';
 import { userStore } from '~/modules/user/user-store';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
@@ -17,7 +17,7 @@ import type { RouteCause } from '~/routes/-router-instance';
 export async function requireSession(location: ParsedLocation): Promise<void> {
   if (userStore.getState().user) return;
   try {
-    await readMe();
+    await loadMe();
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     throw redirect({ to: '/auth/authenticate', search: { redirect: location.pathname + location.searchStr } });
@@ -57,7 +57,7 @@ export async function authenticateBeforeLoad({
 
   if (!userStore.getState().user) {
     try {
-      await readMe();
+      await loadMe();
     } catch {
       return;
     }

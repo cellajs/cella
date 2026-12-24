@@ -85,7 +85,7 @@ const orderSlashItems = (items: SlashItem[], editor: CustomBlockNoteEditor): Ord
     ? [...pick(['image']).map((item) => addItem(item, editor, 'inline')), addItem(fileItem, editor, 'tile')]
     : pick(['image', 'video', 'audio']);
 
-  // An item no list names comes last, in BlockNote's order.
+  // An item no list holds comes last, in BlockNote's order.
   const listedKeys = [...leadKeys, ...mediaKeys, 'toggle_list', ...trailKeys];
   return {
     indexed: [...pick(leadKeys), ...files, ...pick(['toggle_list'])],

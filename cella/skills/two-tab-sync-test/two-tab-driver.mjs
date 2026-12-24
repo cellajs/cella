@@ -121,7 +121,7 @@ async function deleteRowInTab(page, tab, name) {
     .first()
     .click();
   const dialog = page.getByRole('dialog');
-  // The confirm button names what goes: "Delete attachment".
+  // The confirm button states what goes: "Delete attachment".
   await dialog.getByRole('button', { name: /^delete\b/i }).click();
   log(tab, 'action', { did: 'delete', name });
 }

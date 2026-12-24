@@ -18,12 +18,12 @@ export const isLinkCardUrl = (url: unknown): url is string => {
   return (protocol === 'https:' || protocol === 'http:') && !username && !password;
 };
 
-/** The site a card names: the hostname of `url` without `www.`, never the page's own name for its site, which may claim any site. */
+/** The site a card identifies: the hostname of `url` without `www.`, never the page's own name for its site, which may claim any site. */
 export const linkHostname = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
 /**
  * True for an https player on the default port at the page's host or below it (`player.vimeo.com` for `vimeo.com`).
- * The frame then shows the site the card names, never one a page points to.
+ * The frame then shows the site the card identifies, never one a page points to.
  */
 export const isPlayerOfPage = (playerUrl: unknown, pageUrl: string): playerUrl is string => {
   if (typeof playerUrl !== 'string' || !URL.canParse(playerUrl) || !URL.canParse(pageUrl)) return false;

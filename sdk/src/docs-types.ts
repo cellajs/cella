@@ -89,7 +89,7 @@ export interface GenInfoSummary {
 
 /** One resolved schema node: a response body, a request section, a component schema, or any nested property. */
 export interface GenSchema {
-  /** A type name, a list such as ['string', 'null'] when nullable, or 'any' when the spec names none; absent on an untyped anyOf/oneOf node. */
+  /** A type name, a list such as ['string', 'null'] when nullable, or 'any' when the spec specifies none; absent on an untyped anyOf/oneOf node. */
   type?: string | readonly string[];
   /** The node's own description; without one, a nullable reference or a list of unexpanded references takes its target's. */
   description?: string;

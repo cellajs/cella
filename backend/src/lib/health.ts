@@ -11,7 +11,7 @@ import { cdcSocket } from '#/lib/cdc-socket';
 import { appHealthComponents } from '#/lib/health.app';
 import { gradeCdc, gradeDatabase, gradeEventLoop, type HealthComponent } from '#/lib/health-grades';
 import { probedServices, probeService } from '#/lib/health-probe';
-import { gradeJobs, readJobsHealth } from '#/lib/jobs-health';
+import { findJobsHealth, gradeJobs } from '#/lib/jobs-health';
 import { getBackendJobs } from '#/lib/module';
 import { TTLCache } from '#/lib/ttl-cache';
 import { log } from '#/utils/logger';
@@ -45,7 +45,7 @@ const jobsUnreadable: HealthComponent = { status: 'degraded', reason: 'jobs_unre
 async function gradeJobStore(): Promise<HealthComponent> {
   try {
     return gradeJobs(
-      await readJobsHealth(),
+      await findJobsHealth(),
       getBackendJobs().map(({ name }) => name),
     );
   } catch (err) {

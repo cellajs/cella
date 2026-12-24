@@ -14,7 +14,7 @@ describe('resolveChannelListFilters', () => {
     ['no organization', {}],
     ['an organization and another user', { organizationId: 'org-1', memberUserId: 'other' }],
     ['an organization and a role', { organizationId: 'org-1', role: hierarchy.getMostPrivilegedRole('organization') }],
-  ])('must not list every readable row for a scope that names %s', async (_named, input) => {
+  ])('must not list every readable row for a scope that specifies %s', async (_named, input) => {
     await expect(resolveChannelListFilters(ctx, 'organization', { scope: 'organization', ...input })).rejects.toMatchObject({
       status: 400,
       type: 'invalid_request',

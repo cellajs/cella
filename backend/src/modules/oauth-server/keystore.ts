@@ -21,12 +21,12 @@ const rotationPeriod = new TimeSpan(30, 'd');
 
 let verifyCache: { at: number; keySet: ReturnType<typeof createLocalJWKSet> } | null = null;
 
-async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
+async function issueSigningKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
   const { privateKey, publicKey } = await generateKeyPair(alg, { extractable: true });
   const publicJwk = { ...(await exportJWK(publicKey)), alg, use: 'sig' };
   const kid = await calculateJwkThumbprint(publicJwk);
   const privateJwk = { ...(await exportJWK(privateKey)), kid, alg, use: 'sig' };
-  // Concurrent startups race to mint; the unique status index keeps the first key.
+  // Concurrent startups race to issue; the unique status index keeps the first key.
   const inserted = await db
     .insert(signingKeysTable)
     .values({
@@ -37,15 +37,15 @@ async function mintKey(db: DbOrTx, status: 'current' | 'next'): Promise<void> {
     })
     .onConflictDoNothing()
     .returning({ id: signingKeysTable.id });
-  if (inserted.length > 0) log.info('Signing key minted', { kid, status });
+  if (inserted.length > 0) log.info('Signing key issued', { kid, status });
 }
 
-/** Mints missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
-export async function mintMissingSigningKeys(): Promise<void> {
+/** Issues missing `current` and `next` signing keys; `next` is published before it signs (LTI §6.4). */
+export async function issueMissingSigningKeys(): Promise<void> {
   const rows = await baseDb.select({ status: signingKeysTable.status }).from(signingKeysTable);
   const have = new Set(rows.map((row) => row.status));
-  if (!have.has('current')) await mintKey(baseDb, 'current');
-  if (!have.has('next')) await mintKey(baseDb, 'next');
+  if (!have.has('current')) await issueSigningKey(baseDb, 'current');
+  if (!have.has('next')) await issueSigningKey(baseDb, 'next');
 }
 
 async function rotationDue(db: DbOrTx): Promise<boolean> {
@@ -68,7 +68,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
     await tx.delete(signingKeysTable).where(eq(signingKeysTable.status, 'previous'));
     await tx.update(signingKeysTable).set({ status: 'previous' }).where(eq(signingKeysTable.status, 'current'));
     await tx.update(signingKeysTable).set({ status: 'current' }).where(eq(signingKeysTable.status, 'next'));
-    await mintKey(tx, 'next');
+    await issueSigningKey(tx, 'next');
     return true;
   });
   if (rotated) verifyCache = null;
@@ -76,7 +76,7 @@ export async function rotateSigningKeys(): Promise<boolean> {
 }
 
 /** Returns decrypted private JWKs ordered `current`, `next`, `previous`; only `current` signs. */
-export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
+export async function findSigningJwks(): Promise<{ keys: JWK[] }> {
   const rows = await baseDb.select().from(signingKeysTable);
   const order: Record<SigningKeyModel['status'], number> = { current: 0, next: 1, previous: 2 };
   const keys = rows
@@ -90,7 +90,7 @@ export async function readSigningJwks(): Promise<{ keys: JWK[] }> {
  * @throws Error if the keystore has no current signing key.
  */
 export async function currentSigningKey() {
-  const [current] = (await readSigningJwks()).keys;
+  const [current] = (await findSigningJwks()).keys;
   if (!current?.kid) throw new Error('currentSigningKey: the keystore holds no current signing key');
   return { kid: current.kid, key: await importJWK(current, alg) };
 }
@@ -106,7 +106,7 @@ function publicHalf({ kid, alg, use, ...key }: JWK): JWK {
 }
 
 async function readPublicJwkSet(): Promise<ReturnType<typeof createLocalJWKSet>> {
-  const { keys } = await readSigningJwks();
+  const { keys } = await findSigningJwks();
   // Deduplicate by `kid`; duplicate `kid` entries fail JWK verification.
   const keySet = createLocalJWKSet({ keys: [...new Map(keys.map((key) => [key.kid, publicHalf(key)])).values()] });
   verifyCache = { at: Date.now(), keySet };

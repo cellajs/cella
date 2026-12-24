@@ -176,12 +176,12 @@ async function finishCollab(collab: CollabSession): Promise<FinishResult> {
 
     let result: CompactionResult;
     try {
-      result = await compactDocument(collab.doc, collab.seedId, { materialized: () => recordRejection(collab, 'ok') });
+      result = await compactDocument(collab.doc, collab.seedId, { materialized: () => noteRejection(collab, 'ok') });
     } catch (err) {
       log.error(`Final compaction failed for ${key}`, { err });
       result = 'retry';
     }
-    recordRejection(collab, result);
+    noteRejection(collab, result);
     if (joinedSince(collab)) return 'joined';
     if (result === 'retry' || result === 'too-large' || result === 'too-deep') return 'retry';
     if (result === 'gone') {
@@ -298,7 +298,7 @@ export function encodeRejection(rejection: YjsRejection | null): Uint8Array {
 }
 
 /** Updates and broadcasts the session's materialization rejection state on change. */
-export function recordRejection(collab: CollabSession, result: CompactionResult): void {
+export function noteRejection(collab: CollabSession, result: CompactionResult): void {
   const rejection = result === 'too-large' || result === 'too-deep' ? result : result === 'ok' || result === 'empty' ? null : collab.rejection;
   if (rejection === collab.rejection) return;
   collab.rejection = rejection;

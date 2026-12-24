@@ -23,7 +23,7 @@ interface BuildDigestOpts extends Omit<FindUndigestedNotificationsOpts, 'limit'>
 }
 
 /**
- * One user's digest sections for `[since, before)`, naming only what the recipient can open now.
+ * One user's digest sections for `[since, before)`, listing only what the recipient can open now.
  * Rows emailed instantly are left out, unless their `emailedAt` stamp failed after the email went out.
  */
 export async function buildDigestForUser(ctx: DbContext, { userId, since, before, lng }: BuildDigestOpts): Promise<DigestSection[]> {

@@ -9,9 +9,9 @@ import type {
   DeletePasskeyData,
   DeletePasskeyResponse,
   DeleteTotpResponse,
-  RemoveUserFactorData,
-  RemoveUserFactorResponse,
-  RemoveUserIdentitiesResponse,
+  DeleteUserFactorData,
+  DeleteUserFactorResponse,
+  DeleteUserIdentitiesResponse,
   RevokeMySessionsResponse,
   RevokeUserSessionsResponse,
   ToggleMfaData,
@@ -20,14 +20,14 @@ import type {
 import {
   createPasskey,
   createTotp,
+  deleteMyEmail,
+  deleteMyIdentity,
   deletePasskey,
   deleteTotp,
+  deleteUserFactor,
+  deleteUserIdentities,
   generateTotpKey,
   getMyAuth,
-  removeMyEmail,
-  removeMyIdentity,
-  removeUserFactor,
-  removeUserIdentities,
   revokeMySessions,
   revokeUserSessions,
   toggleMfa,
@@ -174,12 +174,12 @@ export const useRevokeSessionsMutation = () =>
 /** An institution identity or an address besides the primary, by its id. */
 export type SignInPath = { identityId: string } | { emailId: string };
 
-/** Removes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
-export const useRemoveSignInPathMutation = () =>
+/** Deletes an institution identity or an address, with a step-up; the backend ends the user's other sessions. */
+export const useDeleteSignInPathMutation = () =>
   useMutation<void, ApiError, SignInPath>({
     mutationKey: accountKeys.delete.signInPath,
     mutationFn: async (path) => {
-      await withStepUp(() => ('identityId' in path ? removeMyIdentity({ path }) : removeMyEmail({ path })));
+      await withStepUp(() => ('identityId' in path ? deleteMyIdentity({ path }) : deleteMyEmail({ path })));
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: accountKeys.auth });
@@ -188,7 +188,7 @@ export const useRemoveSignInPathMutation = () =>
   });
 
 /** The factor an administrator removes from another account: every passkey, or the authenticator app. */
-export type RecoverableFactor = RemoveUserFactorData['path']['factor'];
+export type RecoverableFactor = DeleteUserFactorData['path']['factor'];
 
 /** A system administrator ends every session of another user, with a step-up; the person is emailed. */
 export const useRevokeUserSessionsMutation = (userId: string) =>
@@ -199,10 +199,10 @@ export const useRevokeUserSessionsMutation = (userId: string) =>
   });
 
 /** A system administrator removes a lost factor from another account; MFA turns off when a required method is gone. */
-export const useRemoveUserFactorMutation = (userId: string, factor: RecoverableFactor) =>
-  useMutation<RemoveUserFactorResponse, ApiError, void>({
+export const useDeleteUserFactorMutation = (userId: string, factor: RecoverableFactor) =>
+  useMutation<DeleteUserFactorResponse, ApiError, void>({
     mutationKey: [...accountKeys.recovery, userId, factor],
-    mutationFn: () => withStepUp(() => removeUserFactor({ path: { userId, factor } })),
+    mutationFn: () => withStepUp(() => deleteUserFactor({ path: { userId, factor } })),
     onSuccess: ({ mfaDisabled }) => {
       const resource = t(factor === 'passkey' ? 'c:passkeys' : 'c:totp');
       toaster.success(t(mfaDisabled ? 'c:success.factor_removed_mfa_off' : 'c:success.delete_resource', { resource }));
@@ -210,9 +210,9 @@ export const useRemoveUserFactorMutation = (userId: string, factor: RecoverableF
   });
 
 /** A system administrator removes every institution identity and added address of another user, and ends their sessions. */
-export const useRemoveUserIdentitiesMutation = (userId: string) =>
-  useMutation<RemoveUserIdentitiesResponse, ApiError, void>({
+export const useDeleteUserIdentitiesMutation = (userId: string) =>
+  useMutation<DeleteUserIdentitiesResponse, ApiError, void>({
     mutationKey: [...accountKeys.recovery, userId, 'identities'],
-    mutationFn: () => withStepUp(() => removeUserIdentities({ path: { userId } })),
+    mutationFn: () => withStepUp(() => deleteUserIdentities({ path: { userId } })),
     onSuccess: () => toaster.success(t('c:success.identities_removed')),
   });

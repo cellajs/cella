@@ -50,7 +50,7 @@ export function AttachmentDialog() {
   const index = resolvedItems.findIndex(({ id }) => id === initialAttachmentId);
   const itemIndex = index === -1 ? 0 : index;
 
-  // The URL names the shown slide; with no slide left, the dialog closes
+  // The URL identifies the shown slide; with no slide left, the dialog closes
   const selectItem = (item: CarouselItemData | undefined) => {
     if (!item) {
       clearAttachmentDialogFromUrl();

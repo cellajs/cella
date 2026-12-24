@@ -9,7 +9,7 @@ import { attachmentStorage } from '~/modules/attachment/offline/storage-service'
 import { toaster } from '~/modules/common/toaster/toaster';
 import type { CustomUppyFile, UploadTokenQuery } from '~/modules/common/uploader/types';
 
-/** Transloadit returns in `user_meta` the id that `onBeforeFileAdded` minted and the blob is stored under. */
+/** Transloadit returns in `user_meta` the id that `onBeforeFileAdded` generated and the blob is stored under. */
 const attachmentIdOf = (upload: { user_meta?: Record<string, unknown> }): string | undefined => {
   const id = upload.user_meta?.attachmentId;
   return typeof id === 'string' && id.length > 0 ? id : undefined;
@@ -31,7 +31,7 @@ export const recordUploadsFailed = async (assembly: AssemblyResponse, errorMessa
 
 export const storeUploadBlobs = async (files: CustomUppyFile[], organizationId: string, templateId: UploadTemplateId, status: UploadStatus) => {
   for (const file of files) {
-    // `onBeforeFileAdded` mints the id; Uppy's own file id names no attachment.
+    // `onBeforeFileAdded` generates the id; Uppy's own file id identifies no attachment.
     if (!file.meta.attachmentId) throw new Error('Upload file carries no attachment id');
     await attachmentStorage.storeUploadBlob(file, file.meta.attachmentId, organizationId, status, { templateId });
   }

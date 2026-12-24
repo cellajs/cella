@@ -1,6 +1,6 @@
 // review:unreviewed
 
-/** The first line of a squashed history's baseline, naming the newest folder of the history it replaces. */
+/** The first line of a squashed history's baseline, identifying the newest folder of the history it replaces. */
 export const baselineLine = (squashed: string) =>
   `-- Baseline of ${squashed}: a database that applied that folder records this migration as applied.`;
 

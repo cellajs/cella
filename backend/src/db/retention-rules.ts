@@ -18,7 +18,7 @@ interface PeriodOf {
 export const intervalOf = (period: RetentionKey | null) => `interval '${period ? appConfig.retention[period] : 0} days'`;
 
 /** SQL condition matching when `column` references no row in `tables` (true if `tables` is empty). */
-const namesNoRowOf = (tables: string[], column: string, cast = ''): string =>
+const referencesNoRowOf = (tables: string[], column: string, cast = ''): string =>
   tables.map((table) => `NOT EXISTS (SELECT 1 FROM ${table} r WHERE r.id${cast} = ${column})`).join(' AND ') || 'true';
 
 /** Each channel type's table name. */
@@ -182,14 +182,14 @@ export const sweepRules: SweepRule[] = [
     what: 'Counters of a removed channel',
     period: null,
     anchor: 'removal',
-    aged: () => namesNoRowOf(channelTableNames, 'channel_counters.channel_key', '::text'),
+    aged: () => referencesNoRowOf(channelTableNames, 'channel_counters.channel_key', '::text'),
   },
   {
     table: 'product_counters',
     what: 'Counters of a removed product',
     period: null,
     anchor: 'removal',
-    aged: () => namesNoRowOf(tombstoneTables, 'product_counters.product_id'),
+    aged: () => referencesNoRowOf(tombstoneTables, 'product_counters.product_id'),
   },
   ...appSweepRules,
 ];

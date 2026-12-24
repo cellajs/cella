@@ -22,7 +22,7 @@ const asInserted = (row: RowToCheck, actorId: string | undefined): RowToCheck =>
  * `resolveRowHome` calls it after returning 404 to a caller who cannot read the home channel.
  * @throws AppError 403 `forbidden` when the home denies the create.
  * @throws AppError 403 `channel_archived` when the channel the new row would be homed in, or one above it, is archived.
- * @throws AppError 409 when the row names another organization than the request.
+ * @throws AppError 409 when the row identifies another organization than the request.
  * @throws AppError 500 for a row below the organization on a context without `orgGuard`.
  */
 export const requireCanCreate = (ctx: ActorContext, row: RowToCheck) => {

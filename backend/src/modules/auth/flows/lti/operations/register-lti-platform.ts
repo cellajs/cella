@@ -10,8 +10,8 @@ import { baseDb } from '#/db/db';
 import { constraintErrorType } from '#/lib/error';
 import { guardedFetch, requirePublicHost } from '#/lib/guarded-fetch';
 import { canvasMembers, ltiPlatformConfigurationMember } from '#/lib/lti-vocabulary';
-import { readHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
-import { mintConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
+import { requireHandoffToken, spendHandoffToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { generateConnectionKey } from '#/modules/auth/flows/lti/helpers/connection-key';
 import type { PlatformFetchOpts } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import { ltiRegistrationRequest } from '#/modules/auth/flows/lti/helpers/registration-request';
 import {
@@ -107,7 +107,7 @@ const registerAtPlatform = async ({ configuration, connectionId, registrationTok
 /**
  * Rejects a link whose tenant is deleted or has reached its LTI connection quota.
  * @throws AppError 401 `lti-registration_not_found` for a tenant gone since the link was made, 403
- *   `lti_connection_limit`.
+ *   `lti_connection_limit_reached`.
  */
 const requireTenantRoom = async (ctx: DbContext, organizationId: string) => {
   const tenant = await findTenant(ctx, { where: eq(tenantsTable.id, organizationId) });
@@ -132,13 +132,13 @@ const takenClientIdRejection = async (
  * @throws AppError 401 `lti-registration_not_found` or `lti-registration_expired`, 400
  *   `lti_configuration_address_rejected` with the link left; with the link spent 400 `lti_configuration_invalid`,
  *   `lti_platform_address_rejected`, `lti_platform_unreachable`, `lti_platform_unsupported` or
- *   `lti_registration_rejected`; 403 `lti_connection_limit`
- *   before the spend and `lti_connection_limit_link_used` after it; 409 `lti_platform_already_connected` or
+ *   `lti_registration_rejected`; 403 `lti_connection_limit_reached`
+ *   before the spend and `lti_connection_limit_reached_link_used` after it; 409 `lti_platform_already_connected` or
  *   `lti_client_id_taken` (`takenClientIdRejection`).
  */
 export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQuerySchema>, options: PlatformFetchOpts = {}) => {
   const kind = 'lti-registration';
-  const link = await readHandoffToken({ kind, rawToken: query.link });
+  const link = await requireHandoffToken({ kind, rawToken: query.link });
   // Without the quota lock, this check only spares the link; the check under the insert's lock decides.
   await requireTenantRoom(dbCtx, link.organizationId);
   const configurationUrl = await vetConfigurationUrl(query.openid_configuration, options);
@@ -159,14 +159,14 @@ export const registerLtiPlatformOp = async (query: z.infer<typeof ltiRegisterQue
     productFamilyCode: platform.product_family_code,
     version: platform.version,
   };
-  const privateJwk = await mintConnectionKey(id);
+  const privateJwk = await generateConnectionKey(id);
   await baseDb.transaction(async (tx) => {
     const txCtx = { var: { db: tx } };
     await lockTenantQuota(txCtx, { organizationId: link.organizationId, key: 'ltiConnection' });
     // A failure here means another registration took the last slot, and the link is already spent.
     await requireTenantRoom(txCtx, link.organizationId).catch((err) => {
-      if (err instanceof AppError && err.type === 'lti_connection_limit')
-        throw new AppError(403, 'lti_connection_limit_link_used', 'info', { meta: err.meta });
+      if (err instanceof AppError && err.type === 'lti_connection_limit_reached')
+        throw new AppError(403, 'lti_connection_limit_reached_link_used', 'info', { meta: err.meta });
       throw err;
     });
     await insertConnection(txCtx, {

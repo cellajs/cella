@@ -110,8 +110,8 @@ describe('Upload visibility', async () => {
     // A member role that reads attachments and creates none, which an app may configure.
     assumeMemberAttachmentPolicy({ create: 0 });
 
-    it('must not mint an attachment upload token without an organization the user may create in', async () => {
-      // Without an organization the files lie under the user's prefix, which no row names and no sweep removes.
+    it('must not issue an attachment upload token without an organization the user may create in', async () => {
+      // Without an organization the files lie under the user's prefix, which no row holds and no sweep deletes.
       await expectRejection(await requestToken({ templateId: 'attachment' }), 400, 'invalid_request');
 
       const member = await createOrgUser(tenant.organization.id, 'upload-visibility-member');
@@ -175,7 +175,7 @@ describe('Upload visibility', async () => {
       const admin = await createSystemAdminUser('upload-visibility-sysadmin@security-test.com');
       const cookie = await createTestSession(admin);
 
-      // The prefix stays `system/`, also when the request names an organization.
+      // The prefix stays `system/`, also when the request specifies an organization.
       for (const query of systemQueries()) {
         const { status, body } = await requestToken(query, cookie);
         expect(status).toBe(200);

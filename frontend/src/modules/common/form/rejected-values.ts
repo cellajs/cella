@@ -26,7 +26,7 @@ unsavedStore.persist.onFinishHydration(() => {
 /** The mutation meta of a create a form sends: persisted with a paused create, so a replay after a reload finds the form. */
 export const unsavedFormMeta = (formId: string): MutationMeta => ({ unsavedFormId: formId });
 
-/** The stored meta of a create an older client paused names its form `draftFormId`. */
+/** The stored meta of a create an older client paused holds its form id under `draftFormId`. */
 export const unsavedFormIdOf = (meta: MutationMeta | undefined) => {
   if (!meta) return null;
   const { draftFormId } = asRecord(meta);

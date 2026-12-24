@@ -54,7 +54,7 @@ afterEach(() => {
 });
 
 describe('row actions column', () => {
-  it('shows nothing in its header and names the column for assistive technology', () => {
+  it('shows nothing in its header and labels the column for assistive technology', () => {
     expect(headerMarkup(column(columnsOf(users.useColumns), 'ellipsis'))).toBe('<span class="sr-only">c:actions</span>');
   });
 });

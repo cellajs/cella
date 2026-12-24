@@ -1312,45 +1312,45 @@ export const zRevokeUserSessionsResponse = z.object({
   revoked: z.number(),
 });
 
-export const zRemoveUserFactorPath = z.object({
+export const zDeleteUserFactorPath = z.object({
   userId: z.string().max(50),
   factor: z.enum(['passkey', 'totp']),
 });
 
 /**
- * Factor removed
+ * Factor deleted
  */
-export const zRemoveUserFactorResponse = z.object({
-  removed: z.number(),
+export const zDeleteUserFactorResponse = z.object({
+  deleted: z.number(),
   mfaDisabled: z.boolean(),
 });
 
-export const zRemoveMyIdentityPath = z.object({
+export const zDeleteMyIdentityPath = z.object({
   identityId: z.string().max(50),
 });
 
 /**
- * Identity removed
+ * Identity deleted
  */
-export const zRemoveMyIdentityResponse = z.void();
+export const zDeleteMyIdentityResponse = z.void();
 
-export const zRemoveMyEmailPath = z.object({
+export const zDeleteMyEmailPath = z.object({
   emailId: z.string().max(50),
 });
 
 /**
- * Email address removed
+ * Email address deleted
  */
-export const zRemoveMyEmailResponse = z.void();
+export const zDeleteMyEmailResponse = z.void();
 
-export const zRemoveUserIdentitiesPath = z.object({
+export const zDeleteUserIdentitiesPath = z.object({
   userId: z.string().max(50),
 });
 
 /**
- * Identities removed
+ * Identities deleted
  */
-export const zRemoveUserIdentitiesResponse = z.object({
+export const zDeleteUserIdentitiesResponse = z.object({
   identities: z.number(),
   emails: z.number(),
 });
@@ -2053,7 +2053,7 @@ export const zCatchUpMyStreamResponse = z.object({
     z.object({
       organizationId: z.string(),
       productType: z.enum(['attachment', 'bundle']),
-      status: z.enum(['ok', 'opaque', 'forbidden']),
+      status: z.enum(['ok', 'opaque', 'denied']),
       frontier: z.int().optional(),
     }),
   ),

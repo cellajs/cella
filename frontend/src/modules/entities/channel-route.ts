@@ -67,7 +67,7 @@ function getSubjectSearch({ productType, subjectId, threadId }: ProductLocation)
   if (!productType || !subjectId) return {};
 
   const { param, hostParam } = getProductDeepLink(productType);
-  // A notification's thread defaults to its subject: a `threadId` equal to `subjectId` names no host.
+  // A notification's thread defaults to its subject: a `threadId` equal to `subjectId` identifies no host.
   const threadToOpen = threadId && threadId !== subjectId ? threadId : undefined;
   return { ...(param ? { [param]: subjectId } : {}), ...(hostParam && threadToOpen ? { [hostParam]: threadToOpen } : {}) };
 }

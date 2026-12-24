@@ -24,7 +24,7 @@ describe('hierarchy types with channels below the organization', () => {
     expectTypeOf<HomeChannelOf<WideParents, 'task'>>().toEqualTypeOf<'project'>();
   });
 
-  it('names the ancestors a variable-depth row may leave unset', () => {
+  it('lists the ancestors a variable-depth row may leave unset', () => {
     expectTypeOf<NullableAncestorOf<DeepNullables, 'item'>>().toEqualTypeOf<'project' | 'courseSection' | 'course'>();
     expectTypeOf<NullableAncestorOf<DeepNullables, 'task'>>().toBeNever();
     expectTypeOf<NullableAncestorOf<DeepNullables, 'project'>>().toBeNever();

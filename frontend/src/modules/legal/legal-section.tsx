@@ -17,7 +17,7 @@ interface LegalSectionProps<S extends LegalPageId> {
 
 export function LegalSection<S extends LegalPageId>({ page, id, lastUpdated, children }: LegalSectionProps<S>) {
   const label = legalConfig[page].sections.find((section) => section.id === id)?.label ?? null;
-  // No id on the overview: its anchor sits on the page wrapper, and an id names one element.
+  // No id on the overview: its anchor sits on the page wrapper, and an id identifies one element.
   const isOverview = id === legalOverviewId;
 
   return (

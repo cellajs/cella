@@ -25,7 +25,7 @@ describe('Sign-out scoping', async () => {
     // Caches the victim's session: a sign-out that trusted a cached session id would find it.
     expect((await call(getMe, { headers: victimHeaders })).response.status).toBe(200);
 
-    // The cookie is signed and names the victim's session id: only the secret is wrong.
+    // The cookie is signed and holds the victim's session id: only the secret is wrong.
     const forgedSecret = hashToken(nanoid(40));
     const forgedContent = `${forgedSecret}.${victimSessionId}.`;
     const forgedCookie = authCookie('session', forgedContent);

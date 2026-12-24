@@ -87,7 +87,7 @@ describe('Route guards', async () => {
   let user: { sessionCookie: string };
   let sysAdmin: { sessionCookie: string };
 
-  /** Fills the path: the organization (and its tenant, under the same id) exists, every other id names nothing. */
+  /** Fills the path: the organization (and its tenant, under the same id) exists, every other id identifies nothing. */
   const pathOf = ({ path }: Operation) => path.replace(/\{(tenantId|organizationId)\}/g, organization.id).replace(/\{[^}]+\}/g, () => generateId());
 
   const request = (operation: Operation, cookie?: string) =>
@@ -173,7 +173,7 @@ describe('Route guards', async () => {
     }
   });
 
-  it('must not take a request on a route without a limiter, unless the list names its bound', () => {
+  it('must not take a request on a route without a limiter, unless the list specifies its bound', () => {
     // Switched-off routes count too. `machineBurstLimiter` bounds machine callers alone, never a session.
     const unlimited = operationsOf(baseApp).filter(({ rateLimiters }) => rateLimiters.every((name) => name === 'machineBurstLimiter'));
     for (const operation of unlimited) {
@@ -204,7 +204,7 @@ describe('Route guards', async () => {
 
   it('must not return a server error for a NUL character in any parameter of a path', async () => {
     // Postgres rejects a NUL in text (SQLSTATE 22021); guards and handlers read path ids before any schema does.
-    // No such id names a row: one member serves every route.
+    // No such id identifies a row: one member serves every route.
     const member = await createOrgUser(organization.id, 'route-guards-nul-member');
     const nul = encodeURIComponent('x\u0000y');
     const withParameters = nonPublic.filter(({ path, streams }) => !streams && path.includes('{'));

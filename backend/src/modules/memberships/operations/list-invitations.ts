@@ -12,7 +12,7 @@ import type { PageSlice } from '#/utils/list-page';
 
 /**
  * A channel's draft and pending invitations, also for an archived channel.
- * A row names the invited address and nothing about an account that may hold it: anyone may invite any address.
+ * A row holds the invited address and nothing about an account that may hold it: anyone may invite any address.
  * @throws AppError 403 `forbidden` (`entityType` the channel's) when the caller may not update the channel.
  * @throws AppError 403 `forbidden` (`entityType: 'user'`) when the caller's roles do not read the channel's people.
  */

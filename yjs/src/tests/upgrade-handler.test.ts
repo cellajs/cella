@@ -28,7 +28,7 @@ vi.mock('../collab/relay', () => ({
 }));
 vi.mock('../collab/sessions', () => ({ joinCollab: vi.fn(), leaveCollab: vi.fn() }));
 vi.mock('../server/rate-limiter', () => ({ checkConnectionRate: vi.fn(async () => true) }));
-// A test lowers every tenant's part of one whole, named by its value in `resourceLimits`.
+// A test lowers every tenant's part of one whole, identified by its value in `resourceLimits`.
 const lowerParts = vi.hoisted(() => new Map<number, number>());
 vi.mock('shared/tenant-part', async (importOriginal) => {
   const actual = await importOriginal<typeof import('shared/tenant-part')>();
@@ -46,7 +46,7 @@ relay.httpServer.on('upgrade', (_req, socket) => upgradeSockets.push(socket));
 
 afterAll(() => relay.close());
 
-/** Settles on a stable open socket, a close code or an HTTP-level error; `origin` is the page a browser names. */
+/** Settles on a stable open socket, a close code or an HTTP-level error; `origin` is the page a browser identifies. */
 function connect(path: string, origin?: string): Promise<{ ws: WsWebSocket; closeCode?: number; closeReason?: string; error?: Error }> {
   return new Promise((resolve, reject) => {
     const ws = new WsWebSocket(`${baseUrl}${path}`, { origin });

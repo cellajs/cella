@@ -6,7 +6,7 @@ import { appConfig, type UploadTemplateId } from 'shared';
 import type { MediaLook } from 'shared/documents/blocknote-schema-configs';
 import { uploadTemplates } from 'shared/transloadit-config';
 import { isSystemUploadTemplate } from 'shared/upload-visibility';
-import { readLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
+import { fetchLinkAttachment } from '~/modules/attachment/helpers/link-attachment';
 import { parseUploadedAttachments } from '~/modules/attachment/helpers/parse-uploaded';
 import {
   type CustomBlockMediaTypes,
@@ -98,7 +98,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
     const templateId = 'persist' in upload ? 'attachment' : upload.templateId;
     const { title, allowedFileTypes, plugins } = uploadKindOf(editor, target);
     const maxNumberOfFiles = 'persist' in upload ? appConfig.uploads.maxFilesPerUpload : 1;
-    // A system upload belongs to no organization, so its token request names none.
+    // A system upload belongs to no organization, so its token request specifies none.
     return {
       title,
       templateId,
@@ -134,7 +134,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
 
     // Parse once so the block reference and the persisted entity share the same id.
     const attachments = parseUploadedAttachments(results, organizationId);
-    // A block names its row only once the row exists: a host keeps only the ids of rows it finds.
+    // A block identifies its row only once the row exists: a host keeps only the ids of rows it finds.
     const persisted = await Promise.resolve(upload.persist(attachments)).then(
       () => true,
       () => false,
@@ -147,7 +147,7 @@ export function EditorUploadDialog({ media, target, editor, onClose }: EditorUpl
   const linkMedia = appConfig.has.linkCards && target.adds && target.look === 'tile' && isAttachmentMedia(media) ? media : undefined;
   // The link becomes a tile with no upload, once its row exists.
   const link: LinkSource | undefined = linkMedia && {
-    read: (url) => readLinkAttachment(url, linkMedia),
+    read: (url) => fetchLinkAttachment(url, linkMedia),
     add: async (attachment) => {
       await linkMedia.upload.persist([attachment]);
       addAtRef.current = addLinkBlock(editor, attachment, addAtRef.current);

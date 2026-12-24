@@ -13,7 +13,7 @@ import type { UploadedFile, UploadResults } from '~/modules/common/uploader/type
 
 type AttachmentResult = UploadResults<'attachment'>;
 
-/** A Transloadit `:original` result. `user_meta` carries the id minted in `onBeforeFileAdded`. */
+/** A Transloadit `:original` result. `user_meta` carries the id generated in `onBeforeFileAdded`. */
 function makeOriginal(overrides: Record<string, unknown> = {}) {
   return {
     id: 'transloadit-id-1',
@@ -32,7 +32,7 @@ function makeResult(partial: Partial<Record<string, unknown[]>>): AttachmentResu
 }
 
 describe('parseUploadedAttachments', () => {
-  it('reuses the attachment id minted before upload, so the row matches its local blob', () => {
+  it('reuses the attachment id generated before upload, so the row matches its local blob', () => {
     const result = makeResult({ ':original': [makeOriginal()] });
 
     const [attachment] = parseUploadedAttachments(result, 'org-1');

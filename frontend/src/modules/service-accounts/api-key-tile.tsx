@@ -90,7 +90,7 @@ export function ApiKeyTile({ apiKey, account, path, secret, showActivity }: ApiK
           <ExpandableTileDetail label={t('c:api_key')}>
             <span className="font-mono text-xs">{maskedKey}</span>
           </ExpandableTileDetail>
-          {/* One-step create names the account after its API key: the account's name shows only when it differs */}
+          {/* One-step create gives the account its API key's name: the account's name shows only when it differs */}
           {account.name !== apiKey.name && <ExpandableTileDetail label={t('c:service_account')}>{account.name}</ExpandableTileDetail>}
           <ExpandableTileDetail label={t('c:role')}>{t(`c:${account.role}`)}</ExpandableTileDetail>
           <ExpandableTileDetail label={t('c:access')}>

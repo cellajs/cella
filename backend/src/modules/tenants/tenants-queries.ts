@@ -129,7 +129,7 @@ export const findDemoTenant = async (ctx: DbContext, { userId }: { userId: strin
     .select({ organizationId: membershipsTable.organizationId })
     .from(membershipsTable)
     .where(eq(membershipsTable.userId, userId));
-  // A demo past its end or deleted is over before the sweep removes it
+  // A demo past its end or deleted is over before the sweep deletes it
   return findTenant(ctx, { where: and(inArray(tenantsTable.id, memberOf), eq(tenantsTable.kind, 'demo'), tenantServesWhere()) });
 };
 
@@ -155,7 +155,7 @@ interface CountTenantsCreatedSinceOpts {
   since: string;
 }
 
-/** How many tenants of `kind` were created since `since`; a removed tenant no longer counts. */
+/** How many tenants of `kind` were created since `since`; a hard-deleted tenant no longer counts. */
 export const countTenantsCreatedSince = async (ctx: DbContext, { kind, since }: CountTenantsCreatedSinceOpts) => {
   const [{ total }] = await ctx.var.db
     .select({ total: count() })
@@ -208,7 +208,7 @@ interface DueTenantsOpts {
   now: string;
 }
 
-/** The sweep's list condition; `remove_due_tenant` checks its own condition again before each delete. */
+/** The sweep's list condition; `delete_due_tenant` checks its own condition again before each delete. */
 const dueForRemoval = ({ deletedBefore, now }: DueTenantsOpts) =>
   or(and(eq(tenantsTable.status, 'deleted'), lt(tenantsTable.statusChangedAt, deletedBefore)), lt(tenantsTable.expiresAt, now));
 
@@ -221,11 +221,11 @@ export const findDueTenants = async (ctx: DbContext, opts: DueTenantsOpts) =>
     .where(dueForRemoval(opts));
 
 /**
- * Removes a due tenant, its owned records, and queues its stored files after re-checking dueness under row lock.
- * @returns Whether the tenant was still due and removed.
+ * Deletes a due tenant, its owned records, and queues its stored files after re-checking dueness under row lock.
+ * @returns Whether the tenant was still due and deleted.
  */
-export const removeDueTenant = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> =>
+export const deleteDueTenant = async (ctx: DbContext, { id }: { id: string }): Promise<boolean> =>
   writeTransaction(ctx, async ({ var: { db: tx } }) => {
-    const { rows } = await tx.execute<{ removed: boolean }>(sql`SELECT public.remove_due_tenant(${id}) AS removed`);
-    return rows[0].removed;
+    const { rows } = await tx.execute<{ deleted: boolean }>(sql`SELECT public.delete_due_tenant(${id}) AS deleted`);
+    return rows[0].deleted;
   });

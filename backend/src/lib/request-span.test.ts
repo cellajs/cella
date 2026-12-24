@@ -46,7 +46,7 @@ describe('requestSpanAttributes', () => {
       { 'usage.previous_day': '2026-11-28' },
     ],
     ['no day before after a failed stamp, and no zone it lacks', {}, {}],
-  ])('names %s', (_name, before, named) => {
+  ])('holds %s', (_name, before, named) => {
     const attributes = requestSpanAttributes({
       requestId,
       organizationId: 'org-1',
@@ -65,7 +65,7 @@ describe('requestSpanAttributes', () => {
     });
   });
 
-  it('names the proof a request presented and a known browser, for a request no proof verified', () => {
+  it('holds the proof a request presented and a known browser, for a request no proof verified', () => {
     const attributes = requestSpanAttributes({
       requestId,
       presented: 'api_key',

@@ -129,7 +129,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     expect((await stored())?.description).toBe(original);
   });
 
-  it('names the rejection of a description the entity never takes as it stands, which the relay shows its editors: 413 past its length, nested_too_deep past its depth', async () => {
+  it('identifies the rejection of a description the entity never takes as it stands, which the relay shows its editors: 413 past its length, nested_too_deep past its depth', async () => {
     const long = JSON.stringify([
       { id: generateId(), type: 'paragraph', props: {}, content: [{ type: 'text', text: 'x'.repeat(maxLength.html), styles: {} }], children: [] },
     ]);
@@ -145,8 +145,8 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
     expect((await stored())?.description).toBe(original);
   });
 
-  it("must not write through a body that names another tenant's organization", async () => {
-    // The entity is not in the named organization: the route returns 410, the status of a deleted entity.
+  it("must not write through a body that specifies another tenant's organization", async () => {
+    // The entity is not in the specified organization: the route returns 410, the status of a deleted entity.
     const forged = await materialize(bodyFor({ organizationId: other.organization.id }, 'forged organization'));
     await expectRejection(forged, 410, 'not_found');
     // A document always belongs to an organization: a body with a null `organizationId` fails validation.

@@ -66,7 +66,7 @@ describe('getProductRoute', () => {
     expect(findInCache).toHaveBeenCalledWith('project', 'project-1');
   });
 
-  it("opens the page the channel's module names, its search kept beside the subject's", () => {
+  it("opens the page the channel's module specifies, its search kept beside the subject's", () => {
     const pageRoute = {
       to: '/@{$organizationSlug}/organization',
       params: { organizationSlug: 'acme' },
@@ -78,7 +78,7 @@ describe('getProductRoute', () => {
     expect(getChannelModule).toHaveBeenCalledWith('project');
   });
 
-  it("opens the product's own page before its channel's, with the section its hash names", () => {
+  it("opens the product's own page before its channel's, with the section its hash identifies", () => {
     const ownPage = {
       to: '/@{$organizationSlug}/organization/settings',
       params: { organizationSlug: 'acme' },

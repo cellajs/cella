@@ -3,11 +3,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { bundleRoutes } from '#/modules/bundle/bundle-routes';
+import { batchDeleteBundlesOp } from '#/modules/bundle/operations/batch-delete-bundles';
 import { createBundleOp } from '#/modules/bundle/operations/create-bundle';
-import { deleteBundlesOp } from '#/modules/bundle/operations/delete-bundles';
 import { downloadBundleOp } from '#/modules/bundle/operations/download-bundle';
 import { getBundleOp } from '#/modules/bundle/operations/get-bundle';
-import { getBundlesOp } from '#/modules/bundle/operations/get-bundles';
+import { listBundlesOp } from '#/modules/bundle/operations/list-bundles';
 import { notifyBundleOp } from '#/modules/bundle/operations/notify-bundle';
 import { refreshBundleOp } from '#/modules/bundle/operations/refresh-bundle';
 import { startBundleVolumeOp } from '#/modules/bundle/operations/start-bundle-volume';
@@ -17,7 +17,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(bundleRoutes.listBundles, async (ctx) => {
   const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => getBundlesOp(ctx, query, page)), 200);
+  return ctx.json(await readListPage(ctx, query, (page) => listBundlesOp(ctx, query, page)), 200);
 });
 
 app.openapi(bundleRoutes.createBundle, async (ctx) => {
@@ -44,7 +44,7 @@ app.openapi(bundleRoutes.notifyBundle, async (ctx) => {
 
 app.openapi(bundleRoutes.batchDeleteBundles, async (ctx) => {
   const { ids, stx } = ctx.req.valid('json');
-  return ctx.json(await deleteBundlesOp(ctx, ids, stx), 200);
+  return ctx.json(await batchDeleteBundlesOp(ctx, ids, stx), 200);
 });
 
 export const bundleHandlers = app;

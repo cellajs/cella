@@ -22,7 +22,7 @@ interface ResolvedAttachmentsResult {
   errorIds: string[];
 }
 
-/** A resolved URL with the type of what it serves: a local file can be the upload while its row names a converted copy. */
+/** A resolved URL with the type of what it serves: a local file can be the upload while its row identifies a converted copy. */
 type ResolvedFile = Required<Pick<CarouselItemData, 'url' | 'isLocal' | 'convertedContentType'>>;
 
 function buildItemData(item: ResolvableItem, file: ResolvedFile): CarouselItemData {
@@ -54,7 +54,7 @@ export function useResolvedAttachments(items: ResolvableItem[]): ResolvedAttachm
   const [retrySignal, setRetrySignal] = useState(0);
   const retryRef = useRef({ itemsKey, count: 0 });
 
-  // `itemsKey` names the item set: a new `items` array of the same set resolves nothing again
+  // `itemsKey` identifies the item set: a new `items` array of the same set resolves nothing again
   const resolveItems = useEffectEvent(() => {
     if (retryRef.current.itemsKey !== itemsKey) retryRef.current = { itemsKey, count: 0 };
     if (!items.length) {

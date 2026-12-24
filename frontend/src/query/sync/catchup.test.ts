@@ -210,7 +210,7 @@ describe('catchup processor (lane-driven)', () => {
     expect(cursorOf({ organizationId: 'org-1', productType: 'attachment' })).toBe(4);
   });
 
-  it("moves an opaque lane's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it names", async () => {
+  it("moves an opaque lane's cursor to the highest position its embedding hint read, and refetches the hosts of the rows it lists", async () => {
     // Labels exist only in the mocked config's embeddings, hence the cast.
     const label = 'label' as ProductEntityType;
     const labelKeys = createEntityKeys<Record<string, never>>(label);
@@ -232,13 +232,13 @@ describe('catchup processor (lane-driven)', () => {
     });
 
     expect(cursorOf({ organizationId: 'org-1', productType: label })).toBe(9);
-    // Nothing fetched the renamed label and no read past the moved cursor names it: its copies are invalidated here.
+    // Nothing fetched the renamed label and no read past the moved cursor lists it: its copies are invalidated here.
     expect(queryClient.getQueryState(attachmentKeys.list.org('org-1'))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(labelKeys.detail.byId('label-1'))?.isInvalidated).toBe(true);
   });
 });
 
-describe('catchup after the server rebuilt its sync books', () => {
+describe('catchup after the server rebuilt its sync counters', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -254,14 +254,14 @@ describe('catchup after the server rebuilt its sync books', () => {
     const rangeFetch = vi.fn(async () => ({ results: [], totalSize: 0 }));
     registerEntityQueryKeys(keys, rangeFetch);
     syncStore.setState({ generation: 1 });
-    // Sequence values restart after a rebuild: 40 says nothing about the books the frontier 12 belongs to.
+    // Sequence values restart after a rebuild: 40 says nothing about the sync counters the frontier 12 belongs to.
     setCursor({ organizationId: 'org-1', productType: 'attachment' }, 40);
     queryClient.setQueryData(keys.list.org('org-1'), { results: [{ id: 'attachment-1', organizationId: 'org-1', name: 'stale' }], totalSize: 1 });
     queryClient.setQueryData(keys.detail.byId('attachment-1'), { id: 'attachment-1', organizationId: 'org-1', name: 'stale' });
     return { keys, rangeFetch, ...observeList(keys.list.org('org-1')) };
   };
 
-  it('must not fetch a range from a cursor of the old books: it refetches what is cached once, at its share of the spread, and takes the frontier as its cursor', async () => {
+  it('must not fetch a range from a cursor of the old sync counters: it refetches what is cached once, at its share of the spread, and takes the frontier as its cursor', async () => {
     const { keys, rangeFetch, listFetch, unsubscribe } = startOnOldCounters();
     enqueueRange({
       productType: 'attachment',
@@ -286,7 +286,7 @@ describe('catchup after the server rebuilt its sync books', () => {
     unsubscribe();
   });
 
-  it('refetches once: the next catchup of the same books repeats nothing', async () => {
+  it('refetches once: the next catchup of the same sync counters repeats nothing', async () => {
     const { listFetch, unsubscribe } = startOnOldCounters();
     const response = { ...okLaneResponse(12), organizations: { 'org-1': { signals: {}, jitterWindow: 10_000 } }, generation: 2 };
 
@@ -387,7 +387,7 @@ describe('catchup → fetch prioritizer fold', () => {
   });
 });
 
-describe('a counted signal heard live', () => {
+describe('a durable signal heard live', () => {
   afterEach(() => {
     queryClient.clear();
     resetSyncCheckpoint();
@@ -438,7 +438,7 @@ describe('a counted signal heard live', () => {
     vi.mocked(console.error).mockRestore();
   });
 
-  it('must not hide one after the books were rebuilt, whose new count reaches the stored counter by coincidence', async () => {
+  it('must not hide one after the sync counters were rebuilt, whose new count reaches the stored counter by coincidence', async () => {
     vi.useFakeTimers();
     syncStore.setState({ generation: 1 });
     setSignalCounter('org-1', 'channel.deleted', 5);
@@ -532,7 +532,7 @@ describe('catchup processor: a new generation', () => {
   });
 });
 
-// A range fetch names only the rows that changed, none of those a role opened or closed while away.
+// A range fetch lists only the rows that changed, none of those a role opened or closed while away.
 describe('catchup after the roles of this user changed while away', () => {
   const attachments = createEntityKeys<Record<string, never>>('attachment');
   // Test mock: the fields the catchup reads.

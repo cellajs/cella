@@ -69,7 +69,7 @@ export const parseUploadedAttachments = (
     const { base: name } = splitFileName(filename);
 
     const attachment = createOptimisticRow(zAttachment, {
-      // Reuse the id minted before upload: the local blob is stored under it.
+      // Reuse the id generated before upload: the local blob is stored under it.
       id: user_meta?.attachmentId,
       size: size ?? 0,
       contentType: mime ?? 'application/octet-stream',

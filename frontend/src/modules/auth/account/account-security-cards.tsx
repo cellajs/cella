@@ -9,7 +9,7 @@ import { type MeAuth, startSsoAddIdentity } from 'sdk';
 import { appConfig, isAuthMethodEnabled } from 'shared';
 import { MfaSwitch } from '~/modules/auth/account/mfa-switch';
 import { PasskeysList } from '~/modules/auth/account/passkeys-list';
-import { meAuthQueryOptions, type SignInPath, useRemoveSignInPathMutation } from '~/modules/auth/account/query';
+import { meAuthQueryOptions, type SignInPath, useDeleteSignInPathMutation } from '~/modules/auth/account/query';
 import { SessionsList } from '~/modules/auth/account/sessions-list';
 import { Totp } from '~/modules/auth/account/totp';
 import { ssoEntryQueryOptions } from '~/modules/auth/query';
@@ -39,7 +39,7 @@ export function AccountSessionsCard() {
 /** Removes an institution identity or an address after a step-up, with what else the removal ends. */
 function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) {
   const { t } = useTranslation();
-  const { mutate, isPending } = useRemoveSignInPathMutation();
+  const { mutate, isPending } = useDeleteSignInPathMutation();
 
   return (
     <>
@@ -66,7 +66,7 @@ interface IdentityTileProps {
   via?: string;
 }
 
-/** Names an institution identity by the email its federation asserted last. */
+/** Labels an institution identity by the email its federation asserted last. */
 function IdentityTile({ icon, title, identity, via }: IdentityTileProps) {
   const { t } = useTranslation();
 
@@ -94,7 +94,7 @@ export function AccountAuthenticationCard() {
   const user = useCurrentUser();
   const { data: authData } = useSuspenseQuery(meAuthQueryOptions());
 
-  // An SSO recovery link names a connection in `addIdentity`, offered even before the user joins its organization.
+  // An SSO recovery link identifies a connection in `addIdentity`, offered even before the user joins its organization.
   const { addIdentity } = useSearch({ from: '/_app/account' });
   const listed = authData.institutions.find((institution) => institution.connectionId === addIdentity);
   const { data: entry } = useQuery({ ...ssoEntryQueryOptions(addIdentity), enabled: !!addIdentity && !listed });

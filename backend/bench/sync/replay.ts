@@ -19,7 +19,7 @@ const convergedWithinMs = 60_000;
 /** The rival edits one in this many of the queue's rows. */
 const rivalEvery = 10;
 
-// Drawn per run among the admins no scenario names: one user replaying run after run spends its hourly API points.
+// Drawn per run among the admins no scenario specifies: one user replaying run after run spends its hourly API points.
 const queueUser = totalAttachments + Math.floor(Math.random() * (totalUsers - totalAttachments - 100));
 const rivalUser = 1;
 const readerUser = 2;

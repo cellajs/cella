@@ -70,7 +70,7 @@ export function repoDocRouteMap(contentDir: string, repoRoot: string): Record<st
   return routes;
 }
 
-/** The docs route that shows a file, named by its path from the repository: a page's own, or that of the page that imports it. */
+/** The docs route that shows a file, identified by its path from the repository: a page's own, or that of the page that imports it. */
 export function docRouteOf(contentDir: string, repoRoot: string, file: string): string | undefined {
   const filePath = path.resolve(repoRoot, file);
   const isPage = filePath.startsWith(contentDir + path.sep) && /\.mdx?$/.test(filePath);

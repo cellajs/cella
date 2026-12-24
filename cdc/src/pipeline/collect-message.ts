@@ -168,7 +168,7 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
   if (msg.relation.name === syncBulkWritesTableName) {
     if (index > 0 || msg.tag !== 'insert') return;
     const label = String(msg.new.label);
-    log.info('A bulk transaction is declared: its changes are discarded and the books rebuilt at its commit', { label });
+    log.info('A bulk transaction is declared: its changes are discarded and the sync counters rebuilt at its commit', { label });
     return txBuffer.discard(label);
   }
 

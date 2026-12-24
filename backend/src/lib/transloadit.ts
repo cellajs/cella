@@ -253,10 +253,10 @@ const isAssemblyUrl = (url: string): boolean => {
 };
 
 /**
- * Reads an Assembly's status from its URL, which needs no key.
+ * Fetches an Assembly's status from its URL, which needs no key.
  * @throws TransloaditError for a URL outside transloadit.com, an oversized response, or invalid status JSON.
  */
-export async function readAssemblyStatus(statusUrl: string): Promise<AssemblyStatus> {
+export async function fetchAssemblyStatus(statusUrl: string): Promise<AssemblyStatus> {
   if (!isAssemblyUrl(statusUrl)) throw new TransloaditError('status_url_rejected');
   const response = await guardedFetch(statusUrl, { maxBytes: statusMaxBytes, timeoutMs: 20_000 }).catch(() => {
     throw new TransloaditError('unreachable');
@@ -366,7 +366,7 @@ const linkImageParams = (images: LinkImageImport[], organizationId: string, auth
 /** Follows an Assembly until it ends; `signal` ends the wait. */
 const awaitAssembly = async (statusUrl: string, signal: AbortSignal): Promise<AssemblyStatus> => {
   for (;;) {
-    const status = await readAssemblyStatus(statusUrl);
+    const status = await fetchAssemblyStatus(statusUrl);
     if (status.error || (status.ok !== 'ASSEMBLY_UPLOADING' && status.ok !== 'ASSEMBLY_EXECUTING')) return status;
     await delay(assemblyPollMs, undefined, { signal });
   }

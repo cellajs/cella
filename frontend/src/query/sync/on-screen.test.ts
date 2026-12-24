@@ -69,7 +69,7 @@ describe('isPathOnScreen with sub-org channels', () => {
     expect(isPathOnScreen('org-1', path)).toBe(false);
   });
 
-  // A feed's key names the channel it reads below, never each home: the frames of its rows read on the background tier.
+  // A feed's key identifies the channel it reads below, never each home: the frames of its rows read on the background tier.
   it('puts a row homed two channels below a feed on screen, and a row of another branch not', () => {
     routeMatches = [{ context: { organizationId: 'org-1' } }];
     const unsubscribe = observe(['task', 'list', { courseId: 'course-1', q: '' }]);

@@ -85,7 +85,7 @@ describe('request bodies', () => {
     expect([...new Set(found)]).toEqual([]);
   });
 
-  // A body spreads into the row: naming a server-only column would move a row to another tenant or forge a writer.
+  // A body spreads into the row: specifying a server-only column would move a row to another tenant or forge a writer.
   it('must not let any request body name a server-only column', async () => {
     const { paths = {}, components } = await loadDocument();
     const schemas: Record<string, SchemaNode> = components?.schemas ?? {};

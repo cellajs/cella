@@ -8,9 +8,9 @@ import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
-import { readStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/read-step-up';
+import { findStepUp, stepUpRequired } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { readSignedInUser } from '#/modules/user/operations/read-signed-in-user';
+import { requireSignedInUser } from '#/modules/user/operations/require-signed-in-user';
 import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
 
 /**
@@ -21,13 +21,13 @@ import { findMfaRequired, updateUserMfa } from '#/modules/user/user-queries';
 export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired: boolean) {
   const { user, session } = ctx.var;
 
-  const { factor, methods } = await readStepUp(ctx, 'account');
+  const { factor, methods } = await findStepUp(ctx, 'account');
 
   // Serialize MFA toggle and session revocations against concurrent factor deletions.
   const { updatedUser, changed } = await mfaFactorRules.locked(user.id, async (txCtx) => {
     if (mfaRequired) {
       await mfaFactorRules.requireCanEnable(txCtx, user.id);
-      // `factor` steps up the mfa session minted below; an SSO-proven session has none and must step up first.
+      // `factor` steps up the mfa session issued below; an SSO-proven session has none and must step up first.
       if (!factor) throw stepUpRequired(methods);
     }
     // Read under lock to send security email and event only when this request flips the flag.
@@ -47,7 +47,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
 
   if (updatedUser.mfaRequired && factor) {
     // Overwrite the session cookie (one Set-Cookie per name, RFC 6265bis 4.1.1).
-    // Current session is already revoked; clear the cookie if minting the new session throws (e.g., admin IP check).
+    // Current session is already revoked; clear the cookie if issuing the new session throws (e.g., admin IP check).
     await setUserSession(ctx, user, session.authMethod, { steppedUpVia: factor, connectionId: session.connectionId }).catch((err) => {
       deleteAuthCookie(ctx, 'session');
       throw err;
@@ -63,5 +63,5 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
     });
   }
 
-  return readSignedInUser(ctx);
+  return requireSignedInUser(ctx);
 }

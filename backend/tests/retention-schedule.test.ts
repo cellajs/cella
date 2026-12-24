@@ -19,7 +19,7 @@ describe('retention rules', () => {
     expect(Object.keys(appConfig.retention).filter((key) => !read.has(key))).toEqual([]);
   });
 
-  it.each(sweepRules.map((rule) => [`${rule.table}: ${rule.what}`, rule] as const))('%s reads the period and the cap it names', (_, rule) => {
+  it.each(sweepRules.map((rule) => [`${rule.table}: ${rule.what}`, rule] as const))('%s reads the period and the cap it specifies', (_, rule) => {
     const condition = rule.aged(probe);
     expect(condition.includes(probe.after), 'period').toBe(rule.period !== null);
     expect(condition.includes(String(probe.cap)), 'cap').toBe(rule.cap !== undefined);

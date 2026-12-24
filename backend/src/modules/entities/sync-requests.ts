@@ -84,7 +84,7 @@ export const awaitSyncCounterResult = async (
       const incidents = await db
         .select({ corrections: syncIncidentsTable.corrections })
         .from(syncIncidentsTable)
-        .where(and(gt(syncIncidentsTable.createdAt, since), eq(syncIncidentsTable.reason, 'wrong_books')))
+        .where(and(gt(syncIncidentsTable.createdAt, since), eq(syncIncidentsTable.reason, 'wrong_counters')))
         .orderBy(syncIncidentsTable.createdAt);
       return { responded: true, differences: incidents.flatMap((incident) => incident.corrections), generation };
     }

@@ -18,7 +18,7 @@ type RecipientKey<TRecipient extends EmailRecipient> = Exclude<keyof TRecipient,
 export const brevoPlaceholder = (key: string, htmlParams: Partial<Record<string, SafeHtmlPolicy>> = {}) =>
   htmlParams[key] ? `{{params.${key}|safe}}` : `{{params.${key}}}`;
 
-/** Never write `{{params.<key>}}` by hand: a send's param keys carry a nonce, which this placeholder names. */
+/** Never write `{{params.<key>}}` by hand: a send's param keys carry a nonce, which this placeholder identifies. */
 export type ParamPlaceholder<TRecipient extends EmailRecipient = EmailRecipient> = (key: RecipientKey<TRecipient> | 'email') => string;
 
 /** The placeholder outside a send (previews, tests): `{{params.<key>}}`. */
@@ -53,7 +53,7 @@ export const defineEmailTemplate =
   <TStatic, TRecipient extends EmailRecipient = EmailRecipient>() =>
   <TTranslated extends { subject: string }>(
     template: Omit<EmailTemplateDef<TStatic, TRecipient>, 'translate' | 'component'> & {
-      /** Translates every string up front; text naming a per-recipient value takes its placeholder from `param`. */
+      /** Translates every string up front; text stating a per-recipient value takes its placeholder from `param`. */
       translate: (lng: string, statics: TStatic, param?: ParamPlaceholder<TRecipient>) => TTranslated;
       /** Renders without i18n calls; `subject` goes to the email header alone. */
       component: (props: Omit<TTranslated, 'subject'> & Record<RecipientKey<TRecipient>, string> & { frame: EmailFrame }) => React.ReactElement;

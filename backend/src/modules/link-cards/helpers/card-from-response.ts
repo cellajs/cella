@@ -7,7 +7,7 @@ import type { LinkImageKind } from '#/lib/transloadit';
 import { extractHead, type PageHead } from '#/modules/link-cards/helpers/extract-head';
 import type { LinkCard } from '#/modules/link-cards/link-cards-schema';
 
-/** A page's title and card before Transloadit copies its images, which it names by their source URLs. */
+/** A page's title and card before Transloadit copies its images, which it keys by their source URLs. */
 export interface ResponseCard {
   title: string;
   card: Omit<LinkCard, LinkImageKind>;
@@ -30,7 +30,7 @@ const words = (text: string) =>
     .filter(Boolean);
 
 /** True for a title of only the site's own words, as "- YouTube" on youtube.com or "Meet" on meet.google.com. */
-const namesOnlySite = (head: PageHead, url: string) => {
+const saysOnlySite = (head: PageHead, url: string) => {
   const site = new Set([...words(new URL(url).hostname), ...words(head.siteName)]);
   return words(head.title).every((word) => site.has(word));
 };
@@ -45,7 +45,7 @@ const signInCard = (url: string): ResponseCard => ({
 /**
  * What a card takes from the response to `url`. A page that asks for a sign-in (401, 403, or a page that says little on
  * another site) is a `signIn` card. A card keeps the address given, except past a redirect to another site (a short
- * link), and keeps the page's title only when the page also shows a picture or description and names more than its site.
+ * link), and keeps the page's title only when the page also shows a picture or description and states more than its site.
  * @throws AppError 400 `link_card_unavailable` for any other status than 200, 401 or 403, or a response that is no HTML page.
  */
 export const cardFromResponse = (url: string, response: GuardedResponse): ResponseCard => {
@@ -63,7 +63,7 @@ export const cardFromResponse = (url: string, response: GuardedResponse): Respon
   const playerUrl = head.video && isPlayerOfPage(head.player, cardUrl) ? head.player : null;
 
   return {
-    title: saysLittle(head) || namesOnlySite(head, cardUrl) ? '' : head.title,
+    title: saysLittle(head) || saysOnlySite(head, cardUrl) ? '' : head.title,
     card: { url: cardUrl, kind: head.video ? 'video' : 'page', description: head.description, playerUrl },
     images: { image: head.image, icon: head.icon ?? siteIcon(response.url) },
   };

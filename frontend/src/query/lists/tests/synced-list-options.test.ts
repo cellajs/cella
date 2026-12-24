@@ -159,10 +159,10 @@ describe('a paged list fetch while rows of it have a pending delete', () => {
 });
 
 let tokensIssued = 0;
-/** The row a page token names; like a sealed token, each read issues a token of its own. */
+/** The row a page token identifies; like a sealed token, each read issues a token of its own. */
 const rowOfToken = (pageToken: string) => pageToken.split('#')[0];
 
-/** Two of the server's rows after the row `pageToken` names, with a new token naming the last while more follow. */
+/** Two of the server's rows after the row `pageToken` identifies, with a new token identifying the last while more follow. */
 const pageOf = (server: string[], pageToken: string): ListPage<Row> => {
   const start = pageToken ? server.indexOf(rowOfToken(pageToken)) + 1 : 0;
   const results = server.slice(start, start + 2).map((id) => row(id, id));

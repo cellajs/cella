@@ -73,7 +73,7 @@ describe('Full CDC Flow', () => {
     expect(event.resourceType).toBe('membership');
     expect(event.subjectId).toBe(membershipData.id);
     expect(event.rowData).toMatchObject({ channelType: 'organization', channelId: testOrg.id, organizationId: testOrg.id });
-    // The activity names its organization: without it the stream listener has nowhere to route the event.
+    // The activity identifies its organization: without it the stream listener has nowhere to route the event.
     expect(event.organizationId).toBe(testOrg.id);
     // The organization's `membership.changed` signal counter moves: a catchup compares it with the client's.
     await waitFor(async () => ((await readCounts())['s:membership.changed'] ?? 0) >= 1, 15_000, 'membership.changed counter on channel_counters');

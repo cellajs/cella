@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { removeUserFactor, revokeUserSessions } from 'sdk';
+import { deleteUserFactor, revokeUserSessions } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultHeaders } from '../fixtures';
 import {
@@ -54,14 +54,14 @@ describe('account recovery by a system administrator', async () => {
     await enableMFAForUser(user.id);
     const { headers } = await signedInAdmin();
 
-    const passkeys = await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers });
-    expect(passkeys.data).toEqual({ removed: 1, mfaDisabled: true });
+    const passkeys = await call(deleteUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers });
+    expect(passkeys.data).toEqual({ deleted: 1, mfaDisabled: true });
     expect((await getUserByEmail(user.email))[0].mfaRequired).toBe(false);
     await waitForEmail(() => expect(emailTypesTo(user.email)).toEqual(expect.arrayContaining(['admin-passkeys-removed', 'mfa-disabled'])));
 
     // With MFA off already, removing the authenticator changes nothing else.
-    const totp = await call(removeUserFactor, { path: { userId: user.id, factor: 'totp' }, headers });
-    expect(totp.data).toEqual({ removed: 1, mfaDisabled: false });
+    const totp = await call(deleteUserFactor, { path: { userId: user.id, factor: 'totp' }, headers });
+    expect(totp.data).toEqual({ deleted: 1, mfaDisabled: false });
     await waitForEmail(() => expect(emailTypesTo(user.email)).toContain('admin-totp-removed'));
   });
 
@@ -79,7 +79,7 @@ describe('account recovery by a system administrator', async () => {
 
     // A recent sign-in is no factor: removing someone's factor needs a factor of the administrator's own.
     const cold = { ...defaultHeaders, Cookie: await createTestSession(coldAdmin, { authMethod: 'magic' }) };
-    await expectRejection(await call(removeUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
+    await expectRejection(await call(deleteUserFactor, { path: { userId: user.id, factor: 'passkey' }, headers: cold }), 403, 'step_up_required');
 
     await expectRejection(await call(revokeUserSessions, { path: { userId: admin.id }, headers }), 400, 'invalid_request');
     await expectRejection(await call(revokeUserSessions, { path: { userId: coldAdmin.id }, headers }), 403, 'forbidden');

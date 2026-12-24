@@ -153,7 +153,7 @@ describe('Membership Invitation', async () => {
     expect(outcomesOf(second)).toEqual(['resend']);
   });
 
-  it('mints no link for an invitation another request inserted first', async () => {
+  it('issues no link for an invitation another request inserted first', async () => {
     const { organization, sessionCookie } = await createOrgAndAdmin();
     const inviteData = { emails: ['raced@example.com'], role: memberRole };
     const linksTo = (email: string) => db.select({ id: tokensTable.id }).from(tokensTable).where(eq(tokensTable.email, email));

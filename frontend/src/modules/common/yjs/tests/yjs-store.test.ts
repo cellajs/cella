@@ -121,7 +121,7 @@ describe('yjs store: writing and loading', () => {
     expect(await storedText()).toBe('synced mine theirs');
   });
 
-  it('names a row to other tabs only once it is committed, and stores nothing for an update another tab stored under a row', async () => {
+  it('identifies a row to other tabs only once it is committed, and stores nothing for an update another tab stored under a row', async () => {
     const doc = new Y.Doc();
     const writer = startWriter(doc);
     await flushYjsStore();

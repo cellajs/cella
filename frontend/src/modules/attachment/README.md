@@ -51,7 +51,7 @@ A link attachment has no file (`keys` is empty), stores the page title in `name`
 
 In documents, link cards render as tiles while typed or pasted URLs stay plain text; a card with a player may also show in the text. Clicking opens the URL in a new browser tab, and the play button loads the player in a sandboxed frame without autoplay. Link cards are never signed, downloaded, or cached offline.
 
-### Early ID minting
+### Early ID generation
 
 `onBeforeFileAdded` assigns `file.meta.attachmentId` when a file is selected. That ID keys the local blob, passes through Transloadit as `user_meta.attachmentId`, and becomes the entity row ID. Upload-status badges, `raw`-blob eviction, and deletion cleanup all look up blobs by this ID. Custom Uppy instances must pass this metadata.
 

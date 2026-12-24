@@ -4,7 +4,7 @@ import { functionSql } from '#/db/sql-objects';
 import { activityAtKeySql, frontierKeySql } from '#/modules/entities/counter-keys';
 import type { SideEffectBlock, SideEffectProducer } from '../types';
 
-/** Increments have no floor: a count below zero is a counting bug that CDC's books verify finds. */
+/** Increments have no floor: a count below zero is a counting bug that CDC's counter verify finds. */
 async function run(): Promise<SideEffectBlock> {
   const body = `DECLARE
   result jsonb := existing;

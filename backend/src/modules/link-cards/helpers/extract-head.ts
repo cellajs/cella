@@ -7,7 +7,7 @@ import { linkCardTextMax, plainLinkText } from 'shared/documents/validate-block-
 export interface PageHead {
   title: string;
   description: string;
-  /** `og:site_name`; empty when the page names none. */
+  /** `og:site_name`; empty when the page specifies none. */
   siteName: string;
   /** True for an `og:type` of `video` or `video.*`. */
   video: boolean;

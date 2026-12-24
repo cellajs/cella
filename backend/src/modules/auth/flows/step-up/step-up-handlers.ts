@@ -3,7 +3,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { readStepUp } from '#/modules/auth/core/step-up/operations/read-step-up';
+import { findStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCodeToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { issuePasskeyChallenge, verifyPasskeyAssertion } from '#/modules/auth/flows/passkeys/operations/passkey-challenges';
@@ -16,7 +16,7 @@ const app = new OpenAPIHono<Env>();
 
 app.openapi(authStepUpRoutes.getStepUp, async (ctx) => {
   const { kind } = ctx.req.valid('query');
-  const { steppedUp, methods } = await readStepUp(ctx, kind);
+  const { steppedUp, methods } = await findStepUp(ctx, kind);
   return ctx.json({ steppedUp, methods }, 200);
 });
 
@@ -31,7 +31,7 @@ app.openapi(authStepUpRoutes.stepUp, async (ctx) => {
 
   const via = passkeyAssertion ? 'passkey' : totpCode ? 'totp' : emailCode ? 'email' : null;
   // The `enroll` methods are every proof this endpoint takes: the factors held, and the email where it is offered.
-  const { methods } = await readStepUp(ctx, 'enroll');
+  const { methods } = await findStepUp(ctx, 'enroll');
   const proofNotOffered = !via || !methods.includes(via);
   if (proofNotOffered) throw new AppError(400, 'invalid_request', 'warn', { meta: { reason: 'proof_not_offered' } });
 

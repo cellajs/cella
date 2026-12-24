@@ -5,7 +5,7 @@ import { lisContextRoles, lisContextTypes, lisInstitutionRoles } from '#/lib/lti
 
 /**
  * Whether a channel type is an LTI context, and of which LIS context types (`lisContextTypes`); null for a channel type
- * that is none. A launch names the resource link's own channel as its context when it is one, else no context, and
+ * that is none. A launch identifies the resource link's own channel as its context when it is one, else no context, and
  * only a context's channel holds LTI tabs, the organization excepted. The app fills this pinned file. The default:
  * every channel is a context, a group.
  */

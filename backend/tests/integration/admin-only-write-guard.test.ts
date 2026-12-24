@@ -27,7 +27,7 @@ async function rejectionMessage(run: Promise<unknown>): Promise<string> {
   return String(cause ?? error);
 }
 
-/** A role no migration names, like a login a provider adds. */
+/** A role no migration creates, like a login a provider adds. */
 const otherLogin = 'write_guard_probe_login';
 
 function asOtherLogin(statement: SQL) {

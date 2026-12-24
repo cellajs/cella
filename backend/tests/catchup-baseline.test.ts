@@ -45,7 +45,7 @@ describe('Catchup (lane-driven, sequence)', async () => {
     await clearSecurityTestData();
   });
 
-  it('returns the counter of each counted signal by its type, also to a body without lanes', async () => {
+  it('returns the counter of each durable signal by its type, also to a body without lanes', async () => {
     const result = await call(catchUpMyStream, { body: {}, headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
 
     expect(result.response.status).toBe(200);

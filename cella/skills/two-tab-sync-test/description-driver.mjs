@@ -88,7 +88,7 @@ function passToRelay(ws) {
   return () => ws.close(dropped);
 }
 
-/** The relay named by `RELAY`: frames and the relay's close code cross both ways. Returns how to drop the socket. */
+/** The relay `RELAY` specifies: frames and the relay's close code cross both ways. Returns how to drop the socket. */
 function bridgeToRelay(ws) {
   const { pathname, search } = new URL(ws.url());
   const server = new WebSocket(`${relayUrl}${pathname}${search}`);

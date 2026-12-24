@@ -19,28 +19,28 @@ export const keyOverlap = new TimeSpan(7, 'd');
 /** Per connection: a private key copied onto another row fails to decrypt and reads as no key. */
 const encryptionPurpose = (connectionId: string) => `lti-connection-key:${connectionId}`;
 
-/** A private JWK with `kid`, `alg` and `use`, minted and published at `mintedAt`. */
+/** A private JWK with `kid`, `alg` and `use`, generated and published at `generatedAt`. */
 interface ConnectionKey {
   jwk: JWK;
   /** An ISO 8601 moment in UTC. */
-  mintedAt: string;
+  generatedAt: string;
 }
 
 type KeyHolder = Pick<ConnectionModel, 'id' | 'privateJwk'>;
 
 /** What `connections.privateJwk` decrypts to; a JWK's members are checked where they are read. */
-const connectionKeysSchema = z.array(z.object({ jwk: z.record(z.string(), z.unknown()), mintedAt: z.string() }));
+const connectionKeysSchema = z.array(z.object({ jwk: z.record(z.string(), z.unknown()), generatedAt: z.string() }));
 
 const newKey = async (): Promise<ConnectionKey> => {
   const { privateKey } = await generateKeyPair(alg, { extractable: true });
   const jwk = await exportJWK(privateKey);
-  return { jwk: { ...jwk, kid: await calculateJwkThumbprint(jwk), alg, use: 'sig' }, mintedAt: getIsoDate() };
+  return { jwk: { ...jwk, kid: await calculateJwkThumbprint(jwk), alg, use: 'sig' }, generatedAt: getIsoDate() };
 };
 
 const encryptKeys = (connectionId: string, keys: ConnectionKey[]) => encryptData(JSON.stringify(keys), encryptionPurpose(connectionId));
 
 /** A new RS256 key, encrypted for `connections.privateJwk`; each connection signs with its own key. */
-export const mintConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
+export const generateConnectionKey = async (connectionId: string) => encryptKeys(connectionId, [await newKey()]);
 
 /** A connection's keys, oldest first; empty, with an error logged, when they fail to decrypt for its row. */
 const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
@@ -53,7 +53,7 @@ const keysOf = ({ id, privateJwk }: KeyHolder): ConnectionKey[] => {
   }
 };
 
-const ageMs = ({ mintedAt }: ConnectionKey) => Date.now() - Date.parse(mintedAt);
+const ageMs = ({ generatedAt }: ConnectionKey) => Date.now() - Date.parse(generatedAt);
 
 /** The public halves of a connection's keys, for its key set; empty when no key decrypts. */
 export const connectionPublicJwks = (connection: KeyHolder) =>

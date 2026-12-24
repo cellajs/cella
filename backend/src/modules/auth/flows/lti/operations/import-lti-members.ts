@@ -9,10 +9,10 @@ import type { ServiceAccountId } from '#/db/utils/ids';
 import type { BackendQueue } from '#/lib/module';
 import { getPgBoss } from '#/lib/pg-boss';
 import {
+  fetchLtiMembers,
   isFilteredMembershipsUrl,
   type LtiMember,
   type ReadLtiMembersOpts,
-  readLtiMembers,
 } from '#/modules/auth/flows/lti/helpers/platform-memberships';
 import type { LtiContextModel, LtiImportIssue } from '#/modules/auth/flows/lti/lti-contexts-db';
 import { findLtiContextById, recordLtiImport } from '#/modules/auth/flows/lti/lti-contexts-queries';
@@ -112,7 +112,7 @@ export async function importLtiMembersOp(contextId: string, { isLastAttempt = tr
       return record(0, 'inactive');
 
     const readFrom = getIsoDate();
-    const read = await readLtiMembers(connection, context.membershipsUrl, options);
+    const read = await fetchLtiMembers(connection, context.membershipsUrl, options);
     if ('rejection' in read) return record(0, read.rejection);
 
     const target: ImportTarget = { connection, context, channel, organization, memberQuota: tenant.restrictions.quotas.user, by };

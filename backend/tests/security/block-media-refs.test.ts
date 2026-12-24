@@ -35,7 +35,7 @@ const urlsIn = (description: string | null) => (JSON.parse(description ?? '[]') 
 
 /**
  * A media block may name only an attachment id, a key under the document's organization or a re-hosted asset.
- * A client write naming anything else is rejected; the Yjs relay, whose writes must persist, blanks it.
+ * A client write specifying anything else is rejected; the Yjs relay, whose writes must persist, blanks it.
  */
 describe('Block media references', async () => {
   const call = await createAppClient();

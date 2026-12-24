@@ -183,7 +183,7 @@ describe('entities listeners: a change that could not be sent', () => {
   });
 });
 
-describe('entities listeners: CDC rebuilt its books', () => {
+describe('entities listeners: CDC rebuilt its sync counters', () => {
   it('ends every stream with resync when the generation moves, and leaves them alone while it stays', async () => {
     cdcReports(4);
     const first = fakeSubscriber('first-user');
@@ -296,7 +296,7 @@ describe('entities listeners: an audience under sustained change', () => {
     const reader = adminReader('reader-user');
 
     await spendBurst();
-    // Three rows a message, as CDC sends them under load: 60 held rows become 63, past what one frame names.
+    // Three rows a message, as CDC sends them under load: 60 held rows become 63, past what one frame lists.
     for (let seq = 1; seq <= 63; seq += 3) {
       await change(updateEvent([2, 1, 0].map((i) => ({ seq: seq + i, rowData: row(`att-${seq + i}`) }))));
     }

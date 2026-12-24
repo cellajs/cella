@@ -50,8 +50,8 @@ export const checksumOf = (body: string): string => toBase62(crc32(body), checks
 
 const keyPattern = new RegExp(`^${keyStart}(live|test)_([0-9A-Za-z]{${secretLength}})([0-9A-Za-z]{${checksumLength}})$`);
 
-/** Mints `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
-export function mintApiKey(): { key: string; parsed: ParsedApiKey } {
+/** Generates `<app>_sk_live_<32 base62><6 base62 crc32>`; returns the plaintext (shown once) and its stored parts. */
+export function generateApiKey(): { key: string; parsed: ParsedApiKey } {
   const mode: KeyMode = appConfig.mode === 'production' ? 'live' : 'test';
   const body = `${keyStart}${mode}_${randomBase62(secretLength)}`;
   const key = `${body}${checksumOf(body)}`;
@@ -99,7 +99,7 @@ export interface KeyWithCreator {
 }
 
 /**
- * Decides at each use whether a secret key, and every access token minted with it, still authenticates.
+ * Decides at each use whether a secret key, and every access token issued with it, still authenticates.
  * A key whose creator lost standing is rejected as a revoked one: the holder learns nothing of the creator.
  * @returns Why the key does not authenticate, or null while it does.
  */

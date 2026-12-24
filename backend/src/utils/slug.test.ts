@@ -13,7 +13,7 @@ const cases = [
 ] as const;
 
 describe('displayNameFromEmail', () => {
-  it.each(cases)('names %s %j', (email, name) => {
+  it.each(cases)('gives %s the display name %j', (email, name) => {
     expect(displayNameFromEmail(email)).toBe(name);
   });
 });

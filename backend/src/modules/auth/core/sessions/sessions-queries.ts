@@ -64,7 +64,7 @@ interface FindSessionBySecretOpts {
   secretHash: string;
 }
 
-/** The session a token's hash names, also when revoked or expired, with its user; undefined for an unknown hash. */
+/** The session a token's hash identifies, also when revoked or expired, with its user; undefined for an unknown hash. */
 export const findSessionBySecret = async (ctx: DbContext, { secretHash }: FindSessionBySecretOpts) => {
   const query = ctx.var.db
     .select({

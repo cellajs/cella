@@ -55,17 +55,17 @@ export const emailIdParamSchema = z.object({ emailId: validIdSchema });
 /** Result of an admin revoking a user's sessions. */
 export const sessionsRevokedSchema = z.object({ revoked: z.number().describe('Number of sessions revoked.') });
 
-/** Factor an admin removes from another account: all passkeys or TOTP. */
+/** Factor an admin deletes from another account: all passkeys or TOTP. */
 export const recoverableFactorParamSchema = userIdParamSchema.extend({ factor: z.enum(['passkey', 'totp']) });
 
-/** Result of an admin removing a user's lost factor. */
-export const factorRemovedSchema = z.object({
-  removed: z.number().describe('Number of passkeys removed, or 1 when removing TOTP.'),
+/** Result of an admin deleting a user's lost factor. */
+export const factorDeletedSchema = z.object({
+  deleted: z.number().describe('Number of passkeys deleted, or 1 when deleting TOTP.'),
   mfaDisabled: z.boolean().describe('Whether MFA was disabled because no required second factor remains.'),
 });
 
-/** Result of an admin removing a user's SSO identities and secondary emails. */
-export const identitiesRemovedSchema = z.object({
-  identities: z.number().describe('Number of institution identities removed.'),
-  emails: z.number().describe('Number of secondary email addresses removed.'),
+/** Result of an admin deleting a user's SSO identities and secondary emails. */
+export const identitiesDeletedSchema = z.object({
+  identities: z.number().describe('Number of institution identities deleted.'),
+  emails: z.number().describe('Number of secondary email addresses deleted.'),
 });

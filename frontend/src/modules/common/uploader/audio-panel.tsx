@@ -155,7 +155,7 @@ export function AudioPanel({ uppy, hasFiles }: { uppy: CustomUppy; hasFiles: boo
 function MicrophonePicker({ inputs, value }: { inputs: MediaDeviceInfo[]; value: string | null }) {
   const { t } = useTranslation();
   const isMobile = useBreakpointBelow('sm');
-  // A browser names its inputs only once the page may use one
+  // A browser labels its inputs only once the page may use one
   const items = inputs.map((input) => ({ value: input.deviceId, label: input.label || t('c:microphone') }));
 
   if (items.length < 2) {

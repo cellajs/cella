@@ -42,7 +42,7 @@ const streamEndings: Record<EndingReason, StreamErrorPayload> = {
   tenant_status_changed: { code: 'access_changed', message: "The tenant's status changed" },
   admission_changed: { code: 'access_changed', message: 'The organizations the session may act in changed' },
   send_failed: { code: 'resync', message: 'A change could not be sent' },
-  resync: { code: 'resync', message: 'Sync books were rebuilt' },
+  resync: { code: 'resync', message: 'Sync counters were rebuilt' },
 };
 
 const errorWriteTimeoutMs = 1000;

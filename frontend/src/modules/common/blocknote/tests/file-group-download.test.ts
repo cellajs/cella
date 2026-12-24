@@ -78,7 +78,7 @@ beforeEach(() => {
 });
 
 describe('downloadGroupFiles', () => {
-  it('zips the files it could fetch and names the ones it could not', async () => {
+  it('zips the files it could fetch and lists the ones it could not', async () => {
     const blocks = fileBlocks([
       { name: 'a.png', url: 'https://cdn.test/gone-first' },
       serve('a.png', 'a'),

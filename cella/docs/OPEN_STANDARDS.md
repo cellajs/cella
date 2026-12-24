@@ -46,7 +46,7 @@ This page lists the open standards a Cella app implements and how much of each i
 
 | Standard | Where it applies | Coverage |
 | --- | --- | --- |
-| [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) | UUID v7 entity and change IDs minted where edits occur (including client devices) | Full |
+| [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562) | UUID v7 entity and change IDs generated where edits occur (including client devices) | Full |
 | [OpenTelemetry](https://opentelemetry.io/) | Traces, metrics, and logs over OTLP ([Observability](./OTEL.md)) | Full |
 | [W3C Trace Context](https://www.w3.org/TR/trace-context/) | `traceparent` propagation from browser to backend | Full |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | Level AA accessibility audit and statement | Conformance report is a draft |

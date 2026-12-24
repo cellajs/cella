@@ -25,7 +25,7 @@ export const mfaFactorRules = {
   /** Rejects enabling MFA unless both methods are enabled for the app and enrolled by the user. */
   async requireCanEnable(ctx: DbContext, userId: string) {
     const missing = (['passkey', 'totp'] as const).find((method) => !isAuthMethodEnabled(method));
-    if (missing) throw new AppError(400, 'forbidden_auth_method', 'warn', { meta: { authMethod: missing } });
+    if (missing) throw new AppError(400, 'invalid_auth_method', 'warn', { meta: { authMethod: missing } });
 
     const { passkey, totp } = await findHeldFactors(ctx, { userId });
     if (!passkey || !totp) throw new AppError(400, 'mfa_factors_required', 'warn');
@@ -35,7 +35,7 @@ export const mfaFactorRules = {
    * Deletes a factor through `remove` in a `locked` transaction; a rejection rolls the delete back.
    * @throws AppError 400 `mfa_factor_in_use` when MFA is on and the user now lacks a passkey or an authenticator app.
    */
-  removeFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {
+  deleteFactor<T>(userId: string, remove: (txCtx: DbContext) => Promise<T>): Promise<T> {
     return mfaFactorRules.locked(userId, async (txCtx) => {
       const removed = await remove(txCtx);
       const { mfaRequired, passkey, totp } = await findHeldFactors(txCtx, { userId });

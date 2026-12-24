@@ -94,7 +94,7 @@ async function saveEach(files: AsyncIterable<FetchedFile>) {
   return saved;
 }
 
-/** Saves a file group as one zip and a lone file as itself, naming in a toast each file it could not fetch. */
+/** Saves a file group as one zip and a lone file as itself, listing in a toast each file it could not fetch. */
 export async function downloadGroupFiles(blocks: readonly CustomBlock[], media: RefContext, { zipName, signal, onProgress }: GroupDownloadOptions) {
   const files = blocks.filter(isMediaBlock);
   if (files.length === 0) return;

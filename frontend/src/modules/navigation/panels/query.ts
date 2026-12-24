@@ -12,7 +12,7 @@ const healthTimeoutMs = 8000;
 async function fetchHealth(): Promise<HealthResponse | null> {
   try {
     const response = await fetch(healthUrl, { cache: 'no-store', signal: AbortSignal.timeout(healthTimeoutMs) });
-    // A 503 still carries the diagnostics: it names which component is down.
+    // A 503 still carries the diagnostics: it states which component is down.
     if (!response.ok && response.status !== 503) return null;
     // A gateway's 503 carries a body of its own, without the components.
     return healthResponseSchema.safeParse(await response.json()).data ?? null;

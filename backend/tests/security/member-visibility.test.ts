@@ -46,7 +46,7 @@ interface Askers {
 const httpMethods = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** Operations with a `userId` or `memberUserId` parameter, except those for system admins alone. */
-const operationsNamingAPerson = async () => {
+const operationsIdentifyingAPerson = async () => {
   const { baseApp } = await import('#/routes');
   const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'people', version: '0' } });
   return Object.values(paths).flatMap((item) =>
@@ -165,11 +165,11 @@ describe('who sees whom', async () => {
     },
   };
 
-  it('covers every operation that names a person: a new one is examined here before it ships', async () => {
-    const naming = await operationsNamingAPerson();
+  it('covers every operation that identifies a person: a new one is examined here before it ships', async () => {
+    const identifying = await operationsIdentifyingAPerson();
     // Known operations must appear: an empty list cannot pass for full coverage.
-    expect(naming).toEqual(expect.arrayContaining(['getUser', 'listOrganizations']));
-    expect(Object.keys(surfaces)).toEqual(expect.arrayContaining(naming));
+    expect(identifying).toEqual(expect.arrayContaining(['getUser', 'listOrganizations']));
+    expect(Object.keys(surfaces)).toEqual(expect.arrayContaining(identifying));
   });
 
   describe.each([

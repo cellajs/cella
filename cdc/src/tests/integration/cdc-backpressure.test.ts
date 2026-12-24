@@ -139,7 +139,7 @@ describe.skipIf(!ready)('CDC backpressure (integration)', () => {
 
     await startStubWs();
 
-    // The loop rebuilds empty counters on a database with a history: the books start from what the tables hold.
+    // The loop rebuilds empty counters on a database with a history: the sync counters start from what the tables hold.
     await cdcDb.execute(sql`INSERT INTO tenants (id) VALUES (${organizationId})`);
     await cdcDb.insert(organizationsTable).values({ ...mockOrganization({ id: organizationId }), slug: `bp-${organizationId}` });
     home = await seedAttachmentHome(organizationId);

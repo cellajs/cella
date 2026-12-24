@@ -8,7 +8,7 @@ import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
 import { authCookieName } from '#/modules/auth/core/general/helpers/cookie';
 import { benchUuidPrefix } from '#/utils/bench-identity';
-import { booksFindings, costPerRow, type PipelineSnapshot, pipelineFindings, settlePipeline } from './cdc-checks';
+import { costPerRow, type PipelineSnapshot, pipelineFindings, settlePipeline, syncCounterFindings } from './cdc-checks';
 import { baseUrl, dbUrl } from './config';
 import { benchSignInStatus, healthUrls, isPostgresReady, isServiceHealthy } from './preflight';
 
@@ -88,9 +88,9 @@ async function afterEach({ counters, rejected, short }: RunOutcome, before: Pipe
     });
   }
   if (!short) {
-    const books = await booksFindings();
-    if (books.length === 0) results.push({ id: 'books', ok: true, text: "CDC's books match the tables" });
-    else results.push(...books.map((text) => ({ id: 'books', ok: false, text })));
+    const counterFindings = await syncCounterFindings();
+    if (counterFindings.length === 0) results.push({ id: 'sync-counters', ok: true, text: "CDC's sync counters match the tables" });
+    else results.push(...counterFindings.map((text) => ({ id: 'sync-counters', ok: false, text })));
   }
   // The table of `--all` gives a column eight characters.
   if (!cost) return { checks: results };

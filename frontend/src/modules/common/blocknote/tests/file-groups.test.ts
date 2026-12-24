@@ -62,7 +62,7 @@ describe('file groups', () => {
     expect(fileGroupsOf(blocks).map(({ blockIds }) => blockIds)).toEqual(groups);
   });
 
-  it('names a group by its first block and sums its sizes, unless one has none', () => {
+  it('identifies a group by its first block and sums its sizes, unless one has none', () => {
     expect(fileGroupsOf([image('a'), pdf('b')])).toMatchObject([{ id: 'a', blockIds: ['a', 'b'], size: 200 }]);
     expect(fileGroupsOf([image('a'), block('u', 'file', { url: '', name: 'x.pdf' }, false, true)])[0].size).toBeNull();
     // A link holds no file: it counts no bytes, and a group of links alone has no file to download.

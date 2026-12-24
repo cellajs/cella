@@ -101,7 +101,7 @@ export type ExportServerRejection =
   | 'file_unreadable'
   | 'rate_limited';
 
-/** `path` names the entry that caused the rejection, when a single entry did. */
+/** `path` identifies the entry that caused the rejection, when a single entry did. */
 export type ExportRejection =
   | { source: 'plan'; reason: VolumeRejection; path?: string }
   | { source: 'zip'; reason: ZipRejection; path: string }

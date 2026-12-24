@@ -58,7 +58,7 @@ async function sendFrames(event: StreamProductEvent): Promise<void> {
 }
 
 /**
- * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame names its rows,
+ * Sends held rows per action in commit order, at most `maxStreamChangeRows` an event: every frame lists its rows,
  * and a writer knows its change. Sends start in turn and each writes before it awaits, which keeps stream order.
  */
 function sendHeld(changes: HeldChanges): Promise<void>[] {

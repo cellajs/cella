@@ -3,7 +3,7 @@
 import type { OrgContext } from '#/core/context';
 import { tenantRead } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
-import { assemblyOutcome, cancelAssembly, readAssemblyStatus } from '#/lib/transloadit';
+import { assemblyOutcome, cancelAssembly, fetchAssemblyStatus } from '#/lib/transloadit';
 import { runAsServer } from '#/lib/write-provenance';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable } from '#/modules/bundle/bundle-db';
@@ -35,7 +35,7 @@ export async function refreshBundleOp(ctx: OrgContext, bundleId: string): Promis
     uploading.map(async ({ volume, assembly, startedAt }) => {
       let outcome: VolumeOutcome = { kind: 'running' };
       try {
-        outcome = assemblyOutcome(await readAssemblyStatus(assembly.statusUrl));
+        outcome = assemblyOutcome(await fetchAssemblyStatus(assembly.statusUrl));
       } catch (error) {
         log.warn('Bundle volume status unread', { bundleId, volume, error });
       }

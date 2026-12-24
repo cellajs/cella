@@ -502,7 +502,7 @@ describe('Attachment mentions (template notification source)', async () => {
     });
   });
 
-  // The template source declares no `resolveRecipients`: these tests set one that names `member`.
+  // The template source declares no `resolveRecipients`: these tests set one that lists `member`.
   describe('comment emails', () => {
     const fanOutAs = async (kind: 'comment' | 'reply', description: string | null = null) => {
       const source = attachmentSource();

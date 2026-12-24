@@ -206,7 +206,7 @@ describe("the tenant's sign-in methods", async () => {
 
     const updated = await call(updateTenant, {
       path: { tenantId: organization.id },
-      // A new app's SDK names no federation: the test setup adds `surfconext` at run time.
+      // A new app's SDK lists no federation: the test setup adds `surfconext` at run time.
       body: { authMethods: ['surfconext'] as never },
       headers: { ...defaultHeaders, Cookie: await createTestSession(admin) },
     });
@@ -224,7 +224,7 @@ describe("the tenant's sign-in methods", async () => {
 
     expect(await listed({ authMethod: 'passkey' })).toMatchObject({ results: [], totalSize: 0 });
 
-    // Read before the federation session below exists: a new app's session schema names no federation.
+    // Read before the federation session below exists: a new app's session schema lists no federation.
     const account = await call(getMyAuth, { headers: { ...defaultHeaders, Cookie: await createTestSession(student, { authMethod: 'passkey' }) } });
     const institutions = dataOf(account).institutions;
     expect(institutions.map(({ connectionId }) => connectionId)).toEqual([connection.id]);
@@ -333,7 +333,7 @@ describe('what the sign-in surfaces read', async () => {
     expect(data.federations).toContainEqual({ key: 'surfconext', name: 'SURFconext' });
   });
 
-  it("names the invited organization's institution on the invitation data", async () => {
+  it("identifies the invited organization's institution on the invitation data", async () => {
     const { organization, connection } = await seed();
     const inviter = await createTestUser(`teacher-${suffix()}@hu.nl`);
     const { token, invitationCookie } = await createInvitation({

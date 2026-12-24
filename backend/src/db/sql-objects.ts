@@ -28,7 +28,7 @@ interface FunctionSpec {
   attributes?: string;
   /**
    * `definer` runs as the owner, `invoker` (the default) as the caller: both pin `search_path = pg_catalog, pg_temp`, so a body
-   * names its tables as `public.`. `unpinnedInvoker` keeps the caller's path, only for a function that runs once per row: its
+   * qualifies its tables with `public.`. `unpinnedInvoker` keeps the caller's path, only for a function that runs once per row: its
    * setting switch per row is not measured yet.
    */
   security?: 'definer' | 'invoker' | 'unpinnedInvoker';

@@ -3,7 +3,7 @@
 import type { ActivityAction, EntityHierarchy, EntityType } from 'shared';
 import { hierarchy, isUnpublishedDraft } from 'shared';
 import { entityCountHomePrefix, entityCountPrefix, signalCounterPrefix } from '#/modules/entities/counter-keys';
-import { type CountedSignal, countedSignalsOf } from '#/modules/entities/stream/counted-signals';
+import { type DurableSignal, durableSignalsOf } from '#/modules/entities/stream/durable-signals';
 import { getStringValue } from '../lib/row-image';
 import type { CdcActivity } from '../pipeline/parse-message';
 import type { CdcRowData, TableMeta } from '../types';
@@ -26,7 +26,7 @@ export function getCountDeltas(
   newRow: CdcRowData,
   oldRow: CdcRowData | null,
   h: EntityHierarchy = hierarchy,
-  signals: CountedSignal[] = countedSignalsOf(tableMeta.type, activity.action, h),
+  signals: DurableSignal[] = durableSignalsOf(tableMeta.type, activity.action, h),
 ): CountDelta[] {
   const deltas = getTableDeltas(tableMeta, activity, newRow, oldRow, h);
   if (!activity.organizationId || signals.length === 0) return deltas;

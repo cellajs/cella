@@ -8,9 +8,9 @@ import { registeredPage, registrationRejectionPage } from '#/modules/auth/flows/
 import { authLtiRoutes, ltiContextRoutes } from '#/modules/auth/flows/lti/lti-routes';
 import type { ltiLoginParamsSchema } from '#/modules/auth/flows/lti/lti-schema';
 import { finishLtiLaunchOp, redeemLtiHandoffOp } from '#/modules/auth/flows/lti/operations/finish-lti-launch';
-import { getLtiContextsOp } from '#/modules/auth/flows/lti/operations/get-lti-contexts';
 import { getLtiKeySetOp } from '#/modules/auth/flows/lti/operations/get-lti-key-set';
 import { initiateLtiLoginOp } from '#/modules/auth/flows/lti/operations/initiate-lti-login';
+import { listLtiContextsOp } from '#/modules/auth/flows/lti/operations/list-lti-contexts';
 import { receiveLtiLaunchOp } from '#/modules/auth/flows/lti/operations/receive-lti-launch';
 import { registerLtiPlatformOp } from '#/modules/auth/flows/lti/operations/register-lti-platform';
 import { readListPage } from '#/utils/list-page';
@@ -69,7 +69,7 @@ const contextApp = new OpenAPIHono<Env>();
 
 contextApp.openapi(ltiContextRoutes.listLtiContexts, async (ctx) => {
   const query = ctx.req.valid('query');
-  return ctx.json(await readListPage(ctx, query, (page) => getLtiContextsOp(ctx, query, page)), 200);
+  return ctx.json(await readListPage(ctx, query, (page) => listLtiContextsOp(ctx, query, page)), 200);
 });
 
 export const ltiContextHandlers = contextApp;

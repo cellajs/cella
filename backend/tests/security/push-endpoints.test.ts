@@ -140,7 +140,7 @@ describe('Push subscription endpoints', async () => {
     }
   });
 
-  it('must not register pushes for an embedded session, which no sign-out from another browser names', async () => {
+  it('must not register pushes for an embedded session, which no sign-out from another browser identifies', async () => {
     const user = await createTestUser(`push-${nanoid(8)}@security-test.com`);
     const { headers } = await browserOf(user, { deviceIdHash: undefined });
     await expectRejection(await call(createPushSubscription, { body: { endpoint: realEndpoints[0], keys }, headers }), 403, 'forbidden');
@@ -153,7 +153,7 @@ describe('Pushes to a browser the user left', async () => {
 
   afterEach(async () => await clearSecurityTestData());
 
-  /** The user's current browser, another one signed in by a magic link and one whose session expired, each with push on; names those still pushed to. */
+  /** The user's current browser, another one signed in by a magic link and one whose session expired, each with push on; lists those still pushed to. */
   async function threeBrowsers(user: { id: string }, opts: TestSessionOpts = {}) {
     const current = await browserOf(user, opts);
     const other = await browserOf(user, { authMethod: 'magic' });

@@ -113,7 +113,7 @@ const rejectOwnDatabase = () => {
     env.DATABASE_ADMIN_URL === (fileEnv.DATABASE_ADMIN_URL ?? localDatabaseUrl('dev', 'postgres')) ||
     env.DATABASE_URL === (fileEnv.DATABASE_URL ?? localDatabaseUrl('dev', 'runtime_role'));
   if (own) {
-    throw new Error('the showcase rejects the database .env names: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
+    throw new Error('the showcase rejects the database .env specifies: set DATABASE_URL and DATABASE_ADMIN_URL to a throwaway one.');
   }
   if ((env.ADMIN_EMAIL ?? defaultAdminUser.email) !== showcase.admin.email) {
     throw new Error(`the showcase admin is ${showcase.admin.email}: export ADMIN_EMAIL=${showcase.admin.email}.`);
@@ -135,7 +135,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
     const openSeats = new Map(Object.entries(org.roles));
     const takeSeat = (role: string) => {
       const left = (openSeats.get(role) ?? 0) - 1;
-      if (left < 0) throw new Error(`showcase.app.json: ${org.name} names more "${role}" members than its roles count`);
+      if (left < 0) throw new Error(`showcase.app.json: ${org.name} lists more "${role}" members than its roles count`);
       openSeats.set(role, left);
       return organizationRole(role);
     };
@@ -171,7 +171,7 @@ const planOrganization = (org: ShowcaseOrganization, adminOrder: number) =>
 
     const people = (org.people ?? []).map(({ name, role, mfa, lastSeen }) => {
       const [givenName, ...rest] = name.split(' ');
-      if (!org.domain) throw new Error(`showcase.app.json: ${org.name} names people without a domain`);
+      if (!org.domain) throw new Error(`showcase.app.json: ${org.name} lists people without a domain`);
       return newMember(
         { givenName, familyName: rest.join(' '), email: `${slugFromName(givenName)}@${org.domain}`, mfaRequired: mfa },
         role,

@@ -56,7 +56,7 @@ export function mockDocKey(overrides?: Partial<YjsDocKey>): YjsDocKey {
   return { entityType: 'attachment', entityId: 'entity-1', organizationId: 'org-1', ...overrides };
 }
 
-/** A socket's context for the document `doc`, as its Yjs token names it. */
+/** A socket's context for the document `doc`, as its Yjs token identifies it. */
 export function mockSocketContext(overrides: { userId?: string; doc?: YjsDocKey } = {}): SocketContext {
   return {
     userId: overrides.userId ?? 'user-1',

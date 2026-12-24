@@ -9,7 +9,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** replay, a link opened in another browser, expiry, single-use races, hash-only storage, randomness and length, every carrier (magic, invitation, mfa-challenge, sso-add-identity, step-up code, unsubscribe).
 - **Advisories:** 9 (nanoid predictability and looping on bad sizes).
-- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `newHashedToken`, `mintApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
+- **Search:** start in `backend/src/modules/auth/core/tokens/`; grep `issueToken`, `issueCodeToken`, `issueCookieToken`, `issueHandoffToken`, `redeemToken`, `spendCodeToken`, `spendCookieToken`, `openLinkToken`, `tokenPolicies`, `tokenKinds`, `buildUnsubscribeLink`, `isCategoryToken`, the `tokens:` entries under `backend/src/db/`, and for where a random value comes from `newHashedToken`, `generateApiKey`, `nanoid(`, `randomInt`, `randomBytes`, `getRandomValues`.
 - **Holds:**
   - `magic-link`: replay of an opened link through another link's cookie, sign-in from a browser that did not ask, an email scanner using the link up, a planted link while signed in, sign-up for someone else's address.
   - `sign-out-magic-link`: the next user at a shared computer reopening the owner's link. `sign-out-mfa-challenge`: a session kept alive through a challenge at sign-out.
@@ -41,7 +41,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** account takeover.
 - **Merges:** WebAuthn verification (origin, rpId, one purpose and one response per challenge, counter, attestation), TOTP (encrypted secret, lockout in every process, replay), the step-up window and its methods, the factor race, MFA on and off, the lost-factor path.
 - **Advisories:** 1 (simplewebauthn attestation chain).
-- **Search:** start in `backend/src/modules/auth/flows/passkeys/`, `backend/src/modules/auth/flows/totps/`, `backend/src/modules/auth/flows/mfa/`, `backend/src/modules/auth/flows/step-up/` and `backend/src/modules/auth/core/step-up/`; grep `verifyRegistrationResponse`, `verifyAuthenticationResponse`, `verifyPasskeyAssertion`, `verifyTotp`, `confirmTotpSetup`, `requireStepUp`, `readStepUp`, `stepUpGuard`, `stepUpCodeGuard`, `stepUpFactorGuard`, `stepUpEnrollGuard`, `updateSessionSteppedUp`, `steppedUpVia`, `startMfaChallenge`.
+- **Search:** start in `backend/src/modules/auth/flows/passkeys/`, `backend/src/modules/auth/flows/totps/`, `backend/src/modules/auth/flows/mfa/`, `backend/src/modules/auth/flows/step-up/` and `backend/src/modules/auth/core/step-up/`; grep `verifyRegistrationResponse`, `verifyAuthenticationResponse`, `verifyPasskeyAssertion`, `verifyTotp`, `confirmTotpSetup`, `requireStepUp`, `findStepUp`, `stepUpGuard`, `stepUpCodeGuard`, `stepUpFactorGuard`, `stepUpEnrollGuard`, `updateSessionSteppedUp`, `steppedUpVia`, `startMfaChallenge`.
 - **Holds:**
   - `passkey-challenges`: a reused sign-in challenge, a sign-in challenge used to satisfy MFA, another account's passkey on MFA, a stale counter, a clone whose counter moved during verification, another account's credential id on registration.
   - `passkey-verification`: wrong challenge, foreign origin, foreign rpId, user presence without verification, a signature of another key.
@@ -81,10 +81,10 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** `jwtVerify` options (algorithms, audience per tenant, issuer, clock tolerance, typ), the JWK set and the `next` -> `current` -> `retired` promotion that nothing runs today, API key hash and prefix, scope masking, `client_credentials`, consent, the token-grant cache after a revocation, the CSRF skip that covers API keys but not bearer tokens (AUTH_SUBSTRATE section 1), a key sent with a browser `Origin`, the tenant-of-key check before any lookup.
 - **Advisories:** 6, plus 2 pattern lessons (jose padding oracle, hono JWT scheme and NumericDate; pattern: hono algorithm confusion x2).
 - **Sheets:** Microservices_Security.
-- **Search:** start in `backend/src/modules/oauth-server/`, `backend/src/modules/service-accounts/` and `backend/src/middlewares/guard/`; grep `jose`, `jwtVerify`, `mintMissingSigningKeys`, `createProvider`, `tokenGuard`, `actorGuard`, `hasApiKeyHeader`, `setActorFromToken`.
+- **Search:** start in `backend/src/modules/oauth-server/`, `backend/src/modules/service-accounts/` and `backend/src/middlewares/guard/`; grep `jose`, `jwtVerify`, `issueMissingSigningKeys`, `createProvider`, `tokenGuard`, `actorGuard`, `hasApiKeyHeader`, `setActorFromToken`.
 - **Holds:**
   - `token-guard.test.ts` (`it.each(forgeries)`): other issuer, expired, another organization's audience each give 401 and set no actor, with a positive control.
-  - `api-key-scope`: a read-only API key cannot mint write scopes through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot issue write scopes through `client_credentials`.
   - `oauth-metadata-fetch-limit`: bounds metadata document and sector fetches per address.
   - `route-guards`: each route's guard chain. `csrf`: cross-site form posts are rejected.
   - `oauth-server.test.ts`: a wrong client secret, an API resource outside the deployment (`invalid_target`), a token acts as the service account masked by scopes, revoking an authorized app revokes its tokens.
@@ -118,7 +118,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** cross-tenant and cross-organization reads, 404 against 403, home scoping and elevated roles, drafts, tombstones outside range fetches, shares, nullable ancestors, the RLS backstop as `runtime_role`, a system admin without a membership, catchup lanes, Yjs document to entity, MCP tool reads, counters and member previews, `listUsers` search, who sees whom (`read` on `user`), activities, notifications.
 - **Advisories:** none.
 - **Sheets:** Authorization, Authorization_Patterns, Authorization_Decisions_And_Output_Handling, Authorization_Policy_And_Data_Distribution, Insecure_Direct_Object_Reference_Prevention, Multi_Tenant_Security.
-- **Search:** start in `shared/src/permissions/`, `backend/src/permissions/` and `backend/src/modules/entities/stream/`; grep `getValidProduct`, `getValidChannel`, `listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `splitByPermission`, `filterExistingProductIds`, `checkAccessPerActor`, `tenantRead`, `visitorTenantRead`, `readListPage`, `laneStatus`, `accessFrom`, `getUsersOp`, `findUsersPage`, `verifyYjsToken`, `buildMcpTools`.
+- **Search:** start in `shared/src/permissions/`, `backend/src/permissions/` and `backend/src/modules/entities/stream/`; grep `getValidProduct`, `getValidChannel`, `listedProductsWhere`, `ownDraftsWhere`, `readableChannelsWhere`, `splitByPermission`, `filterExistingProductIds`, `checkAccessPerActor`, `tenantRead`, `visitorTenantRead`, `readListPage`, `laneStatus`, `accessFrom`, `listUsersOp`, `findUsersPage`, `verifyYjsToken`, `buildMcpTools`.
 - **Holds:**
   - `read-sweep`: every route whose path includes a channel or product id, for each type of the app, returning a different response for an unreadable row than for a missing one, or a read of the caller's own tenant including it. Callers: another tenant's admin, its member who is the row's organization admin, a holder of each home role whose `read` cell is not 1, an API key that may read the organization alone, a visitor.
   - `cross-tenant`: a user of tenant A reading or writing on tenant B's path, or signing tenant A's attachment from B's session.
@@ -151,7 +151,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Holds:**
   - `last-admin`: demote, remove, leave, delete the account, two admins removed concurrently: all 409 `last_admin`, with a positive control. Deleting the organization frees the account; a system admin's batch rejects only the last admin; a demo's sign-out deletes the demo organization first.
   - `membership-update`: a member cannot promote self. `permission-enforcement`: a member session cannot update the org, invite as admin, resend or delete memberships.
-  - `pending-invitations`: no account oracle on list, resend, invite, check; a member cannot withdraw. `declined-invitations`: a declined invitation cannot be accepted by id, token or inbox proof. `resend-invitation`: no re-mint of rejected, revoked, accepted or used invitations.
+  - `pending-invitations`: no account oracle on list, resend, invite, check; a member cannot withdraw. `declined-invitations`: a declined invitation cannot be accepted by id, token or inbox proof. `resend-invitation`: no reissue of rejected, revoked, accepted or used invitations.
   - `tests/invitations/*`: draft invites held, only `prepareRoles` dispatch, a member cannot publish; invite and accept flows.
   - `tests/service-accounts`: a member cannot create an account, key scopes mask grants, revoke through another account, no grant at the tenant door, quota.
   - `tests/integration/admin-only-write-guard`: `runtime_role` cannot insert, update or delete `system_roles`, nor write `activities`, `sync_state` or `sync_incidents`, even with the privilege given; the maintenance connection and the user-delete cascade still work.
@@ -184,7 +184,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Merges:** `accessDecisions` per change and per signal, a change sent too wide, a signal's ids as an existence leak, a membership change mid-stream, a session end closing the stream, the stream session recheck, CR or LF in `frame.event` and `id` passed to `writeSSE`, the subscriber cap (`streamConnectLimiter`), catchup frontiers (`opaque`, `forbidden`), propagation hints, the `pg_notify` payload.
 - **Advisories:** 1 (hono SSE control-field injection through CR or LF).
 - **Sheets:** WebSocket_Security.
-- **Search:** start in `backend/src/modules/entities/stream/`, `backend/src/modules/entities/helpers/` and `cdc/src/lib/`; grep `sendSignal`, `sendChange`, `sendMoveOuts`, `accessDecisions`, `rowReadDecisions`, `readerFrames`, `toReaders`, `closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`, `noteGeneration`, `session.revoked`, `streamCatchupOp`, `buildPropagationHints`, `laneStatus`, `streamChangeSchema`, `streamSignalSchema`.
+- **Search:** start in `backend/src/modules/entities/stream/`, `backend/src/modules/entities/helpers/` and `cdc/src/lib/`; grep `sendSignal`, `sendChange`, `sendMoveOuts`, `accessDecisions`, `rowReadDecisions`, `readerFrames`, `toReaders`, `closeStreams`, `closeStreamsWhere`, `closeOrganizationStreams`, `resyncStreams`, `noteGeneration`, `session.revoked`, `catchUpMyStreamOp`, `buildPropagationHints`, `laneStatus`, `streamChangeSchema`, `streamSignalSchema`.
 - **Holds:**
   - `session-endings`: a signed-out, revoked, evicted, replaced, MFA-superseded or deleted-account session keeps streaming.
   - `session-recheck`: a session revoked on another instance, expired, deleted outside the API; a changed system role or factor leaves the stream open; a stalled reader stalls the recheck.
@@ -206,7 +206,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Search:** start in `backend/src/modules/yjs/` and `yjs/src/`; grep `signYjsToken`, `verifyYjsToken`, `authorizeYjsEditor`, `postMaterialize`, `internalSourceRejection`, `recordYjsOutsideWrite`.
 - **Holds:**
   - A token for another document, tenant or type: the URL entity type, tenant and entity id must equal the signed claims (403) (`yjs/src/tests/upgrade-handler.test.ts`).
-  - A forged or edited token: Ed25519 verify with the public key only, the relay cannot mint (`auth.test.ts`).
+  - A forged or edited token: Ed25519 verify with the public key only, the relay cannot issue one (`auth.test.ts`).
   - A revoked member: a new token is rejected at the route; an open or reconnected socket closes at the `exp` of its last token (`revocation.test.ts`).
   - Scope forgery: the API signs the tenant and organization claims from the row, never the request (`authorizeYjsEditor`); the materialize route checks them against the row again.
   - Materialize: a wrong or missing secret, a public address peer, a public listener path, a wrong tenant or organization, no eligible editor, a suspended tenant, a stale merge against an outside write (`yjs-materialize`, `internal-listener`).
@@ -223,11 +223,11 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Holds:**
   - `token-guard.test.ts`: forged, expired, other-issuer, `alg:none` and HS256-with-public-key tokens never set an actor; a token for another organization's MCP API resource is rejected.
   - `tests/mcp.test.ts`: a token for another tenant gives 401; a read token calling a write tool gets the scope to step up to (single and batch); a tool call charges the route's own limiters once.
-  - `api-key-scope`: a read-only API key cannot mint a write token through `client_credentials`.
+  - `api-key-scope`: a read-only API key cannot issue a write token through `client_credentials`.
   - `mcp-server.test.ts`: arguments the route schema rejects never reach the route; a tool outcome never carries SQL or a 5xx message.
   - `oauth-grants`: a member-less user, a revoked grant, a removed membership or a revoked API key stops an existing token at the next request.
   - `tests/mcp-service`: the MCP service serves the routes and runs in-process.
-- **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token minted for another organization's endpoint.
+- **Asks:** the MCP security best practices page as a checklist; which headers and which actor the internal redispatch carries, whether it acts on the target the scope check saw, and only on routes marked `xMcpTool`; a tool call with a token issued for another organization's endpoint.
 - **Not this class:** token signing, key rollover and revoke caches belong to A5. Object-level reads behind a tool belong to B1. Consent, redirect URI matching, CIMD fetch, PKCE and mix-up `iss` belong to the OAuth server (A5, with `oauth-metadata-fetch-ssrf` and `oauth-grants` tests). Batch size, HLC in tool stx and body size belong to C1. Process-local caches in a split worker belong to C8. Prompt injection through returned content is the MCP client's problem.
 
 ## C. What goes in
@@ -305,12 +305,12 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 
 ### C6 Files and storage
 - **Gain:** cross-tenant read, code execution in a browser.
-- **Merges:** storage keys (traversal, one key space per tenant), presigned URL lifetime and scope per variant, public against private bucket, a content type trusted from the client, filenames in headers, size caps, image conversion, replaced-image release, the deleted-storage sweep, upload token minting, uploads by service accounts (open), the offline file cache in the browser, bucket policies and hashed asset paths (infra G1).
+- **Merges:** storage keys (traversal, one key space per tenant), presigned URL lifetime and scope per variant, public against private bucket, a content type trusted from the client, filenames in headers, size caps, image conversion, replaced-image release, the deleted-storage sweep, upload token issuing, uploads by service accounts (open), the offline file cache in the browser, bucket policies and hashed asset paths (infra G1).
 - **Advisories:** none.
 - **Search:** start in `backend/src/modules/attachment/` and `frontend/src/modules/attachment/offline/`; grep `getSignedUrlFromKey`, `signedUploadParams`, `getUploadTokenOp`, `deleteStoredObjects`, `deleteStoredPrefix`, `storedObjectSize`, `deleteReplacedImages`, `deletedStorageTable`, `storageColumns`, `isSignableKey`, `variantKeyOf`, `getPublicFileUrl`, `freshAssemblyOptions`, `transloadit`.
 - **Holds:**
-  - `storage-keys`: planting another tenant's or member's key on an own attachment row, `..` and dot segments, a `blob:` key signed or hidden behind a prefix, a client specifying a bucket or claiming public, a planted key presigned, an upload token into another organization, linking keys by a non-uploader, twice, or to a deleted row. Enforced in `namesUploaderStorage` and `isSignableKey` (`storage-key.ts`) and `isOrganizationKey` (`media-ref.ts`).
-  - `signed-url.test.ts` and `operations/get-presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `rejectedIds` response (no existence oracle).
+  - `storage-keys`: planting another tenant's or member's key on an own attachment row, `..` and dot segments, a `blob:` key signed or hidden behind a prefix, a client specifying a bucket or claiming public, a planted key presigned, an upload token into another organization, linking keys by a non-uploader, twice, or to a deleted row. Enforced in `liesInUploaderStorage` and `isSignableKey` (`storage-key.ts`) and `isOrganizationKey` (`media-ref.ts`).
+  - `signed-url.test.ts` and `operations/presigned-urls.test.ts`: presign of another tenant's, denied or missing id with one `rejectedIds` response (no existence oracle).
   - `upload-visibility`: public file via the public bucket for an attachment, a non-admin newsletter token; `transloadit.test.ts`: a public template exports only re-encoded images.
   - `attachment-idempotency`: a replay returning another member's rows. `profile-image-urls`: an avatar or banner at a foreign host.
   - `deleted-storage`, `replaced-images` and `unused-uploads`: a sweep or release deleting a key referenced by an existing row, a seed or another holder.
@@ -373,7 +373,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** reconnaissance for A1 and E1.
 - **Merges:** account enumeration, the Error responses tables of `permissions/ENFORCEMENT.md` and `AUTHENTICATION.md` as the policy, timing-safe comparison of tokens and hashes, invited addresses, `listUsers` search by address, a 429 as an oracle, error `type` differences, response sizes.
 - **Advisories:** 1 (hono timing comparison).
-- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `getUsersOp`, `getUserOp`, `magicLinkLimiter`; the Error responses tables of `cella/docs/permissions/ENFORCEMENT.md` and `cella/docs/AUTHENTICATION.md`.
+- **Search:** grep `safeEqual`, `timingSafeEqual`, `isRecognizedBrowser`, `maySignUp`, `findUserByEmail`, `listUsersOp`, `getUserOp`, `magicLinkLimiter`; the Error responses tables of `cella/docs/permissions/ENFORCEMENT.md` and `cella/docs/AUTHENTICATION.md`.
 - **Holds:**
   - `account-enumeration`: an email in the passkey challenge body changing the response; a passkey no account holds specifying an email (same 404 for account and stranger); `recognized` true for an address the prober's browser never signed in to; a waitlist form responding differently to an account, a stranger and a repeat. The owner's browser still learns `recognized: true` (positive control).
   - `product-existence`: getAttachment and updateAttachment confirming an unreadable id (404 for missing and unreadable; 403 only for a readable row).

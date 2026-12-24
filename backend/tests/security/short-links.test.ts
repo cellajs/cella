@@ -156,7 +156,7 @@ describe('Short links', async () => {
     }
   });
 
-  it("serves no channel's code: no channel table holds one and no channel schema names one", async () => {
+  it("serves no channel's code: no channel table holds one and no channel schema holds one", async () => {
     const tables = appConfig.channelEntityTypes.map((type) => getTableName(getEntityTable(type)));
     const { rows } = await maintenanceDb.execute<{ table_name: string }>(
       sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'code' AND table_name IN ${tables}`,

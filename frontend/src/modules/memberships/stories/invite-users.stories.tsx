@@ -28,7 +28,7 @@ const channel = {
 
 const leastRole = hierarchy.getLeastInviteRole('organization');
 
-/** The summary of the new tile, which names the role the addresses join as. */
+/** The summary of the new tile, which states the role the addresses join as. */
 const newSummary = (count: number) => i18n.t('c:invite_summary_new_role', { count, role: i18n.t(`c:${leastRole}`, { count }) });
 
 const requests: { path: string; search: string; body: { emails: string[]; role?: string } }[] = [];
@@ -141,7 +141,7 @@ export const ShouldMoveTypedAddressBelow: Story = {
       await userEvent.clear(input);
     });
 
-    await step('a repeat in any case is named and not added', async () => {
+    await step('a repeat in any case gets a message and is not added', async () => {
       await userEvent.type(input, 'A@X.COM{Enter}');
       await expect(canvas.getByText(i18n.t('c:invite_already_listed', { address: 'a@x.com' }))).toBeVisible();
       await expect(canvas.getByText(newSummary(4))).toBeVisible();

@@ -11,7 +11,7 @@ import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
-import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import { log } from '#/utils/logger';
 import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan } from './fixtures';
 import { authCookie, createTestOrganization, createTestUser, insertTestSession } from './helpers';
@@ -158,9 +158,9 @@ describe('rejections on request spans', async () => {
       baseApp.request(`/organizations/${organizationId}/attachments`, { headers: bearerHeaders(key) });
     await read('revoked', await attachments(org.id, revoked.clientSecret));
     await read('expired', await attachments(org.id, expired.clientSecret));
-    await read('unknown', await attachments(org.id, mintApiKey().key));
+    await read('unknown', await attachments(org.id, generateApiKey().key));
     // A scanner's made-up values: a key whose checksum fails, and a JWT no issuer of this app signed
-    const key = mintApiKey().key;
+    const key = generateApiKey().key;
     await read('made-up key', await attachments(org.id, `${key.slice(0, -1)}${key.endsWith('a') ? 'b' : 'a'}`));
     await read('made-up token', await attachments(org.id, 'eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZSJ9.x'));
     await read('foreign', await attachments((await createTestOrganization()).id, live.clientSecret));

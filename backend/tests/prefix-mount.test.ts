@@ -75,7 +75,7 @@ describe('Prefix mounts', () => {
     },
   );
 
-  it('hands a param value whose colon names no declared verb to its route as sent', async () => {
+  it('hands a param value whose colon part matches no declared verb to its route as sent', async () => {
     for (const name of ['a:unarchive', 'a:b']) {
       expect(await (await fetch(`${origin}/probe/${name}`)).json()).toMatchObject({ method: 'GET', name });
     }

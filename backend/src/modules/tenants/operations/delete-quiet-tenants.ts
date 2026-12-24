@@ -13,7 +13,7 @@ import { log } from '#/utils/logger';
 
 /**
  * Soft-deletes tenants inactive for `quietOrganizationDays` and dispatches `organization.deleted` in the same
- * transaction; system admins can restore them before `removeDueTenants` runs.
+ * transaction; system admins can restore them before `deleteDueTenants` runs.
  */
 export async function deleteQuietTenants(ctx: DbContext): Promise<void> {
   const { rows } = await ctx.var.db.execute<{ id: string }>(sql.raw(quietTenantsSql()));

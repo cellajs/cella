@@ -16,7 +16,7 @@ export const requireNoAncestorColumns = (entityType: string, body: string, field
   const ancestorColumns: string[] = hierarchy.getOrderedAncestors(entityType).map((ancestor) => entityIdColumnKey(ancestor));
   const named = fields.filter((field) => ancestorColumns.includes(field));
   if (named.length) {
-    throw new Error(`[bodies] The ${entityType} ${body} names ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`);
+    throw new Error(`[bodies] The ${entityType} ${body} specifies ${named.join(', ')}, which only a ~move custom method writes. Leave it out.`);
   }
 };
 
@@ -37,7 +37,7 @@ export const normalizeOpenApiDocument = (doc: OpenApiDocument) => {
 /** The router matches no literal after a path param: a custom method `:verb` routes at `/~verb`. */
 const customVerbs = new Set<string>();
 
-export const recordCustomVerb = (verb: string) => {
+export const noteCustomVerb = (verb: string) => {
   customVerbs.add(verb);
 };
 
@@ -76,7 +76,7 @@ export const registerFieldOperations = <S extends object>(schema: S): S => {
 /** The `operationId`s of patch routes whose body is field operations. */
 const fieldOperationUpdates = new Set<string>();
 
-export const recordPatchBody = (operationId: string, body: unknown) => {
+export const notePatchBody = (operationId: string, body: unknown) => {
   if (typeof body === 'object' && body !== null && fieldOperationBodies.has(body)) fieldOperationUpdates.add(operationId);
 };
 
@@ -96,7 +96,7 @@ const documentMergePatch = (doc: OpenApiDocument) => {
 /** Per `operationId`, the error statuses its route documents. */
 const documentedErrorStatuses = new Map<string, ReadonlySet<number>>();
 
-export const recordDocumentedErrors = (operationId: string, statuses: number[]) => {
+export const noteDocumentedErrors = (operationId: string, statuses: number[]) => {
   documentedErrorStatuses.set(operationId, new Set(statuses));
 };
 
@@ -116,7 +116,7 @@ const responseSchemas = new Map<string, Map<number, z.core.$ZodType>>();
 
 type ResponseDocs = Record<string, { content?: Record<string, { schema?: unknown } | undefined> } | object>;
 
-export const recordResponseSchemas = (operationId: string, responses: ResponseDocs) => {
+export const noteResponseSchemas = (operationId: string, responses: ResponseDocs) => {
   if (!checksAuthoringRules) return;
   const schemas = new Map<number, z.core.$ZodType>();
   for (const [status, response] of Object.entries(responses)) {

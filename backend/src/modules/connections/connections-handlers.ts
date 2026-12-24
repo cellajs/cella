@@ -7,15 +7,15 @@ import { createConnectionOp } from '#/modules/connections/operations/create-conn
 import { createLtiRegistrationLinkOp } from '#/modules/connections/operations/create-lti-registration-link';
 import { deleteConnectionOp } from '#/modules/connections/operations/delete-connection';
 import { deleteLtiConnectionOp } from '#/modules/connections/operations/delete-lti-connection';
-import { getConnectionsOp } from '#/modules/connections/operations/get-connections';
-import { getLtiConnectionsOp } from '#/modules/connections/operations/get-lti-connections';
+import { listConnectionsOp } from '#/modules/connections/operations/list-connections';
+import { listLtiConnectionsOp } from '#/modules/connections/operations/list-lti-connections';
 import { updateConnectionOp } from '#/modules/connections/operations/update-connection';
 import { readListPage, sliceOf } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();
 
 app.openapi(connectionRoutes.listConnections, async (ctx) => {
-  const connections = await getConnectionsOp(ctx, ctx.req.valid('param').tenantId);
+  const connections = await listConnectionsOp(ctx, ctx.req.valid('param').tenantId);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
 });
 
@@ -39,7 +39,7 @@ export const connectionHandlers = app;
 const organizationApp = new OpenAPIHono<Env>();
 
 organizationApp.openapi(organizationConnectionRoutes.listLtiConnections, async (ctx) => {
-  const connections = await getLtiConnectionsOp(ctx);
+  const connections = await listLtiConnectionsOp(ctx);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(connections, page)), 200);
 });
 

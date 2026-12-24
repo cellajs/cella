@@ -18,7 +18,7 @@ Guards authenticate the actor and verify tenant and organization access without 
 | Product list | `listedProductsWhere`, `ownDraftsWhere` | Compiles read grants to SQL in the request's tenant and org (never filters in memory) | Empty list |
 | Channel list | `readableChannelsWhere` | Compiles read grants to SQL (tenant-scoped when present) for published and readable draft channels | Empty list |
 | SSE dispatch | `checkAccessPerActor` | Read per change or signal over org subscribers | No frame sent (avoids leaking fetchable IDs) |
-| Catchup lanes | `laneStatus` | Checks whether caller can track an org frontier for a product type | `opaque` or `forbidden` |
+| Catchup lanes | `laneStatus` | Checks whether caller can track an org frontier for a product type | `opaque` or `denied` |
 
 The Yjs token route checks `update` on the row, and the relay trusts the signed claims (revoked access closes the socket within 90 s on token renewal; see [Revocation](../authentication/SESSIONS.md#revocation)).
 

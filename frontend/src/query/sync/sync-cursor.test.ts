@@ -55,7 +55,7 @@ afterEach(() => {
   resetSyncCheckpoint();
 });
 
-// Each case hid a change for good: the list stayed fresh, and no later catchup names what the cursor passed.
+// Each case hid a change for good: the list stayed fresh, and no later catchup lists what the cursor passed.
 describe('a change is in every cached query, or the query is invalidated', () => {
   it('writes the rows of a range again into a list that was being read', async () => {
     const changes = [row('a', 'renamed', 2), row('b', 'b', 3, '2026-11-02T00:00:00.000Z'), row('c', 'created', 4)];
@@ -78,7 +78,7 @@ describe('a change is in every cached query, or the query is invalidated', () =>
     syncStore.setState({ generation: 2 });
     setCursor(lane, 16);
 
-    expect(applyRange(range, { rows: [row('a', 'of the old books', 21)], complete: true }, 'active')).toBeNull();
+    expect(applyRange(range, { rows: [row('a', 'of the old sync counters', 21)], complete: true }, 'active')).toBeNull();
     expect(cursorOf(lane)).toBe(16);
     expect(names()).toEqual(['a:old']);
   });

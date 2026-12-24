@@ -11,8 +11,8 @@ import { TimeSpan } from '#/utils/time-span';
 /** Chrome caps cookie lifetime at 400 days; the device id slides forward on every sign-in. */
 const deviceIdLifetime = new TimeSpan(400, 'd');
 
-/** Reads or mints the opaque per-browser device id; it recognizes the browser once `createSession` enrolls it. */
-const readOrMintDeviceId = (ctx: RequestContext): string => {
+/** Reads or generates the opaque per-browser device id; it recognizes the browser once `createSession` enrolls it. */
+const readOrGenerateDeviceId = (ctx: RequestContext): string => {
   const existing = getAuthCookie(ctx, 'device-id');
   const deviceId = existing || nanoid(24);
   setAuthCookie(ctx, 'device-id', deviceId, deviceIdLifetime);
@@ -35,5 +35,5 @@ export const collectSignInContext = async (ctx: RequestContext, { embedded = fal
   const rawIp = getIp(ctx);
   const { regionCode, asn, asnName } = await lookupIp(rawIp);
 
-  return { rawIp, regionCode, asn, asnName, device: requestDevice(ctx), deviceId: embedded ? null : readOrMintDeviceId(ctx) };
+  return { rawIp, regionCode, asn, asnName, device: requestDevice(ctx), deviceId: embedded ? null : readOrGenerateDeviceId(ctx) };
 };

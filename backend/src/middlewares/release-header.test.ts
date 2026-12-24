@@ -65,7 +65,7 @@ describe('release header', () => {
     expect(await fromNone.json()).toMatchObject({ type: 'route_not_found' });
   });
 
-  it("names the API's release on a 200, a 400 and a 404", async () => {
+  it("states the API's release on a 200, a 400 and a 404", async () => {
     const responses = await Promise.all([post({ name: 'Ada' }), post({ name: 42 }), get('/nowhere')]);
     expect(responses.map((res) => res.status)).toEqual([200, 400, 404]);
     for (const res of responses) expect(res.headers.get(releaseHeader)).toBe(env.RELEASE_SHA);

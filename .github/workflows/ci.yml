@@ -212,7 +212,7 @@ jobs:
   # One job per suite, each starting its own `db_test` compose container: the release PR waits only for the longest.
   # `cella/upgrade/` is the branch prefix `pnpm cella upgrade` opens, where upstream changes first meet an app's code.
   test:
-    # Same-repo branches only: another repository's PR names its own branch and could spoof a prefix to run the suites.
+    # Same-repo branches only: another repository's PR specifies its own branch and could spoof a prefix to run the suites.
     # The docker-images job repeats the pull request half of this condition.
     if: github.event_name == 'schedule' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && (startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')))
     runs-on: ubuntu-latest

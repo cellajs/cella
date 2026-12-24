@@ -34,7 +34,7 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
   // Trigger full reset if disconnected longer than tombstone retention (minus safety margin).
   const away = held.caughtUpAt !== null && Date.now() - held.caughtUpAt > (appConfig.retention.deletedDays - syncAwayMarginDays) * dayMs;
   if (rebuilt || away) {
-    console.debug(`[Catchup] ${rebuilt ? 'The books were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
+    console.debug(`[Catchup] ${rebuilt ? 'The sync counters were rebuilt' : 'Away longer than tombstones live'} → synced data refetched`);
     // Stagger full-reset refetches across the widest jitter window returned by the server.
     const jitterWindowMs = Math.max(0, ...Object.values(organizations).map((organization) => organization.jitterWindow ?? 0));
     startOver(rebuilt ? Math.random() * jitterWindowMs : 0);
@@ -47,8 +47,8 @@ export async function handleStreamCatchup(response: CatchUpMyStreamResponse): Pr
     const lane = { organizationId, productType };
     const laneKey = `${organizationId}:${productType}`;
 
-    if (status === 'forbidden') {
-      console.debug(`[Catchup] Lane ${laneKey}: forbidden → dropped`);
+    if (status === 'denied') {
+      console.debug(`[Catchup] Lane ${laneKey}: denied → dropped`);
       continue;
     }
 

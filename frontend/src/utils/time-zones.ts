@@ -9,7 +9,7 @@ interface TimeZoneEntry {
   /** ISO 3166-1 alpha-2 code; null for UTC. */
   country: string | null;
   countryName: string;
-  /** The id's last segment: tzdata names cities in English only. */
+  /** The id's last segment: tzdata holds city names in English only. */
   city: string;
   /** Offset from UTC today, in minutes. */
   offsetMinutes: number;

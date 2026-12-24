@@ -31,7 +31,7 @@ describe('System user update', async () => {
     expect(stored).toEqual({ name: user.name, slug });
   });
 
-  it('names a user without given or family name after a new slug', async () => {
+  it('renames a user without given or family name after a new slug', async () => {
     const admin = await createSystemAdminUser('system-update-admin@example.test');
     const user = await createTestUser('system-update-target@example.test');
     await db.update(usersTable).set({ givenName: null, familyName: null }).where(eq(usersTable.id, user.id));

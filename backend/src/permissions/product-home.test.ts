@@ -58,7 +58,7 @@ describe('validateHomeIds', () => {
     expect(validateHomeIds(item, {}, { hierarchy: strict })?.path).toEqual(['projectId']);
   });
 
-  it('rejects two ids, naming the deepest', () => {
+  it('rejects two ids, identifying the deepest', () => {
     const issue = validateHomeIds(item, { courseId: uuid(1), courseSectionId: uuid(2) }, { hierarchy: mixed });
     expect(issue).toEqual({ path: ['courseSectionId'], type: 'ambiguous_home', message: expect.any(String) });
   });

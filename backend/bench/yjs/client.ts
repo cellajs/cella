@@ -68,7 +68,7 @@ const countFailure = (run: TypingRun, name: string) => {
   run.failures[name] = (run.failures[name] ?? 0) + 1;
 };
 
-async function mintToken({ vu, product }: TypingRun, docIndex: number, userIndex: number): Promise<string> {
+async function fetchYjsToken({ vu, product }: TypingRun, docIndex: number, userIndex: number): Promise<string> {
   const res = await vu.http.get(`${benchOrgPath}/yjs/token?entityType=${product.type}&entityId=${product.rowId(docIndex)}`, {
     headers: { cookie: benchCookie(userIndex) },
     name: 'GET /yjs/token',
@@ -138,7 +138,7 @@ function timeArrivals(run: TypingRun, doc: Y.Doc, provider: WebsocketProvider): 
 /** Opens one person's editor connection to a document: the socket, its token renewals and its counts. */
 export async function openYjsClient(run: TypingRun, role: YjsClient['role'], docIndex: number, userIndex: number): Promise<YjsClient> {
   const { vu, product } = run;
-  const token = await mintToken(run, docIndex, userIndex);
+  const token = await fetchYjsToken(run, docIndex, userIndex);
   const doc = new Y.Doc();
   // The socket class needs the ledger before the provider exists: the client extends that same object.
   const ledger: Ledger = { unsaved: [], opened: false };
@@ -163,14 +163,14 @@ export async function openYjsClient(run: TypingRun, role: YjsClient['role'], doc
   // The open socket receives the fresh token in a `Renewal`, and the next socket opens with it.
   const refreshToken = async () => {
     try {
-      provider.params.token = await mintToken(run, docIndex, userIndex);
+      provider.params.token = await fetchYjsToken(run, docIndex, userIndex);
       renew();
     } catch {
       vu.counter('yjs.token_errors');
     }
   };
   const renewTimer = setInterval(() => void refreshToken(), yjsTokenRenewMs);
-  // y-websocket reads the params as it opens a socket: a token minted while it connected goes out on open.
+  // y-websocket reads the params as it opens a socket: a token issued while it connected goes out on open.
   provider.on('status', ({ status }) => {
     if (status === 'connecting') socketToken = provider.params.token;
     else if (status === 'connected') renew();

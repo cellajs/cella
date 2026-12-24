@@ -5,7 +5,7 @@ import { nanoid } from 'nanoid';
 import { listAttachments } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
-import { mintApiKey } from '#/modules/service-accounts/helpers/api-key';
+import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import { adminRole } from '../fixtures';
 import { createTestOrganization, expectRejection, maintenanceDb } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
@@ -23,7 +23,7 @@ describe('API key planted in the database', async () => {
     const admin = await createFactorOrgUser(org.id, `admin-${nanoid(8)}`, adminRole);
     const { clientId } = await serviceAccountWithKey(org, admin.sessionCookie);
 
-    const { key, parsed } = mintApiKey();
+    const { key, parsed } = generateApiKey();
     await maintenanceDb.insert(apiKeysTable).values({
       actorId: clientId,
       organizationId: org.id,

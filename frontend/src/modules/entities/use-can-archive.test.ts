@@ -30,12 +30,12 @@ const task = { id: 't1', entityType: taskType, organizationId: 'org-1', projectI
 afterEach(() => queryClient.clear());
 
 describe('archivedChannelIds', () => {
-  it('names a channel row by its own flag', () => {
+  it('lists a channel row by its own flag', () => {
     expect([...archivedChannelIds({ id: 'p1', entityType: projectType, archived: true })]).toEqual(['p1']);
     expect([...archivedChannelIds({ id: 'p1', entityType: projectType, archived: false })]).toEqual([]);
   });
 
-  it('names the home channel of a product row when its cached row is archived', () => {
+  it('lists the home channel of a product row when its cached row is archived', () => {
     queryClient.setQueryData([projectType, 'detail', 'p1'], { id: 'p1', archived: true });
     expect([...archivedChannelIds(task)]).toEqual(['p1']);
   });

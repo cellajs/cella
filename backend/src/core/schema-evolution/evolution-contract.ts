@@ -25,7 +25,9 @@ const shareColumnNames = Object.keys(shareColumns());
 const validateNoShareColumns = (entityType: ProductEntityType, body: string, fields: string[]) => {
   const named = fields.filter((field) => shareColumnNames.includes(field));
   if (named.length) {
-    throw new Error(`[evolutionContract] The ${entityType} ${body} names ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`);
+    throw new Error(
+      `[evolutionContract] The ${entityType} ${body} specifies ${named.join(', ')}, which only ~share and ~unshare write. Leave it out.`,
+    );
   }
 };
 

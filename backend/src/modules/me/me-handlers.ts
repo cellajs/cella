@@ -4,12 +4,12 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { deleteAuthCookie } from '#/modules/auth/core';
 import { meRoutes } from '#/modules/me/me-routes';
-import { getAuthorizedAppsOp } from '#/modules/me/operations/get-authorized-apps';
+import { deleteAuthorizedAppOp } from '#/modules/me/operations/delete-authorized-app';
 import { getMeOp } from '#/modules/me/operations/get-me';
-import { getMyInvitationsOp } from '#/modules/me/operations/get-my-invitations';
 import { getUploadTokenOp } from '#/modules/me/operations/get-upload-token';
 import { leaveMembershipOp } from '#/modules/me/operations/leave-membership';
-import { revokeAuthorizedAppOp } from '#/modules/me/operations/revoke-authorized-app';
+import { listAuthorizedAppsOp } from '#/modules/me/operations/list-authorized-apps';
+import { listMyInvitationsOp } from '#/modules/me/operations/list-my-invitations';
 import { updateMeOp } from '#/modules/me/operations/update-me';
 import { toMembershipBase } from '#/modules/memberships/helpers/select';
 import { acceptInvitationOp, declineInvitationOp } from '#/modules/memberships/operations/decide-invitation';
@@ -22,7 +22,7 @@ const app = new OpenAPIHono<Env>();
 app.openapi(meRoutes.getMe, async (ctx) => ctx.json(await getMeOp(ctx), 200));
 
 app.openapi(meRoutes.listMyInvitations, async (ctx) => {
-  const invitations = await getMyInvitationsOp(ctx);
+  const invitations = await listMyInvitationsOp(ctx);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(invitations, page)), 200);
 });
 
@@ -62,12 +62,12 @@ app.openapi(meRoutes.listMyMemberships, async (ctx) => {
 });
 
 app.openapi(meRoutes.listAuthorizedApps, async (ctx) => {
-  const authorizedApps = await getAuthorizedAppsOp(ctx);
+  const authorizedApps = await listAuthorizedAppsOp(ctx);
   return ctx.json(await readListPage(ctx, ctx.req.valid('query'), async (page) => sliceOf(authorizedApps, page)), 200);
 });
 
 app.openapi(meRoutes.deleteAuthorizedApp, async (ctx) => {
-  await revokeAuthorizedAppOp(ctx, ctx.req.valid('param').authorizedAppId);
+  await deleteAuthorizedAppOp(ctx, ctx.req.valid('param').authorizedAppId);
   return ctx.body(null, 204);
 });
 

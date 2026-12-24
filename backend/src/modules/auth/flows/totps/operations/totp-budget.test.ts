@@ -74,7 +74,7 @@ describe('the account budget behind TOTP checks', () => {
         vi.setSystemTime(start + batch * minutes(31));
         for (let failure = 0; failure < 5; failure++) expect(await check(wrongTotpCode())).toBe(401);
       }
-      // The 100th failure spends the hour, the day and the long budget at once: one email names the longest block.
+      // The 100th failure spends the hour, the day and the long budget at once: one email states the longest block.
       expect(lockoutEmails()).toHaveLength(20);
       expect(lockoutEmails().at(-1)).toEqual(['totp-lockout', { attempts: 100, duration: 60 * 60 * 24 * 21 }]);
 

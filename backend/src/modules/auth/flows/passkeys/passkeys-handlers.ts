@@ -12,7 +12,7 @@ import { findSession } from '#/modules/auth/core/sessions/operations/resolve-ses
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
 import { mfaFactorRules } from '#/modules/auth/flows/mfa/operations/factor-rules';
-import { completeMfaChallenge, readMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
+import { completeMfaChallenge, requireMfaChallenge } from '#/modules/auth/flows/mfa/operations/mfa-challenge';
 import {
   issuePasskeyChallenge,
   verifyPasskeyAssertion,
@@ -55,7 +55,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   const { passkeyId } = ctx.req.valid('param');
 
   // The delete rolls back when MFA is on and this was the last passkey: it stays until MFA is turned off.
-  const deleted = await mfaFactorRules.removeFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
+  const deleted = await mfaFactorRules.deleteFactor(user.id, (txCtx) => deletePasskey(txCtx, { userId: user.id, id: passkeyId }));
 
   // Returns 204 even for a passkey id the user does not hold, without sending an email.
   if (deleted) {
@@ -74,7 +74,7 @@ app.openapi(authPasskeysRoutes.generatePasskeyChallenge, async (ctx) => {
   const { purpose } = ctx.req.valid('json');
 
   // A sign-in passkey challenge has no account: the account comes from the passkey the browser picks.
-  const user = purpose === 'mfa' ? (await readMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
+  const user = purpose === 'mfa' ? (await requireMfaChallenge(ctx)).user : purpose === 'registration' ? (await findSession(ctx))?.user : undefined;
 
   return ctx.json(await issuePasskeyChallenge(ctx, { purpose, userId: user?.id }), 200);
 });
