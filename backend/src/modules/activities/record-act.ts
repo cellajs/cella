@@ -2,33 +2,33 @@
 
 import { sql } from 'drizzle-orm';
 import type { EntityType, ResourceType } from 'shared';
-import { securityEventPrefix } from 'shared/sync/replication';
+import { actPrefix } from 'shared/sync/replication';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { onBackendModuleRegister } from '#/lib/module';
 import { currentWriteProvenance } from '#/lib/write-provenance';
+import type { ActDeclaration, ActType } from '#/modules/activities/act-types';
 import type { ActivityOutcome } from '#/modules/activities/activities-db';
-import type { ActivityDetails, SecurityEventMessage } from '#/modules/activities/activity-messages';
-import type { SecurityEventDeclaration, SecurityEventType } from '#/modules/activities/security-event-types';
+import type { ActivityDetails, ActMessage } from '#/modules/activities/activity-messages';
 import { getIp } from '#/utils/get-ip';
 import { hashSubnet } from '#/utils/hash-pii';
 import { toSubnet } from '#/utils/ip-subnet';
 import { getIsoDate } from '#/utils/iso-date';
 import { log } from '#/utils/logger';
 
-/** Declared security event types, filled through `onBackendModuleRegister`, which replays earlier modules. */
-const declared = new Map<string, SecurityEventDeclaration>();
+/** Declared act types, filled through `onBackendModuleRegister`, which replays earlier modules. */
+const declared = new Map<string, ActDeclaration>();
 
 onBackendModuleRegister((module) => {
-  for (const declaration of module.securityEvents ?? []) {
+  for (const declaration of module.acts ?? []) {
     if (declared.has(declaration.type))
-      log.error('Security event type declared twice; the later declaration wins', { type: declaration.type, module: module.name });
+      log.error('Act type declared twice; the later declaration wins', { type: declaration.type, module: module.name });
     declared.set(declaration.type, declaration);
   }
 });
 
-interface SecurityEventFacts {
+interface ActFacts {
   outcome: ActivityOutcome;
   /** The actor when the request proves none yet, e.g. a sign-in's user; defaults to the request's actor, if any. */
   actorId?: string;
@@ -39,13 +39,13 @@ interface SecurityEventFacts {
 }
 
 /**
- * Records a security event as an activity of its own, through a non-transactional message that outlives a rollback.
+ * Records an act as an activity of its own, through a non-transactional message that outlives a rollback.
  * Never throws: an undeclared type and a failed emit are logged and dropped.
  */
-export async function recordSecurityEvent(type: SecurityEventType, facts: SecurityEventFacts): Promise<void> {
+export async function recordAct(type: ActType, facts: ActFacts): Promise<void> {
   const declaration = declared.get(type);
   if (!declaration) {
-    log.error('Security event rejected: no module declared this type', { type });
+    log.error('Act rejected: no module declared this type', { type });
     return;
   }
   try {
@@ -65,7 +65,7 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       traceId: null,
       sourceDetails: null,
     };
-    const message: SecurityEventMessage = {
+    const message: ActMessage = {
       ...provenance,
       type,
       kind: declaration.kind,
@@ -77,9 +77,9 @@ export async function recordSecurityEvent(type: SecurityEventType, facts: Securi
       organizationId,
       details: Object.keys(details).length ? details : null,
     };
-    await baseDb.execute(sql`SELECT pg_logical_emit_message(false, ${securityEventPrefix}, ${JSON.stringify(message)}, true)`);
+    await baseDb.execute(sql`SELECT pg_logical_emit_message(false, ${actPrefix}, ${JSON.stringify(message)}, true)`);
   } catch (err) {
-    log.error('Security event not recorded', { type, err });
+    log.error('Act not recorded', { type, err });
   }
 }
 
@@ -110,5 +110,5 @@ export function recordDenial(ctx: RequestContext, errorType: string): void {
   quietUntilByDenial.set(key, now + denialWindowMs);
 
   // A guard sets the organization once it lets the request in: its own rejection holds none.
-  void recordSecurityEvent('authz.denied', { outcome: 'denied', organizationId, details: { operationId: operationId ?? null, type: errorType } });
+  void recordAct('authz.denied', { outcome: 'denied', organizationId, details: { operationId: operationId ?? null, type: errorType } });
 }

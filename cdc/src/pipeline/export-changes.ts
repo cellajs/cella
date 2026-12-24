@@ -4,10 +4,10 @@ import { type LogRecord, ROOT_CONTEXT, TraceFlags } from '@opentelemetry/api';
 import { namedEventRecord } from 'shared/telemetry/named-event-record';
 import { remoteParentContext } from 'shared/telemetry/tracing';
 import { isAnonymousAddress } from '#/modules/auth/core/anonymous/anonymous-address';
-import type { CdcRowData, SecurityActivity } from '../types';
+import type { Act, CdcRowData } from '../types';
 import type { CdcActivity } from './parse-message';
 
-/** What a recorded change or security event sends a monitor. */
+/** What a recorded change or act sends a monitor. */
 interface ExportedEvent {
   /** The detail its count splits by; a null value counts under no split. */
   split: { key: string; value: string | null };
@@ -18,13 +18,13 @@ interface ExportedEvent {
 /** What a change of one activity type sends, or null for nothing. */
 type ExportRule = (activity: CdcActivity, row: CdcRowData) => ExportedEvent | null;
 
-/** What a security event of one type sends, or null for nothing: it changes no row. */
-type SecurityEventRule = (activity: SecurityActivity) => ExportedEvent | null;
+/** What an act of one type sends, or null for nothing: it changes no row. */
+type ActRule = (activity: Act) => ExportedEvent | null;
 
-/** The rule of each activity type a monitor counts, a row change's and a security event's; a type without one sends nothing. */
+/** The rule of each activity type a monitor counts, a row change's and an act's; a type without one sends nothing. */
 interface ExportedChanges {
   changes: Partial<Record<CdcActivity['type'], ExportRule>>;
-  securityEvents: Partial<Record<SecurityActivity['type'], SecurityEventRule>>;
+  acts: Partial<Record<Act['type'], ActRule>>;
 }
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : null);
@@ -45,12 +45,12 @@ const movedColumn = (activity: CdcActivity, column: string, userId: string | nul
 const organizationSeat: ExportRule = (activity, row) =>
   row.channelType === 'organization' ? { split: { key: 'operation', value: operationOf(activity) }, userId: textOf(row.userId) } : null;
 
-/** A security event split by its outcome, with the user who acted or signed in; its subject and details stay in the activity. */
-const byOutcome: SecurityEventRule = ({ outcome, actorId }) => ({ split: { key: 'outcome', value: outcome }, userId: actorId });
+/** An act split by its outcome, with the user who acted or signed in; its subject and details stay in the activity. */
+const byOutcome: ActRule = ({ outcome, actorId }) => ({ split: { key: 'outcome', value: outcome }, userId: actorId });
 
-/** A security event split by one of its details, with the user who acted; its subject and other details stay in the activity. */
+/** An act split by one of its details, with the user who acted; its subject and other details stay in the activity. */
 const byDetail =
-  (key: string): SecurityEventRule =>
+  (key: string): ActRule =>
   ({ details, actorId }) => ({ split: { key, value: textOf(details?.[key]) }, userId: actorId });
 
 /** Every activity type a monitor counts, with the rule of what it sends. */
@@ -68,8 +68,8 @@ const exportedChanges: ExportedChanges = {
     'invitation.updated': (activity) => movedColumn(activity, 'status', personActorOf(activity)),
     'tenant.updated': (activity) => movedColumn(activity, 'status', personActorOf(activity)),
   },
-  // A monitor counts rejected requests from request spans, and a bundle's security events stay in its activities.
-  securityEvents: {
+  // A monitor counts rejected requests from request spans, and a bundle's acts stay in its activities.
+  acts: {
     'auth.sign_in': byOutcome,
     'auth.sign_out': byOutcome,
     'auth.sessions_revoked': byDetail('reason'),
@@ -81,9 +81,9 @@ const exportedChanges: ExportedChanges = {
   },
 };
 
-/** A recorded change or security event on the list, with what it sends. */
+/** A recorded change or act on the list, with what it sends. */
 export interface ListedEvent {
-  activity: CdcActivity | SecurityActivity;
+  activity: CdcActivity | Act;
   event: ExportedEvent;
 }
 
@@ -94,10 +94,10 @@ export const changeEventsOf = (changes: { activity: CdcActivity; rowData: CdcRow
     return event ? [{ activity, event }] : [];
   });
 
-/** The security events on the list and what each sends, in the order they were recorded. */
-export const securityEventsOf = (securityEvents: SecurityActivity[]): ListedEvent[] =>
-  securityEvents.flatMap((activity) => {
-    const event = exportedChanges.securityEvents[activity.type]?.(activity);
+/** The acts on the list and what each sends, in the order they were recorded. */
+export const actEventsOf = (acts: Act[]): ListedEvent[] =>
+  acts.flatMap((activity) => {
+    const event = exportedChanges.acts[activity.type]?.(activity);
     return event ? [{ activity, event }] : [];
   });
 

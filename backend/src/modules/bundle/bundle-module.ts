@@ -17,7 +17,7 @@ defineBackendModule({
   description: `Endpoints for generating temporary ZIP exports that are accessible only to the requesting member. The
     client composes export entries while Transloadit fetches files via signed URLs and writes the finished archive to
     private storage without routing file data through the API.`,
-  securityEvents: [
+  acts: [
     { type: 'bundle.requested', kind: 'access', details: ['channelType', 'channelId', 'volumeCount', 'fileCount', 'totalBytes'] },
     { type: 'bundle.downloaded', kind: 'access', details: ['volume'] },
   ],

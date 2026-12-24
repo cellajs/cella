@@ -1,12 +1,12 @@
 // review:unreviewed
 
-import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
-import { securityEventMessageSchema, type WriteProvenance, writeProvenanceSchema } from '#/modules/activities/activity-messages';
+import { actMessageSchema, type WriteProvenance, writeProvenanceSchema } from '#/modules/activities/activity-messages';
 import { nullChannelIdColumns } from '../lib/create-activity';
 import { log } from '../lib/pino';
-import type { SecurityActivity } from '../types';
+import type { Act } from '../types';
 
 /** Drops and logs an invalid logical message without failing the subscription. */
 export function dropMessage(prefix: string, reason: string): void {
@@ -30,19 +30,19 @@ const withSourceDetails = (body: unknown) =>
   body && typeof body === 'object' && 'context' in body && !('sourceDetails' in body) ? { ...body, sourceDetails: body.context } : body;
 
 // Compatibility for APIs one release older sending `category` for `kind`; remove after rollout.
-const securityEventBodySchema = z.preprocess((message) => {
+const actBodySchema = z.preprocess((message) => {
   const body = withSourceDetails(message);
   return body && typeof body === 'object' && 'category' in body && !('kind' in body) ? { ...body, kind: body.category } : body;
-}, securityEventMessageSchema);
+}, actMessageSchema);
 
 const writeProvenanceBodySchema = z.preprocess(withSourceDetails, writeProvenanceSchema);
 
 /** Parses a `provenancePrefix` logical message; returns null if invalid. */
 export const parseWriteProvenance = (content: Uint8Array): WriteProvenance | null => parseBody(provenancePrefix, content, writeProvenanceBodySchema);
 
-/** Parses a security event logical message into an activity record; returns null if invalid. */
-export function parseSecurityEvent(content: Uint8Array): SecurityActivity | null {
-  const event = parseBody(securityEventPrefix, content, securityEventBodySchema);
+/** Parses an act's logical message into an activity record; returns null if invalid. */
+export function parseAct(content: Uint8Array): Act | null {
+  const event = parseBody(actPrefix, content, actBodySchema);
   if (!event) return null;
   const { at, ...recorded } = event;
   return {

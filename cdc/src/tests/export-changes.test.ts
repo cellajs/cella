@@ -4,7 +4,7 @@ import { ROOT_CONTEXT, trace } from '@opentelemetry/api';
 import { hierarchy } from 'shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { CdcActivity } from '../pipeline/parse-message';
-import type { SecurityActivity } from '../types';
+import type { Act } from '../types';
 import { dmlMessage, pendingChange } from './factories';
 
 const { recordedIds, sendNamedEvents } = vi.hoisted(() => ({ recordedIds: new Set<string>(), sendNamedEvents: vi.fn() }));
@@ -24,8 +24,8 @@ vi.mock('../utils/apply-flush-deltas', () => ({ applyFlushDeltas: async () => ne
 vi.mock('../network/websocket-client', () => ({ wsClient: { whenConnected: async () => {}, send: () => {} } }));
 vi.mock('../pipeline/send-named-events', () => ({ sendNamedEvents }));
 
-const { changeEventsOf, eventRecordOf, securityEventsOf } = await import('../pipeline/export-changes');
-const { parseSecurityEvent } = await import('../pipeline/parse-activity-message');
+const { changeEventsOf, eventRecordOf, actEventsOf } = await import('../pipeline/export-changes');
+const { parseAct } = await import('../pipeline/parse-activity-message');
 const { parseMessage } = await import('../pipeline/parse-message');
 const { recordAndHandOver } = await import('../pipeline/record-flush');
 
@@ -80,8 +80,8 @@ const noTenant = { 'request.id': requestId };
 
 const user = { id: userId, email: 'ada@example.com' };
 
-/** A security event as CDC parses it from its message: sent in a request, about the user, with a span and no tenant. */
-async function securityEventOf(type: string, outcome: string, actorId: string | null, details: Record<string, unknown> | null) {
+/** An act as CDC parses it from its message: sent in a request, about the user, with a span and no tenant. */
+async function actOf(type: string, outcome: string, actorId: string | null, details: Record<string, unknown> | null) {
   const body = {
     source: 'request',
     actorId,
@@ -98,55 +98,50 @@ async function securityEventOf(type: string, outcome: string, actorId: string | 
     subjectId: userId,
     details,
   };
-  const activity = await parseSecurityEvent(new TextEncoder().encode(JSON.stringify(body)));
+  const activity = await parseAct(new TextEncoder().encode(JSON.stringify(body)));
   if (!activity) throw new Error(`The parser dropped ${type}`);
   return activity;
 }
 
-const signIn = await securityEventOf('auth.sign_in', 'success', userId, { authMethod: 'passkey', kind: 'regular', embedded: false });
+const signIn = await actOf('auth.sign_in', 'success', userId, { authMethod: 'passkey', kind: 'regular', embedded: false });
 
-/** Security events on the list: the case, the event, its split and the user it holds. */
-const securityEventCases: [string, SecurityActivity, [string, string | null], string | null][] = [
+/** Acts on the list: the case, the act, its split and the user it holds. */
+const actCases: [string, Act, [string, string | null], string | null][] = [
   ['a sign-in, with its user', signIn, ['outcome', 'success'], userId],
   [
     'a failed proof a limiter counted, with no user',
-    await securityEventOf('auth.sign_in', 'failed', null, { limiter: 'signIn_failseries', status: 401, lockedOut: false }),
+    await actOf('auth.sign_in', 'failed', null, { limiter: 'signIn_failseries', status: 401, lockedOut: false }),
     ['outcome', 'failed'],
     null,
   ],
-  ['a sign-out', await securityEventOf('auth.sign_out', 'success', userId, null), ['outcome', 'success'], userId],
+  ['a sign-out', await actOf('auth.sign_out', 'success', userId, null), ['outcome', 'success'], userId],
   [
     "a user's sessions ended by an admin, with the admin and no count",
-    await securityEventOf('auth.sessions_revoked', 'success', adminId, { reason: 'admin_revoke', count: 3 }),
+    await actOf('auth.sessions_revoked', 'success', adminId, { reason: 'admin_revoke', count: 3 }),
     ['reason', 'admin_revoke'],
     adminId,
   ],
-  [
-    'MFA turned on, by its factor',
-    await securityEventOf('auth.mfa_enabled', 'success', userId, { factor: 'passkey' }),
-    ['factor', 'passkey'],
-    userId,
-  ],
+  ['MFA turned on, by its factor', await actOf('auth.mfa_enabled', 'success', userId, { factor: 'passkey' }), ['factor', 'passkey'], userId],
   [
     'MFA turned on in a session no factor proved, under no split',
-    await securityEventOf('auth.mfa_enabled', 'success', userId, { factor: null }),
+    await actOf('auth.mfa_enabled', 'success', userId, { factor: null }),
     ['factor', null],
     userId,
   ],
-  ['a factor removed', await securityEventOf('auth.factor_removed', 'success', userId, { factor: 'totp' }), ['factor', 'totp'], userId],
-  ['a step-up', await securityEventOf('auth.step_up', 'success', userId, { via: 'passkey' }), ['outcome', 'success'], userId],
+  ['a factor removed', await actOf('auth.factor_removed', 'success', userId, { factor: 'totp' }), ['factor', 'totp'], userId],
+  ['a step-up', await actOf('auth.step_up', 'success', userId, { via: 'passkey' }), ['outcome', 'success'], userId],
 ];
 
-/** Security events off the list. */
-const unlistedSecurityEvents: [string, SecurityActivity][] = [
+/** Acts off the list. */
+const unlistedActs: [string, Act][] = [
   [
     'a rejected request: a monitor counts it from its span',
-    await securityEventOf('authz.denied', 'denied', userId, { operationId: 'getTask', type: 'forbidden' }),
+    await actOf('authz.denied', 'denied', userId, { operationId: 'getTask', type: 'forbidden' }),
   ],
-  ["a bundle's", await securityEventOf('bundle.requested', 'success', userId, { volumeCount: 1 })],
+  ["a bundle's", await actOf('bundle.requested', 'success', userId, { volumeCount: 1 })],
 ];
 
-describe('what a recorded change or security event sends a monitor', () => {
+describe('what a recorded change or act sends a monitor', () => {
   it.each([
     ['a sign-up, by its operation', changeOf('insert', 'users', user, signUp), ['operation', 'signUpWithToken'], noTenant, userId],
     ['a sign-up by a job, by its name', changeOf('insert', 'users', user, byJob), ['operation', 'lti-roster-sync'], noTenant, userId],
@@ -204,8 +199,8 @@ describe('what a recorded change or security event sends a monitor', () => {
     expect(changeEventsOf([change])).toEqual([]);
   });
 
-  it.each(securityEventCases)('sends %s', (_case, activity, [splitBy, value], named) => {
-    const [event] = securityEventsOf([activity]);
+  it.each(actCases)('sends %s', (_case, activity, [splitBy, value], named) => {
+    const [event] = actEventsOf([activity]);
     const record = eventRecordOf(event, facts);
     expect(record).toMatchObject({ eventName: activity.type, body: activity.type, timestamp: Date.parse(committedAt) });
     expect(record.attributes).toEqual({
@@ -216,8 +211,8 @@ describe('what a recorded change or security event sends a monitor', () => {
     });
   });
 
-  it.each(unlistedSecurityEvents)('sends nothing for %s', (_case, activity) => {
-    expect(securityEventsOf([activity])).toEqual([]);
+  it.each(unlistedActs)('sends nothing for %s', (_case, activity) => {
+    expect(actEventsOf([activity])).toEqual([]);
   });
 
   it.skipIf(!channelBelow)('sends nothing for a seat in a channel below the organization', () => {
@@ -235,13 +230,13 @@ describe('what a recorded change or security event sends a monitor', () => {
     expect(spanOf(unlinked)).toBeUndefined();
   });
 
-  it('sends a change or a security event that is delivered twice once: the activity insert decides', async () => {
+  it('sends a change or an act that is delivered twice once: the activity insert decides', async () => {
     const delivery = () => [
       [pendingChange('0/A1', changeOf('insert', 'memberships', membership, byAdmin)), { lsn: '0/A2', commitEndLsn: '0/A2', activity: signIn }],
     ];
     await recordAndHandOver(delivery());
     await recordAndHandOver(delivery());
-    expect(sendNamedEvents.mock.calls.map(([changes, securityEvents]) => [changes.length, securityEvents.length])).toEqual([
+    expect(sendNamedEvents.mock.calls.map(([changes, acts]) => [changes.length, acts.length])).toEqual([
       [1, 1],
       [0, 0],
     ]);

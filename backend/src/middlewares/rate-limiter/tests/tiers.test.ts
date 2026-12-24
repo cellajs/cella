@@ -6,22 +6,22 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import type { RateLimiterHandler, RateLimitMode } from '#/middlewares/rate-limiter/types';
-import type { SecurityEventType } from '#/modules/activities/security-event-types';
+import type { ActType } from '#/modules/activities/act-types';
 import { memoryStores } from './memory-stores';
 
 // Undo the setup.ts mock: these tests drive the real middleware against in-memory stores.
 vi.unmock('#/middlewares/rate-limiter/core');
 vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) => (await import('./memory-stores')).memoryStoresMock(importOriginal));
-vi.mock('#/modules/activities/record-security-event', () => ({ recordSecurityEvent: vi.fn(async () => {}), recordDenial: vi.fn() }));
+vi.mock('#/modules/activities/record-act', () => ({ recordAct: vi.fn(async () => {}), recordDenial: vi.fn() }));
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { checkRateLimitStatus, keyPartOf } = await import('#/middlewares/rate-limiter/buckets');
 const { appErrorHandler } = await import('#/lib/error');
-const { recordSecurityEvent } = await import('#/modules/activities/record-security-event');
+const { recordAct } = await import('#/modules/activities/record-act');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 
-function guardedRoute(mode: RateLimitMode, handler: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: SecurityEventType) {
+function guardedRoute(mode: RateLimitMode, handler: (ctx: Context<Env>) => Response, limits = budget, failureEvent?: ActType) {
   const key = `tier_${nanoid(8)}`;
   const limiter = mode === 'limit' ? rateLimiter(mode, key, ['ip'], { limits }) : rateLimiter(mode, key, ['ip'], { limits, failureEvent });
   const app = new Hono<Env>();
@@ -169,7 +169,7 @@ describe('rate limit status', () => {
   });
 });
 
-describe('the security events a failure budget records', () => {
+describe('the acts a failure budget records', () => {
   it('must not let a flood of failed sign-ins record more rows than the budget: a rejected attempt records none', async () => {
     const route = guardedRoute('failseries', json(401), { ...budget, points: 10 }, 'auth.sign_in');
     const ip = randomIp();
@@ -179,7 +179,7 @@ describe('the security events a failure budget records', () => {
 
     expect(statuses).toEqual([...Array(10).fill(401), ...Array(5).fill(429)]);
     // Only the failure that took the last attempt says it locked the key out.
-    const recorded = vi.mocked(recordSecurityEvent).mock.calls.map(([type, facts]) => [type, facts.details?.lockedOut]);
+    const recorded = vi.mocked(recordAct).mock.calls.map(([type, facts]) => [type, facts.details?.lockedOut]);
     expect(recorded).toEqual([...Array(9).fill(['auth.sign_in', false]), ['auth.sign_in', true]]);
   });
 });

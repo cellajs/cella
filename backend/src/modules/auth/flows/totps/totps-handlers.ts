@@ -5,7 +5,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
@@ -59,7 +59,7 @@ app.openapi(authTotpsRoutes.createTotp, async (ctx) => {
   // The confirming code is a TOTP proof on this session, which steps the session up.
   await stampStepUp(ctx, 'totp');
   sendAccountSecurityEmail(user, 'totp-added');
-  await recordSecurityEvent('auth.factor_added', { outcome: 'success', subject: { entityType: 'user', id: user.id }, details: { factor: 'totp' } });
+  await recordAct('auth.factor_added', { outcome: 'success', subject: { entityType: 'user', id: user.id }, details: { factor: 'totp' } });
 
   return ctx.body(null, 201);
 });
@@ -73,7 +73,7 @@ app.openapi(authTotpsRoutes.deleteTotp, async (ctx) => {
   // Returns 204 even without an authenticator app, but only an actual deletion emails the user.
   if (deleted) {
     sendAccountSecurityEmail(user, 'totp-deleted');
-    await recordSecurityEvent('auth.factor_removed', {
+    await recordAct('auth.factor_removed', {
       outcome: 'success',
       subject: { entityType: 'user', id: user.id },
       details: { factor: 'totp' },

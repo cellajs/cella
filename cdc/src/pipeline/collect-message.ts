@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
-import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { fence, fenceMessagePrefix } from '../lib/fence';
@@ -10,7 +10,7 @@ import { FlushBuffer } from '../lib/flush-buffer';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction-buffer';
-import { dropMessage, parseSecurityEvent, parseWriteProvenance } from './parse-activity-message';
+import { dropMessage, parseAct, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
 import { recordAndHandOver } from './record-flush';
 import { rebuildSyncCounters } from './verify';
@@ -142,10 +142,10 @@ async function bufferMessage(lsn: string, msg: Pgoutput.Message): Promise<void> 
         if (provenance) txBuffer.setProvenance(provenance);
         return;
       }
-      if (msg.prefix === securityEventPrefix) {
-        // Security events are emitted outside transactions after their outcome.
+      if (msg.prefix === actPrefix) {
+        // Acts are emitted outside transactions after their outcome.
         if (msg.transactional || !msg.messageLsn) return dropMessage(msg.prefix, msg.transactional ? 'inside a transaction' : 'no position');
-        const activity = parseSecurityEvent(msg.content);
+        const activity = parseAct(msg.content);
         if (activity) await flushBuffer.enqueue([{ lsn: msg.messageLsn, commitEndLsn: msg.messageLsn, activity }]);
         return;
       }

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { RequestContext, UserContext } from '#/core/context';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import type { StepUpProof } from '#/modules/auth/core/auth-methods';
 import { setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { updateSessionSteppedUp } from '#/modules/auth/core/sessions/sessions-queries';
@@ -18,7 +18,7 @@ export const stampStepUp = async (ctx: RequestContext & UserContext, via: StepUp
   const stamped = await updateSessionSteppedUp(ctx, { id: ctx.var.session.id, userId: ctx.var.user.id, via, secretHash: hash });
   if (stamped) {
     setAuthCookie(ctx, 'session-step-up', raw, stepUpWindow);
-    await recordSecurityEvent('auth.step_up', { outcome: 'success', subject: { entityType: 'user', id: ctx.var.user.id }, details: { via } });
+    await recordAct('auth.step_up', { outcome: 'success', subject: { entityType: 'user', id: ctx.var.user.id }, details: { via } });
   }
   return !!stamped;
 };

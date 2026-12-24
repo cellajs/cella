@@ -2219,7 +2219,7 @@ export const refreshBundle = <ThrowOnError extends boolean = true>(
 /**
  * Download bundle volume
  *
- * Returns a signed download URL for a zip volume of a ready bundle and records a security event.
+ * Returns a signed download URL for a zip volume of a ready bundle and records the download as an activity.
  *
  * **POST /organizations/{organizationId}/bundles/{bundleId}:download** ·· [downloadBundle](https://www.cellajs.com/docs/operations?operationTag=bundles#tag/bundles/POST/organizations/{organizationId}/bundles/{bundleId}:download) ·· _bundles · cella · product_
  *

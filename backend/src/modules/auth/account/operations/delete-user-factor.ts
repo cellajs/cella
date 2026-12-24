@@ -3,7 +3,7 @@
 import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import type { recoverableFactorParamSchema } from '#/modules/auth/account/account-schema';
 import { findRecoveryTarget } from '#/modules/auth/account/operations/recovery-target';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
@@ -35,8 +35,8 @@ export async function deleteUserFactorOp(ctx: UserContext, userId: string, facto
   if (mfaDisabled) sendAccountSecurityEmail(user, 'mfa-disabled');
 
   const subject = { entityType: 'user', id: userId } as const;
-  if (deleted > 0) await recordSecurityEvent('auth.factor_removed', { outcome: 'success', subject, details: { factor } });
-  if (mfaDisabled) await recordSecurityEvent('auth.mfa_disabled', { outcome: 'success', subject, details: { factor } });
+  if (deleted > 0) await recordAct('auth.factor_removed', { outcome: 'success', subject, details: { factor } });
+  if (mfaDisabled) await recordAct('auth.mfa_disabled', { outcome: 'success', subject, details: { factor } });
 
   return { deleted, mfaDisabled };
 }

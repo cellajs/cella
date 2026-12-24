@@ -6,7 +6,7 @@ import { type CleanSpanAttributes, cdcSpanNames } from 'shared/telemetry/tracing
 import { chunks } from 'shared/utils/chunks';
 import { type ActivityModel, activitiesTable } from '#/modules/activities/activities-db';
 import { stripEmbeddingReferences } from '../embeddings/embedding-strip';
-import { generateActivityId, type ProductRow, securityEventId, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
+import { actId, generateActivityId, type ProductRow, sendMessageToApi, sendProductMessagesToApi } from '../lib/api-messages';
 import { cdcDb } from '../lib/db';
 import { addCounts, fence, plainCounts } from '../lib/fence';
 import { log } from '../lib/pino';
@@ -37,7 +37,7 @@ const cdcAttributes = ({ lsn, tag, table }: { lsn: string; tag: string; table: s
 
 interface ActivityInput {
   type: string;
-  /** Null for security events, which modify no table row. */
+  /** Null for acts, which modify no table row. */
   action: string | null;
   subjectId?: string | null;
   entityType?: EntityType | null;
@@ -57,17 +57,17 @@ function productTypeOf({ result: { tableMeta } }: PendingChange): ProductEntityT
 
 /**
  * Records a flush in commit order within one transaction; redeliveries keep existing activity ids and are no-ops.
- * @returns The changes and security events recorded for the first time, and durable signal counters per newly recorded change.
+ * @returns The changes and acts recorded for the first time, and durable signal counters per newly recorded change.
  */
 async function recordFlush(
   prepared: PreparedChange[],
-  securityEvents: ActivityModel[],
-): Promise<{ fresh: PendingChange[]; freshSecurityEvents: ActivityModel[]; signalCounters: Map<PendingChange, Record<string, number>> }> {
+  acts: ActivityModel[],
+): Promise<{ fresh: PendingChange[]; freshActs: ActivityModel[]; signalCounters: Map<PendingChange, Record<string, number>> }> {
   let counted: CounterDeltas = new Map();
   let signalCounters = new Map<PendingChange, Record<string, number>>();
   let fresh: PendingChange[] = [];
-  let freshSecurityEvents: ActivityModel[] = [];
-  const rows = [...prepared.map((item) => item.activity), ...securityEvents];
+  let freshActs: ActivityModel[] = [];
+  const rows = [...prepared.map((item) => item.activity), ...acts];
   await cdcDb.transaction(async (tx) => {
     const insertedIds = new Set<string>();
     for (const chunk of chunks(rows, activityChunkSize)) {
@@ -76,7 +76,7 @@ async function recordFlush(
     }
 
     fresh = prepared.filter((item) => insertedIds.has(item.activity.id)).map((item) => item.change);
-    freshSecurityEvents = securityEvents.filter(({ id }) => insertedIds.has(id));
+    freshActs = acts.filter(({ id }) => insertedIds.has(id));
     if (fresh.length > 0) {
       const plan = planFlushDeltas(fresh);
       // Exclude transactions already visible to an active recount snapshot.
@@ -109,7 +109,7 @@ async function recordFlush(
   });
   // Report only committed counts to the active fence.
   fence.addCounted(counted);
-  return { fresh, freshSecurityEvents, signalCounters };
+  return { fresh, freshActs, signalCounters };
 }
 
 /**
@@ -119,20 +119,20 @@ async function recordFlush(
 export async function recordAndHandOver(transactions: PendingEntry[][]): Promise<void> {
   await wsClient.whenConnected();
 
-  // Security events are persisted to activities only and not forwarded to the API.
+  // Acts are persisted to activities only and not forwarded to the API.
   const prepared: PreparedChange[] = [];
-  const securityEvents: ActivityModel[] = [];
+  const acts: ActivityModel[] = [];
   for (const entry of transactions.flat()) {
     if ('result' in entry) prepared.push({ change: entry, activity: { ...entry.result.activity, id: generateActivityId(entry) } });
-    else securityEvents.push({ ...entry.activity, id: securityEventId(entry.lsn) });
+    else acts.push({ ...entry.activity, id: actId(entry.lsn) });
   }
 
-  const first = prepared[0]?.activity ?? securityEvents[0];
-  const { fresh, freshSecurityEvents, signalCounters } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () =>
-    recordFlush(prepared, securityEvents),
+  const first = prepared[0]?.activity ?? acts[0];
+  const { fresh, freshActs, signalCounters } = await withSpan(cdcSpanNames.createActivity, activityAttributes(first), () =>
+    recordFlush(prepared, acts),
   );
   // Sent before the hand-over, which the API may reject.
-  await sendNamedEvents(fresh, freshSecurityEvents);
+  await sendNamedEvents(fresh, freshActs);
 
   // Send non-product rows individually in commit order.
   for (const { change, activity } of prepared) {

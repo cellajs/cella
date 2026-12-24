@@ -3,7 +3,7 @@
 import type { RequestContext, UserContext } from '#/core/context';
 import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { deleteAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
@@ -56,7 +56,7 @@ export async function toggleMfaOp(ctx: RequestContext & UserContext, mfaRequired
 
   if (changed) {
     sendAccountSecurityEmail(user, mfaRequired ? 'mfa-enabled' : 'mfa-disabled');
-    await recordSecurityEvent(mfaRequired ? 'auth.mfa_enabled' : 'auth.mfa_disabled', {
+    await recordAct(mfaRequired ? 'auth.mfa_enabled' : 'auth.mfa_disabled', {
       outcome: 'success',
       subject: { entityType: 'user', id: user.id },
       details: { factor: factor ?? null },

@@ -3,8 +3,8 @@
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { maxLength } from '#/db/utils/constraints';
+import type { ActType } from '#/modules/activities/act-types';
 import { activityKinds, activityOutcomes, activitySources, proofTypes } from '#/modules/activities/activities-db';
-import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import { boundedRecord } from '#/schemas/common-schemas';
 
 // The width of the session columns that hold the same hashes.
@@ -52,16 +52,16 @@ export const writeProvenanceSchema = z.object({
 
 export type WriteProvenance = z.infer<typeof writeProvenanceSchema>;
 
-/** Values a security event's `details` holds: a detail never nests an object. */
+/** Values an act's `details` holds: a detail never nests an object. */
 const detailValueSchema = z.union([z.string().max(maxLength.field), z.number(), z.boolean(), z.null()]);
 
 export type ActivityDetails = Record<string, z.infer<typeof detailValueSchema>>;
 
-/** Body of the non-transactional `securityEventPrefix` message, which CDC records as an activity of its own. */
-export const securityEventMessageSchema = writeProvenanceSchema.extend({
+/** Body of the non-transactional `actPrefix` message, which CDC records as an activity of its own. */
+export const actMessageSchema = writeProvenanceSchema.extend({
   source: z.enum(activitySources).exclude(['legacy']),
   // The API emits only a declared type; CDC loads no module and checks only the text's length.
-  type: z.custom<SecurityEventType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),
+  type: z.custom<ActType>((value) => typeof value === 'string' && value.length > 0 && value.length <= maxLength.field),
   kind: z.enum(activityKinds).exclude(['content']),
   outcome: z.enum(activityOutcomes),
   /** The event's moment, stored as `createdAt`: a second delivery has the same key and inserts nothing. */
@@ -74,4 +74,4 @@ export const securityEventMessageSchema = writeProvenanceSchema.extend({
   details: boundedRecord(detailValueSchema, 20).nullable().default(null),
 });
 
-export type SecurityEventMessage = z.infer<typeof securityEventMessageSchema>;
+export type ActMessage = z.infer<typeof actMessageSchema>;

@@ -14,7 +14,7 @@ import { isDatabaseUnavailable } from '#/db/driver-client';
 import { keepOrganizationAdminConstraint } from '#/db/membership-rules';
 import { TenantConnectionsBusyError } from '#/db/tenant-connections';
 import { env } from '#/env';
-import { recordDenial } from '#/modules/activities/record-security-event';
+import { recordDenial } from '#/modules/activities/record-act';
 import { ltiClientIdIndex } from '#/modules/connections/connections-db';
 import { organizationSlugKey } from '#/modules/organization/organization-db';
 import { problemJsonType } from '#/schemas/error-response-schemas';

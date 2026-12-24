@@ -27,7 +27,7 @@ vi.mock('../pipeline/parse-message', () => ({
   })),
 }));
 
-import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication';
 import { resourceLimits } from '../constants';
 import { fence } from '../lib/fence';
 import { log } from '../lib/pino';
@@ -446,20 +446,16 @@ describe('collectMessage: a message of the API that does not hold', () => {
     const warn = vi.spyOn(log, 'warn');
 
     // Anyone with the API's SQL role can emit these: a provenance message outside a transaction, one that is no JSON,
-    // and a security event without its moment.
+    // and an act without its moment.
     await apiMessage(provenancePrefix, JSON.stringify(provenance), false);
     await begin('0/D0');
     await apiMessage(provenancePrefix, '{"source": "request",', true);
     await collectMessage('0/D1', mockDmlMessage('update', 'usr-1'));
     await commit('0/D8');
-    await apiMessage(securityEventPrefix, JSON.stringify({ ...provenance, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
+    await apiMessage(actPrefix, JSON.stringify({ ...provenance, type: 'auth.sign_in', kind: 'auth', outcome: 'failed' }), false);
     await vi.runAllTimersAsync();
 
-    expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([
-      provenancePrefix,
-      provenancePrefix,
-      securityEventPrefix,
-    ]);
+    expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([provenancePrefix, provenancePrefix, actPrefix]);
     expect(flushHasFailed()).toBe(false);
     // The change alone is recorded, with the actor its row holds.
     expect(recordAndHandOver).toHaveBeenCalledOnce();

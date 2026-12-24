@@ -98,7 +98,7 @@ export const bundleRoutes = createXRoutes(['bundles', 'cella', 'product'], {
     xScope: 'bundle:read',
     xRateLimiter: [presignedUrlLimiter],
     summary: 'Download bundle volume',
-    description: 'Returns a signed download URL for a zip volume of a ready bundle and records a security event.',
+    description: 'Returns a signed download URL for a zip volume of a ready bundle and records the download as an activity.',
     request: { params: bundleParamSchema, body: jsonBody(bundleDownloadBodySchema, { volume: 1 }) },
     responses: { 200: json('Download URL', bundleDownloadSchema), ...errors(409) },
   }),

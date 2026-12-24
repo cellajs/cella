@@ -1,0 +1,41 @@
+{
+  "words": [],
+  "tokens": {
+    "recordSecurityEvent": "recordAct",
+    "record-security-event": "record-act",
+    "security-event-types": "act-types",
+    "securityEvents": "acts",
+    "SecurityActivity": "Act",
+    "PendingSecurityEvent": "PendingAct",
+    "securityEventPrefix": "actPrefix",
+    "SecurityEventTypes": "ActTypes",
+    "SecurityEventType": "ActType",
+    "SecurityEventDeclaration": "ActDeclaration",
+    "SecurityEventMessage": "ActMessage",
+    "securityEventMessageSchema": "actMessageSchema",
+    "securityEventBodySchema": "actBodySchema",
+    "SecurityEventFacts": "ActFacts",
+    "SecurityEventRule": "ActRule",
+    "securityEventOf": "actOf",
+    "securityEventsOf": "actEventsOf",
+    "securityEventId": "actId",
+    "parseSecurityEvent": "parseAct",
+    "freshSecurityEvents": "freshActs",
+    "unlistedSecurityEvents": "unlistedActs",
+    "securityEventCases": "actCases"
+  },
+  "keep": [],
+  "skip": [
+    "**/node_modules/**",
+    "**/gen/**",
+    "**/*.gen.*",
+    "pnpm-lock.yaml",
+    "**/CHANGELOG.md",
+    "cella/alignments/**",
+    "backend/drizzle/**",
+    "cella/a11y-ledger.json"
+  ],
+  "keysOnly": [
+    "shared/locales/**/*.json"
+  ]
+}

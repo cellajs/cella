@@ -5,7 +5,7 @@ import { appConfig } from 'shared';
 import type { Env } from '#/core/context';
 import { AppError } from '#/core/error';
 import { deviceColumns, requestDevice } from '#/lib/request-device';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';
 import { setUserSession } from '#/modules/auth/core/sessions/operations/create-session';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';
@@ -40,7 +40,7 @@ app.openapi(authPasskeysRoutes.createPasskey, async (ctx) => {
   // The registration proved the new passkey on this session: the step-up lets the waiting action run next.
   await stampStepUp(ctx, 'passkey');
   sendAccountSecurityEmail(user, 'passkey-added', { passkeyName: newPasskey.nameOnDevice });
-  await recordSecurityEvent('auth.factor_added', {
+  await recordAct('auth.factor_added', {
     outcome: 'success',
     subject: { entityType: 'user', id: user.id },
     details: { factor: 'passkey' },
@@ -60,7 +60,7 @@ app.openapi(authPasskeysRoutes.deletePasskey, async (ctx) => {
   // Returns 204 even for a passkey id the user does not hold, without sending an email.
   if (deleted) {
     sendAccountSecurityEmail(user, 'passkey-deleted', { passkeyName: deleted.nameOnDevice });
-    await recordSecurityEvent('auth.factor_removed', {
+    await recordAct('auth.factor_removed', {
       outcome: 'success',
       subject: { entityType: 'user', id: user.id },
       details: { factor: 'passkey' },
