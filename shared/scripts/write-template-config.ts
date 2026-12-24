@@ -142,7 +142,7 @@ export const appShapeLeaves: readonly TemplateLeaf[] = [
   {
     path: 'arrangements',
     value:
-      "{ 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'], dialogs: ['settings'] }, 'user.profile': { order: ['organizations'] } } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>",
+      "{ 'organization.tabs': { order: ['members', 'settings'], hidden: ['attachments'], more: ['settings'] }, 'user.profile': { order: ['organizations'] } } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>",
   },
   { path: 'has.commentEmails', replace: ['commentEmails: false', 'commentEmails: true'] },
   { path: 'enabledAuthMethods', replace: [", 'sso'", ''] },

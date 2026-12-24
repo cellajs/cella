@@ -22,6 +22,8 @@ export interface PageHeaderContent {
   avatarBadge?: ReactNode;
   /** Root first. */
   parents?: EnrichedChannel[];
+  /** The page's More button, placed by `appConfig.navigation.moreMenu`. */
+  more?: ReactNode;
 }
 
 interface PageHeaderProps extends PageHeaderContent {
@@ -32,9 +34,25 @@ interface PageHeaderProps extends PageHeaderContent {
 
 export const useTitleInTabRow = () => useBreakpointAbove('xl') && appConfig.theme.pageHeader === 'line';
 
+/** The More button after the title; `PageTitle` places it, wherever the title shows. */
+const showsMoreAfterTitle = () => appConfig.navigation.moreMenu === 'title';
+
+/** The More button at the end of the tab bar: at `tabs`, and at `header` where the title moves into the tab bar. */
+export const showsMoreInTabRow = (titleInTabRow: boolean) =>
+  appConfig.navigation.moreMenu === 'tabs' || (titleInTabRow && appConfig.navigation.moreMenu === 'header');
+
 export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
   const titleInTabRow = useTitleInTabRow();
   if (hasTabRow && titleInTabRow) return <div id={pageTopHashNav.hash} />;
+
+  // A page without a tab bar keeps the button at the header's end
+  const endMore = appConfig.navigation.moreMenu === 'header' || (!hasTabRow && !showsMoreAfterTitle()) ? header.more : undefined;
+  const end = (header.panel || endMore) && (
+    <div className="flex items-center gap-2">
+      {header.panel}
+      {endMore}
+    </div>
+  );
 
   if (appConfig.theme.pageHeader === 'line') {
     // 68 px high, its content centered 32 px from the top like the sidebar's first button; lower on a phone, which has no sidebar
@@ -44,12 +62,12 @@ export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
         className="container flex min-h-17 flex-wrap items-center gap-x-5 gap-y-1.5 pb-1 max-sm:min-h-14 max-sm:gap-x-2.5"
       >
         <PageTitle {...header} />
-        {header.panel}
+        {end}
       </header>
     );
   }
 
-  const { entity, panel, avatarBadge } = header;
+  const { entity, avatarBadge } = header;
   const isUser = entity.entityType === 'user';
 
   return (
@@ -63,22 +81,25 @@ export function PageHeader({ cover, hasTabRow, ...header }: PageHeaderProps) {
         </div>
 
         <div className="flex flex-col truncate py-1 pl-1">
-          <h1 className="mb-1 leading-6 font-semibold max-sm:line-clamp-2 max-sm:wrap-break-word max-sm:whitespace-normal sm:truncate md:text-xl">
-            {entity.name}
-          </h1>
+          <div className="mb-1 flex min-w-0 items-center gap-1">
+            <h1 className="leading-6 font-semibold max-sm:line-clamp-2 max-sm:wrap-break-word max-sm:whitespace-normal sm:truncate md:text-xl">
+              {entity.name}
+            </h1>
+            {showsMoreAfterTitle() && header.more}
+          </div>
 
           <div className="flex items-center gap-2 text-sm">
             <PageContext {...header} />
           </div>
         </div>
-        {panel && <div className="ml-auto flex items-center p-2">{panel}</div>}
+        {end && <div className="ml-auto flex items-center p-2">{end}</div>}
       </div>
     </div>
   );
 }
 
 export function PageTitle(header: PageHeaderContent) {
-  const { entity, subline, parents = [], nameEnd, avatarBadge } = header;
+  const { entity, subline, parents = [], nameEnd, avatarBadge, more } = header;
   const hasContext = subline != null || parents.length > 0;
 
   return (
@@ -91,6 +112,7 @@ export function PageTitle(header: PageHeaderContent) {
         <div className="flex min-w-0 items-center gap-0.5">
           <h1 className="truncate text-base leading-6 font-semibold">{entity.name}</h1>
           {nameEnd}
+          {showsMoreAfterTitle() && more}
         </div>
         {hasContext && (
           <div className="flex min-w-0 items-center gap-2 text-sm">

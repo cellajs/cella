@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import { EntityAvatar } from '~/modules/common/entity-avatar';
-import { type PageHeaderContent, PageTitle, useTitleInTabRow } from '~/modules/common/page/header';
+import { type PageHeaderContent, PageTitle, showsMoreInTabRow, useTitleInTabRow } from '~/modules/common/page/header';
 import { ActiveTabAnchor, type TabIndicator, TabIndicatorBar } from '~/modules/common/page/tab-indicator';
 import { StickyBox } from '~/modules/common/sticky-box';
 import { cn } from '~/utils/cn';
@@ -73,7 +73,10 @@ interface TabNavShellProps {
 }
 
 export function TabNavShell({ header, className, indicator, end, children }: TabNavShellProps) {
-  const titleHeader = useTitleInTabRow() ? header : undefined;
+  const titleInTabRow = useTitleInTabRow();
+  const titleHeader = titleInTabRow ? header : undefined;
+  const panel = titleHeader?.panel;
+  const more = showsMoreInTabRow(titleInTabRow) ? header?.more : undefined;
 
   return (
     <StickyBox
@@ -100,10 +103,15 @@ export function TabNavShell({ header, className, indicator, end, children }: Tab
           {children}
         </div>
       </div>
-      {(end || titleHeader?.panel) && (
+      {(end || panel || more) && (
         <div className="col-start-3 flex items-center pr-3 empty:hidden">
           {end}
-          {titleHeader?.panel && <div className="ml-auto flex items-center pr-1 pl-3">{titleHeader.panel}</div>}
+          {(panel || more) && (
+            <div className="ml-auto flex items-center gap-2 pr-1 pl-3">
+              {panel}
+              {more}
+            </div>
+          )}
         </div>
       )}
     </StickyBox>

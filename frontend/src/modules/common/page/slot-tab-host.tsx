@@ -12,7 +12,7 @@ interface SlotTabHostProps<S extends Slot> {
   slot: S;
   toolId: string;
   context: SlotContexts[S];
-  /** In a tab dialog: an LTI tab that is gone closes it. */
+  /** In a tab sheet: an LTI tab that is gone closes it. */
   onGone?: () => void;
 }
 

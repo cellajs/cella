@@ -320,8 +320,11 @@ export type SingletonSlot = (typeof singletonSlots)[number];
 /** A channel's slots, the only ones its row stores an arrangement for. */
 export type ChannelSlotOf<C extends string> = `${C}.settings` | `${C}.tabs`;
 
+/** A channel page's More menu: the app arranges it, a channel row stores nothing for it. */
+export type MoreSlotOf<C extends string> = `${C}.more`;
+
 /** Every slot of an app whose channel types are `C`. */
-export type SlotOf<C extends string> = ChannelSlotOf<C> | SingletonSlot;
+export type SlotOf<C extends string> = ChannelSlotOf<C> | MoreSlotOf<C> | SingletonSlot;
 
 /** Per-slot arrangement by placement id; unknown ids are ignored. */
 export interface SlotArrangement {
@@ -329,8 +332,10 @@ export interface SlotArrangement {
   readonly order?: readonly string[];
   /** Hidden from the slot, including `locked` placements. */
   readonly hidden?: readonly string[];
-  /** In a `<channel>.tabs` slot: tabs that open in a dialog over the tab on screen; a channel's stored list replaces it. */
-  readonly dialogs?: readonly string[];
+  /** In a `<channel>.tabs` slot: tabs the More menu shows in place of the tab bar; a channel's stored list replaces it. */
+  readonly more?: readonly string[];
+  /** In a `<channel>.more` slot: tools shown as their own button beside the More button, outside its menu. */
+  readonly buttons?: readonly string[];
 }
 
 /** How the app navigates; `C` is its channel types. */
@@ -341,6 +346,8 @@ export interface NavigationConfig<C extends string = string> {
   menu: 'all' | 'perOrganization';
   /** Channel types whose page tabs move from the page header into the menu. */
   pageTabs: Partial<Record<C, 'menu'>>;
+  /** Where a channel page's More button sits: the end of the page header, after the page title, or the end of the tab bar. */
+  moreMenu: 'header' | 'title' | 'tabs';
   /** Nav bar items in order; defaults to `base` (excluding home) then `footer`. Omitted items without hotkeys in `app-nav.tsx` are unreachable. */
   items?: readonly ('home' | 'organizations' | 'menu' | 'search' | 'notifications' | 'account')[];
 }

@@ -1,8 +1,7 @@
 // review:unreviewed
 
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { RocketIcon } from 'lucide-react';
-import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Organization } from 'sdk';
 import { isUnpublishedDraft } from 'shared';
@@ -12,15 +11,13 @@ import { PageHeader } from '~/modules/common/page/header';
 import { showsChannelTabsInMenu } from '~/modules/common/page/tab-routes';
 import { toaster } from '~/modules/common/toaster/toaster';
 import { ArchivedBanner } from '~/modules/entities/archived-banner';
+import { ChannelMoreMenu } from '~/modules/entities/channel-more-menu';
 import { ChannelPageTabs } from '~/modules/entities/channel-page-tabs';
 import { DraftBanner } from '~/modules/entities/draft-banner';
 import { useCan } from '~/modules/entities/use-can';
-import { findMembership } from '~/modules/me/memberships-cache';
-import { myMembershipsQueryOptions } from '~/modules/me/query';
 import { organizationQueryOptions, useOrganizationPublishMutation, useOrganizationUpdateMutation } from '~/modules/organization/query';
-import { lazyNamed } from '~/utils/lazy-named';
 
-const JoinedButton = lazyNamed(() => import('~/modules/memberships/joined-button'), 'JoinedButton');
+const parentRouteId = '/_app/@{$organizationSlug}/organization';
 
 /** The toast says how many draft invitations the publish sent. */
 function PublishOrganizationForm({ organization }: { organization: Pick<Organization, 'id' | 'name'> }) {
@@ -47,8 +44,6 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
   const { t } = useTranslation();
 
   const { data: organization } = useSuspenseQuery(organizationQueryOptions(organizationId));
-  const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  const membership = findMembership(myMemberships?.results ?? [], organization.id);
 
   const can = useCan();
   const canUpdate = can('update', 'organization', organization);
@@ -64,14 +59,7 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
       { onSuccess: () => toaster.success(t('c:success.delete_resource', { resource: t('c:cover') })) },
     );
 
-  const header = {
-    entity: organization,
-    panel: membership && (
-      <Suspense>
-        <JoinedButton channel={organization} role={membership.role} iconOnlyOnPhone />
-      </Suspense>
-    ),
-  };
+  const header = { entity: organization, more: <ChannelMoreMenu channel={organization} parentRouteId={parentRouteId} /> };
 
   return (
     <>
@@ -84,7 +72,7 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
       {isUnpublishedDraft(organization) && canUpdate && (
         <DraftBanner channel={organization} publishForm={<PublishOrganizationForm organization={organization} />} />
       )}
-      <ChannelPageTabs header={header} parentRouteId="/_app/@{$organizationSlug}/organization" />
+      <ChannelPageTabs header={header} parentRouteId={parentRouteId} />
     </>
   );
 }

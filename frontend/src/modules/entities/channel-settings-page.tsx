@@ -9,6 +9,7 @@ import {
   getTools,
   type PlacementAction,
   type PlacementDescriptor,
+  type PlacementListOptions,
   resolvePlacementList,
   type SlotContexts,
 } from '~/lib/placements';
@@ -16,6 +17,7 @@ import { AsideAnchor } from '~/modules/common/aside-anchor';
 import { PageAside } from '~/modules/common/page/aside';
 import { AsideLayout } from '~/modules/common/page/aside-layout';
 import { heldChannelRoles } from '~/modules/entities/channel-roles';
+import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
 import { myMembershipsQueryOptions } from '~/modules/me/query';
 
@@ -27,11 +29,9 @@ interface ChannelSettingsSection<C extends ChannelEntityType> extends PlacementD
   render: (entity: SlotContexts[`${C}.settings`]) => ReactNode;
 }
 
-/** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
-export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
+/** Gates a channel's settings and More menu placements on what the viewer may do there and the channel roles they hold. */
+export function useChannelPlacementOptions(entity: EnrichedChannel): Pick<PlacementListOptions, 'allowedActions' | 'pairs'> {
   const channelType = entity.entityType;
-  const slot: `${C}.settings` = `${channelType}.settings`;
-
   const can = useCan();
   const canIgnoringArchive = useCan({ ignoreArchive: true });
   const allowedActions: PlacementAction[] = [
@@ -41,11 +41,16 @@ export function useChannelSettingsSections<C extends ChannelEntityType>(entity: 
   ];
 
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
-  const pairs = heldChannelRoles(entity, myMemberships?.results ?? []);
+  return { allowedActions, pairs: heldChannelRoles(entity, myMemberships?.results ?? []) };
+}
 
+/** @public On an archived channel the tools needing `update` hide; those needing `archive` or `delete` stay. */
+export function useChannelSettingsSections<C extends ChannelEntityType>(entity: ChannelSettingsHost<C>): ChannelSettingsSection<C>[] {
+  const slot: `${C}.settings` = `${entity.entityType}.settings`;
+  const options = useChannelPlacementOptions(entity);
   const tools: ChannelSettingsSection<C>[] = getTools(slot);
 
-  return resolvePlacementList(slot, tools, { allowedActions, pairs, slotConfig: channelSlotConfig(entity, slot) });
+  return resolvePlacementList(slot, tools, { ...options, slotConfig: channelSlotConfig(entity, slot) });
 }
 
 interface ChannelSettingsPageProps<C extends ChannelEntityType> {
