@@ -3,10 +3,12 @@
 import { type AnyRoute, type LinkComponentProps, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { appConfig, type ChannelEntityType, isChannel } from 'shared';
+import type { SlotToolsConfig } from 'shared/tools-config';
 import { isRecord } from 'shared/utils/as-record';
 import {
   type DataTab,
   dataTabOrder,
+  dialogTabIds,
   getTools,
   isPlacementHidden,
   type PlacementDescriptor,
@@ -82,6 +84,47 @@ const getToolHost = (parentRouteId: string): AnyRoute | undefined => {
 
 export const hostsDataTabs = (parentRouteId: string): boolean => !!getToolHost(parentRouteId);
 
+/** The child route whose `navTab` declares `tabId`; a tool or data tab has none. */
+const findTabRoute = (parentRouteId: string, tabId: string): AnyRoute | undefined => {
+  const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
+  return parentRoute && getChildRoutes(parentRoute).find((route) => route.options?.staticData?.navTab?.id === tabId);
+};
+
+/** A dialog renders a route tab's component outside its match: the route may validate, load or guard nothing of its own. */
+export function rendersInDialog(parentRouteId: string, tabId: string): boolean {
+  const options = findTabRoute(parentRouteId, tabId)?.options;
+  return !options || (!options.validateSearch && !options.loader && !options.beforeLoad);
+}
+
+/** Listed by the narrowest arrangement layer and able to render outside its route. */
+export function opensInDialog(parentRouteId: string, tabId: string, slotConfig?: SlotToolsConfig): boolean {
+  const slot = getTabsSlot(parentRouteId);
+  return !!slot && dialogTabIds(slot, slotConfig).includes(tabId) && rendersInDialog(parentRouteId, tabId);
+}
+
+/** A route tab's component; undefined for a tool or data tab, which the slot's tab host renders. */
+export const tabRouteComponent = (parentRouteId: string, tabId: string) => findTabRoute(parentRouteId, tabId)?.options.component;
+
+/** History state of an open tab dialog; `backgroundBelow`: the entry below shows the same tab without it, so closing steps back. */
+export interface TabDialogState {
+  id: string;
+  backgroundBelow: boolean;
+}
+
+/** History state outlives a release, so it is narrowed on read. */
+function readTabDialog(state: unknown): TabDialogState | undefined {
+  if (!isRecord(state) || !isRecord(state.tabDialog)) return undefined;
+  const { id, backgroundBelow } = state.tabDialog;
+  return typeof id === 'string' && typeof backgroundBelow === 'boolean' ? { id, backgroundBelow } : undefined;
+}
+
+/** Primitives only: the open tab dialog's id and whether closing it steps back. */
+export function useTabDialog(): Partial<TabDialogState> {
+  const id = useRouterState({ select: (state) => readTabDialog(state.location.state)?.id });
+  const backgroundBelow = useRouterState({ select: (state) => readTabDialog(state.location.state)?.backgroundBelow });
+  return { id, backgroundBelow };
+}
+
 /** Every tab a surface declares, ungated and unordered; `resolveNavTabs` gates and orders them. */
 export function getNavTabCandidates(parentRouteId: string): NavCandidate[] {
   const parentRoute: AnyRoute | undefined = getRoutesById()[parentRouteId];
@@ -135,9 +178,9 @@ export function resolveNavTabs(parentRouteId: string, { dataTabs = [], ...option
   );
 }
 
-/** Skips data tabs, which no redirect may open: an LTI tool's tab launches on mount and sends the person's identity. */
+/** Skips dialog tabs, which have no page, and data tabs, which no redirect may choose: an LTI tool's tab sends the person's identity on launch. */
 const resolveLandingTab = (parentRouteId: string, options: NavTabOptions = {}): PageTab | undefined =>
-  resolveNavTabs(parentRouteId, { ...options, dataTabs: [] })[0];
+  resolveNavTabs(parentRouteId, { ...options, dataTabs: [] }).find((tab) => !opensInDialog(parentRouteId, tab.id, options.slotConfig));
 
 /** A channel's page tabs as its page bar shows them, linked with `channelParams` to work from any page. */
 export function resolveChannelTabs(entityType: ChannelEntityType, channelParams: Record<string, string>, options: NavTabOptions = {}): PageTab[] {
@@ -152,9 +195,49 @@ export function resolveChannelTabs(entityType: ChannelEntityType, channelParams:
   }));
 }
 
-/** `beforeLoad` guard: sends the bare parent and a hidden or rejected tab to the landing tab; reads no role pairs. */
+/** A match as a `beforeLoad` guard reads it. */
+export interface TabGuardMatch {
+  routeId: string;
+  fullPath: string;
+  /** Interpolated: two matches of one layout route with the same pathname show the same channel. */
+  pathname: string;
+  params: unknown;
+}
+
+/** The tab a leaf match opens: a `$tool` param identifies a tool or data tab, which no route declares. */
+const tabIdAt = (parentRouteId: string, leaf: TabGuardMatch): string | undefined =>
+  toolParam(leaf.params) ?? findActiveTab(getNavTabCandidates(parentRouteId), { toolId: undefined, leafPath: leaf.fullPath })?.id;
+
+/** The location on screen when its tab belongs to the same channel and is no dialog tab: the dialog opens over it. */
+function shownTabLocation(matches: readonly TabGuardMatch[], parentRouteId: string, slotConfig?: SlotToolsConfig) {
+  const { matches: shown, resolvedLocation } = getRouter().state;
+  const shownLeaf = shown.at(-1);
+  const pathname = matches.find((match) => match.routeId === parentRouteId)?.pathname;
+  if (!resolvedLocation || !shownLeaf || shownLeaf.routeId === parentRouteId) return undefined;
+  if (!shown.some((match) => match.routeId === parentRouteId && match.pathname === pathname)) return undefined;
+  const shownTabId = tabIdAt(parentRouteId, shownLeaf);
+  return shownTabId && !opensInDialog(parentRouteId, shownTabId, slotConfig) ? resolvedLocation : undefined;
+}
+
+/**
+ * Opens a dialog tab's own URL as the tab on screen, or else the landing tab, with the dialog over it and the URL masked as the tab's.
+ * @returns Undefined without a page tab to open it over: the dialog tab's route then shows as a page.
+ */
+function tabDialogRedirect(matches: readonly TabGuardMatch[], parentRouteId: string, tabId: string, options: Pick<NavTabOptions, 'slotConfig'>) {
+  const dialogRoute: AnyRoute = getRoutesById()[matches[matches.length - 1].routeId];
+  const mask = { to: tabPath(dialogRoute), params: true, search: {} } as const;
+  const background = shownTabLocation(matches, parentRouteId, options.slotConfig);
+  const state = { tabDialog: { id: tabId, backgroundBelow: !!background } };
+
+  if (background) return redirect({ href: background.publicHref, state, mask, replace: true, resetScroll: false });
+
+  const landing = resolveLandingTab(parentRouteId, options);
+  return landing && redirect({ to: landing.path, params: landing.params, search: {}, state, mask, replace: true });
+}
+
+/** `beforeLoad` guard: sends the bare parent and a hidden or rejected tab to the landing tab and opens a dialog tab over a page tab; reads no role pairs. */
 export function guardNavTabs(
-  matches: readonly { routeId: string; fullPath: string; params: unknown }[],
+  matches: readonly TabGuardMatch[],
   parentRouteId: string,
   options: Pick<NavTabOptions, 'slotConfig' | 'allowedActions'> = {},
 ): void {
@@ -172,7 +255,12 @@ export function guardNavTabs(
     const notAllowed = !!target?.requires && !!options.allowedActions && !options.allowedActions.includes(target.requires);
     needsLanding = target !== undefined && (isPlacementHidden(slot, target, options) || notAllowed);
   }
-  if (!needsLanding) return;
+  if (!needsLanding) {
+    const tabId = fromBareParent ? undefined : tabIdAt(parentRouteId, deepest);
+    const dialog = tabId && opensInDialog(parentRouteId, tabId, options.slotConfig) && tabDialogRedirect(matches, parentRouteId, tabId, options);
+    if (dialog) throw dialog;
+    return;
+  }
 
   const landing = resolveLandingTab(parentRouteId, options);
   if (landing) throw redirect({ to: landing.path, params: landing.params, search: fromBareParent ? true : {}, replace: true, hash: true });

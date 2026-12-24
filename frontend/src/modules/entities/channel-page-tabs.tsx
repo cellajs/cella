@@ -1,22 +1,25 @@
 // review:unreviewed
 
 import { Outlet } from '@tanstack/react-router';
+import type { ChannelEntityType } from 'shared';
+import type { SlotContexts } from '~/lib/placements';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import type { PageHeaderContent } from '~/modules/common/page/header';
 import { PageTabNav } from '~/modules/common/page/tab-nav';
 import { ScrollReset } from '~/modules/common/scroll-reset';
+import { TabDialog } from '~/modules/entities/tab-dialog';
 import { type TabsChannel, useChannelTabOptions } from '~/modules/entities/use-channel-tab-options';
 import { AddLtiTab } from '~/modules/lti-platform/add-lti-tab';
 
-interface ChannelPageTabsProps {
-  /** The page's header, whose entity is the channel. */
-  header: PageHeaderContent & { entity: TabsChannel };
+interface ChannelPageTabsProps<C extends ChannelEntityType> {
+  /** The page's header, whose entity is the channel; its slot context types what a dialog tab's tool renders. */
+  header: PageHeaderContent & { entity: TabsChannel & SlotContexts[`${C}.tabs`] & { entityType: C } };
   /** The channel's layout route, whose children are its tabs. */
   parentRouteId: string;
 }
 
-/** A channel page's tab bar and the tab it shows. */
-export function ChannelPageTabs({ header, parentRouteId }: ChannelPageTabsProps) {
+/** A channel page's tab bar, the tab it shows and a dialog tab opened over it. */
+export function ChannelPageTabs<C extends ChannelEntityType>({ header, parentRouteId }: ChannelPageTabsProps<C>) {
   const channel = header.entity;
   const tabOptions = useChannelTabOptions(channel);
 
@@ -26,6 +29,7 @@ export function ChannelPageTabs({ header, parentRouteId }: ChannelPageTabsProps)
       <FocusViewContainer>
         <Outlet />
       </FocusViewContainer>
+      <TabDialog channel={channel} parentRouteId={parentRouteId} options={tabOptions} />
     </ScrollReset>
   );
 }

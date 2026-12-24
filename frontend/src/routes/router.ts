@@ -5,6 +5,7 @@ import { type BoundaryType, boundaryOf } from '~/lib/boundary';
 import { memoryBoot } from '~/lib/memory-boot';
 import { trackPageViews } from '~/lib/monitoring';
 import type { PlacementDescriptor, Slot } from '~/lib/placements';
+import type { TabDialogState } from '~/modules/common/page/tab-routes';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
 import { uiStore } from '~/modules/common/ui-store';
@@ -88,6 +89,11 @@ router.subscribe('onRendered', ({ pathChanged, toLocation }) => {
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;
+  }
+
+  interface HistoryState {
+    /** An open tab dialog; `useTabDialog` narrows it on read. */
+    tabDialog?: TabDialogState;
   }
 
   interface StaticDataRouteOption {

@@ -836,6 +836,10 @@ export type Organization = {
        * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
        */
       hidden?: Array<string>;
+      /**
+       * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+       */
+      dialogs?: Array<string>;
     };
     'organization.tabs'?: {
       /**
@@ -846,6 +850,10 @@ export type Organization = {
        * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
        */
       hidden?: Array<string>;
+      /**
+       * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+       */
+      dialogs?: Array<string>;
     };
   };
   path: string | null;
@@ -8672,6 +8680,10 @@ export type UpdateOrganizationData = {
          * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
          */
         hidden?: Array<string> | null;
+        /**
+         * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+         */
+        dialogs?: Array<string> | null;
       } | null;
       'organization.tabs'?: {
         /**
@@ -8682,6 +8694,10 @@ export type UpdateOrganizationData = {
          * Tool and tab IDs hidden in this channel. LTI tool tabs are disabled on their resource link instead, and their IDs here are ignored.
          */
         hidden?: Array<string> | null;
+        /**
+         * Tab IDs that open in a dialog over the tab on screen; only a tabs slot reads them. The narrowest channel that stores a list replaces the lists above it and the app default.
+         */
+        dialogs?: Array<string> | null;
       } | null;
     };
   };

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ActorRef } from 'sdk';
 import type { EntityActionType, EntityType } from 'shared';
 import { type ArrangedChannel, channelSlotConfig, type PlacementAction } from '~/lib/placements';
-import { guardNavTabs, type NavTabOptions } from '~/modules/common/page/tab-routes';
+import { guardNavTabs, type NavTabOptions, type TabGuardMatch } from '~/modules/common/page/tab-routes';
 import { heldChannelRoles } from '~/modules/entities/channel-roles';
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { type CanRow, canAccess, currentAccess, useCan } from '~/modules/entities/use-can';
@@ -45,11 +45,7 @@ export function useChannelTabOptions(channel: TabsChannel): NavTabOptions {
 }
 
 /** `beforeLoad` guard of a channel's page tabs, on the slot and actions its tab bar reads. */
-export async function guardChannelTabs(
-  matches: readonly { routeId: string; fullPath: string; params: unknown }[],
-  parentRouteId: string,
-  channel: TabsChannel,
-): Promise<void> {
+export async function guardChannelTabs(matches: readonly TabGuardMatch[], parentRouteId: string, channel: TabsChannel): Promise<void> {
   guardNavTabs(matches, parentRouteId, {
     slotConfig: channelSlotConfig(channel, `${channel.entityType}.tabs`),
     allowedActions: await loadChannelTabActions(channel),
