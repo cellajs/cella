@@ -10,7 +10,7 @@ import { recordedOnSpan } from './tracing';
  * Acknowledges LSN only after `recordAndHandOver` succeeds; failures keep the LSN unacknowledged for replay.
  */
 export class FlushBuffer {
-  /** Committed transactions in order, plus standalone security events. */
+  /** Committed transactions in order, plus standalone acts. */
   private pending: PendingEntry[][] = [];
   private pendingCount = 0;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;

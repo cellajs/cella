@@ -62,8 +62,8 @@ export function generateActivityId({ commitLsn, index }: Pick<PendingChange, 'co
   return `${padLsn(commitLsn)}-${String(index).padStart(8, '0')}`;
 }
 
-/** Deterministic activity id for a security event; `-m` prevents collision with row changes. */
-export function securityEventId(messageLsn: string): string {
+/** Deterministic activity id for an act; `-m` prevents collision with row changes. */
+export function actId(messageLsn: string): string {
   return `${padLsn(messageLsn)}-m`;
 }
 

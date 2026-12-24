@@ -7,8 +7,8 @@ import { maxLength } from '#/db/utils/constraints';
 import { defineTable } from '#/db/utils/define-table';
 import type { ActorId } from '#/db/utils/ids';
 import { isoTimestamp } from '#/db/utils/timestamp-columns';
+import type { ActType } from '#/modules/activities/act-types';
 import type { ActivityDetails, SourceDetails } from '#/modules/activities/activity-messages';
-import type { SecurityEventType } from '#/modules/activities/security-event-types';
 import type { StxBase } from '#/schemas/sync-transaction-schemas';
 
 /** How an activity is filtered: `content` is a product row change, the other kinds sort every other activity. */
@@ -35,10 +35,10 @@ export const activitiesTable = defineTable(
     actorId: uuid().$type<ActorId>(),
     entityType: varchar({ enum: appConfig.entityTypes }),
     resourceType: varchar({ enum: appConfig.resourceTypes }),
-    /** Null for a security event, like `tableName`. */
+    /** Null for an act, like `tableName`. */
     action: varchar({ enum: activityActions }),
     tableName: varchar({ length: maxLength.field }),
-    type: varchar().$type<ChangeEventType | SecurityEventType>().notNull(),
+    type: varchar().$type<ChangeEventType | ActType>().notNull(),
     subjectId: varchar({ length: maxLength.id }),
     ...activityChannelColumns(),
     createdAt: isoTimestamp().defaultNow().notNull(),
@@ -57,7 +57,7 @@ export const activitiesTable = defineTable(
     sourceDetails: jsonb().$type<SourceDetails>(),
     /** The old and the new value of each recorded column a change moved; never product content. */
     changes: jsonb().$type<Record<string, [unknown, unknown]>>(),
-    /** The declared detail keys of a security event. */
+    /** The declared detail keys of an act. */
     details: jsonb().$type<ActivityDetails>(),
   },
   (table) => [index('activities_created_at_index').on(table.createdAt.desc())],

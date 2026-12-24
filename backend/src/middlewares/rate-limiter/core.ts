@@ -14,7 +14,7 @@ import {
 import { adoptDbCount, localCount, maxWindowMs, takeDebt, tryFastConsume, windowSecondsLeft } from '#/middlewares/rate-limiter/points-cache';
 import { blockSecondsOf, reserveTiers, settleTiers, slowTier } from '#/middlewares/rate-limiter/tiers';
 import type { Outcome, RateLimiterArgs, RateLimiterHandler, RateLimitPolicy, Tier } from '#/middlewares/rate-limiter/types';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 
 const defaultOptions = {
   points: 10,
@@ -138,7 +138,7 @@ export const rateLimiter = (...[mode, key, identifiers, opts]: RateLimiterArgs):
       const failureEvent = opts?.failureEvent;
       if (outcome === 'fail' && failureEvent) {
         const { user } = ctx.var;
-        await recordSecurityEvent(failureEvent, {
+        await recordAct(failureEvent, {
           outcome: 'failed',
           subject: user && { entityType: 'user', id: user.id },
           details: { limiter: keyPrefix, status, lockedOut: lockedOut.length > 0 },

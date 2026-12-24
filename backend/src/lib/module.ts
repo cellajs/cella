@@ -8,7 +8,7 @@ import type { ModuleConfig } from 'shared/module-registry';
 import type { Env, RequestContext } from '#/core/context';
 import { registerModuleTag } from '#/core/openapi-tag-registry';
 import type { AppBackendServiceName } from '#/env-service-secrets';
-import type { SecurityEventDeclaration } from '#/modules/activities/security-event-types';
+import type { ActDeclaration } from '#/modules/activities/act-types';
 import type { StreamSignalDeclaration } from '#/modules/entities/stream/audiences';
 import type { ModuleNotifications } from '#/modules/notification/notification-sources';
 import type { YjsMaterializer } from '#/modules/yjs/yjs-materializers';
@@ -102,8 +102,8 @@ export interface BackendModule extends ModuleConfig {
   queues?: BackendQueue[];
   daemons?: BackendDaemon[];
   signals?: StreamSignalDeclaration[];
-  /** Security events this module records as activities. */
-  securityEvents?: SecurityEventDeclaration[];
+  /** Acts this module records as activities. */
+  acts?: ActDeclaration[];
   routes?: BackendRoute[];
   service?: BackendService;
   crossSiteRequests?: CrossSiteRequest[];

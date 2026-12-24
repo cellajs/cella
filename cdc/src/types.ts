@@ -44,17 +44,17 @@ export interface PendingChange {
   result: ParseMessageResult;
 }
 
-/** A security event's activity before its flush assigns the id. */
-export type SecurityActivity = Omit<ActivityModel, 'id'>;
+/** An act's activity before its flush assigns the id. */
+export type Act = Omit<ActivityModel, 'id'>;
 
-/** A security event awaiting its flush. */
-interface PendingSecurityEvent {
+/** An act awaiting its flush. */
+interface PendingAct {
   /** End of its message record; the activity id derives from it. */
   lsn: string;
   /** Equals `lsn`. */
   commitEndLsn: string;
-  activity: SecurityActivity;
+  activity: Act;
 }
 
 /** What a flush records, in stream order. */
-export type PendingEntry = PendingChange | PendingSecurityEvent;
+export type PendingEntry = PendingChange | PendingAct;

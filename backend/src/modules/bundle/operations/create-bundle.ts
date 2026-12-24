@@ -8,7 +8,7 @@ import { buildStx } from '#/core/stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { dispatchMutation } from '#/lib/mutation-bus';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { bundlesTable, type InsertBundleModel, pendingVolume } from '#/modules/bundle/bundle-db';
 import { countActiveBundlesOf, insertBundle } from '#/modules/bundle/bundle-queries';
@@ -78,7 +78,7 @@ export async function createBundleOp(
   }
 
   log.info('Bundle created', { id: inserted.id, volumeCount });
-  await recordSecurityEvent('bundle.requested', {
+  await recordAct('bundle.requested', {
     outcome: 'success',
     subject: { entityType: 'bundle', id: inserted.id },
     organizationId: inserted.organizationId,

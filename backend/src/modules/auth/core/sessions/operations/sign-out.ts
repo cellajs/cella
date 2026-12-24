@@ -2,7 +2,7 @@
 
 import type { RequestContext } from '#/core/context';
 import { AppError } from '#/core/error';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { type CookieName, deleteAuthCookie, getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { asksForEmbeddedSession, resolveSession } from '#/modules/auth/core/sessions/operations/resolve-session';
 import { revokeSessions } from '#/modules/auth/core/sessions/operations/revoke-sessions';
@@ -62,7 +62,7 @@ export const signOutOp = async (ctx: RequestContext) => {
       await revokeSessions(ctx, { userId: session.userId, sessionIds: [session.id], reason, by: session.userId });
     }
     log.info('User signed out', { userId: session.userId, anonymous: session.authMethod === 'anonymous' });
-    await recordSecurityEvent('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
+    await recordAct('auth.sign_out', { outcome: 'success', actorId: session.userId, subject: { entityType: 'user', id: session.userId } });
   } catch (err) {
     // Clear cookies on 401 (no active session); preserve them on unexpected read/write failures.
     if (err instanceof AppError && err.status === 401) deleteSignedOutCookies(ctx, embedded);

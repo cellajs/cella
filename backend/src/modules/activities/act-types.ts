@@ -3,10 +3,10 @@
 import type { ActivityKind } from '#/modules/activities/activities-db';
 
 /**
- * Security event types, extended by an app through module augmentation; a type identifies the act, never its result.
+ * Act types, extended by an app through module augmentation; a type identifies the act, never its result.
  * @public
  */
-export interface SecurityEventTypes {
+export interface ActTypes {
   'auth.sign_in': true;
   'auth.sign_out': true;
   'auth.sessions_revoked': true;
@@ -20,12 +20,12 @@ export interface SecurityEventTypes {
   'bundle.downloaded': true;
 }
 
-export type SecurityEventType = keyof SecurityEventTypes;
+export type ActType = keyof ActTypes;
 
-/** How a module declares a security event it records. */
-export interface SecurityEventDeclaration {
-  type: SecurityEventType;
+/** How a module declares an act it records. */
+export interface ActDeclaration {
+  type: ActType;
   kind: Exclude<ActivityKind, 'content'>;
-  /** Keys `details` may carry, each a string, number, boolean or null; `recordSecurityEvent` drops any other. */
+  /** Keys `details` may carry, each a string, number, boolean or null; `recordAct` drops any other. */
   details?: readonly string[];
 }

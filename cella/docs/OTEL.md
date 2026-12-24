@@ -55,7 +55,7 @@ Monitors can trigger an on-demand count export with `POST /public/metrics:send-c
 
 A named event is an act a monitor counts, such as `membership.created` or `auth.sign_in`. Its type is an object and a verb in the past tense, lowercase with a dot between.
 
-Most named events come from CDC. Once a flush commits, CDC sends one record for each change and each security event on its export list. A change delivered again sends nothing. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
+Most named events come from CDC. Once a flush commits, CDC sends one record for each activity on its export list. An activity delivered again sends nothing. The list is in [export-changes.ts](../../cdc/src/pipeline/export-changes.ts).
 
 The list counts:
 
@@ -65,7 +65,7 @@ The list counts:
 - a sign-in, a sign-out and a step-up, by outcome
 - sessions ended, by reason, and MFA or a factor turned on or off, by factor
 
-A rejected request sends nothing: a monitor counts rejections from request spans. A bundle's security events stay in the app.
+A rejected request sends nothing: a monitor counts rejections from request spans. A bundle's request and download stay in the app.
 
 The backend sends the few named events no captured table holds, through [send-named-event.ts](../../backend/src/lib/send-named-event.ts): a mail by its template, a cron job's outcome by its name, and a sign-up link mailed to an address without an account.
 
@@ -74,7 +74,7 @@ The record leaves through the OpenTelemetry Logs API to the same destination as 
 - the detail a count splits by, under its own key, and `event.split_by`, which holds its key
 - the place's ids, under the names a log record gives them: `tenant.kind`, `organization.id`, `user.id` and `request.id`
 
-A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. A security event's record holds neither its subject nor its other details: its activity keeps them. A record CDC sends carries the moment of its change and links to the span its write ran in.
+A record holds no email address, name, IP address or sign-in session. Its `user.id` is a user, never a service account. The record of an auth activity, such as a sign-in, holds neither its subject nor its other details: the activity keeps them. A record CDC sends carries the moment of its change and links to the span its write ran in.
 
 ## Instrumenting a service
 

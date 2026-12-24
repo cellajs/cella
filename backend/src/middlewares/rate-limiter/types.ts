@@ -5,7 +5,7 @@ import type { GenRateLimitPolicy } from 'sdk/docs-types';
 import type { RequestContext } from '#/core/context';
 import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
-import type { SecurityEventType } from '#/modules/activities/security-event-types';
+import type { ActType } from '#/modules/activities/act-types';
 
 export type RateLimitMode = 'limit' | 'success' | 'fail' | 'failseries';
 /** Who a limiter counts; `actorId`, a signed-in user or service account, is set by a guard. */
@@ -83,7 +83,7 @@ export interface BudgetOpts extends LimiterBaseOpts {
 interface OutcomeOpts extends LimiterBaseOpts {
   limits?: OutcomeLimits;
   /** Recorded for each counted failure; rejected attempts record nothing to bound row volume. */
-  failureEvent?: SecurityEventType;
+  failureEvent?: ActType;
 }
 
 /** A limiter's mode, key, identifiers and the options its mode takes. */

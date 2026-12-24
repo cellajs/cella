@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import { isSignableKey } from 'shared/storage-key';
 import type { OrgContext } from '#/core/context';
 import { isObjectStorageConfigured } from '#/lib/object-storage';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { getSignedUrlFromKey } from '#/modules/attachment/helpers/signed-url';
 import type { bundleDownloadBodySchema } from '#/modules/bundle/bundle-schema';
 import { bundleRequestRejected, bundleStatusRejected, bundleUnavailable } from '#/modules/bundle/helpers/bundle-rejections';
@@ -38,7 +38,7 @@ export async function downloadBundleOp(ctx: OrgContext, bundleId: string, { volu
     filename: bundleVolumeFileName(entity.name, volume),
     expiresIn: downloadUrlSeconds,
   });
-  await recordSecurityEvent('bundle.downloaded', {
+  await recordAct('bundle.downloaded', {
     outcome: 'success',
     subject: { entityType: 'bundle', id: entity.id },
     organizationId: entity.organizationId,

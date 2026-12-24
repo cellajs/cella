@@ -18,7 +18,7 @@ export async function startCdc(): Promise<void> {
 
   await loadSyncState().catch((error) => log.warn('Could not read the sync state', { err: error }));
 
-  // Enable logical messages for provenance, security events, and recount fences.
+  // Enable logical messages for provenance, acts, and recount fences.
   const plugin = new PgoutputPlugin({ protoVersion: 1, publicationNames: [cdcPublicationName], messages: true });
 
   startHealthReporter();

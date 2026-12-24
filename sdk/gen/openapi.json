@@ -452,7 +452,7 @@
     },
     {
       "name": "activities",
-      "description": "Audit trail of CDC-captured row mutations (creates, updates, and deletes with actor attribution) and API security events such as sign-ins and rejected requests. Activities can also be extended for webhook delivery.",
+      "description": "Audit trail of CDC-captured row mutations (creates, updates, and deletes with actor attribution) and of sign-ins and rejected requests the API records without a row change. Activities can also be extended for webhook delivery.",
       "x-parent": "cella",
       "x-kind": "hidden"
     },
@@ -11544,7 +11544,7 @@
         "operationId": "downloadBundle",
         "tags": ["bundles", "cella", "product"],
         "summary": "Download bundle volume",
-        "description": "Returns a signed download URL for a zip volume of a ready bundle and records a security event.",
+        "description": "Returns a signed download URL for a zip volume of a ready bundle and records the download as an activity.",
         "parameters": [
           {
             "name": "If-Match",

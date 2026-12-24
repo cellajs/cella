@@ -27,7 +27,7 @@ wait for API socket → persist activities, seq, and counters in one transaction
 forward batched messages to API → acknowledge last transaction's LSN
 ```
 
-Once a flush commits, CDC sends a monitor one record for each newly recorded change and security event on its export list ([Named events](../cella/docs/OTEL.md#named-events)).
+Once a flush commits, CDC sends a monitor a named event for each newly recorded activity on its export list ([Named events](../cella/docs/OTEL.md#named-events)).
 
 Oversized transactions are discarded without recording, logged in `sync_incidents`, and followed by a counter rebuild. When forwarding deletes of embedded products, CDC also strips their IDs from host rows.
 
@@ -35,7 +35,7 @@ Code layout: `cdc/src/` (service), `cdc/src/pipeline/` (stages), `cdc/src/consta
 
 ## Who wrote a change
 
-The API starts each write transaction with a logical provenance message (actor, auth proof, request/trace ID, hashed IP) that CDC attaches to every activity; writes without provenance (migrations, scripts, retention jobs) record `source: none`. Security events (sign-ins, rejected requests) emit outside transactions so they survive rollbacks. Both are trusted only within the `runtime_role` database boundary.
+The API starts each write transaction with a logical provenance message (actor, auth proof, request/trace ID, hashed IP) that CDC attaches to every activity; writes without provenance (migrations, scripts, retention jobs) record `source: none`. Sign-ins and rejected requests are recorded through messages outside transactions, so they survive rollbacks. Both kinds of message are trusted only within the `runtime_role` database boundary.
 
 ## Internal API socket
 

@@ -7,7 +7,7 @@ import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { deviceColumns } from '#/lib/request-device';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { recordAct } from '#/modules/activities/record-act';
 import { type AuthMethod, isSecondFactor, type StepUpProof } from '#/modules/auth/core/auth-methods';
 import { recordDevice } from '#/modules/auth/core/devices/operations/record-device';
 import { type NewDevice, sendSignInEmails } from '#/modules/auth/core/devices/operations/send-sign-in-emails';
@@ -169,7 +169,7 @@ const startSession = async (ctx: RequestContext, user: UserModel, { authMethod, 
 
   const context = await collectSignInContext(ctx, { embedded: !!embedded });
   const created = await createSession(user, context, authMethod, extras, embedded);
-  await recordSecurityEvent('auth.sign_in', {
+  await recordAct('auth.sign_in', {
     outcome: 'success',
     actorId: user.id,
     subject: { entityType: 'user', id: user.id },

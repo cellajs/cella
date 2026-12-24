@@ -8,8 +8,8 @@ import { tenantsTable } from '#/modules/tenants/tenants-db';
 import { cdcDb } from '../lib/db';
 import { log } from '../lib/pino';
 import { otel } from '../lib/tracing';
-import type { PendingChange, SecurityActivity } from '../types';
-import { changeEventsOf, type ExportFacts, eventRecordOf, type ListedEvent, securityEventsOf } from './export-changes';
+import type { Act, PendingChange } from '../types';
+import { actEventsOf, changeEventsOf, type ExportFacts, eventRecordOf, type ListedEvent } from './export-changes';
 
 /** Records per flush: under half the batch processor's queue, which drops a record past 2,048 and logs nothing. */
 const chunkSize = 1000;
@@ -84,13 +84,13 @@ async function emitInChunks(records: LogRecord[]) {
 }
 
 /**
- * Sends a monitor one record per change and security event on the list (`exportedChanges`), after the transaction that
+ * Sends a monitor one record per change and act on the list (`exportedChanges`), after the transaction that
  * recorded them committed. Never throws: a record it cannot send is dropped, and a warning counts it.
  * @param changes - The changes the flush recorded for the first time; a redelivered change is sent no second time.
- * @param securityEvents - The security events the flush recorded for the first time, alike.
+ * @param acts - The acts the flush recorded for the first time, alike.
  */
-export async function sendNamedEvents(changes: PendingChange[], securityEvents: SecurityActivity[]): Promise<void> {
-  const events = [...changeEventsOf(changes.map(({ result }) => result)), ...securityEventsOf(securityEvents)];
+export async function sendNamedEvents(changes: PendingChange[], acts: Act[]): Promise<void> {
+  const events = [...changeEventsOf(changes.map(({ result }) => result)), ...actEventsOf(acts)];
   if (events.length === 0) return;
   try {
     const facts = await readFacts(events);

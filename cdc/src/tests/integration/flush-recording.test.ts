@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { eq, inArray, or, sql } from 'drizzle-orm';
 import { type Pgoutput, PgoutputPlugin } from 'pg-logical-replication';
 import { appConfig, hierarchy } from 'shared';
-import { provenancePrefix, securityEventPrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { activitiesTable } from '#/modules/activities/activities-db';
@@ -19,7 +19,7 @@ import { systemRolesTable } from '#/modules/system/system-roles-db';
 import { usersTable } from '#/modules/user/user-db';
 import { mockUser } from '#/modules/user/user-mocks';
 import { cdcPublicationName } from '../../constants';
-import { generateActivityId, securityEventId } from '../../lib/api-messages';
+import { actId, generateActivityId } from '../../lib/api-messages';
 import { cdcDb } from '../../lib/db';
 import { replicationState } from '../../lib/replication-state';
 import { wsClient } from '../../network/websocket-client';
@@ -288,27 +288,27 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
     expect(recorded['e:c:attachment']).toBe((before['e:c:attachment'] ?? 0) + 2);
   });
 
-  it('records a security event exactly once when it is read again, beside a commit that starts where the event ends', async () => {
+  it('records an act exactly once when it is read again, beside a commit that starts where the act ends', async () => {
     const at = new Date().toISOString();
     const event = { source: 'none', actorId: null, proofType: null, proofId: null, requestId: null, traceId: null, sourceDetails: null };
     const body = JSON.stringify({ ...event, type: 'auth.sign_in', kind: 'auth', outcome: 'failed', at, organizationId });
     let stream: { lsn: string; message: Pgoutput.Message }[] = [];
     let position: string | null = null;
-    // Any other WAL between the event and the commit moves the commit: the write is tried again until the two meet.
+    // Any other WAL between the act and the commit moves the commit: the write is tried again until the two meet.
     for (let attempt = 0; attempt < 5 && position === null; attempt++) {
       const values = attachmentValues();
       stream = await captureStream(() =>
         cdcDb.transaction(async (tx) => {
           await tx.insert(attachmentsTable).values(values);
-          await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${securityEventPrefix}, ${body}, true)`);
+          await cdcDb.execute(sql`SELECT pg_logical_emit_message(false, ${actPrefix}, ${body}, true)`);
         }),
       );
       const messageLsn = stream.flatMap(({ message }) => (message.tag === 'message' ? [message.messageLsn] : []))[0];
       const commitLsn = stream.flatMap(({ message }) => (message.tag === 'begin' ? [message.commitLsn] : []))[0];
       if (messageLsn === commitLsn) position = messageLsn;
     }
-    if (!position) throw new Error('The commit never started where the event ended');
-    const ids = [securityEventId(position), generateActivityId({ commitLsn: position, index: 0 })];
+    if (!position) throw new Error('The commit never started where the act ended');
+    const ids = [actId(position), generateActivityId({ commitLsn: position, index: 0 })];
     const recorded = async () =>
       (await cdcDb.select({ id: activitiesTable.id }).from(activitiesTable).where(inArray(activitiesTable.id, ids))).map((row) => row.id).toSorted();
 
@@ -324,7 +324,7 @@ describe.skipIf(!ready)('Recording a flush (integration)', () => {
       await deliver(stream);
 
       expect(flushHasFailed()).toBe(false);
-      // One row each, under two ids: the event's time comes from its body, the same on every delivery.
+      // One row each, under two ids: the act's time comes from its body, the same on every delivery.
       expect(await recorded()).toEqual(ids.toSorted());
       const [eventRow] = await cdcDb.select().from(activitiesTable).where(eq(activitiesTable.id, ids[0]));
       expect(eventRow).toMatchObject({ type: 'auth.sign_in', kind: 'auth', outcome: 'failed', action: null, organizationId, createdAt: at });

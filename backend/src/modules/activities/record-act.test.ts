@@ -9,8 +9,8 @@ import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { appErrorHandler } from '#/lib/error';
 import '#/modules/activities/activities-module';
-import { securityEventMessageSchema } from '#/modules/activities/activity-messages';
-import { recordSecurityEvent } from '#/modules/activities/record-security-event';
+import { actMessageSchema } from '#/modules/activities/activity-messages';
+import { recordAct } from '#/modules/activities/record-act';
 
 const emits = vi.spyOn(baseDb, 'execute');
 const dialect = new PgDialect();
@@ -67,10 +67,10 @@ describe('authz.denied', () => {
   });
 
   it('must not lose an activity to a detail past the bound CDC takes: the string is cut', async () => {
-    await recordSecurityEvent('authz.denied', { outcome: 'denied', details: { operationId: 'x'.repeat(300), type: 'forbidden' } });
+    await recordAct('authz.denied', { outcome: 'denied', details: { operationId: 'x'.repeat(300), type: 'forbidden' } });
     await Promise.all(emits.mock.results.map(({ value }) => value));
     const [body] = emitted();
     expect(body.details.operationId).toBe('x'.repeat(maxLength.field));
-    expect(securityEventMessageSchema.safeParse(body).success).toBe(true);
+    expect(actMessageSchema.safeParse(body).success).toBe(true);
   });
 });
