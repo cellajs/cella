@@ -20,7 +20,11 @@ type Opener = (triggerRef: RefObject<HTMLButtonElement | null>) => void;
 
 // Fixtures carry the fields the edit forms read; the rest of the generated types stays unset.
 const user = { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com', slug: 'ada' } as BaseUser;
-const tenant = { id: 'tenant-1', status: 'active' } as Tenant;
+const tenant = {
+  id: 'tenant-1',
+  status: 'active',
+  organization: { id: 'tenant-1', name: 'Acme', slug: 'acme', thumbnailUrl: null, entityType: 'organization' },
+} as Tenant;
 
 const translations = {
   edit_resource: 'Edit {{resource, lowercase}}',
