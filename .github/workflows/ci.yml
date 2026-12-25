@@ -62,6 +62,10 @@ jobs:
       - name: Check the committed migrations match the tables
         run: pnpm generate && test -z "$(git status --porcelain -- backend/drizzle)"
 
+      # A history squashed before its newest folder is deployed stops production's next migrate step (0.56.0 failed there).
+      - name: Check production's database can start from the committed baseline
+        run: pnpm --filter backend baseline:check
+
       # A new app starts from config.template.ts; in an app the template write does nothing.
       - name: Check the config template and the policy table match the config
         run: pnpm config:write && git diff --exit-code -- shared/config
@@ -237,6 +241,10 @@ jobs:
           - suite: app-shape
             run: pnpm shape:check app --maxWorkers=100%
 
+          # Every other suite migrates an empty database; a deploy migrates one that holds the live release's history.
+          - suite: live-migration
+            run: pnpm migrate:check
+
           # A story a feature PR breaks fails the release PR: run `pnpm test:storybook` before merging frontend work.
           - suite: storybook
             run: pnpm --filter frontend exec playwright install --with-deps chromium chromium-headless-shell && pnpm test:storybook --maxWorkers=100%
@@ -244,6 +252,8 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The live-migration suite reads the live release's migrations from git; the others need only the head.
+          fetch-depth: ${{ matrix.suite == 'live-migration' && '0' || '1' }}
           persist-credentials: false
 
       - name: Install the workspace

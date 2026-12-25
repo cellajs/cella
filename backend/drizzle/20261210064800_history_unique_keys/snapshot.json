@@ -1,0 +1,219 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7f195b80-b6fb-4afb-953f-e560095c59e4",
+  "prevIds": [
+    "74bf7d72-a542-4349-9139-c7a2e036ba4b"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_subject_index"
+      ],
+      "writes": [
+        "s|idx|public.notifications_subject_index",
+        "n|idx|public.notifications_subject_index",
+        "e|idx|public.notifications_subject_index",
+        "n|rel|public.notifications_subject_index"
+      ],
+      "reads": [
+        "e|tbl|public.notifications",
+        "n|sch|public",
+        "e|col|public.notifications.subject_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activities",
+        "activities_org_id_index"
+      ],
+      "writes": [
+        "s|idx|public.activities_org_id_index",
+        "n|idx|public.activities_org_id_index",
+        "e|idx|public.activities_org_id_index",
+        "n|rel|public.activities_org_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.activities",
+        "n|sch|public",
+        "e|col|public.activities.organization_id",
+        "e|col|public.activities.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activities",
+        "activities_entity_type_subject_id_index"
+      ],
+      "writes": [
+        "s|idx|public.activities_entity_type_subject_id_index",
+        "n|idx|public.activities_entity_type_subject_id_index",
+        "e|idx|public.activities_entity_type_subject_id_index",
+        "n|rel|public.activities_entity_type_subject_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.activities",
+        "n|sch|public",
+        "e|col|public.activities.entity_type",
+        "e|col|public.activities.subject_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "seen_by",
+        "seen_by_user_product_index"
+      ],
+      "writes": [
+        "s|idx|public.seen_by_user_product_index",
+        "n|idx|public.seen_by_user_product_index",
+        "e|idx|public.seen_by_user_product_index",
+        "n|rel|public.seen_by_user_product_index"
+      ],
+      "reads": [
+        "e|tbl|public.seen_by",
+        "n|sch|public",
+        "e|col|public.seen_by.user_id",
+        "e|col|public.seen_by.product_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "seen_by",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.seen_by.id",
+        "n|col|public.seen_by.id",
+        "e|col|public.seen_by.id"
+      ],
+      "reads": [
+        "n|tbl|public.seen_by",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "seen_by"
+      ],
+      "writes": [
+        "s|pk|public.seen_by"
+      ],
+      "reads": [
+        "n|tbl|public.seen_by",
+        "n|sch|public",
+        "n|col|public.seen_by.user_id",
+        "n|col|public.seen_by.product_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.seen_by.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_user_subject_index"
+      ],
+      "writes": [
+        "s|idx|public.notifications_user_subject_index",
+        "n|idx|public.notifications_user_subject_index",
+        "e|idx|public.notifications_user_subject_index",
+        "n|rel|public.notifications_user_subject_index"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.user_id",
+        "n|col|public.notifications.subject_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_user_subject_index",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "subject_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"seen_by\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"activities_org_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"activities_entity_type_subject_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"notifications_subject_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"seen_by_user_product_index\"]"
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"seen_by\",\"seen_by_pkey\"]",
+      "set": {
+        "columns": [
+          "user_id",
+          "product_id"
+        ]
+      }
+    }
+  ]
+}

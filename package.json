@@ -33,6 +33,7 @@
     "tunnel": "cross-env APP_MODE=tunnel pnpm dev",
     "seed": "node shared/scripts/start-database.ts && pnpm --filter backend seed",
     "migrate": "pnpm --filter backend migrate",
+    "migrate:check": "pnpm docker:test && pnpm --filter backend migrate:check",
     "sync": "pnpm --filter cdc sync",
     "check": "pnpm sdk && pnpm ts && pnpm compiler:check && pnpm config:write && pnpm review-markers && pnpm lint:fix && pnpm unused",
     "compiler:check": "node frontend/vite/check-react-compiler.ts",

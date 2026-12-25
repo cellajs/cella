@@ -1,23 +1,17 @@
 // review:unreviewed
 
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import pc from 'picocolors';
-import { baselineLine, squashedFolder } from './db/baseline';
+import { baselineLine, migrationFile, migrationFolders, migrationSql, squashedFolder } from './db/baseline';
+import { requireLiveHistory } from './db/live-release';
 import { generateSideEffects } from './side-effects/combine-side-effects';
 
 // pnpm 11 hands the `--` of `pnpm generate -- --hints ...` on to the script, and drizzle-kit rejects it as an option.
 const args = process.argv.slice(2).filter((arg, index) => index > 0 || arg !== '--');
 const squash = args.includes('--squash');
 const drizzleKitArgs = squash ? [...args.filter((arg) => arg !== '--squash'), '--name', 'baseline'] : args;
-
-const drizzleDir = join(import.meta.dirname, '..', 'drizzle');
-const migrationFolders = () =>
-  readdirSync(drizzleDir)
-    .filter((name) => /^\d{14}_/.test(name))
-    .sort();
-const migrationSql = (folder: string) => readFileSync(join(drizzleDir, folder, 'migration.sql'), 'utf8');
 
 // `--squash` replaces the history with one baseline: every folder goes, and drizzle-kit generates the whole schema anew.
 const newest = squash ? migrationFolders().at(-1) : undefined;
@@ -27,7 +21,10 @@ if (squash && !newest) {
 }
 // A second squash identifies the folder the first baseline replaced: a database that applied the history holds that one.
 const squashed = newest && (squashedFolder(migrationSql(newest)) ?? newest);
-if (squashed) for (const folder of migrationFolders()) rmSync(join(drizzleDir, folder), { recursive: true });
+if (squashed) {
+  await requireLiveHistory(squashed);
+  for (const folder of migrationFolders()) rmSync(dirname(migrationFile(folder)), { recursive: true });
+}
 const foldersBefore = new Set(migrationFolders());
 
 // Under tsx, which resolves the `#/` path aliases while drizzle-kit scans the schema.
@@ -41,9 +38,9 @@ if (drizzleKit.status !== 0) {
 
 // The migrate step reads this line: a database that applied the replaced history records the baseline without running it.
 if (squashed) {
-  const baselineFile = join(drizzleDir, migrationFolders()[0], 'migration.sql');
-  writeFileSync(baselineFile, `${baselineLine(squashed)}\n${readFileSync(baselineFile, 'utf8')}`);
-  console.info(`Squashed the history through ${squashed} into ${migrationFolders()[0]}`);
+  const [baseline] = migrationFolders();
+  writeFileSync(migrationFile(baseline), `${baselineLine(squashed)}\n${migrationSql(baseline)}`);
+  console.info(`Squashed the history through ${squashed} into ${baseline}`);
 }
 
 // The side effects come second: their producers read the tables the schema diff was made from.

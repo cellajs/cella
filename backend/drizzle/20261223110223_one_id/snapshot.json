@@ -1,0 +1,3007 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c5b37307-6887-4fab-8e0f-66b95e0c952e",
+  "prevIds": [
+    "f9723280-3a3b-4ded-8397-1e8ca493509d"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
+        "n|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
+        "e|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
+        "n|con|public.attachments.attachments_Ytb3N4m0pWsH_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.tenant_id",
+        "e|col|public.attachments.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tokens"
+      ],
+      "writes": [
+        "s|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
+        "n|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
+        "e|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
+        "n|con|public.tokens.tokens_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "e|col|public.tokens.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_contexts"
+      ],
+      "writes": [
+        "s|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
+        "n|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
+        "e|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
+        "n|con|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public",
+        "e|col|public.lti_contexts.tenant_id",
+        "e|col|public.lti_contexts.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bundles"
+      ],
+      "writes": [
+        "s|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
+        "n|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
+        "e|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
+        "n|con|public.bundles.bundles_PnjArP7DCkuo_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "e|col|public.bundles.tenant_id",
+        "e|col|public.bundles.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_tenant_id_tenants_id_fkey",
+        "n|fk|public.connections.connections_tenant_id_tenants_id_fkey",
+        "e|fk|public.connections.connections_tenant_id_tenants_id_fkey",
+        "n|con|public.connections.connections_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "e|col|public.connections.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "e|col|public.lti_resource_links.tenant_id",
+        "e|col|public.lti_resource_links.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|fk|public.lti_resource_links.lti_resource_links_QYI7Uec9x8OE_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_QYI7Uec9x8OE_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_QYI7Uec9x8OE_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_QYI7Uec9x8OE_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "e|col|public.lti_resource_links.tenant_id",
+        "e|col|public.lti_resource_links.installation_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitations"
+      ],
+      "writes": [
+        "s|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
+        "n|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
+        "e|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
+        "n|con|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public",
+        "e|col|public.invitations.tenant_id",
+        "e|col|public.invitations.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
+        "n|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
+        "e|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
+        "n|con|public.memberships.memberships_Yta3VHtyCTj4_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "e|col|public.memberships.tenant_id",
+        "e|col|public.memberships.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|fk|public.notifications.notifications_GU6pTFeih4UJ_fkey",
+        "n|fk|public.notifications.notifications_GU6pTFeih4UJ_fkey",
+        "e|fk|public.notifications.notifications_GU6pTFeih4UJ_fkey",
+        "n|con|public.notifications.notifications_GU6pTFeih4UJ_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "e|col|public.notifications.tenant_id",
+        "e|col|public.notifications.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "oauth_clients"
+      ],
+      "writes": [
+        "s|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
+        "n|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
+        "e|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
+        "n|con|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public",
+        "e|col|public.oauth_clients.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
+        "n|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
+        "e|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
+        "n|con|public.organizations.organizations_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "api_keys"
+      ],
+      "writes": [
+        "s|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
+        "n|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
+        "e|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
+        "n|con|public.api_keys.api_keys_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "e|col|public.api_keys.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "api_keys"
+      ],
+      "writes": [
+        "s|fk|public.api_keys.api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey",
+        "n|fk|public.api_keys.api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey",
+        "e|fk|public.api_keys.api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey",
+        "n|con|public.api_keys.api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "e|col|public.api_keys.tenant_id",
+        "e|col|public.api_keys.actor_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_accounts"
+      ],
+      "writes": [
+        "s|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
+        "n|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
+        "e|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
+        "n|con|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "e|col|public.service_accounts.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identities"
+      ],
+      "writes": [
+        "s|fk|public.identities.identities_tenant_id_tenants_id_fkey",
+        "n|fk|public.identities.identities_tenant_id_tenants_id_fkey",
+        "e|fk|public.identities.identities_tenant_id_tenants_id_fkey",
+        "n|con|public.identities.identities_tenant_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public",
+        "e|col|public.identities.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_documents"
+      ],
+      "writes": [
+        "s|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
+        "n|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
+        "e|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
+        "n|con|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_documents",
+        "n|sch|public",
+        "e|col|public.yjs_documents.tenant_id",
+        "e|col|public.yjs_documents.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_updates"
+      ],
+      "writes": [
+        "s|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
+        "n|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
+        "e|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
+        "n|con|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_updates",
+        "n|sch|public",
+        "e|col|public.yjs_updates.tenant_id",
+        "e|col|public.yjs_updates.organization_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitations"
+      ],
+      "writes": [
+        "s|uq|public.invitations.invitations_tenant_email_ctx",
+        "n|uq|public.invitations.invitations_tenant_email_ctx",
+        "e|uq|public.invitations.invitations_tenant_email_ctx",
+        "n|con|public.invitations.invitations_tenant_email_ctx",
+        "n|rel|public.invitations_tenant_email_ctx"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public",
+        "e|col|public.invitations.tenant_id",
+        "e|col|public.invitations.email",
+        "e|col|public.invitations.channel_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.invitations.channel_id.email.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_accounts"
+      ],
+      "writes": [
+        "s|uq|public.service_accounts.service_accounts_tenant_id_unique",
+        "n|uq|public.service_accounts.service_accounts_tenant_id_unique",
+        "e|uq|public.service_accounts.service_accounts_tenant_id_unique",
+        "n|con|public.service_accounts.service_accounts_tenant_id_unique",
+        "n|rel|public.service_accounts_tenant_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "e|col|public.service_accounts.tenant_id",
+        "e|col|public.service_accounts.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.service_accounts.id.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|uq|public.organizations.organizations_tenant_id_key",
+        "n|uq|public.organizations.organizations_tenant_id_key",
+        "e|uq|public.organizations.organizations_tenant_id_key",
+        "n|con|public.organizations.organizations_tenant_id_key",
+        "n|rel|public.organizations_tenant_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.tenant_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.organizations.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|uq|public.organizations.organizations_tenant_id_unique",
+        "n|uq|public.organizations.organizations_tenant_id_unique",
+        "e|uq|public.organizations.organizations_tenant_id_unique",
+        "n|con|public.organizations.organizations_tenant_id_unique",
+        "n|rel|public.organizations_tenant_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.tenant_id",
+        "e|col|public.organizations.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.organizations.id.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|uq|public.organizations.organizations_tenant_id_slug_key",
+        "n|uq|public.organizations.organizations_tenant_id_slug_key",
+        "e|uq|public.organizations.organizations_tenant_id_slug_key",
+        "n|con|public.organizations.organizations_tenant_id_slug_key",
+        "n|rel|public.organizations_tenant_id_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.tenant_id",
+        "e|col|public.organizations.slug"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.organizations.slug.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tenants"
+      ],
+      "writes": [
+        "s|ck|public.tenants.tenants_id_check",
+        "n|ck|public.tenants.tenants_id_check",
+        "e|ck|public.tenants.tenants_id_check",
+        "n|con|public.tenants.tenants_id_check"
+      ],
+      "reads": [
+        "n|tbl|public.tenants",
+        "n|sch|public",
+        "e|col|public.tenants.id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "lti_contexts",
+        "lti_contexts_tenant_id_issuer_context_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
+        "n|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
+        "e|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
+        "n|rel|public.lti_contexts_tenant_id_issuer_context_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public",
+        "e|col|public.lti_contexts.tenant_id",
+        "e|col|public.lti_contexts.issuer",
+        "e|col|public.lti_contexts.context_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.lti_contexts.context_id.issuer.tenant_id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.connections_tenant_id_idx",
+        "n|idx|public.connections_tenant_id_idx",
+        "e|idx|public.connections_tenant_id_idx",
+        "n|rel|public.connections_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.connections",
+        "n|sch|public",
+        "e|col|public.connections.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_tenant_id_kind_idx"
+      ],
+      "writes": [
+        "s|idx|public.connections_tenant_id_kind_idx",
+        "n|idx|public.connections_tenant_id_kind_idx",
+        "e|idx|public.connections_tenant_id_kind_idx",
+        "n|rel|public.connections_tenant_id_kind_idx"
+      ],
+      "reads": [
+        "e|tbl|public.connections",
+        "n|sch|public",
+        "e|col|public.connections.tenant_id",
+        "e|col|public.connections.kind"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "memberships",
+        "memberships_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.memberships_tenant_id_idx",
+        "n|idx|public.memberships_tenant_id_idx",
+        "e|idx|public.memberships_tenant_id_idx",
+        "n|rel|public.memberships_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.memberships",
+        "n|sch|public",
+        "e|col|public.memberships.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "memberships",
+        "memberships_org_user_tenant_idx"
+      ],
+      "writes": [
+        "s|idx|public.memberships_org_user_tenant_idx",
+        "n|idx|public.memberships_org_user_tenant_idx",
+        "e|idx|public.memberships_org_user_tenant_idx",
+        "n|rel|public.memberships_org_user_tenant_idx"
+      ],
+      "reads": [
+        "e|tbl|public.memberships",
+        "n|sch|public",
+        "e|col|public.memberships.organization_id",
+        "e|col|public.memberships.user_id",
+        "e|col|public.memberships.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "api_keys",
+        "api_keys_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.api_keys_tenant_id_idx",
+        "n|idx|public.api_keys_tenant_id_idx",
+        "e|idx|public.api_keys_tenant_id_idx",
+        "n|rel|public.api_keys_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.api_keys",
+        "n|sch|public",
+        "e|col|public.api_keys.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "service_accounts",
+        "service_accounts_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.service_accounts_tenant_id_idx",
+        "n|idx|public.service_accounts_tenant_id_idx",
+        "e|idx|public.service_accounts_tenant_id_idx",
+        "n|rel|public.service_accounts_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.service_accounts",
+        "n|sch|public",
+        "e|col|public.service_accounts.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identities",
+        "identities_lti_tenant_subject_idx"
+      ],
+      "writes": [
+        "s|idx|public.identities_lti_tenant_subject_idx",
+        "n|idx|public.identities_lti_tenant_subject_idx",
+        "e|idx|public.identities_lti_tenant_subject_idx",
+        "n|rel|public.identities_lti_tenant_subject_idx"
+      ],
+      "reads": [
+        "e|tbl|public.identities",
+        "n|sch|public",
+        "e|col|public.identities.tenant_id",
+        "e|col|public.identities.provider",
+        "e|col|public.identities.subject"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "yjs_updates",
+        "idx_yjs_updates_tenant"
+      ],
+      "writes": [
+        "s|idx|public.idx_yjs_updates_tenant",
+        "n|idx|public.idx_yjs_updates_tenant",
+        "e|idx|public.idx_yjs_updates_tenant",
+        "n|rel|public.idx_yjs_updates_tenant"
+      ],
+      "reads": [
+        "e|tbl|public.yjs_updates",
+        "n|sch|public",
+        "e|col|public.yjs_updates.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_tenant_id_index"
+      ],
+      "writes": [
+        "s|idx|public.attachments_tenant_id_index",
+        "n|idx|public.attachments_tenant_id_index",
+        "e|idx|public.attachments_tenant_id_index",
+        "n|rel|public.attachments_tenant_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bundles",
+        "bundles_tenant_id_index"
+      ],
+      "writes": [
+        "s|idx|public.bundles_tenant_id_index",
+        "n|idx|public.bundles_tenant_id_index",
+        "e|idx|public.bundles_tenant_id_index",
+        "n|rel|public.bundles_tenant_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.bundles",
+        "n|sch|public",
+        "e|col|public.bundles.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "invitations",
+        "invitations_tenant_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.invitations_tenant_id_idx",
+        "n|idx|public.invitations_tenant_id_idx",
+        "e|idx|public.invitations_tenant_id_idx",
+        "n|rel|public.invitations_tenant_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.invitations",
+        "n|sch|public",
+        "e|col|public.invitations.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "yjs_documents",
+        "idx_yjs_docs_tenant"
+      ],
+      "writes": [
+        "s|idx|public.idx_yjs_docs_tenant",
+        "n|idx|public.idx_yjs_docs_tenant",
+        "e|idx|public.idx_yjs_docs_tenant",
+        "n|rel|public.idx_yjs_docs_tenant"
+      ],
+      "reads": [
+        "e|tbl|public.yjs_documents",
+        "n|sch|public",
+        "e|col|public.yjs_documents.tenant_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.tokens.organization_id",
+        "n|col|public.tokens.organization_id",
+        "e|col|public.tokens.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.connections.organization_id",
+        "n|col|public.connections.organization_id",
+        "e|col|public.connections.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "oauth_clients",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.oauth_clients.organization_id",
+        "n|col|public.oauth_clients.organization_id",
+        "e|col|public.oauth_clients.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "api_keys",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.api_keys.organization_id",
+        "n|col|public.api_keys.organization_id",
+        "e|col|public.api_keys.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "service_accounts",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.organization_id",
+        "e|col|public.service_accounts.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identities",
+        "organization_id"
+      ],
+      "writes": [
+        "s|col|public.identities.organization_id",
+        "n|col|public.identities.organization_id",
+        "e|col|public.identities.organization_id"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.tokens.tenant_id",
+        "n|col|public.tokens.tenant_id",
+        "e|col|public.tokens.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "connections",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.connections.tenant_id",
+        "n|col|public.connections.tenant_id",
+        "e|col|public.connections.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "oauth_clients",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.oauth_clients.tenant_id",
+        "n|col|public.oauth_clients.tenant_id",
+        "e|col|public.oauth_clients.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "api_keys",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.api_keys.tenant_id",
+        "n|col|public.api_keys.tenant_id",
+        "e|col|public.api_keys.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "service_accounts",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.service_accounts.tenant_id",
+        "n|col|public.service_accounts.tenant_id",
+        "e|col|public.service_accounts.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identities",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.identities.tenant_id",
+        "n|col|public.identities.tenant_id",
+        "e|col|public.identities.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.activities.tenant_id",
+        "n|col|public.activities.tenant_id",
+        "e|col|public.activities.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.attachments.tenant_id",
+        "n|col|public.attachments.tenant_id",
+        "e|col|public.attachments.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_contexts",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.lti_contexts.tenant_id",
+        "n|col|public.lti_contexts.tenant_id",
+        "e|col|public.lti_contexts.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.bundles.tenant_id",
+        "n|col|public.bundles.tenant_id",
+        "e|col|public.bundles.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "deleted_storage",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.deleted_storage.tenant_id",
+        "n|col|public.deleted_storage.tenant_id",
+        "e|col|public.deleted_storage.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.deleted_storage",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_resource_links",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.lti_resource_links.tenant_id",
+        "n|col|public.lti_resource_links.tenant_id",
+        "e|col|public.lti_resource_links.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "invitations",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.invitations.tenant_id",
+        "n|col|public.invitations.tenant_id",
+        "e|col|public.invitations.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "memberships",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.memberships.tenant_id",
+        "n|col|public.memberships.tenant_id",
+        "e|col|public.memberships.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notifications",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.notifications.tenant_id",
+        "n|col|public.notifications.tenant_id",
+        "e|col|public.notifications.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organizations",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.organizations.tenant_id",
+        "n|col|public.organizations.tenant_id",
+        "e|col|public.organizations.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "yjs_documents",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.yjs_documents.tenant_id",
+        "n|col|public.yjs_documents.tenant_id",
+        "e|col|public.yjs_documents.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "yjs_updates",
+        "tenant_id"
+      ],
+      "writes": [
+        "s|col|public.yjs_updates.tenant_id",
+        "n|col|public.yjs_updates.tenant_id",
+        "e|col|public.yjs_updates.tenant_id"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_updates",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tenants",
+        "id"
+      ],
+      "writes": [
+        "s|colprop|public.tenants.id.type",
+        "s|colprop|public.tenants.id.default"
+      ],
+      "reads": [
+        "n|tbl|public.tenants",
+        "n|sch|public",
+        "n|col|public.tenants.id"
+      ],
+      "sqlHash": "00a19e646bc7e005"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitations"
+      ],
+      "writes": [
+        "s|uq|public.invitations.invitations_organization_email_ctx",
+        "n|uq|public.invitations.invitations_organization_email_ctx",
+        "e|uq|public.invitations.invitations_organization_email_ctx",
+        "n|con|public.invitations.invitations_organization_email_ctx",
+        "n|rel|public.invitations_organization_email_ctx"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public",
+        "n|col|public.invitations.organization_id",
+        "n|col|public.invitations.email",
+        "n|col|public.invitations.channel_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_accounts"
+      ],
+      "writes": [
+        "s|uq|public.service_accounts.service_accounts_organization_id_unique",
+        "n|uq|public.service_accounts.service_accounts_organization_id_unique",
+        "e|uq|public.service_accounts.service_accounts_organization_id_unique",
+        "n|con|public.service_accounts.service_accounts_organization_id_unique",
+        "n|rel|public.service_accounts_organization_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.id"
+      ]
+    },
+    {
+      "statementType": "alter_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|uq|public.memberships.memberships_unique_channel"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.memberships.organization_id",
+        "n|col|public.memberships.user_id",
+        "n|col|public.memberships.channel_id",
+        "e|col|public.memberships.tenant_id",
+        "e|col|public.memberships.user_id",
+        "e|col|public.memberships.channel_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.memberships.channel_id.tenant_id.user_id"
+      ],
+      "sqlHash": "99d0157fb23c0f13"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "lti_contexts",
+        "lti_contexts_organization_id_issuer_context_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "n|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "e|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "n|rel|public.lti_contexts_organization_id_issuer_context_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public",
+        "n|col|public.lti_contexts.organization_id",
+        "n|col|public.lti_contexts.issuer",
+        "n|col|public.lti_contexts.context_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_organization_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.connections_organization_id_idx",
+        "n|idx|public.connections_organization_id_idx",
+        "e|idx|public.connections_organization_id_idx",
+        "n|rel|public.connections_organization_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_organization_id_kind_idx"
+      ],
+      "writes": [
+        "s|idx|public.connections_organization_id_kind_idx",
+        "n|idx|public.connections_organization_id_kind_idx",
+        "e|idx|public.connections_organization_id_kind_idx",
+        "n|rel|public.connections_organization_id_kind_idx"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.organization_id",
+        "n|col|public.connections.kind"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "memberships",
+        "memberships_org_user_idx"
+      ],
+      "writes": [
+        "s|idx|public.memberships_org_user_idx",
+        "n|idx|public.memberships_org_user_idx",
+        "e|idx|public.memberships_org_user_idx",
+        "n|rel|public.memberships_org_user_idx"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|col|public.memberships.organization_id",
+        "n|col|public.memberships.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "api_keys",
+        "api_keys_organization_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.api_keys_organization_id_idx",
+        "n|idx|public.api_keys_organization_id_idx",
+        "e|idx|public.api_keys_organization_id_idx",
+        "n|rel|public.api_keys_organization_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "n|col|public.api_keys.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "service_accounts",
+        "service_accounts_organization_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.service_accounts_organization_id_idx",
+        "n|idx|public.service_accounts_organization_id_idx",
+        "e|idx|public.service_accounts_organization_id_idx",
+        "n|rel|public.service_accounts_organization_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.service_accounts.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "identities",
+        "identities_lti_organization_subject_idx"
+      ],
+      "writes": [
+        "s|idx|public.identities_lti_organization_subject_idx",
+        "n|idx|public.identities_lti_organization_subject_idx",
+        "e|idx|public.identities_lti_organization_subject_idx",
+        "n|rel|public.identities_lti_organization_subject_idx"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public",
+        "n|col|public.identities.organization_id",
+        "n|col|public.identities.provider",
+        "n|col|public.identities.subject"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "yjs_updates",
+        "idx_yjs_updates_org"
+      ],
+      "writes": [
+        "s|idx|public.idx_yjs_updates_org",
+        "n|idx|public.idx_yjs_updates_org",
+        "e|idx|public.idx_yjs_updates_org",
+        "n|rel|public.idx_yjs_updates_org"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_updates",
+        "n|sch|public",
+        "n|col|public.yjs_updates.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "service_accounts",
+        "service_accounts_oauth_client_idx"
+      ],
+      "writes": [
+        "s|idx|public.service_accounts_oauth_client_idx",
+        "n|idx|public.service_accounts_oauth_client_idx",
+        "e|idx|public.service_accounts_oauth_client_idx",
+        "n|rel|public.service_accounts_oauth_client_idx"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.oauth_client_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "n|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "e|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "n|con|public.attachments.attachments_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.attachments.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tokens"
+      ],
+      "writes": [
+        "s|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "n|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "e|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "n|con|public.tokens.tokens_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.tokens.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_contexts"
+      ],
+      "writes": [
+        "s|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "n|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "e|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "n|con|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.lti_contexts.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bundles"
+      ],
+      "writes": [
+        "s|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "n|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "e|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "n|con|public.bundles.bundles_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.bundles.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "e|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|con|public.connections.connections_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.connections.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.lti_resource_links.organization_id",
+        "n|col|public.lti_resource_links.installation_id",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.lti_resource_links.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitations"
+      ],
+      "writes": [
+        "s|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "n|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "e|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "n|con|public.invitations.invitations_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.invitations",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.invitations.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "n|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "e|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "n|con|public.memberships.memberships_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.memberships",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.memberships.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifications"
+      ],
+      "writes": [
+        "s|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "n|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "e|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "n|con|public.notifications.notifications_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.notifications.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "oauth_clients"
+      ],
+      "writes": [
+        "s|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "n|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "e|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "n|con|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.oauth_clients",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.oauth_clients.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "organizations"
+      ],
+      "writes": [
+        "s|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "n|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "e|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "n|con|public.organizations.organizations_id_tenants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|tbl|public.tenants",
+        "n|sch|public",
+        "n|col|public.organizations.id",
+        "n|col|public.tenants.id",
+        "e|uniqueness|public.tenants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "api_keys"
+      ],
+      "writes": [
+        "s|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "n|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "e|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "n|con|public.api_keys.api_keys_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.api_keys.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "api_keys"
+      ],
+      "writes": [
+        "s|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "n|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "e|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "n|con|public.api_keys.api_keys_hlwUhpuNepPA_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.api_keys.organization_id",
+        "n|col|public.api_keys.actor_id",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "service_accounts"
+      ],
+      "writes": [
+        "s|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "n|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "e|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "n|con|public.service_accounts.service_accounts_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "identities"
+      ],
+      "writes": [
+        "s|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "n|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "e|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "n|con|public.identities.identities_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.identities.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_documents"
+      ],
+      "writes": [
+        "s|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "n|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "e|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "n|con|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_documents",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.yjs_documents.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_updates"
+      ],
+      "writes": [
+        "s|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "n|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "e|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "n|con|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_updates",
+        "n|sch|public",
+        "n|tbl|public.organizations",
+        "n|sch|public",
+        "n|col|public.yjs_updates.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tokens"
+      ],
+      "writes": [
+        "s|ck|public.tokens.tokens_subject_check",
+        "n|ck|public.tokens.tokens_subject_check",
+        "e|ck|public.tokens.tokens_subject_check",
+        "n|con|public.tokens.tokens_subject_check"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "n|col|public.tokens.email",
+        "n|col|public.tokens.organization_id"
+      ]
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|pol|public.attachments.attachments_tenant_policy"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ],
+      "sqlHash": "04764ca0400e5224"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "bundles"
+      ],
+      "writes": [
+        "s|pol|public.bundles.bundles_tenant_policy"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public"
+      ],
+      "sqlHash": "734ca5a1461b3cf5"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_documents"
+      ],
+      "writes": [
+        "s|pol|public.yjs_documents.yjs_documents_tenant_policy"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_documents",
+        "n|sch|public"
+      ],
+      "sqlHash": "f77aba9dd82c3eb8"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "yjs_updates"
+      ],
+      "writes": [
+        "s|pol|public.yjs_updates.yjs_updates_tenant_policy"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_updates",
+        "n|sch|public"
+      ],
+      "sqlHash": "d53c2fd9d1ed46a6"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tokens",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "oauth_clients",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "api_keys",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_accounts",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identities",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_contexts",
+        "name": "lti_contexts_organization_id_issuer_context_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issuer",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "context_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_organization_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_organization_id_kind_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'sso'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "memberships_org_user_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "api_keys",
+        "name": "api_keys_organization_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_accounts",
+        "name": "service_accounts_organization_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identities",
+        "name": "identities_lti_organization_subject_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "provider",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "subject",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'lti'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "yjs_updates",
+        "name": "idx_yjs_updates_org",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "attachments_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tokens",
+        "name": "tokens_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_contexts",
+        "name": "lti_contexts_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bundles",
+        "name": "bundles_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_resource_links",
+        "name": "lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id",
+          "installation_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "service_accounts",
+        "columnsTo": [
+          "organization_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lti_resource_links",
+        "name": "lti_resource_links_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invitations",
+        "name": "invitations_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "memberships",
+        "name": "memberships_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "oauth_clients",
+        "name": "oauth_clients_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organizations",
+        "name": "organizations_id_tenants_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tenants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "api_keys",
+        "name": "api_keys_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "api_keys",
+        "name": "api_keys_hlwUhpuNepPA_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id",
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "service_accounts",
+        "columnsTo": [
+          "organization_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_accounts",
+        "name": "service_accounts_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "identities",
+        "name": "identities_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "yjs_documents",
+        "name": "yjs_documents_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "yjs_updates",
+        "name": "yjs_updates_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "organization_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organizations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "invitations",
+        "name": "invitations_organization_email_ctx",
+        "nameExplicit": true,
+        "columns": [
+          "organization_id",
+          "email",
+          "channel_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "service_accounts",
+        "name": "service_accounts_organization_id_unique",
+        "nameExplicit": true,
+        "columns": [
+          "organization_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"activities\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"attachments\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tokens\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lti_contexts\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"bundles\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"connections\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"deleted_storage\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"lti_resource_links\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"invitations\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"notifications\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"oauth_clients\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"organizations\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"api_keys\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"service_accounts\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"identities\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"yjs_documents\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"yjs_updates\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"attachments_tenant_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"lti_contexts_tenant_id_issuer_context_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"bundles_tenant_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"connections_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"connections_tenant_id_kind_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"invitations_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"memberships_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"memberships_org_user_tenant_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"api_keys_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"service_accounts_tenant_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"identities_lti_tenant_subject_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_yjs_docs_tenant\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"idx_yjs_updates_tenant\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"attachments\",\"attachments_Ytb3N4m0pWsH_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"tokens\",\"tokens_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"lti_contexts\",\"lti_contexts_GWuG77TCefJB_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"bundles\",\"bundles_PnjArP7DCkuo_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"connections\",\"connections_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"lti_resource_links\",\"lti_resource_links_jzaKxRic30uH_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"invitations\",\"invitations_Yt9Bq6Kr3lB9_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"memberships\",\"memberships_Yta3VHtyCTj4_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"oauth_clients\",\"oauth_clients_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"organizations\",\"organizations_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"api_keys\",\"api_keys_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"service_accounts\",\"service_accounts_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"identities\",\"identities_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"yjs_documents\",\"yjs_documents_HY8MgE0sbYNM_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"yjs_updates\",\"yjs_updates_Yt7qMI3dLu4u_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"lti_resource_links\",\"lti_resource_links_QYI7Uec9x8OE_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"notifications\",\"notifications_GU6pTFeih4UJ_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"api_keys\",\"api_keys_tenant_id_actor_id_service_accounts_tenant_id_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"invitations\",\"invitations_tenant_email_ctx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"organizations\",\"organizations_tenant_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"organizations\",\"organizations_tenant_id_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"organizations\",\"organizations_tenant_id_slug_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"service_accounts\",\"service_accounts_tenant_id_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"tenants\",\"tenants_id_check\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tenants\",\"id\"]",
+      "set": {
+        "type": "uuid"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"service_accounts_oauth_client_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "oauth_client_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "uniques\u0000[\"public\",\"memberships\",\"memberships_unique_channel\"]",
+      "set": {
+        "columns": [
+          "organization_id",
+          "user_id",
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"tokens\",\"tokens_subject_check\"]",
+      "set": {
+        "value": "(\"email\" IS NULL) <> (\"organization_id\" IS NULL)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"attachments\",\"attachments_tenant_policy\"]",
+      "set": {
+        "using": "\"attachments\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"bundles\",\"bundles_tenant_policy\"]",
+      "set": {
+        "using": "\"bundles\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"yjs_documents\",\"yjs_documents_tenant_policy\"]",
+      "set": {
+        "using": "\"yjs_documents\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"public\",\"yjs_updates\",\"yjs_updates_tenant_policy\"]",
+      "set": {
+        "using": "\"yjs_updates\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)"
+      }
+    }
+  ]
+}

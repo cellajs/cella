@@ -1,0 +1,232 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "22e0edb5-bcdd-4c54-bf60-24a5ff23ca33",
+  "prevIds": [
+    "1c798572-fa1f-4b53-be39-cfcec24b4773"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "requests"
+      ],
+      "writes": [
+        "s|tbl|public.requests",
+        "n|tbl|public.requests",
+        "n|rel|public.requests",
+        "n|type|public.requests",
+        "s|tbl|public.submissions",
+        "n|tbl|public.submissions",
+        "n|rel|public.submissions",
+        "n|type|public.submissions"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activities",
+        "context"
+      ],
+      "writes": [
+        "s|col|public.activities.context",
+        "n|col|public.activities.context",
+        "s|col|public.activities.source_details",
+        "n|col|public.activities.source_details"
+      ],
+      "reads": [
+        "n|tbl|public.activities",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lti_contexts",
+        "import_read_count"
+      ],
+      "writes": [
+        "s|col|public.lti_contexts.import_read_count",
+        "n|col|public.lti_contexts.import_read_count",
+        "s|col|public.lti_contexts.import_found_count",
+        "n|col|public.lti_contexts.import_found_count"
+      ],
+      "reads": [
+        "n|tbl|public.lti_contexts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notifications",
+        "context_id"
+      ],
+      "writes": [
+        "s|col|public.notifications.context_id",
+        "n|col|public.notifications.context_id",
+        "s|col|public.notifications.thread_id",
+        "n|col|public.notifications.thread_id"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "yjs_documents",
+        "generation"
+      ],
+      "writes": [
+        "s|col|public.yjs_documents.generation",
+        "n|col|public.yjs_documents.generation",
+        "s|col|public.yjs_documents.seed_id",
+        "n|col|public.yjs_documents.seed_id"
+      ],
+      "reads": [
+        "n|tbl|public.yjs_documents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "submissions",
+        "requests_emails"
+      ],
+      "writes": [
+        "s|idx|public.requests_emails",
+        "n|idx|public.requests_emails",
+        "n|rel|public.requests_emails",
+        "s|idx|public.submissions_emails",
+        "n|idx|public.submissions_emails",
+        "n|rel|public.submissions_emails"
+      ],
+      "reads": [
+        "e|tbl|public.submissions",
+        "n|sch|public",
+        "e|col|public.submissions.email"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "submissions",
+        "requests_created_at"
+      ],
+      "writes": [
+        "s|idx|public.requests_created_at",
+        "n|idx|public.requests_created_at",
+        "n|rel|public.requests_created_at",
+        "s|idx|public.submissions_created_at",
+        "n|idx|public.submissions_created_at",
+        "n|rel|public.submissions_created_at"
+      ],
+      "reads": [
+        "e|tbl|public.submissions",
+        "n|sch|public",
+        "e|col|public.submissions.created_at"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "submissions",
+        "requests_unique_signup_email_kind"
+      ],
+      "writes": [
+        "s|idx|public.requests_unique_signup_email_kind",
+        "n|idx|public.requests_unique_signup_email_kind",
+        "n|rel|public.requests_unique_signup_email_kind",
+        "s|idx|public.submissions_unique_signup_email_kind",
+        "n|idx|public.submissions_unique_signup_email_kind",
+        "n|rel|public.submissions_unique_signup_email_kind"
+      ],
+      "reads": [
+        "e|tbl|public.submissions",
+        "n|sch|public",
+        "e|col|public.submissions.kind"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"requests\"]",
+      "set": {
+        "name": "submissions"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"activities\",\"context\"]",
+      "set": {
+        "name": "source_details"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"lti_contexts\",\"import_read_count\"]",
+      "set": {
+        "name": "import_found_count"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"notifications\",\"context_id\"]",
+      "set": {
+        "name": "thread_id"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"yjs_documents\",\"generation\"]",
+      "set": {
+        "name": "seed_id"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"requests_emails\"]",
+      "set": {
+        "name": "submissions_emails"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"requests_created_at\"]",
+      "set": {
+        "name": "submissions_created_at"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"requests_unique_signup_email_kind\"]",
+      "set": {
+        "name": "submissions_unique_signup_email_kind"
+      }
+    }
+  ]
+}

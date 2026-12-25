@@ -1,0 +1,138 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cca7de31-bad5-41fd-ad78-d5da50b3b964",
+  "prevIds": [
+    "28907c73-9edc-4da3-8f45-7a97ffba7635"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|ck|public.attachments.attachments_shared_check",
+        "n|ck|public.attachments.attachments_shared_check",
+        "e|ck|public.attachments.attachments_shared_check",
+        "n|con|public.attachments.attachments_shared_check"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.shared",
+        "e|col|public.attachments.share_code"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_share_code_index"
+      ],
+      "writes": [
+        "s|idx|public.attachments_share_code_index",
+        "n|idx|public.attachments_share_code_index",
+        "e|idx|public.attachments_share_code_index",
+        "n|rel|public.attachments_share_code_index"
+      ],
+      "reads": [
+        "e|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.share_code"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "share_code"
+      ],
+      "writes": [
+        "s|col|public.attachments.share_code",
+        "n|col|public.attachments.share_code",
+        "e|col|public.attachments.share_code"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "link_code"
+      ],
+      "writes": [
+        "s|colprop|public.attachments.link_code.default",
+        "s|colprop|public.attachments.link_code.type"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.link_code"
+      ],
+      "sqlHash": "89eaa06cfc49a244"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "link_code"
+      ],
+      "writes": [
+        "s|colprop|public.bundles.link_code.default",
+        "s|colprop|public.bundles.link_code.type"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.link_code"
+      ],
+      "sqlHash": "1af1c6969797fa86"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"attachments\",\"share_code\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"attachments_share_code_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"attachments\",\"attachments_shared_check\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachments\",\"link_code\"]",
+      "set": {
+        "type": "varchar(14)",
+        "default": "(((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 10)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"bundles\",\"link_code\"]",
+      "set": {
+        "type": "varchar(14)",
+        "default": "(((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 10)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1))"
+      }
+    }
+  ]
+}
