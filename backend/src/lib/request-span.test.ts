@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { requestSpanAttributes } from '#/lib/request-span';
+import { adminRole, memberRole } from '../../tests/fixtures';
 
 // A monitor reads these names to count usage per organization and day, and the users an error reached.
 describe('requestSpanAttributes', () => {
@@ -12,7 +13,7 @@ describe('requestSpanAttributes', () => {
       requestId,
       organizationId: 'org-1',
       tenant: { kind: 'live' },
-      organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam', membership: { role: 'member' } },
+      organization: { id: 'org-1', name: 'Org', timeZone: 'Europe/Amsterdam', membership: { role: memberRole } },
       user: { id: 'user-1' },
       proof: { type: 'session' },
       userAgent: 'Mozilla/5.0',
@@ -25,7 +26,7 @@ describe('requestSpanAttributes', () => {
       'organization.name': 'Org',
       'organization.timezone': 'Europe/Amsterdam',
       'user.id': 'user-1',
-      'user.roles': ['member'],
+      'user.roles': [memberRole],
       'proof.type': 'session',
       'user_agent.original': 'Mozilla/5.0',
       'usage.previous_day': '2026-11-28',
@@ -87,7 +88,7 @@ describe('requestSpanAttributes', () => {
       requestSpanAttributes({
         requestId,
         organizationId: 'org-1',
-        organization: { id: 'org-1', name: 'Org', timeZone: null, membership: { role: 'admin' } },
+        organization: { id: 'org-1', name: 'Org', timeZone: null, membership: { role: adminRole } },
         user: { id: 'user-1' },
         systemAdmin: true,
         proof: { type: 'session' },
@@ -97,7 +98,7 @@ describe('requestSpanAttributes', () => {
       'organization.id': 'org-1',
       'organization.name': 'Org',
       'user.id': 'user-1',
-      'user.roles': ['admin'],
+      'user.roles': [adminRole],
       'user.system_admin': true,
       'proof.type': 'session',
     });

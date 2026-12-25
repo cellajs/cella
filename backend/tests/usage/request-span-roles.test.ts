@@ -3,7 +3,7 @@
 import { SpanKind } from '@opentelemetry/api';
 import { createOtelSDK } from 'shared/telemetry/otel';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan } from '../fixtures';
+import { adminRole, collectingExporter, defaultHeaders, type ExportedSpan, memberRole } from '../fixtures';
 import { createTestOrganization, grantSystemAdmin } from '../helpers';
 import { bearerHeaders, serviceAccountWithKey } from '../oauth-helpers';
 import { clearSecurityTestData, createFactorOrgUser, createOrgUser } from '../security/helpers';
@@ -49,10 +49,10 @@ describe('the role on a request span', async () => {
   });
 
   it.each<[Caller, string[] | undefined, true | undefined]>([
-    ['a member', ['member'], undefined],
-    ['an admin', ['admin'], undefined],
-    ['a system admin who joined', ['admin'], true],
-    ['a system admin without a second factor', ['admin'], true],
+    ['a member', [memberRole], undefined],
+    ['an admin', [adminRole], undefined],
+    ['a system admin who joined', [adminRole], true],
+    ['a system admin without a second factor', [adminRole], true],
     ['an API key', undefined, undefined],
   ])('of %s', (caller, roles, systemAdmin) => {
     const id = requestIds.get(caller);
