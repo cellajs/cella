@@ -10,7 +10,7 @@ Nothing to do: an app's `backend/drizzle` is its own. An app that still holds `_
 
 ## What & why
 
-The template squashed its 33 migration folders in 0.56.0 before a release had deployed the newest one, so production stopped at the migrate step. The folders are back, and `pnpm generate -- --squash` now stops while the live release lacks the newest folder. After a squash, a database built from nothing has no trigger while a later folder runs, so a hand-written statement that identifies a side-effect trigger by name fails.
+The template's history is one baseline. Release 0.56.0 squashed it before a release had deployed the newest folder, so production stopped at the migrate step. 0.56.1 deployed the folders, and the squash followed. `pnpm generate -- --squash` stops while the live release lacks the newest folder. After a squash, a database built from nothing has no trigger while a later folder runs, so a hand-written statement that identifies a side-effect trigger by name fails.
 
 ## Blast radius
 

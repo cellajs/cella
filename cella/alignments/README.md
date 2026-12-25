@@ -71,6 +71,7 @@ Ship the alignment in the same PR as the breaking change:
    the hints an app writes for its own tables. A hand-written statement never identifies a trigger or a
    function of the side effects by name: they run after every folder, so a database built from nothing
    has none of them yet. Write `DISABLE TRIGGER USER`, `DROP TRIGGER IF EXISTS` or `DROP FUNCTION IF EXISTS`.
+   The template's history is one baseline, so its own test run fails on a statement that breaks this.
 5. A change to an app-owned path that template code reads from (a pinned file, an output of
    `pnpm cella brand`, `backend/drizzle`) is a breaking change for apps even when nothing else moves: the app's copy
    never updates. `pnpm style` asks for the alignment; `Alignment: none, <reason>` in a commit
