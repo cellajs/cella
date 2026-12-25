@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "74bf7d72-a542-4349-9139-c7a2e036ba4b",
+  "id": "0c54b006-e767-4d9b-87b9-01d8238b16e6",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -335,15 +335,15 @@
       "statementTarget": [
         "table",
         "public",
-        "sync_bulk_markers"
+        "sync_bulk_writes"
       ],
       "writes": [
-        "s|tbl|public.sync_bulk_markers",
-        "n|tbl|public.sync_bulk_markers",
-        "e|tbl|public.sync_bulk_markers",
-        "n|rel|public.sync_bulk_markers",
-        "n|type|public.sync_bulk_markers",
-        "n|rel|public.sync_bulk_markers_pkey"
+        "s|tbl|public.sync_bulk_writes",
+        "n|tbl|public.sync_bulk_writes",
+        "e|tbl|public.sync_bulk_writes",
+        "n|rel|public.sync_bulk_writes",
+        "n|type|public.sync_bulk_writes",
+        "n|rel|public.sync_bulk_writes_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -439,7 +439,7 @@
         "n|rel|public.invitations",
         "n|type|public.invitations",
         "n|rel|public.invitations_pkey",
-        "n|rel|public.invitations_tenant_email_ctx"
+        "n|rel|public.invitations_organization_email_ctx"
       ],
       "reads": [
         "n|sch|public"
@@ -498,25 +498,6 @@
         "n|rel|public.notifications",
         "n|type|public.notifications",
         "n|rel|public.notifications_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "product_numbering"
-      ],
-      "writes": [
-        "s|tbl|public.product_numbering",
-        "n|tbl|public.product_numbering",
-        "e|tbl|public.product_numbering",
-        "n|rel|public.product_numbering",
-        "n|type|public.product_numbering",
-        "n|rel|public.product_numbering_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -593,48 +574,7 @@
         "n|rel|public.organizations",
         "n|type|public.organizations",
         "n|rel|public.organizations_pkey",
-        "n|rel|public.organizations_tenant_id_key",
-        "n|rel|public.organizations_tenant_id_unique",
-        "n|rel|public.organizations_tenant_id_slug_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "push_subscriptions"
-      ],
-      "writes": [
-        "s|tbl|public.push_subscriptions",
-        "n|tbl|public.push_subscriptions",
-        "e|tbl|public.push_subscriptions",
-        "n|rel|public.push_subscriptions",
-        "n|type|public.push_subscriptions",
-        "n|rel|public.push_subscriptions_pkey",
-        "n|rel|public.push_subscriptions_endpoint_key"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "requests"
-      ],
-      "writes": [
-        "s|tbl|public.requests",
-        "n|tbl|public.requests",
-        "e|tbl|public.requests",
-        "n|rel|public.requests",
-        "n|type|public.requests",
-        "n|rel|public.requests_pkey"
+        "n|rel|public.organizations_slug_key"
       ],
       "reads": [
         "n|sch|public"
@@ -691,7 +631,27 @@
         "e|tbl|public.service_accounts",
         "n|rel|public.service_accounts",
         "n|type|public.service_accounts",
-        "n|rel|public.service_accounts_pkey"
+        "n|rel|public.service_accounts_pkey",
+        "n|rel|public.service_accounts_organization_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "submissions"
+      ],
+      "writes": [
+        "s|tbl|public.submissions",
+        "n|tbl|public.submissions",
+        "e|tbl|public.submissions",
+        "n|rel|public.submissions",
+        "n|type|public.submissions",
+        "n|rel|public.submissions_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -878,48 +838,6 @@
       "statementTarget": [
         "index",
         "public",
-        "activities",
-        "activities_org_id_index"
-      ],
-      "writes": [
-        "s|idx|public.activities_org_id_index",
-        "n|idx|public.activities_org_id_index",
-        "e|idx|public.activities_org_id_index",
-        "n|rel|public.activities_org_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.activities",
-        "n|sch|public",
-        "n|col|public.activities.organization_id",
-        "n|col|public.activities.id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "activities",
-        "activities_entity_type_subject_id_index"
-      ],
-      "writes": [
-        "s|idx|public.activities_entity_type_subject_id_index",
-        "n|idx|public.activities_entity_type_subject_id_index",
-        "e|idx|public.activities_entity_type_subject_id_index",
-        "n|rel|public.activities_entity_type_subject_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.activities",
-        "n|sch|public",
-        "n|col|public.activities.entity_type",
-        "n|col|public.activities.subject_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "active_days",
         "active_days_organization_index"
       ],
@@ -933,26 +851,6 @@
         "n|tbl|public.active_days",
         "n|sch|public",
         "n|col|public.active_days.organization_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "attachments",
-        "attachments_organization_id_index"
-      ],
-      "writes": [
-        "s|idx|public.attachments_organization_id_index",
-        "n|idx|public.attachments_organization_id_index",
-        "e|idx|public.attachments_organization_id_index",
-        "n|rel|public.attachments_organization_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|col|public.attachments.organization_id"
       ]
     },
     {
@@ -982,26 +880,6 @@
         "index",
         "public",
         "attachments",
-        "attachments_tenant_id_index"
-      ],
-      "writes": [
-        "s|idx|public.attachments_tenant_id_index",
-        "n|idx|public.attachments_tenant_id_index",
-        "e|idx|public.attachments_tenant_id_index",
-        "n|rel|public.attachments_tenant_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|col|public.attachments.tenant_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "attachments",
         "attachments_created_by_index"
       ],
       "writes": [
@@ -1023,26 +901,6 @@
         "index",
         "public",
         "attachments",
-        "attachments_updated_by_index"
-      ],
-      "writes": [
-        "s|idx|public.attachments_updated_by_index",
-        "n|idx|public.attachments_updated_by_index",
-        "e|idx|public.attachments_updated_by_index",
-        "n|rel|public.attachments_updated_by_index"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|col|public.attachments.updated_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "attachments",
         "attachments_deleted_at_index"
       ],
       "writes": [
@@ -1055,6 +913,26 @@
         "n|tbl|public.attachments",
         "n|sch|public",
         "n|col|public.attachments.deleted_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_link_code_unique"
+      ],
+      "writes": [
+        "s|idx|public.attachments_link_code_unique",
+        "n|idx|public.attachments_link_code_unique",
+        "e|idx|public.attachments_link_code_unique",
+        "n|rel|public.attachments_link_code_unique"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.link_code"
       ]
     },
     {
@@ -1085,26 +963,6 @@
         "index",
         "public",
         "attachments",
-        "attachments_group_id_index"
-      ],
-      "writes": [
-        "s|idx|public.attachments_group_id_index",
-        "n|idx|public.attachments_group_id_index",
-        "e|idx|public.attachments_group_id_index",
-        "n|rel|public.attachments_group_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|col|public.attachments.group_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "attachments",
         "attachments_home_number_unique"
       ],
       "writes": [
@@ -1118,47 +976,6 @@
         "n|sch|public",
         "n|col|public.attachments.organization_id",
         "n|col|public.attachments.number"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "attachments",
-        "attachments_share_code_index"
-      ],
-      "writes": [
-        "s|idx|public.attachments_share_code_index",
-        "n|idx|public.attachments_share_code_index",
-        "e|idx|public.attachments_share_code_index",
-        "n|rel|public.attachments_share_code_index"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|col|public.attachments.share_code"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "devices",
-        "devices_user_id_emailed_at_idx"
-      ],
-      "writes": [
-        "s|idx|public.devices_user_id_emailed_at_idx",
-        "n|idx|public.devices_user_id_emailed_at_idx",
-        "e|idx|public.devices_user_id_emailed_at_idx",
-        "n|rel|public.devices_user_id_emailed_at_idx"
-      ],
-      "reads": [
-        "n|tbl|public.devices",
-        "n|sch|public",
-        "n|col|public.devices.user_id",
-        "n|col|public.devices.emailed_at"
       ]
     },
     {
@@ -1199,67 +1016,6 @@
         "n|tbl|public.sessions",
         "n|sch|public",
         "n|col|public.sessions.secret_hash"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "sessions",
-        "sessions_user_id_idx"
-      ],
-      "writes": [
-        "s|idx|public.sessions_user_id_idx",
-        "n|idx|public.sessions_user_id_idx",
-        "e|idx|public.sessions_user_id_idx",
-        "n|rel|public.sessions_user_id_idx"
-      ],
-      "reads": [
-        "n|tbl|public.sessions",
-        "n|sch|public",
-        "n|col|public.sessions.user_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "sessions",
-        "sessions_user_id_ip_hash_idx"
-      ],
-      "writes": [
-        "s|idx|public.sessions_user_id_ip_hash_idx",
-        "n|idx|public.sessions_user_id_ip_hash_idx",
-        "e|idx|public.sessions_user_id_ip_hash_idx",
-        "n|rel|public.sessions_user_id_ip_hash_idx"
-      ],
-      "reads": [
-        "n|tbl|public.sessions",
-        "n|sch|public",
-        "n|col|public.sessions.user_id",
-        "n|col|public.sessions.ip_hash"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "sessions",
-        "sessions_ip_subnet_hash_idx"
-      ],
-      "writes": [
-        "s|idx|public.sessions_ip_subnet_hash_idx",
-        "n|idx|public.sessions_ip_subnet_hash_idx",
-        "e|idx|public.sessions_ip_subnet_hash_idx",
-        "n|rel|public.sessions_ip_subnet_hash_idx"
-      ],
-      "reads": [
-        "n|tbl|public.sessions",
-        "n|sch|public",
-        "n|col|public.sessions.ip_subnet_hash"
       ]
     },
     {
@@ -1471,18 +1227,18 @@
         "index",
         "public",
         "lti_contexts",
-        "lti_contexts_tenant_id_issuer_context_id_idx"
+        "lti_contexts_organization_id_issuer_context_id_idx"
       ],
       "writes": [
-        "s|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
-        "n|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
-        "e|idx|public.lti_contexts_tenant_id_issuer_context_id_idx",
-        "n|rel|public.lti_contexts_tenant_id_issuer_context_id_idx"
+        "s|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "n|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "e|idx|public.lti_contexts_organization_id_issuer_context_id_idx",
+        "n|rel|public.lti_contexts_organization_id_issuer_context_id_idx"
       ],
       "reads": [
         "n|tbl|public.lti_contexts",
         "n|sch|public",
-        "n|col|public.lti_contexts.tenant_id",
+        "n|col|public.lti_contexts.organization_id",
         "n|col|public.lti_contexts.issuer",
         "n|col|public.lti_contexts.context_id"
       ]
@@ -1552,26 +1308,6 @@
       "statementTarget": [
         "index",
         "public",
-        "passkey_challenges",
-        "passkey_challenges_expires_at_idx"
-      ],
-      "writes": [
-        "s|idx|public.passkey_challenges_expires_at_idx",
-        "n|idx|public.passkey_challenges_expires_at_idx",
-        "e|idx|public.passkey_challenges_expires_at_idx",
-        "n|rel|public.passkey_challenges_expires_at_idx"
-      ],
-      "reads": [
-        "n|tbl|public.passkey_challenges",
-        "n|sch|public",
-        "n|col|public.passkey_challenges.expires_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "passkeys",
         "passkeys_user_id_idx"
       ],
@@ -1633,26 +1369,6 @@
         "index",
         "public",
         "bundles",
-        "bundles_organization_id_index"
-      ],
-      "writes": [
-        "s|idx|public.bundles_organization_id_index",
-        "n|idx|public.bundles_organization_id_index",
-        "e|idx|public.bundles_organization_id_index",
-        "n|rel|public.bundles_organization_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.bundles",
-        "n|sch|public",
-        "n|col|public.bundles.organization_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "bundles",
         "bundles_organization_id_seq_index"
       ],
       "writes": [
@@ -1666,26 +1382,6 @@
         "n|sch|public",
         "n|col|public.bundles.organization_id",
         "n|col|public.bundles.seq"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "bundles",
-        "bundles_tenant_id_index"
-      ],
-      "writes": [
-        "s|idx|public.bundles_tenant_id_index",
-        "n|idx|public.bundles_tenant_id_index",
-        "e|idx|public.bundles_tenant_id_index",
-        "n|rel|public.bundles_tenant_id_index"
-      ],
-      "reads": [
-        "n|tbl|public.bundles",
-        "n|sch|public",
-        "n|col|public.bundles.tenant_id"
       ]
     },
     {
@@ -1715,26 +1411,6 @@
         "index",
         "public",
         "bundles",
-        "bundles_updated_by_index"
-      ],
-      "writes": [
-        "s|idx|public.bundles_updated_by_index",
-        "n|idx|public.bundles_updated_by_index",
-        "e|idx|public.bundles_updated_by_index",
-        "n|rel|public.bundles_updated_by_index"
-      ],
-      "reads": [
-        "n|tbl|public.bundles",
-        "n|sch|public",
-        "n|col|public.bundles.updated_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "bundles",
         "bundles_deleted_at_index"
       ],
       "writes": [
@@ -1755,20 +1431,18 @@
         "index",
         "public",
         "bundles",
-        "bundles_organization_id_created_at_index"
+        "bundles_link_code_unique"
       ],
       "writes": [
-        "s|idx|public.bundles_organization_id_created_at_index",
-        "n|idx|public.bundles_organization_id_created_at_index",
-        "e|idx|public.bundles_organization_id_created_at_index",
-        "n|rel|public.bundles_organization_id_created_at_index"
+        "s|idx|public.bundles_link_code_unique",
+        "n|idx|public.bundles_link_code_unique",
+        "e|idx|public.bundles_link_code_unique",
+        "n|rel|public.bundles_link_code_unique"
       ],
       "reads": [
         "n|tbl|public.bundles",
         "n|sch|public",
-        "n|col|public.bundles.organization_id",
-        "n|col|public.bundles.created_at",
-        "n|col|public.bundles.id"
+        "n|col|public.bundles.link_code"
       ]
     },
     {
@@ -1777,18 +1451,18 @@
         "index",
         "public",
         "connections",
-        "connections_tenant_id_idx"
+        "connections_organization_id_idx"
       ],
       "writes": [
-        "s|idx|public.connections_tenant_id_idx",
-        "n|idx|public.connections_tenant_id_idx",
-        "e|idx|public.connections_tenant_id_idx",
-        "n|rel|public.connections_tenant_id_idx"
+        "s|idx|public.connections_organization_id_idx",
+        "n|idx|public.connections_organization_id_idx",
+        "e|idx|public.connections_organization_id_idx",
+        "n|rel|public.connections_organization_id_idx"
       ],
       "reads": [
         "n|tbl|public.connections",
         "n|sch|public",
-        "n|col|public.connections.tenant_id"
+        "n|col|public.connections.organization_id"
       ]
     },
     {
@@ -1797,18 +1471,18 @@
         "index",
         "public",
         "connections",
-        "connections_tenant_id_kind_idx"
+        "connections_organization_id_kind_idx"
       ],
       "writes": [
-        "s|idx|public.connections_tenant_id_kind_idx",
-        "n|idx|public.connections_tenant_id_kind_idx",
-        "e|idx|public.connections_tenant_id_kind_idx",
-        "n|rel|public.connections_tenant_id_kind_idx"
+        "s|idx|public.connections_organization_id_kind_idx",
+        "n|idx|public.connections_organization_id_kind_idx",
+        "e|idx|public.connections_organization_id_kind_idx",
+        "n|rel|public.connections_organization_id_kind_idx"
       ],
       "reads": [
         "n|tbl|public.connections",
         "n|sch|public",
-        "n|col|public.connections.tenant_id",
+        "n|col|public.connections.organization_id",
         "n|col|public.connections.kind"
       ]
     },
@@ -1920,26 +1594,6 @@
         "index",
         "public",
         "invitations",
-        "invitations_tenant_id_idx"
-      ],
-      "writes": [
-        "s|idx|public.invitations_tenant_id_idx",
-        "n|idx|public.invitations_tenant_id_idx",
-        "e|idx|public.invitations_tenant_id_idx",
-        "n|rel|public.invitations_tenant_id_idx"
-      ],
-      "reads": [
-        "n|tbl|public.invitations",
-        "n|sch|public",
-        "n|col|public.invitations.tenant_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "invitations",
         "invitations_email_idx"
       ],
       "writes": [
@@ -1960,19 +1614,19 @@
         "index",
         "public",
         "invitations",
-        "invitations_org_status_idx"
+        "invitations_channel_id_email_idx"
       ],
       "writes": [
-        "s|idx|public.invitations_org_status_idx",
-        "n|idx|public.invitations_org_status_idx",
-        "e|idx|public.invitations_org_status_idx",
-        "n|rel|public.invitations_org_status_idx"
+        "s|idx|public.invitations_channel_id_email_idx",
+        "n|idx|public.invitations_channel_id_email_idx",
+        "e|idx|public.invitations_channel_id_email_idx",
+        "n|rel|public.invitations_channel_id_email_idx"
       ],
       "reads": [
         "n|tbl|public.invitations",
         "n|sch|public",
-        "n|col|public.invitations.organization_id",
-        "n|col|public.invitations.status"
+        "n|col|public.invitations.channel_id",
+        "n|col|public.invitations.email"
       ]
     },
     {
@@ -2001,102 +1655,19 @@
         "index",
         "public",
         "memberships",
-        "memberships_created_by_idx"
+        "memberships_channel_id_role_idx"
       ],
       "writes": [
-        "s|idx|public.memberships_created_by_idx",
-        "n|idx|public.memberships_created_by_idx",
-        "e|idx|public.memberships_created_by_idx",
-        "n|rel|public.memberships_created_by_idx"
+        "s|idx|public.memberships_channel_id_role_idx",
+        "n|idx|public.memberships_channel_id_role_idx",
+        "e|idx|public.memberships_channel_id_role_idx",
+        "n|rel|public.memberships_channel_id_role_idx"
       ],
       "reads": [
         "n|tbl|public.memberships",
         "n|sch|public",
-        "n|col|public.memberships.created_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "memberships",
-        "memberships_updated_by_idx"
-      ],
-      "writes": [
-        "s|idx|public.memberships_updated_by_idx",
-        "n|idx|public.memberships_updated_by_idx",
-        "e|idx|public.memberships_updated_by_idx",
-        "n|rel|public.memberships_updated_by_idx"
-      ],
-      "reads": [
-        "n|tbl|public.memberships",
-        "n|sch|public",
-        "n|col|public.memberships.updated_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "memberships",
-        "memberships_tenant_id_idx"
-      ],
-      "writes": [
-        "s|idx|public.memberships_tenant_id_idx",
-        "n|idx|public.memberships_tenant_id_idx",
-        "e|idx|public.memberships_tenant_id_idx",
-        "n|rel|public.memberships_tenant_id_idx"
-      ],
-      "reads": [
-        "n|tbl|public.memberships",
-        "n|sch|public",
-        "n|col|public.memberships.tenant_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "memberships",
-        "memberships_channel_org_role_idx"
-      ],
-      "writes": [
-        "s|idx|public.memberships_channel_org_role_idx",
-        "n|idx|public.memberships_channel_org_role_idx",
-        "e|idx|public.memberships_channel_org_role_idx",
-        "n|rel|public.memberships_channel_org_role_idx"
-      ],
-      "reads": [
-        "n|tbl|public.memberships",
-        "n|sch|public",
-        "n|col|public.memberships.channel_type",
-        "n|col|public.memberships.organization_id",
+        "n|col|public.memberships.channel_id",
         "n|col|public.memberships.role"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "memberships",
-        "memberships_org_user_tenant_idx"
-      ],
-      "writes": [
-        "s|idx|public.memberships_org_user_tenant_idx",
-        "n|idx|public.memberships_org_user_tenant_idx",
-        "e|idx|public.memberships_org_user_tenant_idx",
-        "n|rel|public.memberships_org_user_tenant_idx"
-      ],
-      "reads": [
-        "n|tbl|public.memberships",
-        "n|sch|public",
-        "n|col|public.memberships.organization_id",
-        "n|col|public.memberships.user_id",
-        "n|col|public.memberships.tenant_id"
       ]
     },
     {
@@ -2136,8 +1707,7 @@
       "reads": [
         "n|tbl|public.notifications",
         "n|sch|public",
-        "n|col|public.notifications.user_id",
-        "n|col|public.notifications.read_at"
+        "n|col|public.notifications.user_id"
       ]
     },
     {
@@ -2158,7 +1728,8 @@
         "n|tbl|public.notifications",
         "n|sch|public",
         "n|col|public.notifications.user_id",
-        "n|col|public.notifications.created_at"
+        "n|col|public.notifications.created_at",
+        "n|col|public.notifications.id"
       ]
     },
     {
@@ -2167,18 +1738,39 @@
         "index",
         "public",
         "notifications",
-        "notifications_subject_index"
+        "notifications_user_subject_index"
       ],
       "writes": [
-        "s|idx|public.notifications_subject_index",
-        "n|idx|public.notifications_subject_index",
-        "e|idx|public.notifications_subject_index",
-        "n|rel|public.notifications_subject_index"
+        "s|idx|public.notifications_user_subject_index",
+        "n|idx|public.notifications_user_subject_index",
+        "e|idx|public.notifications_user_subject_index",
+        "n|rel|public.notifications_user_subject_index"
       ],
       "reads": [
         "n|tbl|public.notifications",
         "n|sch|public",
+        "n|col|public.notifications.user_id",
         "n|col|public.notifications.subject_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_organization_id_index"
+      ],
+      "writes": [
+        "s|idx|public.notifications_organization_id_index",
+        "n|idx|public.notifications_organization_id_index",
+        "e|idx|public.notifications_organization_id_index",
+        "n|rel|public.notifications_organization_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.organization_id"
       ]
     },
     {
@@ -2286,187 +1878,6 @@
       "statementTarget": [
         "index",
         "public",
-        "organizations",
-        "organizations_name_index"
-      ],
-      "writes": [
-        "s|idx|public.organizations_name_index",
-        "n|idx|public.organizations_name_index",
-        "e|idx|public.organizations_name_index",
-        "n|rel|public.organizations_name_index"
-      ],
-      "reads": [
-        "n|tbl|public.organizations",
-        "n|sch|public",
-        "n|col|public.organizations.name"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "organizations",
-        "organizations_created_at_index"
-      ],
-      "writes": [
-        "s|idx|public.organizations_created_at_index",
-        "n|idx|public.organizations_created_at_index",
-        "e|idx|public.organizations_created_at_index",
-        "n|rel|public.organizations_created_at_index"
-      ],
-      "reads": [
-        "n|tbl|public.organizations",
-        "n|sch|public",
-        "n|col|public.organizations.created_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "organizations",
-        "organizations_created_by_index"
-      ],
-      "writes": [
-        "s|idx|public.organizations_created_by_index",
-        "n|idx|public.organizations_created_by_index",
-        "e|idx|public.organizations_created_by_index",
-        "n|rel|public.organizations_created_by_index"
-      ],
-      "reads": [
-        "n|tbl|public.organizations",
-        "n|sch|public",
-        "n|col|public.organizations.created_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "organizations",
-        "organizations_updated_by_index"
-      ],
-      "writes": [
-        "s|idx|public.organizations_updated_by_index",
-        "n|idx|public.organizations_updated_by_index",
-        "e|idx|public.organizations_updated_by_index",
-        "n|rel|public.organizations_updated_by_index"
-      ],
-      "reads": [
-        "n|tbl|public.organizations",
-        "n|sch|public",
-        "n|col|public.organizations.updated_by"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "push_subscriptions",
-        "push_subscriptions_user_index"
-      ],
-      "writes": [
-        "s|idx|public.push_subscriptions_user_index",
-        "n|idx|public.push_subscriptions_user_index",
-        "e|idx|public.push_subscriptions_user_index",
-        "n|rel|public.push_subscriptions_user_index"
-      ],
-      "reads": [
-        "n|tbl|public.push_subscriptions",
-        "n|sch|public",
-        "n|col|public.push_subscriptions.user_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "requests",
-        "requests_emails"
-      ],
-      "writes": [
-        "s|idx|public.requests_emails",
-        "n|idx|public.requests_emails",
-        "e|idx|public.requests_emails",
-        "n|rel|public.requests_emails"
-      ],
-      "reads": [
-        "n|tbl|public.requests",
-        "n|sch|public",
-        "n|col|public.requests.email"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "requests",
-        "requests_created_at"
-      ],
-      "writes": [
-        "s|idx|public.requests_created_at",
-        "n|idx|public.requests_created_at",
-        "e|idx|public.requests_created_at",
-        "n|rel|public.requests_created_at"
-      ],
-      "reads": [
-        "n|tbl|public.requests",
-        "n|sch|public",
-        "n|col|public.requests.created_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "requests",
-        "requests_unique_signup_email_kind"
-      ],
-      "writes": [
-        "s|idx|public.requests_unique_signup_email_kind",
-        "n|idx|public.requests_unique_signup_email_kind",
-        "e|idx|public.requests_unique_signup_email_kind",
-        "n|rel|public.requests_unique_signup_email_kind"
-      ],
-      "reads": [
-        "n|tbl|public.requests",
-        "n|sch|public",
-        "n|col|public.requests.kind"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "seen_by",
-        "seen_by_user_product_index"
-      ],
-      "writes": [
-        "s|idx|public.seen_by_user_product_index",
-        "n|idx|public.seen_by_user_product_index",
-        "e|idx|public.seen_by_user_product_index",
-        "n|rel|public.seen_by_user_product_index"
-      ],
-      "reads": [
-        "n|tbl|public.seen_by",
-        "n|sch|public",
-        "n|col|public.seen_by.user_id",
-        "n|col|public.seen_by.product_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "seen_by",
         "seen_by_created_at_index"
       ],
@@ -2528,38 +1939,18 @@
         "index",
         "public",
         "api_keys",
-        "api_keys_tenant_id_idx"
+        "api_keys_organization_id_idx"
       ],
       "writes": [
-        "s|idx|public.api_keys_tenant_id_idx",
-        "n|idx|public.api_keys_tenant_id_idx",
-        "e|idx|public.api_keys_tenant_id_idx",
-        "n|rel|public.api_keys_tenant_id_idx"
+        "s|idx|public.api_keys_organization_id_idx",
+        "n|idx|public.api_keys_organization_id_idx",
+        "e|idx|public.api_keys_organization_id_idx",
+        "n|rel|public.api_keys_organization_id_idx"
       ],
       "reads": [
         "n|tbl|public.api_keys",
         "n|sch|public",
-        "n|col|public.api_keys.tenant_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "service_accounts",
-        "service_accounts_tenant_id_idx"
-      ],
-      "writes": [
-        "s|idx|public.service_accounts_tenant_id_idx",
-        "n|idx|public.service_accounts_tenant_id_idx",
-        "e|idx|public.service_accounts_tenant_id_idx",
-        "n|rel|public.service_accounts_tenant_id_idx"
-      ],
-      "reads": [
-        "n|tbl|public.service_accounts",
-        "n|sch|public",
-        "n|col|public.service_accounts.tenant_id"
+        "n|col|public.api_keys.organization_id"
       ]
     },
     {
@@ -2579,7 +1970,7 @@
       "reads": [
         "n|tbl|public.service_accounts",
         "n|sch|public",
-        "n|col|public.service_accounts.tenant_id",
+        "n|col|public.service_accounts.organization_id",
         "n|col|public.service_accounts.oauth_client_id"
       ]
     },
@@ -2608,19 +1999,19 @@
       "statementTarget": [
         "index",
         "public",
-        "tenants",
-        "tenants_kind_index"
+        "submissions",
+        "submissions_emails"
       ],
       "writes": [
-        "s|idx|public.tenants_kind_index",
-        "n|idx|public.tenants_kind_index",
-        "e|idx|public.tenants_kind_index",
-        "n|rel|public.tenants_kind_index"
+        "s|idx|public.submissions_emails",
+        "n|idx|public.submissions_emails",
+        "e|idx|public.submissions_emails",
+        "n|rel|public.submissions_emails"
       ],
       "reads": [
-        "n|tbl|public.tenants",
+        "n|tbl|public.submissions",
         "n|sch|public",
-        "n|col|public.tenants.kind"
+        "n|col|public.submissions.email"
       ]
     },
     {
@@ -2628,19 +2019,39 @@
       "statementTarget": [
         "index",
         "public",
-        "tenants",
-        "tenants_status_index"
+        "submissions",
+        "submissions_created_at"
       ],
       "writes": [
-        "s|idx|public.tenants_status_index",
-        "n|idx|public.tenants_status_index",
-        "e|idx|public.tenants_status_index",
-        "n|rel|public.tenants_status_index"
+        "s|idx|public.submissions_created_at",
+        "n|idx|public.submissions_created_at",
+        "e|idx|public.submissions_created_at",
+        "n|rel|public.submissions_created_at"
       ],
       "reads": [
-        "n|tbl|public.tenants",
+        "n|tbl|public.submissions",
         "n|sch|public",
-        "n|col|public.tenants.status"
+        "n|col|public.submissions.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "submissions",
+        "submissions_unique_signup_email_kind"
+      ],
+      "writes": [
+        "s|idx|public.submissions_unique_signup_email_kind",
+        "n|idx|public.submissions_unique_signup_email_kind",
+        "e|idx|public.submissions_unique_signup_email_kind",
+        "n|rel|public.submissions_unique_signup_email_kind"
+      ],
+      "reads": [
+        "n|tbl|public.submissions",
+        "n|sch|public",
+        "n|col|public.submissions.kind"
       ]
     },
     {
@@ -2771,18 +2182,18 @@
         "index",
         "public",
         "identities",
-        "identities_lti_tenant_subject_idx"
+        "identities_lti_organization_subject_idx"
       ],
       "writes": [
-        "s|idx|public.identities_lti_tenant_subject_idx",
-        "n|idx|public.identities_lti_tenant_subject_idx",
-        "e|idx|public.identities_lti_tenant_subject_idx",
-        "n|rel|public.identities_lti_tenant_subject_idx"
+        "s|idx|public.identities_lti_organization_subject_idx",
+        "n|idx|public.identities_lti_organization_subject_idx",
+        "e|idx|public.identities_lti_organization_subject_idx",
+        "n|rel|public.identities_lti_organization_subject_idx"
       ],
       "reads": [
         "n|tbl|public.identities",
         "n|sch|public",
-        "n|col|public.identities.tenant_id",
+        "n|col|public.identities.organization_id",
         "n|col|public.identities.provider",
         "n|col|public.identities.subject"
       ]
@@ -2813,26 +2224,6 @@
         "index",
         "public",
         "users",
-        "users_email_index"
-      ],
-      "writes": [
-        "s|idx|public.users_email_index",
-        "n|idx|public.users_email_index",
-        "e|idx|public.users_email_index",
-        "n|rel|public.users_email_index"
-      ],
-      "reads": [
-        "n|tbl|public.users",
-        "n|sch|public",
-        "n|col|public.users.email"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "users",
         "users_created_at_index"
       ],
       "writes": [
@@ -2845,26 +2236,6 @@
         "n|tbl|public.users",
         "n|sch|public",
         "n|col|public.users.created_at"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "yjs_documents",
-        "idx_yjs_docs_tenant"
-      ],
-      "writes": [
-        "s|idx|public.idx_yjs_docs_tenant",
-        "n|idx|public.idx_yjs_docs_tenant",
-        "e|idx|public.idx_yjs_docs_tenant",
-        "n|rel|public.idx_yjs_docs_tenant"
-      ],
-      "reads": [
-        "n|tbl|public.yjs_documents",
-        "n|sch|public",
-        "n|col|public.yjs_documents.tenant_id"
       ]
     },
     {
@@ -2915,18 +2286,18 @@
         "index",
         "public",
         "yjs_updates",
-        "idx_yjs_updates_tenant"
+        "idx_yjs_updates_org"
       ],
       "writes": [
-        "s|idx|public.idx_yjs_updates_tenant",
-        "n|idx|public.idx_yjs_updates_tenant",
-        "e|idx|public.idx_yjs_updates_tenant",
-        "n|rel|public.idx_yjs_updates_tenant"
+        "s|idx|public.idx_yjs_updates_org",
+        "n|idx|public.idx_yjs_updates_org",
+        "e|idx|public.idx_yjs_updates_org",
+        "n|rel|public.idx_yjs_updates_org"
       ],
       "reads": [
         "n|tbl|public.yjs_updates",
         "n|sch|public",
-        "n|col|public.yjs_updates.tenant_id"
+        "n|col|public.yjs_updates.organization_id"
       ]
     },
     {
@@ -2973,29 +2344,6 @@
         "n|col|public.active_days.organization_id",
         "n|col|public.organizations.id",
         "e|uniqueness|public.organizations.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "attachments"
-      ],
-      "writes": [
-        "s|fk|public.attachments.attachments_tenant_id_tenants_id_fkey",
-        "n|fk|public.attachments.attachments_tenant_id_tenants_id_fkey",
-        "e|fk|public.attachments.attachments_tenant_id_tenants_id_fkey",
-        "n|con|public.attachments.attachments_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.attachments",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.attachments.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
       ]
     },
     {
@@ -3098,21 +2446,42 @@
         "attachments"
       ],
       "writes": [
-        "s|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
-        "n|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
-        "e|fk|public.attachments.attachments_Ytb3N4m0pWsH_fkey",
-        "n|con|public.attachments.attachments_Ytb3N4m0pWsH_fkey"
+        "s|fk|public.attachments.attachments_file_replaced_by_actors_id_fkey",
+        "n|fk|public.attachments.attachments_file_replaced_by_actors_id_fkey",
+        "e|fk|public.attachments.attachments_file_replaced_by_actors_id_fkey",
+        "n|con|public.attachments.attachments_file_replaced_by_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|tbl|public.actors",
+        "n|sch|public",
+        "n|col|public.attachments.file_replaced_by",
+        "n|col|public.actors.id",
+        "e|uniqueness|public.actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "attachments"
+      ],
+      "writes": [
+        "s|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "n|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "e|fk|public.attachments.attachments_organization_id_organizations_id_fkey",
+        "n|con|public.attachments.attachments_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.attachments",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.attachments.tenant_id",
         "n|col|public.attachments.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -3215,19 +2584,19 @@
         "tokens"
       ],
       "writes": [
-        "s|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
-        "n|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
-        "e|fk|public.tokens.tokens_tenant_id_tenants_id_fkey",
-        "n|con|public.tokens.tokens_tenant_id_tenants_id_fkey"
+        "s|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "n|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "e|fk|public.tokens.tokens_organization_id_organizations_id_fkey",
+        "n|con|public.tokens.tokens_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.tokens",
         "n|sch|public",
-        "n|tbl|public.tenants",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.tokens.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.tokens.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -3251,29 +2620,6 @@
         "n|col|public.tokens.user_id",
         "n|col|public.users.id",
         "e|uniqueness|public.users.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "tokens"
-      ],
-      "writes": [
-        "s|fk|public.tokens.tokens_identity_id_identities_id_fkey",
-        "n|fk|public.tokens.tokens_identity_id_identities_id_fkey",
-        "e|fk|public.tokens.tokens_identity_id_identities_id_fkey",
-        "n|con|public.tokens.tokens_identity_id_identities_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.tokens",
-        "n|sch|public",
-        "n|tbl|public.identities",
-        "n|sch|public",
-        "n|col|public.tokens.identity_id",
-        "n|col|public.identities.id",
-        "e|uniqueness|public.identities.id"
       ]
     },
     {
@@ -3514,29 +2860,6 @@
         "lti_contexts"
       ],
       "writes": [
-        "s|fk|public.lti_contexts.lti_contexts_tenant_id_tenants_id_fkey",
-        "n|fk|public.lti_contexts.lti_contexts_tenant_id_tenants_id_fkey",
-        "e|fk|public.lti_contexts.lti_contexts_tenant_id_tenants_id_fkey",
-        "n|con|public.lti_contexts.lti_contexts_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.lti_contexts",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.lti_contexts.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "lti_contexts"
-      ],
-      "writes": [
         "s|fk|public.lti_contexts.lti_contexts_connection_id_connections_id_fkey",
         "n|fk|public.lti_contexts.lti_contexts_connection_id_connections_id_fkey",
         "e|fk|public.lti_contexts.lti_contexts_connection_id_connections_id_fkey",
@@ -3606,21 +2929,19 @@
         "lti_contexts"
       ],
       "writes": [
-        "s|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
-        "n|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
-        "e|fk|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey",
-        "n|con|public.lti_contexts.lti_contexts_GWuG77TCefJB_fkey"
+        "s|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "n|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "e|fk|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey",
+        "n|con|public.lti_contexts.lti_contexts_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.lti_contexts",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.lti_contexts.tenant_id",
         "n|col|public.lti_contexts.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -3700,29 +3021,6 @@
         "bundles"
       ],
       "writes": [
-        "s|fk|public.bundles.bundles_tenant_id_tenants_id_fkey",
-        "n|fk|public.bundles.bundles_tenant_id_tenants_id_fkey",
-        "e|fk|public.bundles.bundles_tenant_id_tenants_id_fkey",
-        "n|con|public.bundles.bundles_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.bundles",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.bundles.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "bundles"
-      ],
-      "writes": [
         "s|fk|public.bundles.bundles_created_by_actors_id_fkey",
         "n|fk|public.bundles.bundles_created_by_actors_id_fkey",
         "e|fk|public.bundles.bundles_created_by_actors_id_fkey",
@@ -3792,21 +3090,19 @@
         "bundles"
       ],
       "writes": [
-        "s|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
-        "n|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
-        "e|fk|public.bundles.bundles_PnjArP7DCkuo_fkey",
-        "n|con|public.bundles.bundles_PnjArP7DCkuo_fkey"
+        "s|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "n|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "e|fk|public.bundles.bundles_organization_id_organizations_id_fkey",
+        "n|con|public.bundles.bundles_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.bundles",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.bundles.tenant_id",
         "n|col|public.bundles.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -3817,19 +3113,19 @@
         "connections"
       ],
       "writes": [
-        "s|fk|public.connections.connections_tenant_id_tenants_id_fkey",
-        "n|fk|public.connections.connections_tenant_id_tenants_id_fkey",
-        "e|fk|public.connections.connections_tenant_id_tenants_id_fkey",
-        "n|con|public.connections.connections_tenant_id_tenants_id_fkey"
+        "s|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "e|fk|public.connections.connections_organization_id_organizations_id_fkey",
+        "n|con|public.connections.connections_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.connections",
         "n|sch|public",
-        "n|tbl|public.tenants",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.connections.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.connections.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -3978,52 +3274,6 @@
         "lti_resource_links"
       ],
       "writes": [
-        "s|fk|public.lti_resource_links.lti_resource_links_tenant_id_tenants_id_fkey",
-        "n|fk|public.lti_resource_links.lti_resource_links_tenant_id_tenants_id_fkey",
-        "e|fk|public.lti_resource_links.lti_resource_links_tenant_id_tenants_id_fkey",
-        "n|con|public.lti_resource_links.lti_resource_links_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.lti_resource_links",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.lti_resource_links.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "lti_resource_links"
-      ],
-      "writes": [
-        "s|fk|public.lti_resource_links.lti_resource_links_installation_id_service_accounts_id_fkey",
-        "n|fk|public.lti_resource_links.lti_resource_links_installation_id_service_accounts_id_fkey",
-        "e|fk|public.lti_resource_links.lti_resource_links_installation_id_service_accounts_id_fkey",
-        "n|con|public.lti_resource_links.lti_resource_links_installation_id_service_accounts_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.lti_resource_links",
-        "n|sch|public",
-        "n|tbl|public.service_accounts",
-        "n|sch|public",
-        "n|col|public.lti_resource_links.installation_id",
-        "n|col|public.service_accounts.id",
-        "e|uniqueness|public.service_accounts.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "lti_resource_links"
-      ],
-      "writes": [
         "s|fk|public.lti_resource_links.lti_resource_links_created_by_actors_id_fkey",
         "n|fk|public.lti_resource_links.lti_resource_links_created_by_actors_id_fkey",
         "e|fk|public.lti_resource_links.lti_resource_links_created_by_actors_id_fkey",
@@ -4070,21 +3320,44 @@
         "lti_resource_links"
       ],
       "writes": [
-        "s|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
-        "n|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
-        "e|fk|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey",
-        "n|con|public.lti_resource_links.lti_resource_links_jzaKxRic30uH_fkey"
+        "s|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_ulcEO8xUJ6Pk_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.lti_resource_links",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.lti_resource_links.organization_id",
+        "n|col|public.lti_resource_links.installation_id",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "lti_resource_links"
+      ],
+      "writes": [
+        "s|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "n|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "e|fk|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey",
+        "n|con|public.lti_resource_links.lti_resource_links_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.lti_resource_links",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.lti_resource_links.tenant_id",
         "n|col|public.lti_resource_links.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4141,29 +3414,6 @@
         "invitations"
       ],
       "writes": [
-        "s|fk|public.invitations.invitations_tenant_id_tenants_id_fkey",
-        "n|fk|public.invitations.invitations_tenant_id_tenants_id_fkey",
-        "e|fk|public.invitations.invitations_tenant_id_tenants_id_fkey",
-        "n|con|public.invitations.invitations_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.invitations",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.invitations.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "invitations"
-      ],
-      "writes": [
         "s|fk|public.invitations.invitations_user_id_users_id_fkey",
         "n|fk|public.invitations.invitations_user_id_users_id_fkey",
         "e|fk|public.invitations.invitations_user_id_users_id_fkey",
@@ -4187,44 +3437,19 @@
         "invitations"
       ],
       "writes": [
-        "s|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
-        "n|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
-        "e|fk|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey",
-        "n|con|public.invitations.invitations_Yt9Bq6Kr3lB9_fkey"
+        "s|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "n|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "e|fk|public.invitations.invitations_organization_id_organizations_id_fkey",
+        "n|con|public.invitations.invitations_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.invitations",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.invitations.tenant_id",
         "n|col|public.invitations.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "memberships"
-      ],
-      "writes": [
-        "s|fk|public.memberships.memberships_tenant_id_tenants_id_fkey",
-        "n|fk|public.memberships.memberships_tenant_id_tenants_id_fkey",
-        "e|fk|public.memberships.memberships_tenant_id_tenants_id_fkey",
-        "n|con|public.memberships.memberships_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.memberships",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.memberships.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4304,21 +3529,19 @@
         "memberships"
       ],
       "writes": [
-        "s|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
-        "n|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
-        "e|fk|public.memberships.memberships_Yta3VHtyCTj4_fkey",
-        "n|con|public.memberships.memberships_Yta3VHtyCTj4_fkey"
+        "s|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "n|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "e|fk|public.memberships.memberships_organization_id_organizations_id_fkey",
+        "n|con|public.memberships.memberships_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.memberships",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.memberships.tenant_id",
         "n|col|public.memberships.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4418,47 +3641,22 @@
       "statementTarget": [
         "table",
         "public",
-        "product_numbering"
+        "notifications"
       ],
       "writes": [
-        "s|fk|public.product_numbering.product_numbering_tenant_id_tenants_id_fkey",
-        "n|fk|public.product_numbering.product_numbering_tenant_id_tenants_id_fkey",
-        "e|fk|public.product_numbering.product_numbering_tenant_id_tenants_id_fkey",
-        "n|con|public.product_numbering.product_numbering_tenant_id_tenants_id_fkey"
+        "s|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "n|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "e|fk|public.notifications.notifications_organization_id_organizations_id_fkey",
+        "n|con|public.notifications.notifications_organization_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.product_numbering",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.product_numbering.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "product_numbering"
-      ],
-      "writes": [
-        "s|fk|public.product_numbering.product_numbering_itamjET4RDM6_fkey",
-        "n|fk|public.product_numbering.product_numbering_itamjET4RDM6_fkey",
-        "e|fk|public.product_numbering.product_numbering_itamjET4RDM6_fkey",
-        "n|con|public.product_numbering.product_numbering_itamjET4RDM6_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.product_numbering",
+        "n|tbl|public.notifications",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.product_numbering.tenant_id",
-        "n|col|public.product_numbering.organization_id",
-        "n|col|public.organizations.tenant_id",
+        "n|col|public.notifications.organization_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4469,19 +3667,19 @@
         "oauth_clients"
       ],
       "writes": [
-        "s|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
-        "n|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
-        "e|fk|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey",
-        "n|con|public.oauth_clients.oauth_clients_tenant_id_tenants_id_fkey"
+        "s|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "n|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "e|fk|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey",
+        "n|con|public.oauth_clients.oauth_clients_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.oauth_clients",
         "n|sch|public",
-        "n|tbl|public.tenants",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.oauth_clients.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.oauth_clients.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4538,29 +3736,6 @@
         "organizations"
       ],
       "writes": [
-        "s|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
-        "n|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
-        "e|fk|public.organizations.organizations_tenant_id_tenants_id_fkey",
-        "n|con|public.organizations.organizations_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.organizations",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.organizations.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "organizations"
-      ],
-      "writes": [
         "s|fk|public.organizations.organizations_created_by_actors_id_fkey",
         "n|fk|public.organizations.organizations_created_by_actors_id_fkey",
         "e|fk|public.organizations.organizations_created_by_actors_id_fkey",
@@ -4604,22 +3779,22 @@
       "statementTarget": [
         "table",
         "public",
-        "push_subscriptions"
+        "organizations"
       ],
       "writes": [
-        "s|fk|public.push_subscriptions.push_subscriptions_user_id_users_id_fkey",
-        "n|fk|public.push_subscriptions.push_subscriptions_user_id_users_id_fkey",
-        "e|fk|public.push_subscriptions.push_subscriptions_user_id_users_id_fkey",
-        "n|con|public.push_subscriptions.push_subscriptions_user_id_users_id_fkey"
+        "s|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "n|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "e|fk|public.organizations.organizations_id_tenants_id_fkey",
+        "n|con|public.organizations.organizations_id_tenants_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.push_subscriptions",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|tbl|public.users",
+        "n|tbl|public.tenants",
         "n|sch|public",
-        "n|col|public.push_subscriptions.user_id",
-        "n|col|public.users.id",
-        "e|uniqueness|public.users.id"
+        "n|col|public.organizations.id",
+        "n|col|public.tenants.id",
+        "e|uniqueness|public.tenants.id"
       ]
     },
     {
@@ -4653,42 +3828,19 @@
         "api_keys"
       ],
       "writes": [
-        "s|fk|public.api_keys.api_keys_actor_id_actors_id_fkey",
-        "n|fk|public.api_keys.api_keys_actor_id_actors_id_fkey",
-        "e|fk|public.api_keys.api_keys_actor_id_actors_id_fkey",
-        "n|con|public.api_keys.api_keys_actor_id_actors_id_fkey"
+        "s|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "n|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "e|fk|public.api_keys.api_keys_organization_id_organizations_id_fkey",
+        "n|con|public.api_keys.api_keys_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.api_keys",
         "n|sch|public",
-        "n|tbl|public.actors",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.api_keys.actor_id",
-        "n|col|public.actors.id",
-        "e|uniqueness|public.actors.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "api_keys"
-      ],
-      "writes": [
-        "s|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
-        "n|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
-        "e|fk|public.api_keys.api_keys_tenant_id_tenants_id_fkey",
-        "n|con|public.api_keys.api_keys_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.api_keys",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.api_keys.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.api_keys.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4742,6 +3894,31 @@
       "statementTarget": [
         "table",
         "public",
+        "api_keys"
+      ],
+      "writes": [
+        "s|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "n|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "e|fk|public.api_keys.api_keys_hlwUhpuNepPA_fkey",
+        "n|con|public.api_keys.api_keys_hlwUhpuNepPA_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.api_keys",
+        "n|sch|public",
+        "n|tbl|public.service_accounts",
+        "n|sch|public",
+        "n|col|public.api_keys.organization_id",
+        "n|col|public.api_keys.actor_id",
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.service_accounts.id",
+        "e|uniqueness|public.service_accounts.id.organization_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
         "service_accounts"
       ],
       "writes": [
@@ -4768,19 +3945,19 @@
         "service_accounts"
       ],
       "writes": [
-        "s|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
-        "n|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
-        "e|fk|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey",
-        "n|con|public.service_accounts.service_accounts_tenant_id_tenants_id_fkey"
+        "s|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "n|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "e|fk|public.service_accounts.service_accounts_organization_id_organizations_id_fkey",
+        "n|con|public.service_accounts.service_accounts_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.service_accounts",
         "n|sch|public",
-        "n|tbl|public.tenants",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.service_accounts.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.service_accounts.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -4848,6 +4025,29 @@
         "n|tbl|public.actors",
         "n|sch|public",
         "n|col|public.service_accounts.updated_by",
+        "n|col|public.actors.id",
+        "e|uniqueness|public.actors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "submissions"
+      ],
+      "writes": [
+        "s|fk|public.submissions.submissions_approved_by_actors_id_fkey",
+        "n|fk|public.submissions.submissions_approved_by_actors_id_fkey",
+        "e|fk|public.submissions.submissions_approved_by_actors_id_fkey",
+        "n|con|public.submissions.submissions_approved_by_actors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.submissions",
+        "n|sch|public",
+        "n|tbl|public.actors",
+        "n|sch|public",
+        "n|col|public.submissions.approved_by",
         "n|col|public.actors.id",
         "e|uniqueness|public.actors.id"
       ]
@@ -4975,19 +4175,19 @@
         "identities"
       ],
       "writes": [
-        "s|fk|public.identities.identities_tenant_id_tenants_id_fkey",
-        "n|fk|public.identities.identities_tenant_id_tenants_id_fkey",
-        "e|fk|public.identities.identities_tenant_id_tenants_id_fkey",
-        "n|con|public.identities.identities_tenant_id_tenants_id_fkey"
+        "s|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "n|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "e|fk|public.identities.identities_organization_id_organizations_id_fkey",
+        "n|con|public.identities.identities_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.identities",
         "n|sch|public",
-        "n|tbl|public.tenants",
+        "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.identities.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
+        "n|col|public.identities.organization_id",
+        "n|col|public.organizations.id",
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -5067,44 +4267,19 @@
         "yjs_documents"
       ],
       "writes": [
-        "s|fk|public.yjs_documents.yjs_documents_tenant_id_tenants_id_fkey",
-        "n|fk|public.yjs_documents.yjs_documents_tenant_id_tenants_id_fkey",
-        "e|fk|public.yjs_documents.yjs_documents_tenant_id_tenants_id_fkey",
-        "n|con|public.yjs_documents.yjs_documents_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.yjs_documents",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.yjs_documents.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "yjs_documents"
-      ],
-      "writes": [
-        "s|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
-        "n|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
-        "e|fk|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey",
-        "n|con|public.yjs_documents.yjs_documents_HY8MgE0sbYNM_fkey"
+        "s|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "n|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "e|fk|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey",
+        "n|con|public.yjs_documents.yjs_documents_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.yjs_documents",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.yjs_documents.tenant_id",
         "n|col|public.yjs_documents.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -5115,44 +4290,19 @@
         "yjs_updates"
       ],
       "writes": [
-        "s|fk|public.yjs_updates.yjs_updates_tenant_id_tenants_id_fkey",
-        "n|fk|public.yjs_updates.yjs_updates_tenant_id_tenants_id_fkey",
-        "e|fk|public.yjs_updates.yjs_updates_tenant_id_tenants_id_fkey",
-        "n|con|public.yjs_updates.yjs_updates_tenant_id_tenants_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.yjs_updates",
-        "n|sch|public",
-        "n|tbl|public.tenants",
-        "n|sch|public",
-        "n|col|public.yjs_updates.tenant_id",
-        "n|col|public.tenants.id",
-        "e|uniqueness|public.tenants.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "yjs_updates"
-      ],
-      "writes": [
-        "s|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
-        "n|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
-        "e|fk|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey",
-        "n|con|public.yjs_updates.yjs_updates_Yt7qMI3dLu4u_fkey"
+        "s|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "n|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "e|fk|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey",
+        "n|con|public.yjs_updates.yjs_updates_organization_id_organizations_id_fkey"
       ],
       "reads": [
         "n|tbl|public.yjs_updates",
         "n|sch|public",
         "n|tbl|public.organizations",
         "n|sch|public",
-        "n|col|public.yjs_updates.tenant_id",
         "n|col|public.yjs_updates.organization_id",
-        "n|col|public.organizations.tenant_id",
         "n|col|public.organizations.id",
-        "e|uniqueness|public.organizations.id.tenant_id"
+        "e|uniqueness|public.organizations.id"
       ]
     },
     {
@@ -5333,7 +4483,7 @@
     },
     {
       "schema": "public",
-      "name": "sync_bulk_markers",
+      "name": "sync_bulk_writes",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5387,12 +4537,6 @@
     },
     {
       "schema": "public",
-      "name": "product_numbering",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
       "name": "oauth_clients",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5417,18 +4561,6 @@
     },
     {
       "schema": "public",
-      "name": "push_subscriptions",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
-      "name": "requests",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
       "name": "seen_by",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5442,6 +4574,12 @@
     {
       "schema": "public",
       "name": "service_accounts",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "submissions",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5500,19 +4638,6 @@
       "type": "varchar(50)",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "activities",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -5670,7 +4795,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'content'",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -5683,7 +4808,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'success'",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -5696,7 +4821,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'legacy'",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -5756,7 +4881,7 @@
     {
       "schema": "public",
       "table": "activities",
-      "name": "context",
+      "name": "source_details",
       "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
@@ -5977,19 +5102,6 @@
     {
       "schema": "public",
       "table": "attachments",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
       "name": "name",
       "type": "varchar(255)",
       "typeSchema": null,
@@ -6125,7 +5237,20 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "0",
+      "default": "-random(1, 9007199254740990)",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
+      "name": "link_code",
+      "type": "varchar(14)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "(((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 10)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1))",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -6139,19 +5264,6 @@
       "notNull": true,
       "dimensions": 0,
       "default": "0",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
-      "name": "share_code",
-      "type": "varchar(12)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -6302,12 +5414,51 @@
     {
       "schema": "public",
       "table": "attachments",
+      "name": "link_card",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
+      "name": "file_replaced_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
+      "name": "file_replaced_by",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
       "name": "published_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
-      "default": "now()",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -6382,6 +5533,19 @@
       "table": "devices",
       "name": "emailed_at",
       "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "devices",
+      "name": "push_subscription",
+      "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -6484,6 +5648,19 @@
     {
       "schema": "public",
       "table": "sessions",
+      "name": "device_os_version",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
       "name": "browser",
       "type": "varchar(255)",
       "typeSchema": null,
@@ -6564,6 +5741,19 @@
       "table": "sessions",
       "name": "ip_asn",
       "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "ip_asn_name",
+      "type": "varchar(255)",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -6770,20 +5960,7 @@
     {
       "schema": "public",
       "table": "tokens",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "tokens",
-      "name": "user_id",
+      "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -6796,7 +5973,7 @@
     {
       "schema": "public",
       "table": "tokens",
-      "name": "identity_id",
+      "name": "user_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -6837,19 +6014,6 @@
       "table": "tokens",
       "name": "redirect_path",
       "type": "varchar(255)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "tokens",
-      "name": "pending_sign_up",
-      "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -7069,19 +6233,6 @@
     {
       "schema": "public",
       "table": "lti_contexts",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "lti_contexts",
       "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
@@ -7212,7 +6363,7 @@
     {
       "schema": "public",
       "table": "lti_contexts",
-      "name": "import_read_count",
+      "name": "import_found_count",
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -7693,19 +6844,6 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
       "name": "name",
       "type": "varchar(255)",
       "typeSchema": null,
@@ -7841,7 +6979,20 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "0",
+      "default": "-random(1, 9007199254740990)",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "bundles",
+      "name": "link_code",
+      "type": "varchar(14)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "(((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 10)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', ((('x' || left(gen_random_uuid()::text, 8))::bit(32)::bigint) % 36)::int + 1, 1))",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -7854,7 +7005,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'pending'",
+      "default": "'building'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -7966,34 +7117,8 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "ready_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
       "name": "expires_at",
       "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
-      "name": "failure",
-      "type": "varchar",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -8031,8 +7156,8 @@
     {
       "schema": "public",
       "table": "connections",
-      "name": "tenant_id",
-      "type": "varchar(24)",
+      "name": "organization_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -8226,8 +7351,8 @@
     {
       "schema": "public",
       "table": "channel_counters",
-      "name": "channel_key",
-      "type": "varchar(50)",
+      "name": "channel_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -8245,19 +7370,6 @@
       "notNull": true,
       "dimensions": 0,
       "default": "'{}'",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "channel_counters",
-      "name": "updated_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8313,19 +7425,6 @@
     {
       "schema": "public",
       "table": "deleted_storage",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "deleted_storage",
       "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
@@ -8345,6 +7444,19 @@
       "notNull": true,
       "dimensions": 0,
       "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "deleted_storage",
+      "name": "replaced",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8378,19 +7490,6 @@
     {
       "schema": "public",
       "table": "product_counters",
-      "name": "product_type",
-      "type": "varchar",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_counters",
       "name": "view_count",
       "type": "integer",
       "typeSchema": null,
@@ -8403,7 +7502,7 @@
     },
     {
       "schema": "public",
-      "table": "sync_bulk_markers",
+      "table": "sync_bulk_writes",
       "name": "id",
       "type": "uuid",
       "typeSchema": null,
@@ -8416,7 +7515,7 @@
     },
     {
       "schema": "public",
-      "table": "sync_bulk_markers",
+      "table": "sync_bulk_writes",
       "name": "label",
       "type": "varchar(255)",
       "typeSchema": null,
@@ -8429,7 +7528,7 @@
     },
     {
       "schema": "public",
-      "table": "sync_bulk_markers",
+      "table": "sync_bulk_writes",
       "name": "created_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
@@ -8625,7 +7724,7 @@
     {
       "schema": "public",
       "table": "sync_state",
-      "name": "answered_at",
+      "name": "responded_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -8665,11 +7764,11 @@
       "schema": "public",
       "table": "lti_installations",
       "name": "released_fields",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": "'[]'",
+      "dimensions": 1,
+      "default": "'{}'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8678,11 +7777,11 @@
       "schema": "public",
       "table": "lti_installations",
       "name": "granted_scopes",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": "'[]'",
+      "dimensions": 1,
+      "default": "'{}'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8691,11 +7790,11 @@
       "schema": "public",
       "table": "lti_installations",
       "name": "channel_types",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": "'[]'",
+      "dimensions": 1,
+      "default": "'{}'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8783,19 +7882,6 @@
       "table": "lti_resource_links",
       "name": "id",
       "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "lti_resource_links",
-      "name": "tenant_id",
-      "type": "varchar(24)",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -9002,19 +8088,6 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "invitations",
       "name": "channel_type",
       "type": "varchar",
       "typeSchema": null,
@@ -9158,19 +8231,6 @@
     {
       "schema": "public",
       "table": "memberships",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
       "name": "channel_type",
       "type": "varchar",
       "typeSchema": null,
@@ -9237,19 +8297,6 @@
       "schema": "public",
       "table": "memberships",
       "name": "muted",
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "false",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "brought_along",
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
@@ -9548,7 +8595,7 @@
     {
       "schema": "public",
       "table": "notifications",
-      "name": "context_id",
+      "name": "thread_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -9575,7 +8622,7 @@
       "schema": "public",
       "table": "notifications",
       "name": "channel_type",
-      "type": "varchar(255)",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -9600,21 +8647,8 @@
     {
       "schema": "public",
       "table": "notifications",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "notifications",
       "name": "activity_id",
-      "type": "varchar(64)",
+      "type": "varchar(50)",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -9645,71 +8679,6 @@
       "notNull": false,
       "dimensions": 0,
       "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "organization_id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "channel_id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "product_type",
-      "type": "varchar",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "last_number",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "0",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -9782,8 +8751,8 @@
     {
       "schema": "public",
       "table": "oauth_clients",
-      "name": "tenant_id",
-      "type": "varchar(24)",
+      "name": "organization_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -9835,10 +8804,10 @@
       "schema": "public",
       "table": "oauth_clients",
       "name": "requested_scopes",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": false,
-      "dimensions": 0,
+      "dimensions": 1,
       "default": null,
       "generated": null,
       "identity": null,
@@ -10107,19 +9076,6 @@
     {
       "schema": "public",
       "table": "organizations",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
       "name": "name",
       "type": "varchar(255)",
       "typeSchema": null,
@@ -10250,6 +9206,19 @@
     {
       "schema": "public",
       "table": "organizations",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "organizations",
       "name": "tools_config",
       "type": "jsonb",
       "typeSchema": null,
@@ -10332,11 +9301,11 @@
       "schema": "public",
       "table": "organizations",
       "name": "language_codes",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": "'[\"en\"]'",
+      "dimensions": 1,
+      "default": "'{en}'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -10434,201 +9403,6 @@
     },
     {
       "schema": "public",
-      "table": "push_subscriptions",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "user_id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "endpoint",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "p256dh",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "auth",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "user_agent",
-      "type": "varchar(255)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "created_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "last_seen_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "created_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "message",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "email",
-      "type": "varchar(255)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "kind",
-      "type": "varchar",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "emailed_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "seen_by",
-      "name": "id",
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
       "table": "seen_by",
       "name": "user_id",
       "type": "uuid",
@@ -10708,8 +9482,8 @@
     {
       "schema": "public",
       "table": "api_keys",
-      "name": "tenant_id",
-      "type": "varchar(24)",
+      "name": "organization_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -10864,8 +9638,8 @@
     {
       "schema": "public",
       "table": "service_accounts",
-      "name": "tenant_id",
-      "type": "varchar(24)",
+      "name": "organization_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -10993,6 +9767,110 @@
     },
     {
       "schema": "public",
+      "table": "submissions",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "message",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "email",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "kind",
+      "type": "varchar",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "emailed_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "approved_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "approved_by",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "system_roles",
       "name": "id",
       "type": "uuid",
@@ -11047,20 +9925,7 @@
       "schema": "public",
       "table": "tenants",
       "name": "id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "tenants",
-      "name": "name",
-      "type": "varchar(255)",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -11138,11 +10003,11 @@
       "schema": "public",
       "table": "tenants",
       "name": "auth_methods",
-      "type": "jsonb",
+      "type": "varchar",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": "'[]'",
+      "dimensions": 1,
+      "default": "'{}'",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -11337,7 +10202,7 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "'oauth'",
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -11371,8 +10236,8 @@
     {
       "schema": "public",
       "table": "identities",
-      "name": "tenant_id",
-      "type": "varchar(24)",
+      "name": "organization_id",
+      "type": "uuid",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -11709,19 +10574,6 @@
     {
       "schema": "public",
       "table": "yjs_documents",
-      "name": "tenant_id",
-      "type": "varchar(24)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "yjs_documents",
       "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
@@ -11748,7 +10600,7 @@
     {
       "schema": "public",
       "table": "yjs_documents",
-      "name": "generation",
+      "name": "seed_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -11811,19 +10663,6 @@
       "table": "yjs_updates",
       "name": "entity_id",
       "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "yjs_updates",
-      "name": "tenant_id",
-      "type": "varchar(24)",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
@@ -11932,60 +10771,6 @@
         {
           "value": "created_at",
           "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "activities",
-      "name": "activities_org_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "activities",
-      "name": "activities_entity_type_subject_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "entity_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "subject_id",
-          "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
@@ -12001,26 +10786,6 @@
       "schema": "public",
       "table": "active_days",
       "name": "active_days_organization_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
-      "name": "attachments_organization_id_index",
       "nameExplicit": true,
       "columns": [
         {
@@ -12067,26 +10832,6 @@
     {
       "schema": "public",
       "table": "attachments",
-      "name": "attachments_tenant_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
       "name": "attachments_created_by_index",
       "nameExplicit": true,
       "columns": [
@@ -12099,26 +10844,6 @@
         },
         {
           "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
-      "name": "attachments_updated_by_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "updated_by",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -12147,6 +10872,26 @@
       ],
       "isUnique": false,
       "where": "\"deleted_at\" is not null",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
+      "name": "attachments_link_code_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "link_code",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -12188,26 +10933,6 @@
     {
       "schema": "public",
       "table": "attachments",
-      "name": "attachments_group_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "group_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
       "name": "attachments_home_number_unique",
       "nameExplicit": true,
       "columns": [
@@ -12228,53 +10953,6 @@
       ],
       "isUnique": true,
       "where": "\"number\" > 0",
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
-      "name": "attachments_share_code_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "share_code",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"share_code\" is not null",
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "devices",
-      "name": "devices_user_id_emailed_at_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "emailed_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -12307,73 +10985,6 @@
       "columns": [
         {
           "value": "secret_hash",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "sessions",
-      "name": "sessions_user_id_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "sessions",
-      "name": "sessions_user_id_ip_hash_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "ip_hash",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "sessions",
-      "name": "sessions_ip_subnet_hash_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "ip_subnet_hash",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -12610,11 +11221,11 @@
     {
       "schema": "public",
       "table": "lti_contexts",
-      "name": "lti_contexts_tenant_id_issuer_context_id_idx",
+      "name": "lti_contexts_organization_id_issuer_context_id_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -12703,26 +11314,6 @@
     },
     {
       "schema": "public",
-      "table": "passkey_challenges",
-      "name": "passkey_challenges_expires_at_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "expires_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
       "table": "passkeys",
       "name": "passkeys_user_id_idx",
       "nameExplicit": true,
@@ -12784,26 +11375,6 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "bundles_organization_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
       "name": "bundles_organization_id_seq_index",
       "nameExplicit": true,
       "columns": [
@@ -12816,26 +11387,6 @@
         },
         {
           "value": "seq",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
-      "name": "bundles_tenant_id_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -12878,26 +11429,6 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "bundles_updated_by_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "updated_by",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
       "name": "bundles_deleted_at_index",
       "nameExplicit": true,
       "columns": [
@@ -12918,7 +11449,27 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "bundles_organization_id_created_at_index",
+      "name": "bundles_link_code_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "link_code",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "connections",
+      "name": "connections_organization_id_idx",
       "nameExplicit": true,
       "columns": [
         {
@@ -12927,20 +11478,6 @@
           "asc": true,
           "nullsFirst": false,
           "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
         }
       ],
       "isUnique": false,
@@ -12952,31 +11489,11 @@
     {
       "schema": "public",
       "table": "connections",
-      "name": "connections_tenant_id_idx",
+      "name": "connections_organization_id_kind_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "connections",
-      "name": "connections_tenant_id_kind_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13113,26 +11630,6 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "invitations_tenant_id_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "invitations",
       "name": "invitations_email_idx",
       "nameExplicit": true,
       "columns": [
@@ -13153,18 +11650,18 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "invitations_org_status_idx",
+      "name": "invitations_channel_id_email_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "organization_id",
+          "value": "channel_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
         },
         {
-          "value": "status",
+          "value": "email",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13200,78 +11697,11 @@
     {
       "schema": "public",
       "table": "memberships",
-      "name": "memberships_created_by_idx",
+      "name": "memberships_channel_id_role_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "created_by",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "memberships_updated_by_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "updated_by",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "memberships_tenant_id_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "memberships_channel_org_role_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "channel_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "organization_id",
+          "value": "channel_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13279,40 +11709,6 @@
         },
         {
           "value": "role",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "memberships_org_user_tenant_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "tenant_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13357,17 +11753,10 @@
           "asc": true,
           "nullsFirst": false,
           "opclass": null
-        },
-        {
-          "value": "read_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
         }
       ],
       "isUnique": false,
-      "where": null,
+      "where": "\"read_at\" is null",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -13388,7 +11777,14 @@
         {
           "value": "created_at",
           "isExpression": false,
-          "asc": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
           "nullsFirst": false,
           "opclass": null
         }
@@ -13402,11 +11798,38 @@
     {
       "schema": "public",
       "table": "notifications",
-      "name": "notifications_subject_index",
+      "name": "notifications_user_subject_index",
       "nameExplicit": true,
       "columns": [
         {
+          "value": "user_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
           "value": "subject_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "notifications",
+      "name": "notifications_organization_id_index",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13521,200 +11944,6 @@
     },
     {
       "schema": "public",
-      "table": "organizations",
-      "name": "organizations_name_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "name",
-          "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
-      "name": "organizations_created_at_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
-      "name": "organizations_created_by_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "created_by",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
-      "name": "organizations_updated_by_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "updated_by",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "push_subscriptions",
-      "name": "push_subscriptions_user_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "requests_emails",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "email",
-          "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "requests_created_at",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "requests_unique_signup_email_kind",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "lower(\"email\")",
-          "isExpression": true,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "kind",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"kind\" in ('waitlist', 'info')",
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "seen_by",
-      "name": "seen_by_user_product_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "product_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
       "table": "seen_by",
       "name": "seen_by_created_at_index",
       "nameExplicit": true,
@@ -13776,31 +12005,11 @@
     {
       "schema": "public",
       "table": "api_keys",
-      "name": "api_keys_tenant_id_idx",
+      "name": "api_keys_organization_id_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "service_accounts",
-      "name": "service_accounts_tenant_id_idx",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13820,7 +12029,7 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13862,12 +12071,12 @@
     },
     {
       "schema": "public",
-      "table": "tenants",
-      "name": "tenants_kind_index",
+      "table": "submissions",
+      "name": "submissions_emails",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "kind",
+          "value": "email",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13882,12 +12091,12 @@
     },
     {
       "schema": "public",
-      "table": "tenants",
-      "name": "tenants_status_index",
+      "table": "submissions",
+      "name": "submissions_created_at",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "status",
+          "value": "created_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -13896,6 +12105,33 @@
       ],
       "isUnique": false,
       "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "submissions_unique_signup_email_kind",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "lower(\"email\")",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "kind",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"kind\" in ('waitlist', 'info')",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -13915,7 +12151,7 @@
         }
       ],
       "isUnique": false,
-      "where": null,
+      "where": "\"expires_at\" is not null",
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -13929,7 +12165,7 @@
         {
           "value": "created_at",
           "isExpression": false,
-          "asc": false,
+          "asc": true,
           "nullsFirst": false,
           "opclass": null
         }
@@ -14037,11 +12273,11 @@
     {
       "schema": "public",
       "table": "identities",
-      "name": "identities_lti_tenant_subject_idx",
+      "name": "identities_lti_organization_subject_idx",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -14077,27 +12313,7 @@
         {
           "value": "name",
           "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "users",
-      "name": "users_email_index",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "email",
-          "isExpression": false,
-          "asc": false,
+          "asc": true,
           "nullsFirst": false,
           "opclass": null
         }
@@ -14116,26 +12332,6 @@
       "columns": [
         {
           "value": "created_at",
-          "isExpression": false,
-          "asc": false,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "yjs_documents",
-      "name": "idx_yjs_docs_tenant",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "tenant_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -14205,11 +12401,11 @@
     {
       "schema": "public",
       "table": "yjs_updates",
-      "name": "idx_yjs_updates_tenant",
+      "name": "idx_yjs_updates_org",
       "nameExplicit": true,
       "columns": [
         {
-          "value": "tenant_id",
+          "value": "organization_id",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -14254,23 +12450,6 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "attachments",
-      "name": "attachments_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "entityType": "fks"
     },
     {
@@ -14344,16 +12523,31 @@
     {
       "schema": "public",
       "table": "attachments",
-      "name": "attachments_Ytb3N4m0pWsH_fkey",
+      "name": "attachments_file_replaced_by_actors_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
+        "file_replaced_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "actors",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "attachments",
+      "name": "attachments_organization_id_organizations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -14431,13 +12625,13 @@
     {
       "schema": "public",
       "table": "tokens",
-      "name": "tokens_tenant_id_tenants_id_fkey",
+      "name": "tokens_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -14455,23 +12649,6 @@
       ],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "tokens",
-      "name": "tokens_identity_id_identities_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "identity_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "identities",
       "columnsTo": [
         "id"
       ],
@@ -14652,23 +12829,6 @@
     {
       "schema": "public",
       "table": "lti_contexts",
-      "name": "lti_contexts_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "lti_contexts",
       "name": "lti_contexts_connection_id_connections_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -14720,16 +12880,14 @@
     {
       "schema": "public",
       "table": "lti_contexts",
-      "name": "lti_contexts_GWuG77TCefJB_fkey",
+      "name": "lti_contexts_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -14790,23 +12948,6 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "bundles_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "bundles",
       "name": "bundles_created_by_actors_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -14858,16 +12999,14 @@
     {
       "schema": "public",
       "table": "bundles",
-      "name": "bundles_PnjArP7DCkuo_fkey",
+      "name": "bundles_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -14877,13 +13016,13 @@
     {
       "schema": "public",
       "table": "connections",
-      "name": "connections_tenant_id_tenants_id_fkey",
+      "name": "connections_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -14996,40 +13135,6 @@
     {
       "schema": "public",
       "table": "lti_resource_links",
-      "name": "lti_resource_links_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "lti_resource_links",
-      "name": "lti_resource_links_installation_id_service_accounts_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "installation_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "service_accounts",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "lti_resource_links",
       "name": "lti_resource_links_created_by_actors_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -15064,16 +13169,33 @@
     {
       "schema": "public",
       "table": "lti_resource_links",
-      "name": "lti_resource_links_jzaKxRic30uH_fkey",
+      "name": "lti_resource_links_ulcEO8xUJ6Pk_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
+        "organization_id",
+        "installation_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "service_accounts",
+      "columnsTo": [
+        "organization_id",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_resource_links",
+      "name": "lti_resource_links_organization_id_organizations_id_fkey",
+      "nameExplicit": false,
+      "columns": [
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -15117,23 +13239,6 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "invitations_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "invitations",
       "name": "invitations_user_id_users_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -15151,37 +13256,18 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "invitations_Yt9Bq6Kr3lB9_fkey",
+      "name": "invitations_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "memberships",
-      "name": "memberships_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "entityType": "fks"
     },
     {
@@ -15238,16 +13324,14 @@
     {
       "schema": "public",
       "table": "memberships",
-      "name": "memberships_Yta3VHtyCTj4_fkey",
+      "name": "memberships_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -15324,34 +13408,15 @@
     },
     {
       "schema": "public",
-      "table": "product_numbering",
-      "name": "product_numbering_tenant_id_tenants_id_fkey",
+      "table": "notifications",
+      "name": "notifications_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "product_numbering",
-      "name": "product_numbering_itamjET4RDM6_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -15361,13 +13426,13 @@
     {
       "schema": "public",
       "table": "oauth_clients",
-      "name": "oauth_clients_tenant_id_tenants_id_fkey",
+      "name": "oauth_clients_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -15412,23 +13477,6 @@
     {
       "schema": "public",
       "table": "organizations",
-      "name": "organizations_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
       "name": "organizations_created_by_actors_id_fkey",
       "nameExplicit": false,
       "columns": [
@@ -15462,19 +13510,19 @@
     },
     {
       "schema": "public",
-      "table": "push_subscriptions",
-      "name": "push_subscriptions_user_id_users_id_fkey",
+      "table": "organizations",
+      "name": "organizations_id_tenants_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "user_id"
+        "id"
       ],
       "schemaTo": "public",
-      "tableTo": "users",
+      "tableTo": "tenants",
       "columnsTo": [
         "id"
       ],
       "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
+      "onDelete": "NO ACTION",
       "entityType": "fks"
     },
     {
@@ -15497,30 +13545,13 @@
     {
       "schema": "public",
       "table": "api_keys",
-      "name": "api_keys_actor_id_actors_id_fkey",
+      "name": "api_keys_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "actor_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "actors",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "api_keys_tenant_id_tenants_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -15564,6 +13595,25 @@
     },
     {
       "schema": "public",
+      "table": "api_keys",
+      "name": "api_keys_hlwUhpuNepPA_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "organization_id",
+        "actor_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "service_accounts",
+      "columnsTo": [
+        "organization_id",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
       "table": "service_accounts",
       "name": "service_accounts_id_actors_id_fkey",
       "nameExplicit": false,
@@ -15582,13 +13632,13 @@
     {
       "schema": "public",
       "table": "service_accounts",
-      "name": "service_accounts_tenant_id_tenants_id_fkey",
+      "name": "service_accounts_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -15637,6 +13687,23 @@
       "nameExplicit": false,
       "columns": [
         "updated_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "actors",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "submissions_approved_by_actors_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "approved_by"
       ],
       "schemaTo": "public",
       "tableTo": "actors",
@@ -15735,13 +13802,13 @@
     {
       "schema": "public",
       "table": "identities",
-      "name": "identities_tenant_id_tenants_id_fkey",
+      "name": "identities_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
+        "organization_id"
       ],
       "schemaTo": "public",
-      "tableTo": "tenants",
+      "tableTo": "organizations",
       "columnsTo": [
         "id"
       ],
@@ -15803,33 +13870,14 @@
     {
       "schema": "public",
       "table": "yjs_documents",
-      "name": "yjs_documents_tenant_id_tenants_id_fkey",
+      "name": "yjs_documents_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "yjs_documents",
-      "name": "yjs_documents_HY8MgE0sbYNM_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -15839,33 +13887,14 @@
     {
       "schema": "public",
       "table": "yjs_updates",
-      "name": "yjs_updates_tenant_id_tenants_id_fkey",
+      "name": "yjs_updates_organization_id_organizations_id_fkey",
       "nameExplicit": false,
       "columns": [
-        "tenant_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "tenants",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "yjs_updates",
-      "name": "yjs_updates_Yt7qMI3dLu4u_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "tenant_id",
         "organization_id"
       ],
       "schemaTo": "public",
       "tableTo": "organizations",
       "columnsTo": [
-        "tenant_id",
         "id"
       ],
       "onUpdate": "NO ACTION",
@@ -15907,22 +13936,22 @@
     },
     {
       "schema": "public",
-      "table": "product_numbering",
-      "name": "product_numbering_pkey",
+      "table": "oidc_payloads",
+      "name": "oidc_payloads_pkey",
       "columns": [
-        "channel_id",
-        "product_type"
+        "type",
+        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "schema": "public",
-      "table": "oidc_payloads",
-      "name": "oidc_payloads_pkey",
+      "table": "seen_by",
+      "name": "seen_by_pkey",
       "columns": [
-        "type",
-        "id"
+        "user_id",
+        "product_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -16053,7 +14082,7 @@
       "table": "channel_counters",
       "name": "channel_counters_pkey",
       "columns": [
-        "channel_key"
+        "channel_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -16080,8 +14109,8 @@
     },
     {
       "schema": "public",
-      "table": "sync_bulk_markers",
-      "name": "sync_bulk_markers_pkey",
+      "table": "sync_bulk_writes",
+      "name": "sync_bulk_writes_pkey",
       "columns": [
         "id"
       ],
@@ -16200,36 +14229,6 @@
     },
     {
       "schema": "public",
-      "table": "push_subscriptions",
-      "name": "push_subscriptions_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "requests",
-      "name": "requests_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "seen_by",
-      "name": "seen_by_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
       "table": "api_keys",
       "name": "api_keys_pkey",
       "columns": [
@@ -16242,6 +14241,16 @@
       "schema": "public",
       "table": "service_accounts",
       "name": "service_accounts_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "submissions_pkey",
       "columns": [
         "id"
       ],
@@ -16321,10 +14330,10 @@
     {
       "schema": "public",
       "table": "invitations",
-      "name": "invitations_tenant_email_ctx",
+      "name": "invitations_organization_email_ctx",
       "nameExplicit": true,
       "columns": [
-        "tenant_id",
+        "organization_id",
         "email",
         "channel_id"
       ],
@@ -16337,7 +14346,7 @@
       "name": "memberships_unique_channel",
       "nameExplicit": true,
       "columns": [
-        "tenant_id",
+        "organization_id",
         "user_id",
         "channel_id"
       ],
@@ -16347,33 +14356,9 @@
     {
       "schema": "public",
       "table": "organizations",
-      "name": "organizations_tenant_id_key",
+      "name": "organizations_slug_key",
       "nameExplicit": true,
       "columns": [
-        "tenant_id"
-      ],
-      "nullsNotDistinct": false,
-      "entityType": "uniques"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
-      "name": "organizations_tenant_id_unique",
-      "nameExplicit": true,
-      "columns": [
-        "tenant_id",
-        "id"
-      ],
-      "nullsNotDistinct": false,
-      "entityType": "uniques"
-    },
-    {
-      "schema": "public",
-      "table": "organizations",
-      "name": "organizations_tenant_id_slug_key",
-      "nameExplicit": true,
-      "columns": [
-        "tenant_id",
         "slug"
       ],
       "nullsNotDistinct": false,
@@ -16381,11 +14366,12 @@
     },
     {
       "schema": "public",
-      "table": "push_subscriptions",
-      "name": "push_subscriptions_endpoint_key",
-      "nameExplicit": false,
+      "table": "service_accounts",
+      "name": "service_accounts_organization_id_unique",
+      "nameExplicit": true,
       "columns": [
-        "endpoint"
+        "organization_id",
+        "id"
       ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
@@ -16436,23 +14422,149 @@
     },
     {
       "schema": "public",
+      "table": "activities",
+      "name": "activities_entity_type_check",
+      "value": "\"entity_type\" IN ('user', 'organization', 'attachment', 'bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_resource_type_check",
+      "value": "\"resource_type\" IN ('submission', 'membership', 'invitation', 'tenant', 'system_role', 'service_account', 'api_key', 'oauth_client')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_action_check",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_kind_check",
+      "value": "\"kind\" IN ('content', 'access', 'admin', 'auth')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_outcome_check",
+      "value": "\"outcome\" IN ('success', 'denied', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_source_check",
+      "value": "\"source\" IN ('request', 'job', 'none', 'legacy')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "activities",
+      "name": "activities_proof_type_check",
+      "value": "\"proof_type\" IN ('session', 'api_key', 'access_token')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "actors",
+      "name": "actors_kind_check",
+      "value": "\"kind\" IN ('user', 'service_account')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
       "table": "attachments",
-      "name": "attachments_shared_check",
-      "value": "\"shared\" = (\"share_code\" is not null)",
+      "name": "attachments_entity_type_check",
+      "value": "\"entity_type\" IN ('attachment')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_kind_check",
+      "value": "\"kind\" IN ('regular', 'mfa')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_device_type_check",
+      "value": "\"device_type\" IN ('desktop', 'mobile')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_auth_method_check",
+      "value": "\"auth_method\" IN ('passkey', 'magic', 'anonymous', 'lti', 'surfconext')",
       "entityType": "checks"
     },
     {
       "schema": "public",
       "table": "sessions",
       "name": "sessions_revocation_reason_check",
+      "value": "\"revocation_reason\" IN ('sign_out', 'other_session', 'mfa_enabled', 'admin_revoke', 'session_cap', 'replaced', 'iframe_closed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_stepped_up_via_check",
+      "value": "\"stepped_up_via\" IN ('passkey', 'totp', 'email', 'sso')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_revoked_reason_check",
       "value": "(\"revoked_at\" IS NULL) = (\"revocation_reason\" IS NULL)",
       "entityType": "checks"
     },
     {
       "schema": "public",
       "table": "tokens",
+      "name": "tokens_kind_check",
+      "value": "\"kind\" IN ('invitation', 'magic', 'mfa-challenge', 'sso-add-identity', 'step-up', 'lti-registration', 'lti-tool-registration', 'lti-launch', 'lti-nonce', 'lti-handoff')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "tokens",
+      "name": "tokens_auth_method_check",
+      "value": "\"auth_method\" IN ('passkey', 'magic', 'anonymous', 'lti', 'surfconext')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "tokens",
       "name": "tokens_subject_check",
-      "value": "(\"email\" IS NULL) <> (\"tenant_id\" IS NULL)",
+      "value": "(\"email\" IS NULL) <> (\"organization_id\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "tokens",
+      "name": "tokens_invitation_check",
+      "value": "\"kind\" <> 'invitation' OR \"invitation_id\" IS NOT NULL",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_contexts",
+      "name": "lti_contexts_channel_type_check",
+      "value": "\"channel_type\" IN ('organization')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_contexts",
+      "name": "lti_contexts_import_issue_check",
+      "value": "\"import_issue\" IN ('register_again', 'address_rejected', 'scope_not_granted', 'token_rejected', 'members_rejected', 'retrying', 'failed', 'too_many_members', 'unreadable_members', 'member_limit', 'no_role', 'inactive')",
       "entityType": "checks"
     },
     {
@@ -16464,9 +14576,93 @@
     },
     {
       "schema": "public",
+      "table": "passkey_challenges",
+      "name": "passkey_challenges_purpose_check",
+      "value": "\"purpose\" IN ('registration', 'authentication', 'mfa', 'step-up')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "passkeys",
+      "name": "passkeys_device_type_check",
+      "value": "\"device_type\" IN ('desktop', 'mobile')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "bundles",
+      "name": "bundles_entity_type_check",
+      "value": "\"entity_type\" IN ('bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "bundles",
+      "name": "bundles_status_check",
+      "value": "\"status\" IN ('building', 'ready', 'failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "connections",
+      "name": "connections_status_check",
+      "value": "\"status\" IN ('pending', 'active', 'disabled')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
       "table": "connections",
       "name": "connections_kind_check",
       "value": "(\"kind\" = 'sso' AND \"federation\" IS NOT NULL) OR (\"kind\" = 'lti' AND \"issuer\" IS NOT NULL AND \"private_jwk\" IS NOT NULL AND (\"client_id\" IS NOT NULL OR \"status\" = 'pending'))",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sync_incidents",
+      "name": "sync_incidents_reason_check",
+      "value": "\"reason\" IN ('requested', 'lost_slot', 'lost_counters', 'wrong_counters', 'interrupted', 'bulk_write')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "sync_state",
+      "name": "sync_state_requested_check",
+      "value": "\"requested\" IN ('verify', 'rebuild')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_installations",
+      "name": "lti_installations_released_fields_check",
+      "value": "\"released_fields\" <@ ARRAY['name', 'email', 'picture']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_installations",
+      "name": "lti_installations_channel_types_check",
+      "value": "\"channel_types\" <@ ARRAY['organization']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_installations",
+      "name": "lti_installations_granted_scopes_check",
+      "value": "\"granted_scopes\" <@ ARRAY['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_resource_links",
+      "name": "lti_resource_links_channel_type_check",
+      "value": "\"channel_type\" IN ('organization')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "lti_resource_links",
+      "name": "lti_resource_links_audience_check",
+      "value": "\"audience\" IN ('members', 'editors')",
       "entityType": "checks"
     },
     {
@@ -16479,8 +14675,36 @@
     {
       "schema": "public",
       "table": "invitations",
+      "name": "invitations_channel_type_check",
+      "value": "\"channel_type\" IN ('organization')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "invitations",
+      "name": "invitations_status_check",
+      "value": "\"status\" IN ('draft', 'pending', 'declined')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "invitations",
       "name": "invitations_channel_id_check",
       "value": "(\"channel_type\" = 'organization' AND \"channel_id\" IS NOT DISTINCT FROM \"organization_id\")",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "invitations",
+      "name": "invitations_role_check",
+      "value": "(\"channel_type\" = 'organization' AND \"role\" IN ('admin', 'member'))",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "memberships",
+      "name": "memberships_channel_type_check",
+      "value": "\"channel_type\" IN ('organization')",
       "entityType": "checks"
     },
     {
@@ -16492,9 +14716,135 @@
     },
     {
       "schema": "public",
+      "table": "memberships",
+      "name": "memberships_role_check",
+      "value": "(\"channel_type\" = 'organization' AND \"role\" IN ('admin', 'member'))",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "notification_preferences",
+      "name": "notification_preferences_digest_check",
+      "value": "\"digest\" IN ('off', 'daily', 'weekly')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "notifications",
+      "name": "notifications_kind_check",
+      "value": "\"kind\" IN ('mention', 'comment', 'reply', 'bundle.ready', 'bundle.failed')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "notifications",
+      "name": "notifications_product_type_check",
+      "value": "\"product_type\" IN ('attachment', 'bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "notifications",
+      "name": "notifications_channel_type_check",
+      "value": "\"channel_type\" IN ('organization')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "oauth_clients",
+      "name": "oauth_clients_requested_scopes_check",
+      "value": "\"requested_scopes\" <@ ARRAY['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
       "table": "oauth_clients",
       "name": "oauth_clients_lti_check",
       "value": "(\"lti_tool_config\" IS NULL) = (\"initiate_login_uri\" IS NULL) AND (\"lti_tool_config\" IS NULL OR \"jwks_uri\" IS NOT NULL)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "signing_keys",
+      "name": "signing_keys_status_check",
+      "value": "\"status\" IN ('next', 'current', 'previous')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "organizations",
+      "name": "organizations_entity_type_check",
+      "value": "\"entity_type\" IN ('organization')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "organizations",
+      "name": "organizations_default_language_code_check",
+      "value": "\"default_language_code\" IN ('en')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "organizations",
+      "name": "organizations_language_codes_check",
+      "value": "\"language_codes\" <@ ARRAY['en']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "organizations",
+      "name": "organizations_slug_check",
+      "value": "\"slug\" = lower(\"slug\")",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "seen_by",
+      "name": "seen_by_product_type_check",
+      "value": "\"product_type\" IN ('attachment', 'bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "api_keys",
+      "name": "api_keys_scopes_check",
+      "value": "\"scopes\" <@ ARRAY['organization:read', 'organization:write', 'attachment:read', 'attachment:write', 'bundle:read', 'bundle:write', 'member:read']::varchar[]",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "service_accounts",
+      "name": "service_accounts_status_check",
+      "value": "\"status\" IN ('pending', 'active', 'disabled')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "submissions",
+      "name": "submissions_kind_check",
+      "value": "\"kind\" IN ('waitlist', 'info', 'contact')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "system_roles",
+      "name": "system_roles_role_check",
+      "value": "\"role\" IN ('admin')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "tenants",
+      "name": "tenants_kind_check",
+      "value": "\"kind\" IN ('live', 'test', 'demo')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "tenants",
+      "name": "tenants_status_check",
+      "value": "\"status\" IN ('active', 'suspended', 'deleted')",
       "entityType": "checks"
     },
     {
@@ -16506,6 +14856,48 @@
     },
     {
       "schema": "public",
+      "table": "identities",
+      "name": "identities_kind_check",
+      "value": "\"kind\" IN ('sso', 'lti')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_entity_type_check",
+      "value": "\"entity_type\" IN ('user')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_language_code_check",
+      "value": "\"language_code\" IN ('en')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_contrast_check",
+      "value": "\"contrast\" IN ('system', 'more')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "yjs_documents",
+      "name": "yjs_documents_entity_type_check",
+      "value": "\"entity_type\" IN ('attachment', 'bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "yjs_updates",
+      "name": "yjs_updates_entity_type_check",
+      "value": "\"entity_type\" IN ('attachment', 'bundle')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
       "table": "attachments",
       "name": "attachments_tenant_policy",
       "as": "PERMISSIVE",
@@ -16513,7 +14905,7 @@
       "roles": [
         "public"
       ],
-      "using": "\n    \n  COALESCE((SELECT current_setting('app.tenant_id', true)), '') != ''\n  AND \"attachments\".\"tenant_id\" = (SELECT current_setting('app.tenant_id', true))\n\n    AND (\"attachments\".\"deleted_at\" IS NULL OR (SELECT current_setting('app.include_deleted', true)) = 'true')\n  ",
+      "using": "\"attachments\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -16526,7 +14918,7 @@
       "roles": [
         "public"
       ],
-      "using": "\n    \n  COALESCE((SELECT current_setting('app.tenant_id', true)), '') != ''\n  AND \"bundles\".\"tenant_id\" = (SELECT current_setting('app.tenant_id', true))\n\n    AND (\"bundles\".\"deleted_at\" IS NULL OR (SELECT current_setting('app.include_deleted', true)) = 'true')\n  ",
+      "using": "\"bundles\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -16539,7 +14931,7 @@
       "roles": [
         "public"
       ],
-      "using": "\n    \n  COALESCE((SELECT current_setting('app.tenant_id', true)), '') != ''\n  AND \"yjs_documents\".\"tenant_id\" = (SELECT current_setting('app.tenant_id', true))\n\n    \n  ",
+      "using": "\"yjs_documents\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)",
       "withCheck": null,
       "entityType": "policies"
     },
@@ -16552,7 +14944,7 @@
       "roles": [
         "public"
       ],
-      "using": "\n    \n  COALESCE((SELECT current_setting('app.tenant_id', true)), '') != ''\n  AND \"yjs_updates\".\"tenant_id\" = (SELECT current_setting('app.tenant_id', true))\n\n    \n  ",
+      "using": "\"yjs_updates\".\"organization_id\" = (SELECT NULLIF(current_setting('app.organization_id', true), '')::uuid)",
       "withCheck": null,
       "entityType": "policies"
     }
