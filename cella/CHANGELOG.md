@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.56.0](https://github.com/cellajs/cella/compare/0.55.0...0.56.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* a channel page's More button holds its settings tab, which opens in a wide sheet, and the membership rows the Joined button showed ([#2145](https://github.com/cellajs/cella/issues/2145))
+* a description's table is a block table whose cells hold blocks, dependencies move up with BlockNote 0.59, engines.node is a range, and the tenants table shows a slug ([#2144](https://github.com/cellajs/cella/issues/2144))
+* a side-effect producer is one function in a file named for its block, a hand-written step runs on a database without triggers, and the migration history is one baseline again ([#2142](https://github.com/cellajs/cella/issues/2142))
+* indexes no query reads are dropped, a counter row is keyed by its channel's uuid, and lists of enum values are varchar arrays ([#2139](https://github.com/cellajs/cella/issues/2139))
+* the CLI is 0.25.0, where the style check also flags mint, counted signal, spread window and lost case ([#2137](https://github.com/cellajs/cella/issues/2137))
+* an activity no row change makes is an act, and the docs call what a monitor receives a named event ([#2136](https://github.com/cellajs/cella/issues/2136))
+* stored rows are deleted, tokens are issued, the sync engine keeps sync counters, and an operation function follows its operationId ([#2135](https://github.com/cellajs/cella/issues/2135))
+* refuse is reject and answer is response in every file, path and locale key, and an upgrade renames an app's own lines before it merges ([#2133](https://github.com/cellajs/cella/issues/2133))
+* an organization opens at /@slug, a short link is /+code, and a tenant's id is its organization's id with API paths at /organizations/{organizationId} ([#2132](https://github.com/cellajs/cella/issues/2132))
+* a video link card plays the player its page declares on click, Transloadit copies card pictures as WebP, and a page the API cannot read adds nothing ([#2128](https://github.com/cellajs/cella/issues/2128))
+* every app sends a monitor the same facts, the View menu lists columns a narrow screen hides, an app adds paragraphs to the privacy text, and the app shape runs on every template PR ([#2130](https://github.com/cellajs/cella/issues/2130))
+* a share dialog opens through openShareDialog and ?shared=true lists only open shares, a picture's file actions offer Crop & rotate and Annotate, and a system admin edits a user's name ([#2125](https://github.com/cellajs/cella/issues/2125))
+* a system admin approves a waitlist entry into its own organization or a picked one, and the system invite is removed ([#2123](https://github.com/cellajs/cella/issues/2123))
+* **infra:** CLI 0.22.0: a runtime secret lists its images, and a release tag deploys only a commit that states its version ([#2122](https://github.com/cellajs/cella/issues/2122))
+* **lti:** any role's first launch sets up an LTI context, contexts filter by channel, and an app names its launch link ([#2121](https://github.com/cellajs/cella/issues/2121))
+* the release checks the whole catalog in the migrations' transaction, one kit writes each function and trigger, and every enum column has a CHECK ([#2119](https://github.com/cellajs/cella/issues/2119))
+* app and docs search run on the list search's dialog, a failed fetch shows in place, and a system admin sees whom it shares an organization with ([#2120](https://github.com/cellajs/cella/issues/2120))
+* a tenant is created with its organization, the relay trusts the API-signed token, a per-user store registers itself, and people are read with `member:read` ([#2118](https://github.com/cellajs/cella/issues/2118))
+* a new table migrates in one release, a new app has its storage region, and template tests sign in a member that reads ([#2112](https://github.com/cellajs/cella/issues/2112))
+* every write dispatches its event, RLS checks only the tenant, a passkey sign-in is a factor proof, and five bugs a docs review found ([#2116](https://github.com/cellajs/cella/issues/2116))
+
+### 🎉 New features
+
+* a channel page's More button holds its settings tab, which opens in a wide sheet, and the membership rows the Joined button showed ([#2145](https://github.com/cellajs/cella/issues/2145)) ([1089ea2](https://github.com/cellajs/cella/commit/1089ea2a990a9de256ff90ad60a5c901a341d127))
+* a channel tab can open in a dialog over the tab on screen, LTI tabs included ([#2140](https://github.com/cellajs/cella/issues/2140)) ([3be8c0c](https://github.com/cellajs/cella/commit/3be8c0cc89748664d3a623491d99fddfaab777dd))
+* a description's table is a block table whose cells hold blocks, dependencies move up with BlockNote 0.59, engines.node is a range, and the tenants table shows a slug ([#2144](https://github.com/cellajs/cella/issues/2144)) ([eecb8ff](https://github.com/cellajs/cella/commit/eecb8ffc780d92f18800dc80266157664c4dbbda))
+* a share dialog opens through openShareDialog and ?shared=true lists only open shares, a picture's file actions offer Crop & rotate and Annotate, and a system admin edits a user's name ([#2125](https://github.com/cellajs/cella/issues/2125)) ([22ccf18](https://github.com/cellajs/cella/commit/22ccf18198a140c9c0d92dfe14035a77a484d875))
+* a system admin approves a waitlist entry into its own organization or a picked one, and the system invite is removed ([#2123](https://github.com/cellajs/cella/issues/2123)) ([da118c1](https://github.com/cellajs/cella/commit/da118c18f58736ab680f6c3a1cf60b373003f200))
+* a tenant is created with its organization, the relay trusts the API-signed token, a per-user store registers itself, and people are read with `member:read` ([#2118](https://github.com/cellajs/cella/issues/2118)) ([7a752ea](https://github.com/cellajs/cella/commit/7a752ea0a36942edc9d5e9bb9b10f77db6cfb844))
+* a video link card plays the player its page declares on click, Transloadit copies card pictures as WebP, and a page the API cannot read adds nothing ([#2128](https://github.com/cellajs/cella/issues/2128)) ([b4d5b07](https://github.com/cellajs/cella/commit/b4d5b0794bfabb9d3193a3b04c7ef126b3a67f35))
+* an organization opens at /[@slug](https://github.com/slug), a short link is /+code, and a tenant's id is its organization's id with API paths at /organizations/{organizationId} ([#2132](https://github.com/cellajs/cella/issues/2132)) ([b62ced5](https://github.com/cellajs/cella/commit/b62ced5a20c28ed21c042019b4753e79f6bb389d))
+* an owned attachment embedding keeps unreferenced files homed at an upload target, and the privacy page says so ([#2126](https://github.com/cellajs/cella/issues/2126)) ([af3bbb0](https://github.com/cellajs/cella/commit/af3bbb03bc8203f1abf350e61e4d10f196b66ad4))
+* app and docs search run on the list search's dialog, a failed fetch shows in place, and a system admin sees whom it shares an organization with ([#2120](https://github.com/cellajs/cella/issues/2120)) ([8f6e3de](https://github.com/cellajs/cella/commit/8f6e3de33cfbd3045ada5c4afdc21e9ba3d1d1fd))
+* every app sends a monitor the same facts, the View menu lists columns a narrow screen hides, an app adds paragraphs to the privacy text, and the app shape runs on every template PR ([#2130](https://github.com/cellajs/cella/issues/2130)) ([fec7b5b](https://github.com/cellajs/cella/commit/fec7b5bcaa5bfe2d2703df540e4ee9eb47287d06))
+* every write dispatches its event, RLS checks only the tenant, a passkey sign-in is a factor proof, and five bugs a docs review found ([#2116](https://github.com/cellajs/cella/issues/2116)) ([53cf2d8](https://github.com/cellajs/cella/commit/53cf2d8b116cc0c1bf8dd908d278eb227e167dc1))
+* **infra:** CLI 0.22.0: a runtime secret lists its images, and a release tag deploys only a commit that states its version ([#2122](https://github.com/cellajs/cella/issues/2122)) ([7b9b151](https://github.com/cellajs/cella/commit/7b9b151cb77ec480fcff5acc9944b29dd4f35fab))
+* **lti:** any role's first launch sets up an LTI context, contexts filter by channel, and an app names its launch link ([#2121](https://github.com/cellajs/cella/issues/2121)) ([325f25a](https://github.com/cellajs/cella/commit/325f25a45e2f9cbeaaa1c3927d46026929dcdb8b))
+* offline hints say what waits for a connection, in the search options, the export item, beside save buttons, in the share link form and in toasts that name the act ([#2147](https://github.com/cellajs/cella/issues/2147)) ([d87223b](https://github.com/cellajs/cella/commit/d87223bfaeface416e8156890ba948bb6ff85dbe))
+* refuse is reject and answer is response in every file, path and locale key, and an upgrade renames an app's own lines before it merges ([#2133](https://github.com/cellajs/cella/issues/2133)) ([fca22b5](https://github.com/cellajs/cella/commit/fca22b5d27836d5569ca7348eac808398413f4a6))
+* stored rows are deleted, tokens are issued, the sync engine keeps sync counters, and an operation function follows its operationId ([#2135](https://github.com/cellajs/cella/issues/2135)) ([f0bef87](https://github.com/cellajs/cella/commit/f0bef8764701f2fc5867ec91cd4ba1791f8a0dab))
+* the release checks the whole catalog in the migrations' transaction, one kit writes each function and trigger, and every enum column has a CHECK ([#2119](https://github.com/cellajs/cella/issues/2119)) ([2419479](https://github.com/cellajs/cella/commit/241947991f38c8a26c5f2ca51a4cac4c5f3893c1))
+
+
+### 🐞 Bug fixes
+
+* a new table migrates in one release, a new app has its storage region, and template tests sign in a member that reads ([#2112](https://github.com/cellajs/cella/issues/2112)) ([26d2082](https://github.com/cellajs/cella/commit/26d20829688285301231bff5bad7b265acf24242))
+* **lti:** an ended course leaves no empty organization seat, and shorter deployment docs ([#2115](https://github.com/cellajs/cella/issues/2115)) ([d968f70](https://github.com/cellajs/cella/commit/d968f70c402976460405b7c2c7a4f73580e3c18d))
+* **security:** a create replay returns only rows the caller reads, and ten more query fixes ([#2113](https://github.com/cellajs/cella/issues/2113)) ([01f93bf](https://github.com/cellajs/cella/commit/01f93bf4044948ed3aff9b9e85f60192ae6d4b27))
+* storybook core moves to 11.1.0 with its addons, and the tenant edit sheet story gives its tenant an organization ([#2143](https://github.com/cellajs/cella/issues/2143)) ([9645ae6](https://github.com/cellajs/cella/commit/9645ae6009f210d34f2c5f1e5a25721d871b313a))
+* **tests:** the template's tests pass in an app without the test federation or an 'admin' role on every channel ([#2124](https://github.com/cellajs/cella/issues/2124)) ([7c0bacc](https://github.com/cellajs/cella/commit/7c0baccb24b4a860108d8cd07d19a4fbdd6cdb51))
+* the CDC event bus test reads a counter row by its channel's uuid ([#2141](https://github.com/cellajs/cella/issues/2141)) ([3f2453f](https://github.com/cellajs/cella/commit/3f2453f78e6df051e75cef791edc75c605562fcd))
+* the export dialog's offline story expects an enabled button, the more-menu alignment covers the page shapes four app upgrades met, the upgrade skill says the first run only stages, and five SQL literals go through literal() ([#2149](https://github.com/cellajs/cella/issues/2149)) ([2b4538e](https://github.com/cellajs/cella/commit/2b4538ec98ebe701140ef8c2c47aa769b7336c31))
+* the request span tests read organization roles from the fixtures, and six alignments gain the steps four app upgrades needed ([#2146](https://github.com/cellajs/cella/issues/2146)) ([02ae195](https://github.com/cellajs/cella/commit/02ae195206d994f48a902c499593c79901d876cd))
+* the template carries edits apps made to its retention job, five backend tests, knip, vitest and search ([#2127](https://github.com/cellajs/cella/issues/2127)) ([1697a7e](https://github.com/cellajs/cella/commit/1697a7ef332b0a805fe5562b579d6a268c35955a))
+* the upgrade skill states the command the CLI prints for a newer CLI, the reject alignment warns of joined names, and a test title reads right ([#2138](https://github.com/cellajs/cella/issues/2138)) ([7e5935e](https://github.com/cellajs/cella/commit/7e5935e39d1ad86d3498bfc20cd3851ad219da36))
+
+
+### 🔧 Small improvements
+
+* a side-effect producer is one function in a file named for its block, a hand-written step runs on a database without triggers, and the migration history is one baseline again ([#2142](https://github.com/cellajs/cella/issues/2142)) ([150e573](https://github.com/cellajs/cella/commit/150e573f2a6abd6256bfc0da43f706d65f770981))
+* an activity no row change makes is an act, and the docs call what a monitor receives a named event ([#2136](https://github.com/cellajs/cella/issues/2136)) ([ac57efa](https://github.com/cellajs/cella/commit/ac57efa1504986f2edfc03a8950d29a4a77e5647))
+* indexes no query reads are dropped, a counter row is keyed by its channel's uuid, and lists of enum values are varchar arrays ([#2139](https://github.com/cellajs/cella/issues/2139)) ([f6229be](https://github.com/cellajs/cella/commit/f6229be8e3f6d5edea34cbc97e5c86823ccc6c0c))
+* the More menu drops the buttons list and the spot after the title, and a tab sheet returns focus to the page's More button ([#2148](https://github.com/cellajs/cella/issues/2148)) ([62672c6](https://github.com/cellajs/cella/commit/62672c6e2b9d4705f5564f3214fbaa066a05c74a))
+* **yjs:** the relay reads product rows through their tables, and one rule for row stamps ([#2117](https://github.com/cellajs/cella/issues/2117)) ([23888dd](https://github.com/cellajs/cella/commit/23888ddae941af543f82a1a65dfb7432463c9f86))
+
+
+### 📖 Documentation
+
+* the pages describe organization URLs, /+code short links and the one id ([#2134](https://github.com/cellajs/cella/issues/2134)) ([7c195d3](https://github.com/cellajs/cella/commit/7c195d335cda3f4b8e89bb5da486bb3af39b775d))
+
+
+### 🏗️ Build & deps
+
+* **deps:** minor updates and audit overrides, and a list heading in settings shows no count ([#2129](https://github.com/cellajs/cella/issues/2129)) ([b4425cc](https://github.com/cellajs/cella/commit/b4425cc13904fc308cc2bbf23351efa9a4502b7a))
+* the CLI is 0.25.0, where the style check also flags mint, counted signal, spread window and lost case ([#2137](https://github.com/cellajs/cella/issues/2137)) ([8c0602d](https://github.com/cellajs/cella/commit/8c0602da495d70318979a2710e75918292391ffa))
+
 ## [0.55.0](https://github.com/cellajs/cella/compare/0.54.0...0.55.0) (2026-12-21)
 
 
