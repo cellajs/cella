@@ -15,6 +15,7 @@ import {
   type ProductEntityType,
 } from 'shared';
 import { channelTables } from '#/db/channel-tables.app';
+import { literal } from '#/db/sql-objects';
 import { tenantForeignKey } from '#/db/utils/tenant-foreign-key';
 
 type NotNullUuid = ReturnType<ReturnType<typeof uuid>['notNull']>;
@@ -111,7 +112,7 @@ export const membershipChannelIdCheck = (tableName: string, table: Record<string
     sql.join(
       appConfig.channelEntityTypes.map(
         (type) =>
-          sql`(${table.channelType} = ${sql.raw(`'${type}'`)} AND ${table.channelId} IS NOT DISTINCT FROM ${table[appConfig.entityIdColumnKeys[type]]})`,
+          sql`(${table.channelType} = ${sql.raw(literal(type))} AND ${table.channelId} IS NOT DISTINCT FROM ${table[appConfig.entityIdColumnKeys[type]]})`,
       ),
       sql` OR `,
     ),
@@ -123,8 +124,8 @@ export const channelRoleCheck = (tableName: string, table: { channelType: PgColu
     `${tableName}_role_check`,
     sql.join(
       appConfig.channelEntityTypes.map((type) => {
-        const declaredRoles = hierarchy.getRoles(type).map((role) => `'${role}'`);
-        return sql`(${table.channelType} = ${sql.raw(`'${type}'`)} AND ${table.role} IN (${sql.raw(declaredRoles.join(', '))}))`;
+        const declaredRoles = hierarchy.getRoles(type).map(literal);
+        return sql`(${table.channelType} = ${sql.raw(literal(type))} AND ${table.role} IN (${sql.raw(declaredRoles.join(', '))}))`;
       }),
       sql` OR `,
     ),

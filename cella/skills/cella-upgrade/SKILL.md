@@ -63,15 +63,15 @@ Resolve in this order. Pinned files never conflict (see Vocabulary).
 ## 3. Silent-damage sweep
 
 Auto-merge can drop fork lines in UNCONFLICTED files with no signal. Sweep after the merge, before
-shipping. With conflicts open the merge is still staged; a clean first run has already committed it
-(step 6), and both sides of the comparison move:
+shipping. The first run leaves the merge staged, with or without conflicts; once the second run has
+committed it (step 6), both sides of the comparison move:
 
 ```sh
-# conflicts open: the merge is staged, upstream is MERGE_HEAD
+# after the first run: the merge is staged, upstream is MERGE_HEAD
 git diff HEAD --stat             # staged result vs pre-merge HEAD
 git log -p MERGE_HEAD -1 --stat  # what upstream intended
 
-# clean run: the upgrade is committed, upstream is the commit the manifest records
+# after the second run: the upgrade is committed, upstream is the commit the manifest records
 upstream=$(node -p "require('./cella/cella.manifest.json').upstream.commit")
 git diff HEAD~1 --stat           # upgrade commit vs pre-merge HEAD
 git log -p "$upstream" -1 --stat # what upstream intended
@@ -119,9 +119,11 @@ marks feed `pnpm -s cella align report`, the outcome table of the PR description
 
 ## 6. Commit, then drift triage
 
-The CLI runs `pnpm install` and `pnpm check` before it commits the merge. A run whose check fails
-stops with the merge staged; breaking alignments that break the check are worked before the
-first commit. After fixing (and after conflict resolution), rerun `pnpm cella upgrade` to commit.
+The first run merges and stages, and runs nothing the merge brought. The next run stages every edit
+in the working tree, then runs `pnpm install` and `pnpm check` before it commits the merge. A run
+whose check fails stops with the merge staged; breaking alignments that break the check are worked
+before the first commit. After fixing (and after conflict resolution), rerun `pnpm cella upgrade` to
+commit.
 Never `git commit` the staged merge: a two-parent merge commit makes the squash-merged PR list the
 entire upstream history. The CLI squash-commits the staged delta as a single-parent commit and
 stops without pushing.
