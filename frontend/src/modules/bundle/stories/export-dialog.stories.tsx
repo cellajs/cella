@@ -88,11 +88,15 @@ export const CannotPack: Story = { render: () => form({ filesOff: 'c:export.file
 
 export const Offline: Story = {
   beforeEach: () => {
+    onExport.mockClear();
     onlineManager.setOnline(false);
   },
-  render: () => form(),
+  render: () => form({ onExport }),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /Export/ })).toBeDisabled();
+    const button = within(canvasElement).getByRole('button', { name: /Export/ });
+    await expect(button).toBeEnabled();
+    await userEvent.click(button);
+    await expect(onExport).not.toHaveBeenCalled();
   },
 };
 
