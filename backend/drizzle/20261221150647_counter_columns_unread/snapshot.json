@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "655b5ed5-2da5-4764-a131-04003954ba82",
+  "prevIds": [
+    "beb5689e-3b70-4f9d-beb7-a3dac36a5c15"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "channel_counters",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|public.channel_counters.updated_at",
+        "n|col|public.channel_counters.updated_at",
+        "e|col|public.channel_counters.updated_at"
+      ],
+      "reads": [
+        "n|tbl|public.channel_counters",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "product_counters",
+        "product_type"
+      ],
+      "writes": [
+        "s|col|public.product_counters.product_type",
+        "n|col|public.product_counters.product_type",
+        "e|col|public.product_counters.product_type"
+      ],
+      "reads": [
+        "n|tbl|public.product_counters",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"channel_counters\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_counters\",\"product_type\"]"
+    }
+  ]
+}

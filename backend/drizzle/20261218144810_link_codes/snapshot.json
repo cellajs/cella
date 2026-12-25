@@ -1,0 +1,221 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "28907c73-9edc-4da3-8f45-7a97ffba7635",
+  "prevIds": [
+    "27144d3b-034b-49cf-b41f-05a66c378141"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "product_numbering"
+      ],
+      "writes": [
+        "s|tbl|public.product_numbering",
+        "n|tbl|public.product_numbering",
+        "e|tbl|public.product_numbering",
+        "n|rel|public.product_numbering",
+        "n|type|public.product_numbering"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachments",
+        "link_code"
+      ],
+      "writes": [
+        "s|col|public.attachments.link_code",
+        "n|col|public.attachments.link_code",
+        "e|col|public.attachments.link_code"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "link_code"
+      ],
+      "writes": [
+        "s|col|public.bundles.link_code",
+        "n|col|public.bundles.link_code",
+        "e|col|public.bundles.link_code"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_link_code_unique"
+      ],
+      "writes": [
+        "s|idx|public.attachments_link_code_unique",
+        "n|idx|public.attachments_link_code_unique",
+        "e|idx|public.attachments_link_code_unique",
+        "n|rel|public.attachments_link_code_unique"
+      ],
+      "reads": [
+        "n|tbl|public.attachments",
+        "n|sch|public",
+        "n|col|public.attachments.link_code"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bundles",
+        "bundles_link_code_unique"
+      ],
+      "writes": [
+        "s|idx|public.bundles_link_code_unique",
+        "n|idx|public.bundles_link_code_unique",
+        "e|idx|public.bundles_link_code_unique",
+        "n|rel|public.bundles_link_code_unique"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.link_code"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "link_code",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "(random(0, 9)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1))",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bundles",
+        "name": "link_code",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "(random(0, 9)::text || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1) || substr('0123456789abcdefghijklmnopqrstuvwxyz', random(1, 36), 1))",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "attachments",
+        "name": "attachments_link_code_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "link_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bundles",
+        "name": "bundles_link_code_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "link_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"product_numbering\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_numbering\",\"tenant_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_numbering\",\"organization_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_numbering\",\"channel_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_numbering\",\"product_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"product_numbering\",\"last_number\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"product_numbering\",\"product_numbering_tenant_id_tenants_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"product_numbering\",\"product_numbering_itamjET4RDM6_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"product_numbering\",\"product_numbering_pkey\"]"
+    }
+  ]
+}

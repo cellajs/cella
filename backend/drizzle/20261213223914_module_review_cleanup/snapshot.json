@@ -1,0 +1,234 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "49d2d4b4-d1ad-4b5b-8187-4adf1dfc6e5f",
+  "prevIds": [
+    "d0273b38-d032-4619-89ba-aed46a4f0c4a"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_organization_id_index"
+      ],
+      "writes": [
+        "s|idx|public.attachments_organization_id_index",
+        "n|idx|public.attachments_organization_id_index",
+        "e|idx|public.attachments_organization_id_index",
+        "n|rel|public.attachments_organization_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.organization_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "attachments",
+        "attachments_group_id_index"
+      ],
+      "writes": [
+        "s|idx|public.attachments_group_id_index",
+        "n|idx|public.attachments_group_id_index",
+        "e|idx|public.attachments_group_id_index",
+        "n|rel|public.attachments_group_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.attachments",
+        "n|sch|public",
+        "e|col|public.attachments.group_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bundles",
+        "bundles_organization_id_index"
+      ],
+      "writes": [
+        "s|idx|public.bundles_organization_id_index",
+        "n|idx|public.bundles_organization_id_index",
+        "e|idx|public.bundles_organization_id_index",
+        "n|rel|public.bundles_organization_id_index"
+      ],
+      "reads": [
+        "e|tbl|public.bundles",
+        "n|sch|public",
+        "e|col|public.bundles.organization_id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bundles",
+        "bundles_organization_id_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.bundles_organization_id_created_at_index",
+        "n|idx|public.bundles_organization_id_created_at_index",
+        "e|idx|public.bundles_organization_id_created_at_index",
+        "n|rel|public.bundles_organization_id_created_at_index"
+      ],
+      "reads": [
+        "e|tbl|public.bundles",
+        "n|sch|public",
+        "e|col|public.bundles.organization_id",
+        "e|col|public.bundles.created_at",
+        "e|col|public.bundles.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "organizations",
+        "organizations_name_index"
+      ],
+      "writes": [
+        "s|idx|public.organizations_name_index",
+        "n|idx|public.organizations_name_index",
+        "e|idx|public.organizations_name_index",
+        "n|rel|public.organizations_name_index"
+      ],
+      "reads": [
+        "e|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.name"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "organizations",
+        "organizations_created_at_index"
+      ],
+      "writes": [
+        "s|idx|public.organizations_created_at_index",
+        "n|idx|public.organizations_created_at_index",
+        "e|idx|public.organizations_created_at_index",
+        "n|rel|public.organizations_created_at_index"
+      ],
+      "reads": [
+        "e|tbl|public.organizations",
+        "n|sch|public",
+        "e|col|public.organizations.created_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "ready_at"
+      ],
+      "writes": [
+        "s|col|public.bundles.ready_at",
+        "n|col|public.bundles.ready_at",
+        "e|col|public.bundles.ready_at"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "failure"
+      ],
+      "writes": [
+        "s|col|public.bundles.failure",
+        "n|col|public.bundles.failure",
+        "e|col|public.bundles.failure"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bundles",
+        "status"
+      ],
+      "writes": [
+        "s|colprop|public.bundles.status.default"
+      ],
+      "reads": [
+        "n|tbl|public.bundles",
+        "n|sch|public",
+        "n|col|public.bundles.status"
+      ],
+      "sqlHash": "a66f5fac261da6ca"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"bundles\",\"ready_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"bundles\",\"failure\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"attachments_organization_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"attachments_group_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"bundles_organization_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"bundles_organization_id_created_at_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"organizations_name_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"organizations_created_at_index\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"bundles\",\"status\"]",
+      "set": {
+        "default": "'building'"
+      }
+    }
+  ]
+}

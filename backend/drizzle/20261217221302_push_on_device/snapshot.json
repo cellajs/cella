@@ -1,0 +1,117 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "27f5cda0-d21a-4048-823d-ac21b923405e",
+  "prevIds": [
+    "22e0edb5-bcdd-4c54-bf60-24a5ff23ca33"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "push_subscriptions"
+      ],
+      "writes": [
+        "s|tbl|public.push_subscriptions",
+        "n|tbl|public.push_subscriptions",
+        "e|tbl|public.push_subscriptions",
+        "n|rel|public.push_subscriptions",
+        "n|type|public.push_subscriptions"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices",
+        "push_subscription"
+      ],
+      "writes": [
+        "s|col|public.devices.push_subscription",
+        "n|col|public.devices.push_subscription",
+        "e|col|public.devices.push_subscription"
+      ],
+      "reads": [
+        "n|tbl|public.devices",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "push_subscription",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"push_subscriptions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"endpoint\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"p256dh\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"auth\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"user_agent\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"push_subscriptions\",\"last_seen_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"push_subscriptions_user_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"push_subscriptions\",\"push_subscriptions_user_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"push_subscriptions\",\"push_subscriptions_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"push_subscriptions\",\"push_subscriptions_endpoint_key\"]"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "18c9028d-4e10-47c8-85b8-acca0230dc64",
+  "prevIds": [
+    "7f195b80-b6fb-4afb-953f-e560095c59e4"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tenants",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.tenants.name",
+        "n|col|public.tenants.name",
+        "e|col|public.tenants.name"
+      ],
+      "reads": [
+        "n|tbl|public.tenants",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tenants\",\"name\"]"
+    }
+  ]
+}

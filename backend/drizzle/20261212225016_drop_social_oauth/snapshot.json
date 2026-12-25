@@ -1,0 +1,105 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d0273b38-d032-4619-89ba-aed46a4f0c4a",
+  "prevIds": [
+    "a05743c3-c84c-4741-9f94-6fe80ca00ad6"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tokens"
+      ],
+      "writes": [
+        "s|fk|public.tokens.tokens_identity_id_identities_id_fkey",
+        "n|fk|public.tokens.tokens_identity_id_identities_id_fkey",
+        "e|fk|public.tokens.tokens_identity_id_identities_id_fkey",
+        "n|con|public.tokens.tokens_identity_id_identities_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "e|col|public.tokens.identity_id"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "identity_id"
+      ],
+      "writes": [
+        "s|col|public.tokens.identity_id",
+        "n|col|public.tokens.identity_id",
+        "e|col|public.tokens.identity_id"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "pending_sign_up"
+      ],
+      "writes": [
+        "s|col|public.tokens.pending_sign_up",
+        "n|col|public.tokens.pending_sign_up",
+        "e|col|public.tokens.pending_sign_up"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "identities",
+        "kind"
+      ],
+      "writes": [
+        "s|colprop|public.identities.kind.default"
+      ],
+      "reads": [
+        "n|tbl|public.identities",
+        "n|sch|public",
+        "n|col|public.identities.kind"
+      ],
+      "sqlHash": "bbb85221f53f78ff"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tokens\",\"identity_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tokens\",\"pending_sign_up\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"tokens\",\"tokens_identity_id_identities_id_fkey\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"identities\",\"kind\"]",
+      "set": {
+        "default": null
+      }
+    }
+  ]
+}
