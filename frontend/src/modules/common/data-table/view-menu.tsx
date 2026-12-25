@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { DownloadIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { CloudOffIcon, DownloadIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isBreakpointWithin, useBreakpointBelow, useCurrentBreakpoint } from '~/hooks/use-breakpoints';
@@ -18,6 +18,7 @@ import { TooltipButton } from '~/modules/common/tooltip-button';
 import { Button } from '~/modules/ui/button';
 import type { PageRequest } from '~/query/lists/fetch-all-pages';
 import type { ListPage } from '~/query/types';
+import { cn } from '~/utils/cn';
 
 export interface ViewMenuSort {
   options: readonly { label: TKey; value: string; icon: IconComponent }[];
@@ -128,16 +129,28 @@ export function ViewMenu<TRow extends object>({
     sections.push([
       'export',
       <DropdownActionGroup key="export" label={t('c:export')}>
-        {exporter.entries.map(({ note, rows, disabled }) => (
+        {exporter.entries.map(({ note, rows, disabled, waits }) => (
           <DropdownActionItem
             key={rows ? 'selected' : 'all'}
             icon={DownloadIcon}
             onSelect={() => exporter.run(rows)}
             loading={exporter.isExporting}
             disabled={disabled}
+            // An item that waits for a connection says so in muted text, without the disabled fade
+            className={cn(waits && 'text-muted-foreground disabled:opacity-100 data-disabled:opacity-100')}
           >
-            <span>{exporter.format}</span>
-            {note && <span className="text-muted-foreground text-xs">{note}</span>}
+            <span className="flex flex-col">
+              <span className="flex items-center gap-2">
+                <span>{exporter.format}</span>
+                {note && <span className="text-muted-foreground text-xs">{note}</span>}
+              </span>
+              {waits && (
+                <span className="flex items-center gap-1 text-xs">
+                  <CloudOffIcon className="size-3" />
+                  {t('c:offline.act')}
+                </span>
+              )}
+            </span>
           </DropdownActionItem>
         ))}
       </DropdownActionGroup>,

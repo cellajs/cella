@@ -2,9 +2,8 @@
 
 import { type DefaultError, onlineManager, type QueryExecuteOptions, type QueryKey } from '@tanstack/react-query';
 import { notFound, redirect } from '@tanstack/react-router';
-import i18n from 'i18next';
 import { isUuid } from 'shared/utils/entity-id';
-import { toaster } from '~/modules/common/toaster/toaster';
+import { toastOffline } from '~/modules/common/toaster/toaster';
 import { writeKeepingInvalidated } from '~/query/lists/cache-mutations';
 import { queryClient } from '~/query/query-client';
 import type { RouteCause } from '~/routes/-router-instance';
@@ -67,7 +66,7 @@ export async function resolveChannelBySlug<T extends ResolvedChannel, TParams ex
 
   if (!entity) {
     if (onlineManager.isOnline()) throw notFound();
-    toaster.warning(i18n.t('c:offline_cache_miss.text'));
+    toastOffline('c:offline.open_page');
     throw redirect({ to: '/home', replace: true });
   }
 

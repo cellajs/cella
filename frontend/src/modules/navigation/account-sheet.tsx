@@ -73,7 +73,7 @@ export function AccountSheet() {
 
   // Pull to refresh as a button: the installed app has no browser reload
   const refresh = () => {
-    if (!isOnline) return toastOffline();
+    if (!isOnline) return toastOffline('c:offline.refresh');
     if (!navigationStore.getState().keepNavOpen) sheeter.getState().removeAll();
     void Promise.allSettled([queryClient.invalidateQueries(), router.invalidate()]);
   };

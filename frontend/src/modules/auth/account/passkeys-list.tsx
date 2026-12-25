@@ -58,7 +58,7 @@ export function PasskeysList() {
   const resource = t('c:passkey');
 
   const handleDeletePasskey = (id: string) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.delete_passkey');
     deletePasskey({ path: { passkeyId: id } });
   };
 

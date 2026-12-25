@@ -137,7 +137,7 @@ export function ApiKeysList({ organization }: { organization: EnrichedOrganizati
   ended.sort((a, b) => endedTime(b.apiKey) - endedTime(a.apiKey));
 
   const openCreateDialog = async () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.create_api_key');
 
     // Generating a key needs a second factor proven on this session, asked before the form opens so the form submits once.
     const steppedUp = await ensureStepUp('factor').then(

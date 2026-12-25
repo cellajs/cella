@@ -121,7 +121,7 @@ export const useWithdrawInvitationMutation = () =>
 /** Showing a hidden channel needs to be online: its content is not kept for offline use. */
 export const canShowNow = () => {
   if (onlineManager.isOnline()) return true;
-  toastOffline();
+  toastOffline('c:offline.show_hidden');
   return false;
 };
 
@@ -225,7 +225,7 @@ export const useChangeEntityRoleMutation = () =>
   useMutation<MembershipBase, ApiError, { entity: EnrichedChannel; role: MembershipBase['role'] }>({
     mutationFn: async ({ entity, role }) => {
       if (!onlineManager.isOnline()) {
-        toastOffline();
+        toastOffline('c:offline.change_role');
         throw new Error('offline');
       }
 

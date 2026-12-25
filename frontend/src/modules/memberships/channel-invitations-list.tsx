@@ -29,7 +29,7 @@ function WithdrawInvitationButton({ channel, invitationId }: { channel: Enriched
   const { mutate, isPending } = useWithdrawInvitationMutation();
 
   const withdraw = () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.withdraw_invitation');
     mutate({ channel, id: invitationId }, { onSuccess: () => toaster.success(t('c:success.withdraw_invitation')) });
   };
 

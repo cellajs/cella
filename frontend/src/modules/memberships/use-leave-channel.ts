@@ -46,7 +46,7 @@ export function useLeaveChannel(channel: ChannelBase, { redirectPath = appConfig
   });
 
   const leave = () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.leave');
     mutate();
   };
 

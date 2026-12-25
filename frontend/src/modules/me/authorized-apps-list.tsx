@@ -18,7 +18,7 @@ export function AuthorizedAppsList() {
   const { mutate: revoke, isPending, variables } = useRevokeAuthorizedAppMutation();
 
   const handleRevoke = (id: string) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.revoke_app');
     revoke({ path: { authorizedAppId: id } });
   };
 

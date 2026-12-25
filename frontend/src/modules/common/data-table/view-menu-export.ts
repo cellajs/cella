@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOfflineShown } from '~/hooks/use-offline-shown';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { exportToCsv } from '~/modules/common/data-table/export-csv';
 import type { TableColumn } from '~/modules/common/data-table/types';
@@ -14,6 +15,7 @@ import { readWholeList } from '~/query/lists/read-whole-list';
 export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuExport<TRow> | undefined, columns: TableColumn<TRow>[] | undefined) {
   const { t } = useTranslation();
   const isOnline = useOnlineManager();
+  const offlineShown = useOfflineShown();
   // One export at a time: while an export reads its pages, the export items wait and a second press does nothing
   const [isExporting, setIsExporting] = useState(false);
 
@@ -38,12 +40,25 @@ export function useViewMenuExport<TRow extends object>(exportOptions: ViewMenuEx
       .finally(() => setIsExporting(false));
   };
 
-  // Offline only a CSV of the selection stays enabled: its rows are in memory, other exports read from the server
+  // Offline only a CSV of the selection stays enabled: its rows are in memory, other exports read from the server.
+  // `waits` shows why an entry is disabled, from when the offline badge shows.
   const selectedRows = exportOptions.selectedRows ?? [];
   const entries = [
-    { note: exportOptions.count ? countText(t, exportOptions.count) : null, rows: null, disabled: !isOnline || exportOptions.count?.count === 0 },
+    {
+      note: exportOptions.count ? countText(t, exportOptions.count) : null,
+      rows: null,
+      disabled: !isOnline || exportOptions.count?.count === 0,
+      waits: offlineShown,
+    },
     ...(selectedRows.length
-      ? [{ note: t('c:resource_count', { count: selectedRows.length, resource: t('c:selected') }), rows: selectedRows, disabled: !isOnline && !csv }]
+      ? [
+          {
+            note: t('c:resource_count', { count: selectedRows.length, resource: t('c:selected') }),
+            rows: selectedRows,
+            disabled: !isOnline && !csv,
+            waits: offlineShown && !csv,
+          },
+        ]
       : []),
   ];
   const format = 'format' in exportOptions ? exportOptions.format : 'CSV';

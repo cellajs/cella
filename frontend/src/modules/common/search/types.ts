@@ -114,7 +114,8 @@ export interface SearchChipsFieldProps extends SearchFilters {
   resultCount?: ResultCount;
   /** The spinner replaces the search icon. */
   isSearching?: boolean;
-  disabled?: boolean;
+  /** A line with the options, such as why a search waits; with it the options open also with none to list. */
+  note?: ReactNode;
   /**
    * Fills its row: the count stands at the field's end, a filter's heading beside its values, and the X shows at rest.
    * Otherwise a phone shows a search button while no chip is active, and below `lg` the X shows only in use.

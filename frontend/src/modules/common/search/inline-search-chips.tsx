@@ -54,7 +54,7 @@ export function InlineSearchChips({
   id,
   resultCount,
   isSearching = false,
-  disabled,
+  note,
   wide,
   className,
   groups,
@@ -75,7 +75,11 @@ export function InlineSearchChips({
   const [hasFocus, setHasFocus] = useState(false);
 
   const hasOptions = groups.some((group) => group.options.length > 0) || recents.length > 0;
-  const isConnected = isOpen && hasOptions;
+  const isConnected = isOpen && (hasOptions || !!note);
+  // Above the row Enter runs while typing, under the filters at rest; a chip's alternatives show alone
+  const noteRow = note && !pickingChip && (
+    <div className="border-dashed px-(--search-icon-start) py-2.5 not-first:border-t not-last:border-b">{note}</div>
+  );
 
   // On touch a chip press opens the options without focusing the field: a tapped button takes no focus
   const isInUse = hasFocus || isOpen;
@@ -163,7 +167,7 @@ export function InlineSearchChips({
         close();
       }}
     >
-      <Combobox<SearchSelection> {...search.comboboxProps} open={isConnected} disabled={disabled} onValueChange={pick}>
+      <Combobox<SearchSelection> {...search.comboboxProps} open={isConnected} onValueChange={pick}>
         <ComboboxPrimitive.InputGroup
           // Input and clear addon fit inside the border: one line stands as tall as the h-10 buttons beside it
           render={
@@ -250,6 +254,7 @@ export function InlineSearchChips({
 
           {isConnected && (
             <ComboboxList className="max-h-[min(24rem,60dvh)] border-t p-0 [--search-icon-start:1rem]">
+              {typingWord && noteRow}
               <SearchOptionsList
                 {...{ pickingChip, pickingGroup, typingWord, groups, recents, hasChips, fold }}
                 headingsBeside={wide}
@@ -257,6 +262,7 @@ export function InlineSearchChips({
                 resultCount={wide ? undefined : resultCount}
                 isResultPending={isSearching || search.isPending}
               />
+              {!typingWord && noteRow}
             </ComboboxList>
           )}
         </ComboboxPrimitive.InputGroup>

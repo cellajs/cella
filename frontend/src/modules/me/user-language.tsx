@@ -22,7 +22,7 @@ export function UserLanguage() {
   const { mutate: updateSelf } = useUpdateSelfMutation();
 
   const changeLanguage = (language: Language) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.change_language');
     setChatLanguage(language);
     i18n.changeLanguage(language);
     if (user) updateSelf({ body: { languageCode: language } });

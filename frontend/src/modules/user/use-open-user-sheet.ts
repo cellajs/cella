@@ -15,7 +15,7 @@ export function useOpenUserSheet() {
 
   if (!hasUserProfiles() || isEmbedded) return undefined;
   return (userId: string) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.open_profile');
     void navigate({ to: '.', replace: false, resetScroll: false, search: (prev) => ({ ...prev, userSheetId: userId }) });
   };
 }

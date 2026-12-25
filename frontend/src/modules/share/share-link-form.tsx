@@ -7,6 +7,8 @@ import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { CopiedIcon } from '~/modules/common/copied-icon';
 import { InputTriggerButton } from '~/modules/common/form-fields/input-trigger-button';
+import { OfflineNote } from '~/modules/common/offline-note';
+import { toastOffline } from '~/modules/common/toaster/toaster';
 import { useCopyToClipboard } from '~/modules/common/use-copy-to-clipboard';
 import { linkCopiedKey, type ShareFields, useShareStatus } from '~/modules/share/share-status';
 import { Button } from '~/modules/ui/button';
@@ -54,13 +56,13 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
   const status = useShareStatus(row);
   const access: Access = status === 'active' ? 'anyone' : 'members';
   const endsAt = status === 'active' ? row.shareEndsAt : null;
-  const disabled = pending || !isOnline;
   const untilId = `share-until-${row.id}`;
 
   // The global handler reports a failed request
   const run = async (action: () => Promise<unknown>) => {
-    setPending(true);
     setPicking(false);
+    if (!isOnline) return toastOffline('c:offline.share');
+    setPending(true);
     await action().catch(() => {});
     setPending(false);
   };
@@ -96,7 +98,7 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
         aria-label={t('c:share.who_opens')}
         className="h-auto w-full"
         value={access}
-        disabled={disabled}
+        disabled={pending}
         onValueChange={(value: Access) => void run(value === 'anyone' ? () => share(null) : unshare)}
       >
         <SegmentedControlItem value="members" className="flex-auto justify-start gap-3 px-3 py-1.5">
@@ -108,13 +110,14 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
           <AccessLabel name={t('c:share.who_anyone')} text={t('c:share.who_anyone.text')} />
         </SegmentedControlItem>
       </SegmentedControl>
+      <OfflineNote>{t('c:offline.share')}</OfflineNote>
 
       {access === 'anyone' && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={untilId}>{t('c:share.until')}</Label>
           {isMobile ? (
             <>
-              <InputTriggerButton id={untilId} disabled={disabled} aria-expanded={picking} onClick={() => setPicking(!picking)}>
+              <InputTriggerButton id={untilId} disabled={pending} aria-expanded={picking} onClick={() => setPicking(!picking)}>
                 {until}
               </InputTriggerButton>
               {/* Inline: a popover would open over the drawer's own sheet */}
@@ -122,7 +125,7 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
             </>
           ) : (
             <Popover open={picking} onOpenChange={setPicking}>
-              <PopoverTrigger render={<InputTriggerButton id={untilId} disabled={disabled} />}>{until}</PopoverTrigger>
+              <PopoverTrigger render={<InputTriggerButton id={untilId} disabled={pending} />}>{until}</PopoverTrigger>
               <PopoverContent className="w-auto overflow-hidden p-0" align="start">
                 {calendar}
               </PopoverContent>
@@ -150,7 +153,6 @@ export function ShareLinkForm({ row, link, share, unshare }: ShareLinkFormProps)
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      {!isOnline && <p className="text-muted-foreground text-sm">{t('c:share.offline.text')}</p>}
     </div>
   );
 }

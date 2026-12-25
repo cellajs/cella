@@ -63,8 +63,9 @@ function show(type?: ToastSeverity) {
 
 export const toaster = Object.assign(show(), { success: show('success'), info: show('info'), warning: show('warning'), error: show('error'), close });
 
-export const toastOffline = (): void => {
-  toaster.warning(i18n.t('c:action.offline.text'));
+/** Names the act that waits for a connection, such as `c:offline.invite`. */
+export const toastOffline = (act: TKey = 'c:offline.act'): void => {
+  toaster.warning(i18n.t(act));
 };
 
 export const toastDeleteResult = (resource: TKey, total: number, rejected = 0) => {

@@ -45,7 +45,7 @@ export function SessionsList() {
   const { mutate: revoke, isPending, variables } = useRevokeSessionsMutation();
 
   const handleRevoke = (ids: string[]) => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.sign_out_sessions');
     revoke(ids);
   };
 

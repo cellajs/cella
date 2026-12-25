@@ -1,12 +1,13 @@
 // review:unreviewed
 
-import { ChevronLeftIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { ChevronLeftIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import { DropdownActionItem } from '~/modules/common/dropdowner/dropdown-action-item';
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import type { IconComponent } from '~/modules/common/icons/types';
+import { OfflineNote } from '~/modules/common/offline-note';
 import { useOverlayClose } from '~/modules/common/overlay/overlay-close';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 import { Button } from '~/modules/ui/button';
@@ -79,7 +80,6 @@ export function ConfirmForm({
   }
 
   const offline = !allowOffline && !isOnline;
-  const ActIcon = offline ? TriangleAlertIcon : Icon;
   const CancelIcon = overlay?.canGoBack ? ChevronLeftIcon : XIcon;
 
   const confirm = () => {
@@ -92,7 +92,7 @@ export function ConfirmForm({
   const rows = (
     <>
       <DropdownActionItem
-        icon={ActIcon}
+        icon={Icon}
         variant={variant}
         loading={loading}
         closeOnSelect={false}
@@ -106,6 +106,7 @@ export function ConfirmForm({
       <DropdownActionItem icon={CancelIcon} closeOnSelect={false} initialFocus={cancelFirst} onSelect={handleCancel}>
         {cancelLabel}
       </DropdownActionItem>
+      {offline && <OfflineNote className={inDrawer ? 'px-4.5 py-2' : 'px-2 py-1.5 text-xs'}>{t('c:offline.act')}</OfflineNote>}
     </>
   );
 

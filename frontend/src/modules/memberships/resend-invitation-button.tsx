@@ -24,7 +24,7 @@ export function ResendInvitationButton({ send, ...buttonProps }: ResendInvitatio
   });
 
   const resend = () => {
-    if (!onlineManager.isOnline()) return toastOffline();
+    if (!onlineManager.isOnline()) return toastOffline('c:offline.resend_invitation');
     setWaiting(true);
     mutate();
   };

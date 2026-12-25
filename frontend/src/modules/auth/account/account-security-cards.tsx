@@ -48,7 +48,7 @@ function RemoveSignInPath({ path, label }: { path: SignInPath; label: string }) 
         size="sm"
         className="max-sm:w-full"
         loading={isPending}
-        onClick={() => (onlineManager.isOnline() ? mutate(path) : toastOffline())}
+        onClick={() => (onlineManager.isOnline() ? mutate(path) : toastOffline('c:offline.remove_sign_in'))}
       >
         <UnplugIcon />
         {label}
@@ -114,7 +114,7 @@ export function AccountAuthenticationCard() {
     onError: () => setAddingConnectionId(null),
   });
 
-  const addIdentityAt = (connectionId: string) => (onlineManager.isOnline() ? startAddIdentity(connectionId) : toastOffline());
+  const addIdentityAt = (connectionId: string) => (onlineManager.isOnline() ? startAddIdentity(connectionId) : toastOffline('c:offline.add_sign_in'));
 
   return (
     <ToolCard title="c:authentication" description={t('c:authentication.text')}>

@@ -12,6 +12,7 @@ import { useDebounce } from '~/hooks/use-debounce';
 import { useOnlineManager } from '~/hooks/use-online-manager';
 import type { ApiError } from '~/lib/api';
 import { type SlugCheckIn, slugAvailabilityQueryOptions } from '~/modules/common/form-fields/query';
+import { OfflineNote } from '~/modules/common/offline-note';
 import { typingPause } from '~/modules/common/search/search-field';
 import { Button } from '~/modules/ui/button';
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
@@ -64,6 +65,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
   const isCheckable = typedSlug.length >= 2 && typedSlug !== storedSlug;
   // The API rejects a UUID-shaped slug: a URL reads a UUID in a slug position as an id.
   const isWellFormed = slugPattern.test(typedSlug) && !isUuid(typedSlug);
+  const checksLater = !!checkIn && isCheckable && isWellFormed && !isOnline;
   const check = checkIn && isOnline && isCheckable && isWellFormed ? { slug: typedSlug, ...checkIn } : undefined;
   const { data: available } = useQuery(slugAvailabilityQueryOptions(check));
 
@@ -131,6 +133,7 @@ export function SlugFormField({ label, required = true, disabled, description, n
               </InputGroupAddon>
             )}
           </InputGroup>
+          {checksLater && <OfflineNote>{t('c:offline.slug_check')}</OfflineNote>}
           <FormMessage messages={{ invalid_format: t('error:invalid_handle') }} />
         </FormItem>
       )}
