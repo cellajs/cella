@@ -56,6 +56,7 @@ Failed start-first machines are deleted while the old one serves; stop-first rol
    - Image older than expected schema or secret change.
    - Provider grant on `runtime_role` or `yjs_role` flagged by migrate: set to `readonly` per [Restore a backup](#restore-a-backup), then re-run target immediately (read-only until grants re-apply).
    - Missing DB login: run **apply**, then re-run target.
+   - `"The migrations start from a baseline of …"`: the history was squashed before its newest folder was deployed. Restore the folders from the commit before the squash and release again.
    - Postgres below `backend/src/db/server-version.ts`: every deploy fails until upgraded.
    - `node-postgres` validating TLS hostname against dialed IP.
    - Error `"an apply makes it"`: run **apply**, then re-run target.

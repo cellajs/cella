@@ -21,6 +21,11 @@ A broken `main` blocks releases before tagging or deployment. Checks run at thre
 - **Release PR (ready for review):** fast checks and slow suites in [ci.yml](../../.github/workflows/ci.yml), re-run on every merge while ready.
 - **Nightly on `main`:** the full test suites.
 
+Two checks compare the migrations with the release production serves, read from its health response (the newest release tag stands in during an outage). An app without a production environment passes both:
+
+- **Every PR:** a squashed history's baseline must replace a folder the live release holds. `pnpm generate -- --squash` checks the same before it deletes a folder.
+- **Release PR, app upgrade PR and nightly:** `pnpm migrate:check` gives an empty database the live release's migrations, then migrates it to the checkout. It holds no production rows, so a migration that fails on existing data still passes.
+
 The release PR also fails if its infrastructure description differs from the last apply ([Pull request check](./deployment/MANAGING_DEPLOYMENT.md#pull-request-check)).
 
 ## Setup
