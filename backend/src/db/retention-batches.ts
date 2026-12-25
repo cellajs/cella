@@ -15,6 +15,7 @@ import {
   type UnreferencedRule,
   unreferencedRules,
 } from '#/db/retention-rules';
+import { literal } from '#/db/sql-objects';
 import { storageColumnsOf } from '#/db/storage-columns';
 import { activityAtKeySql } from '#/modules/entities/counter-keys';
 import type { ExpiryRule, SweepRule } from '#/tables';
@@ -65,7 +66,7 @@ export const expiryBatchSql = (rule: ExpiryRule): string => {
       RETURNING t.id, t.organization_id, ${storage.map((column) => `t.${column}`).join(', ')}
     )
     INSERT INTO public.deleted_storage (entity_type, entity_id, organization_id, storage)
-    SELECT '${rule.entityType}', id, organization_id, jsonb_build_object(${storage.map((column) => `'${column}', ${column}`).join(', ')})
+    SELECT ${literal(rule.entityType)}, id, organization_id, jsonb_build_object(${storage.map((column) => `${literal(column)}, ${column}`).join(', ')})
     FROM expired`;
 };
 
@@ -139,7 +140,7 @@ export const quietChannelBatchSql = (channelType: string, tables = channelTableB
 /** Tenant kinds whose people's active days are recorded: only such a tenant is known to be unused. */
 const countedTenantKinds = objectEntries(appConfig.tenantKinds)
   .filter(([, kind]) => kind.counted)
-  .map(([name]) => `'${name}'`);
+  .map(([name]) => literal(name));
 
 /**
  * Selects the active tenants with no end of their own whose organization was quiet for `quietOrganizationDays`: no
