@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.2](https://github.com/cellajs/cella/compare/0.56.1...0.56.2) (2026-12-25)
+
+
+### 🐞 Bug fixes
+
+* the migration history is one baseline, now that production holds its newest folder ([#2152](https://github.com/cellajs/cella/issues/2152)) ([c5fa128](https://github.com/cellajs/cella/commit/c5fa128a578e358cce9c8169aa9d81b20ed5f3a3))
+
 ## [0.56.1](https://github.com/cellajs/cella/compare/0.56.0...0.56.1) (2026-12-25)
 
 
