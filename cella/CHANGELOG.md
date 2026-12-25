@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.1](https://github.com/cellajs/cella/compare/0.56.0...0.56.1) (2026-12-25)
+
+
+### 🐞 Bug fixes
+
+* the squashed migration folders return, and CI checks migrations against the release production serves ([#2150](https://github.com/cellajs/cella/issues/2150)) ([3158a7c](https://github.com/cellajs/cella/commit/3158a7c2b107d657988febd38860a81137d83a13))
+
 ## [0.56.0](https://github.com/cellajs/cella/compare/0.55.0...0.56.0) (2026-12-25)
 
 
