@@ -284,8 +284,9 @@ jobs:
         run: pnpm shape:check app --maxWorkers=100%
 
   # The release deploy otherwise builds the images first: 0.11.0 and 0.12.1 failed there.
+  # A private repository skips it on a feature PR, where it mostly finds nothing to build and still bills a minute.
   docker-images:
-    if: ${{ !github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main') }}
+    if: ${{ (!github.event.pull_request.draft || !startsWith(github.head_ref, 'release-please--branches--main')) && (!github.event.repository.private || startsWith(github.head_ref, 'release-please--branches--main') || startsWith(github.head_ref, 'cella/upgrade/')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -367,7 +368,8 @@ jobs:
       - app-shape
       - docker-images
       - release-applied
-    runs-on: ubuntu-latest
+    # One core at a third of the price per minute, for a job of a few seconds. GitHub ends its jobs after 15 minutes.
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
       - name: A job above failed or was cancelled
