@@ -8,7 +8,7 @@ import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { ActiveIndicator } from '~/modules/docs/sidebar/active-indicator';
 import { SidebarLeaf, SidebarRail } from '~/modules/docs/sidebar/docs-sidebar-section';
 import { closeSidebarSheetAndNavigate, docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
-import { type DocPage, pageSectionId } from '~/modules/page/content';
+import { type DocPage, pageSectionId } from '~/modules/page/docs-pages';
 import { Collapsible, CollapsibleContent } from '~/modules/ui/collapsible';
 import { SidebarMenuItem } from '~/modules/ui/sidebar';
 import { cn } from '~/utils/cn';

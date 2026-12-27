@@ -107,7 +107,7 @@ const nextOf = (response: Response) => /<([^>]*)>; rel="next"/.exec(response.hea
 /** By NRPS 2.0, an LTI tool reads the members of a course it is placed in, within the scopes an admin granted. */
 describe('LTI installation API access', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let oauth: TestOauthServer;
   let keyServer: Server;
   let jwksUri: string;
@@ -193,7 +193,7 @@ describe('LTI installation API access', async () => {
 
   const readMembersAt = async (address: string, accessToken: string) => {
     const url = new URL(address);
-    const response = await baseApp.request(`${url.pathname}${url.search}`, {
+    const response = await apiApp.request(`${url.pathname}${url.search}`, {
       headers: { Accept: ltiNrps.mediaType, Authorization: `Bearer ${accessToken}` },
     });
     expect(response.status).toBe(200);
@@ -216,7 +216,7 @@ describe('LTI installation API access', async () => {
    * `cookie` must be the session that started the launch.
    */
   async function authorizeLaunch(launchToken: string, cookie: string) {
-    const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
+    const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
     const { fields } = parseForm(await page.text());
     const query = new URLSearchParams({
       scope: 'openid',
@@ -489,7 +489,7 @@ describe('LTI installation API access', async () => {
       expect((await readMembers(org, token, org.org.id.toUpperCase())).response.status).toBe(200);
       await expectRejection(await readMembers(org, token, other.org.id), 403, 'forbidden');
       const unknownType = `/organizations/${org.org.id}/lti-members/no-such-type/${org.org.id}`;
-      await expectRejection(await baseApp.request(unknownType, { headers: bearerHeaders(token) }), 403, 'forbidden');
+      await expectRejection(await apiApp.request(unknownType, { headers: bearerHeaders(token) }), 403, 'forbidden');
 
       await call(deleteLtiResourceLink, { path: { ...org.path, ltiResourceLinkId: ltiTool.resourceLinkId }, headers: org.headers });
       await expectRejection(await readMembers(org, token), 403, 'forbidden');
@@ -691,7 +691,7 @@ describe('LTI installation API access', async () => {
       const bar = await call(listLtiResourceLinks, { path: org.path, query: channel, headers: org.headers });
       expect(dataOf(bar).results).toEqual([]);
       await expectRejection(await call(startLtiLaunch, { path: linkPath, headers: org.headers }), 404, 'not_found');
-      const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
+      const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${launchToken}`));
       expect(page.status).toBe(401);
 
       // A waiting installation too, which its tile rejects.

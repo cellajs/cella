@@ -4,7 +4,7 @@ import { FileTextIcon, LayoutListIcon, WorkflowIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { TKey } from '~/lib/i18n-locales';
 import type { IconComponent } from '~/modules/common/icons/types';
-import type { DocRenderMode } from '~/modules/page/content';
+import type { DocRenderMode } from '~/modules/page/docs-pages';
 
 const renderModeIcons: Record<DocRenderMode, IconComponent> = { default: FileTextIcon, overview: LayoutListIcon, nodeOnly: WorkflowIcon };
 

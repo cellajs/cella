@@ -2,7 +2,7 @@
 
 import { getTableName } from 'drizzle-orm';
 import type { Pgoutput } from 'pg-logical-replication';
-import { actPrefix, provenancePrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication-constants';
 import { syncBulkWritesTable } from '#/modules/entities/sync-state-db';
 import { resourceLimits } from '../constants';
 import { fence, fenceMessagePrefix } from '../lib/fence';
@@ -12,8 +12,8 @@ import { replicationState } from '../lib/replication-state';
 import { type DiscardedTransaction, TransactionBuffer } from '../lib/transaction-buffer';
 import { dropMessage, parseAct, parseWriteProvenance } from './parse-activity-message';
 import { type DmlMessage, parseMessage } from './parse-message';
-import { recordAndHandOver } from './record-flush';
-import { rebuildSyncCounters } from './verify';
+import { recordFlush } from './record-flush';
+import { rebuildSyncCounters } from './sync-counters';
 
 function isDmlMessage(msg: Pgoutput.Message): msg is DmlMessage {
   return msg.tag === 'insert' || msg.tag === 'update' || msg.tag === 'delete';
@@ -32,7 +32,7 @@ async function acknowledgePosition(lsn: string): Promise<boolean> {
 }
 
 const flushBuffer = new FlushBuffer(
-  recordAndHandOver,
+  recordFlush,
   async (position) => {
     // Acknowledging a flush clears any prior failure.
     if (await acknowledgePosition(position)) replicationState.clearFailure();

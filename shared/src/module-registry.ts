@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 8639072e)
 
 type ModulePackage = 'backend' | 'frontend';
 

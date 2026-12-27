@@ -1,9 +1,9 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext, DbContext, GuardVariables, TenantDbContext } from '#/core/context';
-import { AppError } from '#/core/error';
-import { transactionOpenedWith } from '#/db/create-connection';
+import { transactionOpenedWith } from '#/db/create-pg-connection';
 import { baseDb, type DbOrTx, type Tx } from '#/db/db';
 import { withTenantConnection } from '#/db/tenant-connections';
 import { tenantTransactionOpening } from '#/db/tenant-transaction-opening';

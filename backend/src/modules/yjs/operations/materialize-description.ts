@@ -2,7 +2,7 @@
 
 import { nestsTooDeep } from 'shared/documents/document-limits';
 import { uuidv7 } from 'uuidv7';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { hlcAfter } from '#/core/stx/hlc';
 import { baseDb } from '#/db/db';
 import { tenantReadById } from '#/db/tenant-transaction';

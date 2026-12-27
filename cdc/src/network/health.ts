@@ -3,9 +3,9 @@
 import type { HealthComponent, HealthStatus } from 'shared/health-status';
 import { eventLoopDelayLimitsMs, getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
 import { resourceLimits } from '../constants';
-import { metrics } from '../lib/cdc-metrics';
+import { cdcMetrics } from '../lib/cdc-metrics';
+import { type ReplicationStatus, replicationStatus } from '../lib/replication-health-status';
 import { type ReplicationFailure, replicationState } from '../lib/replication-state';
-import { type ReplicationStatus, replicationStatus } from '../lib/replication-status';
 import { wsClient } from './websocket-client';
 
 const limits = resourceLimits.health;
@@ -47,7 +47,7 @@ function holding(rules: [holds: boolean, reason: string][]): string[] {
  */
 export function gradeHealth(): HealthGrade {
   const { failure, stuck, setupProblems, subscribed } = replicationState;
-  const { lagBytes, slotActive, slotStatus } = metrics;
+  const { lagBytes, slotActive, slotStatus } = cdcMetrics;
   const apiAwayMs = wsClient.apiAwaySince ? Date.now() - wsClient.apiAwaySince.getTime() : null;
   const eventLoopDelayMs = getEventLoopDelayMs();
 

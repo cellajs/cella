@@ -8,12 +8,12 @@ import {
   useBlockNoteEditor,
   useSelectedBlocks,
 } from '@blocknote/react';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { isMediaBlockType } from '~/modules/common/blocknote/types';
 
 /** A selected file shows no toolbar: its actions are on the file itself. */
 function FormattingToolbarContent() {
-  const editor = useBlockNoteEditor(customSchema);
+  const editor = useBlockNoteEditor(editorBlockNoteSchema);
   const selectedBlocks = useSelectedBlocks(editor);
   if (selectedBlocks.length === 1 && isMediaBlockType(selectedBlocks[0].type)) return null;
 

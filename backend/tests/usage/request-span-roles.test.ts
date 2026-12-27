@@ -18,13 +18,13 @@ describe('the role on a request span', async () => {
   const exported: ExportedSpan[] = [];
   const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
   otel.start();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const requestIds = new Map<Caller, string | null>();
 
   beforeAll(async () => {
     const org = await createTestOrganization();
     const read = async (caller: Caller, headers: Record<string, string>) => {
-      const response = await baseApp.request(`/organizations/${org.id}/attachments`, { headers });
+      const response = await apiApp.request(`/organizations/${org.id}/attachments`, { headers });
       expect(response.status).toBe(200);
       requestIds.set(caller, response.headers.get('X-Request-Id'));
     };

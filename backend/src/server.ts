@@ -3,13 +3,13 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { getPath as requestPath } from 'hono/utils/url';
 import { appBackendServicePaths, appConfig, servicePaths } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { routablePath } from '#/core/openapi-validation';
-import { appErrorHandler } from '#/lib/error';
-import { healthApp } from '#/lib/health';
-import { app as middlewares } from '#/middlewares/app';
+import { appErrorHandler } from '#/lib/error-handler';
+import { healthEndpoint } from '#/lib/health';
 import { isFromAnotherRelease } from '#/middlewares/release-header';
+import { requestMiddlewares } from '#/middlewares/request-middlewares';
 import { defaultHook } from '#/utils/default-hook';
 
 /** Prefixes the load balancer keeps on same-origin requests; each is stripped once before routing. */
@@ -32,9 +32,9 @@ export function createBaseApp() {
 
   app.get('/favicon.ico', (ctx) => ctx.redirect(`${appConfig.frontendUrl}/favicon.ico`, 301));
 
-  app.route('/', middlewares);
+  app.route('/', requestMiddlewares);
 
-  app.route('/', healthApp);
+  app.route('/', healthEndpoint);
 
   app.notFound((ctx) => {
     // A page on another release may ask for a route this release lacks.

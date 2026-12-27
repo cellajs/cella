@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { getEventLoopDelayMs } from 'shared/service/event-loop-monitor';
-import { createHealthApp } from 'shared/service/health-app';
+import { createHealthEndpoint } from 'shared/service/health-endpoint';
 import { isPool } from 'shared/telemetry/pool-metrics';
 import { baseDb } from '#/db/db';
 import { databaseResponds } from '#/db/driver-client';
@@ -82,4 +82,4 @@ async function getHealthComponents(): Promise<Record<string, HealthComponent>> {
 }
 
 /** Health routes for both listeners, returning the release SHA required by the load balancer contract. */
-export const healthApp = createHealthApp({ version: env.RELEASE_SHA, components: getHealthComponents });
+export const healthEndpoint = createHealthEndpoint({ version: env.RELEASE_SHA, components: getHealthComponents });

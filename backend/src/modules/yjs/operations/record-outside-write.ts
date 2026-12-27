@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { LogNotice } from '#/modules/yjs/helpers/yjs-log';
 import { mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';

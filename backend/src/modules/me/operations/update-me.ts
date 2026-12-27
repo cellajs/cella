@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { updateStamps } from '#/db/utils/stamps';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { slugIsFree } from '#/modules/entities/operations/check-slug';

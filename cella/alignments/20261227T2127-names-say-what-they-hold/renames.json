@@ -1,0 +1,44 @@
+{
+  "words": [],
+  "tokens": {
+    "internalApp": "internalEndpoints",
+    "healthApp": "healthEndpoint",
+    "createHealthApp": "createHealthEndpoint",
+    "health-app": "health-endpoint",
+    "textSearchFilter": "textSearchWhere",
+    "foldedColumnFilter": "foldedColumnWhere",
+    "searchFilter": "searchWhere",
+    "loggerMiddleware": "requestLoggerMiddleware",
+    "createLtiIssuerApp": "createLtiIssuerRoutes",
+    "createInteractionsApp": "createInteractionRoutes",
+    "keepOnDisk": "serviceBundleExternals",
+    "keep-on-disk": "bundle-externals",
+    "hashSpread": "jitterHash",
+    "spread-hash": "jitter-hash",
+    "stream-ping": "cdc-away-ping",
+    "row-path": "path-home-id",
+    "published-rows": "unpublished-draft",
+    "openapi-helpers": "schema-tags",
+    "batch-rejections": "rejection-state",
+    "customSchema": "editorBlockNoteSchema",
+    "getAndSetMe": "fetchAndSetMe",
+    "cache-ops": "sync-cache",
+    "draft-roles": "prepare-roles-text",
+    "create-organization-form": "create-organization-dialog",
+    "select-country": "country-form-field"
+  },
+  "keep": [],
+  "skip": [
+    "**/node_modules/**",
+    "**/gen/**",
+    "**/*.gen.*",
+    "pnpm-lock.yaml",
+    "**/CHANGELOG.md",
+    "cella/alignments/**",
+    "backend/drizzle/**",
+    "cella/a11y-ledger.json"
+  ],
+  "keysOnly": [
+    "shared/locales/**/*.json"
+  ]
+}

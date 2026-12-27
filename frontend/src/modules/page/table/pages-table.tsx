@@ -16,12 +16,12 @@ import { useTreeRows } from '~/modules/common/data-table/tree/use-tree-rows';
 import type { ColumnState } from '~/modules/common/data-table/types';
 import { FocusViewContainer } from '~/modules/common/focus-view';
 import { SearchScope } from '~/modules/common/match-highlight/match-terms';
-import { type DocPage, getDocPages, useDocPages } from '~/modules/page/content';
+import { type DocPage, getDocPages, useDocPages } from '~/modules/page/docs-pages';
 import { pagesRouteSearchParamsSchema } from '~/modules/page/search-params-schemas';
 import { maxPageDepth, type PageTreeRow, pagesRowHeight } from '~/modules/page/table/page-tree';
-import { useColumns } from '~/modules/page/table/pages-columns';
+import { usePagesColumns } from '~/modules/page/table/pages-columns';
 import type { PagesRouteSearchParams } from '~/modules/page/types';
-import { canEditDocs, type DocEditOps, editDocPage } from '~/modules/page/utils/edit-doc-page';
+import { canEditDocs, type DocEditOps, postDocPageEdit } from '~/modules/page/utils/post-doc-page-edit';
 
 // Module scope keeps this prop's identity stable: DataGrid's memoized rows depend on it.
 const renderRowDragPreview = (row: PageTreeRow) => <RowDragPreview name={row.name} />;
@@ -53,10 +53,10 @@ export function PagesTable() {
     setPages(indexPages);
   }
 
-  // A failed write reverts to the current index; `editDocPage` raises the toast.
+  // A failed write reverts to the current index; `postDocPageEdit` raises the toast.
   const applyEdit = (id: string, patch: Partial<DocPage>, ops: DocEditOps) => {
     setPages((prev) => prev.map((page) => (page.id === id ? { ...page, ...patch } : page)));
-    editDocPage(id, ops).catch(() => setPages(getDocPages()));
+    postDocPageEdit(id, ops).catch(() => setPages(getDocPages()));
   };
 
   // A `parentId` change moves files on disk (vite/docs-editor.ts); `displayOrder` rewrites the `order` field.
@@ -81,7 +81,7 @@ export function PagesTable() {
   const tree = useTreeRows(filtered, { maxDepth: maxPageDepth, mutate: treeMutate });
   const { rows } = tree;
 
-  const columnState = useColumns(
+  const columnState = usePagesColumns(
     canEditDocs
       ? reorderColumn<PageTreeRow>({
           getId: rowKeyById,

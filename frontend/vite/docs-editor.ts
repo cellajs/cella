@@ -8,7 +8,7 @@ import { parseJson } from 'shared/utils/parse-json';
 import type { Connect, Plugin } from 'vite';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
-import type { DocEditOps } from '../src/modules/page/utils/edit-doc-page.ts';
+import type { DocEditOps } from '../src/modules/page/utils/post-doc-page-edit.ts';
 
 /** Same delimiter as the read-side index in `docs-frontmatter.ts`. */
 const frontmatterPattern = /^---\r?\n([\s\S]*?)\r?\n---/;

@@ -43,7 +43,7 @@ async function appService(name: AppBackendServiceName) {
 
 /** The jobs service with its own health listener; folded into the API, the API's `/health` carries the jobs component. */
 async function jobsService(): Promise<Pick<BackendService, 'start' | 'stop'>> {
-  const [{ serve }, { healthApp }, { stopPgBoss }, { baseLog }, { startJobsService, stopJobsService }] = await Promise.all([
+  const [{ serve }, { healthEndpoint }, { stopPgBoss }, { baseLog }, { startJobsService, stopJobsService }] = await Promise.all([
     import('@hono/node-server'),
     import('#/lib/health'),
     import('#/lib/pg-boss'),
@@ -55,7 +55,7 @@ async function jobsService(): Promise<Pick<BackendService, 'start' | 'stop'>> {
   return {
     start: async () => {
       await startJobsService();
-      server = serve({ fetch: healthApp.fetch, hostname: listenHost(), port }, () => baseLog.info(`Jobs service listening on port ${port}`));
+      server = serve({ fetch: healthEndpoint.fetch, hostname: listenHost(), port }, () => baseLog.info(`Jobs service listening on port ${port}`));
     },
     stop: async () => {
       server?.close();
@@ -80,7 +80,7 @@ const entries: Record<ProcessService, () => Promise<unknown>> = {
       const [{ startOauthService, stopOauthService }] = await Promise.all([
         import('#/modules/oauth-server/oauth-service'),
         import('#/modules/oauth-server/provider'),
-        import('#/modules/oauth-server/server'),
+        import('#/modules/oauth-server/oauth-listener'),
       ]);
       return { start: startOauthService, stop: stopOauthService };
     }),

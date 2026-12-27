@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { type AnyRoute, type LinkComponentProps, redirect, useNavigate, useRouterState } from '@tanstack/react-router';
+import { type AnyRoute, type HistoryState, type LinkComponentProps, redirect, useMatch, useNavigate, useRouterState } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { appConfig, type ChannelEntityType, isChannel } from 'shared';
 import type { SlotToolsConfig } from 'shared/tools-config';
@@ -90,10 +90,11 @@ const findTabRoute = (parentRouteId: string, tabId: string): AnyRoute | undefine
   return parentRoute && getChildRoutes(parentRoute).find((route) => route.options?.staticData?.navTab?.id === tabId);
 };
 
-/** A sheet renders a route tab's component outside its match: the route may validate, load or guard nothing of its own. */
+/** A sheet renders a route tab's component outside its match: the route may load or guard nothing, and validate search only with `localSearchInSheet`. */
 export function rendersOutsideRoute(parentRouteId: string, tabId: string): boolean {
   const options = findTabRoute(parentRouteId, tabId)?.options;
-  return !options || (!options.validateSearch && !options.loader && !options.beforeLoad);
+  if (!options) return true;
+  return (!options.validateSearch || !!options.staticData?.localSearchInSheet) && !options.loader && !options.beforeLoad;
 }
 
 /** Listed in `more` by the narrowest arrangement layer and able to render outside its route. */
@@ -118,17 +119,21 @@ export interface TabSheetState {
 }
 
 /** History state outlives a release, so it is narrowed on read. */
-function readTabSheet(state: unknown): TabSheetState | undefined {
+export function readTabSheet(state: unknown): TabSheetState | undefined {
   if (!isRecord(state) || !isRecord(state.tabSheet)) return undefined;
   const { id, backgroundBelow } = state.tabSheet;
   return typeof id === 'string' && typeof backgroundBelow === 'boolean' ? { id, backgroundBelow } : undefined;
 }
 
-/** Primitives only: the open tab sheet's id and whether closing it steps back. */
-export function useTabSheet(): Partial<TabSheetState> {
-  const id = useRouterState({ select: (state) => readTabSheet(state.location.state)?.id });
-  const backgroundBelow = useRouterState({ select: (state) => readTabSheet(state.location.state)?.backgroundBelow });
-  return { id, backgroundBelow };
+export const useTabSheetId = () => useRouterState({ select: (state) => readTabSheet(state.location.state)?.id });
+
+/** Whether a tab's own route renders the component; false in a tab sheet, whose list keeps its search out of the URL. */
+export const useOwnsPage = () => useMatch({ strict: false, select: (match) => !!match.staticData.navTab });
+
+/** History state for a navigation that changes only the search: an open tab sheet stays, and closing it no longer steps back. */
+export function keepTabSheet(state: HistoryState): HistoryState {
+  const tabSheet = readTabSheet(state);
+  return tabSheet ? { tabSheet: { ...tabSheet, backgroundBelow: false } } : {};
 }
 
 /** Every tab a surface declares, ungated and unordered; `resolveNavTabs` gates and orders them. */

@@ -32,7 +32,7 @@ vi.mock('../network/websocket-client', () => ({ wsClient: { isConnected: () => t
 vi.mock('#/modules/entities/sync-requests', () => ({ requestSyncCounters: vi.fn(), findSyncCounterRequest: vi.fn() }));
 
 // Full resets have their own tests: here each test passes the loop its own `settle`.
-vi.mock('../pipeline/verify', () => ({
+vi.mock('../pipeline/sync-counters', () => ({
   findResetState: vi.fn(async () => ({ lastActivityAt: null, countersAreLost: false })),
   rebuildSyncCounters: vi.fn(),
   rebuildWasInterrupted: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock('../pipeline/verify', () => ({
 
 import { resourceLimits } from '../constants';
 import { env } from '../env';
-import { metrics } from '../lib/cdc-metrics';
+import { cdcMetrics } from '../lib/cdc-metrics';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { gradeHealth } from '../network/health';
@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   replicationState.reset();
   Object.assign(postgres, { reachable: true, slot: true, stale: false, heldByAnother: false, lagBytes: 0, statements: [] });
-  metrics.lagBytes = null;
+  cdcMetrics.lagBytes = null;
 });
 
 afterEach(() => {

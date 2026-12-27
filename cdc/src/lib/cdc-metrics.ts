@@ -78,5 +78,5 @@ class Metrics {
   }
 }
 
-/** Latest polled metrics for CDC's replication slot. */
-export const metrics = new Metrics();
+/** Latest polled cdcMetrics for CDC's replication slot. */
+export const cdcMetrics = new Metrics();

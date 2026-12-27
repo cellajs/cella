@@ -5,7 +5,7 @@ import { t } from 'i18next';
 import { operationsQueryOptions, schemasQueryOptions } from '~/modules/docs/query';
 import type { EnginePage } from '~/modules/docs/search/engine';
 import type { DocsSearchClient } from '~/modules/docs/search/types';
-import { getDocPage, getVisibleDocPages, pathToSlug } from '~/modules/page/content';
+import { getDocPage, getVisibleDocPages, pathToSlug } from '~/modules/page/docs-pages';
 
 let clientPromise: Promise<DocsSearchClient> | null = null;
 

@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import type { ProductEntityType } from 'shared';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
@@ -60,14 +60,14 @@ const insertRow = ({ entityType, tenant, plan }: ProductHome, { seq, ...columns 
 
 /** The seq-read contract each product list composes itself, held for every range fetch. */
 describe('Product range fetches', async () => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const rangeFetches = await readProductRangeFetches();
 
   // The query goes out unchecked, so an out-of-range one reaches the server's own rules.
   const listRows = async ({ path }: ProductRangeFetch, tenant: TestTenant, query: Record<string, string | number>) => {
     const url = path.replace('{organizationId}', tenant.organization.id);
     const search = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
-    const response = await baseApp.request(`${url}?${search}`, { headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
+    const response = await apiApp.request(`${url}?${search}`, { headers: { ...defaultHeaders, Cookie: tenant.sessionCookie } });
     return { status: response.status, items: response.ok ? pageSchema.parse(await response.json()).results : [] };
   };
 

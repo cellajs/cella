@@ -58,7 +58,7 @@ export const openUpdateTenantSheet = (tenant: Tenant, triggerRef: TriggerRef) =>
   );
 };
 
-export const useColumns = () => {
+export const useTenantsColumns = () => {
   const { t } = useTranslation();
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const join = useJoinOrganizationMutation();

@@ -3,7 +3,7 @@
 import { appConfig } from 'shared';
 import { regionName } from '#/lib/geoip';
 import type { RequestDetails } from '#/lib/request-details';
-import { i18n, plainText } from './i18n';
+import { emailI18n, plainText } from './email-i18n';
 import { type EmailTemplateDef, type ParamPlaceholder, plainParam } from './types';
 
 /** One row of the request details: a label and its value, both plain text. */
@@ -53,7 +53,7 @@ export const formatEmailTime = (iso: string, lng: string) => {
 /** Rows in `lng`, a row with an unknown value left out; the time row is always there and comes last. */
 const requestDetailRows = (lng: string, { at, regionCode, browser, os }: RequestDetails): RequestDetailRow[] => {
   const t = (key: 'browser' | 'browser_value' | 'country' | 'country_value' | 'time', values: Record<string, string> = {}) =>
-    i18n.t(`backend:email.request_details.${key}`, { lng, ...values, ...plainText });
+    emailI18n.t(`backend:email.request_details.${key}`, { lng, ...values, ...plainText });
 
   const rows: RequestDetailRow[] = [];
   if (regionCode) rows.push({ label: t('country'), value: t('country_value', { country: regionName(regionCode, lng) }) });
@@ -85,8 +85,8 @@ export function emailFrame<TStatic>(
   return {
     lang: lng,
     requestDetails: details && declared ? requestDetailRows(lng, details) : undefined,
-    sentTo: i18n.t('backend:email.sent_to', { lng, email: param('email'), ...plainText }),
+    sentTo: emailI18n.t('backend:email.sent_to', { lng, email: param('email'), ...plainText }),
     postalAddress: postalAddress(lng),
-    supportText: i18n.t('backend:email.support_email', { lng }),
+    supportText: emailI18n.t('backend:email.support_email', { lng }),
   };
 }

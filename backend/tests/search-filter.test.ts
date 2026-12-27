@@ -5,7 +5,7 @@ import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { foldText, matchesTerms, parseTerms } from 'shared/utils/text-match';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getSeedDb } from '#/db/db';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 const samples = pgTable('search_filter_samples', { id: integer().primaryKey(), name: text().notNull(), email: text() });
 
@@ -22,7 +22,7 @@ const rows = [
 /** Each query must select the same rows in the database and in the browser. */
 const queries = ['renee', 'wunsch strosin', 'kling hotmail', 'kling, hotmail', '100%', 'conor_', 'front-end', 'missing', '   '];
 
-describe('searchFilter agrees with matchesTerms', () => {
+describe('searchWhere agrees with matchesTerms', () => {
   const db = getSeedDb();
 
   beforeAll(async () => {
@@ -38,7 +38,7 @@ describe('searchFilter agrees with matchesTerms', () => {
     const found = await db
       .select({ id: samples.id })
       .from(samples)
-      .where(searchFilter([samples.name, samples.email], q))
+      .where(searchWhere([samples.name, samples.email], q))
       .orderBy(samples.id);
 
     const terms = parseTerms(q);

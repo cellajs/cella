@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { decodeLaunchState, ltiStorageKey } from '#/modules/auth/flows/lti/helpers/launch-state';
 import type { StorageExchange } from '#/modules/auth/flows/lti/helpers/platform-storage-pages';

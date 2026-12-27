@@ -2,7 +2,7 @@
 
 import type { DbContext, OrgContext, UserContext } from '#/core/context';
 import { findMembershipsByUserIds } from '#/modules/memberships/memberships-queries';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 import type { TenantModel } from '#/modules/tenants/tenants-db';
 import type { UserModel } from '#/modules/user/user-db';

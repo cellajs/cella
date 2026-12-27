@@ -2,7 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { DbContext } from '#/core/context';
-import { type DbOrTx, transactionOpenedWith } from '#/db/create-connection';
+import { type DbOrTx, transactionOpenedWith } from '#/db/create-pg-connection';
 import { writeProvenanceEmit } from '#/db/tenant-transaction-opening';
 import { writeProvenanceMessage } from '#/lib/write-provenance';
 

@@ -17,7 +17,7 @@ import { MediaThumbnail } from '~/modules/attachment/media-thumbnail';
 import type { UploadStatus } from '~/modules/attachment/offline/attachments-db';
 import { attachmentStorage } from '~/modules/attachment/offline/storage-service';
 import { findAttachmentInCache } from '~/modules/attachment/query';
-import { liveCellRef } from '~/modules/common/data-grid/utils/dom-utils';
+import { liveCellRef } from '~/modules/common/data-grid/utils/live-cell-ref';
 import type { IconComponent } from '~/modules/common/icons/types';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';

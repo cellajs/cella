@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
 import { findStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { issueCodeToken } from '#/modules/auth/core/tokens/token-lifecycle';

@@ -24,8 +24,8 @@ describe('MCP service folded into the API process', () => {
   afterAll(async () => (await import('#/modules/mcp/mcp-service')).stopMcpService());
 
   it('serves the MCP routes after the API has responded to a request', async () => {
-    const { baseApp } = await import('#/routes');
-    await baseApp.request('/health', { headers: defaultHeaders });
+    const { apiApp } = await import('#/routes');
+    await apiApp.request('/health', { headers: defaultHeaders });
 
     const { startMcpService } = await import('#/modules/mcp/mcp-service');
     await startMcpService();

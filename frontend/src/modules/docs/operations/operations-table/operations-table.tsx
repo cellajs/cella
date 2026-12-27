@@ -16,7 +16,7 @@ import { DocsPageHeader } from '~/modules/docs/docs-page-header';
 import { AccessCellPopover } from '~/modules/docs/operations/access-explanation';
 import { OperationsBar } from '~/modules/docs/operations/operations-bar';
 import { filterOperations } from '~/modules/docs/operations/operations-filter';
-import { useColumns } from '~/modules/docs/operations/operations-table/operations-columns';
+import { useOperationsColumns } from '~/modules/docs/operations/operations-table/operations-columns';
 import { infoQueryOptions, operationsQueryOptions } from '~/modules/docs/query';
 import { operationsTableRouteSearchParamsSchema } from '~/modules/docs/search-params-schemas';
 import { collectTagKinds } from '~/modules/docs/tag-table';
@@ -59,7 +59,7 @@ export function OperationsTable() {
 
   const tagKinds = collectTagKinds(operations);
 
-  const columnState = useColumns(extensions, tagKinds);
+  const columnState = useOperationsColumns(extensions, tagKinds);
 
   const filters = tableBarFilters({ searchVars: search, setSearch, reset: { q: '', filter: undefined } });
   const filteredOperations = filterOperations(operations, { q, filter });

@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { sessionBaseSchema } from '#/modules/auth/core';
 import { mockAuthorizedApp, mockMeResponse, mockUploadTokenResponse } from '#/modules/me/me-mocks';
 import { inviteeInvitationSchema } from '#/modules/memberships/memberships-schema';

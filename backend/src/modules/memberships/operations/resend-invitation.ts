@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findInvitationInOrg } from '#/modules/memberships/invitations-queries';
 import { emailWithinCaps } from '#/modules/memberships/operations/email-invitations';
 import { requireTenantInvites } from '#/modules/tenants/tenant-restrictions';

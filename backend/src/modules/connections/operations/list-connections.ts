@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { findConnectionsByTenant } from '#/modules/connections/connections-queries';
 import { loadTenant } from '#/modules/tenants/load-tenant';

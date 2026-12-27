@@ -2,11 +2,11 @@
 
 import { BlockNoteEditor } from '@blocknote/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { handleChecklistItemEnter } from '~/modules/common/blocknote/custom-elements/checklist/checklist-item-block';
 
-const makeEditor = () => BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checklistExtension()] });
+const makeEditor = () => BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true, extensions: [checklistExtension()] });
 
 describe('handleChecklistItemEnter', () => {
   // The handler places the caret in a setTimeout; fake timers keep that DOM work off a torn-down headless editor.

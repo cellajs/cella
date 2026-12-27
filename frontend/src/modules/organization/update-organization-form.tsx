@@ -18,8 +18,8 @@ import { SlugFormField, showTakenSlug } from '~/modules/common/form-fields/slug-
 import { SubmitButton } from '~/modules/common/form-fields/submit-button';
 import { Spinner } from '~/modules/common/spinner';
 import { toaster } from '~/modules/common/toaster/toaster';
+import { CountryFormField } from '~/modules/organization/country-form-field';
 import { useOrganizationUpdateMutation } from '~/modules/organization/query';
-import { CountryFormField } from '~/modules/organization/select-country';
 import { SelectLanguages } from '~/modules/organization/select-languages';
 import { FormField, FormItem, FormLabel, FormMessage } from '~/modules/ui/form';
 import { formResolver, formValuesOf } from '~/utils/form-resolver';

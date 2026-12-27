@@ -2,8 +2,8 @@
 
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { memoryStores } from './memory-stores';
 
 // Undo the setup.ts mock: these tests drive the real middleware against in-memory stores, end to end

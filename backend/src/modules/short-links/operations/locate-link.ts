@@ -2,8 +2,8 @@
 
 import type { ProductEntityType } from 'shared';
 import { type ProductRowLocation, productLocationOf } from 'shared/product-location';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
 import { findLinkedRows } from '#/modules/short-links/short-links-queries';
 import { getValidProduct } from '#/permissions/get-valid-product';

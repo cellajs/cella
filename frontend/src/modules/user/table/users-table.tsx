@@ -10,7 +10,7 @@ import { useUrlSheetValue } from '~/modules/common/sheeter/use-url-sheet';
 import { usersListQueryOptions } from '~/modules/user/query';
 import { usersSearchSchema } from '~/modules/user/search-params-schemas';
 import { UsersTableBar } from '~/modules/user/table/users-bar';
-import { useColumns } from '~/modules/user/table/users-columns';
+import { useUsersColumns } from '~/modules/user/table/users-columns';
 import type { BaseUser } from '~/modules/user/types';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
@@ -19,7 +19,7 @@ export function UsersTable() {
 
   const { q, role, accounts, orderBy } = search;
 
-  const columnState = useColumns();
+  const columnState = useUsersColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   const queryOptions = usersListQueryOptions(search);

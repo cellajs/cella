@@ -10,10 +10,11 @@ import { tabText } from '~/modules/common/page/tab-nav-shell';
 import {
   getNavTabCandidates,
   type NavTabOptions,
+  readTabSheet,
   rendersOutsideRoute,
   resolveNavTabs,
   tabRouteComponent,
-  useTabSheet,
+  useTabSheetId,
 } from '~/modules/common/page/tab-routes';
 import { sheeter } from '~/modules/common/sheeter/sheeter-store';
 import { PageSpinner } from '~/modules/common/spinner';
@@ -34,7 +35,7 @@ export function TabSheet<C extends ChannelEntityType>({ channel, parentRouteId, 
   const { t } = useTranslation();
   const router = useRouter();
   const navigate = useNavigate();
-  const { id, backgroundBelow } = useTabSheet();
+  const id = useTabSheetId();
 
   const tab = id === undefined ? undefined : resolveNavTabs(parentRouteId, options).find((candidate) => candidate.id === id);
   const declared = id !== undefined && getNavTabCandidates(parentRouteId).some((candidate) => candidate.id === id);
@@ -43,7 +44,8 @@ export function TabSheet<C extends ChannelEntityType>({ channel, parentRouteId, 
   const sheetId = id === undefined ? undefined : `tab-sheet-${channel.id}-${id}`;
 
   const close = () => {
-    if (backgroundBelow) return router.history.back();
+    // Read now: a profile opened from the sheet changed what lies below it
+    if (readTabSheet(router.state.location.state)?.backgroundBelow) return router.history.back();
     // Without state or mask: the URL shows the tab on screen again
     void navigate({ href: router.state.location.publicHref, replace: true, resetScroll: false });
   };
@@ -66,7 +68,7 @@ export function TabSheet<C extends ChannelEntityType>({ channel, parentRouteId, 
       triggerRef: moreButtonRef,
       side: 'right',
       title: tab && tabText(t, tab),
-      className: tw('max-w-full'),
+      className: tw('sm:w-[80vw] lg:max-w-7xl'),
       // The history state decides: a navigation that drops it closes the sheet in the cleanup below
       keepOnRouteChange: true,
       onClose: (isCleanup) => {

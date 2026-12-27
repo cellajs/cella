@@ -4,8 +4,8 @@ import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
 import { appConfig } from 'shared';
 import { describe, expect, it } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env, OrgContext, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { createXRoutes, errors, json, xRoute } from '#/core/x-routes';
 import { baseDb } from '#/db/db';
 import { publicGuard } from '#/middlewares/guard';
@@ -22,8 +22,8 @@ const contextWith = (scopes: string[] | null) =>
     env: undefined,
   }) as unknown as RequestContext & OrgContext;
 
-const { baseApp } = await import('#/routes');
-const appTools = buildMcpTools(baseApp);
+const { apiApp } = await import('#/routes');
+const appTools = buildMcpTools(apiApp);
 const handle = (scopes: string[] | null, message: JsonRpcMessage) => handleMcpMessage(contextWith(scopes), message, appTools);
 
 describe('mcp-server', () => {
@@ -56,7 +56,7 @@ describe('mcp-server', () => {
     // An MCP client sends its token on both, and a DELETE carries no body.
     const headers = { Authorization: 'Bearer header.payload.signature' };
     for (const method of ['GET', 'DELETE']) {
-      const response = await baseApp.request('/organizations/org-1/mcp', { method, headers });
+      const response = await apiApp.request('/organizations/org-1/mcp', { method, headers });
       expect(response.status, method).toBe(405);
       expect(response.headers.get('allow')).toBe('POST');
     }
@@ -91,7 +91,7 @@ describe('mcp-server', () => {
       expect(call?.error).toMatchObject({ code: -32602, message: 'Unknown tool: listAttachments' });
 
       // Switched on, the same request without a session gets a 401: a 404 shows no guard ran.
-      const response = await baseApp.request('/organizations/org-1/attachments');
+      const response = await apiApp.request('/organizations/org-1/attachments');
       expect(response.status).toBe(404);
     } finally {
       appConfig.switchedOffProductTypes = switchedOff;

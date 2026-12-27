@@ -2,8 +2,8 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { appCountsLogger } from 'shared/telemetry/otel';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { metricRoutes } from '#/modules/metrics/metrics-routes';
 import { requireNoRecentCount, sendAppCounts } from '#/modules/metrics/operations/app-counts-record';
 import { getPublicCountsOp } from '#/modules/metrics/operations/get-public-counts';

@@ -14,7 +14,7 @@ import { DocsSidebarSection } from '~/modules/docs/sidebar/docs-sidebar-section'
 import { closeSidebarSheetAndNavigate } from '~/modules/docs/sidebar/docs-sidebar-sheet';
 import { PagesSidebar } from '~/modules/docs/sidebar/pages-sidebar';
 import { UserTheme } from '~/modules/me/user-theme';
-import { docsConfig, useVisibleDocPages } from '~/modules/page/content';
+import { docsConfig, useVisibleDocPages } from '~/modules/page/docs-pages';
 import { Button } from '~/modules/ui/button';
 import { SidebarContent } from '~/modules/ui/sidebar';
 import { useUserStore } from '~/modules/user/user-store';

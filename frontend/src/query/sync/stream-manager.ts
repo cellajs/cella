@@ -5,7 +5,7 @@ import { catchUpMyStream, type StreamChange, type StreamError } from 'sdk';
 import { zCatchUpMyStreamResponse, zStreamChange, zStreamError, zStreamSignal } from 'sdk/zod.gen';
 import { appConfig } from 'shared';
 import { embeddedSessionParam } from 'shared/embedded-session';
-import { cdcAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/cdc-away-ping';
 import { streamPingMs } from 'shared/sync/sync-pace';
 import { parseJson } from 'shared/utils/parse-json';
 import type { z } from 'zod';

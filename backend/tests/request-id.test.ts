@@ -22,14 +22,14 @@ describe('request id', () => {
   beforeAll(async () => {
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
-    const { baseApp } = await import('#/routes');
-    const { instrumentRequest } = await import('#/middlewares/app');
+    const { apiApp } = await import('#/routes');
+    const { instrumentRequest } = await import('#/middlewares/request-middlewares');
     // The HTTP instrumentation suppresses tracing on a port of `tracedPorts`; the middleware lifts the suppression.
     const asTracedPort = (send: () => Response | Promise<Response>) => context.with(suppressTracing(context.active()), send);
 
     // Without a session `/me` returns 401 with an error body; the second request brings an id of its own.
     for (const headers of [defaultHeaders, { ...defaultHeaders, 'X-Request-Id': 'caller-chosen-id' }]) {
-      const response = await asTracedPort(() => baseApp.request('/me', { headers }));
+      const response = await asTracedPort(() => apiApp.request('/me', { headers }));
       responses.push({
         status: response.status,
         header: response.headers.get('X-Request-Id'),
@@ -39,7 +39,7 @@ describe('request id', () => {
 
     // A dispatch into the app from inside a request's span, like an MCP tool call.
     const outer = new Hono<Env>().use('*', instrumentRequest).get('/outer', async (ctx) => {
-      await baseApp.request('/me', { headers: defaultHeaders });
+      await apiApp.request('/me', { headers: defaultHeaders });
       return ctx.body(null, 204);
     });
     await asTracedPort(() => outer.request('/outer'));

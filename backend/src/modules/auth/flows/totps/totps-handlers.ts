@@ -3,8 +3,8 @@
 import { getRandomValues } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { recordAct } from '#/modules/activities/record-act';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { sendAccountSecurityEmail } from '#/modules/auth/core/general/helpers/send-account-security-email';

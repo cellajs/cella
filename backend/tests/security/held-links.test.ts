@@ -24,9 +24,9 @@ describe('invitation links fetched by a scanner', () => {
   const address = (label: string) => `${label}-${nanoid(6)}@security-test.com`.toLowerCase();
 
   const scan = async (type: HeldLinkKind, rawToken: string) => {
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
     for (const method of ['HEAD', 'GET']) {
-      const response = await baseApp.request(`/auth/invoke-token/${type}/${rawToken}`, { method, headers: scannerHeaders });
+      const response = await apiApp.request(`/auth/invoke-token/${type}/${rawToken}`, { method, headers: scannerHeaders });
       expect(response.status, method).toBe(302);
       expect(response.headers.get('location'), method).toBe(new URL(`/auth/confirm-link/${type}`, appConfig.frontendUrl).toString());
       expect(cookieChange(response, type), method).toBeUndefined();

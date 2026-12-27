@@ -52,14 +52,12 @@ export const config = {
   /** Channel hierarchy shown in the user menu; when `nestedType` is set, its table requires a `${entity}Id` foreign key. */
   menuStructure: [{ entityType: 'organization', nestedType: null } as const],
 
-  navigation: { navBar: true, menu: 'all', pageTabs: {}, moreMenu: 'header' } satisfies NavigationConfig<
+  navigation: { navBar: true, menu: 'all', pageTabs: {}, moreMenu: 'header', joinedState: 'button' } satisfies NavigationConfig<
     (typeof hierarchy.channelTypes)[number]
   > as NavigationConfig<(typeof hierarchy.channelTypes)[number]>,
 
-  /** Per-slot placement order, hidden IDs, tabs in the More menu and tools beside it; channel links open the first page tab requiring no grant. */
-  arrangements: {
-    'organization.tabs': { more: ['settings'] },
-  } as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
+  /** Per-slot placement order, hidden IDs and tabs in the More menu; channel links open the first page tab requiring no grant. */
+  arrangements: {} as Partial<Record<SlotOf<(typeof hierarchy.channelTypes)[number]>, SlotArrangement>>,
 
   defaultRestrictions: {
     quotas: {

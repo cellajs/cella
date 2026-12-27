@@ -32,7 +32,7 @@ vi.mock('~/modules/attachment/query', () => ({
 
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { BlockNoteFullHtml } = await import('~/modules/common/blocknote/full-html');
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { fileGroupSelection } = await import('~/modules/common/blocknote/custom-elements/media/file-group-extension');
 
 let counter = 0;
@@ -167,7 +167,7 @@ describe('file groups', () => {
 
 describe("a file group's handle", () => {
   it('must drag every file of the group and nothing beside it', () => {
-    const editor = BlockNoteEditor.create({ schema: customSchema, _headless: true });
+    const editor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true });
     editor.replaceBlocks(editor.document, [
       { type: 'paragraph', content: 'before' },
       ...['a.pdf', 'b.pdf', 'c.pdf'].map((name) => ({ type: 'file' as const, props: { name, url: name } })),

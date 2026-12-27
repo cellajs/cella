@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { AuthMethod } from '#/modules/auth/core/auth-methods';
 import { requireSystemAdminAddress, setUserSession } from '#/modules/auth/core/sessions/operations/create-session';

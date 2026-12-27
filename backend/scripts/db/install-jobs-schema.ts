@@ -10,7 +10,7 @@ import { env } from '#/env';
 import { createQueues } from '#/lib/jobs';
 import { jobsOptions, jobsSchema } from '#/lib/pg-boss';
 import '#/modules.app'; // composition root: the queues to create are declared on the modules
-import { durationSuffix, timestamp } from '#/utils/console';
+import { durationSuffix, timestamp } from '#/utils/spinner';
 
 /** Ceiling on the wait for the background index builds of a pg-boss upgrade. */
 const backgroundMigrationWaitMs = 10 * 60 * 1000;

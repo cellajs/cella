@@ -2,7 +2,7 @@
 
 import { eq, inArray } from 'drizzle-orm';
 import { appConfig, type YjsDocKey } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects, deleteStoredPrefix } from '#/lib/object-storage';

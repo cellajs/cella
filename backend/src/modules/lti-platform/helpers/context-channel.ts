@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, type ChannelEntityType } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { ltiContextTypes } from '#/modules/lti-platform/launch-context.app';
 import type { LtiInstallationModel } from '#/modules/lti-platform/lti-installations-db';
 import type { LtiResourceLinkModel } from '#/modules/lti-platform/lti-resource-links-db';

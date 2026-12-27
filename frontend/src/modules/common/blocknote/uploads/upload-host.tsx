@@ -3,11 +3,11 @@
 import { FilePanelExtension } from '@blocknote/core/extensions';
 import { useBlockNoteEditor, useExtension, useExtensionState } from '@blocknote/react';
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { focusEditor } from '~/modules/common/blocknote/helpers/focus-editor';
 import type { CustomBlockNoteEditor } from '~/modules/common/blocknote/types';
+import { EditorUploadDialog, type UploadingMedia, type UploadTarget } from '~/modules/common/blocknote/uploads/editor-upload-dialog';
 import { mediaUploadsExtension, setAddAt } from '~/modules/common/blocknote/uploads/media-uploads-extension';
-import { EditorUploadDialog, type UploadingMedia, type UploadTarget } from '~/modules/common/blocknote/uploads/uppy-upload-panel';
 
 /** The bridge keeps this current: after a remount the host targets the latest editor. */
 interface EditorHandle {
@@ -25,7 +25,7 @@ const UploadHostContext = createContext<UploadHostApi | null>(null);
 
 /** Reports the dialog's target and the live editor to `UploadHostProvider`, which handles closing. */
 function FilePanelBridge({ host, media }: { host: UploadHostApi; media: UploadingMedia }) {
-  const editor = useBlockNoteEditor(customSchema);
+  const editor = useBlockNoteEditor(editorBlockNoteSchema);
   const filePanel = useExtension(FilePanelExtension);
   const activeBlockId = useExtensionState(FilePanelExtension);
   const addAt = useExtensionState(mediaUploadsExtension, { selector: (state) => state.addAt });

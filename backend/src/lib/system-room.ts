@@ -9,7 +9,7 @@ import { fetchEncryption, join, joinedRooms, type MatrixBot, send, whoami } from
 import { currentRequestDetails } from '#/lib/request-details';
 import { log } from '#/utils/logger';
 import { type DeliveryNoteStatic, type MatrixMessageContent, renderChatText } from '../../emails/chat-text';
-import { i18n } from '../../emails/i18n';
+import { emailI18n } from '../../emails/email-i18n';
 import type { EmailTemplateDef } from '../../emails/types';
 
 const maxTries = 3;
@@ -111,7 +111,7 @@ export async function sendToSystemRoom<TStatic extends DeliveryNoteStatic>(
   if (!reason) return;
 
   log.warn('System room send failed', { reason, fallback: 'email' });
-  await sendEmail({ ...statics, deliveryNote: i18n.t('backend:email.delivery_note', { reason, lng }) });
+  await sendEmail({ ...statics, deliveryNote: emailI18n.t('backend:email.delivery_note', { reason, lng }) });
 }
 
 /** Connects at boot, logging early whether the room takes messages; never throws. */

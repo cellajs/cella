@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
-import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
@@ -31,7 +31,7 @@ const placingKeys = (entityType: string) =>
 
 /** A range fetch gives a reader who joined after a delete only a tombstone of the deleted row, never its content. */
 describe('Deleted rows in range fetches', async () => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const rangeFetches = await readProductRangeFetches();
 
   afterAll(async () => await clearSecurityTestData());
@@ -73,7 +73,7 @@ describe('Deleted rows in range fetches', async () => {
     await joinAttachmentHome(organization, plan, reader.id, (channelType) => hierarchy.getMostPrivilegedRole(channelType));
 
     const listPath = read.path.replace('{organizationId}', organization.id);
-    const request = (url: string, cookie: string) => baseApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
+    const request = (url: string, cookie: string) => apiApp.request(url, { headers: { ...defaultHeaders, Cookie: cookie } });
 
     // A product only its creator reads: the reader gets neither row, and the writer still gets the tombstone.
     const creatorOnly = buildPolicyIndex(policyMatrix, entityType).get(`organization:${adminRole}`)?.read === 'own';

@@ -2,7 +2,7 @@
 
 import type { BenchPool, BenchSeed } from '@cellajs/cli/bench';
 import { checkAccess, hierarchy, type RowToCheck } from 'shared';
-import { createPgConnection } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-pg-connection';
 import type { InsertSessionModel } from '#/modules/auth/core/sessions/sessions-db';
 import type { InsertMembershipModel } from '#/modules/memberships/memberships-db';
 import { mockChannelMembership } from '#/modules/memberships/memberships-mocks';

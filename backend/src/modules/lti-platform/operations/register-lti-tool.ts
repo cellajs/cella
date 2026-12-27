@@ -2,7 +2,7 @@
 
 import type { AccessScope } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { ltiNrps, ltiToolConfigurationMember } from '#/lib/lti-vocabulary';
 import { spendHandoffToken } from '#/modules/auth/core';

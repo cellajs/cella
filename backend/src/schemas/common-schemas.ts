@@ -6,7 +6,7 @@ import { appConfig, roles } from 'shared';
 import { isCDNUrl } from 'shared/is-cdn-url';
 import { batchDeleteMax, pageSizeCap } from 'shared/sync/sync-pace';
 import { isUuid } from 'shared/utils/entity-id';
-import type { TemplateErrorKey } from '#/core/error';
+import type { TemplateErrorKey } from '#/core/app-error';
 import { maxLength } from '#/db/utils/constraints';
 import countries from '#json/countries.json';
 

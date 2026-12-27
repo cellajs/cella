@@ -13,7 +13,7 @@ vi.mock('#/middlewares/rate-limiter/buckets', async (importOriginal) => (await i
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { keyPartOf } = await import('#/middlewares/rate-limiter/buckets');
-const { appErrorHandler } = await import('#/lib/error');
+const { appErrorHandler } = await import('#/lib/error-handler');
 
 function jsonRequest(path: string, body: Record<string, unknown>) {
   const json = JSON.stringify(body);

@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 4ec47781)
 
 import { EmailButton, EmailLayout, EmailNote, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { endingFor, linkExpiresText } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
@@ -17,13 +17,13 @@ export const invitationAddressEmail = defineEmailTemplate<InvitationAddressStati
   name: 'invitation-address',
   translate(lng, { entityName, accountEmail, confirmUrl }) {
     return {
-      subject: i18n.t('backend:email.invitation_address.subject', { lng, entityName, ...plainText }),
-      previewText: i18n.t('backend:email.invitation_address.preview', { lng, entityName, ...plainText }),
-      headerHtml: i18n.t('backend:email.invitation_address.title', { lng, entityName }),
-      bodyHtml: i18n.t('backend:email.invitation_address.text', { lng, entityName, accountEmail }),
+      subject: emailI18n.t('backend:email.invitation_address.subject', { lng, entityName, ...plainText }),
+      previewText: emailI18n.t('backend:email.invitation_address.preview', { lng, entityName, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.invitation_address.title', { lng, entityName }),
+      bodyHtml: emailI18n.t('backend:email.invitation_address.text', { lng, entityName, accountEmail }),
       expiresText: linkExpiresText(lng, 'invitation'),
       endingHtml: endingFor(lng, 'ignore'),
-      buttonText: i18n.t('c:confirm', { lng }),
+      buttonText: emailI18n.t('c:confirm', { lng }),
       confirmUrl,
     };
   },

@@ -2,8 +2,8 @@
 
 import type { z } from '@hono/zod-openapi';
 import { deriveDescription } from 'shared/documents/derive-description-core';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';

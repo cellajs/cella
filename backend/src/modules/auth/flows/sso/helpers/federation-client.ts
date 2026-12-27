@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import * as oauth from 'oauth4webapi';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import {
   type AuthorizationResponse,

@@ -14,7 +14,7 @@ vi.unmock('#/middlewares/rate-limiter/core');
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { keyPartOf } = await import('#/middlewares/rate-limiter/buckets');
-const { appErrorHandler } = await import('#/lib/error');
+const { appErrorHandler } = await import('#/lib/error-handler');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };
 

@@ -6,8 +6,8 @@ import { nanoid } from 'nanoid';
 import { createLtiRegistrationLink, listLtiConnections } from 'sdk';
 import { appConfig } from 'shared';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb as db } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { tokensTable } from '#/modules/auth/core/tokens/tokens-db';
@@ -65,8 +65,8 @@ const fakePlatform = (configuration = platformConfiguration(), { clientId = `cli
     }
     if (method === 'POST' && url.href === configuration.registration_endpoint) {
       const request = JSON.parse(body ?? '{}') as Record<string, unknown> & { jwks_uri: string };
-      const { baseApp } = await import('#/routes');
-      const keySet = await baseApp.request(new URL(request.jwks_uri).pathname);
+      const { apiApp } = await import('#/routes');
+      const keySet = await apiApp.request(new URL(request.jwks_uri).pathname);
       registrations.push({ authorization: headers.Authorization, body: request, keySetStatus: keySet.status });
       return Response.json({ client_id: clientId, 'https://purl.imsglobal.org/spec/lti-tool-configuration': { deployment_id: 'deployment-1' } });
     }
@@ -218,8 +218,8 @@ describe('LTI registration', async () => {
     ).rejects.toMatchObject({ type: 'lti_registration_rejected' });
     expect(listed).toEqual([{ results: [], totalSize: 0 }]);
     expect(await db.select().from(connectionsTable).where(eq(connectionsTable.organizationId, org.id))).toEqual([]);
-    const { baseApp } = await import('#/routes');
-    expect((await baseApp.request(new URL(keySets[0]).pathname)).status).toBe(404);
+    const { apiApp } = await import('#/routes');
+    expect((await apiApp.request(new URL(keySets[0]).pathname)).status).toBe(404);
   });
 
   // Contract: a rejection page stays in the platform's frame until the person closes it, which tells the platform.
@@ -227,8 +227,8 @@ describe('LTI registration', async () => {
     const { link } = await createRegistrationLink();
     await registerLtiPlatformOp({ link, openid_configuration: configurationUrl }, fakePlatform().options);
 
-    const { baseApp } = await import('#/routes');
-    const response = await baseApp.request(`/auth/lti/register?${new URLSearchParams({ link, openid_configuration: configurationUrl })}`);
+    const { apiApp } = await import('#/routes');
+    const response = await apiApp.request(`/auth/lti/register?${new URLSearchParams({ link, openid_configuration: configurationUrl })}`);
 
     expect(response.status).toBe(401);
     expect(response.headers.get('Content-Security-Policy')).toContain('frame-ancestors https:');

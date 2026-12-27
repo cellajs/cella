@@ -45,7 +45,7 @@ export function llmsFiles(pages: LlmsPage[], options: LlmsOptions): Map<string, 
   const site = options.siteUrl.replace(/\/+$/, '');
   const markdownUrl = (route: string) => `${site}${route}.md`;
 
-  // Same slugs as `pathToSlug` in modules/page/content.ts.
+  // Same slugs as `pathToSlug` in modules/page/docs-pages.ts.
   const slugOf = (page: LlmsPage) => page.relative.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '');
   const slugs = new Set(pages.map(slugOf));
   const entries: Entry[] = [];

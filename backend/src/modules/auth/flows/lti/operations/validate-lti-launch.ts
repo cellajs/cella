@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { type CompactJWSHeaderParameters, decodeJwt, decodeProtectedHeader, type JWTPayload } from 'jose';
 import { appConfig } from 'shared';
-import { AppError, type ErrorKey } from '#/core/error';
+import { AppError, type ErrorKey } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { lisContextTypeUri, lisRoleUri, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';

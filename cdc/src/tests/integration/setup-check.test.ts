@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createPgConnection } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-pg-connection';
 import { publishedRowFilter } from '#/db/utils/publication-filter';
 import { cdcPublicationName } from '../../constants';
 import { env } from '../../env';

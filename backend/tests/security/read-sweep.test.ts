@@ -2,7 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import { appConfig, buildPolicyIndex, type ConfigSwitch, hierarchy, isSwitchOn, policyMatrix } from 'shared';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
@@ -87,9 +87,9 @@ const tableOf = new Map(Object.entries(entityTables));
 
 /** A row the caller may not read gets the response of a missing row on every route that identifies it, and appears in no response. */
 describe('Read sweep of every route that identifies a row', async () => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const maintenanceDb = getMaintenanceDb('test setup');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
+  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'read sweep', version: '0' } });
 
   const operations: Operation[] = Object.entries(paths).flatMap(([path, item]) =>
     (['get', 'patch', 'delete'] as const).flatMap((method) => {
@@ -133,7 +133,7 @@ describe('Read sweep of every route that identifies a row', async () => {
   let before: string;
 
   const request = (caller: Pick<Caller, 'headers'>, method: string, url: string, body?: unknown) =>
-    baseApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    apiApp.request(url, { method: method.toUpperCase(), headers: caller.headers, body: body === undefined ? undefined : JSON.stringify(body) });
 
   /** Fills a path with the caller's organization, the target's ancestor ids and `id` for the target. */
   const urlOf = ({ path, pathParameters, query }: Operation, caller: Omit<Caller, 'kind'>, target: Target, id: string) => {

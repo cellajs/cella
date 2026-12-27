@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, dced3b92)
 
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';

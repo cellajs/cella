@@ -3,8 +3,8 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { markSeen } from 'sdk';
 import { isSeenTracked } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Tx } from '#/db/db';

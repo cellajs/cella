@@ -2,7 +2,7 @@
 
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectTimeoutMs, createPgConnection, type DB } from '#/db/create-connection';
+import { connectTimeoutMs, createPgConnection, type DB } from '#/db/create-pg-connection';
 import { TenantConnectionsBusyError, withTenantConnection } from '#/db/tenant-connections';
 
 /** A pool of four database connections that sends no query: a tenant's part of it is three. */

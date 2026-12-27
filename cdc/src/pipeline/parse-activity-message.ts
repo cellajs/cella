@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { actPrefix, provenancePrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication-constants';
 import { parseJson } from 'shared/utils/parse-json';
 import { z } from 'zod';
 import { actMessageSchema, type WriteProvenance, writeProvenanceSchema } from '#/modules/activities/activity-messages';

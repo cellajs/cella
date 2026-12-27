@@ -15,6 +15,7 @@ import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';
 import { dateShort, dateStamp } from '~/utils/format-date';
+import { upperFirst } from '~/utils/upper-first';
 
 /** Label inside a `cell` Button: the underline follows the button's hover and press. */
 export function CellLabel({ className, ...props }: ComponentProps<'span'>) {
@@ -61,7 +62,7 @@ export const dateColumn = <T,>(
   renderCell: ({ row }) => {
     const date = get(row);
     const text = dateShort(date, appConfig.listDatePrecision);
-    return text && <DateTooltip date={date}>{text}</DateTooltip>;
+    return text && <DateTooltip date={date}>{upperFirst(text)}</DateTooltip>;
   },
   exportValue: (row) => dateStamp(get(row)),
 });

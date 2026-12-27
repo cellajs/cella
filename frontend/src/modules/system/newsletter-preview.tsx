@@ -3,7 +3,7 @@
 import { Suspense } from 'react';
 import { appConfig } from 'shared';
 import { systemUploadPrefix } from 'shared/upload-visibility';
-import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
+import { LazyBlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 import { useUnsavedStore } from '~/modules/common/form/unsaved-store';
 import { Spinner } from '~/modules/common/spinner';
 import { newsletterFormId } from '~/modules/system/create-newsletter-form';
@@ -19,7 +19,7 @@ export function NewsletterPreview() {
       <h2 className="text-muted-foreground mb-4 text-lg font-semibold">{subject}</h2>
 
       <Suspense fallback={<Spinner className="my-16" noDelay />}>
-        <BlockNoteFullHtml
+        <LazyBlockNoteFullHtml
           id={`${appConfig.name}-newsletter-preview-content`}
           defaultValue={content}
           className="text-muted-foreground"

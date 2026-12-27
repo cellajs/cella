@@ -3,11 +3,11 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
-import { appErrorHandler } from '#/lib/error';
+import { appErrorHandler } from '#/lib/error-handler';
 import '#/modules/activities/activities-module';
 import { actMessageSchema } from '#/modules/activities/activity-messages';
 import { recordAct } from '#/modules/activities/record-act';

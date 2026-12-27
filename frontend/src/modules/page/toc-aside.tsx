@@ -5,7 +5,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentSection } from '~/hooks/use-scroll-spy';
 import { SpyNavItem } from '~/modules/common/spy-nav-item';
-import type { DocHeading } from '~/modules/page/content';
+import type { DocHeading } from '~/modules/page/docs-pages';
 
 /** Follows the scroll spy store; view-page.tsx registers the sections. */
 export function TocAside({ headings }: { headings: DocHeading[] }) {

@@ -4,7 +4,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GenOperationDetail, GenResponseSummary } from 'sdk/docs-types';
-import { getTypeCodeForResponse, getZodCodeForResponse } from '~/modules/docs/helpers/extract-types';
+import { getTypeCodeForResponse, getZodCodeForResponse } from '~/modules/docs/helpers/extract-definitions';
 import { OperationSection } from '~/modules/docs/operations/operation-section';
 import { schemasQueryOptions, useDefinitionIndexes } from '~/modules/docs/query';
 import { SchemaLink } from '~/modules/docs/schemas/schema-detail';

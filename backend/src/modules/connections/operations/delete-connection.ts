@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { revokeConnectionSessions } from '#/modules/auth/core';
 import type { ConnectionKind } from '#/modules/connections/connections-db';
 import { deleteConnection, lockConnectionForDelete } from '#/modules/connections/connections-queries';

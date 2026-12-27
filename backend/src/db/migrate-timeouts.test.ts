@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import pg, { type Pool } from 'pg';
 import { failedQueryReason } from 'shared/telemetry/failed-query';
 import { describe, expect, it } from 'vitest';
-import { createPgConnection } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-pg-connection';
 import { describeOpenTransactions } from '#/db/migrate-timeouts';
 
 describe('migrate session timeouts', () => {

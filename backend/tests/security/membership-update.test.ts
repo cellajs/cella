@@ -48,10 +48,10 @@ describe('Membership updates', async () => {
   it("must not touch another member's membership via an update without a body or Content-Type", async () => {
     const { org, admin, member, membershipOf } = await orgWithAdminAndMember();
     const target = await membershipOf(admin.id);
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
     const { 'Content-Type': _json, ...headers } = defaultHeaders;
 
-    const response = await baseApp.request(`/organizations/${org.id}/memberships/${target.id}`, {
+    const response = await apiApp.request(`/organizations/${org.id}/memberships/${target.id}`, {
       method: 'PATCH',
       headers: { ...headers, Cookie: member.sessionCookie },
     });

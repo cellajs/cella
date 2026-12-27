@@ -10,7 +10,7 @@ import { appConfig, hierarchy } from 'shared';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/error';
+import { AppError, type ErrorKey, resourceErrorTexts } from '#/core/app-error';
 import { baseDb as db, getMaintenanceDb } from '#/db/db';
 import type { GuardedTransport } from '#/lib/guarded-fetch';
 import { lisContextRoles, lisInstitutionRoles, ltiClaims, ltiTestUserRole } from '#/lib/lti-vocabulary';

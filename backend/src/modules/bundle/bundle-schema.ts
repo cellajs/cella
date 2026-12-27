@@ -2,8 +2,8 @@
 
 import { z } from '@hono/zod-openapi';
 import { bundleLimits } from 'shared/bundle/limits';
-import { schemaTags } from '#/core/openapi-helpers';
 import { evolutionContract } from '#/core/schema-evolution/evolution-contract';
+import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema, describeFields } from '#/db/utils/drizzle-schema';
 import type { UnservedColumnsOf } from '#/db/utils/served-columns';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';

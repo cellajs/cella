@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { ProductEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { yjsMaterializeWindow } from '#/modules/yjs/helpers/materialize-window';
 import { findOutsideWrite } from '#/modules/yjs/yjs-queries';
 import type { EntityModel } from '#/tables';

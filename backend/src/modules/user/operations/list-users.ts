@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findUsersPage } from '#/modules/user/user-queries';
 import type { userListQuerySchema } from '#/modules/user/user-schema';
 import { accessFrom } from '#/permissions/access';

@@ -6,7 +6,7 @@ import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { createGunzip } from 'node:zlib';
 import { appConfig } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { isPublicDestination } from '#/utils/ip-subnet';
 
 /** Default response cap (256 KB); platform config and registration responses are a few kilobytes. */

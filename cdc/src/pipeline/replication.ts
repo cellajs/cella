@@ -8,7 +8,7 @@ import { findSyncCounterRequest, requestSyncCounters } from '#/modules/entities/
 import { getIsoDate } from '#/utils/iso-date';
 import { resourceLimits } from '../constants';
 import { env } from '../env';
-import { metrics } from '../lib/cdc-metrics';
+import { cdcMetrics } from '../lib/cdc-metrics';
 import { cdcDb, sslCa } from '../lib/db';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
@@ -16,7 +16,7 @@ import { checkReplicationSetup } from '../lib/setup-check';
 import { sendHealthReport } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { collectMessage, flushHasFailed, resetBuffers, scheduleIdleCheck } from './collect-message';
-import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './verify';
+import { findResetState, loadSyncStateIfMissing, rebuildSyncCounters, rebuildWasInterrupted } from './sync-counters';
 
 /** Builds a verified TLS replication connection config from `DATABASE_CDC_URL`. */
 function replicationConnection() {
@@ -47,7 +47,7 @@ export function createReplicationClient(): LogicalReplicationService {
 
   // Report active status immediately without waiting for the 15s health timer.
   client.on('start', () => {
-    void metrics
+    void cdcMetrics
       .pollLag()
       .then(sendHealthReport)
       .catch(() => {});
@@ -108,8 +108,8 @@ export async function createReplicationSlot(): Promise<void> {
   await cdcDb.execute(sql`SELECT pg_create_logical_replication_slot(${env.CDC_SLOT_NAME}, 'pgoutput')`);
   // Clear previous slot's LSN and lag before polling the new slot.
   replicationState.lastAckedLsn = null;
-  metrics.lagBytes = null;
-  await metrics.pollLag();
+  cdcMetrics.lagBytes = null;
+  await cdcMetrics.pollLag();
   log.info(`Replication slot '${env.CDC_SLOT_NAME}' created`);
 }
 

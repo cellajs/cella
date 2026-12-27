@@ -6,7 +6,7 @@ import pg from 'pg';
 import { appConfig, type YjsDocKey } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { DbOrTx } from '#/db/create-connection';
+import type { DbOrTx } from '#/db/create-pg-connection';
 import { mergeState } from '#/modules/yjs/helpers/yjs-state';
 import { yjsDocumentsTable, yjsUpdatesTable } from '#/modules/yjs/yjs-db';
 import { db, withRlsTx } from '../../data/db';

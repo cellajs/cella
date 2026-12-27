@@ -41,6 +41,6 @@ export function dataOf<T>(result: TestResult<T>): T {
 
 /** The route import is deferred so mocks are set up first. */
 export async function createAppClient() {
-  const { baseApp: app } = await import('#/routes');
+  const { apiApp: app } = await import('#/routes');
   return sdk(createTestClient(app));
 }

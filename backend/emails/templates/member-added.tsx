@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { type ChannelEmailStatic, organizationScope, replyToSenderText, senderHtml } from '../shared-texts';
 import { defineEmailTemplate, type EmailRecipient, plainParam } from '../types';
 
@@ -24,18 +24,18 @@ export const memberAddedEmail = defineEmailTemplate<ChannelEmailStatic, MemberAd
   translate(lng, { senderName, senderEmail, entityName, organizationName, role }, param = plainParam) {
     const scope = organizationScope(organizationName);
     return {
-      subject: i18n.t(`backend:email.member_added.subject${scope}`, { lng, senderName, entityName, organizationName, ...plainText }),
-      previewText: i18n.t('backend:email.member_added.preview', { lng, entityName, ...plainText }),
-      headerHtml: i18n.t('backend:email.member_added.title', { lng, entityName }),
-      hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
-      bodyHtml: i18n.t(`backend:email.member_added.text${scope}`, {
+      subject: emailI18n.t(`backend:email.member_added.subject${scope}`, { lng, senderName, entityName, organizationName, ...plainText }),
+      previewText: emailI18n.t('backend:email.member_added.preview', { lng, entityName, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.member_added.title', { lng, entityName }),
+      hiText: emailI18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
+      bodyHtml: emailI18n.t(`backend:email.member_added.text${scope}`, {
         lng,
         entityName,
         organizationName,
         sender: senderHtml(lng, senderName, senderEmail),
-        role: i18n.t(`c:${role}`, { lng }),
+        role: emailI18n.t(`c:${role}`, { lng }),
       }),
-      buttonText: i18n.t('c:view', { lng }),
+      buttonText: emailI18n.t('c:view', { lng }),
       endingHtml: replyToSenderText(lng, { senderName, senderEmail }),
       senderName,
     };

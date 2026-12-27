@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { federationKeySchema } from '#/modules/auth/core';

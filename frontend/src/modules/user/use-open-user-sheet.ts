@@ -4,6 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { appConfig } from 'shared';
 import { isEmbedded } from '~/lib/embedded-context';
+import { keepTabSheet } from '~/modules/common/page/tab-routes';
 import { toastOffline } from '~/modules/common/toaster/toaster';
 
 /** Whether a person's name, avatar or mention leads to their profile sheet. */
@@ -16,6 +17,6 @@ export function useOpenUserSheet() {
   if (!hasUserProfiles() || isEmbedded) return undefined;
   return (userId: string) => {
     if (!onlineManager.isOnline()) return toastOffline('c:offline.open_profile');
-    void navigate({ to: '.', replace: false, resetScroll: false, search: (prev) => ({ ...prev, userSheetId: userId }) });
+    void navigate({ to: '.', replace: false, resetScroll: false, search: (prev) => ({ ...prev, userSheetId: userId }), state: keepTabSheet });
   };
 }

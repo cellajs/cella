@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, 4c946106)
 
 import { EmailLayout, EmailText, SafeHtml } from '../components';
-import { i18n } from '../i18n';
+import { emailI18n } from '../email-i18n';
 import { newsletterContentStyles } from '../styles';
 import { defineEmailTemplate, type EmailRecipient } from '../types';
 
@@ -21,8 +21,8 @@ export const newsletterEmail = defineEmailTemplate<NewsletterStatic, NewsletterR
     return {
       subject,
       previewText: subject,
-      headerHtml: i18n.t('backend:email.newsletter.title', { lng }),
-      unsubscribeText: i18n.t('backend:email.unsubscribe', { lng }),
+      headerHtml: emailI18n.t('backend:email.newsletter.title', { lng }),
+      unsubscribeText: emailI18n.t('backend:email.unsubscribe', { lng }),
       content,
       showTestNotice: showTestNotice ?? false,
     };

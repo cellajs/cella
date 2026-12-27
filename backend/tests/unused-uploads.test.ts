@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { getUploadToken } from 'sdk';
 import { appConfig } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects, listStoredPrefix } from '#/lib/object-storage';

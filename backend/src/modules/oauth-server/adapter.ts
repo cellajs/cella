@@ -7,7 +7,7 @@ import Provider, { type Adapter, type AdapterPayload, errors } from 'oidc-provid
 import { accessScopes, isSwitchOn } from 'shared';
 import { type OAuthClientKind, oauthClientKinds } from 'shared/oauth-consent';
 import { isUuid } from 'shared/utils/entity-id';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { loadLtiKeySet } from '#/lib/lti-key-set';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';

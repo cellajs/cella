@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { deleteAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { readJsonCookie } from '#/modules/auth/core/general/helpers/read-json-cookie';

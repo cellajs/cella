@@ -3,7 +3,7 @@
 import pc from 'picocolors';
 import { getMaintenanceDb } from '#/db/db';
 import { describeOpenTransactions } from '#/db/migrate-timeouts';
-import { timestamp } from '#/utils/console';
+import { timestamp } from '#/utils/spinner';
 import { migrateDatabase } from './migrate-database';
 
 const report = (line: string) => console.info(`${timestamp()} [migrate] ${line}`);

@@ -10,7 +10,7 @@ import { getEntityQueryKeys, getRegisteredProductEntityTypes, type SeqRange, seq
 import { getRouteOrganizationId } from '~/query/lists/route-organization';
 import type { RowBase } from '~/query/lists/types';
 import { queryClient } from '~/query/query-client';
-import { writeServerRows } from '~/query/sync/cache-ops';
+import { writeServerRows } from '~/query/sync/sync-cache';
 import { cursorOf, keepOrgs, type Lane, setCursor, setRoles, syncStore } from '~/query/sync/sync-store';
 import { rowIdsOfMutations, succeededSince } from '~/query/writes/mutation-queue';
 import { whenVisible } from '~/utils/waits';

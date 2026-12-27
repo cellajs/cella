@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { getAttachment, getOrganization, updateAttachment, updateOrganization } from 'sdk';
 import { appConfig, type ChannelEntityType, hierarchy, type ProductEntityType } from 'shared';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { toColumnName, toTableName } from 'shared/utils/schema-naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -73,8 +73,8 @@ describe('Conditional writes', async () => {
   });
 
   it('sends a gzip client the strong tag, which its If-Match then matches', async () => {
-    const { baseApp } = await import('#/routes');
-    const read = await baseApp.request(`/organizations/${tenant.organization.id}`, {
+    const { apiApp } = await import('#/routes');
+    const read = await apiApp.request(`/organizations/${tenant.organization.id}`, {
       headers: { ...headers(), 'Accept-Encoding': 'gzip' },
     });
     expect(read.status).toBe(200);
@@ -160,8 +160,8 @@ const entityTypeOfIdParam = new Map<string, string>(Object.entries(appConfig.ent
 
 /** Each route the app's OpenAPI document gives `If-Match` rejects a stale tag with 412 and writes nothing. */
 describe('Stale If-Match on every conditional route', async () => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {} } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'preconditions', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {} } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'preconditions', version: '0' } });
 
   const routes = Object.entries(paths).flatMap(([path, item]) =>
     httpMethods.flatMap((method) => {
@@ -274,12 +274,12 @@ describe('Stale If-Match on every conditional route', async () => {
     if (!route.entityType) throw new Error(`${route.name}: its path ends in no channel or product id param`);
     const id = await rowOf(route.entityType);
     const fill = (path: string) => path.replace('{organizationId}', tenant.organization.id).replace(/\{\w+\}/g, id);
-    const tagOf = async () => (await baseApp.request(fill(route.entityPath), { headers: headers() })).headers.get('etag');
+    const tagOf = async () => (await apiApp.request(fill(route.entityPath), { headers: headers() })).headers.get('etag');
     const before = await tagOf();
     expect(before, `${route.name}: the entity's own GET sends its ETag`).toBeTruthy();
 
     const search = route.query.size ? `?${route.query}` : '';
-    const response = await baseApp.request(`${fill(route.path)}${search}`, { method: route.method, headers: headers('"stale"'), body: route.body });
+    const response = await apiApp.request(`${fill(route.path)}${search}`, { method: route.method, headers: headers('"stale"'), body: route.body });
     expect(response.status, `${route.name}: ${await response.clone().text()}`).toBe(412);
     expect(await tagOf(), `${route.name} wrote past a stale If-Match`).toBe(before);
   });

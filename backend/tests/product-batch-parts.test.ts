@@ -1,10 +1,10 @@
 // review:unreviewed
 
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { createServerStx } from '#/core/stx/create-server-stx';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { type MutationRows, onMutation } from '#/lib/mutation-bus';

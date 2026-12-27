@@ -55,7 +55,7 @@ export function BundlesCard({ organization }: { organization: Pick<EnrichedOrgan
         <div>
           <Button ref={triggerRef} variant="secondary" className="max-sm:w-full" onClick={openDialog}>
             <DownloadIcon />
-            {t('c:export_resource', { resource: t('c:organization') })}
+            {t('c:export_data', { resource: t('c:organization') })}
           </Button>
         </div>
         {isPending ? (

@@ -22,10 +22,10 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** A short link returns a visitor its row's unfurl only while the row is shared; every other code returns the page of a code no row holds. */
 describe('Short links', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   // An address of its own: the read limiter counts requests per address.
   const headers = { ...defaultHeaders, 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` };
-  const visitor = (path: string) => baseApp.request(path, { headers });
+  const visitor = (path: string) => apiApp.request(path, { headers });
   const newCode = () => `7${nanoid().slice(0, 13)}`;
 
   let live: TestTenant;
@@ -163,7 +163,7 @@ describe('Short links', async () => {
     );
     expect(rows).toEqual([]);
 
-    const { components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'channel codes', version: '0' } });
+    const { components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'channel codes', version: '0' } });
     const schemas: Record<string, { $ref?: string; properties?: Record<string, { $ref?: string; enum?: unknown[] }> }> = components?.schemas ?? {};
     const channelSchemas = Object.entries(schemas).filter(([, schema]) =>
       appConfig.channelEntityTypes.some((type) => type === schema.properties?.entityType?.enum?.[0]),

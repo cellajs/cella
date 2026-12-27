@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 32f339ce)
 
 import { describe, expect, it } from 'vitest';
 import { buildNotificationLink, type NotificationLinkSearch, notificationLinkSearchSchema } from './notification-link.ts';

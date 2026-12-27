@@ -3,8 +3,8 @@
 import { sql } from 'drizzle-orm';
 import type { BatchCreateAttachmentsData } from 'sdk';
 import { appConfig, type ChannelEntityType, hierarchy } from 'shared';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
 import { memberRoleIn } from 'shared/testing/member-policy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { nanoid } from 'shared/utils/nanoid';
 import { getMaintenanceDb } from '#/db/db';

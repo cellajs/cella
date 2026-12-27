@@ -7,7 +7,7 @@ import type { RemovedRows } from '~/query/sync/sync-events';
 
 // Mock the boundaries: the cache operations, the fetch queue, the browser tab's source id and the signed-in user.
 const removeEntityDetailsBelow = vi.fn();
-vi.mock('~/query/sync/cache-ops', () => ({
+vi.mock('~/query/sync/sync-cache', () => ({
   removeEntityDetailsBelow: (...a: unknown[]) => removeEntityDetailsBelow(...a),
 }));
 const dropRows = vi.fn();

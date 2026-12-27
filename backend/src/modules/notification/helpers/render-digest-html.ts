@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { i18n } from '../../../../emails/i18n';
+import { emailI18n } from '../../../../emails/email-i18n';
 import { escapeString } from '../../../../emails/renderer/escape-string';
 
 /** One channel's part of a digest; `overflow` counts the rows past `lines`, shown as "and N more". */
@@ -40,7 +40,7 @@ export function htmlToExcerpt(html: string, maxLength: number): string {
  */
 export function describeDigestRow(kind: string, threadTitle: string, lng: string): string {
   // `defaultValue` opens the types to a key built from the kind; the generic line always resolves before it.
-  return i18n.t([`c:email.digest_line.${kind}`, 'c:email.digest_line.default'], { lng, title: threadTitle || '-', defaultValue: '' });
+  return emailI18n.t([`c:email.digest_line.${kind}`, 'c:email.digest_line.default'], { lng, title: threadTitle || '-', defaultValue: '' });
 }
 
 /**
@@ -51,7 +51,7 @@ export function renderSectionsHtml(sections: DigestSection[], lng: string): stri
   return sections
     .map((section) => {
       const items = section.lines.map((line) => `<li>${line}</li>`).join('');
-      const more = section.overflow > 0 ? `<li>${i18n.t('c:email.digest_overflow', { lng, count: section.overflow })}</li>` : '';
+      const more = section.overflow > 0 ? `<li>${emailI18n.t('c:email.digest_overflow', { lng, count: section.overflow })}</li>` : '';
       return `<h3>${escapeString(section.channelName)}</h3><ul>${items}${more}</ul>`;
     })
     .join('');

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { withActorRef } from '#/modules/actors/actor-refs';
 import { isFederationConfigured } from '#/modules/auth/core';
 import { insertConnection } from '#/modules/connections/connections-queries';

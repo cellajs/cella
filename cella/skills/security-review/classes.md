@@ -242,10 +242,10 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `backend/src/schemas/common-schemas.test.ts`: `maxPageSize` 0, 1001, 2^53 and negative, malformed `skip`, an `orderBy` outside its fields.
   - `backend/tests/yjs-http.test.ts`: a Yjs push chunk over 512 KB (400) and a body over 1 MB (413 `body_too_large`), with a full chunk as positive control.
   - `backend/src/modules/yjs/operations/append-yjs-update.test.ts`: an update over `yjsMaxUpdateBytes`. `yjs/src/tests/upgrade-handler.test.ts`: `resourceLimits.socket.maxQueuedBytes`.
-  - A tenant's part of what all tenants hold (`tenantPartOf`): `backend/src/db/tenant-connections.test.ts` (a pool's database connections), `backend/tests/security/input-exhaustion.test.ts` (stream slots), `yjs/src/tests/upgrade-handler.test.ts` (relay sockets and queued bytes), `yjs/src/tests/tenant-parts.test.ts` (unsent bytes: the largest holder is ended).
+  - A tenant's part of what all tenants hold (`tenantPartOf`): `backend/src/db/tenant-connections.test.ts` (a pool's database connections), `backend/tests/security/input-exhaustion.test.ts` (stream slots), `yjs/src/tests/upgrade-handler.test.ts` (relay sockets and queued bytes), `yjs/src/tests/tenant-limits.test.ts` (unsent bytes: the largest holder is ended).
   - `backend/src/middlewares/rate-limiter/tests/` and `brute-force-limits`: the limiters' budgets (policy per route belongs to E1).
 - **Asks:** one cap table: input dimension -> cap -> where enforced -> test; a chunked body against the limit; `JSON.parse` depth; a regex inventory where user input meets a `RegExp`; the hono, jose and ws version minimums. Request strings in the OpenAPI document without `maxLength`, `enum`, `format` or `pattern` are listed by running the scout over the document (request side, path params excluded).
-- **Not this class:** rate-limit policy per route and budgets belong to E1. SSE fan-out and backpressure correctness belong to B4. SQL cost of `OFFSET` and `ILIKE`/`fold_search` belongs to C3. Outbound fetch size of OAuth client metadata (`oauth-metadata-fetch-limit`) belongs to C5. CDC socket authentication belongs to E3 and B5. XSS in sanitized HTML (sanitize-html, dompurify) belongs to C4. The hono CORS ReDoS advisory is unused (no CORS middleware in `backend/src/middlewares/app.ts`) and belongs to C7.
+- **Not this class:** rate-limit policy per route and budgets belong to E1. SSE fan-out and backpressure correctness belong to B4. SQL cost of `OFFSET` and `ILIKE`/`fold_search` belongs to C3. Outbound fetch size of OAuth client metadata (`oauth-metadata-fetch-limit`) belongs to C5. CDC socket authentication belongs to E3 and B5. XSS in sanitized HTML (sanitize-html, dompurify) belongs to C4. The hono CORS ReDoS advisory is unused (no CORS middleware in `backend/src/middlewares/request-middlewares.ts`) and belongs to C7.
 
 ### C2 Object-shape poisoning
 - **Gain:** code execution in a browser, integrity.
@@ -266,11 +266,11 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
 - **Gain:** code execution on the server, leading to cross-tenant read.
 - **Merges:** every `sql.raw` argument: `member-counts.ts` (`'${type}'`, `scopeColumn`), `entities-queries.ts` (jsonb paths from entity types), `counters-queries.ts`, `yjs-queries.ts` (table and column names), `rls-helpers.ts` (setting names), `channel-columns.ts` (the generated `path` column); sort keys and `ORDER BY` from a request; `ILIKE` escaping of `%`, `_` and `\`; `current_setting` values; migrations written as strings.
 - **Advisories:** 13 (drizzle identifier escaping, pg 2018 in eleven rows).
-- **Search:** grep `sql.raw`, `sql.identifier`, `likeAny`, `jsonbIntRaw`, `textSearchFilter`, `getOrderColumns`, `pathColumnSql`, `homeIdSql`, `toColumnName`, `toTableName`, `set_config`, `withRlsTx`.
+- **Search:** grep `sql.raw`, `sql.identifier`, `likeAny`, `jsonbIntRaw`, `textSearchWhere`, `getOrderColumns`, `pathColumnSql`, `homeIdSql`, `toColumnName`, `toTableName`, `set_config`, `withRlsTx`.
 - **Holds:**
   - Types come from hierarchy enums; `backend/src/modules/schema-contracts.test.ts` is the test the plan specifies.
   - `backend/src/utils/order-column.test.ts`: the sort lookup and fallback. `backend/src/db/utils/path-column.test.ts`: the SQL path expression equals the TS path.
-  - In code: the idAlphabet check (`tenant-transaction-opening.ts`); signed-token binding of `entityType` (`yjs/src/server/upgrade.ts`); `escapeLikePattern` (`utils/sql.ts`); `jsonbIntRaw` quote doubling.
+  - In code: the idAlphabet check (`tenant-transaction-opening.ts`); signed-token binding of `entityType` (`yjs/src/server/upgrade.ts`); `escapeLikePattern` (`utils/text-search-where.ts`); `jsonbIntRaw` quote doubling.
 - **Asks:** a table of every raw argument's origin (config enum, hierarchy column, request); the escape helper and its callers; a search term with `%`.
 - **Not this class:** RLS policy semantics around `current_setting` belong to G2. `q` and `maxPageSize` caps and `boundedRecord` belong to C1. `lastPostedAtOrder` (memberships `orderBy=lastPostedAt`) is a sort expression in a column map and enters this table if it holds raw text. Whether a rejected tenant id returns 400 or 500 is error handling (E3).
 
@@ -287,7 +287,7 @@ One class is one review iteration. A class lists no files. Its `Search` line giv
   - `upload-visibility`: an attachment cannot be stored public by choosing the public bucket, no system upload token without the system role, public templates store re-encoded images.
   - `cella-cli:src/infra/tests/unit/caddyfile.test.ts`: Caddy binds the CSP header; `cella-cli:src/infra/tasks/smoke.ts` fails a deploy without it.
   - `cella/tests/proxy-contract.test.ts`: the proxy redirects a short link and the OAuth metadata root locations to the app's own service paths, and never to another origin.
-- **Asks:** sink -> sanitizer options -> version minimum as a table; pdf.js `isEvalSupported` and the worker origin; the SVG upload policy; `--brand` validation; the CSP's remaining reach (CSS injection, markup injection, `frame-src https:` under `has.ltiPlatform` or `has.linkCards`, the `*.gleap.io` script host); a registered app's consent logo from a host outside the app (`shownLogo` in `backend/src/modules/oauth-server/interactions.ts`).
+- **Asks:** sink -> sanitizer options -> version minimum as a table; pdf.js `isEvalSupported` and the worker origin; the SVG upload policy; `--brand` validation; the CSP's remaining reach (CSS injection, markup injection, `frame-src https:` under `has.ltiPlatform` or `has.linkCards`, the `*.gleap.io` script host); a registered app's consent logo from a host outside the app (`shownLogo` in `backend/src/modules/oauth-server/interaction-routes.ts`).
 - **Not this class:** sanitize-html ReDoS belongs to C1. DOMPurify prototype pollution belongs to C2. The i18next-http-backend path traversal and URL injection belong to C5. Presigned URL shape and storage keys belong to C6. Hono headers and `secureHeaders` defaults belong to C7 and A2.
 
 ### C5 Server-side requests and outbound trust

@@ -2,8 +2,8 @@
 
 import type { TFunction } from 'i18next';
 import type { GenExtensionDefinition, GenRateLimitPolicy } from 'sdk/docs-types';
-import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import type { AccessValue } from '~/modules/docs/operations/access-explanation';
+import { upperFirst } from '~/utils/upper-first';
 
 const units = [
   ['day', 86_400],

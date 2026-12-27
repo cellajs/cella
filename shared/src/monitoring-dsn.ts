@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 3dd2c2c5)
 
 import { appConfig } from './config-builder/app-config.ts';
 

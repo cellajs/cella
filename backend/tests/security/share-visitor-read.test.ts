@@ -39,9 +39,9 @@ describe('Share visitor read', async () => {
   const ending = { id: '', linkCode: '', shareEndsAt: '' };
   const rejections: Record<string, string> = {};
 
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   const post = (verb: string, body: unknown, cookie?: string) =>
-    baseApp.request(`/share/attachments:${verb}`, {
+    apiApp.request(`/share/attachments:${verb}`, {
       method: 'POST',
       headers: { ...headers, ...(cookie && { Cookie: cookie }) },
       body: JSON.stringify(body),
@@ -154,7 +154,7 @@ describe('Share visitor read', async () => {
 
     // No presign route without a link code exists: a signed-out request to such a path gets a 404.
     for (const path of ['/share/attachments:presign-urls', `/share/organizations/${live.organization.id}/attachments:presign-urls`]) {
-      const visitor = await baseApp.request(path, {
+      const visitor = await apiApp.request(path, {
         method: 'POST',
         headers,
         body: JSON.stringify({ items: [{ attachmentId: sharedId, variant: 'original' }] }),

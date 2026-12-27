@@ -4,13 +4,13 @@ import type { PoolClient } from 'pg';
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
 import { isPool } from 'shared/telemetry/pool-metrics';
-import { createPgConnection, type DB, type SessionTimeouts, validateLogin } from '#/db/create-connection';
+import { createPgConnection, type DB, type SessionTimeouts, validateLogin } from '#/db/create-pg-connection';
 import { migrateSessionTimeouts } from '#/db/migrate-timeouts';
 import { tenantWaitingCount } from '#/db/tenant-connections';
 import { env } from '#/env';
 import { ambientRequest } from '#/utils/logger';
 
-export type { DB, DbOrTx, Tx } from '#/db/create-connection';
+export type { DB, DbOrTx, Tx } from '#/db/create-pg-connection';
 
 /** Drizzle's migration folder, and the schema of its table of applied migrations. */
 export const migrateConfig = { migrationsFolder: 'drizzle', migrationsSchema: 'drizzle-backend' };

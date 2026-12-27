@@ -9,8 +9,8 @@ import {
 } from '@simplewebauthn/server';
 import { appConfig } from 'shared';
 import { passkeyAlgorithms } from 'shared/passkeys';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import type { PasskeyChallengePurpose } from '#/modules/auth/flows/passkeys/passkey-challenges-db';

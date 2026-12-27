@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { type ChannelEntityType, checkRoleAssignment, hierarchy, type RoleAssignment, rowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { OrgContext, TenantDbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { PreconditionContext } from '#/core/preconditions';
 import { lockMembershipsOfUsers } from '#/modules/memberships/memberships-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';

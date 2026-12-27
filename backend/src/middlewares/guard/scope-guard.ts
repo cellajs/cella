@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { type AccessScope, accessScopes } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import { xMiddleware } from '#/core/x-middleware';
 

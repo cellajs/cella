@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { submissionKinds, submissionsTable } from '#/modules/submissions/submissions-db';
 import { mockSubmissionResponse } from '#/modules/submissions/submissions-mocks';

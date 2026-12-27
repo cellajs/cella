@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { hasCloudFile, isLocalStorageKey } from 'shared/storage-key';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storage';
 import type { AttachmentKeys } from '#/modules/attachment/attachment-schema';
 

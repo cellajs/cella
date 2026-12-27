@@ -15,7 +15,7 @@ import { channelOrganizationId } from '~/modules/entities/channel-organization-i
 import type { EnrichedChannel } from '~/modules/entities/types';
 import { useCan } from '~/modules/entities/use-can';
 import { MembersTableBar } from '~/modules/memberships/members-table/members-bar';
-import { useColumns } from '~/modules/memberships/members-table/members-columns';
+import { useMembersColumns } from '~/modules/memberships/members-table/members-columns';
 import { membersListQueryOptions } from '~/modules/memberships/query';
 import { useMemberUpdateMutation } from '~/modules/memberships/query-mutations';
 import { membersSearchDefaults, membersSearchSchema } from '~/modules/memberships/search-params-schemas';
@@ -47,7 +47,7 @@ export function MembersTable({ channel, ownsPage = true }: MembersTableProps) {
 
   const { q, role, orderBy } = search;
 
-  const columnState = useColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
+  const columnState = useMembersColumns({ canUpdate, canRemove, ownsPage, entityType: channelType });
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
 
   // `counts` and `mfa` feed the insight and MFA columns

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { Env, OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { lisRoleUri } from '#/lib/lti-vocabulary';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { ltiMembershipsUrl } from '#/modules/lti-platform/helpers/launch-message';

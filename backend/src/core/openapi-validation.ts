@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { appConfig, entityIdColumnKey, hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import type { ErrorKey } from '#/core/error';
+import type { ErrorKey } from '#/core/app-error';
 import { getRegisteredTags } from '#/core/openapi-tag-registry';
 import { env } from '#/env';
 import { errorResponseComponents, problemJsonType } from '#/schemas/error-response-schemas';

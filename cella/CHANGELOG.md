@@ -1703,7 +1703,7 @@
 ### 🐞 Bug fixes
 
 * replayed creates find their rows without the CDC worker, and other fixes the apps asked for ([#1416](https://github.com/cellajs/cella/issues/1416)) ([1fca2e4](https://github.com/cellajs/cella/commit/1fca2e4b3b1a338fa4ac6165ea0f09b5648441a3))
-* **search:** textSearchFilter ships as a sync-breaking note with a codemod ([#1417](https://github.com/cellajs/cella/issues/1417)) ([e9632c0](https://github.com/cellajs/cella/commit/e9632c028cb2aef93b7b20cb9c85eeca7a67b1a7))
+* **search:** textSearchWhere ships as a sync-breaking note with a codemod ([#1417](https://github.com/cellajs/cella/issues/1417)) ([e9632c0](https://github.com/cellajs/cella/commit/e9632c028cb2aef93b7b20cb9c85eeca7a67b1a7))
 
 
 ### 🔧 Small improvements

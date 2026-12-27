@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { SubjectEmail, type SubjectEmailRecipient } from '#/modules/notification/emails/subject-email';
-import { i18n, plainText } from '../../../../emails/i18n';
+import { emailI18n, plainText } from '../../../../emails/email-i18n';
 import { defineEmailTemplate, plainParam } from '../../../../emails/types';
 
 interface MentionStatic {
@@ -15,13 +15,13 @@ export const mentionEmail = defineEmailTemplate<MentionStatic, SubjectEmailRecip
   name: 'mention',
   translate(lng, { actorName, channelName }, param = plainParam) {
     return {
-      subject: i18n.t('c:email.mention.subject', { lng, actorName, channelName, ...plainText }),
-      hiText: i18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
+      subject: emailI18n.t('c:email.mention.subject', { lng, actorName, channelName, ...plainText }),
+      hiText: emailI18n.t('backend:email.hi', { lng, name: param('name'), ...plainText }),
       previewText: param('subjectName'),
-      headerHtml: i18n.t('c:email.mention.title', { lng, actorName }),
-      inText: i18n.t('c:email.mention.in', { lng, channelName, ...plainText }),
-      buttonText: i18n.t('c:email.mention.button', { lng }),
-      unsubscribeText: i18n.t('c:email.unsubscribe_mentions', { lng }),
+      headerHtml: emailI18n.t('c:email.mention.title', { lng, actorName }),
+      inText: emailI18n.t('c:email.mention.in', { lng, channelName, ...plainText }),
+      buttonText: emailI18n.t('c:email.mention.button', { lng }),
+      unsubscribeText: emailI18n.t('c:email.unsubscribe_mentions', { lng }),
     };
   },
   component(props) {

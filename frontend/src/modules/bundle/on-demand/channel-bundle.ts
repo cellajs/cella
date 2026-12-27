@@ -5,7 +5,7 @@ import { type BundleEntry, type BundleFileEntry, isFileEntry, safeFileName, safe
 import { jsonLinesParts } from 'shared/bundle/finish-bundle';
 import { dataPartBytes } from 'shared/bundle/limits';
 import { type BundleManifest, type BundleManifestContent, bundleReservedPaths } from 'shared/bundle/manifest';
-import { csvValue, spreadsheetCsv } from 'shared/bundle/tables';
+import { csvValue, spreadsheetCsv } from 'shared/bundle/spreadsheet-csv';
 import { isSignableFile } from 'shared/storage-key';
 import { asRecord, isRecord } from 'shared/utils/as-record';
 import { ApiError } from '~/lib/api';

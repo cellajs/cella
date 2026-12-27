@@ -3,7 +3,7 @@
 import { eq } from 'drizzle-orm';
 import { acceptInvitation, batchDeleteMembers, leaveMembership } from 'sdk';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb as db } from '#/db/db';
 import { onMutation } from '#/lib/mutation-bus';
 import { invitationsTable } from '#/modules/memberships/invitations-db';

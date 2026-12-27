@@ -31,7 +31,7 @@ vi.mock('~/modules/common/blocknote/helpers/pasted-text', async (importOriginal)
   },
 }));
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { insertFiles } = await import('~/modules/common/blocknote/uploads/insert-files');
 const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
@@ -57,13 +57,13 @@ const rowOf = (id: string, file: File) =>
     publicBucket: false,
   }) as Attachment;
 
-const createEditor = () => BlockNoteEditor.create({ schema: customSchema, _headless: true });
+const createEditor = () => BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true });
 const mediaProps = (editor: ReturnType<typeof createEditor>) => editor.document.filter(isMediaBlock).map(({ props }) => props);
 
 /** An editor that turns a paste past `maxLines` lines into a file, with the editor's default heading levels. */
 const createPastingEditor = (maxLines = 2) => {
   const editor = BlockNoteEditor.create({
-    schema: customSchema,
+    schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
     extensions: [headingLevelsExtension({ levels: [1, 2, 3] })],
   });
@@ -208,7 +208,7 @@ describe('insertFiles', () => {
     const doc = new Doc();
     const editor = BlockNoteEditor.create(
       withCollaboration({
-        schema: customSchema,
+        schema: editorBlockNoteSchema,
         pasteHandler: (context) => pasteByKind(context, { media, maxLines: 2 }),
         extensions: [undoSelectionExtension()],
         collaboration: { provider: { awareness: new Awareness(doc) }, fragment: doc.getXmlFragment('document'), user: { name: 'a', color: '#000' } },
@@ -432,7 +432,7 @@ describe('what a failed or waiting upload puts in', () => {
     const doc = new Doc();
     const editor = BlockNoteEditor.create(
       withCollaboration({
-        schema: customSchema,
+        schema: editorBlockNoteSchema,
         collaboration: { provider: { awareness: new Awareness(doc) }, fragment: doc.getXmlFragment('document'), user: { name: 'a', color: '#000' } },
       }),
     );
@@ -712,7 +712,7 @@ describe('what a file block put in or taken out keeps', () => {
 
   it('must not drop text nested under a file put in: it follows the content, and one undo brings the file back', () => {
     const editor = BlockNoteEditor.create({
-      schema: customSchema,
+      schema: editorBlockNoteSchema,
       initialContent: [
         { type: 'paragraph', content: 'intro' },
         { type: 'file', props: { name: 'a.ts', url: 'id' }, children: [{ type: 'paragraph', content: typed }] },
@@ -736,7 +736,7 @@ describe('the line limit of a pasted table', () => {
     uploadAttachmentFiles.mockReset();
     uploadAttachmentFiles.mockImplementation(() => new Promise(() => {}));
     const editor = BlockNoteEditor.create({
-      schema: customSchema,
+      schema: editorBlockNoteSchema,
       pasteHandler: (context) => pasteByKind(context, { media, maxLines: 40 }),
     });
     editor.mount(document.body.appendChild(document.createElement('div')));

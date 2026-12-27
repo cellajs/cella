@@ -5,7 +5,7 @@ import { extname, join } from 'node:path';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
 import { getS3Client, isObjectStorageConfigured, storedObjectSize } from '#/lib/object-storage';
-import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { checkMark, crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { type SeedAsset, seedAssets, seedAssetsPrefix } from './seeds/seed-assets';
 
 /**

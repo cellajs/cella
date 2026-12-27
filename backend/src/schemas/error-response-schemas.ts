@@ -2,7 +2,7 @@
 
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { mockApiError } from '#/schemas/api-error-mocks';
 import { apiErrorSchema } from '#/schemas/api-error-schemas';
 

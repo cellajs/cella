@@ -3,7 +3,7 @@
 import { inArray } from 'drizzle-orm';
 import { updateMe, updateOrganization } from 'sdk';
 import { appConfig } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects } from '#/lib/object-storage';

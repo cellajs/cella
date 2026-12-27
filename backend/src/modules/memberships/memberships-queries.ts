@@ -3,8 +3,8 @@
 import { and, count, eq, exists, inArray, lte, ne, notExists, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
 import type { Access, ChannelEntityType, EntityRole } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorBinding, DbContext, OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { ActorId } from '#/db/utils/ids';
 import { exactTotal, resolveListTotal } from '#/db/utils/list-total';
 import { updateStamps } from '#/db/utils/stamps';
@@ -24,7 +24,7 @@ import { readableMembershipsWhere } from '#/permissions/readable-people';
 import type { OrderBy } from '#/schemas/common-schemas';
 import { minimalBaseColumns, toMinimalBase, type UserMinimalBase } from '#/schemas/minimal-base';
 import { getOrderColumns } from '#/utils/order-column';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 interface CountMembershipsByChannelOpts {
   channelType: ChannelEntityType;
@@ -251,7 +251,7 @@ export const findMembersPage = async (ctx: DbContext, opts: FindMembersPageOpts)
   const { organizationId, channel, channelType, access, countReads, q, field, direction, offset, limit, role, userIds, includeCounts, includeMfa } =
     opts;
 
-  const search = searchFilter([usersTable.name, usersTable.email], q);
+  const search = searchWhere([usersTable.name, usersTable.email], q);
 
   const membersFilters: SQL[] = [
     eq(membershipsTable.organizationId, organizationId),

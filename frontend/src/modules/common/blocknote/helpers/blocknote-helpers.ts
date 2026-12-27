@@ -4,14 +4,15 @@ import { BlockNoteEditor } from '@blocknote/core';
 import { parseMediaRef } from 'shared/documents/media-ref';
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { getPublicFileUrl } from '~/modules/attachment/file-url';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { type CustomBlock, type CustomBlockMediaTypes, type CustomBlockNoteEditor, isMediaBlock } from '~/modules/common/blocknote/types';
 
 // One shared headless editor: `BlockNoteEditor.create()` is too expensive per call.
 let headlessEditor: CustomBlockNoteEditor | null = null;
 export const getHeadlessEditor = () => {
-  if (!headlessEditor) headlessEditor = BlockNoteEditor.create({ schema: customSchema, _headless: true, extensions: [checklistExtension()] });
+  if (!headlessEditor)
+    headlessEditor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true, extensions: [checklistExtension()] });
   return headlessEditor;
 };
 
@@ -29,7 +30,7 @@ export const getParsedContent = (strBlocks: string | null | undefined) => (parse
 
 export const blocksToHTML = (strBlocks: string) => getHeadlessEditor().blocksToHTMLLossy(getParsedContent(strBlocks) ?? []);
 
-type ExportBlock = typeof customSchema.PartialBlock;
+type ExportBlock = typeof editorBlockNoteSchema.PartialBlock;
 
 /** A link that opens a document's file by its attachment id, or null to write its name alone. */
 export type ExportFileLink = (attachmentId: string) => string | null;

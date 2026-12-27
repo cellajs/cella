@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig } from 'shared';
 import { pageSizeCap } from 'shared/sync/sync-pace';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { maxLength } from '#/db/utils/constraints';
 import { isFetchableUrl } from '#/lib/guarded-fetch';
 import { ltiToolConfigurationMember } from '#/lib/lti-vocabulary';

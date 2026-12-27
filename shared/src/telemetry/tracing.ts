@@ -2,4 +2,4 @@
 
 // Flat re-export of ./tracing/, matching the `./*` -> `./src/*.ts` export map.
 export * from './tracing/span-names.ts';
-export * from './tracing/tracing.ts';
+export * from './tracing/trace-context.ts';

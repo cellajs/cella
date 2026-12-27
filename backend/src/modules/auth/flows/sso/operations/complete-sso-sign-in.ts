@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { stepUpWindow } from '#/modules/auth/core/step-up/helpers/step-up';

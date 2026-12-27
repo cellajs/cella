@@ -2,7 +2,7 @@
 
 import type { Context } from 'hono';
 import type { DbContext, Env, GuardVariables, UserActor } from '#/core/context';
-import { rejectingConnection } from '#/middlewares/guard/sign-in-methods';
+import { rejectingConnection } from '#/middlewares/guard/rejecting-connection';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { statusRejection } from '#/modules/tenants/tenant-serving';
 import type { TenantModel } from '#/modules/tenants/tenants-db';

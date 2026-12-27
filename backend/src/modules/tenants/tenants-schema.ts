@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { recordFromKeys, tenantKindValues } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { createInsertSchema, createSelectSchema } from '#/db/utils/drizzle-schema';
 import { knownAuthMethods } from '#/modules/auth/core';
 import { quotaKeys } from '#/modules/tenants/tenant-restrictions';

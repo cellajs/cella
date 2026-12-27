@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { hasPushSubscription, updatePushSubscription } from '#/modules/auth/core';
 import { pushRoutes } from '#/modules/push/push-routes';
 import { getVapidPublicKey } from '#/modules/push/push-sender';

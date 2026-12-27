@@ -1,11 +1,11 @@
 // review:reviewed by:flipvanhaaren (2026-12-12, c07c8435)
 
 import { defineConfig, type RolldownOptions } from 'rolldown';
-import { keepOnDisk } from '../shared/src/service/keep-on-disk.ts';
+import { serviceBundleExternals } from '../shared/src/service/bundle-externals.ts';
 import pkg from './package.json' with { type: 'json' };
 import { appEntries, appKeepOnDisk } from './src/bundle-config.app.ts';
 
-const { external } = keepOnDisk(appKeepOnDisk, pkg.dependencies);
+const { external } = serviceBundleExternals(appKeepOnDisk, pkg.dependencies);
 
 const entries = {
   main: 'src/main.ts',

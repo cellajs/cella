@@ -2,7 +2,7 @@
 
 import { hierarchy, rowToCheck, rowToCheckFrom } from 'shared';
 import { describe, expect, it } from 'vitest';
-import { toClientError } from '#/lib/error';
+import { toClientError } from '#/lib/error-handler';
 
 describe('a row to check built without a required ancestor id', () => {
   const product = hierarchy.productTypes.find((type) => hierarchy.getOrderedAncestors(type).length > 0);

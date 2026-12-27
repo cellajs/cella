@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mocks must precede the import of the module under test.
-vi.mock('../pipeline/record-flush', () => ({ recordAndHandOver: vi.fn() }));
-vi.mock('../pipeline/verify', () => ({ rebuildSyncCounters: vi.fn(async () => {}) }));
+vi.mock('../pipeline/record-flush', () => ({ recordFlush: vi.fn() }));
+vi.mock('../pipeline/sync-counters', () => ({ rebuildSyncCounters: vi.fn(async () => {}) }));
 
 vi.mock('../pipeline/parse-message', () => ({
   parseMessage: vi.fn(() => ({
@@ -27,7 +27,7 @@ vi.mock('../pipeline/parse-message', () => ({
   })),
 }));
 
-import { actPrefix, provenancePrefix } from 'shared/sync/replication';
+import { actPrefix, provenancePrefix } from 'shared/sync/replication-constants';
 import { resourceLimits } from '../constants';
 import { fence } from '../lib/fence';
 import { log } from '../lib/pino';
@@ -37,8 +37,8 @@ import { dmlMessage } from './factories';
 
 const { parseMessage } = await import('../pipeline/parse-message');
 const mocked = vi.mocked(parseMessage);
-const { recordAndHandOver } = await import('../pipeline/record-flush');
-const { rebuildSyncCounters } = await import('../pipeline/verify');
+const { recordFlush } = await import('../pipeline/record-flush');
+const { rebuildSyncCounters } = await import('../pipeline/sync-counters');
 
 const mockDmlMessage = (tag: 'insert' | 'update' | 'delete', id: string) => dmlMessage(tag, 'tasks', { id });
 
@@ -81,7 +81,7 @@ describe('collectMessage: a change the parser drops', () => {
     // A position inside a source transaction acknowledges nothing a slot can use.
     expect(acknowledge).not.toHaveBeenCalled();
     expect(replicationState.lastAckedLsn).toBeNull();
-    expect(recordAndHandOver).not.toHaveBeenCalled();
+    expect(recordFlush).not.toHaveBeenCalled();
   });
 });
 
@@ -110,7 +110,7 @@ describe('collectMessage: what a flush acknowledges', () => {
     await vi.runAllTimersAsync();
 
     // The second flush holds two source transactions; its last change, 0/20, lies before their last commit, 0/A8.
-    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
+    expect(recordFlush).toHaveBeenCalledTimes(2);
     expect(acknowledge.mock.calls).toEqual([['0/88'], ['0/A8']]);
     expect(replicationState.lastAckedLsn).toBe('0/A8');
   });
@@ -156,7 +156,7 @@ describe("collectMessage: a change's place in its transaction", () => {
 
   const flushed = () =>
     vi
-      .mocked(recordAndHandOver)
+      .mocked(recordFlush)
       .mock.calls.flatMap(([transactions]) => transactions.flat().flatMap((item) => ('result' in item ? [`${item.commitLsn}#${item.index}`] : [])));
 
   it('gives each change its transaction commit position and its index there', async () => {
@@ -223,7 +223,7 @@ describe('collectMessage: the message of a recount', () => {
     await fenceMessage('fence-1');
     await Promise.resolve();
 
-    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
+    expect(recordFlush).toHaveBeenCalledTimes(2);
     expect(passed).toBe(true);
   });
 
@@ -235,7 +235,7 @@ describe('collectMessage: the message of a recount', () => {
       passed = streamPassed;
     });
     let release: () => void = () => {};
-    vi.mocked(recordAndHandOver).mockImplementationOnce(
+    vi.mocked(recordFlush).mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           release = resolve;
@@ -284,7 +284,7 @@ describe('collectMessage: a message it cannot handle', () => {
       await commit('0/98');
       await vi.runAllTimersAsync();
 
-      expect(recordAndHandOver).not.toHaveBeenCalled();
+      expect(recordFlush).not.toHaveBeenCalled();
       expect(acknowledge).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -297,7 +297,7 @@ describe('collectMessage: a message it cannot handle', () => {
       const { acknowledge } = serviceWith();
       let release: () => void = () => {};
       // Reset first: a held flush that another test queued and never started would take this one's place.
-      vi.mocked(recordAndHandOver)
+      vi.mocked(recordFlush)
         .mockReset()
         .mockImplementationOnce(
           () =>
@@ -310,7 +310,7 @@ describe('collectMessage: a message it cannot handle', () => {
       await collectMessage('0/10', mockDmlMessage('insert', 'usr-1'));
       await commit('0/98');
       await vi.advanceTimersByTimeAsync(resourceLimits.buffers.flushWindowMs);
-      expect(recordAndHandOver).toHaveBeenCalledOnce();
+      expect(recordFlush).toHaveBeenCalledOnce();
 
       mocked.mockImplementationOnce(() => {
         throw new Error('unreadable');
@@ -359,7 +359,7 @@ describe('collectMessage: a bulk transaction', () => {
     await commit('0/D8');
 
     expect(mocked).not.toHaveBeenCalled();
-    expect(recordAndHandOver).toHaveBeenCalledTimes(2);
+    expect(recordFlush).toHaveBeenCalledTimes(2);
     const committedAt = new Date(0).toISOString();
     expect(rebuildSyncCounters).toHaveBeenCalledExactlyOnceWith('bulk_write', {
       error: 'migrate:20261109_backfill',
@@ -368,7 +368,7 @@ describe('collectMessage: a bulk transaction', () => {
       unrecordedFrom: committedAt,
       unrecordedUntil: committedAt,
     });
-    expect(vi.mocked(recordAndHandOver).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildSyncCounters).mock.invocationCallOrder[0]);
+    expect(vi.mocked(recordFlush).mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(rebuildSyncCounters).mock.invocationCallOrder[0]);
     expect(acknowledge.mock.calls).toEqual([['0/98'], ['0/B8'], ['0/D8']]);
     expect(replicationState.lastAckedLsn).toBe('0/D8');
   });
@@ -394,7 +394,7 @@ describe('collectMessage: a bulk transaction', () => {
     await vi.runAllTimersAsync();
 
     expect(rebuildSyncCounters).not.toHaveBeenCalled();
-    expect(recordAndHandOver).toHaveBeenCalledOnce();
+    expect(recordFlush).toHaveBeenCalledOnce();
   });
 
   // Any login can emit a logical message: one that declared a transaction bulk hid the writes that followed it.
@@ -413,8 +413,8 @@ describe('collectMessage: a bulk transaction', () => {
     await vi.runAllTimersAsync();
 
     expect(rebuildSyncCounters).not.toHaveBeenCalled();
-    expect(recordAndHandOver).toHaveBeenCalledOnce();
-    const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
+    expect(recordFlush).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(recordFlush).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.subjectId : 'event'))).toEqual(['gen-abc123']);
   });
 });
@@ -458,8 +458,8 @@ describe('collectMessage: a message of the API that does not hold', () => {
     expect(warn.mock.calls.map(([, details]) => (details as { prefix: string }).prefix)).toEqual([provenancePrefix, provenancePrefix, actPrefix]);
     expect(flushHasFailed()).toBe(false);
     // The change alone is recorded, with the actor its row holds.
-    expect(recordAndHandOver).toHaveBeenCalledOnce();
-    const [[transactions]] = vi.mocked(recordAndHandOver).mock.calls;
+    expect(recordFlush).toHaveBeenCalledOnce();
+    const [[transactions]] = vi.mocked(recordFlush).mock.calls;
     expect(transactions.flat().map((item) => ('result' in item ? item.result.activity.actorId : 'event'))).toEqual(['user-1']);
     warn.mockRestore();
   });

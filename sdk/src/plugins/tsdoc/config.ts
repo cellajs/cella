@@ -11,4 +11,4 @@ const defaultConfig: TsdocPlugin['Config'] = {
   config: {},
 };
 
-export const defineConfig = definePluginConfig(defaultConfig);
+export const tsdocPlugin = definePluginConfig(defaultConfig);

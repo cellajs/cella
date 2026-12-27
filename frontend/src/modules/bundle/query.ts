@@ -24,8 +24,8 @@ import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
 import { createOptimisticRow } from '~/query/writes/create-optimistic';
 import type { DeleteVariables } from '~/query/writes/mutation-variables';
-import { withVariablesFrom } from '~/query/writes/prepared-mutation';
 import { productDeleteOptions, productDeleteVariables, removeDeletedRows } from '~/query/writes/product-delete';
+import { withVariablesFrom } from '~/query/writes/with-variables-from';
 
 const keys = createProductKeys<Record<string, never>>('bundle');
 registerEntityQueryKeys(keys, ({ organizationId, query }) => listBundles({ path: { organizationId }, query }));

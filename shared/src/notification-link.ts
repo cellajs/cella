@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, c2d2857f)
 
 import { z } from 'zod';
 import { appConfig } from './config-builder/app-config.ts';

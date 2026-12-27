@@ -72,7 +72,7 @@ function assumeBundlePolicy() {
 describe('Bundles', async () => {
   assumeBundlePolicy();
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
 
   let organization: { id: string };
   let elsewhere: { id: string };
@@ -159,7 +159,7 @@ describe('Bundles', async () => {
     const transloadit = JSON.stringify(status);
     const signature = crypto.createHmac('sha1', signWith).update(transloadit).digest('hex');
     const query = new URLSearchParams({ bundleId, volume: String(volume), token });
-    return baseApp.request(`/organizations/${organization.id}/bundles:notify?${query}`, {
+    return apiApp.request(`/organizations/${organization.id}/bundles:notify?${query}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ transloadit, signature }).toString(),

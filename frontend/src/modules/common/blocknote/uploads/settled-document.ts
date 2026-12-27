@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { docToBlocks, insertBlocks } from '@blocknote/core';
-import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import type { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import {
   applyChanges,
   changeWithinLimit,
@@ -10,7 +10,7 @@ import {
   replaceBlock,
   withinDocumentLimit,
 } from '~/modules/common/blocknote/document-guard-extension';
-import { innerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
+import { editorInnerBlocks } from '~/modules/common/blocknote/helpers/table-cells';
 import { type CustomBlock, type CustomBlockNoteEditor, type InsertedBlocks, isMediaBlock } from '~/modules/common/blocknote/types';
 import { uploadsStore } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 
@@ -26,7 +26,11 @@ export const settledDocument = (editor: CustomBlockNoteEditor): CustomBlock[] =>
     const fallback = fallbacks.get(id)?.();
     settled = (fallback && withinDocumentLimit(settled, [replaceBlock(id, fallback)])) || applyChanges(settled, [replaceBlock(id, [])]);
   }
-  return docToBlocks<typeof customSchema.blockSchema, typeof customSchema.inlineContentSchema, typeof customSchema.styleSchema>(settled.doc);
+  return docToBlocks<
+    typeof editorBlockNoteSchema.blockSchema,
+    typeof editorBlockNoteSchema.inlineContentSchema,
+    typeof editorBlockNoteSchema.styleSchema
+  >(settled.doc);
 };
 
 const waitsForUpload = (uploading: ReadonlySet<string>, block: CustomBlock) => uploading.has(block.id) && isMediaBlock(block) && !block.props.url;
@@ -37,7 +41,7 @@ const waitingBlocks = (editor: CustomBlockNoteEditor, blocks: CustomBlock[]) => 
   const collect = (list: CustomBlock[]) => {
     for (const block of list) {
       if (waitsForUpload(uploading, block)) waiting.push(block.id);
-      collect(innerBlocks(block));
+      collect(editorInnerBlocks(block));
     }
   };
   if (uploading.size) collect(blocks);

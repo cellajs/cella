@@ -26,8 +26,8 @@ export interface ProductRangeFetch {
 
 /** Every product range fetch the API serves, read from its OpenAPI spec; a route whose config switch is off is left out. */
 export async function readProductRangeFetches(): Promise<ProductRangeFetch[]> {
-  const { baseApp } = await import('#/routes');
-  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range fetches', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {}, components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range fetches', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
 
   return Object.entries(paths).flatMap(([path, item]) => {

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { mailer } from '#/lib/mailer';
 import { checkRateLimitStatus, keyPartOf } from '#/middlewares/rate-limiter/buckets';
 import { emailEnumLimiter } from '#/middlewares/rate-limiter/limiters';

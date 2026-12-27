@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findMemberUser, findMfaRequired } from '#/modules/user/user-queries';
 import { administeredOrganizationIds } from '#/permissions/administered-organizations';
 import { peopleReaderOf } from '#/permissions/readable-people';

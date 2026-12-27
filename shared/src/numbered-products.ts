@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, 74723a0e)
 
 import type { ProductEntityType } from '../types.ts';
 import { appConfig } from './config-builder/app-config.ts';

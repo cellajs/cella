@@ -3,8 +3,8 @@
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
 import { safeRedirectPath } from 'shared/utils/safe-redirect-path';
+import { AppError } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { mailer } from '#/lib/mailer';

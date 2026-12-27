@@ -7,7 +7,7 @@ import type { Selection } from 'prosemirror-state';
 import { appConfig } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
 import { attachmentAtAddress } from '~/modules/attachment/helpers/attachment-at-address';
-import type { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import type { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { documentRoom, fileBlockRoom } from '~/modules/common/blocknote/document-guard-extension';
 import { mediaLine, pictureTaker, readPastedBlobs } from '~/modules/common/blocknote/helpers/pasted-media';
 import { classifyPaste, countRenderedLines, type InsertedContent, unixLines } from '~/modules/common/blocknote/helpers/pasted-text';
@@ -29,9 +29,9 @@ import { insertFiles } from '~/modules/common/blocknote/uploads/insert-files';
 import { toaster } from '~/modules/common/toaster/toaster';
 
 type EditorOptions = BlockNoteEditorOptions<
-  typeof customSchema.blockSchema,
-  typeof customSchema.inlineContentSchema,
-  typeof customSchema.styleSchema
+  typeof editorBlockNoteSchema.blockSchema,
+  typeof editorBlockNoteSchema.inlineContentSchema,
+  typeof editorBlockNoteSchema.styleSchema
 >;
 
 export type PasteContext = Parameters<NonNullable<EditorOptions['pasteHandler']>>[0];

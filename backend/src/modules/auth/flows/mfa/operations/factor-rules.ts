@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { isAuthMethodEnabled } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { findHeldFactors } from '#/modules/auth/flows/mfa/mfa-queries';
 import { findUserForUpdate } from '#/modules/user/user-queries';

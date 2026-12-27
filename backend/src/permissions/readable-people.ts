@@ -2,8 +2,8 @@
 
 import { inArray, or, type SQL, sql } from 'drizzle-orm';
 import { type Access, type ChannelEntityType, type ChannelIdColumns, checkAccess, peopleToCheck, readGrants } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorBinding, DbContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { usersTable } from '#/modules/user/user-db';
 import { type AccessContext, accessFrom } from '#/permissions/access';

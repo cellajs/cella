@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { redactUrl } from 'shared/telemetry/redact-url';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { xMiddleware } from '#/core/x-middleware';
 import { sendSecurityInboxEmail, stepUpRequired } from '#/modules/auth/core';
 import { getIp } from '#/utils/get-ip';

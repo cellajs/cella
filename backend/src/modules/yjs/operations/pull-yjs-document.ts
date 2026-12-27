@@ -2,8 +2,8 @@
 
 import type { ProductEntityType } from 'shared';
 import * as Y from 'yjs';
+import { AppError } from '#/core/app-error';
 import type { OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { mergeLog } from '#/modules/yjs/helpers/yjs-state';
 import { authorizeYjsEditor } from '#/modules/yjs/operations/authorize-yjs-editor';

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { accessScopes } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { generateApiKey } from '#/modules/service-accounts/helpers/api-key';
 import type { ServiceAccountModel } from '#/modules/service-accounts/service-accounts-db';
 import { countActiveApiKeys, insertApiKey } from '#/modules/service-accounts/service-accounts-queries';

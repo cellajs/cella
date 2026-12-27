@@ -3,8 +3,8 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { batchCreateAttachments, batchDeleteAttachments } from 'sdk';
 import { appConfig } from 'shared';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { assumeMemberAttachmentPolicy } from 'shared/testing/member-policy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { dropCachedTenant } from '#/middlewares/guard/tenant-cache';

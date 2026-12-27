@@ -10,7 +10,7 @@ import { emailsTable } from '#/modules/user/emails-db';
 import { usersTable } from '#/modules/user/user-db';
 import { mockAdmin, mockEmail } from '#/modules/user/user-mocks';
 import { insertUsers } from '#/modules/user/user-queries';
-import { checkMark, durationSuffix } from '#/utils/console';
+import { checkMark, durationSuffix } from '#/utils/spinner';
 import { defaultAdminUser, defaultAgentUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { toBatches } from './seed-volume';

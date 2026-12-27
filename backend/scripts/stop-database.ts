@@ -3,7 +3,7 @@
 import { execSync } from 'node:child_process';
 import { appConfig } from 'shared';
 import { composeEnv } from 'shared/local-database';
-import { checkMark } from '#/utils/console';
+import { checkMark } from '#/utils/spinner';
 
 // A checkout on shifted dev ports shares the container with the main checkout, whose stack would lose its database.
 if (appConfig.devPortOffset) {

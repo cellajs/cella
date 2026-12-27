@@ -8,7 +8,7 @@ import { notificationRoutes } from '#/modules/notification/notification-routes';
 import { listNotificationsOp } from '#/modules/notification/operations/list-notifications';
 import { markNotificationsReadOp } from '#/modules/notification/operations/mark-notifications-read';
 import { getNotificationPreferencesOp, updateNotificationPreferencesOp } from '#/modules/notification/operations/preferences';
-import { setEmailCategoryOp } from '#/modules/notification/operations/unsubscribe';
+import { setEmailCategoryOp } from '#/modules/notification/operations/set-email-category';
 import { readListPage } from '#/utils/list-page';
 
 const app = new OpenAPIHono<Env>();

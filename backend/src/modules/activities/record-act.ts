@@ -2,7 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { EntityType, ResourceType } from 'shared';
-import { actPrefix } from 'shared/sync/replication';
+import { actPrefix } from 'shared/sync/replication-constants';
 import type { RequestContext } from '#/core/context';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';

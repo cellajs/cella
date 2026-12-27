@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { AccessScope } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext, OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { ltiNrps } from '#/lib/lti-vocabulary';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { withActorRef } from '#/modules/actors/actor-refs';

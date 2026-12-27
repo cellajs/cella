@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, da337524)
 
 import { describe, expect, it } from 'vitest';
 import { appConfig } from './config-builder/app-config.ts';

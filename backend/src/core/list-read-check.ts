@@ -2,7 +2,7 @@
 
 import { hierarchy } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { checksAuthoringRules } from '#/core/openapi-validation';
 import { ambientRequest } from '#/utils/logger';
 
