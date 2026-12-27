@@ -7,7 +7,7 @@ import { appRules } from 'shared/permissions/check-access';
 import { channelReadGrantsOf, getDecision } from 'shared/permissions/engine/check';
 import { coursesMatrixFixture, type MatrixFixture, matrixRow, projectsMatrixFixture } from 'shared/testing/app-matrices';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb, getSeedDb } from '#/db/db';
 import type { MembershipBase } from '#/modules/memberships/helpers/select';
 import { type OrganizationModel, organizationsTable } from '#/modules/organization/organization-db';

@@ -4,7 +4,7 @@ import type { z } from '@hono/zod-openapi';
 import type { UserContext } from '#/core/context';
 import { withActorRefs } from '#/modules/actors/actor-refs';
 import { findChannelListIncluded, resolveChannelListFilters } from '#/modules/entities/operations/channel-list';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import { findListedOrganizations } from '#/modules/organization/organization-queries';
 import type { organizationListQuerySchema } from '#/modules/organization/organization-schema';
 import type { PageSlice } from '#/utils/list-page';

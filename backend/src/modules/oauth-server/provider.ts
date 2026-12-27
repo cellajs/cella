@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import Provider, { type Configuration, errors, type KoaContextWithOIDC } from 'oidc-provider';
 import { type AccessScope, accessScopes, appConfig } from 'shared';
 import { isRecord } from 'shared/utils/as-record';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { guardedFetch } from '#/lib/guarded-fetch';
 import { ltiNrps } from '#/lib/lti-vocabulary';

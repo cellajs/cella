@@ -6,8 +6,8 @@ import { bundlePathKey, isSafeBundlePath, safeFileName } from 'shared/bundle/ent
 import { bundleLimits } from 'shared/bundle/limits';
 import { bundleReservedPaths } from 'shared/bundle/manifest';
 import { isSignableFile, variantKeyOf } from 'shared/storage-key';
+import { AppError } from '#/core/app-error';
 import type { ActorContext, DbContext, OrgContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { servedRow } from '#/db/utils/served-columns';
 import { updateStamps } from '#/db/utils/stamps';

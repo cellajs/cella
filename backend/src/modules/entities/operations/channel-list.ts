@@ -2,8 +2,8 @@
 
 import { type ChannelEntityType, type ChannelTypeBelowOrganization, type EntityRole, hierarchy } from 'shared';
 import type { ToolsConfig } from 'shared/tools-config';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type ChannelListNarrowing, hiddenChannelIds, ownChannelIds } from '#/modules/entities/channel-list-queries';
 import { findChannelCounts } from '#/modules/entities/entities-queries';
 import type { ReadableChannelCounts } from '#/modules/entities/helpers/channel-counts';

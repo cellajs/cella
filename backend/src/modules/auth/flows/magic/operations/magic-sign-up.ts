@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import type { Tx } from '#/db/db';
 import { maySignUp } from '#/modules/auth/core/invitations/operations/may-sign-up';
 import type { TokenModel } from '#/modules/auth/core/tokens/tokens-queries';

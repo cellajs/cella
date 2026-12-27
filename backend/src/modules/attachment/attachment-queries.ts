@@ -16,7 +16,7 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 // Each attachment read and update below filters on the tenant in code: the rows are the same with RLS bypassed.
 
@@ -88,7 +88,7 @@ export const findAttachmentsPage = async (ctx: OrgContext, opts: FindAttachments
   const rangeFetch = seqRangeFetch(attachmentsTable, range);
   const filters = [...opts.filters, ...rangeFetch.where];
 
-  const search = searchFilter([attachmentsTable.name, attachmentsTable.filename, attachmentsTable.contentType, attachmentsTable.keywords], q);
+  const search = searchWhere([attachmentsTable.name, attachmentsTable.filename, attachmentsTable.contentType, attachmentsTable.keywords], q);
   if (search) filters.push(search);
 
   const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: attachmentOrderColumns, tieBreaker: attachmentsTable.id });

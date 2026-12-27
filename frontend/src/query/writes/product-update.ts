@@ -14,11 +14,11 @@ import type { RowBase } from '~/query/lists/types';
 import { overwriteRows } from '~/query/lists/write-rows';
 import { queryClient } from '~/query/query-client';
 import type { QueryOrgContext } from '~/query/types';
-import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/batched-update';
 import { createEntityError } from '~/query/writes/entity-error';
 import { invalidateIfLastMutation, syncWriteScope } from '~/query/writes/mutation-queue';
 import { queuedUpdateOf, type UpdateVariables } from '~/query/writes/mutation-variables';
 import { mergeReturnedRow, type ReturnedRowOptions } from '~/query/writes/returned-row';
+import { sendQueuedUpdates, type UpdateSenders } from '~/query/writes/send-queued-updates';
 import { createStxForUpdate } from '~/query/writes/stx';
 
 interface ProductRow extends RowBase {

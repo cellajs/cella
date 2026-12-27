@@ -3,14 +3,14 @@
 import { PgoutputPlugin } from 'pg-logical-replication';
 import { cdcPublicationName } from '../constants';
 import { env } from '../env';
-import { metrics } from '../lib/cdc-metrics';
+import { cdcMetrics } from '../lib/cdc-metrics';
 import { log } from '../lib/pino';
 import { replicationState } from '../lib/replication-state';
 import { startHealthReporter, stopHealthReporter } from '../network/health-reporter';
 import { wsClient } from '../network/websocket-client';
 import { drainBuffers } from './collect-message';
 import { subscribeWithReconnect } from './replication';
-import { loadSyncState, startCounterVerifySchedule, stopCounterVerifySchedule } from './verify';
+import { loadSyncState, startCounterVerifySchedule, stopCounterVerifySchedule } from './sync-counters';
 
 /** Starts the CDC service; pipeline stages are documented in `cdc/README.md`. */
 export async function startCdc(): Promise<void> {
@@ -23,7 +23,7 @@ export async function startCdc(): Promise<void> {
 
   startHealthReporter();
   wsClient.connect();
-  metrics.startLagPolling();
+  cdcMetrics.startLagPolling();
   startCounterVerifySchedule();
 
   await subscribeWithReconnect(plugin);
@@ -35,7 +35,7 @@ export async function stopCdc(): Promise<void> {
   replicationState.stopping = true;
   stopHealthReporter();
   stopCounterVerifySchedule();
-  metrics.stop();
+  cdcMetrics.stop();
   // Keep buffered changes in WAL for the next CDC process when the API is unreachable.
   if (wsClient.isConnected()) await drainBuffers();
   wsClient.close();

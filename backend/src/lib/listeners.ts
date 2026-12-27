@@ -8,11 +8,11 @@ import { Hono } from 'hono';
 import { listenHost } from 'shared/service/listen-host';
 import type { Env } from '#/core/context';
 import { cdcSecretRejection, cdcSocket } from '#/lib/cdc-socket';
-import { appErrorHandler } from '#/lib/error';
-import { healthApp } from '#/lib/health';
-import { instrumentRequest } from '#/middlewares/app';
+import { appErrorHandler } from '#/lib/error-handler';
+import { healthEndpoint } from '#/lib/health';
 import { dynamicBodyLimit } from '#/middlewares/body-limit';
 import { setRequestId } from '#/middlewares/request-id';
+import { instrumentRequest } from '#/middlewares/request-middlewares';
 import { yjsInternalHandlers } from '#/modules/yjs/yjs-internal-handlers';
 import { isPublicPeer } from '#/utils/ip-subnet';
 import { log, runWithLogContext } from '#/utils/logger';
@@ -42,10 +42,10 @@ function internalSourceRejection(remoteAddress: string | undefined): string | un
 }
 
 /** The internal listener's routes; `serveInternal` admits the CDC socket's upgrade under the same source policy. */
-export const internalApp = new Hono<Env>();
+export const internalEndpoints = new Hono<Env>();
 // Mounted before source rejection to give rejected requests a server span.
-internalApp.use('*', instrumentRequest);
-internalApp.use('*', async (ctx, next) => {
+internalEndpoints.use('*', instrumentRequest);
+internalEndpoints.use('*', async (ctx, next) => {
   // A request that reaches the app without its node connection (`app.fetch` in-process) has no peer to admit.
   const peer = ctx.env?.incoming?.socket?.remoteAddress;
   const rejection = internalSourceRejection(peer);
@@ -53,13 +53,13 @@ internalApp.use('*', async (ctx, next) => {
   log.warn('Internal listener rejected a request', { ip: peer, reason: rejection });
   return ctx.body(null, 403);
 });
-internalApp.use('*', setRequestId);
+internalEndpoints.use('*', setRequestId);
 // A relay route's write records this request as its source.
-internalApp.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
-internalApp.use('*', dynamicBodyLimit);
-internalApp.route('/', healthApp);
-internalApp.route('/internal/yjs', yjsInternalHandlers);
-internalApp.onError(appErrorHandler);
+internalEndpoints.use('*', (ctx, next) => runWithLogContext(ctx, () => next()));
+internalEndpoints.use('*', dynamicBodyLimit);
+internalEndpoints.route('/', healthEndpoint);
+internalEndpoints.route('/internal/yjs', yjsInternalHandlers);
+internalEndpoints.onError(appErrorHandler);
 
 const cdcPath = '/internal/cdc';
 
@@ -80,7 +80,7 @@ export function serveInternal(
   { port, hostname = listenHost() }: ListenOpts,
   onListening?: (info: AddressInfo) => void,
 ): { server: ServerType; close: () => void } {
-  const server = serve({ fetch: internalApp.fetch, hostname, port }, onListening);
+  const server = serve({ fetch: internalEndpoints.fetch, hostname, port }, onListening);
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const peer = request.socket.remoteAddress;
     if (!isCdcUpgradePath(request.url)) return rejectUpgrade(socket, 404);

@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { checkAccess, type EntityActionType, type ProductEntityType, rowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { GuardVariables, TenantDbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganizationId } from '#/db/utils/request-organization';

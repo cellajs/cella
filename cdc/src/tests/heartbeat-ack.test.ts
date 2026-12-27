@@ -16,7 +16,7 @@ vi.mock('pg-logical-replication', async () => {
 });
 
 vi.mock('../lib/db', () => ({ cdcDb: { execute: vi.fn() }, sslCa: undefined }));
-vi.mock('../pipeline/record-flush', () => ({ recordAndHandOver: vi.fn() }));
+vi.mock('../pipeline/record-flush', () => ({ recordFlush: vi.fn() }));
 
 vi.mock('../network/websocket-client', () => ({
   wsClient: {
@@ -31,7 +31,7 @@ const { createReplicationClient } = await import('../pipeline/replication');
 const { replicationState } = await import('../lib/replication-state');
 
 const { collectMessage, resetBuffers } = await import('../pipeline/collect-message');
-const { recordAndHandOver } = await import('../pipeline/record-flush');
+const { recordFlush } = await import('../pipeline/record-flush');
 const { dmlMessage } = await import('./factories');
 
 // Two ticks: the idle check runs once the turn of the keepalive is over.
@@ -132,7 +132,7 @@ describe('a keepalive from Postgres', () => {
       const client = subscribe();
       replicationState.lastAckedLsn = '0/AB';
       let release: () => void = () => {};
-      vi.mocked(recordAndHandOver).mockImplementationOnce(
+      vi.mocked(recordFlush).mockImplementationOnce(
         () =>
           new Promise<void>((resolve) => {
             release = resolve;

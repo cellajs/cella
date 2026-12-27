@@ -7,7 +7,7 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { appConfig } from 'shared';
 import { Spinner } from '~/modules/common/spinner';
-import { type DocsTile, docsConfig, getDocPageComponent } from '~/modules/page/content';
+import { type DocsTile, docsConfig, getDocPageComponent } from '~/modules/page/docs-pages';
 import { mdxComponents } from '~/modules/page/mdx-components';
 import { tw } from '~/utils/tw';
 

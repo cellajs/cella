@@ -27,7 +27,7 @@ import { createAppClient, dataOf } from './test-client';
 
 /** Requests the app in-process; the routes load at the first call, after the test file has set its config. */
 export const fetchApp = async (path: string, init?: RequestInit) =>
-  (await import('#/routes')).baseApp.fetch(new Request(`http://localhost${path}`, init));
+  (await import('#/routes')).apiApp.fetch(new Request(`http://localhost${path}`, init));
 
 /** The storage exchange a login or launch page carries in its body. */
 export const pageExchange = (page: string) => {
@@ -150,7 +150,7 @@ export async function installFakeLtiTool(issuer: string, side: LtiSide, { approv
 export function ltiPlatformOptions(issuer: string) {
   const transport: GuardedTransport = async ({ url, method, headers, body }) => {
     if (url.href.startsWith(appConfig.apiUrl))
-      return (await import('#/routes')).baseApp.request(`${url.pathname}${url.search}`, { method, headers, body });
+      return (await import('#/routes')).apiApp.request(`${url.pathname}${url.search}`, { method, headers, body });
     const publicAddress = new URL(appConfig.oauthUrl);
     const forwarded: Record<string, string> = url.pathname.endsWith('/token')
       ? {}

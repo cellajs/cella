@@ -8,7 +8,7 @@ import { appConfig, type ConfigMode } from 'shared';
 import { testDatabaseUrl } from 'shared/testing/test-db';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '#/core/context';
-import { createPgConnection } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-pg-connection';
 import { getMaintenanceDb, getSeedDb } from '#/db/db';
 import { workDeclared } from '#/lib/jobs';
 import { runWithLogContext } from '#/utils/logger';

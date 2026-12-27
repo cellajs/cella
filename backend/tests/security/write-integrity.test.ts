@@ -2,7 +2,7 @@
 
 import { eq, inArray } from 'drizzle-orm';
 import { batchCreateAttachments, batchDeleteAttachments, batchUpdateAttachments, updateAttachment } from 'sdk';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { maxClockSkewMs, parseHLC } from '#/core/stx/hlc';

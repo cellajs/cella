@@ -1,4 +1,4 @@
-// review:unreviewed
+// review:reviewed by:flipvanhaaren (2026-12-27, a0366894)
 
 import { appConfig } from '../src/config-builder/app-config.ts';
 import { configurePermissions } from '../src/permissions/policy-matrix.ts';

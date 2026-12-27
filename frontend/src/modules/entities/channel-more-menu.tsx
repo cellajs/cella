@@ -2,10 +2,10 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { EllipsisIcon } from 'lucide-react';
+import { EllipsisVerticalIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChannelEntityType } from 'shared';
+import { appConfig, type ChannelEntityType } from 'shared';
 import { getTools, type PlacementDescriptor, resolvePlacementList, type SlotContexts } from '~/lib/placements';
 import { DropdownActionItem, DropdownActionSeparator } from '~/modules/common/dropdowner/dropdown-action-item';
 import { dropdowner } from '~/modules/common/dropdowner/dropdowner-store';
@@ -36,7 +36,7 @@ interface ChannelMoreMenuProps<C extends ChannelEntityType> {
   parentRouteId: string;
 }
 
-/** A channel page's More button: the tabs its arrangement lists in `more`, which open as a sheet, then the More slot's tools. */
+/** A channel page's More button: the tabs its arrangement lists in `more`, which open as a sheet, then the More slot's tools and the joined state where the app puts it here. Without any it shows nothing. */
 export function ChannelMoreMenu<C extends ChannelEntityType>({ channel, parentRouteId }: ChannelMoreMenuProps<C>) {
   const { t } = useTranslation();
   const slot: `${C}.more` = `${channel.entityType}.more`;
@@ -45,10 +45,10 @@ export function ChannelMoreMenu<C extends ChannelEntityType>({ channel, parentRo
   const tabs = splitMoreTabs(parentRouteId, resolveNavTabs(parentRouteId, tabOptions), tabOptions.slotConfig).more;
   const { data: myMemberships } = useQuery(myMembershipsQueryOptions());
   const membership = findMembership(myMemberships?.results ?? [], channel.id);
-  // The template's own More slot tool, which the slot's `hidden` list can leave out
-  const own: MorePlacement<C>[] = membership
-    ? [{ id: 'membership', label: 'c:membership', order: 90, render: () => <MembershipRows channel={channel} role={membership.role} /> }]
-    : [];
+  const own: MorePlacement<C>[] =
+    membership && appConfig.navigation.joinedState === 'moreMenu'
+      ? [{ id: 'membership', label: 'c:membership', order: 90, render: () => <MembershipRows channel={channel} role={membership.role} /> }]
+      : [];
   const tools: MorePlacement<C>[] = getTools(slot);
   const rows = resolvePlacementList(slot, [...own, ...tools], useChannelPlacementOptions(channel));
 
@@ -76,7 +76,7 @@ export function ChannelMoreMenu<C extends ChannelEntityType>({ channel, parentRo
 
   return (
     <Button ref={moreButtonRef} variant="outline" size="icon-sm" aria-label={t('c:more')} onClick={openMenu}>
-      <DropdownerTriggerIcon icon={EllipsisIcon} />
+      <DropdownerTriggerIcon icon={EllipsisVerticalIcon} />
     </Button>
   );
 }

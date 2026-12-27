@@ -28,8 +28,8 @@ interface SchemaNode {
 }
 
 const loadDocument = async () => {
-  const { baseApp } = await import('#/routes');
-  return baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'bodies', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  return apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'bodies', version: '0' } });
 };
 
 /** An optional body skips validation on a request without Content-Type, and the handler reads an empty object. */

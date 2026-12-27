@@ -4,7 +4,7 @@ import { queryOptions, useSuspenseQueries } from '@tanstack/react-query';
 import type { GenComponentSchema, GenInfoSummary, GenOperationDetail, GenOperationSummary, GenSchemaTagSummary, GenTagSummary } from 'sdk/docs-types';
 import { appConfig } from 'shared';
 import { NetworkError } from '~/lib/api';
-import { buildIndex } from '~/modules/docs/helpers/extract-types';
+import { buildDefinitionIndex } from '~/modules/docs/helpers/extract-definitions';
 import { queryClient } from '~/query/query-client';
 
 /** Appends the build SHA to a /static URL: browser and service worker caches roll over per release. */
@@ -115,13 +115,13 @@ export const prefetchTagDetails = (tagName: string) => {
   void queryClient.query(tagDetailsQueryOptions(tagName)).catch(() => {});
 };
 
-/** The `buildIndex` of a generated sdk file, which Vite serves from /static. */
+/** The `buildDefinitionIndex` of a generated sdk file, which Vite serves from /static. */
 const definitionIndexQueryOptions = (queryKey: readonly string[], file: string) =>
   queryOptions({
     queryKey,
     queryFn: async () => {
       const response = await fetch(versionedUrl(`${appConfig.frontendUrl}/static/${file}`));
-      return buildIndex(await response.text());
+      return buildDefinitionIndex(await response.text());
     },
     staleTime: 'static',
   });

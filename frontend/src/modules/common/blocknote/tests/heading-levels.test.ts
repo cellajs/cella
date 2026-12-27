@@ -3,7 +3,7 @@
 // @vitest-environment jsdom
 import { BlockNoteEditor } from '@blocknote/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { headingLevelsExtension } from '~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension';
 import '~/modules/common/blocknote/tests/editor-harness';
 
@@ -11,7 +11,7 @@ const mounted: { unmount: () => void }[] = [];
 
 const mount = () => {
   const editor = BlockNoteEditor.create({
-    schema: customSchema,
+    schema: editorBlockNoteSchema,
     initialContent: [
       { id: 'legacy', type: 'heading', props: { level: 1 }, content: 'Legacy' },
       { id: 'text', type: 'paragraph', content: 'Text' },

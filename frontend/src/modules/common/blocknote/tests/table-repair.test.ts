@@ -27,7 +27,7 @@ vi.mock('~/modules/common/toaster/toaster', () => ({ toaster: { error: vi.fn(), 
 
 const fetched = watchPageMedia(/outside\.test/);
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 const { pastedMediaExtension } = await import('~/modules/common/blocknote/uploads/pasted-media-extension');
@@ -40,7 +40,7 @@ const { isMediaBlock } = await import('~/modules/common/blocknote/types');
 /** An editor that turns pastes past `maxLines` into files and other sites' pictures into lines, like the app's. */
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
-    schema: customSchema,
+    schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
     extensions: [pastedMediaExtension({ getOrganizationId: () => media.organizationId, getMedia: () => undefined })],
   });

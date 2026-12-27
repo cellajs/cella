@@ -2,7 +2,7 @@
 
 import type { ProductEntityType } from 'shared';
 import { isDebugMode } from '~/env';
-import { getSeenChannelId } from '~/modules/seen/helpers';
+import { getSeenChannelId } from '~/modules/seen/seen-channel';
 import { type SeenMeta, seenStore } from '~/modules/seen/seen-store';
 
 const elementMeta = new WeakMap<Element, SeenMeta>();

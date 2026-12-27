@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { xMiddleware } from '#/core/x-middleware';
 import type { AuthMethod } from '#/modules/auth/core';
 

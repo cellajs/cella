@@ -3,7 +3,7 @@
 import { z } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
 import { isUuid } from 'shared/utils/entity-id';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { maxLength } from '#/db/utils/constraints';
 import { env } from '#/env';

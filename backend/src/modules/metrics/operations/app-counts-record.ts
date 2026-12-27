@@ -6,7 +6,7 @@ import { context, type Logger, SeverityNumber } from '@opentelemetry/api';
 import { suppressTracing } from '@opentelemetry/core';
 import { sql } from 'drizzle-orm';
 import { appConfig, hierarchy } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { entityCountPrefix, memberCountPrefix } from '#/modules/entities/counter-keys';
 import { countChannelRows, countPublicUsers, listCountedOrganizations, sumCountedOrganizationCounters } from '#/modules/metrics/metrics-queries';

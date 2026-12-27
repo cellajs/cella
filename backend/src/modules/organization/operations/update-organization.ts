@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { z } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { requireSlugFree } from '#/modules/entities/operations/check-slug';

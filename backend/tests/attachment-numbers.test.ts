@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { eq } from 'drizzle-orm';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';

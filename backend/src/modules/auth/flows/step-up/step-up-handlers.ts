@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { OpenAPIHono } from '@hono/zod-openapi';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findStepUp } from '#/modules/auth/core/step-up/operations/find-step-up';
 import { stampStepUp } from '#/modules/auth/core/step-up/operations/stamp-step-up';
 import { spendCodeToken } from '#/modules/auth/core/tokens/token-lifecycle';

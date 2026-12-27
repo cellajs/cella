@@ -14,7 +14,7 @@ import { SearchScope } from '~/modules/common/match-highlight/match-terms';
 import { tenantsListQueryOptions, useTenantUpdateMutation } from '~/modules/tenants/query';
 import { tenantsRouteSearchParamsSchema } from '~/modules/tenants/search-params-schemas';
 import { TenantsTableBar } from '~/modules/tenants/table/tenants-bar';
-import { useColumns, useEditingTenantId } from '~/modules/tenants/table/tenants-columns';
+import { useEditingTenantId, useTenantsColumns } from '~/modules/tenants/table/tenants-columns';
 import { useInfiniteRows } from '~/query/lists/use-infinite-rows';
 
 export function TenantsTable() {
@@ -23,7 +23,7 @@ export function TenantsTable() {
 
   const { q, orderBy } = search;
 
-  const columnState = useColumns();
+  const columnState = useTenantsColumns();
   const { sortColumns, setSortColumns: onSortColumnsChange } = orderBySort(orderBy, setSearch);
   const updateTenant = useTenantUpdateMutation();
 

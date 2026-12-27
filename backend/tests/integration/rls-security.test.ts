@@ -5,8 +5,8 @@ import { eq, getColumns, getTableName, sql, TransactionRollbackError } from 'dri
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { appConfig, entityIdColumnName, hierarchy, type ProductEntityType, seenWindowMs } from 'shared';
 import { numberedProductTypes } from 'shared/numbered-products';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
 import { getRows, testAdminRoleDatabaseUrl, testRuntimeDatabaseUrl } from 'shared/testing/test-db';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type DbOrTx, baseDb as maintenanceDb } from '#/db/db';
 import { membershipImmutableColumns } from '#/db/immutability-triggers';

@@ -3,7 +3,7 @@
 import { GetBucketCorsCommand, PutBucketCorsCommand } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
 import { getS3Client, isObjectStorageConfigured } from '#/lib/object-storage';
-import { crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { crossMark, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 
 // Origins from a comma-separated argument, else the frontend URL, which includes any dev port offset.
 const originArg = process.argv[2];

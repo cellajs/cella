@@ -54,7 +54,7 @@ const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor'
 const { insertFiles } = await import('~/modules/common/blocknote/uploads/insert-files');
 const { writeFileBlocks } = await import('~/modules/common/blocknote/uploads/file-blocks');
 const { isMediaBlock } = await import('~/modules/common/blocknote/types');
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { userStore } = await import('~/modules/user/user-store');
 
 interface AnyBlock {
@@ -521,7 +521,7 @@ describe('a file block without its file, in an editor', () => {
 
 describe('a block that takes another file', () => {
   it("must not keep the old file's preview: Upload again of a PDF over a lost notes.md and an image", () => {
-    const editor = BlockNoteEditor.create({ schema: customSchema, _headless: true });
+    const editor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true });
     editor.replaceBlocks(editor.document, [
       { type: 'file', props: { name: 'notes.md', mimeType: 'text/markdown', size: 812, excerpt: '# Notes' } },
       { type: 'image', props: { name: 'shot.png', mimeType: 'image/png', size: 412_000, width: 800, height: 600, attachmentId: 'old-row' } },

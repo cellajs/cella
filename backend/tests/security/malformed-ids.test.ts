@@ -18,12 +18,12 @@ const sqlLeak = /select|invalid input syntax|invalid byte sequence|from "/;
 
 /** An id Postgres cannot read as its column type is rejected with a 4xx, never a server error carrying the failed SQL. */
 describe('Malformed ids in a path', async () => {
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let member: { sessionCookie: string };
   let organization: { id: string };
 
   const get = async (path: string, cookie = member.sessionCookie) => {
-    const response = await baseApp.request(path, { headers: { ...defaultHeaders, Cookie: cookie } });
+    const response = await apiApp.request(path, { headers: { ...defaultHeaders, Cookie: cookie } });
     return { status: response.status, text: await response.text() };
   };
 
@@ -47,7 +47,7 @@ describe('Malformed ids in a path', async () => {
     const sysAdmin = await createSystemAdminUser('malformed-id-sysadmin@security-test.com');
     const cookie = await createTestSession(sysAdmin);
     for (const id of malformedIds) {
-      const response = await baseApp.request(`/tenants/${id}`, {
+      const response = await apiApp.request(`/tenants/${id}`, {
         method: 'PATCH',
         headers: { ...defaultHeaders, Cookie: cookie },
         body: JSON.stringify({}),
@@ -74,7 +74,7 @@ describe('Malformed ids in a path', async () => {
 
   it('must not return a server error for a NUL character in an id of a delete batch or in a written value', async () => {
     const send = (method: string, path: string, body: unknown) =>
-      baseApp.request(`/organizations/${organization.id}${path}`, {
+      apiApp.request(`/organizations/${organization.id}${path}`, {
         method,
         headers: { ...defaultHeaders, Cookie: member.sessionCookie },
         body: JSON.stringify(body),
@@ -92,7 +92,7 @@ describe('Malformed ids in a path', async () => {
     const slug = `long-slug-${'x'.repeat(50)}`;
     const named = await createTestOrganization({ slug });
     const reader = await createOrgUser(named.id, 'long-slug-reader', adminRole);
-    const response = await baseApp.request(`/organizations?slug=${slug}`, {
+    const response = await apiApp.request(`/organizations?slug=${slug}`, {
       headers: { ...defaultHeaders, Cookie: reader.sessionCookie },
     });
     expect(response.status).toBe(200);

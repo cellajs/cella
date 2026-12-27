@@ -3,9 +3,9 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Env } from '#/core/context';
 import { issueCookieToken } from '#/modules/auth/core/tokens/token-lifecycle';
+import { finishSso } from '#/modules/auth/flows/sso/operations/finish-sso';
 import { getSsoEntryOp } from '#/modules/auth/flows/sso/operations/get-sso-entry';
 import { sendSsoRecoveryLinkOp } from '#/modules/auth/flows/sso/operations/send-sso-recovery-link';
-import { finishSso } from '#/modules/auth/flows/sso/operations/sso-callback';
 import { startSso } from '#/modules/auth/flows/sso/operations/start-sso';
 import { authSsoRoutes } from '#/modules/auth/flows/sso/sso-routes';
 

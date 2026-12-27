@@ -20,7 +20,7 @@ import { registerLtiToolOp } from '#/modules/lti-platform/operations/register-lt
 import { channelIdColumnsOf } from '#/modules/memberships/helpers/membership-helpers';
 import { membershipsTable } from '#/modules/memberships/memberships-db';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { checkMark, durationSuffix } from '#/utils/console';
+import { checkMark, durationSuffix } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 

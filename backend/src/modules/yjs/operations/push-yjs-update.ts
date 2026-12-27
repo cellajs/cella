@@ -2,8 +2,8 @@
 
 import type { ProductEntityType } from 'shared';
 import { unhandled } from 'shared/utils/unhandled';
+import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantWrite } from '#/db/tenant-transaction';
 import { appendYjsUpdate } from '#/modules/yjs/operations/append-yjs-update';
 import { authorizeYjsEditor } from '#/modules/yjs/operations/authorize-yjs-editor';

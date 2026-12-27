@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { accessScopes, appConfig, hierarchy, roles } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { createSelectSchema } from '#/db/utils/drizzle-schema';
 import { apiKeysTable } from '#/modules/service-accounts/api-keys-db';
 import { serviceAccountStatuses, serviceAccountsTable } from '#/modules/service-accounts/service-accounts-db';

@@ -134,8 +134,8 @@ export function readStream(response: Response, sessionId: string): OpenStream {
 
 /** Opens the stream with a session and waits until the server registered its subscriber. */
 export async function openStream(userId: string, session: TestSession): Promise<OpenStream> {
-  const { baseApp } = await import('#/routes');
-  const response = await baseApp.request('http://localhost/me/stream', { headers: session.headers });
+  const { apiApp } = await import('#/routes');
+  const response = await apiApp.request('http://localhost/me/stream', { headers: session.headers });
   expect(response.status).toBe(200);
 
   const stream = readStream(response, session.id);
@@ -151,8 +151,8 @@ export interface UnreadStream {
 
 /** Opens the stream as a client that stopped reading: every write after the first event waits for a reader. */
 export async function openUnreadStream(userId: string, session: TestSession): Promise<UnreadStream> {
-  const { baseApp } = await import('#/routes');
-  const response = await baseApp.request('http://localhost/me/stream', { headers: session.headers });
+  const { apiApp } = await import('#/routes');
+  const response = await apiApp.request('http://localhost/me/stream', { headers: session.headers });
   expect(response.status).toBe(200);
   const body = response.body as ReadableStream<Uint8Array>;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;

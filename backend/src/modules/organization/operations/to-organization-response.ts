@@ -4,7 +4,7 @@ import type { OrganizationFlags, OrganizationSetupConfig } from 'shared';
 import type { ActorBinding, ActorContext } from '#/core/context';
 import type { WithActorRefs } from '#/modules/actors/actor-refs';
 import { type ResponseIncluded, toChannelResponse } from '#/modules/entities/operations/to-channel-response';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import type { OrganizationModel } from '#/modules/organization/organization-db';
 
 /** What {@link toOrganizationResponse} returns. */

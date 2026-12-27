@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { resolvePostgresSslCa } from 'shared/service/postgres-tls';
-import { createPgConnection, type DB } from '#/db/create-connection';
+import { createPgConnection, type DB } from '#/db/create-pg-connection';
 import { resourceLimits } from '../constants';
 import { env } from '../env';
 

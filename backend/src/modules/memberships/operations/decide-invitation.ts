@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { hierarchy } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { DbContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { admissionRejection } from '#/middlewares/guard/admitted-bindings';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';

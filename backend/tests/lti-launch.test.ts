@@ -31,7 +31,7 @@ overrideConfig(appConfig.has, { ltiPlatform: true });
 
 describe('LTI launch', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
   let oauth: TestOauthServer;
 
   beforeAll(async () => {
@@ -53,7 +53,7 @@ describe('LTI launch', async () => {
       headers: { ...defaultHeaders, Cookie: cookie },
     });
     const token = new URL(dataOf(started).url).searchParams.get('token') ?? '';
-    const page = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${token}`));
+    const page = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${token}`));
     return { page, login: parseForm(await page.text()), cookie };
   }
 
@@ -161,7 +161,7 @@ describe('LTI launch', async () => {
     const started = await startLaunch(org, resourceLinkId);
     expect((await authorize(started, tool.redirectUri)).fields).toHaveProperty('id_token');
     expect((await authorize(started, tool.redirectUri)).fields).toMatchObject({ error: 'login_required' });
-    const reloaded = await baseApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${started.login.fields.lti_message_hint}`));
+    const reloaded = await apiApp.fetch(new Request(`http://localhost/lti-launches/~initiate-login?token=${started.login.fields.lti_message_hint}`));
     expect(reloaded.status).toBe(401);
 
     const second = await startLaunch(org, resourceLinkId);

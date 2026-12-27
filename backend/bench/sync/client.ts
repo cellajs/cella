@@ -2,7 +2,7 @@
 
 import { performance } from 'node:perf_hooks';
 import type { SseEvent, Vu } from '@cellajs/cli/bench';
-import { hashSpread } from 'shared/sync/spread-hash';
+import { jitterHash } from 'shared/sync/jitter-hash';
 import { sleep } from 'shared/utils/sleep';
 import { uuidv7 } from 'uuidv7';
 import type { StreamCatchupResponse, StreamChange, StreamSignal } from '#/schemas/stream-schemas';
@@ -153,7 +153,7 @@ export function createSyncClient(options: SyncClientOptions) {
     if (mode === 'off' || cursor === null || announced <= cursor || reading || timer) return;
     const window = windowMs ?? defaultJitterWindowMs;
     const delay =
-      mode === 'immediate' || window <= 0 ? 0 : Math.min(hashSpread(`${sourceId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
+      mode === 'immediate' || window <= 0 ? 0 : Math.min(jitterHash(`${sourceId}:${product.type}:${organizationId}`) % window, spreadCeilingMs);
     metrics.histogram('sync.reaction_delay_ms', delay);
     if (delay === 0) void drain();
     else timer = setTimeout(() => void drain(), delay);

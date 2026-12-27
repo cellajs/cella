@@ -23,6 +23,7 @@ import { MemberAvatarGroup } from '~/modules/user/member-avatar';
 import { cn } from '~/utils/cn';
 import { formatCount } from '~/utils/format-count';
 import { dateFull, dateShort } from '~/utils/format-date';
+import { upperFirst } from '~/utils/upper-first';
 
 const ChannelTileContext = createContext<ChannelTileEntity | null>(null);
 
@@ -162,6 +163,7 @@ export function ChannelTileStats() {
   const postTypes = appConfig.memberCountProductTypes.filter((type) => isSwitchOn({ product: type }) && counts?.entities?.[type] !== undefined);
   const lastPostedAt = counts?.activity?.[appConfig.memberCountProductTypes[0]]?.created ?? null;
   const shownDate = lastPostedAt ? new Date(lastPostedAt) : entity.createdAt;
+  const dateText = dateShort(shownDate, appConfig.listDatePrecision);
   const dateLabel = t(lastPostedAt ? 'c:last_post_on' : 'c:created_on', { date: dateFull(shownDate) });
 
   return (
@@ -173,7 +175,7 @@ export function ChannelTileStats() {
       {postTypes.length > 0 && <span aria-hidden="true">·</span>}
       <TooltipButton toolTipContent={dateLabel}>
         <span>
-          <span aria-hidden="true">{dateShort(shownDate, appConfig.listDatePrecision)}</span>
+          <span aria-hidden="true">{dateText && upperFirst(dateText)}</span>
           <span className="sr-only">{dateLabel}</span>
         </span>
       </TooltipButton>

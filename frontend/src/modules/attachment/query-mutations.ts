@@ -5,8 +5,8 @@ import { batchCreateAttachments, batchDeleteAttachments, batchUpdateAttachments,
 import { zBatchCreateAttachmentsBody, zBatchUpdateAttachmentsBody } from 'sdk/zod.gen';
 import { appConfig, type EntityIdColumnKey, type HomeChannelType, hierarchy } from 'shared';
 import type { QueryOrgContext } from '~/query/types';
-import type { QueuedUpdateItem } from '~/query/writes/batched-update';
 import type { CreateVariables, DeleteVariables, UpdateVariables } from '~/query/writes/mutation-variables';
+import type { QueuedUpdateItem } from '~/query/writes/send-queued-updates';
 import { createStxForUpdate } from '~/query/writes/stx';
 
 type CreateAttachmentItem = BatchCreateAttachmentsData['body'][number];

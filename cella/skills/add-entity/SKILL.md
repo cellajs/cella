@@ -196,7 +196,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     (`~/query/writes/mutation-variables`), with the stx built when the edit is made and passed in the
     variables. Rows reach the cache through `writeRows` (`~/query/lists/write-rows`), never
     `setQueryData`: an invalidated query then stays invalidated. No `onMutate` cancels a list fetch.
-  - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/prepared-mutation`):
+  - Each hook returns `withVariablesFrom(mutation, toVariables)` (`~/query/writes/with-variables-from`):
     its `mutate` takes what the caller knows, and `toVariables` adds the organization and the stx, which
     the create builds with `createStxForCreate()`.
   - The create shows placeholders from `createOptimisticRow` through `writeRows`, settles with
@@ -215,7 +215,7 @@ Run `pnpm sdk` first: the module imports its types, client functions and Zod sch
     another one is written goes in `derivedKeys` (a description's columns come from
     `registerDescriptionColumns`). An update with needs of its own composes the same steps: `patchRow`
     and `writeReturnedRow`, and its `mutationFn` sends through `sendQueuedUpdates`
-    (`~/query/writes/batched-update`), which also tells the user when a newer edit replaced theirs.
+    (`~/query/writes/send-queued-updates`), which also tells the user when a newer edit replaced theirs.
   - The delete's options come from `productDeleteOptions` and its variables from `productDeleteVariables`
     (`~/query/writes/product-delete`). A delete with needs of its own composes `removeDeletedRows`.
   - A rejected update or delete keeps no copy to put back: its `onSettled` calls
@@ -340,9 +340,10 @@ table stays outside RLS: its handlers use `ctx.var.db`, and no `seq`, `stx` or o
   `frontend/src/routes/embed/`, built like `organization.tsx` in that folder.
 - `shared/config/config.default.ts`: an entry in `menuStructure`, and `arrangements['<name>.tabs']` when
   its tabs need an `order` other than their declared one, a template tab is `hidden`, or a tab such as
-  `settings` moves to the More menu (`more`). The channel's page component shows that menu by setting
+  `settings` moves to the More menu (`more`; a route that validates search also needs `localSearchInSheet`).
+  The channel's page component sets the `JoinedButton` as `panel` and
   `more: <ChannelMoreMenu channel={…} parentRouteId="…" />` in the header it passes to `PageHeader` and
-  `ChannelPageTabs`, as `organization-page.tsx` does.
+  `ChannelPageTabs`, as `organization-page.tsx` does: `navigation.joinedState` decides which of them shows the role.
 - Routes under `frontend/src/routes/_app/@{$organizationSlug}/<name>.$slug/`, built like the
   `organization/` folder: `route.tsx` with `tabsSlot: '<name>.tabs'` and a `beforeLoad` that resolves
   the channel from the slug (`resolveChannelBySlug`), puts only its id in the route context (a `head`

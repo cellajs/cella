@@ -265,8 +265,8 @@ describe('Magic link authentication', async () => {
     it('should reject invoking an mfa-challenge token', async () => {
       // An `mfa-challenge` token lives only in a cookie: the invoke route's param schema excludes the kind.
       // A raw request: the generated SDK already rejects the `mfa-challenge` kind client-side.
-      const { baseApp } = await import('#/routes');
-      const res = await baseApp.request(`/auth/invoke-token/mfa-challenge/${nanoid(40)}`, { headers: defaultHeaders });
+      const { apiApp } = await import('#/routes');
+      const res = await apiApp.request(`/auth/invoke-token/mfa-challenge/${nanoid(40)}`, { headers: defaultHeaders });
 
       expect(res.status).toBe(400);
     });

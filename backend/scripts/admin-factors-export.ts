@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { appConfig } from 'shared';
-import { baseDb as db } from '#/db/db';
+import { baseDb } from '#/db/db';
 import { passkeysTable } from '#/modules/auth/flows/passkeys/passkeys-db';
 import { decryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';
 import { findTotp } from '#/modules/auth/flows/totps/totps-queries';
@@ -19,12 +19,12 @@ if (appConfig.mode !== 'development') {
   process.exit(1);
 }
 
-const passkeys = await db
+const passkeys = await baseDb
   .select({ credentialId: passkeysTable.credentialId, publicKey: passkeysTable.publicKey })
   .from(passkeysTable)
   .where(eq(passkeysTable.userId, defaultAdminUser.id))
   .orderBy(passkeysTable.createdAt);
-const totp = await findTotp({ var: { db } }, { userId: defaultAdminUser.id });
+const totp = await findTotp({ var: { db: baseDb } }, { userId: defaultAdminUser.id });
 
 if (!passkeys.length && !totp) {
   console.error('The seeded admin holds no passkey or authenticator app: set one up in account settings first.');

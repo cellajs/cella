@@ -4,7 +4,7 @@ import type { Bundle } from 'sdk';
 import type { ChannelEntityType, ProductEntityType } from 'shared';
 import type { BundleEntry, BundleFileEntry } from 'shared/bundle/entries';
 import type { BundleManifest, BundleManifestContent } from 'shared/bundle/manifest';
-import type { BundleTableCell } from 'shared/bundle/tables';
+import type { BundleTableCell } from 'shared/bundle/spreadsheet-csv';
 import type { VolumeRejection } from 'shared/bundle/volumes';
 import type { ZipRejection } from '~/modules/bundle/on-demand/zip-to-disk';
 import type { RowBase } from '~/query/lists/types';

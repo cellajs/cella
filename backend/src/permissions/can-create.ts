@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { checkAccess, hierarchy, type RowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
 import { requireUnarchived } from '#/permissions/archive';
 import { getIsoDate } from '#/utils/iso-date';

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, buildPolicyIndex, hierarchy, policyMatrix } from 'shared';
-import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getMaintenanceDb } from '#/db/db';
@@ -27,8 +27,8 @@ interface SchemaNode {
 
 /** Verifies two readers with the same permission cache key receive byte-equal range responses on every `rangeResponseCache` route. */
 describe('Range response cache', async () => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range cache', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {}, components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'range cache', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
 
   const cachedRoutes = Object.entries(paths).flatMap(([path, item]) => {
@@ -88,7 +88,7 @@ describe('Range response cache', async () => {
 
     const listPath = route.path.replace('{organizationId}', organization.id);
     const fetchRange = (cookie: string) =>
-      baseApp.request(`${listPath}?afterSeq=0&untilSeq=2&maxPageSize=100`, { headers: { ...defaultHeaders, Cookie: cookie } });
+      apiApp.request(`${listPath}?afterSeq=0&untilSeq=2&maxPageSize=100`, { headers: { ...defaultHeaders, Cookie: cookie } });
 
     clearRangeResponseCache();
     const written = await fetchRange(writer.sessionCookie);

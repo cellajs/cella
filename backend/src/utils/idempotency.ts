@@ -3,8 +3,8 @@
 import { and, eq, type InferSelectModel, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { tenantRead } from '#/db/tenant-transaction';
 import { requestOrganizationWhere } from '#/db/utils/request-organization';
 import { listedProductsWhere, ownDraftsWhere, type ProductEntityTable } from '#/permissions/readable-rows';

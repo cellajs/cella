@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findSystemRole } from '#/modules/system/system-queries';
 import { findUserById } from '#/modules/user/user-queries';
 

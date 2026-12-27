@@ -4,7 +4,7 @@ import { trace } from '@opentelemetry/api';
 import { isPool } from 'shared/telemetry/pool-metrics';
 import { dbSpanNames } from 'shared/telemetry/tracing';
 import { tenantPartOf } from 'shared/tenant-part';
-import { connectTimeoutMs, type DB } from '#/db/create-connection';
+import { connectTimeoutMs, type DB } from '#/db/create-pg-connection';
 
 /** Thrown when a tenant transaction exceeds the connect deadline waiting for its pool share; returns 503 to that tenant only. */
 export class TenantConnectionsBusyError extends Error {

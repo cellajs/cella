@@ -13,11 +13,11 @@ vi.mock('~/query/query-client', async () => {
 
 const fetched = watchPageMedia(/outside\.test/);
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 
 const editor = BlockNoteEditor.create({
-  schema: customSchema,
+  schema: editorBlockNoteSchema,
   pasteHandler: (context) => pasteByKind(context, { media: undefined, maxLines: 40 }),
 });
 editor.mount(document.body.appendChild(document.createElement('div')));

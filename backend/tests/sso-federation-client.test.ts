@@ -3,8 +3,8 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { LogFn } from 'shared/telemetry/pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppError } from '#/core/error';
-import { toClientError } from '#/lib/error';
+import { AppError } from '#/core/app-error';
+import { toClientError } from '#/lib/error-handler';
 import type { Federation } from '#/modules/auth/core/federations/federations';
 import { createFederationAuthorizationUrl, exchangeFederationCode, forgetFederation } from '#/modules/auth/flows/sso/helpers/federation-client';
 

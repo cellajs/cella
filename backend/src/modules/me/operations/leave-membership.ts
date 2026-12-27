@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import type { ChannelEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { writeTransaction } from '#/db/write-transaction';
 import { dispatchMutation } from '#/lib/mutation-bus';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';

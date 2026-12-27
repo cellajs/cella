@@ -3,6 +3,7 @@
 import { useMatch, useNavigate, useSearch } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { lastTriggerRef } from '~/modules/common/overlay/trigger-focus';
+import { keepTabSheet } from '~/modules/common/page/tab-routes';
 import { type SheetData, sheeter } from '~/modules/common/sheeter/sheeter-store';
 
 type UrlSheetOptions = Omit<SheetData, 'id' | 'triggerRef' | 'onClose'>;
@@ -36,7 +37,13 @@ export function useUrlSheet(config: UseUrlSheetConfig) {
     const handleClose = (isCleanup?: boolean) => {
       if (isCleanup) return;
       onAfterClose?.(value);
-      void navigate({ to: '.', replace: true, resetScroll: false, search: (prev) => ({ ...prev, [searchParamKey]: undefined }) });
+      void navigate({
+        to: '.',
+        replace: true,
+        resetScroll: false,
+        search: (prev) => ({ ...prev, [searchParamKey]: undefined }),
+        state: keepTabSheet,
+      });
     };
     const sheetOptions = typeof options === 'function' ? options(value) : options;
     sheeter.getState().create(renderContent(value, organizationId), { id, triggerRef: lastTriggerRef, onClose: handleClose, ...sheetOptions });

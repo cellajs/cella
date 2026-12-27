@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { SSEStreamingApi } from 'hono/streaming';
-import { cdcAwayPing } from 'shared/sync/stream-ping';
+import { cdcAwayPing } from 'shared/sync/cdc-away-ping';
 import { describe, expect, it } from 'vitest';
 import { keepAlive } from './frames';
 

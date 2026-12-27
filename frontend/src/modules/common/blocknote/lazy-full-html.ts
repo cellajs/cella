@@ -8,7 +8,7 @@ const loadRenderer = () =>
   Promise.all([import('~/modules/common/blocknote/full-html'), import('~/modules/common/blocknote/helpers/blocknote-helpers')]);
 
 /** Shared by every importer: preloading resolves this same wrapper, and no Suspense spinner flashes. */
-export const BlockNoteFullHtml = lazyNamed(() => import('~/modules/common/blocknote/full-html'), 'BlockNoteFullHtml');
+export const LazyBlockNoteFullHtml = lazyNamed(() => import('~/modules/common/blocknote/full-html'), 'BlockNoteFullHtml');
 
 // Later mounts skip the gate once warm: a card computes within a frame or renders from the first-pass cache
 let rendererWarm = false;

@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, fa48a06f)
 
 import { EmailButton, EmailGreeting, EmailLayout, EmailParagraph } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { endingFor } from '../shared-texts';
 import { defineEmailTemplate } from '../types';
 
@@ -18,12 +18,12 @@ export const ssoRequiredEmail = defineEmailTemplate<SsoRequiredStatic>()({
   name: 'sso-required',
   translate(lng, { name, institution, entryUrl }) {
     return {
-      subject: i18n.t('backend:email.sso_required.subject', { lng, institution, ...plainText }),
-      previewText: i18n.t('backend:email.sso_required.preview', { lng, institution, ...plainText }),
-      headerHtml: i18n.t('backend:email.sso_required.title', { lng }),
-      hiText: name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      bodyHtml: i18n.t('backend:email.sso_required.text', { lng, institution }),
-      buttonText: i18n.t('c:sign_in_with_institution', { lng, institution, ...plainText }),
+      subject: emailI18n.t('backend:email.sso_required.subject', { lng, institution, ...plainText }),
+      previewText: emailI18n.t('backend:email.sso_required.preview', { lng, institution, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.sso_required.title', { lng }),
+      hiText: name ? emailI18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
+      bodyHtml: emailI18n.t('backend:email.sso_required.text', { lng, institution }),
+      buttonText: emailI18n.t('c:sign_in_with_institution', { lng, institution, ...plainText }),
       entryUrl,
       endingHtml: endingFor(lng, 'no_change'),
     };

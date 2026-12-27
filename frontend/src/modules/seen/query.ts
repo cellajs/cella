@@ -2,7 +2,7 @@
 
 import { queryOptions } from '@tanstack/react-query';
 import { getUnseenCounts } from 'sdk';
-import { seenKeys } from '~/modules/seen/helpers';
+import { seenKeys } from '~/modules/seen/seen-channel';
 import { noteUnseenReconciled } from '~/modules/seen/unseen-sync';
 
 /** Exact unseen counts per channel; each response replaces all local deltas. */

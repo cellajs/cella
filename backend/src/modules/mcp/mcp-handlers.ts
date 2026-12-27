@@ -2,8 +2,8 @@
 
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { Env, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { requireSwitchOn } from '#/middlewares/config-switch';
 import { mcpRoutes } from '#/modules/mcp/mcp-routes';
 import { handleMcpMessage, InsufficientScopeError, isProtocolVersion, type JsonRpcResponse, protocolVersions } from '#/modules/mcp/mcp-server';

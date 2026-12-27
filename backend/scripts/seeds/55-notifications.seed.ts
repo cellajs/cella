@@ -14,7 +14,7 @@ import { seedMentionEntityTypes } from '#/modules/notification/notification-seed
 import { getNotificationSource, type NotificationSubjectRow } from '#/modules/notification/notification-sources';
 import { type UserModel, usersTable } from '#/modules/user/user-db';
 import { getEntityTable } from '#/tables';
-import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { appendMention } from './description-document';

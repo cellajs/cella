@@ -16,7 +16,7 @@ vi.mock('#/modules/auth/core/general/helpers/send-account-security-email', () =>
 
 const { confirmTotpSetup } = await import('#/modules/auth/flows/totps/operations/verify-totp');
 const { sendAccountSecurityEmail } = await import('#/modules/auth/core/general/helpers/send-account-security-email');
-const { appErrorHandler } = await import('#/lib/error');
+const { appErrorHandler } = await import('#/lib/error-handler');
 
 /** Checks a code against a fresh account's pending secret: no code is spent and no row is read. */
 function accountChecks() {

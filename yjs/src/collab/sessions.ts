@@ -8,7 +8,7 @@ import { docKey, resourceLimits } from '../constants';
 import { retireDocument, stampDocumentActive } from '../data/storage';
 import { log } from '../lib/pino';
 import { type CompactionResult, compactDocument } from './compaction';
-import { chargeUnsent, type Limit, releaseSocket, unsentHolderToEnd } from './tenant-parts';
+import { chargeUnsent, type LimitScope, releaseSocket, unsentHolderToEnd } from './tenant-limits';
 
 /** Minimal WebSocket interface used by collab modules. */
 export type CollabSocket = Pick<WebSocket, 'readyState' | 'OPEN' | 'bufferedAmount' | 'close' | 'terminate'> & {
@@ -306,7 +306,7 @@ export function noteRejection(collab: CollabSession, result: CompactionResult): 
 }
 
 /** Force-terminates a socket exceeding buffer limits and releases its tenant quota. */
-function endSocket(organizationId: string, ws: CollabSocket, limit: Limit, unsentBytes: number): void {
+function endSocket(organizationId: string, ws: CollabSocket, limit: LimitScope, unsentBytes: number): void {
   log.warn('Socket ended: unsent frames past a limit', { organizationId, limit, unsentBytes });
   ws.terminate();
   releaseSocket(organizationId, ws);

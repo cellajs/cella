@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { DbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { findInvitationToken } from '#/modules/auth/core/tokens/tokens-queries';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { findPendingInvitation } from '#/modules/memberships/invitations-queries';

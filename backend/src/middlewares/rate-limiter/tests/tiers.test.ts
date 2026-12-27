@@ -3,8 +3,8 @@
 import { type Context, Hono } from 'hono';
 import { nanoid } from 'nanoid';
 import { describe, expect, it, vi } from 'vitest';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import type { RateLimiterHandler, RateLimitMode } from '#/middlewares/rate-limiter/types';
 import type { ActType } from '#/modules/activities/act-types';
 import { memoryStores } from './memory-stores';
@@ -16,7 +16,7 @@ vi.mock('#/modules/activities/record-act', () => ({ recordAct: vi.fn(async () =>
 
 const { rateLimiter } = await import('#/middlewares/rate-limiter/core');
 const { checkRateLimitStatus, keyPartOf } = await import('#/middlewares/rate-limiter/buckets');
-const { appErrorHandler } = await import('#/lib/error');
+const { appErrorHandler } = await import('#/lib/error-handler');
 const { recordAct } = await import('#/modules/activities/record-act');
 
 const budget = { points: 5, duration: 60 * 60, blockDuration: 60 * 30 };

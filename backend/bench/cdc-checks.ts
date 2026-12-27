@@ -3,7 +3,7 @@
 import pg from 'pg';
 import { appConfig } from 'shared';
 import { sleep } from 'shared/utils/sleep';
-import { createPgConnection } from '#/db/create-connection';
+import { createPgConnection } from '#/db/create-pg-connection';
 import { awaitSyncCounterResult, requestSyncCounters } from '#/modules/entities/sync-requests';
 import { dbUrl } from './config';
 import { benchOrgId } from './seeds/ids';

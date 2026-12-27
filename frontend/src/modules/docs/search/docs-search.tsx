@@ -23,7 +23,7 @@ import { getDocsSearchClient } from '~/modules/docs/search/client';
 import { docsSearchStore, useDocsSearchStore } from '~/modules/docs/search/docs-search-store';
 import { type DocsFacet, type DocsSearchFilters, type DocsSearchFound, type DocsSearchResult, docsFacets } from '~/modules/docs/search/types';
 import { docsSidebarSheetId } from '~/modules/docs/sidebar/docs-sidebar-sheet';
-import { docsConfig } from '~/modules/page/content';
+import { docsConfig } from '~/modules/page/docs-pages';
 import { ComboboxGroup, ComboboxItem } from '~/modules/ui/combobox';
 import { cn } from '~/utils/cn';
 

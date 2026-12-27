@@ -85,10 +85,10 @@ describe("Another user's organizations, where the caller sees them (memberUserId
   });
 
   it('must not pass a malformed memberUserId to the database', async () => {
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
     // Raw requests: the SDK validates the query itself and would throw before the server is reached.
     const listRaw = (as: { sessionCookie: string }, memberUserId: string) =>
-      baseApp.request(`/organizations?${new URLSearchParams({ memberUserId })}`, {
+      apiApp.request(`/organizations?${new URLSearchParams({ memberUserId })}`, {
         headers: { ...defaultHeaders, Cookie: as.sessionCookie },
       });
 

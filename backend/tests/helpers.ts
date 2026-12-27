@@ -113,8 +113,8 @@ export const membersOf = (error: unknown) =>
 
 /** Sends a request past the SDK and reads raw JSON: SDK parsing would hide a field the schema does not declare. */
 export async function rawJsonRequest(path: string, cookie: string, init: { method?: string; body?: unknown } = {}) {
-  const { baseApp } = await import('#/routes');
-  const response = await baseApp.request(path, {
+  const { apiApp } = await import('#/routes');
+  const response = await apiApp.request(path, {
     method: init.method,
     headers: { ...defaultHeaders, Cookie: cookie },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),

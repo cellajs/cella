@@ -10,7 +10,7 @@ import { closeDb } from '../data/db';
 import { stopLogListener } from '../data/listener';
 import { logNotifier } from '../data/log-notifier';
 import { log } from '../lib/pino';
-import { healthApp } from './health';
+import { healthEndpoint } from './health';
 import { setupConnectionHandler, setupUpgradeHandler } from './upgrade';
 
 let httpServer: ServerType | null = null;
@@ -19,7 +19,7 @@ let wss: WebSocketServer | null = null;
 /** Starts the relay's WebSocket server to listen for incoming connections. */
 export function startWsServer(): void {
   const { port } = appConfig.services.yjs;
-  const server = serve({ fetch: healthApp.fetch, hostname: listenHost(), port }, () => {
+  const server = serve({ fetch: healthEndpoint.fetch, hostname: listenHost(), port }, () => {
     log.info('Yjs WebSocket server listening', { port });
   });
   httpServer = server;

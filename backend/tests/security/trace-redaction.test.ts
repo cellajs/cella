@@ -38,9 +38,9 @@ describe('telemetry redaction', () => {
     const exported: ExportedSpan[] = [];
     const otel = createOtelSDK({ service: { name: 'test-api' }, traceExporter: collectingExporter(exported) });
     otel.start();
-    const { baseApp } = await import('#/routes');
+    const { apiApp } = await import('#/routes');
 
-    for (const url of tokenUrls) await baseApp.request(url, { headers: defaultHeaders });
+    for (const url of tokenUrls) await apiApp.request(url, { headers: defaultHeaders });
     await otel.shutdown();
 
     // Positive control: one server span per request, each carrying the scrubbed URL.
@@ -74,9 +74,9 @@ describe('telemetry redaction', () => {
     });
 
     it('must not leak a token via the request log line', async () => {
-      const { baseApp } = await import('#/routes');
+      const { apiApp } = await import('#/routes');
 
-      for (const url of tokenUrls) await baseApp.request(url, { headers: defaultHeaders });
+      for (const url of tokenUrls) await apiApp.request(url, { headers: defaultHeaders });
 
       // Positive control: the request logger wrote one line per request, with the scrubbed path.
       const logged = lines.map((line) => JSON.parse(line) as { url?: string });

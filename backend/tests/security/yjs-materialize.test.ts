@@ -28,7 +28,7 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** Materialize writes only in the entity's own scope, credited to the newest editor who may still update it. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope', async () => {
   const call = await createAppClient();
-  const { internalApp } = await import('#/lib/listeners');
+  const { internalEndpoints } = await import('#/lib/listeners');
   const original = paragraph('original');
   let owner: TestTenant;
   let other: TestTenant;
@@ -38,7 +38,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Yjs materialize scope
   const removals: (() => Promise<void>)[] = [];
 
   const materialize = async (body: Record<string, unknown>, secret: string | null = serviceSecret('YJS_RELAY_SECRET')) => {
-    const response = await internalApp.fetch(
+    const response = await internalEndpoints.fetch(
       new Request('http://localhost/internal/yjs/materialize', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(secret === null ? {} : { 'x-yjs-relay-secret': secret }) },

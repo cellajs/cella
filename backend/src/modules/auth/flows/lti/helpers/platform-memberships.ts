@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from '@hono/zod-openapi';
 import { type JWTPayload, SignJWT } from 'jose';
 import { parseJson } from 'shared/utils/parse-json';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { maxLength } from '#/db/utils/constraints';
 import { type GuardedFetchInit, guardedFetch, isFetchableUrl } from '#/lib/guarded-fetch';
 import { lisRoleUri, ltiClaims, ltiNrps, ltiTestUserRole } from '#/lib/lti-vocabulary';

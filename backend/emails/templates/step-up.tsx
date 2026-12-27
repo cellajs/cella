@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, a14b72e6)
 
 import { EmailGreeting, EmailLayout, EmailParagraph, EmailText } from '../components';
-import { i18n, plainText } from '../i18n';
+import { emailI18n, plainText } from '../email-i18n';
 import { defineEmailTemplate } from '../types';
 
 interface StepUpStatic {
@@ -17,12 +17,12 @@ export const stepUpEmail = defineEmailTemplate<StepUpStatic>()({
   name: 'step-up',
   translate(lng, { code, name }) {
     return {
-      subject: i18n.t('backend:email.step_up.subject', { lng, ...plainText }),
-      previewText: i18n.t('backend:email.step_up.preview', { lng, ...plainText }),
-      headerHtml: i18n.t('backend:email.step_up.title', { lng }),
-      hiText: name ? i18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
-      bodyHtml: i18n.t('backend:email.step_up.text', { lng }),
-      endingHtml: i18n.t('backend:email.step_up.not_you', { lng }),
+      subject: emailI18n.t('backend:email.step_up.subject', { lng, ...plainText }),
+      previewText: emailI18n.t('backend:email.step_up.preview', { lng, ...plainText }),
+      headerHtml: emailI18n.t('backend:email.step_up.title', { lng }),
+      hiText: name ? emailI18n.t('backend:email.hi', { lng, name, ...plainText }) : '',
+      bodyHtml: emailI18n.t('backend:email.step_up.text', { lng }),
+      endingHtml: emailI18n.t('backend:email.step_up.not_you', { lng }),
       code,
     };
   },

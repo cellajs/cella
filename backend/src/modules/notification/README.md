@@ -44,7 +44,7 @@ Each row maps a failure to its handling tier ([Failure modes](../../../../cella/
 | Push endpoint is gone, rejected, or rate-limited | Gone endpoints are removed; rate-limited push services pause for that notification and until `Retry-After` expires while other services proceed (`sendNotificationPush`) | | |
 | Stored push endpoint host is off the allowlist | Rejected at registration and at send (`isPushServiceEndpoint`) | | |
 | Another user registers a known push endpoint | Cannot take over: a session updates only its own browser's subscription (`updatePushSubscription`) | | |
-| Abandoned, lost, or shared browser still holds push subscription | Sign-out clears that browser; revoking sessions elsewhere, enabling MFA, or system-admin revocation clears every unsigned-in browser (`revokeSessions`). Passive session expiry keeps it | Next user signing in on that browser clears it (`getAndSetMe`) | |
+| Abandoned, lost, or shared browser still holds push subscription | Sign-out clears that browser; revoking sessions elsewhere, enabling MFA, or system-admin revocation clears every unsigned-in browser (`revokeSessions`). Passive session expiry keeps it | Next user signing in on that browser clears it (`fetchAndSetMe`) | |
 | Email scanner or link preview opens an unsubscribe link | GET opens a confirmation page without mutating state; changes require POST (`UnsubscribePage`, `setEmailCategoryOp`) | | |
 
 ## Files

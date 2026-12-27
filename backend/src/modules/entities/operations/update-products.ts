@@ -3,8 +3,8 @@
 import { and, eq } from 'drizzle-orm';
 import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import type { ProductEntityType } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { requirePreconditionsChecked } from '#/core/preconditions';
 import { resolveServerFieldOps } from '#/core/stx/resolve-update';
 import { tenantWrite } from '#/db/tenant-transaction';

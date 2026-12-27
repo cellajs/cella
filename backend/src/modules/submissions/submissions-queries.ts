@@ -12,7 +12,7 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 /** Responses carry `emailedAt` only as `invited`, and no approval. */
 const { emailedAt, approvedAt, approvedBy, ...submissionColumns } = getColumns(submissionsTable);
@@ -44,7 +44,7 @@ interface FindSubmissionsPageOpts extends OrderBy<typeof submissionListQuerySche
 export const findSubmissionsPage = async (ctx: DbContext, { q, field, direction, limit, offset }: FindSubmissionsPageOpts) => {
   const { db } = ctx.var;
 
-  const filter = searchFilter([submissionsTable.email], q);
+  const filter = searchWhere([submissionsTable.email], q);
 
   const orderBy = getOrderColumns({ field, direction, columns: submissionOrderColumns, tieBreaker: submissionsTable.id });
 

@@ -3,8 +3,8 @@
 import type { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { ProductEntityType } from 'shared';
+import { errorTitle } from '#/core/app-error';
 import type { DbContext, Env } from '#/core/context';
-import { errorTitle } from '#/core/error';
 import { accessFrom } from '#/permissions/access';
 import { problemJsonType } from '#/schemas/error-response-schemas';
 

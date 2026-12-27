@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { matchTOTPStep } from '#/modules/auth/flows/totps/helpers/totp-core';
 import { decryptTotpSecret } from '#/modules/auth/flows/totps/helpers/totp-secret-encryption';

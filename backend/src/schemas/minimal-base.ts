@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { z } from '@hono/zod-openapi';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { channelEntityTypeSchema } from '#/schemas/common-schemas';
 import { mockUserMinimalBase } from '#/schemas/entity-base-mocks';
 import { pick } from '#/utils/pick';

@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { escapeLiteral } from 'pg';
-import { provenancePrefix } from 'shared/sync/replication';
+import { provenancePrefix } from 'shared/sync/replication-constants';
 import { isUuid } from 'shared/utils/entity-id';
 
 // No `#/env` import and no pool: the Yjs relay opens its transactions on its own pool with this text.

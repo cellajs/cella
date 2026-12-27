@@ -22,7 +22,7 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import { getIsoDate } from '#/utils/iso-date';
 import type { MergePatch } from '#/utils/merge-patch';
 import { getOrderColumns } from '#/utils/order-column';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 const sharesOrgFilter = (ctx: DbContext, organizationIds: string[]) =>
   exists(
@@ -61,7 +61,7 @@ export const findUsersPage = async (ctx: DbContext, opts: FindUsersPageOpts) => 
   const filters: (SQL | undefined)[] = [readableUsersWhere(ctx, reader)];
   if (provenOnly) filters.push(hasProvenEmail(usersTable.id));
   if (role) filters.push(eq(systemRolesTable.role, role));
-  const search = searchFilter([usersTable.name, usersTable.email], q);
+  const search = searchWhere([usersTable.name, usersTable.email], q);
   if (search) filters.push(search);
 
   const where = and(...filters);

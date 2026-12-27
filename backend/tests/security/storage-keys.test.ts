@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { batchCreateAttachments, getUploadToken, linkAttachmentKeys, presignAttachmentUrls, replaceAttachmentFile } from 'sdk';
 import { appConfig } from 'shared';
 import { linkContentType } from 'shared/file-kind';
-import type { TestEntityHierarchyPlan } from 'shared/testing/entity-hierarchy';
+import type { TestEntityHierarchyPlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteStoredObjects } from '#/lib/object-storage';

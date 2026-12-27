@@ -11,7 +11,7 @@ import type { OrderBy } from '#/schemas/common-schemas';
 import { getOrderColumns } from '#/utils/order-column';
 import { pick } from '#/utils/pick';
 import { type SeqRange, seqRangeFetch } from '#/utils/seq-range';
-import { searchFilter } from '#/utils/sql';
+import { searchWhere } from '#/utils/text-search-where';
 
 /** Inserts the bundle and returns it; empty when a row with its id exists. */
 export const insertBundle = async (ctx: DbContext, bundle: InsertBundleModel) =>
@@ -71,7 +71,7 @@ export const findBundlesPage = async (ctx: ActorContext, opts: FindBundlesPageOp
   const { q, field, direction, limit, offset, range } = opts;
   const rangeFetch = seqRangeFetch(bundlesTable, range);
   const filters = [...opts.filters, ...rangeFetch.where];
-  const search = searchFilter([bundlesTable.name], q);
+  const search = searchWhere([bundlesTable.name], q);
   if (search) filters.push(search);
 
   const orderBy = rangeFetch.orderBy ?? getOrderColumns({ field, direction, columns: bundleOrderColumns, tieBreaker: bundlesTable.id });

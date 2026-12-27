@@ -2,8 +2,8 @@
 
 import type { DeliveryNoteStatic } from '../chat-text';
 import { EmailLayout, EmailText } from '../components';
+import { emailI18n, plainText } from '../email-i18n';
 import { formatEmailTime } from '../frame';
-import { i18n, plainText } from '../i18n';
 import { defineEmailTemplate } from '../types';
 
 interface TenantRemovedStatic extends DeliveryNoteStatic {
@@ -31,11 +31,11 @@ const tenantLabel = ({ organizationId, organizationName }: TenantRemovedStatic) 
 export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
   name: 'tenant-removed',
   translate(lng, statics) {
-    const subject = i18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng, ...plainText });
+    const subject = emailI18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng, ...plainText });
     return {
       subject,
       previewText: subject,
-      headerHtml: i18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng }),
+      headerHtml: emailI18n.t('backend:email.tenant_removed.title', { name: tenantLabel(statics), lng }),
       lines: recordLines(lng, statics),
       endingHtml: statics.deliveryNote,
     };
@@ -51,7 +51,7 @@ export const tenantRemovedEmail = defineEmailTemplate<TenantRemovedStatic>()({
   },
   chat(lng, statics) {
     return {
-      headlineHtml: i18n.t('backend:chat.tenant_removed', { name: tenantLabel(statics), lng }),
+      headlineHtml: emailI18n.t('backend:chat.tenant_removed', { name: tenantLabel(statics), lng }),
       quote: recordLines(lng, statics).join('\n'),
     };
   },

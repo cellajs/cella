@@ -4,7 +4,7 @@ import type { EntityType } from 'shared';
 import { nestsTooDeep } from 'shared/documents/document-limits';
 import { parseBlocks } from 'shared/documents/text-from-block';
 import { hasUntrustedMediaUrls } from 'shared/documents/validate-block-media-urls';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 
 /**
  * Media blocks may reference only an attachment id, a storage key under `organizationId` or a re-hosted asset.

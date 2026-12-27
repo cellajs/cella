@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { type Hook, z } from '@hono/zod-openapi';
+import { AppError, type ErrorKey } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError, type ErrorKey } from '#/core/error';
 import { isFromAnotherRelease } from '#/middlewares/release-header';
 
 /**

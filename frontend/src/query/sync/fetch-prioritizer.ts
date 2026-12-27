@@ -3,13 +3,13 @@
 import { onlineManager } from '@tanstack/react-query';
 import type { StreamChange } from 'sdk';
 import type { ProductEntityType } from 'shared';
-import { hashSpread } from 'shared/sync/spread-hash';
+import { jitterHash } from 'shared/sync/jitter-hash';
 import { rateLimitWaitMs } from '~/lib/rate-limits';
 import { patchEmbeddingHosts } from '~/query/lists/embedding-hosts';
 import { hasEntityQueryKeys } from '~/query/lists/entity-query-registry';
 import { queryClient } from '~/query/query-client';
-import * as cacheOps from '~/query/sync/cache-ops';
 import { getSyncTier, isPathOnScreen, type SyncTier } from '~/query/sync/on-screen';
+import * as cacheOps from '~/query/sync/sync-cache';
 import { applyRange, invalidateLane, type LaneRange, rangeOf } from '~/query/sync/sync-cursor';
 import { emitRowsMissed, emitSyncedRows } from '~/query/sync/sync-events';
 import { cursorOf, type Lane, syncStore } from '~/query/sync/sync-store';
@@ -53,7 +53,7 @@ const groupNow = (productType: ProductEntityType, organizationId: string) =>
 
 /** Deterministic offset within a server jitter window for one client and lane (0 when `windowMs <= 0`). */
 export function spreadMoment(spreadKey: string, windowMs: number): number {
-  return windowMs > 0 ? hashSpread(`${sourceId}:${spreadKey}`) % windowMs : 0;
+  return windowMs > 0 ? jitterHash(`${sourceId}:${spreadKey}`) % windowMs : 0;
 }
 
 function negotiatedDelay(tier: SyncTier, key: string, windowMs: number): number {

@@ -113,8 +113,8 @@ describe('The stream lets go of what its client cannot hold', async () => {
     });
     const entered = gate.entered;
     const removedSession = await insertSession(removed);
-    const { baseApp } = await import('#/routes');
-    const connecting = baseApp.request('http://localhost/me/stream', { headers: removedSession.headers });
+    const { apiApp } = await import('#/routes');
+    const connecting = apiApp.request('http://localhost/me/stream', { headers: removedSession.headers });
     await vi.waitFor(() => expect(gate.entered).toBe(entered + 1));
 
     // CDC delivers the membership delete while the connect holds.
@@ -166,8 +166,8 @@ describe('The stream lets go of what its client cannot hold', async () => {
     gate.held = new Promise((resolve) => {
       release = resolve;
     });
-    const { baseApp } = await import('#/routes');
-    const response = await baseApp.request('http://localhost/me/stream', { headers: session.headers });
+    const { apiApp } = await import('#/routes');
+    const response = await apiApp.request('http://localhost/me/stream', { headers: session.headers });
     await response.body?.cancel();
     gate.held = null;
     release();

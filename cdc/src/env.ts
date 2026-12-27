@@ -2,7 +2,7 @@
 
 import { appConfig } from 'shared';
 import { databaseUrlEnv, loadRootEnv, serviceEnvBase } from 'shared/service/service-env';
-import { defaultCdcSlotName } from 'shared/sync/replication';
+import { defaultCdcSlotName } from 'shared/sync/replication-constants';
 import { parseEnv } from 'shared/utils/parse-env';
 import { z } from 'zod';
 

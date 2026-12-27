@@ -3,14 +3,14 @@
 // @vitest-environment jsdom
 import { BlockNoteEditor } from '@blocknote/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 
 const mounted: { unmount: () => void }[] = [];
 
 /** Mounts an editor holding one paragraph: input rules and keymaps need a view. */
 const mountWithParagraph = (content: string) => {
-  const editor = BlockNoteEditor.create({ schema: customSchema, extensions: [checklistExtension()] });
+  const editor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, extensions: [checklistExtension()] });
   mounted.push(editor);
   editor.mount(document.createElement('div'));
   editor.replaceBlocks(editor.document, [{ type: 'paragraph', content }]);

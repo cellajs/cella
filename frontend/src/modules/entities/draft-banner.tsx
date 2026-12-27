@@ -6,7 +6,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { ChannelEntityType } from 'shared';
 import { dialoger } from '~/modules/common/dialoger/dialoger-store';
 import { NamedText } from '~/modules/common/named-text';
-import { prepareRolesText } from '~/modules/entities/draft-roles';
+import { prepareRolesText } from '~/modules/entities/prepare-roles-text';
 import { Alert, AlertDescription } from '~/modules/ui/alert';
 import { Button } from '~/modules/ui/button';
 

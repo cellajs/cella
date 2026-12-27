@@ -23,7 +23,7 @@ vi.mock('../data/storage', () => storage);
 
 const { getCollab, joinCollab, leaveCollab } = await import('../collab/sessions');
 const { applyFrame, runCompaction } = await import('../collab/relay');
-const { materializeOrphanedLogs } = await import('../collab/sweep');
+const { materializeOrphanedLogs } = await import('../collab/orphaned-logs');
 
 const grace = 5 * 60 * 1000;
 const fetchMock = vi.fn();

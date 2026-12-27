@@ -12,7 +12,7 @@ import { totpsTable } from '#/modules/auth/flows/totps/totps-db';
 import { usersTable } from '#/modules/user/user-db';
 import { updateUserMfa } from '#/modules/user/user-queries';
 import { encodeBase32 } from '#/utils/base32';
-import { checkMark, durationSuffix } from '#/utils/console';
+import { checkMark, durationSuffix } from '#/utils/spinner';
 import { defaultAdminUser, defaultAgentUser } from '../fixtures';
 import type { SeedScript } from '../types';
 

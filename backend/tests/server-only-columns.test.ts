@@ -1,7 +1,7 @@
 // review:unreviewed
 
 import { appConfig, type ProductEntityType, visitorViews } from 'shared';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { generateId } from 'shared/utils/entity-id';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serverOnlyColumns } from '#/db/secret-columns';
@@ -36,8 +36,8 @@ interface Case {
 
 /** Schemas omit `serverOnlyColumns`, but no response is checked against its schema at runtime. */
 describe('Server-only columns in responses', async () => {
-  const { baseApp } = await import('#/routes');
-  const { paths = {}, components } = baseApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
+  const { apiApp } = await import('#/routes');
+  const { paths = {}, components } = apiApp.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'server-only columns', version: '0' } });
   const schemas: Record<string, SchemaNode> = components?.schemas ?? {};
 
   // Every product list with a range fetch, by the entity type its items name.

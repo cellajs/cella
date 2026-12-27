@@ -1,6 +1,7 @@
 // review:unreviewed
 
 import i18n, { t } from 'i18next';
+import { upperFirst } from '~/utils/upper-first';
 
 const secondMs = 1e3;
 export const minuteMs = 6e4;
@@ -74,6 +75,7 @@ const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth()
 /**
  * 'minute' reads "Today, 20:29", "Monday, 20:29", "Sep 23, 20:29", and "Sep 23, 2024" past about 3 months.
  * 'day' reads "tomorrow", "Sep 23", and "Sep 23, 2024" outside this year: it fills a slot inside a sentence.
+ * A caller that shows it alone, such as a table cell, wraps it in `upperFirst`.
  */
 export const dateShort = (date?: string | number | null | Date, precision: 'day' | 'minute' = 'minute') => {
   if (!date) return null;
@@ -92,7 +94,7 @@ export const dateShort = (date?: string | number | null | Date, precision: 'day'
   else return format({ ...monthAndDay, year: 'numeric' });
 
   if (!showsTime) return day;
-  return `${day.charAt(0).toUpperCase() + day.slice(1)}, ${clockTime(local)}`;
+  return `${upperFirst(day)}, ${clockTime(local)}`;
 };
 
 const withClock = (date: Date, options: Intl.DateTimeFormatOptions) => `${date.toLocaleDateString(i18n.language, options)}, ${clockTime(date)}`;

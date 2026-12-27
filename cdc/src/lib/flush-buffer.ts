@@ -7,7 +7,7 @@ import { recordedOnSpan } from './tracing';
 
 /**
  * Batches committed source transactions into flushes spaced by `windowMs` or triggered immediately at `batchSize`.
- * Acknowledges LSN only after `recordAndHandOver` succeeds; failures keep the LSN unacknowledged for replay.
+ * Acknowledges LSN only after `recordFlush` succeeds; failures keep the LSN unacknowledged for replay.
  */
 export class FlushBuffer {
   /** Committed transactions in order, plus standalone acts. */
@@ -16,7 +16,7 @@ export class FlushBuffer {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   /** `performance.now()` timestamp of last flush start. */
   private lastFlushStart = Number.NEGATIVE_INFINITY;
-  /** True while `recordAndHandOver` runs; completion schedules any newly arrived entries. */
+  /** True while `recordFlush` runs; completion schedules any newly arrived entries. */
   private recording = false;
   /** Serialization chain for flushes and `exclusive` tasks. */
   private turn: Promise<void> = Promise.resolve();
@@ -24,7 +24,7 @@ export class FlushBuffer {
   private turns = 0;
   private closedByFailure = false;
 
-  private readonly recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>;
+  private readonly recordFlush: (transactions: PendingEntry[][]) => Promise<void>;
   private readonly acknowledge: (position: string) => Promise<void>;
   private readonly windowMs: number;
   private readonly batchSize: number;
@@ -40,12 +40,12 @@ export class FlushBuffer {
    * @param batchSize - Pending count that triggers an immediate flush with backpressure.
    */
   constructor(
-    recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>,
+    recordFlush: (transactions: PendingEntry[][]) => Promise<void>,
     acknowledge: (position: string) => Promise<void>,
     windowMs: number,
     batchSize: number = resourceLimits.buffers.flushBatchSize,
   ) {
-    this.recordAndHandOver = recordAndHandOver;
+    this.recordFlush = recordFlush;
     this.acknowledge = acknowledge;
     this.windowMs = windowMs;
     this.batchSize = batchSize;
@@ -96,7 +96,7 @@ export class FlushBuffer {
     this.recording = true;
 
     try {
-      await this.recordAndHandOver(transactions);
+      await this.recordFlush(transactions);
     } catch (error) {
       this.fail(error, transactions[0][0].lsn, changeCount);
       return;

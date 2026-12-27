@@ -30,7 +30,7 @@ vi.mock('i18next', async (importOriginal) => {
 });
 vi.mock('~/modules/attachment/helpers/upload-file', () => ({ uploadAttachmentFiles }));
 
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { BlockNote } = await import('~/modules/common/blocknote/blocknote-editor');
 const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { changeWithinLimit, measureDocument, replaceBlock } = await import('~/modules/common/blocknote/document-guard-extension');
@@ -51,7 +51,7 @@ const para = (text: string, children: Block[] = []): Block => ({ id: crypto.rand
 /** Paragraphs of prose whose request bytes come to about `bytes`. */
 const proseOf = (bytes: number) => Array.from({ length: Math.max(1, Math.floor((bytes - 2) / 410)) }, (_, i) => para(prose(30, i)));
 
-const headless = BlockNoteEditor.create({ schema: customSchema, _headless: true });
+const headless = BlockNoteEditor.create({ schema: editorBlockNoteSchema, _headless: true });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -557,7 +557,8 @@ describe('the measure the guard keeps', () => {
   };
 
   const mounted = (blocks: Block[]) => {
-    const editor = BlockNoteEditor.create({ schema: customSchema, initialContent: blocks as never });
+    // Test fixture blocks omit optional BlockNote editor props accepted by PartialBlock at runtime.
+    const editor = BlockNoteEditor.create({ schema: editorBlockNoteSchema, initialContent: blocks as never });
     editor.mount(document.body.appendChild(document.createElement('div')));
     return editor;
   };

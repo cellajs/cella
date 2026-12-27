@@ -7,7 +7,7 @@ import type { GenComponentSchema } from 'sdk/docs-types';
 import { spyAnchorId } from '~/hooks/scroll-spy';
 import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
-import { getTypeCodeForSchema, getZodCodeForSchema } from '~/modules/docs/helpers/extract-types';
+import { getTypeCodeForSchema, getZodCodeForSchema } from '~/modules/docs/helpers/extract-definitions';
 import { schemaAnchor, schemaLinkOptions } from '~/modules/docs/helpers/reference-links';
 import { openDocsSheet } from '~/modules/docs/open-docs-sheet';
 import { schemasQueryOptions, useDefinitionIndexes } from '~/modules/docs/query';

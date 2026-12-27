@@ -2,8 +2,8 @@
 
 import type { RateLimiterDrizzle, RateLimiterMemory } from 'rate-limiter-flexible';
 import type { GenRateLimitPolicy } from 'sdk/docs-types';
+import type { ErrorKey } from '#/core/app-error';
 import type { RequestContext } from '#/core/context';
-import type { ErrorKey } from '#/core/error';
 import type { XMiddlewareHandler } from '#/core/openapi-extensions';
 import type { ActType } from '#/modules/activities/act-types';
 

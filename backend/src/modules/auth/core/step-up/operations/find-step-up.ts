@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { Env, GuardVariables } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { findStepUpFacts } from '#/modules/auth/core/sessions/sessions-queries';
 import {

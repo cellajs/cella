@@ -1,7 +1,7 @@
 // review:reviewed by:flipvanhaaren (2026-12-13, e1bf0da7)
 
 import { type BenchPool, type BenchSeed, insertSeedRows } from '@cellajs/cli/bench';
-import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/entity-hierarchy';
+import { buildTestEntityHierarchyPlan, type TestEntityHierarchyPlan, toStrictHomePlan } from 'shared/testing/test-entity-hierarchy';
 import { buildInsertableProduct } from '#/mocks';
 import { attachmentId, benchIdsWhere, benchOrgId, benchUuid, totalAttachments, totalUsers, userId } from './ids';
 

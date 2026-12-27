@@ -20,7 +20,7 @@ import { useBreakpointBelow } from '~/hooks/use-breakpoints';
 import { useLatestCallback } from '~/hooks/use-latest-ref';
 import type { TKey } from '~/lib/i18n-locales';
 import { resolveBlockNoteFileRef } from '~/modules/attachment/helpers/resolve-url';
-import { customSchema } from '~/modules/common/blocknote/blocknote-schema';
+import { editorBlockNoteSchema } from '~/modules/common/blocknote/blocknote-schema';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { headingLevelsExtension } from '~/modules/common/blocknote/custom-elements/heading-levels/heading-levels-extension';
 import { editorPropsStore } from '~/modules/common/blocknote/custom-elements/media/editor-props-extension';
@@ -46,13 +46,13 @@ import { pasteScrollExtension } from '~/modules/common/blocknote/paste-scroll-ex
 import { syntaxHighlighter } from '~/modules/common/blocknote/syntax-highlighter';
 import { type CustomBlockNoteEditor, type DocumentFiles, type EditorProps, isMediaBlockType } from '~/modules/common/blocknote/types';
 import { undoSelectionExtension } from '~/modules/common/blocknote/undo-selection-extension';
+import type { UploadingMedia } from '~/modules/common/blocknote/uploads/editor-upload-dialog';
 import { type AttachmentMedia, isAttachmentMedia } from '~/modules/common/blocknote/uploads/file-blocks';
 import { fileEntryExtension } from '~/modules/common/blocknote/uploads/file-entry-extension';
 import { setAddAt, setUploadsDocument, uploadsStore, watchUploadsElsewhere } from '~/modules/common/blocknote/uploads/media-uploads-extension';
 import { pastedMediaExtension } from '~/modules/common/blocknote/uploads/pasted-media-extension';
 import { settleUploads } from '~/modules/common/blocknote/uploads/settled-document';
 import { EditorFilePanel } from '~/modules/common/blocknote/uploads/upload-host';
-import type { UploadingMedia } from '~/modules/common/blocknote/uploads/uppy-upload-panel';
 import { useUIStore } from '~/modules/common/ui-store';
 import type { DocumentHold } from '~/modules/common/yjs/document-hold';
 import { userStore } from '~/modules/user/user-store';
@@ -103,7 +103,7 @@ interface BlockNoteProps extends EditorProps {
   onEditorReady?: () => void;
 }
 
-const blockTypes = objectKeys(customSchema.blockSpecs);
+const blockTypes = objectKeys(editorBlockNoteSchema.blockSpecs);
 
 const userDictionary = (): Dictionary => {
   const user = userStore.getState().user;
@@ -390,7 +390,7 @@ const editorOptions = ({
   getMedia,
 }: EditorOptionsInput) => {
   const options = {
-    schema: customSchema,
+    schema: editorBlockNoteSchema,
     // Parsed at creation: the undo history starts clean
     initialContent: collaboration ? undefined : getParsedContent(defaultValue),
     // BlockNoteView's autoFocus prop only stamps a data attribute; focusing on mount is this creation option.

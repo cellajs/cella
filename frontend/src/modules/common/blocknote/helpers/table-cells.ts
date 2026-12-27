@@ -3,7 +3,7 @@
 import type { CustomBlock, InsertedBlock, InsertedBlocks } from '~/modules/common/blocknote/types';
 
 /** The blocks inside a block in document order: each block table cell's, then its children. */
-export const innerBlocks = (block: CustomBlock): CustomBlock[] =>
+export const editorInnerBlocks = (block: CustomBlock): CustomBlock[] =>
   block.type === 'blockTable'
     ? [...block.content.rows.flatMap(({ cells }) => cells.flatMap((cell) => cell.content)), ...block.children]
     : block.children;

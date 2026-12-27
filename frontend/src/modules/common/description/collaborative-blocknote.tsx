@@ -12,7 +12,7 @@ import type { TKey } from '~/lib/i18n-locales';
 import { BlockNote } from '~/modules/common/blocknote/blocknote-editor';
 import { checklistExtension } from '~/modules/common/blocknote/custom-elements/checklist/checklist-extension';
 import { EditorStatus } from '~/modules/common/blocknote/editor-status';
-import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
+import { LazyBlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 import type { DocumentFiles } from '~/modules/common/blocknote/types';
 import { UploadHostProvider } from '~/modules/common/blocknote/uploads/upload-host';
 import { type DescriptionConnection, setDescriptionConnection } from '~/modules/common/description/description-connection-store';
@@ -99,7 +99,7 @@ export function CollaborativeBlockNote({
 
   const descriptionHtml = (
     <Suspense fallback={null}>
-      <BlockNoteFullHtml id={`blocknote-${entityId}-static`} defaultValue={description ?? ''} {...{ className, dense, files }} />
+      <LazyBlockNoteFullHtml id={`blocknote-${entityId}-static`} defaultValue={description ?? ''} {...{ className, dense, files }} />
     </Suspense>
   );
   const staticView = waitingFallback === undefined ? descriptionHtml : waitingFallback;

@@ -3,9 +3,9 @@
 import './lib/tracing'; // Registers OTel gauges, including when hosted inside the API process under singleVM.
 import { appConfig } from 'shared';
 import { waitForApi } from 'shared/service/wait-for-api';
-import { validateLogin } from '#/db/create-connection';
+import { validateLogin } from '#/db/create-pg-connection';
+import { materializeOrphanedLogs, startOrphanedLogsTimer } from './collab/orphaned-logs';
 import { catchUpEverySession, onLogNotice } from './collab/relay';
-import { materializeOrphanedLogs, startOrphanedLogsTimer } from './collab/sweep';
 import { db } from './data/db';
 import { startLogListener } from './data/listener';
 import { log } from './lib/pino';

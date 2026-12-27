@@ -18,7 +18,7 @@ const toaster = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: v
 vi.mock('~/modules/common/toaster/toaster', () => ({ toaster }));
 
 const { locales } = await import('~/lib/i18n-locales');
-const { customSchema } = await import('~/modules/common/blocknote/blocknote-schema');
+const { editorBlockNoteSchema } = await import('~/modules/common/blocknote/blocknote-schema');
 const { settledDocument } = await import('~/modules/common/blocknote/uploads/settled-document');
 const { pasteByKind } = await import('~/modules/common/blocknote/paste-handler');
 const { blocksForText, putInBlocks } = await import('~/modules/common/blocknote/helpers/text-blocks');
@@ -28,7 +28,7 @@ beforeAll(() => i18n.init({ lng: 'en', resources: locales, ns: ['c', 'error'], d
 
 const createPastingEditor = (maxLines: number) => {
   const editor = BlockNoteEditor.create({
-    schema: customSchema,
+    schema: editorBlockNoteSchema,
     pasteHandler: (context) => pasteByKind(context, { media, maxLines }),
   });
   editor.mount(document.body.appendChild(document.createElement('div')));

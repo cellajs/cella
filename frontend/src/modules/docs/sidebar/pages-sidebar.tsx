@@ -4,7 +4,7 @@ import { useMatch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageBranch, type PageNode } from '~/modules/docs/sidebar/page-branch';
-import { type DocPage, useVisibleDocPages } from '~/modules/page/content';
+import { type DocPage, useVisibleDocPages } from '~/modules/page/docs-pages';
 import { SidebarMenu, SidebarMenuItem } from '~/modules/ui/sidebar';
 
 /** Every level keeps the order of `pages`, which `docPages` sorts by display order. */

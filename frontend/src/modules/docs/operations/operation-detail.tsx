@@ -11,9 +11,8 @@ import { useScrollSpy } from '~/hooks/use-scroll-spy';
 import { HashUrlButton } from '~/modules/common/hash-url-button';
 import { HighlightText } from '~/modules/common/match-highlight/highlight-text';
 import { Spinner } from '~/modules/common/spinner';
-import { getTypeCodeForRequest, getZodCodeForRequest } from '~/modules/docs/helpers/extract-types';
+import { getTypeCodeForRequest, getZodCodeForRequest } from '~/modules/docs/helpers/extract-definitions';
 import { operationLinkOptions } from '~/modules/docs/helpers/reference-links';
-import { upperFirst } from '~/modules/docs/helpers/upper-first';
 import { openDocsSheet } from '~/modules/docs/open-docs-sheet';
 import { MethodLabel } from '~/modules/docs/operations/method-label';
 import { OperationAccess } from '~/modules/docs/operations/operation-access';
@@ -26,6 +25,7 @@ import { ViewerGroup } from '~/modules/docs/viewer-group';
 import { Badge } from '~/modules/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/modules/ui/card';
 import { cn } from '~/utils/cn';
+import { upperFirst } from '~/utils/upper-first';
 
 export const openOperationSheet = (operation: GenOperationSummary, trigger: HTMLButtonElement | HTMLAnchorElement) =>
   openDocsSheet({

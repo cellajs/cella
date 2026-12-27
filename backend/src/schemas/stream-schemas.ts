@@ -2,7 +2,7 @@
 
 import { z } from '@hono/zod-openapi';
 import { activityActions, appConfig } from 'shared';
-import { schemaTags } from '#/core/openapi-helpers';
+import { schemaTags } from '#/core/schema-tags';
 import { maxStreamChangeIds } from '#/modules/entities/stream/frames';
 import { validIdSchema } from '#/schemas/common-schemas';
 import { mockStreamChange, mockStreamError, mockStreamSignal } from '#/schemas/stream-mocks';

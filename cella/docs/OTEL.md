@@ -78,7 +78,7 @@ A record holds no email address, name, IP address or sign-in session. Its `user.
 
 ## Instrumenting a service
 
-- **Standalone process** (use CDC as reference): configure [pino.ts](../../cdc/src/lib/pino.ts) and [tracing.ts](../../cdc/src/lib/tracing.ts), start telemetry first in [main.ts](../../cdc/src/main.ts) with graceful shutdown flush, and mount [health-app.ts](../../shared/src/service/health-app.ts) if serving HTTP.
+- **Standalone process** (use CDC as reference): configure [pino.ts](../../cdc/src/lib/pino.ts) and [tracing.ts](../../cdc/src/lib/tracing.ts), start telemetry first in [main.ts](../../cdc/src/main.ts) with graceful shutdown flush, and mount [health-endpoint.ts](../../shared/src/service/health-endpoint.ts) if serving HTTP.
 - **Backend-image `SERVICE`:** Bare-import [backend/src/lib/tracing.ts](../../backend/src/lib/tracing.ts) on the entry file's first line before `pg` loads (otherwise DB queries produce no spans). Services on `createBaseApp` declare `traceRequests` in config; standalone CDC and Yjs run without HTTP instrumentation.
 - **Metrics:** Use observable gauges for runtime state (callbacks must finish within `otel.callbackTimeoutMs`) and counters/histograms for request work. Pass units separately via `unit` (e.g. `process.memory.usage` with `unit: 'By'`). Pass the main DB pool as `pool` to `createOtelSDK` (exports every minute, override via `OTEL_METRIC_EXPORT_INTERVAL`).
 - **Manual spans:** Use `@opentelemetry/api` directly (or CDC's `withSpan()`). Define span names as prefixed constants in [span-names.ts](../../shared/src/telemetry/tracing/span-names.ts), share attribute builders where reused, and use dotted `lower_snake_case` attribute keys.

@@ -17,11 +17,11 @@ const transaction = (first: number, count = 1, commitEndLsn = position(first + c
 
 const lsnsOf = (transactions: PendingEntry[][]) => transactions.map((entries) => entries.map((entry) => entry.lsn));
 
-/** A `recordAndHandOver` that holds every flush until the test releases it. */
+/** A `recordFlush` that holds every flush until the test releases it. */
 const heldFlushes = (flushes: PendingEntry[][][]) => {
   const releases: (() => void)[] = [];
   const failures: ((error: Error) => void)[] = [];
-  const recordAndHandOver = vi.fn(
+  const recordFlush = vi.fn(
     (transactions: PendingEntry[][]) =>
       new Promise<void>((resolve, reject) => {
         flushes.push(transactions);
@@ -29,7 +29,7 @@ const heldFlushes = (flushes: PendingEntry[][][]) => {
         failures.push(reject);
       }),
   );
-  return { recordAndHandOver, releases, failures };
+  return { recordFlush, releases, failures };
 };
 
 /** Flushes one change at `0/0`: a change enqueued next waits until that flush's window ends. */
@@ -41,14 +41,14 @@ const flushFirst = async (buffer: FlushBuffer) => {
 describe('FlushBuffer', () => {
   let flushes: PendingEntry[][][];
   let acknowledged: string[];
-  let recordAndHandOver: (transactions: PendingEntry[][]) => Promise<void>;
+  let recordFlush: (transactions: PendingEntry[][]) => Promise<void>;
   let acknowledge: (position: string) => Promise<void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     flushes = [];
     acknowledged = [];
-    recordAndHandOver = vi.fn(async (transactions: PendingEntry[][]) => {
+    recordFlush = vi.fn(async (transactions: PendingEntry[][]) => {
       flushes.push(transactions);
     });
     acknowledge = vi.fn(async (position: string) => {
@@ -62,7 +62,7 @@ describe('FlushBuffer', () => {
 
   describe('at the batch size', () => {
     it('flushes each source transaction as it arrives when one change fills a batch', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10, 1);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10, 1);
 
       await buffer.enqueue(transaction(1, 2));
       await buffer.enqueue(transaction(3));
@@ -73,15 +73,15 @@ describe('FlushBuffer', () => {
     });
 
     it('ignores a source transaction without kept changes', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10, 1);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10, 1);
       await buffer.enqueue([]);
-      expect(recordAndHandOver).not.toHaveBeenCalled();
+      expect(recordFlush).not.toHaveBeenCalled();
       expect(acknowledge).not.toHaveBeenCalled();
     });
 
     it('flushes a batch without waiting for the window, and holds the caller until it is flushed', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10, 3);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10, 3);
       await buffer.enqueue(transaction(0));
       held.releases[0]();
       await vi.advanceTimersByTimeAsync(1);
@@ -106,7 +106,7 @@ describe('FlushBuffer', () => {
 
   describe('the window', () => {
     it('flushes a change at once when the last flush started a window ago or more', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(0);
@@ -123,11 +123,11 @@ describe('FlushBuffer', () => {
     it('flushes what arrives inside a window when it ends: flushes start a window apart, never back to back', async () => {
       const starts: number[] = [];
       const start = performance.now();
-      recordAndHandOver = vi.fn(async (transactions: PendingEntry[][]) => {
+      recordFlush = vi.fn(async (transactions: PendingEntry[][]) => {
         starts.push(performance.now() - start);
         flushes.push(transactions);
       });
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(3);
@@ -143,7 +143,7 @@ describe('FlushBuffer', () => {
 
     it('flushes what arrived during a flush when its window ends, or as it ends once it outlasted the window', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(2);
@@ -163,7 +163,7 @@ describe('FlushBuffer', () => {
     });
 
     it('collects source transactions for the window and flushes them together, in commit order', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
       await flushFirst(buffer);
 
       await buffer.enqueue(transaction(1));
@@ -180,7 +180,7 @@ describe('FlushBuffer', () => {
     });
 
     it('takes everything that is pending in one flush, whole source transactions only', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10, 1000);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10, 1000);
       await flushFirst(buffer);
 
       await buffer.enqueue(transaction(1, 2));
@@ -192,7 +192,7 @@ describe('FlushBuffer', () => {
     });
 
     it('acknowledges the end of the commit of its last source transaction, not the position of its last change', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
       await flushFirst(buffer);
 
       // The commit record of each source transaction lies after its last change.
@@ -206,7 +206,7 @@ describe('FlushBuffer', () => {
 
     it('runs one flush at a time: what arrives meanwhile goes into the next, in order', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(10);
@@ -226,7 +226,7 @@ describe('FlushBuffer', () => {
     });
 
     it('reports when a flush left nothing pending', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
       const onDrained = vi.fn();
       buffer.onDrained = onDrained;
 
@@ -240,7 +240,7 @@ describe('FlushBuffer', () => {
   describe('a run between two flushes', () => {
     it('must not wait until no change is pending: it takes the gap after the flush in flight, and the next flush waits for it', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(10);
@@ -273,7 +273,7 @@ describe('FlushBuffer', () => {
   describe('a flush that fails', () => {
     it('acknowledges nothing, drops what is pending and reports the failure once', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
       const onFailed = vi.fn();
       buffer.onFailed = onFailed;
 
@@ -285,7 +285,7 @@ describe('FlushBuffer', () => {
       held.failures[0](failure);
       await vi.advanceTimersByTimeAsync(10);
 
-      expect(held.recordAndHandOver).toHaveBeenCalledOnce();
+      expect(held.recordFlush).toHaveBeenCalledOnce();
       expect(acknowledge).not.toHaveBeenCalled();
       expect(onFailed).toHaveBeenCalledExactlyOnceWith(failure, '0/1');
       expect(buffer.failed).toBe(true);
@@ -293,7 +293,7 @@ describe('FlushBuffer', () => {
     });
 
     it('fails the same way for a message that never reached a flush, and once only', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
       const onFailed = vi.fn();
       buffer.onFailed = onFailed;
       await flushFirst(buffer);
@@ -305,7 +305,7 @@ describe('FlushBuffer', () => {
       await vi.advanceTimersByTimeAsync(10);
 
       expect(onFailed).toHaveBeenCalledExactlyOnceWith(failure, '0/7');
-      expect(recordAndHandOver).toHaveBeenCalledOnce();
+      expect(recordFlush).toHaveBeenCalledOnce();
       expect(acknowledged).toEqual(['0/0']);
     });
 
@@ -320,7 +320,7 @@ describe('FlushBuffer', () => {
         await buffer.enqueue(transaction(1));
         await vi.advanceTimersByTimeAsync(10);
         const unread = new Error('unreadable message');
-        new FlushBuffer(recordAndHandOver, acknowledge, 10).fail(unread, '0/7');
+        new FlushBuffer(recordFlush, acknowledge, 10).fail(unread, '0/7');
 
         expect(vi.mocked(log.error).mock.calls.map(([, meta]) => meta)).toEqual([
           { err: failure, changeCount: 1, position: '0/1', spanHoldsException: true },
@@ -334,15 +334,15 @@ describe('FlushBuffer', () => {
 
     it('takes no changes until it is reset: they are read again from the acknowledged position', async () => {
       let fail = true;
-      recordAndHandOver = vi.fn(async (transactions: PendingEntry[][]) => {
+      recordFlush = vi.fn(async (transactions: PendingEntry[][]) => {
         if (fail) throw new Error('down');
         flushes.push(transactions);
       });
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10, 1);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10, 1);
 
       await buffer.enqueue(transaction(1));
       await buffer.enqueue(transaction(2));
-      expect(recordAndHandOver).toHaveBeenCalledOnce();
+      expect(recordFlush).toHaveBeenCalledOnce();
       expect(acknowledge).not.toHaveBeenCalled();
 
       fail = false;
@@ -359,7 +359,7 @@ describe('FlushBuffer', () => {
   describe('a reset before a new subscription', () => {
     it('must not resolve while a flush is in flight, and must not flush what was pending behind it', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
 
       await buffer.enqueue(transaction(1));
       await vi.advanceTimersByTimeAsync(10);
@@ -379,14 +379,14 @@ describe('FlushBuffer', () => {
       await vi.advanceTimersByTimeAsync(50);
 
       expect(reset).toBe(true);
-      expect(held.recordAndHandOver).toHaveBeenCalledOnce();
+      expect(held.recordFlush).toHaveBeenCalledOnce();
       expect(lsnsOf(flushes[0])).toEqual([['0/1']]);
       expect(buffer.isIdle).toBe(true);
     });
 
     it('waits for a flush in flight that fails, and opens the buffer after it', async () => {
       const held = heldFlushes(flushes);
-      const buffer = new FlushBuffer(held.recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(held.recordFlush, acknowledge, 10);
       const onFailed = vi.fn();
       buffer.onFailed = onFailed;
 
@@ -404,7 +404,7 @@ describe('FlushBuffer', () => {
     });
 
     it('waits for what runs between two flushes', async () => {
-      const buffer = new FlushBuffer(recordAndHandOver, acknowledge, 10);
+      const buffer = new FlushBuffer(recordFlush, acknowledge, 10);
       let release: () => void = () => {};
       void buffer.exclusive(
         () =>

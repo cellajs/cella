@@ -21,7 +21,7 @@ vi.mock('../network/websocket-client', () => ({
 }));
 
 vi.mock('../lib/cdc-metrics', () => ({
-  metrics: {
+  cdcMetrics: {
     get slotActive() {
       return world.slotActive;
     },
@@ -40,8 +40,8 @@ vi.mock('shared/service/event-loop-monitor', async (importOriginal) => ({
 }));
 
 import { resourceLimits } from '../constants';
+import { replicationStatus } from '../lib/replication-health-status';
 import { replicationState } from '../lib/replication-state';
-import { replicationStatus } from '../lib/replication-status';
 import { gradeHealth } from '../network/health';
 
 const limits = resourceLimits.health;

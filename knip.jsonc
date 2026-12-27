@@ -42,7 +42,7 @@
         "bench/scenarios/*.ts",
         "bench/seeds/*.bench.ts"
       ],
-      // The bundle loads these from disk or by name (shared/src/service/keep-on-disk.ts): the image must install them.
+      // The bundle loads these from disk or by name (shared/src/service/bundle-externals.ts): the image must install them.
       "ignoreDependencies": ["@opentelemetry/.+", "^pino(-.+)?$"],
       // `pnpm tunnel` runs the ngrok CLI, installed with `brew install ngrok`.
       "ignoreBinaries": ["ngrok"]

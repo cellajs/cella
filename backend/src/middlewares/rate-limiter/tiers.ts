@@ -1,6 +1,6 @@
 // review:unreviewed
 
-import type { ErrorKey } from '#/core/error';
+import type { ErrorKey } from '#/core/app-error';
 import {
   type AttemptReservation,
   blockSpentBucket,

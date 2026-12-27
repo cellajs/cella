@@ -65,7 +65,7 @@ Decision rule: **no console change line and the API's `cdc` component is not hea
 
 `Became leader, reconnecting...` follows whenever a tab gains leadership with no open stream: at startup, or when the leader tab closed ([Client](../../docs/CLIENT.md#cold-start-to-live)). A tab with the changed rows on screen fetches at once while it is visible. A hidden tab reads them on the background tier, 2 to 30 s later, and Chromium throttles its timers to about 1 s: use generous assert windows.
 
-Creates not propagating: check `writeServerRows` in `cache-ops.ts` first.
+Creates not propagating: check `writeServerRows` in `sync-cache.ts` first.
 
 ## Reading the evidence: descriptions
 

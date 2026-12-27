@@ -83,7 +83,7 @@ function editableFragment(conn: YjsConnection): Promise<Y.XmlFragment | null> {
 }
 
 // Ended connections cannot accept holds because writes will never save.
-export function holdConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
+export function holdDocumentConnection(conn: YjsConnection, blockIds: string[]): DocumentHold | null {
   const { entityId, entityType } = conn.docRef;
   if (!isOpen(conn)) return null;
   retainConnection(conn);

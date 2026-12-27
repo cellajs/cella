@@ -3,7 +3,7 @@
 import { DeleteObjectsCommand, HeadObjectCommand, ListObjectsV2Command, NotFound, S3Client } from '@aws-sdk/client-s3';
 import { appConfig } from 'shared';
 import { chunks } from 'shared/utils/chunks';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { env } from '#/env';
 
 let s3Client: S3Client | undefined;

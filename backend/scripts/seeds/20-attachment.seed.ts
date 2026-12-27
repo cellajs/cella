@@ -8,7 +8,7 @@ import { mockStx, mockUuid, withFakerSeed } from '#/mocks';
 import { attachmentsTable } from '#/modules/attachment/attachment-db';
 import { type AttachmentSeedHome, seedAttachmentHomes } from '#/modules/attachment/attachment-seed-homes.app';
 import { organizationsTable } from '#/modules/organization/organization-db';
-import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/console';
+import { noteSpinnerWarning, startSpinner, succeedSpinner, warnSpinner } from '#/utils/spinner';
 import { defaultAdminUser } from '../fixtures';
 import type { SeedScript } from '../types';
 import { textDescription } from './description-document';

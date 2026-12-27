@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { appConfig } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { OrgContext, UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb } from '#/db/db';
 import { findMemberships } from '#/middlewares/guard/membership-cache';
 import { issueHandoffToken, requireHandoffToken } from '#/modules/auth/core';
@@ -78,7 +78,7 @@ const storageTarget = '_parent';
  * @throws AppError 401 `lti-launch_not_found` for a record spent, never issued or whose resource link is gone, 401
  *   `lti-launch_expired`.
  */
-export async function initiateLtiLoginOp(rawToken: string) {
+export async function buildLtiLaunchInitiationOp(rawToken: string) {
   const record = await requireHandoffToken({ kind: 'lti-launch', rawToken });
   const target = record.ltiResourceLinkId
     ? await findLtiLaunchTarget({ var: { db: baseDb } }, { resourceLinkId: record.ltiResourceLinkId })

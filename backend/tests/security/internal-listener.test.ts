@@ -87,8 +87,8 @@ function emittedUpgradeStatus(server: ServerType, remoteAddress: string, headers
 
 /** The CDC socket and the materialize route serve only on the internal listener, to private peers with their secret. */
 describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', async () => {
-  const { baseApp } = await import('#/routes');
-  const { internalApp, isCdcUpgradePath, servePublic, serveInternal } = await import('#/lib/listeners');
+  const { apiApp } = await import('#/routes');
+  const { internalEndpoints, isCdcUpgradePath, servePublic, serveInternal } = await import('#/lib/listeners');
   const original = paragraph('original');
   let owner: TestTenant;
   let attachment: Awaited<ReturnType<typeof seedAttachment>>;
@@ -110,7 +110,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
     vi.unstubAllGlobals();
     owner = await createTestTenant('internal-listener');
     attachment = await seedAttachment(owner, { description: original });
-    publicServer = servePublic({ fetch: baseApp.fetch, port: 0, hostname: '127.0.0.1' });
+    publicServer = servePublic({ fetch: apiApp.fetch, port: 0, hostname: '127.0.0.1' });
     internal = serveInternal({ port: 0, hostname: '127.0.0.1' });
     await Promise.all([once(publicServer, 'listening'), once(internal.server, 'listening')]);
     publicPort = portOf(publicServer);
@@ -198,7 +198,7 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
   it('must not serve a peer outside the private network on any route of the internal listener, secret or not', async () => {
     // The listener reads the peer address from the socket alone; a test cannot connect from a public address.
     const publicPeer = { incoming: { socket: { remoteAddress: '1.1.1.1' } } } as never;
-    const materialize = await internalApp.request(
+    const materialize = await internalEndpoints.request(
       '/internal/yjs/materialize',
       {
         method: 'POST',
@@ -208,16 +208,18 @@ describe.skipIf(appConfig.services.yjs.enabled === false)('Internal listener', a
       publicPeer,
     );
     expect(materialize.status).toBe(403);
-    expect((await internalApp.request('/health', {}, publicPeer)).status).toBe(403);
+    expect((await internalEndpoints.request('/health', {}, publicPeer)).status).toBe(403);
     const upgrade = emittedUpgradeStatus(internal.server, '1.1.1.1', { 'x-cdc-secret': serviceSecret('CDC_SECRET') });
     expect(upgrade).toBe(403);
     // The peer is rejected before its secret is read: a public peer cannot tell a wrong secret from a right one.
-    const withoutSecret = await internalApp.request('/internal/yjs/materialize', { method: 'POST' }, publicPeer);
+    const withoutSecret = await internalEndpoints.request('/internal/yjs/materialize', { method: 'POST' }, publicPeer);
     expect(withoutSecret.status).toBe(403);
     expect(emittedUpgradeStatus(internal.server, '1.1.1.1', {})).toBe(403);
     // A 6to4 or NAT64 source can be an outside peer, even when the IPv4 address it embeds is private.
     for (const remoteAddress of ['2002:a00:1::1', '64:ff9b::a00:1']) {
-      expect((await internalApp.request('/health', {}, { incoming: { socket: { remoteAddress } } } as never)).status, remoteAddress).toBe(403);
+      // Minimal stub of node-server's IncomingMessage socket for remoteAddress inspection.
+      const peer = { incoming: { socket: { remoteAddress } } } as never;
+      expect((await internalEndpoints.request('/health', {}, peer)).status, remoteAddress).toBe(403);
     }
     expect((await attachment.read())?.description).toBe(original);
   });

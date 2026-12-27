@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import type { Attachment } from 'sdk';
 import { isTouchInteraction } from '~/lib/input-modality';
 import { attachmentsCanonicalOptions, useAttachmentUpdateMutation } from '~/modules/attachment/query';
-import { BlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
+import { LazyBlockNoteFullHtml } from '~/modules/common/blocknote/lazy-full-html';
 import { saveDescription } from '~/modules/common/description/description-updater';
 import { LazyCollaborativeBlockNote } from '~/modules/common/description/lazy-collaborative-blocknote';
 import { MiddleCut } from '~/modules/common/middle-cut';
@@ -40,7 +40,7 @@ function AttachmentDescriptionForm({ attachment: openedRow }: { attachment: Atta
     <div className={cn('min-h-40', canEdit && 'pointer-events-none opacity-50 select-none')}>
       {attachment.description && (
         <Suspense fallback={null}>
-          <BlockNoteFullHtml id={`blocknote-${attachment.id}-preview`} defaultValue={attachment.description} files={{ organizationId }} />
+          <LazyBlockNoteFullHtml id={`blocknote-${attachment.id}-preview`} defaultValue={attachment.description} files={{ organizationId }} />
         </Suspense>
       )}
     </div>

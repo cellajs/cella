@@ -2,7 +2,7 @@
 
 import type { Context } from 'hono';
 import { embeddedSessionHeader, embeddedSessionParam } from 'shared/embedded-session';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { baseDb } from '#/db/db';
 import { loadCachedSession } from '#/middlewares/guard/session-cache';
 import { getAuthCookie } from '#/modules/auth/core/general/helpers/cookie';

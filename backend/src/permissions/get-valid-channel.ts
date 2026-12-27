@@ -2,8 +2,8 @@
 
 import type { ChannelEntityType, EntityActionType } from 'shared';
 import { checkAccess, rowToCheck } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { ActorBinding, TenantDbContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { type PreconditionContext, requirePreconditions } from '#/core/preconditions';
 import { resolveEntity } from '#/modules/entities/entities-queries';
 import { type AccessContext, accessFrom } from '#/permissions/access';

@@ -2,13 +2,13 @@
 
 import type { z } from '@hono/zod-openapi';
 import { appConfig, hierarchy } from 'shared';
+import { AppError } from '#/core/app-error';
 import type { UserContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { invalidateCache } from '#/middlewares/guard/invalidate-cache';
 import { sendSecurityInboxEmail } from '#/modules/auth/core';
 import { slugIsFree } from '#/modules/entities/operations/check-slug';
 import { toCreatedChannelResponses } from '#/modules/entities/operations/to-channel-response';
-import { withOrganizationDefaults } from '#/modules/organization/helpers/select';
+import { withOrganizationDefaults } from '#/modules/organization/helpers/organization-defaults';
 import type { organizationCreateBodySchema } from '#/modules/organization/organization-schema';
 import { createTenant } from '#/modules/tenants/operations/create-tenant';
 import { kindRestrictionsPatch } from '#/modules/tenants/tenant-restrictions';

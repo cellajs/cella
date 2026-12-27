@@ -3,8 +3,8 @@
 import { randomInt } from 'node:crypto';
 import { appConfig } from 'shared';
 import { generateId } from 'shared/utils/entity-id';
+import { AppError } from '#/core/app-error';
 import type { DbContext, RequestContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { baseDb, type Tx } from '#/db/db';
 import { deleteAuthCookie, getAuthCookie, setAuthCookie } from '#/modules/auth/core/general/helpers/cookie';
 import { findSession } from '#/modules/auth/core/sessions/operations/resolve-session';

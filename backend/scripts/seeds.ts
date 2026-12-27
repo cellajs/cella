@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { appConfig } from 'shared';
 import { setMockContext } from '#/mocks';
-import { checkMark, durationSuffix } from '#/utils/console';
+import { checkMark, durationSuffix } from '#/utils/spinner';
 import { migrateDatabase } from './db/migrate-database';
 import type { SeedScript } from './types';
 

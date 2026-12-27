@@ -1,8 +1,8 @@
 // review:unreviewed
 
 import { Hono } from 'hono';
+import { AppError } from '#/core/app-error';
 import type { Env } from '#/core/context';
-import { AppError } from '#/core/error';
 import { serviceSecret } from '#/env';
 import { materializeDescriptionOp } from '#/modules/yjs/operations/materialize-description';
 import { yjsMaterializeBodySchema } from '#/modules/yjs/yjs-schema';

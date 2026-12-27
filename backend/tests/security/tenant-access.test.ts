@@ -21,11 +21,11 @@ setTestConfig({ enabledAuthMethods: ['passkey'] });
 /** Rejecting a missing, inactive or foreign tenant alike prevents enumeration. */
 describe('Tenant access', async () => {
   const call = await createAppClient();
-  const { baseApp } = await import('#/routes');
+  const { apiApp } = await import('#/routes');
 
   /** `getOrganization` sits behind `tenantGuard` alone: the guard is its only barrier. */
   const openOrganization = async (organizationId: string, sessionCookie: string) => {
-    const response = await baseApp.request(`/organizations/${organizationId}`, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
+    const response = await apiApp.request(`/organizations/${organizationId}`, { headers: { ...defaultHeaders, Cookie: sessionCookie } });
     const body: unknown = await response.json();
     return { status: response.status, error: response.ok ? null : (body as ErrorResponse) };
   };
@@ -100,7 +100,7 @@ describe('Tenant access', async () => {
   it("must not tell whether another tenant's organization holds a slug via the channel slug check", async () => {
     const acme = await createTestOrganization();
     const prober = await createTestTenant('tenant-access-channel-check');
-    const response = await baseApp.request(`/organizations/${prober.organization.id}/channels:check-slug`, {
+    const response = await apiApp.request(`/organizations/${prober.organization.id}/channels:check-slug`, {
       method: 'POST',
       headers: { ...defaultHeaders, Cookie: prober.sessionCookie },
       body: JSON.stringify({ slug: acme.slug, entityType: 'organization' }),

@@ -8,7 +8,7 @@ import type { TableColumn } from '~/modules/common/data-table/types';
 import { useColumnVisibility } from '~/modules/common/data-table/use-column-visibility';
 import { StatusDot } from '~/modules/common/status-dot';
 
-export const useColumns = () => {
+export const useSubmissionsColumns = () => {
   const { t } = useTranslation();
 
   const columns: TableColumn<Submission>[] = [

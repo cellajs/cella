@@ -159,7 +159,7 @@ export async function classifyRlsTables(db: DbOrTx): Promise<{
  * The verify rejects EXECUTE on any other definer function.
  */
 export const runtimeFunctions = [
-  // Search filters (`searchFilter`).
+  // Search filters (`searchWhere`).
   { name: 'fold_search', definer: false },
   // `runtime_role` reads product tables only inside a tenant, which a share's short link does not name.
   // The function returns organization, type and id for an exact code; the read under that tenant decides.

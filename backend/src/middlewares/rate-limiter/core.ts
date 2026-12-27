@@ -1,7 +1,7 @@
 // review:unreviewed
 
+import { AppError } from '#/core/app-error';
 import type { GuardContext } from '#/core/context';
-import { AppError } from '#/core/error';
 import { xMiddleware } from '#/core/x-middleware';
 import {
   extractIdentifiers,

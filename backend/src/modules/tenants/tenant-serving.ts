@@ -2,7 +2,7 @@
 
 import { type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { AppError } from '#/core/error';
+import { AppError } from '#/core/app-error';
 import { loadTenant } from '#/modules/tenants/load-tenant';
 import { type TenantModel, tenantsTable } from '#/modules/tenants/tenants-db';
 import { getIsoDate } from '#/utils/iso-date';

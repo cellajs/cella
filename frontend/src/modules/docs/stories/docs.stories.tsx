@@ -16,7 +16,7 @@ import { OperationItem } from '~/modules/docs/sidebar/operations-sidebar';
 import { PageBranch, type PageNode } from '~/modules/docs/sidebar/page-branch';
 import { SchemaItem } from '~/modules/docs/sidebar/schemas-sidebar';
 import { TagOperationsTable } from '~/modules/docs/tag-operations-table';
-import { type DocPage, pageSectionId } from '~/modules/page/content';
+import { type DocPage, pageSectionId } from '~/modules/page/docs-pages';
 import { SidebarMenu } from '~/modules/ui/sidebar';
 import { getRouter } from '~/routes/-router-instance';
 import { withApp } from '~/stories/with-app';
